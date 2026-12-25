@@ -126,6 +126,11 @@ A path the script doesn't know runs everything, and so does every push to
 satisfies a required check. Add a case to `scripts/test-changed-areas.sh`
 when you add a rule.
 
+The release pull request is the one exception to the table. Its diff is
+`CHANGELOG.md` and `.release-please-manifest.json` and nothing else, and it sets
+`prose` only, which includes reading the changelog. Releasing doesn't wait for
+`main`'s run, so if `main` goes red afterwards, fix forward.
+
 A script under `scripts/` skips `image` and `e2e` unless the image build or a
 browser job runs it. `changed-areas.sh` lists those, and its test fails when the
 list misses one or names a file that is gone. The Go programs there and the
@@ -557,12 +562,9 @@ A Help page answers one task for one reader, in 500 words or fewer.
 A picture is embedded in the binary, as WebP, with alt text. "Help pictures"
 below says how they are made.
 
-When pages replace a long one, write all of them first. Then delete the long
-file, take it out of `LEGACY_DOCS` and keep its address in `OLD_ADDRESSES` with
-the slugs that replace it. That address then opens a short page listing them,
-and is not in the index. Until every one is written, the long page stays in
-`LEGACY_DOCS`: the word cap skips it, it keeps its address, and the index lists
-it under "More help", so nothing it said goes missing.
+When pages replace a page, write all of them first. Then delete the old file and
+keep its address in `OLD_ADDRESSES` with the slugs that replace it. That address
+then opens a short page listing them, and is not in the index.
 
 ### Help pictures
 
@@ -573,11 +575,12 @@ plus a dark twin beside it, `<name>-dark.webp`. The build copies both to
 itself. The page shows one by the system theme, or by the in-app theme when the
 reader has chosen one.
 
-Don't draw them by hand. `scripts/help-pictures.ts` crops the real row out of
+Don't draw them by hand. `scripts/help-pictures.ts` crops the real part out of
 the running app, in both themes, from the made-up facts in
 `scripts/help-pictures-facts.ts`. Those facts are shaped as the server sends
 them, and `bun test scripts` fails when one no longer matches the API schema or
-the words the page uses. To add a picture, add an entry to `PICTURES` there,
+the words the page uses. To add a picture, add an entry to `PICTURES` there
+(`SECTION_PICTURES` for part of a page that isn't a pull request row),
 start an empty server as under "The README screenshots", and run:
 
 ```bash
@@ -614,7 +617,8 @@ needs only one component still moves down.
 | Journey                                       | Spec files in `tests/`                                                         |
 | --------------------------------------------- | ------------------------------------------------------------------------------ |
 | Signing in and out with a passkey             | `auth-single-user.spec.ts`                                                     |
-| Managing passkeys and API tokens              | `settings.spec.ts`                                                             |
+| Managing passkeys                             | `account.spec.ts`                                                              |
+| Managing API tokens                           | `settings.spec.ts`                                                             |
 | Linking a forge and saving its connection     | `first-login-setup.spec.ts`, `settings.spec.ts`                                |
 | First run, before the first answer            | `first-login-setup.spec.ts`, `first-refresh-loading.spec.ts`                   |
 | Live updates, by stream or polling            | `stream-after-first-poll.spec.ts`, `pull-request-rows-live.spec.ts`            |
@@ -794,13 +798,13 @@ this. In a spec, use `tests/filter-toggle-helper.ts` rather than
   requests, Fix a problem, Understand the board), built from the short pages
   that `USER_DOCS` in `web/src/lib/help/docs-list.ts` names, read at build time.
   They are written for the app, not cut from the long docs. A group shows only
-  once it has a written page. Long pages wait in `LEGACY_DOCS` until all their
-  replacements exist. The index ends with one link to the full docs on the code
-  host, the only one: Help fetches nothing from a host. Every other file under
-  `docs/` is excluded in that list, and `bun run lint:help` fails on a new one
-  that is on neither list. A link from a Help page to a page Help doesn't ship
-  shows as plain text. Pictures are embedded in the binary, because the CSP
-  allows images from `'self'` only. See "Add a Help page" below and
+  once it has a written page. The index ends with one link to the full docs on
+  the code host, the only one: Help fetches nothing from a host. Every other
+  file under `docs/` is excluded in that list, and `bun run lint:help` fails
+  on a new one that is on neither list. A link from a Help page to a page Help
+  doesn't ship shows as plain text. Pictures are embedded in the binary,
+  because the CSP allows images from `'self'` only. See "Add a Help page"
+  below and
   [the decision](docs/adr/0003-help-is-short-pages-written-for-the-app.md).
 - `web/src/lib` is moving into layers, and code in them imports only downward:
   routes, then `features/<name>`, then `data` or `ui`. A feature has one entry
@@ -825,11 +829,11 @@ this. In a spec, use `tests/filter-toggle-helper.ts` rather than
   code, strings, markup and CSS. Comments aren't read. Each exception is a path
   or a pattern in `scripts/check-forge-names.ts`, with its reason beside it.
 - A pull request's CI has one home: `web/src/lib/effective-ci.ts` combines the
-  snapshot with the live fold of its jobs, and the row's pill and the menu
-  counts read that. Code elsewhere doesn't read `ci`, `checks`, `failingCi` or
-  `queuedOnly` off a pull request item. `bun run lint:effective-ci` fails on
-  it, and the files not yet moved are listed in
-  `scripts/effective-ci-allowlist.ts`, a list that only shrinks. The rule is
+  snapshot with the live fold of its jobs, and the row's pill, its buttons and
+  the menu counts read that. Code elsewhere doesn't read `ci`, `checks`,
+  `failingCi` or `queuedOnly` off a pull request item. `bun run
+  lint:effective-ci` fails on it. Its exception list,
+  `scripts/effective-ci-allowlist.ts`, only shrinks and is empty. The rule is
   in `.claude/rules/derived-state.md`.
 - `web/src/lib/Dashboard.svelte` only gets shorter while it is split by job.
   `bun run lint:dashboard-size` compares its line count (`wc -l`) with the

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { effectiveCi, standingFold } from './effective-ci';
+import { effectiveCi, liveRunHoldsMerge, standingFold } from './effective-ci';
 import { type PullRequestFold, snapshotOf } from './pr-fold';
 
 const jobs = {
@@ -140,5 +140,34 @@ describe('standingFold', () => {
     const open = fold('pending', { snapshot: 'old|null' });
 
     expect(standingFold(item, open, undefined)).toBe(open);
+  });
+});
+
+describe('liveRunHoldsMerge (#8114)', () => {
+  const running = fold('pending', { counts: { ...jobs, running: 1 } });
+  const waiting = fold('pending', { counts: { ...jobs, waiting: 1 } });
+
+  test('holds for a run the snapshot does not know of yet', () => {
+    expect(liveRunHoldsMerge({ ci: 'success' }, running)).toBe(true);
+    expect(liveRunHoldsMerge({ ci: 'none' }, waiting)).toBe(true);
+  });
+
+  test('leaves it to the server while its snapshot says running too', () => {
+    expect(liveRunHoldsMerge({ ci: 'pending' }, running)).toBe(false);
+  });
+
+  // GitHub merges an unstable pull request while optional checks run (#8087).
+  test('leaves an unstable pull request its Merge', () => {
+    expect(
+      liveRunHoldsMerge({ ci: 'success', mergeStatus: 'unstable' }, running),
+    ).toBe(false);
+  });
+
+  test('takes only jobs that can still finish as a run', () => {
+    const ungraded = fold('pending', { counts: { ...jobs, unknown: 1 } });
+
+    expect(liveRunHoldsMerge({ ci: 'success' }, ungraded)).toBe(false);
+    expect(liveRunHoldsMerge({ ci: 'success' }, fold('success'))).toBe(false);
+    expect(liveRunHoldsMerge({ ci: 'success' }, null)).toBe(false);
   });
 });

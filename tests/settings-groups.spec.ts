@@ -21,13 +21,13 @@ const GROUPS = [
   {
     id: 'behaviour',
     label: 'Behaviour',
-    cards: ['Pull request behavior', 'Issues', 'Forgejo auto-merge'],
-    absent: ['GitHub', 'Webhooks'],
+    cards: ['Pull request behavior', 'Issues'],
+    absent: ['GitHub', 'Webhooks', 'Forgejo auto-merge'],
   },
   {
     id: 'integrations',
-    label: 'Integrations and security',
-    cards: ['Passkeys', 'API tokens'],
+    label: 'Integrations',
+    cards: ['API tokens'],
     absent: ['Issues', 'Appearance'],
   },
   {
@@ -116,9 +116,7 @@ test.describe('settings groups', { tag: '@smoke' }, () => {
       await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     });
 
-    test('Integrations and security: generating an API token works', async ({
-      page,
-    }) => {
+    test('Integrations: generating an API token works', async ({ page }) => {
       await page.goto('/settings.html#api-tokens');
       await page.locator('#token-label').fill('groups-token');
       await page.getByRole('button', { name: /generate|create/i }).click();
@@ -157,7 +155,7 @@ test.describe('settings groups', { tag: '@smoke' }, () => {
   test(`axe passes in every group, light and dark, every width`, async ({
     page,
   }) => {
-    // Five passes over five groups, each scanned twice.
+    // Five passes over five groups.
     test.setTimeout(90_000);
     for (const scheme of ['light', 'dark'] as const) {
       for (const width of [1280, 360]) {
@@ -168,8 +166,7 @@ test.describe('settings groups', { tag: '@smoke' }, () => {
 
           for (const g of GROUPS) {
             await page.goto(`/settings.html#${g.id}`);
-            // A hash change is not a load: reload so the help a previous
-            // pass opened is closed again.
+            // A hash change is not a load.
             await page.reload();
             await expect(cardHeading(page, g.cards[0])).toBeVisible();
             const results = await new AxeBuilder({ page })
@@ -181,26 +178,6 @@ test.describe('settings groups', { tag: '@smoke' }, () => {
                 'wcag22aa',
               ])
               .analyze();
-            // Help opened as well: its text and chevron are part of the page.
-            const toggles = page.locator('.disclosure-toggle:visible');
-            for (let i = 0; i < (await toggles.count()); i++) {
-              await toggles.nth(i).click();
-            }
-            const opened = await new AxeBuilder({ page })
-              .withTags([
-                'wcag2a',
-                'wcag2aa',
-                'wcag21a',
-                'wcag21aa',
-                'wcag22aa',
-              ])
-              .analyze();
-            expect
-              .soft(
-                opened.violations,
-                `${g.id} (help open): ${opened.violations.map((v) => v.id).join(', ')}`,
-              )
-              .toEqual([]);
             expect
               .soft(
                 results.violations,

@@ -1,7 +1,7 @@
 // What the phone's chips say about the filters in effect, and what pressing one
 // clears (#828). The controls are the page's, so it hands over how to clear each.
 
-import { refsChoiceLabel } from '../../data/row-matching.js';
+import { type RefsChoice, refsChoiceLabel } from '../../data/row-matching.js';
 import {
   choiceText,
   labelKey,
@@ -137,7 +137,7 @@ export function activeFilterChips({
   const refs = pickGroup(state, pullsView)[refsKey(pullsView)];
   if (refs)
     chips.push({
-      label: refsChoiceLabel(pullsView, refs === 'yes' ? 'yes' : 'no'),
+      label: refsChoiceLabel(pullsView, refs as RefsChoice),
       clear: () => clear.segment('refs-group', 'ref'),
     });
   if (shared.from === 'outside')

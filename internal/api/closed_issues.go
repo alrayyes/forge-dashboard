@@ -1,10 +1,13 @@
 package api
 
 import (
+	"context"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+	"github.com/alrayyes/forge-dashboard/internal/settings"
 )
 
 // closedIssuesReply matches components.schemas.ClosedIssues.
@@ -18,15 +21,35 @@ type closedIssuesReply struct {
 // ledger the polls fill. It reads no forge, so a page that opens costs no
 // request.
 func handleClosedIssues(deps Deps) http.HandlerFunc {
-	return func(w http.ResponseWriter, _ *http.Request) {
+	return func(w http.ResponseWriter, r *http.Request) {
 		reply := closedIssuesReply{
 			WindowDays: int(dashboard.ClosedIssueWindow / (24 * time.Hour)),
 			Items:      []dashboard.ClosedIssue{},
 		}
 		if deps.ClosedIssues != nil {
 			reply.Filling = deps.ClosedIssues.IsFilling()
-			reply.Items = deps.ClosedIssues.List(time.Now())
+			reply.Items = shownClosedIssues(r.Context(), deps, deps.ClosedIssues.List(time.Now()))
 		}
 		writeJSON(w, http.StatusOK, reply)
 	}
+}
+
+// shownClosedIssues leaves out what issueViews leaves out of the open ones:
+// the issues of repos ignored for issues, and the ones the saved issue settings
+// hide. Only the reply is cut, so the ledger still holds them when a setting
+// changes back. A store failure degrades to showing more.
+func shownClosedIssues(ctx context.Context, deps Deps, items []dashboard.ClosedIssue) []dashboard.ClosedIssue {
+	ignored, err := deps.SettingsStore.IgnoredRepos(ctx)
+	if err != nil {
+		deps.degrade(ctx, "could not load ignored repos for closed issues response", degradedIgnoredRepos, err)
+		ignored = nil
+	}
+	filter := loadIssueFilter(ctx, deps)
+
+	return slices.DeleteFunc(items, func(closed dashboard.ClosedIssue) bool {
+		issue := dashboard.Issue{Title: closed.Title}
+
+		return ignored[settings.WebhookDeliveryKey(string(closed.Forge), closed.Repo)].Issues ||
+			filter.hides(issue, dashboard.IsHousekeepingIssue(issue))
+	})
 }

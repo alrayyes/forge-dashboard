@@ -26,7 +26,10 @@ import (
 	"golang.org/x/oauth2"
 )
 
-const ghRedirect = "https://dash.example.com/api/v1/connections/github/callback"
+const (
+	ghRedirect = "https://dash.example.com/api/v1/connections/github/callback"
+	ghAvatar   = "https://avatars.githubusercontent.com/u/1001?v=4"
+)
 
 // ghTokens is a fake token store for the "github" row.
 type ghTokens struct {
@@ -36,14 +39,16 @@ type ghTokens struct {
 	rejected bool
 	// accountID is the id recorded with the link, 0 when none.
 	accountID int64
-	// recordCalls counts RecordOAuthAccountID calls, whatever they did.
+	// avatar is the address recorded with the link, "" when none.
+	avatar string
+	// recordCalls counts RecordOAuthAccount calls, whatever they did.
 	recordCalls int
 }
 
-func (m *ghTokens) SaveOAuthAccount(_ context.Context, _, instance string, id int64, t *oauth2.Token) error {
+func (m *ghTokens) SaveOAuthAccount(_ context.Context, _, instance string, id int64, avatar string, t *oauth2.Token) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.instance, m.token, m.rejected, m.accountID = instance, t, false, id
+	m.instance, m.token, m.rejected, m.accountID, m.avatar = instance, t, false, id, avatar
 
 	return nil
 }
@@ -58,12 +63,17 @@ func (m *ghTokens) LinkedAccount(_ context.Context, _ string) (string, int64, er
 	return m.instance, m.accountID, nil
 }
 
-func (m *ghTokens) RecordOAuthAccountID(_ context.Context, _, instance string, id int64) error {
+func (m *ghTokens) RecordOAuthAccount(_ context.Context, _, instance string, id int64, avatar string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.recordCalls++
-	if m.token != nil && m.accountID == 0 && m.instance == instance {
-		m.accountID = id
+	if m.token != nil && m.instance == instance {
+		if m.accountID == 0 {
+			m.accountID = id
+		}
+		if m.avatar == "" && m.accountID == id {
+			m.avatar = avatar
+		}
 	}
 
 	return nil
@@ -81,6 +91,23 @@ func (m *ghTokens) recordedID() int64 {
 	defer m.mu.Unlock()
 
 	return m.accountID
+}
+
+func (m *ghTokens) LinkedAvatar(_ context.Context, _ string) (string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.token == nil {
+		return "", settings.ErrNotFound
+	}
+
+	return m.avatar, nil
+}
+
+func (m *ghTokens) recordedAvatar() string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	return m.avatar
 }
 
 func (m *ghTokens) MarkOAuthNeedsSignIn(_ context.Context, _ string) error {
@@ -370,7 +397,7 @@ func (f *fakeGitHub) user(w http.ResponseWriter, r *http.Request) {
 
 		return
 	}
-	_ = json.NewEncoder(w).Encode(map[string]any{"login": "octocat", "id": 1001})
+	_ = json.NewEncoder(w).Encode(map[string]any{"login": "octocat", "id": 1001, "avatar_url": ghAvatar})
 }
 
 func (f *fakeGitHub) setChallenge(c string) {

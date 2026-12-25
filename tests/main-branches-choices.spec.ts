@@ -103,8 +103,11 @@ const MIXED = [
   row('infra/wiki', 'none', 'forgejo'),
 ];
 
-test.describe('Branches pills offer only what would show something (#1427)', () => {
-  test('a status and a forge nothing is in are not offered', async ({
+const noMatch = (page: Page, name: RegExp) =>
+  expect(pill(page, name)).toHaveAttribute('data-no-match', 'true');
+
+test.describe('Branches pills say what would show something (#1427, #8494)', () => {
+  test('a status nothing is in is dimmed, and a forge is not offered', async ({
     page,
   }) => {
     await open([row('acme/auth', 'passed'), row('acme/billing', 'passed')]);
@@ -116,13 +119,10 @@ test.describe('Branches pills offer only what would show something (#1427)', () 
     await expect(pill(page, /^All$/)).toHaveCount(2);
     await expect(forgePill(page, /^All$/)).toBeVisible();
     // One forge in the list: its pill would only repeat All (#7724).
-    for (const name of [
-      /^Failing/,
-      /^Running/,
-      /^No pipeline/,
-      /^Forgejo/,
-      /^GitHub/,
-    ]) {
+    for (const name of [/^Failing/, /^Running/, /^No pipeline/]) {
+      await noMatch(page, name);
+    }
+    for (const name of [/^Forgejo/, /^GitHub/]) {
       await expect(pill(page, name)).toBeHidden();
     }
   });
@@ -192,13 +192,13 @@ test.describe('Branches pills offer only what would show something (#1427)', () 
     // Forgejo has a failing branch and one with no pipeline, nothing else.
     await expect(pill(page, /^Failing/)).toBeVisible();
     await expect(pill(page, /^No pipeline/)).toBeVisible();
-    await expect(pill(page, /^Running/)).toBeHidden();
-    await expect(pill(page, /^Passing/)).toBeHidden();
+    await noMatch(page, /^Running/);
+    await noMatch(page, /^Passing/);
 
     await forgePill(page, /^All$/).click();
     await page.getByRole('searchbox').fill('billing');
     await expect(pill(page, /^Passing/)).toBeVisible();
-    await expect(pill(page, /^Failing/)).toBeHidden();
+    await noMatch(page, /^Failing/);
     await expect(pill(page, /^Forgejo/)).toBeHidden();
   });
 
@@ -283,10 +283,10 @@ test.describe('Branches pills offer only what would show something (#1427)', () 
       'true',
     );
     await expect(page.getByTestId('no-match')).toBeVisible();
-    await expect(pill(page, /^Running/)).toBeHidden();
+    await noMatch(page, /^Running/);
   });
 
-  test('has no axe-core violations with pills hidden', async ({ page }) => {
+  test('has no axe-core violations with pills dimmed', async ({ page }) => {
     await open([row('acme/auth', 'passed')]);
     await serve(page);
     await page.goto('/');

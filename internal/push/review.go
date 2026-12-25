@@ -19,6 +19,12 @@ func (s *Service) SetOwnLogins(own OwnLogins) {
 	s.own = own
 }
 
+// pullRequestURL opens the pull request's details, in the ?pr= form the
+// dashboard's own links use.
+func pullRequestURL(forge dashboard.Forge, repo string, number int) string {
+	return fmt.Sprintf("/pull-requests.html?pr=%s/%s/%d", forge, repo, number)
+}
+
 // ReviewRequested sends a notification when r asks the owner for a review.
 func (s *Service) ReviewRequested(ctx context.Context, r dashboard.ReviewRequest) {
 	if s.own == nil {
@@ -32,6 +38,6 @@ func (s *Service) ReviewRequested(ctx context.Context, r dashboard.ReviewRequest
 		Title: r.Repo + ": your review is requested",
 		Body:  fmt.Sprintf("Pull request #%d", r.Number),
 		// A second request for the same pull request replaces the first.
-		Tag: fmt.Sprintf("review:%s:%s#%d", r.Forge, r.Repo, r.Number), URL: branchURL(r.Repo),
+		Tag: fmt.Sprintf("review:%s:%s#%d", r.Forge, r.Repo, r.Number), URL: pullRequestURL(r.Forge, r.Repo, r.Number),
 	})
 }

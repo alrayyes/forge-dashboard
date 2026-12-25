@@ -40,13 +40,22 @@ async function serve(page: Page, failing: boolean) {
   return state;
 }
 
-const CARDS = [
-  'CI status',
-  'Busiest repos',
-  'Pull request age',
-  'Issue age',
-  'Time to close',
-  'Backlog',
+// Each tab's chart cards (#8502).
+const TABS = [
+  {
+    tab: 'Pull requests',
+    cards: [
+      'Backlog',
+      'Time to merge',
+      'Pull request age',
+      'CI status',
+      'Busiest repos',
+    ],
+  },
+  {
+    tab: 'Issues',
+    cards: ['Backlog', 'Time to close', 'Issue age', 'Busiest repos'],
+  },
 ];
 
 for (const theme of ['light', 'dark']) {
@@ -60,22 +69,25 @@ for (const theme of ['light', 'dark']) {
     await page.goto('/insights.html');
 
     await expect(page.getByRole('alert')).toContainText('(500)');
-    for (const name of CARDS) {
-      const card = page
-        .locator('.card')
-        .filter({ has: page.getByRole('heading', { name, exact: true }) });
-      await expect(card).toHaveCount(1);
-      await expect(card).toContainText('Data unavailable');
-    }
-    await expect(page.locator('body')).not.toContainText(
-      'No open pull requests.',
-    );
-    await expect(page.locator('body')).not.toContainText('No open issues.');
+    for (const { tab, cards } of TABS) {
+      await page.getByRole('tab', { name: tab, exact: true }).click();
+      for (const name of cards) {
+        const card = page
+          .locator('.card')
+          .filter({ has: page.getByRole('heading', { name, exact: true }) });
+        await expect(card).toHaveCount(1);
+        await expect(card).toContainText('Data unavailable');
+      }
+      await expect(page.locator('body')).not.toContainText(
+        'No open pull requests.',
+      );
+      await expect(page.locator('body')).not.toContainText('No open issues.');
 
-    const results = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-      .analyze();
-    expect(results.violations).toEqual([]);
+      const results = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .analyze();
+      expect(results.violations).toEqual([]);
+    }
 
     // Retry that succeeds with truly nothing open shows the real empty text.
     state.failing = false;
@@ -85,11 +97,12 @@ for (const theme of ['light', 'dark']) {
       .click();
     await expect(page.getByRole('alert')).toHaveCount(0);
     await expect(page.locator('body')).not.toContainText('Data unavailable');
-    await expect(page.locator('#ci-status-empty')).toHaveText(
-      'No open pull requests.',
-    );
     await expect(page.locator('#issue-age-empty')).toHaveText(
       'No open issues.',
+    );
+    await page.getByRole('tab', { name: 'Pull requests', exact: true }).click();
+    await expect(page.locator('#ci-status-empty')).toHaveText(
+      'No open pull requests.',
     );
   });
 }

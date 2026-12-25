@@ -171,9 +171,7 @@ test('a wide pill moves no row out of line with the others', async ({
   await open(page, 1280, withButton(Object.values(ROWS)));
   const rows = await page.locator('#pr-rows > .row').evaluateAll((els) =>
     els.map((r) => ({
-      filled:
-        !!r.querySelector('.status-flags') &&
-        !!r.querySelector('.row-action-bar')?.childElementCount,
+      filled: !!r.querySelector('.row-action-bar')?.childElementCount,
       title: r.querySelector('.title-cell')?.getBoundingClientRect().width ?? 0,
       created: r.querySelector('.activity')?.getBoundingClientRect().left ?? 0,
     })),

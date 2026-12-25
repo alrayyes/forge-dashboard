@@ -282,7 +282,7 @@ func (s *GenericSource) unreachable(err error) Result {
 	// err's own text never reaches the client (#360) — logged above
 	// for whoever operates this instance, but ForgeHealth.Error
 	// carries HumanizeForgeError's mapped sentence instead, the same
-	// "small, explicit mapping over a raw passthrough" app.js's own
+	// "small, explicit mapping over a raw passthrough" the web's own
 	// ERROR_HEADLINES already uses for the headline shown alongside
 	// this.
 	health := ForgeHealth{Forge: s.forge, Reachable: false, Error: HumanizeForgeError(kind), ErrorKind: kind}
@@ -1197,4 +1197,22 @@ func (s *GenericSource) ReadClosedIssues(ctx context.Context, repos []string, si
 	}
 
 	return r.ReadClosedIssues(ctx, repos, since) //nolint:wrapcheck // the client's own error, wrapped by the caller
+}
+
+// ReadsClosedPullRequests is ReadsClosedIssues for pull requests.
+func (s *GenericSource) ReadsClosedPullRequests() bool {
+	_, ok := s.client.(ClosedPullRequestReader)
+
+	return ok
+}
+
+// ReadClosedPullRequests implements ClosedPullRequestReader for a client that
+// does.
+func (s *GenericSource) ReadClosedPullRequests(ctx context.Context, repos []string, since time.Time) ([]ClosedPullRequest, error) {
+	r, ok := s.client.(ClosedPullRequestReader)
+	if !ok {
+		return nil, fmt.Errorf("read closed pull requests from %s: %w", s.forge, errUnsupportedByClient)
+	}
+
+	return r.ReadClosedPullRequests(ctx, repos, since) //nolint:wrapcheck // the client's own error, wrapped by the caller
 }

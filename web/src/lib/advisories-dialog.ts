@@ -1,5 +1,10 @@
 import type { Query, Schema } from './data/api.js';
 import { type RetryOpts, retryRestartRead } from './features/forge-health';
+import type {
+  CodeScanningAlert,
+  SecretAlert,
+  VulnerabilityReport,
+} from './features/needs-you';
 import {
   advisoryFactsOf,
   advisorySourceLabelOf,
@@ -24,7 +29,7 @@ export type AdvisoryEPSS = Schema<'AdvisoryEPSS'>;
 export type AdvisoryItem = Schema<'AdvisoryItem'>;
 export type AdvisoryList = Schema<'AdvisoryList'>;
 
-export type SeverityFilter = 'all' | AdvisorySeverity;
+export type ShowFilter = 'all' | 'leaked' | 'reported' | AdvisorySeverity;
 
 export type AdvisoryRead =
   | { kind: 'ready'; list: AdvisoryList }
@@ -45,11 +50,83 @@ export function severityCounts(
   return counts;
 }
 
-export function filterBySeverity(
-  items: AdvisoryItem[],
-  filter: SeverityFilter,
-): AdvisoryItem[] {
-  return filter === 'all' ? items : items.filter((i) => i.severity === filter);
+// What stays the same across reads: the advisory's own id where the server
+// sends one (its number may then be only a place in the list), else the
+// alert's number.
+export const keyOf = (i: AdvisoryItem): string => i.id ?? String(i.number);
+
+// One row of the dialog's list: any kind of alert.
+export type AlertRow =
+  | { kind: 'secret'; key: string; alert: SecretAlert }
+  | { kind: 'report'; key: string; report: VulnerabilityReport }
+  | { kind: 'code'; key: string; alert: CodeScanningAlert }
+  | { kind: 'advisory'; key: string; item: AdvisoryItem };
+
+function severityOf(row: AlertRow): string | undefined {
+  if (row.kind === 'report') return row.report.severity;
+  if (row.kind === 'code') return row.alert.severity;
+  return row.kind === 'advisory' ? row.item.severity : undefined;
+}
+
+// A leaked secret comes before any severity, an alert with none after all.
+function urgency(row: AlertRow): number {
+  if (row.kind === 'secret') return -1;
+  const level = (LEVELS as string[]).indexOf(severityOf(row) ?? '');
+  return level < 0 ? LEVELS.length : level;
+}
+
+// Every alert in one list, the most urgent first. The sort is stable, so inside
+// one severity reports come before code findings before advisories, and each
+// kind keeps the order it arrived in.
+export function alertRows(
+  secrets: readonly SecretAlert[],
+  reports: readonly VulnerabilityReport[],
+  codeAlerts: readonly CodeScanningAlert[],
+  advisories: readonly AdvisoryItem[],
+): AlertRow[] {
+  const rows: AlertRow[] = [
+    ...secrets.map((alert) => ({
+      kind: 'secret' as const,
+      key: `secret-${alert.number}`,
+      alert,
+    })),
+    ...reports.map((report) => ({
+      kind: 'report' as const,
+      key: report.id,
+      report,
+    })),
+    ...codeAlerts.map((alert) => ({
+      kind: 'code' as const,
+      key: `code-${alert.number}`,
+      alert,
+    })),
+    ...advisories.map((item) => ({
+      kind: 'advisory' as const,
+      key: keyOf(item),
+      item,
+    })),
+  ];
+  return rows.sort((a, b) => urgency(a) - urgency(b));
+}
+
+export function filterRows(rows: AlertRow[], filter: ShowFilter): AlertRow[] {
+  if (filter === 'all') return rows;
+  if (filter === 'leaked') return rows.filter((r) => r.kind === 'secret');
+  if (filter === 'reported') return rows.filter((r) => r.kind === 'report');
+  return rows.filter((r) => severityOf(r) === filter);
+}
+
+export function showCounts(rows: AlertRow[]): Record<ShowFilter, number> {
+  const count = (filter: ShowFilter) => filterRows(rows, filter).length;
+  return {
+    all: rows.length,
+    leaked: count('leaked'),
+    reported: count('reported'),
+    critical: count('critical'),
+    high: count('high'),
+    medium: count('medium'),
+    low: count('low'),
+  };
 }
 
 export interface Chip {

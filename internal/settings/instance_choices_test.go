@@ -317,39 +317,6 @@ func TestStore_ForgejoChoices_OfAnAddressWithNoHost_HaveNoKnownOwner(t *testing.
 	assert.Empty(t, instance)
 }
 
-// An earlier release saved the address and nothing about whose the choices are.
-func TestStore_Init_TakesTheSavedAddressAsTheInstanceOfExistingChoices(t *testing.T) {
-	t.Parallel()
-	store, db := linkedWithChoices(t)
-	_, err := db.ExecContext(t.Context(), `DROP TABLE choice_instances`)
-	require.NoError(t, err)
-
-	require.NoError(t, store.Init(t.Context()))
-	require.NoError(t, store.DisconnectForge(t.Context(), "forgejo"))
-	signIn(t, store, instanceA)
-
-	assert.Equal(t, allChoices(1), choicesHeld(t, store, "forgejo"))
-}
-
-// A release rolled back, the Forgejo link moved, then upgraded again: the
-// remembered instance still names the old one.
-func TestStore_Init_ForgetsChoicesWhenTheRememberedInstanceIsNotTheSavedOne(t *testing.T) {
-	t.Parallel()
-	store, db := linkedWithChoices(t)
-	_, err := db.ExecContext(t.Context(),
-		`UPDATE choice_instances SET instance = ? WHERE forge = 'forgejo'`, instanceB)
-	require.NoError(t, err)
-
-	require.NoError(t, store.Init(t.Context()))
-
-	assert.Equal(t, allChoices(0), choicesHeld(t, store, "forgejo"))
-	assert.Equal(t, allChoices(1), choicesHeld(t, store, "github"))
-	var remembered string
-	require.NoError(t, db.QueryRowContext(t.Context(),
-		`SELECT instance FROM choice_instances WHERE forge = 'forgejo'`).Scan(&remembered))
-	assert.Equal(t, instanceA, remembered)
-}
-
 func TestStore_Init_KeepsChoicesWhenTheRememberedInstanceIsTheSavedOne(t *testing.T) {
 	t.Parallel()
 	store, _ := linkedWithChoices(t)

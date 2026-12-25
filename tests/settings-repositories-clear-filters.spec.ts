@@ -7,7 +7,7 @@ import { test } from './server-fixture';
 // the bar beside the filter controls and not inside the search field.
 // https://github.com/alrayyes/forge-dashboard/issues/5066
 
-const repo = (name: string, autoUpdateBranch = false) => ({
+const repo = (name: string, own = false) => ({
   forge: 'github',
   fullName: `owner/${name}`,
   url: `https://example.test/owner/${name}`,
@@ -16,13 +16,15 @@ const repo = (name: string, autoUpdateBranch = false) => ({
   ignored: false,
   ignoredPRs: false,
   ignoredIssues: false,
-  autoUpdateBranch,
+  autoUpdateBranch: own,
   rebaseBots: false,
+  autoUpdateBranchOwn: own,
+  rebaseBotsOwn: false,
 });
 
-// One repository differs, so the Auto-update pills are offered.
+// One repository has its own setting, so the Setting pills are offered.
 const mixed = [repo('a', true), repo('b'), repo('c')];
-// One forge and equal toggles: no pill group, only the search box.
+// One forge and no own setting: no pill group, only the search box.
 const alike = [repo('a'), repo('b'), repo('c')];
 
 async function open(
@@ -61,8 +63,8 @@ const clearButton = (page: Page) =>
 // Leaves two rows, so the search box and the button are both drawn.
 const filterToTwo = (page: Page) =>
   page
-    .getByRole('radiogroup', { name: 'Auto-update', exact: true })
-    .getByRole('radio', { name: 'Off', exact: true })
+    .getByRole('radiogroup', { name: 'Setting', exact: true })
+    .getByRole('radio', { name: 'Default', exact: true })
     .click();
 
 const look = (button: Locator) =>

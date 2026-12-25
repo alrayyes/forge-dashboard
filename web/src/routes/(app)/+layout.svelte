@@ -10,8 +10,6 @@
   import Footer from "#lib/Footer.svelte";
   // Listens from the first page load, not only once Settings is open.
   import "#lib/install-prompt.svelte.js";
-  import { forgetInstall } from "#lib/features/connections/index.js";
-  import { boardNeedsSetup } from "#lib/setup-gate.js";
   import type { DashboardReadData } from "#lib/dashboard-read.svelte.js";
   import {
     renewDashboardRead,
@@ -75,10 +73,7 @@
     onretry: () => location.reload(),
   });
 
-  // SvelteKit's own reactive current-URL, replacing nav.js's
-  // `a.pathname === window.location.pathname` DOM query (design.md -
-  // Decisions: "Current-page detection uses SvelteKit's own
-  // $page.url.pathname").
+  // SvelteKit's own reactive current-URL.
   const currentPath = $derived(page.url.pathname);
 
   // route is the route this layout's own links mean ("/insights"). The links
@@ -101,13 +96,8 @@
 
   // Disclaimer, privacy and Help are inside this (app) route
   // group by file location, but are meant to stay reachable without a
-  // session (nav.js's old behavior read a document.body.dataset.
-  // pageRequiresAuth = "false" flag these pages set, and skipped
-  // its redirect-to-login on a 401 — see the fetch below). Rather than
-  // that DOM flag (a mount-order race between this layout's onMount and
-  // each page's own, and nothing sets it once nav.js is retired here),
-  // this reuses isCurrentRoute's own tolerant path matching against
-  // currentPath directly: no child-to-parent signaling needed.
+  // session, so this checks the path directly with isCurrentRoute's own
+  // tolerant matching: no child-to-parent signaling needed.
   const PUBLIC_ROUTES = ["/disclaimer", "/licence", "/privacy"];
 
   // Help and its docs: the header icon and the More sheet's row are current
@@ -194,21 +184,6 @@
   );
   const showBots = $derived(navLinkShown(bots, isCurrentRoute("/bots")));
 
-  // nav.js used to be a plain DOM-query IIFE — its own logic is ported
-  // above/below as real Svelte state now. footer.js's own injection is
-  // gone too: Footer.svelte (imported above) is rendered directly at the
-  // end of this layout's template instead (alrayyes/forge-dashboard's
-  // shared-footer-component change).
-  // Where this page was opened, query and all. Taken now because Settings
-  // drops a sign-in's query before the gate below has answered.
-  const openedAt =
-    typeof window === "undefined"
-      ? undefined
-      : {
-          pathname: window.location.pathname,
-          search: window.location.search,
-        };
-
   // Set by onMount, which owns the poller the move has to nudge.
   let onNavigated: (() => void) | undefined;
   // A tap on a tab shows at once, and a move that stalls (the next page's code
@@ -234,19 +209,12 @@
   });
 
   onMount(() => {
-    // A dashboard page means any app install Settings started is over, so
-    // /setup must not send a later visit back there. pageshow covers Back.
-    forgetInstall();
     // The last page's counts, so the pills are not empty until the first
     // answer. Only where a 401 sends the visitor to sign in: a public page has
     // no one to ask, so it seeds once the session has answered, below.
     if (!isPublicRoute()) seedNavCounts();
     // Back closes an open dialog where the browser does not do it itself.
     const stopBackClosing = backClosesDialogs(window);
-    const onShown = (e: PageTransitionEvent) => {
-      if (e.persisted) forgetInstall();
-    };
-    window.addEventListener("pageshow", onShown);
     // The header no longer has its own toggle (#352 — theme is a
     // Settings-only control now); this is the "did another device
     // change it" half, reconciling the fast local cookie theme the inline script
@@ -410,12 +378,11 @@
     // a click too: it runs at mount and again on every move to a page that
     // needs a session. Disclaimer and privacy (see isPublicRoute above) stay
     // put on a 401 instead of redirecting.
-    let setupChecked = false;
     // When the server last said this session is good. A click soon after
     // needs no second question; a session that ended is found on a later one.
     const SESSION_FRESH_MS = 30_000;
     let sessionOkAt = 0;
-    function checkSession(at: { pathname: string; search: string }) {
+    function checkSession() {
       fetch("/api/v1/auth/session", {
         headers: { Accept: "application/json" },
       })
@@ -442,20 +409,10 @@
           sessionState.kind = session.kind;
           sessionState.name = session.displayName;
           sessionState.login = session.username;
+          sessionState.signedInWith = session.signedInWith ?? "";
           // A session exists, so the last page's counts are this visitor's.
           seedNavCounts();
           keptSnapshot.resume();
-          // A board with nothing linked has nothing to show: the first-login
-          // page is where it gets set up (#4026). Public pages stay put.
-          if (!isPublicRoute() && !setupChecked) {
-            setupChecked = true;
-            boardNeedsSetup(fetch, at).then((needs) => {
-              if (needs && !gone) {
-                allowLeaving();
-                window.location.href = "/setup";
-              }
-            });
-          }
           if (polling) return;
           // From here on every read arms the next one, answered or not.
           polling = true;
@@ -467,7 +424,7 @@
           settleFirstRefresh();
         });
     }
-    checkSession(openedAt ?? { pathname: "/", search: "" });
+    checkSession();
 
     // This layout stays mounted across a click, so what a page load used to
     // start over is started over here: the shared read is asked again, the
@@ -479,10 +436,7 @@
     onNavigated = () => {
       renewDashboardRead();
       if (!isPublicRoute() && Date.now() - sessionOkAt > SESSION_FRESH_MS) {
-        checkSession({
-          pathname: window.location.pathname,
-          search: window.location.search,
-        });
+        checkSession();
       }
       if (polling) loadNavCounts();
     };
@@ -498,23 +452,12 @@
       navAbort?.abort();
       setDashboardRereader(null);
       document.removeEventListener("visibilitychange", onVisible);
-      window.removeEventListener("pageshow", onShown);
       stopBackClosing();
     };
   });
 </script>
 
-<!--
-  The header/nav/footer chrome every page shares — ported from the vanilla
-  pages' duplicated HTML (internal/api/static/*.html) rather than redesigned,
-  so footer.js keeps working unmodified: it's a plain DOM-query script with
-  no framework coupling, matching the same ids/classes this markup still
-  carries. nav.js itself is no longer loaded here — its session fetch,
-  current-page highlight and sign-out are all real
-  Svelte state now (see the script block above and the mobile bottom tab
-  bar below); nav.js stays in the tree only for the three unauthenticated
-  pages that still load it directly.
--->
+<!-- The header, nav and footer chrome every page shares. -->
 <div class="wrap">
   <header>
     <a class="brand" href="/" aria-label="Forge Board home">

@@ -8,8 +8,6 @@ import {
   forgeBrandMarkOf,
   forgeIds,
   forgeLabelOf,
-  forgeListText,
-  forgesManagedBy,
   forgeToneClassOf,
   isKnownForge,
   parseAutoMergeManager,
@@ -249,14 +247,6 @@ describe('the known forges', () => {
 
     expect(forgeIds()).toEqual([]);
   });
-
-  test('the list reads as prose, quoted, and as nothing before a read', () => {
-    expect(forgeListText()).toBe('');
-    registerForgeCapabilities([{ forge: 'github' }, { forge: 'forgejo' }]);
-    expect(forgeListText()).toBe('"github" or "forgejo"');
-    registerForgeCapabilities([{ forge: 'gitea' }]);
-    expect(forgeListText()).toBe('"github", "forgejo" or "gitea"');
-  });
 });
 
 const INHERITED_KEYS = [
@@ -453,16 +443,6 @@ describe('autoMergeManagerOf', () => {
       { forge: 'forgejo', capabilities: { autoMergeManager: 'unknown' } },
     ]);
     expect(autoMergeManagerOf('forgejo')).toBe('unknown');
-  });
-
-  test('forgesManagedBy lists only the forges that said so', () => {
-    registerForgeCapabilities([
-      { forge: 'github', capabilities: { autoMergeManager: 'forge' } },
-      { forge: 'forgejo', capabilities: { autoMergeManager: 'app' } },
-      { forge: 'c', capabilities: { autoMergeManager: 'unknown' } },
-    ]);
-    expect(forgesManagedBy('app')).toEqual(['forgejo']);
-    expect(forgesManagedBy('forge')).toEqual(['github']);
   });
 });
 

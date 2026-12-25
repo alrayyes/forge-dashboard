@@ -22,22 +22,23 @@ Under **Tell me when**, each switch saves as you press it:
 - **It's green again.** Off by default. When on, the green notice replaces the
   red one.
 - **Someone requests your review.**
-- **A new security alert opens.** Not for alerts already open, and not for the
-  ones open when the board starts. Today it covers only dependency alerts. The
-  notice gives the repository, how many opened and the severity when known.
+- **A new security alert opens.** Not for alerts already open. A dependency
+  alert gives the repository, the count and the severity when known. A GitHub
+  secret or code scanning alert arrives by webhook and names the repository,
+  never the secret.
 - **A run waits for approval.**
 
-These choices count for every device. A notice names the repository and what
-happened, never the title of a commit, pull request or alert. Tap it and the
-board opens.
+These choices cover every device. A notice names the repository and what
+happened, never a commit, pull request or alert title. Tap it for that
+repository on **Branches**, or the pull request to review.
 
-**The dashboard estimates this.** It compares one read of
-your repositories with the next to spot a change, so one that reverts in
-between can be missed.
+**The dashboard estimates this.** It compares one read with the next to spot a
+change, so one that reverts in between can be missed. A webhook
+redelivered after a restart notifies again.
 
 ## On an iPhone or iPad
 
-An iPhone or iPad only sends notifications to a web app on the Home Screen.
+An iPhone or iPad only notifies from a web app on the Home Screen.
 
 1. In Safari, choose Share, then **Add to Home Screen**.
 2. Open Forge Board from the Home Screen and sign in. It signs in separately
@@ -46,9 +47,9 @@ An iPhone or iPad only sends notifications to a web app on the Home Screen.
 
 ## If the browser is blocking them
 
-After **Block**, the browser won't ask again. Allow notifications
-for the board in the browser's site settings, usually from the icon left of the
-address, then press the switch. The card shows the steps for your browser.
+After **Block**, the browser won't ask again. Allow notifications in its site
+settings, usually from the icon left of the address, then press the switch. The
+card shows the steps.
 
 ## If nothing arrives
 
@@ -67,4 +68,4 @@ address, then press the switch. The card shows the steps for your browser.
   Firefox or Safari.
 - Notices stop on a device you haven't used for a long time: turn the switch on
   again there.
-- Your system's own settings can also silence a browser.
+- Your system settings can silence a browser too.

@@ -7,7 +7,13 @@ import {
   type MockRoute,
   mockFetch,
 } from '../../../../.storybook/mock-fetch.js';
+import {
+  resetDashboardRead,
+  settleDashboardRead,
+} from '../../dashboard-read.svelte.js';
 import type { Schema } from '../../data/api.js';
+import { resetForgeCapabilities } from '../../forges.js';
+import { teachShippedForges } from '../../forges-fixture.js';
 import ConnectionsCards from './ConnectionsCards.svelte';
 
 // The two Connections cards as the Settings page draws them: the token and
@@ -19,7 +25,6 @@ const settings = {
   githubOAuthConnected: false,
   githubLogin: '',
   githubAppInstalled: false,
-  forgejoOAuthConfigured: false,
   forgejoOAuthConnected: false,
   forgejoUrl: '',
 } as unknown as Schema<'SettingsResponse'>;
@@ -54,27 +59,6 @@ const base = {
   ondisconnecting: () => {},
   ondisconnected: () => {},
 };
-
-test('asks for no token and no username on either forge', async () => {
-  await render(ConnectionsCards, base);
-  await expect
-    .element(page.getByRole('heading', { name: 'GitHub', level: 2 }))
-    .toBeVisible();
-  await expect
-    .element(page.getByRole('heading', { name: 'Forgejo', level: 2 }))
-    .toBeVisible();
-  await expect.element(page.getByLabelText('Instance URL')).toBeVisible();
-  await expect
-    .element(page.getByLabelText(/^Personal access token/))
-    .not.toBeInTheDocument();
-  await expect
-    .element(page.getByLabelText(/^API token/))
-    .not.toBeInTheDocument();
-  await expect.element(page.getByLabelText(/Username/)).not.toBeInTheDocument();
-  await expect
-    .element(page.getByLabelText(/installation ID/))
-    .not.toBeInTheDocument();
-});
 
 test('says Dependabot commands go out as the signed-in account', async () => {
   await render(ConnectionsCards, base);
@@ -223,7 +207,6 @@ const connected = {
   ...settings,
   githubOAuthConnected: true,
   githubLogin: 'octo-demo',
-  forgejoOAuthConfigured: true,
   forgejoOAuthConnected: true,
   forgejoLogin: 'octo-demo',
   forgejoUrl: 'https://git.example.com',
@@ -339,11 +322,29 @@ test('Forgejo: tells the page when a sign-in form holds something typed', async 
   const onpending = vi.fn();
   await render(ConnectionsCards, {
     ...base,
-    savedSettings: { ...settings, forgejoOAuthConfigured: true },
+    savedSettings: settings,
     setupFacts,
     onpending,
   });
   await expect.poll(() => onpending.mock.lastCall?.[0]).toBe(false);
   await page.getByLabelText(/^Client ID/).fill('demo-client');
   await expect.poll(() => onpending.mock.lastCall?.[0]).toBe(true);
+});
+
+test("each card heading leads with its forge's mark, also when the read lands late (#8510)", async () => {
+  await render(ConnectionsCards, base);
+  teachShippedForges();
+  settleDashboardRead({
+    generatedAt: new Date().toISOString(),
+    forges: [],
+  } as never);
+
+  for (const name of ['GitHub', 'Forgejo']) {
+    const heading = page.getByRole('heading', { name, exact: true, level: 2 });
+    await expect
+      .poll(() => heading.element().querySelector('svg.forge-mark'))
+      .not.toBeNull();
+  }
+  resetDashboardRead();
+  resetForgeCapabilities();
 });

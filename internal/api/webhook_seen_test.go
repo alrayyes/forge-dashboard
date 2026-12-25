@@ -24,7 +24,7 @@ func TestWebhook_RecordsTheEventClassPerRepo(t *testing.T) {
 	srvURL, sessionCookie, service := newTestServerWithService(t, source, func(_ time.Duration, f func()) func() bool {
 		return time.AfterFunc(time.Millisecond, f).Stop
 	})
-	require.Eventually(t, func() bool { return source.fetchCalls.Load() >= 1 }, time.Second, 5*time.Millisecond)
+	require.Eventually(t, func() bool { return source.fetchCalls.Load() >= 1 }, pollBudget, 5*time.Millisecond)
 	token, secret := webhookCredentials(t, srvURL, sessionCookie)
 
 	send := func(repo, event string) {
@@ -48,9 +48,9 @@ func TestWebhook_RecordsTheEventClassPerRepo(t *testing.T) {
 
 		return ok
 	}
-	require.Eventually(t, func() bool { return seen("checked", dashboard.EventClassCheck) }, time.Second, 5*time.Millisecond, "a check_run delivery marks checks seen")
-	require.Eventually(t, func() bool { return seen("chatty", dashboard.EventClassOther) }, time.Second, 5*time.Millisecond)
-	require.Eventually(t, func() bool { return seen("pulls", dashboard.EventClassPullRequest) }, time.Second, 5*time.Millisecond,
+	require.Eventually(t, func() bool { return seen("checked", dashboard.EventClassCheck) }, pollBudget, 5*time.Millisecond, "a check_run delivery marks checks seen")
+	require.Eventually(t, func() bool { return seen("chatty", dashboard.EventClassOther) }, pollBudget, 5*time.Millisecond)
+	require.Eventually(t, func() bool { return seen("pulls", dashboard.EventClassPullRequest) }, pollBudget, 5*time.Millisecond,
 		"the class the adapter read is the one recorded")
 	assert.False(t, seen("chatty", dashboard.EventClassCheck), "a comment delivery must not mark checks seen")
 

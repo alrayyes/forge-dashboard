@@ -5,8 +5,8 @@
 //
 // The chip is the design's merge-state slot (#6482). Its priority is Conflict,
 // Stopped, Waiting for the forge, Behind; a ready row has no chip (none).
-// Stopped is a refused merge or an empty pull request only: failing checks (`checks_failing`) are the CI
-// pill's to say, and `ci` is passed through untouched so the pill stays Failed.
+// Stopped is a refused merge or an empty pull request only: failing checks
+// (`checks_failing`) are the CI pill's to say (effective-ci.ts).
 // The row draws Stopped and Behind from it. Conflict and Waiting for the forge
 // still follow the page's older helpers, which read the same facts through
 // this function where they agree.
@@ -21,8 +21,6 @@ export type MergeChip = 'conflict' | 'stopped' | 'waiting' | 'behind' | 'none';
 type RowWait = 'status-unknown' | 'conflict-check' | 'ci';
 
 export type RowState = {
-  // The CI result as the server sent it. Never replaced by Stopped.
-  ci: string;
   // `confirmed` is a conflict a person has to fix; `unconfirmed` is one the
   // forge's flag never confirmed (#3308).
   conflict: 'confirmed' | 'unconfirmed' | null;
@@ -35,7 +33,6 @@ export type RowState = {
 
 type Facts = Pick<
   PullRequestItem,
-  | 'ci'
   | 'mergeStatus'
   | 'conflictConfirmed'
   | 'behind'
@@ -66,7 +63,6 @@ export function rowState(
   const chip = chipOf(pr, { conflict, stopped, waiting, wait });
 
   return {
-    ci: pr.ci,
     conflict,
     chip,
     chipLabel: labelOf(chip, pr.baseBranch),

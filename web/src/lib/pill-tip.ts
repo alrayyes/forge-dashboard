@@ -36,7 +36,23 @@ const TIP_SHOWN = 'data-tip-shown';
  * :focus-visible, which would show a tip the reader never asked for.
  */
 export function showPillTip(pill: Element, host: Element) {
-  if (pill.matches(':focus-visible')) host.setAttribute(TIP_SHOWN, '');
+  if (pill.matches(':focus-visible')) openTip(host);
+}
+
+/** How close to the window's edge a tip may sit. */
+const EDGE = 8;
+
+// A tip opens rightwards from its pill, and a pill can sit anywhere along a
+// title's chips (#8473), so one that would run off the window is moved back.
+// Anchor positioning would do it in CSS, but is not Baseline yet.
+function openTip(host: Element) {
+  host.setAttribute(TIP_SHOWN, '');
+  const tip = host.querySelector<HTMLElement>('.pill-tip');
+  if (!tip) return;
+  tip.style.translate = '';
+  const { left, right } = tip.getBoundingClientRect();
+  const over = right - (document.documentElement.clientWidth - EDGE);
+  if (over > 0) tip.style.translate = `${-Math.min(over, left - EDGE)}px`;
 }
 
 export function hidePillTip(host: Element) {
@@ -57,7 +73,7 @@ export function dismissPillTip(host: Element, event: KeyboardEvent) {
  */
 export const touchPillTip = (host: HTMLElement) =>
   touchTip(host, {
-    show: () => host.setAttribute(TIP_SHOWN, ''),
+    show: () => openTip(host),
     hide: () => host.removeAttribute(TIP_SHOWN),
   });
 

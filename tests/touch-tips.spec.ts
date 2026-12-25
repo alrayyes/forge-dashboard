@@ -131,13 +131,6 @@ async function serve(
   await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
     route.abort(),
   );
-  await page.route('**/api/v1/settings/bot-pr-updates', (route: Route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ allowBotPrUpdates: false }),
-    }),
-  );
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       status: 200,
@@ -151,6 +144,7 @@ async function serve(
         ...countFields(navCountsFor(pullRequests, 0)),
         repos: body.repos ?? [],
         hiddenDrafts: 0,
+        repoDefaults: { autoUpdateBranch: false, rebaseBots: false },
         ...draftFields({ pullRequests: 0, releases: 0, bots: 0 }),
         ...branchFields({
           generatedAt: new Date().toISOString(),
@@ -189,6 +183,8 @@ const families: Family[] = [
             ignoredIssues: false,
             autoUpdateBranch: false,
             rebaseBots: false,
+            autoUpdateBranchOwn: false,
+            rebaseBotsOwn: false,
           },
         ],
       });
@@ -264,7 +260,7 @@ const families: Family[] = [
           pr({ number: 3, repo: 'alrayyes/other' }),
         ],
       });
-      await page.goto('/insights.html');
+      await page.goto('/insights.html#pull-requests');
       await page.locator('#repo-pr-ranking [data-chart-row]').first().waitFor();
     },
     host: (page) => page.locator('#repo-pr-ranking [data-chart-row]').first(),
@@ -373,6 +369,8 @@ test.describe('hybrid device', () => {
     }) => {
       await family.open(page);
       const host = family.host(page);
+      // The mouse only reaches what the viewport shows.
+      await host.scrollIntoViewIfNeeded();
       const box = await host.boundingBox();
       if (!box) throw new Error('no box');
       const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];

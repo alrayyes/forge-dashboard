@@ -12,6 +12,15 @@ import (
 // never what an alert is about: anyone can read a lock screen.
 func (s *Service) SecurityAlert(ctx context.Context, a dashboard.SecurityAlert) {
 	title, body := a.Repo+": a new security alert", openBoard
+	tag := "alert:"
+	switch a.Kind {
+	case dashboard.SecurityAlertSecret:
+		// A fixed sentence: nothing of the secret or its type is known here.
+		body, tag = "A secret was found", "alert:secret:"
+	case dashboard.SecurityAlertCodeScanning:
+		tag = "alert:codeScanning:"
+	case dashboard.SecurityAlertDependency:
+	}
 	worst := severityWord(a.Severity)
 	if a.New > 1 {
 		title = fmt.Sprintf("%s: %d new security alerts", a.Repo, a.New)
@@ -25,8 +34,8 @@ func (s *Service) SecurityAlert(ctx context.Context, a dashboard.SecurityAlert) 
 	}
 	s.notify(ctx, func(p Preferences) bool { return p.SecurityAlert }, Payload{
 		Title: title, Body: body,
-		// A second alert on the same repository replaces the first.
-		Tag: fmt.Sprintf("alert:%s:%s", a.Forge, a.Repo), URL: branchURL(a.Repo),
+		// A second alert of one kind on the same repository replaces the first.
+		Tag: fmt.Sprintf("%s%s:%s", tag, a.Forge, a.Repo), URL: branchURL(a.Forge, a.Repo),
 	})
 }
 

@@ -34,13 +34,11 @@ received a signature-verified delivery for that repo. For why a forge refuses
 requests, see [Why a forge limits your
 requests](../why-the-forge-limits-your-requests.md).
 
-The page this replaced is gone. Its addresses, `/webhooks.html` and
-`/webhooks`, send you to Settings, Repositories. The per-repo controls
-(Auto-update, bot-rebase and Ignore) live in that group. Auto-update and
+The per-repo controls (Auto-update, bot-rebase and Ignore) are in Settings,
+Repositories. Auto-update and
 bot-rebase are described under [Update branches
 automatically](../update-branches-automatically.md). Settings has no Webhooks
-card, and old `#webhooks` and `#webhook-howto` links open Integrations and
-security.
+card.
 
 ## When the dashboard can't create a hook
 
@@ -92,7 +90,7 @@ request or a comment but never to that pull request's checks finishing.
 | An issue opening or closing                                                                     | Issues                                             | Issue                                                                                      |
 | A milestone being renamed, given a new due date, closed or deleted                              | Milestones                                         | none: an issue event marks the list stale; a visit to the page reads a list 90 s old again |
 | A sub-issue being added to or removed from an issue                                             | Sub-issues                                         | none: Forgejo has no sub-issues                                                            |
-| A blocker being added or removed                                                                | Issue dependencies                                 | none: Forgejo's are not read yet                                                           |
+| A blocker being added or removed                                                                | Issue dependencies                                 | none: read at the next refresh                                                             |
 | A comment on an issue or a pull request, which also moves "Last activity"                       | Issue comments                                     | Issue Comment, Pull Request Comment                                                        |
 | A review on a pull request, or a comment on its diff                                            | Pull request reviews, Pull request review comments | Pull Request Review Approved, Pull Request Review Rejected, Pull Request Review Comment    |
 | A review thread being resolved or unresolved (GitHub only)                                      | Pull request review threads                        | not tracked                                                                                |
@@ -396,6 +394,23 @@ taken back and counted nowhere, neither as a difference nor as an agreement. It
 is taken back once, and only within a day of the comparison. A difference left
 over is a cause the dashboard cannot yet name.
 
+The default branch's row shows the newest commit with CI, which is not always
+the one the branch is at: a `[skip ci]` commit has no checks, and a commit's
+checks can start after the push. GitHub's read also says which commit the
+branch is at, so a push is compared with that one. Forgejo's read takes the
+commit from the Actions runs, so there a row at the pushed commit counts as
+agreement. A row at another commit counts as a difference when the same runs
+list also has a run of the pushed commit on the branch: the forge knows the
+commit, and what it shows is something else. Without such a run it counts as
+nothing, since a `[skip ci]` commit and a run not created yet look the same. It
+also counts as nothing when the row is still at the commit the branch was at
+before the push, because a force push back to a commit that ran earlier reads
+that way until its new run exists.
+
+Asking Forgejo for the branch would answer every push, and was turned down. It
+sends no ETag, so that read can't be cached or made conditional, and each one is
+a full request. The runs list is read anyway, so this check costs none.
+
 ## Pull requests and issues that change state
 
 A delivery that closes, merges or reopens a pull request is also remembered and,
@@ -407,6 +422,10 @@ nothing. Taking the pull request off the board, and putting it back, is the
 hold described further down for a `closed` delivery, which works on its own. A
 delivery already compared is not counted again when the forge sends it a second
 time.
+
+A `closed` delivery also adds the pull request to the list of those closed in
+the last 90 days, and a `reopened` one takes it off. One that doesn't say
+enough to list it is left to the next poll.
 
 An issue that a delivery closes or reopens is treated the same way, and so is
 one GitHub reports deleted or transferred, which Forgejo has no delivery for:

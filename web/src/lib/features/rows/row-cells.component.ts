@@ -1,6 +1,7 @@
 import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { afterEach, beforeEach, expect, test } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
 import {
   type ClosingIssue,
   closingPillId,
@@ -974,6 +975,25 @@ function drawReview(
   return { el, pill: el.querySelector('button') as HTMLButtonElement };
 }
 
+// #8473: in the title cell the pill can sit at either edge of a phone, so the
+// tip is nudged back on screen rather than anchored to one side.
+test.each(['left', 'right'])(
+  'the tip of a pill at the %s edge of a phone stays on screen',
+  async (side) => {
+    await page.viewport(390, 844);
+    const { el, pill } = drawReview(talk);
+    el.style.cssText = `position: fixed; top: 100px; ${side}: 8px`;
+    await userEvent.tab();
+    expect(document.activeElement).toBe(pill);
+    const tip = el.querySelector('[role="tooltip"]') as HTMLElement;
+    const box = tip.getBoundingClientRect();
+
+    expect(box.width).toBeGreaterThan(0);
+    expect(box.left).toBeGreaterThanOrEqual(0);
+    expect(box.right).toBeLessThanOrEqual(390);
+  },
+);
+
 test('draws the comment pill with its words, count and tip', () => {
   const opened: string[] = [];
   const { el, pill } = drawReview(talk, (id) => opened.push(id));
@@ -1373,8 +1393,6 @@ const linkedCiOf = createRowChips({
   openPipelineDialog: () => {},
   proactiveActionLockReason: () => null,
   isSettled: () => false,
-  rowUpdateBranchOffer: () => null,
-  mergeBusy: () => false,
   fixRequested: () => false,
   updateRequested: () => false,
   queuedLive: () => null,

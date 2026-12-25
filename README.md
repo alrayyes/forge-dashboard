@@ -24,9 +24,9 @@ docker run --rm -p 8080:8080 -v forge-dashboard-data:/data \
   ghcr.io/alrayyes/forge-dashboard:latest
 ```
 
-Open <http://localhost:8080>, register a passkey, then link GitHub or Forgejo
-on the setup page the board sends you to ([set up your
-board](docs/set-up-your-board.md)). Forgejo needs only an OAuth app on your
+Open <http://localhost:8080>, create a passkey, then link GitHub or Forgejo
+on the setup page that opens, or skip that and do it later in Settings ([set up
+your board](docs/set-up-your-board.md)). Forgejo needs only an OAuth app on your
 instance ([connect Forgejo](docs/connect-forgejo.md)). GitHub needs a GitHub
 App first, and [creating one](docs/create-a-github-app-from-settings.md) asks
 for an HTTPS address. Settings keeps the other options. On the next run, export
@@ -66,15 +66,18 @@ The pages:
   green to the share of closed issues, with the count beside it.
 - **Milestones**. Every milestone of your tracked repositories in one list, with
   its progress and due date. Open ones by due date, an amber edge on the
-  overdue and a green one on those with nothing left open. Filter by state, due
+  overdue and a green one on those with everything closed. Filter by state, due
   date, forge and search.
 - **Releases**. Release pull requests waiting to ship.
 - **Release details**. The release notes a release pull request publishes.
 - **Bots**. Dependabot and Renovate pull requests, with a rebase-all action.
 - **Bot details**. A bot pull request, its generated text collapsed.
-- **Insights**. Charts of CI state, the busiest repos, how long issues take to
-  close, the open backlog with what opened and closed each day, and API rate
-  limits. All but the rate limits
+- **Insights**. Three tabs. **Issues** charts the open backlog with what opened
+  and closed each day, how long issues take to close, their age and the busiest
+  repos. **Pull requests** charts its own open backlog, how long pull requests
+  take to merge, their age, CI state and busiest repos. The
+  **API limits** tab shows each forge's rate limits. A link such as
+  `/insights.html#pull-requests` opens a tab. All charts but the rate limits
   grow their bars and count their numbers up, unless your device asks for
   reduced motion.
 - **Audit log**. What the server did, newest first: the merges, closes, re-runs
@@ -86,17 +89,19 @@ The pages:
   failed, the reason the server gave, and jump to its pull
   request; copy one event, or all the results with the query that asked, as JSON.
 - **Settings**. Five groups, one at a time: display, connections, behaviour,
-  integrations and security, and repositories (per-repo auto-update, rebase bots
+  integrations, and repositories (per-repo auto-update, rebase bots
   and ignore).
+- **Account**. Who is signed in, the passkeys, and the linked forge accounts
+  with their sign-in switch and Disconnect.
 - **Repositories**. The per-repo controls in Settings: auto-update, rebase bots
-  and ignore as icon toggles, filters for each, and a notice for repos that
-  refresh on a schedule.
+  and ignore as icon toggles, one default each for auto-update and rebase bots,
+  filters, and a notice for repos that refresh on a schedule.
 - **Repositories on a phone**. The same list as cards at 390px, with the label
   on the left and the toggle on the right.
 - **Branches on a phone**. A "Polling only" chip marks repos without a webhook,
   linking to Settings.
 - **Login**. Passkey sign-in.
-- **First-login setup**. Where a board with nothing linked lands. For GitHub or
+- **First-login setup**. Opens once, after the first passkey. For GitHub or
   Forgejo: authorize, install, then see the repositories. Shown waiting on the
   GitHub install.
 - **First-login setup, ready**. The same page once GitHub shows its repositories
@@ -123,6 +128,7 @@ the history of `main`.
 | Release details                          | ![Screenshot of Release details in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/release-dialog-light.png)                         | ![Screenshot of Release details in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/release-dialog-dark.png)                         |
 | Bots                                     | ![Screenshot of Bots in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/bots-light.png)                                              | ![Screenshot of Bots in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/bots-dark.png)                                              |
 | Bot details                              | ![Screenshot of Bot details in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/bot-dialog-light.png)                                 | ![Screenshot of Bot details in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/bot-dialog-dark.png)                                 |
+| Milestones                               | ![Screenshot of Milestones in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/milestones-light.png)                                  | ![Screenshot of Milestones in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/milestones-dark.png)                                  |
 | Insights, with Backlog and Time to close | ![Screenshot of Insights, with Backlog and Time to close in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/insights-light.png)      | ![Screenshot of Insights, with Backlog and Time to close in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/insights-dark.png)      |
 | Audit log                                | ![Screenshot of Audit log in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/audit-log-light.png)                                    | ![Screenshot of Audit log in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/audit-log-dark.png)                                    |
 | Audit log on a phone                     | ![Screenshot of Audit log on a phone in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/audit-log-phone-light.png)                   | ![Screenshot of Audit log on a phone in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/audit-log-phone-dark.png)                   |
@@ -155,8 +161,10 @@ Forge Board can sit on a home screen or in an app launcher, with its own icon
 and no browser bar. In Chrome, choose the install option in the address bar or
 menu. On an iPhone, choose Share, then Add to Home Screen, in Safari. The
 installed iOS app keeps its own sign-in, so you sign in there once even if
-Safari already has a session. Settings, under Display, shows the steps for
-your browser, with an Install button where the browser offers one.
+Safari already has a session. Where it can help, Settings shows an Install the
+app card under Display: an Install button when your browser offers one, or the
+steps for an iPhone, iPad or Android. Other browsers, and the installed app,
+get no card.
 
 There is no offline mode: a cached page would show stale pull request state, so
 the app needs the server to be reachable. The one service worker only shows
@@ -188,7 +196,8 @@ notifications; it caches nothing. To turn them on, see
   It's what encrypts the forge tokens at rest; there's no
   sensible default for a secret like this one.
 - You link your forges by signing in to them on the setup page, after
-  registering. See [Connect GitHub](docs/connect-github.md) and
+  registering, or later in Settings. See
+  [Connect GitHub](docs/connect-github.md) and
   [Connect Forgejo](docs/connect-forgejo.md). GitHub sign-in needs a GitHub App:
   set it in the [configuration](docs/configuration.md), or create one from
   Settings.
@@ -197,6 +206,9 @@ notifications; it caches nothing. To turn them on, see
   dashboard never asks for the secret. Without the permission, or with secret
   scanning off, nothing is drawn. See
   [Leaked secrets under Needs you](docs/leaked-secrets-under-needs-you.md).
+- **Hide what you've seen.** Hide one line under **Needs you**, all of a kind or
+  the lot, for good or for 7 days, and restore it later. See
+  [Hide lines](docs/leaked-secrets-under-needs-you.md#hide-lines).
 - **Optional: vulnerability reports.** With **`Repository security advisories:
 Read-only`**, a vulnerability someone reported to you privately and that
   awaits your answer shows under **Needs you** with its repository, severity
@@ -221,8 +233,8 @@ Read-only`**, a vulnerability someone reported to you privately and that
   counts the runs waiting for it, and those rows say so. See
   [Offline runners under Needs you](docs/offline-runners-under-needs-you.md).
 - **Optional: access changes.** A new deploy key, a new collaborator or a
-  repository made public shows under **Needs you** with an **Open** link and a
-  **Dismiss** button. On GitHub these come from the webhook and need the
+  repository made public shows under **Needs you** with an **Open** link. On
+  GitHub these come from the webhook and need the
   **`Deployments: Read-only`** and **`Members: Read-only`** (organization)
   permissions for the first two. On Forgejo they come from an hourly read of
   repositories the account owns or administers. Nothing of a key is stored. See

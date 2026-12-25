@@ -41,12 +41,8 @@ func TestFaultOf_ReadsRealTransportErrors(t *testing.T) {
 
 	t.Run("a refused connection", func(t *testing.T) {
 		t.Parallel()
-		l, err := net.Listen("tcp", "127.0.0.1:0")
-		require.NoError(t, err)
-		addr := l.Addr().String()
-		require.NoError(t, l.Close())
-
-		assert.Equal(t, dashboard.FaultRefused, dashboard.FaultOf(getFrom(t, http.DefaultClient, "http://"+addr)))
+		// Nothing serves port 1, and no test server can be given it (#8538).
+		assert.Equal(t, dashboard.FaultRefused, dashboard.FaultOf(getFrom(t, http.DefaultClient, "http://127.0.0.1:1")))
 	})
 
 	t.Run("a host that does not resolve", func(t *testing.T) {

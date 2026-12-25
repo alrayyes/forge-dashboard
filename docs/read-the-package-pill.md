@@ -19,13 +19,28 @@ package, but not which release it belongs to. The dashboard matches its version
 to the release tag, ignoring a leading `v`. A package numbered another way
 shows no pill.
 
+## PyPI and Packagist
+
+GitHub Packages has no PyPI or Composer registry, so publishing to pypi.org or
+Packagist sends no event. For a GitHub repository, a successful deployment to an
+environment named `pypi` or `packagist` gives the release of that tag or commit
+a pill reading `pypi` or `composer`.
+
+**This is the dashboard's inference.** It can be wrong: the deployment may not
+have published anything. A failed or pending deployment shows no pill, and only
+the newest 50 deployments and 30 releases are looked at.
+
+The pill opens the package when the deployment's environment address is its page
+on `pypi.org` or `packagist.org`, such as `https://pypi.org/p/your-package`.
+Otherwise it isn't a link.
+
 ## What it needs
 
-The pills come from the webhook of either forge. On GitHub, tick **Packages** in
-the event list. On Forgejo the dashboard adds **Package** for you. There is no
-extra permission. A package published before the webhook was set up shows after
-the next release. A package version the forge says was deleted loses its pill. On
-Forgejo a package that no repository holds has no pill.
+The other pills come from the webhook of either forge. On GitHub, tick
+**Packages** in the event list. On Forgejo the dashboard adds **Package** for
+you. There is no extra permission. A package published before the webhook was
+set up shows after the next release. A package version the forge says was deleted
+loses its pill. On Forgejo a package that no repository holds has no pill.
 
 See [Which events the webhook listens
 for](which-events-the-webhook-listens-for.md).

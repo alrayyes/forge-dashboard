@@ -305,9 +305,9 @@ test.describe('Main branches page (#1224, #1279)', () => {
     await expect(first).toContainText('main');
     await expect(first).toContainText('d98f3c2');
     await expect(first).toContainText('fix: change in acme/ingress-controller');
-    await expect(first).toContainText(
-      'fix: change in acme/ingress-controller by sre-dev',
-    );
+    // The author has their own column, so the subject no longer names them.
+    await expect(first).not.toContainText('by sre-dev');
+    await expect(first).toContainText('sre-dev');
     await expect(first).toContainText('lint');
     await expect(first).toContainText('e2e-playwright');
     await expect(first).toContainText('12 min ago (ran 4m 12s)');
@@ -1041,7 +1041,8 @@ test.describe('Main branches page (#1224, #1279)', () => {
       const card = await rows(page).first().boundingBox();
       return { slots, pills, card };
     };
-    // Same size in every state; the slot sits top right of its card.
+    // Same size in every state; the slot is the last column of its card,
+    // centred on the row like the others.
     await expect
       .poll(
         async () => {
@@ -1077,11 +1078,15 @@ test.describe('Main branches page (#1224, #1279)', () => {
       .poll(
         async () => {
           const { slots, card } = await readBoxes();
-          return (slots[0]?.y ?? 0) - ((card?.y ?? 0) + 24);
+          return Math.abs(
+            (slots[0]?.y ?? 0) +
+              (slots[0]?.height ?? 0) / 2 -
+              ((card?.y ?? 0) + (card?.height ?? 0) / 2),
+          );
         },
-        { message: 'the slot sits at the top of its card' },
+        { message: 'the slot is centred on its card' },
       )
-      .toBeLessThan(0);
+      .toBeLessThan(2);
   });
 
   test('a cancelled branch says Cancelled in words, links its run, and is not counted as failing (#1950)', async ({
@@ -1324,7 +1329,7 @@ test('Refresh reads the forge, then the list, and locks through the cooldown', a
       ),
     });
   });
-  await page.goto('/main-branches.html');
+  await page.goto('/');
   const button = page.getByRole('button', { name: 'Refresh now' });
   await expect.poll(() => calls).toEqual(['list']);
 
@@ -1347,4 +1352,31 @@ test('Refresh reads the forge, then the list, and locks through the cooldown', a
   await button.click({ force: true });
   await page.waitForTimeout(200);
   expect(calls).toHaveLength(asked);
+});
+
+test('a search marks what made a row match', async ({ page }) => {
+  await mock(
+    page,
+    snapshot([
+      row('acme/ingress-controller', 'failed', {
+        failingJobs: ['lint', 'unit', 'build', 'deploy docs'],
+      }),
+      row('acme/billing', 'passed'),
+    ]),
+  );
+  await page.goto('/');
+  await expect(rows(page)).toHaveCount(2);
+
+  await page.getByRole('searchbox').fill('docs');
+
+  await expect(rows(page)).toHaveCount(1);
+  await expect(
+    page.getByRole('button', { name: 'deploy docs failed' }),
+  ).toBeVisible();
+  await expect(rows(page).locator('mark')).toHaveText(['docs']);
+  await expect(page.getByRole('searchbox')).toBeFocused();
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  expect(results.violations).toEqual([]);
 });

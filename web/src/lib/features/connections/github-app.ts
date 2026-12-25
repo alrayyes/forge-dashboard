@@ -3,6 +3,7 @@
 // (GET and DELETE /api/v1/connections/github/app) and this decides the
 // wording. Anything it does not recognise renders nothing rather than a guess.
 import { hasKeyHeader } from './pem-file';
+import { wayInRefusal } from './refusal';
 
 type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -20,6 +21,9 @@ export type InstallationView = {
   name: string;
   // Null when its permissions could not be checked.
   missing: MissingPermission[] | null;
+  // The optional permissions the app has and this installation has not
+  // accepted, by name.
+  optional: string[];
 };
 
 export type AppView = {
@@ -111,7 +115,11 @@ function optionalNamesOf(raw: unknown): string[] {
 
 // An installation with everything the board needs is left out, and so is an
 // entry this page can't read.
-function installationsOf(raw: unknown): InstallationView[] {
+function installationsOf(
+  raw: unknown,
+  // What the app as a whole lacks: no installation can accept that.
+  appLacks: string[],
+): InstallationView[] {
   if (!Array.isArray(raw)) return [];
   const out: InstallationView[] = [];
   for (const i of raw) {
@@ -119,9 +127,10 @@ function installationsOf(raw: unknown): InstallationView[] {
     const read = i.missingPermissions;
     if (read !== null && !Array.isArray(read)) continue;
     const missing = read === null ? null : missingOf(read);
-    if (missing?.length === 0) continue;
+    const optional = optionalNamesOf(read).filter((n) => !appLacks.includes(n));
+    if (missing?.length === 0 && optional.length === 0) continue;
     const name = text(i.accountLogin) || `Installation ${i.id}`;
-    out.push({ id: i.id, name, missing });
+    out.push({ id: i.id, name, missing, optional });
   }
   return out;
 }
@@ -137,7 +146,10 @@ function appOf(raw: unknown): AppView | null {
     missing: missingOf(raw.missingPermissions),
     optionalMissing: optionalNamesOf(raw.missingPermissions),
     checked: Array.isArray(raw.missingPermissions),
-    installations: installationsOf(raw.installations),
+    installations: installationsOf(
+      raw.installations,
+      optionalNamesOf(raw.missingPermissions),
+    ),
   };
 }
 
@@ -197,7 +209,7 @@ export function recheckNotice(app: {
     const n = app.missing.length;
     return `${checked} The app still lacks ${n} permission${n === 1 ? '' : 's'} the board needs.`;
   }
-  if (app.installations.length > 0) {
+  if (app.installations.some((i) => i.missing === null || i.missing.length)) {
     return `${checked} An installation still lacks a permission the board needs.`;
   }
   return `${checked} The app has every permission the board needs.`;
@@ -364,6 +376,10 @@ export async function removeGitHubApp(
   if (res?.ok) {
     const change = changeOf(await res.json().catch(() => null));
     if (change) return { kind: 'removed', ...change };
+  }
+  const reason = wayInRefusal(await res?.json().catch(() => null));
+  if (reason !== null) {
+    return { kind: 'failed', message: `Not removed: ${reason}.` };
   }
   const refused =
     res !== null && res.status >= 400 && ![502, 503, 504].includes(res.status);
@@ -587,6 +603,14 @@ export async function saveGitHubApp(
 // Why a save did not answer with the new state. `status` is undefined when the
 // answer was lost.
 function saveFailure(status: number | undefined, body: unknown): SaveResult {
+  const reason = wayInRefusal(body);
+  if (reason !== null) {
+    return {
+      kind: 'failed',
+      applied: false,
+      message: `Nothing was saved: ${reason}.`,
+    };
+  }
   if (status === 400) {
     const message = isObject(body) ? text(body.error) : '';
     return {

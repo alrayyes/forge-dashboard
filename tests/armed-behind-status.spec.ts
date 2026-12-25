@@ -101,13 +101,8 @@ test.describe('an armed pull request that is behind (#3428)', () => {
 
     const dialog = await openActionsDialog(row(page));
     await expect(
-      dialog
-        .locator('.behind-widget')
-        .getByRole('button', { name: 'Update branch' }),
-    ).toBeVisible();
-    await expect(
       actionsFooter(dialog).getByRole('button', { name: 'Update branch' }),
-    ).toHaveCount(0);
+    ).toBeVisible();
   });
 
   test('where the repo does not require it, being behind is not blamed and the cancelled run is named', async ({
@@ -124,9 +119,7 @@ test.describe('an armed pull request that is behind (#3428)', () => {
       row(page).getByRole('switch', { name: 'Auto-merge', checked: true }),
     ).toHaveAccessibleDescription(`Waiting for CI. ${cancelledMessage}`);
     await expect(row(page)).not.toContainText('Waiting for update');
-    await expect(row(page).locator('.merge-pill.behind')).toHaveText(
-      'Behind main',
-    );
+    await expect(row(page).locator('.merge-pill.behind')).toHaveCount(0);
   });
 
   test('a refused update (conflict) stays stopped and the armed state stays visible', async ({
@@ -272,7 +265,7 @@ const spent = (pr: MockPR) => {
   });
 };
 
-test('an armed, behind row says so with its chip and its button, whatever it waits on (#6339, #6370)', async ({
+test('an armed, behind row says so with its button and no pill, whatever it waits on (#6339, #6370)', async ({
   page,
 }) => {
   for (const code of ['checks_pending', 'review_required']) {
@@ -284,14 +277,12 @@ test('an armed, behind row says so with its chip and its button, whatever it wai
       row(page).getByRole('button', { name: 'Update branch', exact: true }),
       code,
     ).toBeVisible();
-    await expect(row(page).locator('.merge-pill.behind'), code).toHaveText(
-      'Behind main',
-    );
+    await expect(row(page).locator('.merge-pill.behind'), code).toHaveCount(0);
     await expect(row(page).getByText('Out of date'), code).toHaveCount(0);
   }
 });
 
-test('an armed, behind row with no button says Behind main on a phone, a tablet and a desktop (#6339)', async ({
+test('an armed, behind row with no button keeps Behind main as hidden text on a phone, a tablet and a desktop (#6339)', async ({
   page,
 }) => {
   for (const width of [390, 768, 1280]) {
@@ -299,7 +290,11 @@ test('an armed, behind row with no button says Behind main on a phone, a tablet 
     await page.setViewportSize({ width, height: 900 });
     await open(page, armedRunning(), spent(armedRunning()));
 
-    await expect(row(page).locator('.merge-pill.behind'), where).toBeVisible();
+    await expect(row(page).locator('.merge-pill.behind'), where).toHaveCount(0);
+    await expect(
+      row(page).locator('.status-cell > .sr-only'),
+      where,
+    ).toContainText('Behind main');
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
       where,
@@ -384,9 +379,10 @@ test('a behind stacked child says so by its button, armed or not (#6339)', async
   await expect(outOfDate).toHaveCount(0);
 });
 
-// #6429: the toggle is left of the row's button, armed or not, so two rows
-// never put the pair in opposite order.
-test('the Auto-merge switch and the Behind chip Update branch keep their cells, armed or not, on a phone, a tablet and a desktop (#6429)', async ({
+// #6429: Update branch and the toggle share the action column (#8472), in
+// the same order armed or not, so two rows never put the pair in opposite
+// order.
+test('the Auto-merge switch and Update branch keep their order, armed or not, on a phone, a tablet and a desktop (#6429)', async ({
   page,
 }) => {
   const unarmed = {
@@ -413,28 +409,22 @@ test('the Auto-merge switch and the Behind chip Update branch keep their cells, 
       });
       await expect(update, where).toBeVisible();
 
-      // Update branch is the Behind chip's button (#7280) and the switch is
-      // the action column's: two cells, never in the other's place.
+      const bar = row(page).locator('.row-action-bar');
       await expect(
-        row(page).locator('.behind-widget').getByRole('button', {
-          name: 'Update branch',
-          exact: true,
-        }),
+        bar.getByRole('button', { name: 'Update branch', exact: true }),
         where,
       ).toBeVisible();
       await expect(
-        row(page).locator('.row-action-bar').getByRole('switch', {
-          name: 'Auto-merge',
-        }),
+        bar.getByRole('switch', { name: 'Auto-merge' }),
         where,
       ).toBeVisible();
 
-      // Tab order: the chip's button comes first, then the switch, and back.
-      await update.focus();
+      // Tab order: the switch comes first, then Update branch, and back.
+      await toggle.focus();
       await page.keyboard.press('Tab');
-      await expect(toggle, where).toBeFocused();
-      await page.keyboard.press('Shift+Tab');
       await expect(update, where).toBeFocused();
+      await page.keyboard.press('Shift+Tab');
+      await expect(toggle, where).toBeFocused();
 
       const results = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])

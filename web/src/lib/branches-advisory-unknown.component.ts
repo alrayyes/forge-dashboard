@@ -9,7 +9,7 @@ import {
 } from './dashboard-read.svelte.js';
 
 // The advisories filter's Unknown choice (#6138): the choices cover every row,
-// and Unknown stays drawn, disabled, when no row has it (#6171).
+// and Unknown stays drawn, dimmed and pressable, when no row has it (#8494).
 
 const realFetch = window.fetch;
 
@@ -33,8 +33,7 @@ const row = (fullName: string, advisories?: object) => ({
   ...(advisories ? { advisories } : {}),
 });
 
-const NONE_UNKNOWN =
-  'No branch matching the other filters has unknown advisories';
+const NO_MATCH = 'Nothing matches with the other filters';
 
 const clean = row('acme/clean', { state: 'known', count: 0 });
 const unsure = row('acme/unsure', { state: 'unknown', count: 0 });
@@ -63,9 +62,25 @@ function settle(branches: object[]) {
   } as never);
 }
 
+// The other alert lists, all empty: a row is only clean once they are read.
+const EMPTY_LISTS: [string, object][] = [
+  ['/api/v1/secret-alerts', { alerts: [] }],
+  ['/api/v1/vulnerability-reports', { reports: [] }],
+  ['/api/v1/code-scanning-alerts', { alerts: [] }],
+];
+
+let failing = '';
+
 beforeEach(() => {
-  window.fetch = (() =>
-    new Promise<Response>(() => {})) as unknown as typeof fetch;
+  failing = '';
+  window.fetch = ((input: RequestInfo | URL) => {
+    const url = String(input instanceof Request ? input.url : input);
+    if (failing && url.includes(failing))
+      return Promise.resolve(new Response(null, { status: 500 }));
+    const list = EMPTY_LISTS.find(([path]) => url.includes(path));
+    if (list) return Promise.resolve(Response.json(list[1]));
+    return new Promise<Response>(() => {});
+  }) as typeof fetch;
 });
 
 afterEach(() => {
@@ -99,7 +114,7 @@ test('Unknown has the question-mark glyph and lists the rows with no answer', as
   await render(Branches);
   await expect.poll(() => rows().length).toBe(3);
 
-  expect(label('Unknown')).toBe('Unknown 2');
+  await expect.poll(() => label('Unknown')).toBe('Unknown 2');
   expect(pill('Unknown')?.querySelector('[data-glyph="question"]')).not.toBe(
     null,
   );
@@ -111,15 +126,16 @@ test('Unknown has the question-mark glyph and lists the rows with no answer', as
     .toEqual(['acme/silent', 'acme/unsure']);
 });
 
-test('with no unknown row Unknown is drawn disabled and says why', async () => {
+test('with no unknown row Unknown is dimmed, says why and can be pressed', async () => {
   await page.viewport(1280, 844);
   settle([clean]);
   await render(Branches);
   await expect.poll(() => rows().length).toBe(1);
 
-  expect(label('Unknown')).toBe('Unknown 0');
-  expect(pill('Unknown')?.disabled).toBe(true);
-  expect(pill('Unknown')?.title).toBe(NONE_UNKNOWN);
+  await expect.poll(() => label('Unknown')).toBe('Unknown 0');
+  expect(pill('Unknown')?.disabled).toBe(false);
+  expect(pill('Unknown')?.dataset.noMatch).toBe('true');
+  expect(pill('Unknown')?.title).toBe(NO_MATCH);
 });
 
 test('unknown rows hidden by another filter leave a true reason', async () => {
@@ -131,9 +147,10 @@ test('unknown rows hidden by another filter leave a true reason', async () => {
   await page.getByRole('searchbox').fill('clean');
   await expect.poll(() => rows()).toEqual(['acme/clean']);
 
-  expect(label('Unknown')).toBe('Unknown 0');
-  expect(pill('Unknown')?.disabled).toBe(true);
-  expect(pill('Unknown')?.title).toBe(NONE_UNKNOWN);
+  await expect.poll(() => label('Unknown')).toBe('Unknown 0');
+  expect(pill('Unknown')?.disabled).toBe(false);
+  expect(pill('Unknown')?.dataset.noMatch).toBe('true');
+  expect(pill('Unknown')?.title).toBe(NO_MATCH);
 });
 
 test('an active Unknown stays enabled when the search leaves it nothing', async () => {
@@ -147,10 +164,24 @@ test('an active Unknown stays enabled when the search leaves it nothing', async 
   await page.getByRole('searchbox').fill('clean');
   await expect.poll(() => rows().length).toBe(0);
 
-  expect(label('Unknown')).toBe('Unknown 0');
+  await expect.poll(() => label('Unknown')).toBe('Unknown 0');
   expect(pill('Unknown')?.disabled).toBe(false);
   expect(pill('Unknown')?.getAttribute('aria-checked')).toBe('true');
 });
+
+test.each(EMPTY_LISTS)(
+  'a clean repository is Unknown when %s cannot be read',
+  async (path) => {
+    failing = path;
+    await page.viewport(1280, 844);
+    settle([clean]);
+    await render(Branches);
+    await expect.poll(() => rows().length).toBe(1);
+
+    expect(label('No alerts')).toBe('No alerts 0');
+    expect(label('Unknown')).toBe('Unknown 1');
+  },
+);
 
 test.each(['light', 'dark'])(
   'the choices are axe clean and fit, enabled and disabled, %s',

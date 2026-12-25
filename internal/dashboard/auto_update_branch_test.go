@@ -54,15 +54,20 @@ type fakeAutoUpdateBranchLister struct {
 	forgetBounded bool
 	rebaseBots    map[string]struct{} // repos whose bot pull requests are rebased
 	rebaseBotsErr error
+	// The two defaults, off unless a test sets one.
+	enabledDefault    bool
+	rebaseBotsDefault bool
 }
 
-// RebaseBotsRepos makes the fake a dashboard.RebaseBotsLister too.
-func (f *fakeAutoUpdateBranchLister) RebaseBotsRepos(_ context.Context) (map[string]struct{}, error) {
+// RebaseBotsSetting makes the fake a dashboard.RebaseBotsLister too.
+func (f *fakeAutoUpdateBranchLister) RebaseBotsSetting(_ context.Context) (dashboard.RepoSetting, error) {
 	if f.rebaseBotsErr != nil {
-		return nil, f.rebaseBotsErr
+		return dashboard.RepoSetting{}, f.rebaseBotsErr
 	}
+	setting := dashboard.OwnOn(f.rebaseBots)
+	setting.Default = f.rebaseBotsDefault
 
-	return f.rebaseBots, nil
+	return setting, nil
 }
 
 // ForgetPullRequestAutoUpdates deletes the keys from the choices, as the store
@@ -89,12 +94,14 @@ func (f *fakeAutoUpdateBranchLister) RenovateAuthors(_ context.Context) ([]strin
 	return f.authors, nil
 }
 
-func (f *fakeAutoUpdateBranchLister) AutoUpdateBranchRepos(_ context.Context) (map[string]struct{}, error) {
+func (f *fakeAutoUpdateBranchLister) AutoUpdateBranchSetting(_ context.Context) (dashboard.RepoSetting, error) {
 	if f.err != nil {
-		return nil, f.err
+		return dashboard.RepoSetting{}, f.err
 	}
+	setting := dashboard.OwnOn(f.enabled)
+	setting.Default = f.enabledDefault
 
-	return f.enabled, nil
+	return setting, nil
 }
 
 func (f *fakeAutoUpdateBranchLister) RenovateRebaseLabel(_ context.Context) (string, error) {

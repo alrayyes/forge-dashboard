@@ -102,6 +102,7 @@ export function fullDashboard(
       branches: [],
     }),
     repos: [],
+    repoDefaults: { autoUpdateBranch: false, rebaseBots: false },
     hiddenDrafts: 0,
     ...draftFields({ pullRequests: 0, releases: 0, bots: 0 }),
     autoMerged: [],

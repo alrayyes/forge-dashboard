@@ -56,10 +56,10 @@ func forgejoSignInFlow(t *testing.T) signInFlow {
 		stored: c.storedRows,
 		body: func(returnTo string) string {
 			if returnTo == "" {
-				return `{"instanceUrl":"` + c.forge.server.URL + `"}`
+				return `{"instanceUrl":"` + c.forge.server.URL + `","clientId":"client-id"}`
 			}
 
-			return `{"instanceUrl":"` + c.forge.server.URL + `","returnTo":` + returnTo + `}`
+			return `{"instanceUrl":"` + c.forge.server.URL + `","clientId":"client-id","returnTo":` + returnTo + `}`
 		},
 	}
 }
@@ -124,9 +124,16 @@ func TestSignIn_ComesBackToThePageItStartedFrom(t *testing.T) {
 		settingsError := func(code string) string {
 			return "/settings.html?error=" + code + "&forge=" + forge + "#connections"
 		}
+		accountError := func(code string) string {
+			return "/account.html?error=" + code + "&forge=" + forge
+		}
 		cases := map[string]struct {
 			returnTo, query, want string
 		}{
+			"account, signed in":             {`"account"`, "code=good-code", "/account.html"},
+			"account, denied":                {`"account"`, "error=access_denied", accountError("access_denied")},
+			"account, no code":               {`"account"`, "nothing=here", accountError("invalid_state")},
+			"account, refused code":          {`"account"`, "code=bad-code", accountError("exchange_failed")},
 			"nothing asked, signed in":       {"", "code=good-code", "/setup"},
 			"nothing asked, denied":          {"", "error=access_denied", "/setup?error=access_denied"},
 			"setup, signed in":               {`"setup"`, "code=good-code", "/setup"},
@@ -284,7 +291,7 @@ func TestSignIn_UnreadableSettingsUseTheAttemptUp(t *testing.T) {
 	status, _ := putSettings(t, c.srv.URL, `{"forgejoUrl":"https://pasted.test"}`, c.cookie)
 	require.Equal(t, http.StatusOK, status)
 	status, out := startWith(t, c.srv.URL+"/api/v1/connections/forgejo",
-		`{"instanceUrl":"`+c.forge.server.URL+`","returnTo":"settings"}`, c.cookie)
+		`{"instanceUrl":"`+c.forge.server.URL+`","clientId":"client-id","returnTo":"settings"}`, c.cookie)
 	require.Equal(t, http.StatusOK, status, "%v", out)
 	query := "code=good-code&state=" + consent(t, c.forge, out)
 	exec(t, c, `UPDATE settings SET hide_dependency_dashboard = 'not-encrypted'`)

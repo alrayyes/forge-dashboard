@@ -25,8 +25,6 @@ function chips(over: Partial<RowChipsPage> = {}) {
     openPipelineDialog: () => {},
     proactiveActionLockReason: () => null,
     isSettled: () => false,
-    rowUpdateBranchOffer: () => null,
-    mergeBusy: () => false,
     fixRequested: () => false,
     updateRequested: () => false,
     queuedLive: () => null,
@@ -278,29 +276,22 @@ describe('which words say why a conflict locks a button', () => {
   });
 });
 
-describe('the Behind chip carries the Update branch of its row (#7280)', () => {
-  const behind = pr({
-    behind: true,
-    status: { code: 'behind', message: 'Behind', next: 'x' },
-  });
-  const open = { kind: 'open' as const, press: () => {} };
+describe('what stands beside the pill reads the same CI (#8114)', () => {
+  const counts = { passed: 0, running: 1, waiting: 0, failed: 0 };
+  const running = { ci: 'pending', awaiting: false, counts } as never;
+  const watched = () =>
+    chips({ rowFolds: () => new Map([[prKey(pr()), running]]) });
 
-  test('on a row and in the dialog header', () => {
-    const c = chips({ rowUpdateBranchOffer: () => open });
-    expect(c.mergeFacts(behind, true).behind?.update).toBe(open);
-    expect(c.mergeFacts(behind, false).behind?.update).toBe(open);
+  test('the merge-state facts', () => {
+    expect(watched().mergeFacts(pr(), true).ci).toBe('pending');
+    expect(chips().mergeFacts(pr(), true).ci).toBe('success');
   });
 
-  test('with none while a Merge is confirming or running', () => {
-    const c = chips({
-      rowUpdateBranchOffer: () => open,
-      mergeBusy: () => true,
-    });
-    expect(c.mergeFacts(behind, true).behind?.update).toBeUndefined();
-    expect(c.mergeFacts(behind, true).behind).toBeDefined();
-  });
+  test("a linked pull request's pill, counted from the live jobs", () => {
+    const linked = { forge: 'github', repo: 'demo-owner/demo-repo', number: 7 };
 
-  test('with none where the row has no offer', () => {
-    expect(chips().mergeFacts(behind, true).behind?.update).toBeUndefined();
+    expect(
+      watched().linkedCi({ ...linked, ci: 'success' } as never)?.label,
+    ).toBe('Running');
   });
 });

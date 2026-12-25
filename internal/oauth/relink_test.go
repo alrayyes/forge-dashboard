@@ -41,12 +41,12 @@ func (f *flakyForgejoTokens) SaveOAuthToken(ctx context.Context, forge, instance
 	return f.memoryTokens.SaveOAuthToken(ctx, forge, instance, t)
 }
 
-func (f *flakyForgejoTokens) SaveOAuthAccount(ctx context.Context, forge, instance string, id int64, t *oauth2.Token) error {
+func (f *flakyForgejoTokens) SaveOAuthAccount(ctx context.Context, forge, instance string, id int64, avatar string, t *oauth2.Token) error {
 	if f.failNext.CompareAndSwap(true, false) {
 		return errDiskFull
 	}
 
-	return f.memoryTokens.SaveOAuthAccount(ctx, forge, instance, id, t)
+	return f.memoryTokens.SaveOAuthAccount(ctx, forge, instance, id, avatar, t)
 }
 
 type flakyGitHubTokens struct {
@@ -73,7 +73,7 @@ func forgejoMidRefresh(t *testing.T) (conn *oauth.Forgejo, forge *fakeForgejo, s
 
 	forge = newFakeForgejo(t)
 	store = &flakyForgejoTokens{memoryTokens: &memoryTokens{instance: forge.server.URL, token: expired("access-1", "refresh-1")}}
-	conn = oauth.NewForgejo(t.Context(), "client-id", "client-secret", testRedirect, store)
+	conn = oauth.NewForgejo(t.Context(), testRedirect, store)
 	bearer, ok := conn.Bearer(t.Context(), forge.server.URL)
 	require.True(t, ok)
 	forge.gate, forge.entered = make(chan struct{}), make(chan struct{})
@@ -146,7 +146,7 @@ func TestForgejo_FinishWith_HandsTheWholeLinkToItsSaver(t *testing.T) {
 
 	forge, store, clients := newFakeForgejo(t), &memoryTokens{}, &memoryClients{}
 	forge.publicClient = "owner-client"
-	conn := oauth.NewForgejo(t.Context(), "", "", testRedirect, store)
+	conn := oauth.NewForgejo(t.Context(), testRedirect, store)
 	conn.UseClientStore(clients)
 	state := publicState(t, conn, forge, "owner-client")
 
@@ -195,7 +195,7 @@ func TestForgejo_LinkedClientID(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			conn := oauth.NewForgejo(t.Context(), "", "", testRedirect, tt.store)
+			conn := oauth.NewForgejo(t.Context(), testRedirect, tt.store)
 			conn.UseClientStore(&memoryClients{id: "owners-client"})
 
 			got, err := conn.LinkedClientID(t.Context(), tt.asked)
@@ -206,10 +206,10 @@ func TestForgejo_LinkedClientID(t *testing.T) {
 	}
 }
 
-func (f *flakyGitHubTokens) SaveOAuthAccount(ctx context.Context, forge, instance string, id int64, t *oauth2.Token) error {
+func (f *flakyGitHubTokens) SaveOAuthAccount(ctx context.Context, forge, instance string, id int64, avatar string, t *oauth2.Token) error {
 	if f.failNext.CompareAndSwap(true, false) {
 		return errDiskFull
 	}
 
-	return f.ghTokens.SaveOAuthAccount(ctx, forge, instance, id, t)
+	return f.ghTokens.SaveOAuthAccount(ctx, forge, instance, id, avatar, t)
 }

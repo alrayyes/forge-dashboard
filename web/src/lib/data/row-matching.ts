@@ -97,21 +97,36 @@ export function matchesAutoMerge(
   return true;
 }
 
+// What the refs group can be set to. 'closes' and 'refs' split 'yes' in two.
+export type RefsChoice = 'yes' | 'closes' | 'refs' | 'no';
+
 // The refs choice: 'yes' keeps a pull request that references or closes an
 // issue, or an issue a pull request references or closes; 'no' keeps the
-// rest. A close is the strong form of a ref, so there is no separate closing
-// filter (#3655). Nothing sent counts as no link.
+// rest. A close is the strong form of a ref, so there is one group for both
+// (#3655). Inside it, 'closes' keeps a pull request that closes an issue, or
+// an issue a pull request will close, and 'refs' one that is only referenced
+// (#8459, #8489). Nothing sent counts as no link.
 export function matchesRefs(
   item: FilterableItem,
   isPR: boolean,
   value: string | undefined,
 ): boolean {
+  if (value === 'closes' || value === 'refs')
+    return linkRelation(item, isPR) === value;
   if (value !== 'yes' && value !== 'no') return true;
-  const linked = isPR
-    ? (item.closesIssues?.length ?? 0) + (item.refsIssues?.length ?? 0)
-    : (item.linkedPullRequests?.length ?? 0) +
-      (item.referencedByPullRequests?.length ?? 0);
-  return value === 'yes' ? linked > 0 : linked === 0;
+  return (linkRelation(item, isPR) !== undefined) === (value === 'yes');
+}
+
+// The strongest link between a row and the other side, if it has one.
+function linkRelation(
+  item: FilterableItem,
+  isPR: boolean,
+): 'closes' | 'refs' | undefined {
+  const closing = isPR ? item.closesIssues : item.linkedPullRequests;
+  if (closing?.length) return 'closes';
+  const referring = isPR ? item.refsIssues : item.referencedByPullRequests;
+  if (referring?.length) return 'refs';
+  return undefined;
 }
 
 // The From choice: 'outside' keeps what a row marks as an outside contributor's
@@ -137,17 +152,29 @@ export function matchesBlocked(
 }
 
 // How each refs choice reads, on its button and in the active-filter chip.
-export function refsChoiceLabel(isPR: boolean, value: 'yes' | 'no'): string {
+export function refsChoiceLabel(isPR: boolean, value: RefsChoice): string {
   if (isPR)
-    return value === 'yes' ? 'References an issue' : 'References no issue';
-  return value === 'yes'
-    ? 'Has a referencing pull request'
-    : 'No referencing pull request';
+    return {
+      yes: 'References an issue',
+      closes: 'Closes an issue',
+      refs: 'Refs an issue without closing it',
+      no: 'References no issue',
+    }[value];
+  return {
+    yes: 'Has a referencing pull request',
+    closes: 'A pull request will close it',
+    refs: 'Referenced, but no pull request will close it',
+    no: 'No referencing pull request',
+  }[value];
 }
 
 // The short text on a refs button, so Any and both choices share one row on a
 // phone. The full text from refsChoiceLabel is the accessible name.
-export function refsChoiceShort(isPR: boolean, value: 'yes' | 'no'): string {
-  if (isPR) return value === 'yes' ? 'Has issue' : 'No issue';
-  return value === 'yes' ? 'Has PR' : 'No PR';
+export function refsChoiceShort(isPR: boolean, value: RefsChoice): string {
+  return {
+    yes: isPR ? 'Has issue' : 'Has PR',
+    closes: 'Closes',
+    refs: 'Refs only',
+    no: isPR ? 'No issue' : 'No PR',
+  }[value];
 }

@@ -119,6 +119,7 @@ async function open(page: Page, state: State) {
           issues: [],
           repos: [],
           hiddenDrafts: 0,
+          repoDefaults: { autoUpdateBranch: false, rebaseBots: false },
           firstRefreshDone: true,
           recentlyStarted: false,
           ...countFields(navCountsFor(state.prs, 0)),

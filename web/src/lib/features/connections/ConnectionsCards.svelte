@@ -4,6 +4,8 @@
   // save and the refusals, so this draws them and reports what the person
   // does. The Save bar below the cards is ConnectionsSection's.
   import type { Schema } from "#lib/data/api.js";
+  import { dashboardRead } from "#lib/dashboard-read.svelte.js";
+  import ForgeMark from "#lib/ForgeMark.svelte";
   import { skippedAvatarLead } from "#lib/avatar-skipped.js";
   import { awaitsApproval } from "#lib/setup.js";
   import type { Disconnected } from "./disconnect.js";
@@ -62,7 +64,10 @@
 </script>
 
 <div class="card">
-  <h2>GitHub</h2>
+  <!-- The marks are learnt from the dashboard read, which can land late. -->
+  <h2>
+    {#if dashboardRead.data}<ForgeMark forge="github" />{/if}GitHub
+  </h2>
   {#if savedSettings}
     <div class="connection">
       <GitHubConnection
@@ -96,7 +101,9 @@
 </div>
 
 <div class="card">
-  <h2>Forgejo</h2>
+  <h2>
+    {#if dashboardRead.data}<ForgeMark forge="forgejo" />{/if}Forgejo
+  </h2>
   {#if savedSettings}
     <div class="connection">
       <ForgejoConnection

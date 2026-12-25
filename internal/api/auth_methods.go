@@ -40,7 +40,13 @@ func handleAuthMethods(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 
-		registered, err := deps.AuthService.HasAnyRegisteredUser(r.Context())
+		passkey, err := deps.AuthService.HasPasskey(r.Context())
+		if err != nil {
+			serverError(w, r, err, "could not read the sign-in methods")
+
+			return
+		}
+		owned, err := deps.AuthService.HasOwner(r.Context())
 		if err != nil {
 			serverError(w, r, err, "could not read the sign-in methods")
 
@@ -48,10 +54,10 @@ func handleAuthMethods(deps Deps) http.HandlerFunc {
 		}
 
 		forges := []authMethodForge{}
-		if registered {
+		if owned {
 			forges = offeredForges(r.Context(), deps)
 		}
-		writeJSON(w, http.StatusOK, authMethodsResponse{Passkey: registered, RegistrationOpen: !registered, OAuth: forges})
+		writeJSON(w, http.StatusOK, authMethodsResponse{Passkey: passkey, RegistrationOpen: !owned, OAuth: forges})
 	}
 }
 

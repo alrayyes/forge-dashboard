@@ -163,8 +163,8 @@ func TestUnreadableReply_AQuietReadWarnsOnce(t *testing.T) {
 	t.Cleanup(html.Close)
 	cutOff := httptest.NewServer(http.HandlerFunc(cutOffReply))
 	t.Cleanup(cutOff.Close)
-	gone := httptest.NewServer(http.NotFoundHandler())
-	gone.Close()
+	// Nothing serves port 1, and no test server can be given it (#8538).
+	const gone = "http://127.0.0.1:1"
 
 	for name, tc := range quietReads(t) {
 		t.Run(name, func(t *testing.T) {
@@ -185,7 +185,7 @@ func TestUnreadableReply_AQuietReadWarnsOnce(t *testing.T) {
 
 			// What it falls back to is what a missing reply gives.
 			var without any
-			for _, url := range []string{cutOff.URL, gone.URL} {
+			for _, url := range []string{cutOff.URL, gone} {
 				assert.Empty(t, warnings(t, func() { without = tc.read(t.Context(), url) }))
 			}
 			assert.Equal(t, without, got)

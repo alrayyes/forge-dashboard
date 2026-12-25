@@ -94,6 +94,16 @@ describe('parseAddressFilters', () => {
     });
   });
 
+  test('reads closes and refs for both pages', () => {
+    for (const value of ['closes', 'refs'])
+      expect(parseAddressFilters(`?refs=${value}`)).toEqual({
+        shared: {},
+        pr: { refs: value },
+        issue: { refBy: value },
+        view: {},
+      });
+  });
+
   test('ignores unknown names and values', () => {
     expect(
       parseAddressFilters(

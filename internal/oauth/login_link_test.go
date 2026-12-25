@@ -101,11 +101,13 @@ func TestForgejo_FinishLogin_LeavesALinkItDoesNotMatch(t *testing.T) {
 func TestForgejo_FinishLogin_WithNoLinkMakesNone(t *testing.T) {
 	t.Parallel()
 
-	forge, store := newFakeForgejo(t), &memoryTokens{}
-	conn := newForgejoConn(t, store)
+	conn, forge, store := signingIn(t, linkedPair())
+	state, browser := loginState(t, conn, forge)
+	require.NoError(t, store.DeleteOAuthToken(t.Context(), "forgejo"))
 
-	signIn(t, conn, forge)
+	_, err := conn.FinishLogin(t.Context(), state, browser, goodCode)
 
+	require.NoError(t, err)
 	assert.Nil(t, store.current())
 }
 
@@ -129,7 +131,7 @@ func TestForgejo_FinishLogin_APublicClientLinkTakesThePair(t *testing.T) {
 	forge := newFakeForgejo(t)
 	forge.retireOnExchange, forge.publicClient = true, "owner-client"
 	store := &memoryTokens{instance: forge.server.URL, accountID: linkedID, token: linkedPair()}
-	conn := oauth.NewForgejo(t.Context(), "", "", testRedirect, store)
+	conn := oauth.NewForgejo(t.Context(), testRedirect, store)
 	conn.UseClientStore(&memoryClients{id: "owner-client"})
 
 	signIn(t, conn, forge)

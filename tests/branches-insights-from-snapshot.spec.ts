@@ -65,6 +65,8 @@ const repo = (name: string, hasWebhook: boolean) => ({
   ignoredIssues: false,
   autoUpdateBranch: false,
   rebaseBots: false,
+  autoUpdateBranchOwn: false,
+  rebaseBotsOwn: false,
 });
 
 const dashboard = dashboardBody({
@@ -123,9 +125,7 @@ test('Branches and Insights draw from the held read, before the next one answers
   await expect(rows(page)).toHaveCount(2);
 
   await page.locator('.app-nav a[href="/insights.html"]').click();
-  await expect(page.locator('#insights-tracked')).toHaveText(
-    '2 repositories tracked',
-  );
+  await expect(page.locator('#issue-age-empty')).toHaveText('No open issues.');
   await expect(page.getByTestId('list-skeleton')).toHaveCount(0);
   await expect(page.getByTestId('first-refresh-status')).not.toHaveText(
     'Loading your insights…',

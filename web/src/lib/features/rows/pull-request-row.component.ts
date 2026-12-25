@@ -242,6 +242,7 @@ test('draws the whole row into its element at once, with no text between', () =>
     'title',
     'label-chip',
     'linked-prs',
+    'pill-tip-host',
     'release-version',
   ]);
   expect(shape(at(row, '.row-meta'))).toEqual(['activity', 'status-cell']);
@@ -251,10 +252,7 @@ test('draws the whole row into its element at once, with no text between', () =>
     'wait-slot',
     'row-action-bar',
   ]);
-  expect(shape(at(row, '.status-flags'))).toEqual([
-    'merge-pill',
-    'pill-tip-host',
-  ]);
+  expect(shape(at(row, '.status-flags'))).toEqual(['merge-pill']);
   expect(shape(at(row, '.state-group'))).toEqual(['ci-slot', 'attr-cluster']);
   expect(shape(at(row, '.ci-slot'))).toEqual(['ci-pill', 'ci-tally']);
   expect(at(row, '.go').textContent).toBe('→');
@@ -397,7 +395,10 @@ test('on the one-line row the chips and the block sit under the title', () => {
     'stack-info': 'stack-band',
     'stack-band': 'row',
   });
-  expect(shape(at(row, '.title-cell')).slice(-2)).toEqual([
+  // What moves under the title comes after the comment count (#8473).
+  expect(shape(at(row, '.title-cell')).slice(-4)).toEqual([
+    'pill-tip-host',
+    'release-version',
     'attr-cluster',
     'status-area',
   ]);
@@ -412,7 +413,9 @@ test('on a phone the stack and the chips sit under the title, with no band', () 
     'stack-info': 'title-cell',
     'stack-band': null,
   });
-  expect(shape(at(row, '.title-cell')).slice(-2)).toEqual([
+  expect(shape(at(row, '.title-cell')).slice(-4)).toEqual([
+    'pill-tip-host',
+    'release-version',
     'stack-info',
     'attr-cluster',
   ]);
@@ -490,6 +493,70 @@ test('placing a row this did not draw does nothing', () => {
   cells.placeNotes(row, phone);
 
   expect(row.childNodes).toHaveLength(0);
+});
+
+// #8473: the comment count sits with the chips under the title.
+test('the comment count comes after the shipped pill, in the title cell', () => {
+  const { row, slots } = draw({
+    item: {
+      ...item,
+      shippedIn: [
+        {
+          tag: 'v1.2.0',
+          name: 'v1.2.0',
+          url: item.url,
+          publishedAt: '2026-01-03T00:00:00Z',
+          prerelease: false,
+        },
+      ],
+    },
+    release: false,
+  });
+  const shipped = shape(slots.titleCell);
+
+  expect(shipped.slice(-2)).toEqual(['shipped-pills', 'pill-tip-host']);
+  expect(slots.statusCell.querySelector('.review-pill')).toBeNull();
+  expect(row.querySelectorAll('.review-pill')).toHaveLength(1);
+});
+
+test('a row without a comment has no count', () => {
+  const { row } = draw({
+    review: { item: {}, triggerId: 'none', onOpen: () => {} },
+  });
+
+  expect(row.querySelector('.review-pill, .pill-tip-host .dot')).toBeNull();
+});
+
+test('the comment count is a 24px chip on a wide row', async () => {
+  await page.viewport(1280, 800);
+  const { row } = draw({
+    review: {
+      item: { reviewComments: 2, unresolvedThreads: 2 },
+      triggerId: 'review-pill-x',
+      onOpen: () => {},
+    },
+  });
+  const pill = at(row, '.title-cell .review-pill');
+
+  expect(pill.getBoundingClientRect().height).toBe(24);
+  expect(getComputedStyle(pill).fontSize).toBe('12px');
+});
+
+test('on a phone the 24px count keeps a 44px target', async () => {
+  await page.viewport(390, 844);
+  const { row } = draw({}, {}, phone);
+  const pill = at(row, '.title-cell .review-pill');
+  pill.scrollIntoView({ block: 'center' });
+  const box = pill.getBoundingClientRect();
+  const x = box.x + box.width / 2;
+  const centre = box.y + box.height / 2;
+
+  expect(box.height).toBe(24);
+  for (const dy of [-21.5, 21.5]) {
+    expect(document.elementFromPoint(x, centre + dy)?.closest('button')).toBe(
+      pill,
+    );
+  }
 });
 
 test('the title, a closing pill and the comment pill answer a click', () => {

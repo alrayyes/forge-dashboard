@@ -14,11 +14,11 @@ thumb's side, not by colour alone.
 | The row is                  | It offers                                                                     |
 | --------------------------- | ----------------------------------------------------------------------------- |
 | Ready                       | **Merge**                                                                     |
-| Behind, update not required | **Merge** (filled). **↻ Update** sits beside the **Behind main** chip         |
-| Behind, update required     | **↻ Update** beside the **Behind main** chip                                  |
+| Behind, update not required | **Update branch** (outlined), left of **Merge** (filled)                      |
+| Behind, update required     | **Update branch** (outlined)                                                  |
 | Running checks              | The **Auto-update** and **Auto-merge** switches                               |
 | Running checks, Merge live  | The **Auto-update** switch, left of **Merge** (filled)                        |
-| Armed and behind            | The **Auto-merge** switch, turned on. **↻ Update** sits beside the chip       |
+| Armed and behind            | The **Auto-merge** switch, turned on, and **Update branch** (outlined)        |
 | Conflict                    | **Resolve** (filled), a link to the pull request on the forge                 |
 | Checks failing              | **Rerun failed** (filled)                                                     |
 | Checks failing, stacked     | **Rerun failed** (filled). Merge stays locked: "Stacked on #N"                |
@@ -32,14 +32,16 @@ Where Merge is live while checks run, **Auto-merge** isn't offered, since
 that already has an armed **Auto-merge** the forge didn't run, and **Merge**,
 keeps **Auto-update** in the details pop-up only.
 
-Rows of Dependabot and Renovate pull requests swap their own rebase button in
-for **↻ Update**.
+A behind Dependabot or Renovate row puts **Update branch** left of the bot's
+rebase button. Where Dependabot can't rebase, **Update branch** stands alone.
+With no free place, as with **Auto-merge** beside a rebase, the pop-up offers
+it.
 
 ## On a phone
 
-The switches and the buttons share one line. **↻ Update** is 44 pixels tall on
-a phone (30 pixels on a desktop) and keeps the name **Update branch** for
-assistive technology. **Merge** is not full width.
+The switches and the buttons share one line. **Update branch** is 44 pixels
+tall on a phone (30 pixels on a desktop). Below 380 pixels wide, it and a bot's
+button wrap onto two lines. **Merge** is not full width.
 
 ## Related pages
 

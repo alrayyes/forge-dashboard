@@ -1,9 +1,7 @@
 // Help ships the end-user docs inside the app (#6852), so every file under
 // docs/ needs a decision: USER_DOCS (short pages in the task groups),
-// LEGACY_DOCS (long pages not yet rewritten) or NOT_IN_HELP (not shipped), all
-// in web/src/lib/help/docs-list.ts. A USER_DOCS page over MAX_WORDS words
-// fails and is named; a legacy page is exempt until it is rewritten. Also
-// fails on an image in a shipped doc that is not a WebP picture of
+// or NOT_IN_HELP (not shipped), both in web/src/lib/help/docs-list.ts. A
+// USER_DOCS page over MAX_WORDS words fails and is named. Also fails on an image in a shipped doc that is not a WebP picture of
 // docs/pictures/ with a dark twin and alt text, on a picture over
 // MAX_PICTURE_BYTES and on one no doc shows (#7564), a link to a .md file Help doesn't ship (it would
 // show as plain text, #7438; reference-style links and raw <a href> are not
@@ -18,7 +16,6 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  LEGACY_DOCS,
   MAX_WORDS,
   NOT_IN_HELP,
   USER_DOCS,
@@ -27,8 +24,6 @@ import {
 export interface Lists {
   /** Short pages in the new layout: held to the word cap. */
   listed: readonly string[];
-  /** Long pages not yet rewritten: shipped, but exempt from the word cap. */
-  legacy?: readonly string[];
   excluded: readonly string[];
 }
 
@@ -63,7 +58,6 @@ const SOURCE_PATH =
 
 const LISTS: Lists = {
   listed: USER_DOCS.map((d) => d.slug),
-  legacy: LEGACY_DOCS.map((d) => d.slug),
   excluded: NOT_IN_HELP,
 };
 
@@ -181,12 +175,7 @@ function longRun(text: string): { start: number; length: number } | null {
 
 export function checkHelpDocs(root: string, lists: Lists = LISTS): string[] {
   const docs = path.join(root, 'docs');
-  const written = new Set(lists.listed.map((slug) => `${slug}.md`));
-  const listed = new Set([
-    ...written,
-    ...(lists.legacy ?? []).map((slug) => `${slug}.md`),
-  ]);
-  const overlap = (lists.legacy ?? []).filter((s) => written.has(`${s}.md`));
+  const listed = new Set(lists.listed.map((slug) => `${slug}.md`));
   const excluded = (file: string) =>
     lists.excluded.some((e) =>
       e.endsWith('/') ? file.startsWith(e) : file === e,
@@ -195,10 +184,7 @@ export function checkHelpDocs(root: string, lists: Lists = LISTS): string[] {
   const shown = new Set<string>();
   const allFiles = filesUnder(docs).filter((f) => !f.startsWith('pictures/'));
   for (const file of allFiles.sort()) {
-    if (
-      (listed.has(file) && excluded(file)) ||
-      overlap.some((s) => `${s}.md` === file)
-    ) {
+    if (listed.has(file) && excluded(file)) {
       findings.push(`docs/${file} is on both lists`);
     } else if (!listed.has(file) && !excluded(file)) {
       findings.push(`docs/${file} is on neither list`);
@@ -211,7 +197,7 @@ export function checkHelpDocs(root: string, lists: Lists = LISTS): string[] {
       continue;
     }
     const body = readFileSync(full, 'utf8');
-    const count = written.has(file) ? countWords(body) : 0;
+    const count = countWords(body);
     if (count > MAX_WORDS) {
       findings.push(
         `docs/${file} has ${count} words (limit ${MAX_WORDS}): ` +

@@ -183,10 +183,9 @@ test.describe('the Forge filter follows the repos in scope (#4273)', () => {
     await open(page, '/insights.html', { gate });
     const forge = page.getByRole('radiogroup', { name: 'Forge', exact: true });
     await expect(forge).toBeHidden();
-    await expect(page.locator('.filter-bar .filter-group')).toHaveAttribute(
-      'hidden',
-      '',
-    );
+    await expect(
+      page.locator('[aria-labelledby="insights-forge-label"]'),
+    ).toHaveAttribute('hidden', '');
     release();
     await expect(forge).toBeVisible();
     expect((await axe(page)).violations).toEqual([]);

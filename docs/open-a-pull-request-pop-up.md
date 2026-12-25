@@ -42,9 +42,9 @@ title, or on the filters if your filters leave the row out.
 
 ## The comment pill
 
-The comment pill on a row opens the pop-up at the newest comment, outlined and
-focused. Escape puts focus back on the pill. With no comments to show, it
-opens at the top.
+The comment pill under a row's title opens the pop-up at the newest comment,
+outlined and focused. Escape puts focus back on the pill. With no comments to
+show, it opens at the top.
 
 The pill also counts review comments on lines of code. The pop-up doesn't list
 them. It says how many there are and links to the forge. The pill reads only the

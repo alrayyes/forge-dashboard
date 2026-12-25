@@ -197,8 +197,13 @@ test.describe('passkey login, one owner', () => {
     // The state reset-passkeys leaves: registration open, no passkey to sign in
     // with. The server's answers are stood in for so the real owner stays put;
     // which status each case gets is proved in the API tests.
+    // The first check, made while the board still had its owner, answers
+    // closed: the passkeys go while the page is open.
+    let asked = 0;
     await page.route('**/api/v1/auth/registration-status', (route) =>
-      route.fulfill({ json: { open: true } }),
+      route.fulfill({
+        json: { open: asked++ > 0, reset: false, setupCodeRequired: false },
+      }),
     );
     await page.route('**/api/v1/auth/login/begin', (route) =>
       route.fulfill({
@@ -225,7 +230,11 @@ test.describe('passkey login, one owner', () => {
     // answers 404 gets through.
     let asked = 0;
     await page.route('**/api/v1/auth/registration-status', (route) =>
-      asked++ === 0 ? route.abort() : route.fulfill({ json: { open: true } }),
+      asked++ === 0
+        ? route.abort()
+        : route.fulfill({
+            json: { open: true, reset: false, setupCodeRequired: false },
+          }),
     );
     await page.route('**/api/v1/auth/login/begin', (route) =>
       route.fulfill({
@@ -264,16 +273,14 @@ test.describe('passkey login, one owner', () => {
     await expect(page.locator('#status')).toHaveClass(/error/);
   });
 
-  test('the register button is absent once an owner exists', async ({
-    page,
-    context,
-  }) => {
+  test('a board with an owner offers no setup', async ({ page, context }) => {
     await context.clearCookies();
 
     // The server already has its owner, so registration-status answers closed:
-    // the page has to ask the server rather than default to showing the button.
+    // the page has to ask the server rather than default to offering setup.
     await page.goto('/login.html');
-    await expect(page.locator('#show-register')).toHaveCount(0);
+    await expect(page.locator('h1')).toHaveText('Sign in to Forge Board');
+    await expect(page.locator('#register-submit')).toHaveCount(0);
   });
 });
 
@@ -284,7 +291,7 @@ test.describe('the first visit', () => {
   }) => {
     await addVirtualAuthenticator(page);
     await page.goto(`${freshServer.baseURL}/login.html`);
-    await page.click('#show-register');
+    await expect(page.locator('h1')).toHaveText('Set up Forge Board');
     await expect(page.locator('#register-form input')).toHaveCount(0);
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
@@ -292,15 +299,19 @@ test.describe('the first visit', () => {
     expect(results.violations).toEqual([]);
     await page.click('#register-submit');
 
-    await expect(page).toHaveURL(`${freshServer.baseURL}/`, {
+    await expect(page).toHaveURL(`${freshServer.baseURL}/setup`, {
       timeout: 10000,
     });
+    // The fixture answers setup as already connected, so the way on is Continue.
+    await page.getByRole('link', { name: 'Continue' }).click();
+    await expect(page).toHaveURL(`${freshServer.baseURL}/`);
     await expect(page.locator('#footer-version')).toContainText('· dev build');
 
     await page.click('#account-button');
     await page.getByRole('button', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/\/login\.html$/);
     await page.goto(`${freshServer.baseURL}/login.html`);
-    await expect(page.locator('#show-register')).toHaveCount(0);
+    await expect(page.locator('h1')).toHaveText('Sign in to Forge Board');
+    await expect(page.locator('#register-submit')).toHaveCount(0);
   });
 });

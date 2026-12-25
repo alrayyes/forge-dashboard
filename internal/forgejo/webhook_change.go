@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+	"github.com/alrayyes/forge-dashboard/internal/pulldelivery"
 )
 
 // pullRequestActions are the actions of a pull request delivery that change the
@@ -192,8 +193,18 @@ func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 	c.Facts = []dashboard.Fact{f}
 	c.MilestonesStale = p.movesMilestoneCounts()
 	c.Facts = append(c.Facts, p.statements(f)...)
+	c.ClosedPullRequest = p.closedPull(c, body)
 
 	return c, true
+}
+
+// closedPull is the pull request a delivery says just closed, else nil.
+func (p *webhookBody) closedPull(c dashboard.RepoChange, body []byte) *dashboard.ClosedPullRequest {
+	if p.PullRequest == nil || p.Action != "closed" {
+		return nil
+	}
+
+	return pulldelivery.Closed(c.Forge, c.Repo, body)
 }
 
 // movesMilestoneCounts says whether the delivery is an issue changing state or

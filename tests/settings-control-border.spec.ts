@@ -59,10 +59,10 @@ const CONTROLS: Record<string, [string, string][]> = {
     ['#display', '#timezone-select'],
     ['#connections', '#forgejo-url'],
     ['#behaviour', '#ignored-pattern'],
-    ['#integrations', '#passkey-label'],
     ['#integrations', '#token-label'],
     ['#integrations', '#token-expiry-preset'],
   ],
+  '/account.html': [['', '#passkey-label']],
   '/issues.html': [['', '#issue-hide-title-regex']],
 };
 

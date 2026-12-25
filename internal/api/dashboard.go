@@ -53,6 +53,16 @@ type repoStatus struct {
 	WebhookReasonDetail string                  `json:"webhookReasonDetail,omitempty"`
 	// WebhookNextAttemptAt is when the pass asks the forge again after a refusal.
 	WebhookNextAttemptAt *time.Time `json:"webhookNextAttemptAt,omitempty"`
+	// AutoUpdateBranchOwn and RebaseBotsOwn say the repo keeps a choice of
+	// its own for that control, whether or not it equals the default.
+	AutoUpdateBranchOwn bool `json:"autoUpdateBranchOwn"`
+	RebaseBotsOwn       bool `json:"rebaseBotsOwn"`
+}
+
+// repoDefaults matches components.schemas.RepoDefaults.
+type repoDefaults struct {
+	AutoUpdateBranch bool `json:"autoUpdateBranch"`
+	RebaseBots       bool `json:"rebaseBots"`
 }
 
 // dashboardResponse is the wire shape for /api/v1/dashboard and its SSE
@@ -92,6 +102,8 @@ type dashboardResponse struct {
 	// CountsByKind is NavCounts named after the data (#5256).
 	CountsByKind countsByKind `json:"countsByKind"`
 	Repos        []repoStatus `json:"repos"`
+	// RepoDefaults is what a repo with no choice of its own follows.
+	RepoDefaults repoDefaults `json:"repoDefaults"`
 	// WebhookOriginProblem is why no hook can be created while the public
 	// origin stays as it is (#4682), stated once instead of on every repo.
 	WebhookOriginProblem string `json:"webhookOriginProblem,omitempty"`
@@ -620,6 +632,7 @@ func buildDashboardResponse(ctx context.Context, deps Deps, snap dashboard.Snaps
 	board.refreshInterval = deps.Service.RefreshInterval()
 	board.now = time.Now()
 	board.forges = snap.Forges
+	board.rebaseBots = board.rebaseBots.LockedBy(snap.Forges)
 	board.readRepos = readRepos(snap.Repos)
 	board.webhookOutcome = deps.Service.WebhookOutcome
 	board.forgetClosedHides(ctx, deps.SettingsStore, snap)
@@ -662,6 +675,7 @@ func buildDashboardResponse(ctx context.Context, deps Deps, snap dashboard.Snaps
 		MainBranchPage:           &mainBranches,
 		MainBranches:             mainBranches,
 		Repos:                    repos,
+		RepoDefaults:             repoDefaults{AutoUpdateBranch: board.autoUpdateBranch.Default, RebaseBots: board.rebaseBots.Default},
 		WebhookOriginProblem:     webhookOriginProblem(repos, deps.PublicOrigin),
 		HiddenDrafts:             hiddenDrafts.total(),
 		HiddenDraftsByPage:       hiddenDrafts.byPage(),
@@ -711,8 +725,8 @@ type boardSettings struct {
 	webhookOutcome   func(dashboard.Forge, string) (dashboard.WebhookOutcome, bool)
 	deliveries       map[string]struct{}
 	ignored          map[string]settings.IgnoreScope
-	autoUpdateBranch map[string]struct{}
-	rebaseBots       map[string]struct{}
+	autoUpdateBranch dashboard.RepoSetting
+	rebaseBots       dashboard.RepoSetting
 	// autoUpdateChoices are the pull requests with their own choice about
 	// automatic branch updates, keyed by settings.AutoMergeKey.
 	autoUpdateChoices map[string]bool
@@ -721,7 +735,9 @@ type boardSettings struct {
 	queued            []dashboard.QueuedAction
 	// hidden are the pull requests the user hid, keyed by settings.AutoMergeKey (#841).
 	hidden map[string]settings.HiddenPullRequest
-	logins map[dashboard.Forge]string
+	// needsYouHides are the Needs you items the user hid (#8462).
+	needsYouHides needsYouHides
+	logins        map[dashboard.Forge]string
 	// renovateAuthors are the logins the user says are Renovate (#1062).
 	renovateAuthors []string
 }
@@ -741,15 +757,15 @@ func loadBoardSettings(ctx context.Context, deps Deps) boardSettings {
 		deps.degrade(ctx, "could not load ignored repos for dashboard response", degradedIgnoredRepos, err)
 		ignored = nil
 	}
-	autoUpdateBranch, err := store.AutoUpdateBranchRepos(ctx)
+	autoUpdateBranch, err := store.AutoUpdateBranchSetting(ctx)
 	if err != nil {
 		deps.degrade(ctx, "could not load auto-update-branch repos for dashboard response", degradedAutoUpdateBranchRepos, err)
-		autoUpdateBranch = nil
+		autoUpdateBranch = dashboard.RepoSetting{}
 	}
-	rebaseBots, err := store.RebaseBotsRepos(ctx)
+	rebaseBots, err := store.RebaseBotsSetting(ctx)
 	if err != nil {
 		deps.degrade(ctx, "could not load rebase-bots repos for dashboard response", degradedRebaseBotsRepos, err)
-		rebaseBots = nil
+		rebaseBots = dashboard.RepoSetting{}
 	}
 
 	autoUpdateChoices, err := store.PullRequestAutoUpdates(ctx)
@@ -777,9 +793,15 @@ func loadBoardSettings(ctx context.Context, deps Deps) boardSettings {
 		hidden = nil
 	}
 
+	hides, err := loadHides(ctx, deps)
+	if err != nil {
+		deps.degrade(ctx, "could not load hidden Needs you items for dashboard response", degradedHiddenNeedsYou, err)
+		hides = nil
+	}
+
 	logins, renovateAuthors := ownLogins(ctx, deps)
 
-	return boardSettings{deliveries: deliveries, ignored: ignored, autoUpdateBranch: autoUpdateBranch, rebaseBots: rebaseBots, autoUpdateChoices: autoUpdateChoices, autoMerge: autoMerge, queued: queued, hidden: hidden, logins: logins, renovateAuthors: renovateAuthors, shipped: deps.Service.Shipped()}
+	return boardSettings{needsYouHides: hides, deliveries: deliveries, ignored: ignored, autoUpdateBranch: autoUpdateBranch, rebaseBots: rebaseBots, autoUpdateChoices: autoUpdateChoices, autoMerge: autoMerge, queued: queued, hidden: hidden, logins: logins, renovateAuthors: renovateAuthors, shipped: deps.Service.Shipped()}
 }
 
 // repoStatuses is the tracked-repo list with each repo's webhook coverage and
@@ -801,8 +823,6 @@ func (b boardSettings) repoStatuses(repos []dashboard.Repo) []repoStatus {
 			_, hasWebhook = b.deliveries[key]
 		}
 		scope := b.ignored[key]
-		_, autoUpdate := b.autoUpdateBranch[key]
-		_, rebaseBots := b.rebaseBots[key]
 		out = append(out, repoStatus{
 			Forge:             r.Forge,
 			FullName:          r.FullName,
@@ -814,8 +834,11 @@ func (b boardSettings) repoStatuses(repos []dashboard.Repo) []repoStatus {
 			Ignored:           scope.PRs || scope.Issues,
 			IgnoredPRs:        scope.PRs,
 			IgnoredIssues:     scope.Issues,
-			AutoUpdateBranch:  autoUpdate,
-			RebaseBots:        rebaseBots,
+			AutoUpdateBranch:  b.autoUpdateBranch.Enabled(key),
+			RebaseBots:        b.rebaseBots.Enabled(key),
+
+			AutoUpdateBranchOwn: b.autoUpdateBranch.HasOwn(key),
+			RebaseBotsOwn:       b.rebaseBots.HasOwn(key),
 
 			WebhookLockedByConnection: r.WebhookLockedByConnection,
 			FailingSince:              failingSince,
@@ -1075,7 +1098,7 @@ func (b boardSettings) allowedActions(pr dashboard.PullRequest) []dashboard.Acti
 	if !b.autoUpdate(pr).Enabled {
 		// A release pull request ignores the repo's setting, so with the repo on
 		// the row says its own switch is the way (#5433).
-		if _, repoAuto := b.autoUpdateBranch[settings.WebhookDeliveryKey(string(pr.Forge), pr.Repo)]; repoAuto && dashboard.KindOf(pr, b.renovateAuthors) == dashboard.KindRelease {
+		if b.autoUpdateBranch.Enabled(settings.WebhookDeliveryKey(string(pr.Forge), pr.Repo)) && dashboard.KindOf(pr, b.renovateAuthors) == dashboard.KindRelease {
 			return explainBehind(actions, "Use Update branch, or turn on auto-update for this pull request. A release pull request follows its own switch, not the repo's.")
 		}
 
@@ -1117,7 +1140,7 @@ func (b boardSettings) hostsOf(pr dashboard.PullRequest) []dashboard.ForgeHealth
 // autoUpdate is pr's automatic-update state: its own choice when it has one,
 // else its repo's setting.
 func (b boardSettings) autoUpdate(pr dashboard.PullRequest) dashboard.AutoUpdate {
-	_, repoAuto := b.autoUpdateBranch[settings.WebhookDeliveryKey(string(pr.Forge), pr.Repo)]
+	repoAuto := b.autoUpdateBranch.Enabled(settings.WebhookDeliveryKey(string(pr.Forge), pr.Repo))
 	var own *bool
 	if choice, ok := b.autoUpdateChoices[settings.AutoMergeKey(string(pr.Forge), pr.Repo, pr.Number)]; ok {
 		own = &choice

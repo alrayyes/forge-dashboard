@@ -4,11 +4,7 @@
 // open) and hands them in; what this decides is which pill or chip, and with
 // which words.
 import { findAction } from '#lib/allowed-actions.js';
-import {
-  behindChipFacts,
-  showsBehindPill,
-  showsBehindStatus,
-} from '#lib/behind-signals.js';
+import { behindChipFacts, showsBehindStatus } from '#lib/behind-signals.js';
 import { checkSegments } from '#lib/check-counts.js';
 import { domSafeId, prKey } from '#lib/data/pull-key.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
@@ -22,6 +18,7 @@ import {
 import {
   type EffectiveCi,
   effectiveCi,
+  liveRunHoldsMerge,
   standingFold,
 } from '#lib/effective-ci.js';
 import type { ForgeHealthEntry } from '#lib/forge-lock.js';
@@ -29,7 +26,6 @@ import { isQuietRestart, type StartingHealth } from '#lib/forge-starting.js';
 import { mergeHelpLink } from '#lib/help/merge-help-link.js';
 import type { LinkedPullRequest, PillCi } from '#lib/linked-pull-requests.js';
 import type { LockInfo } from '#lib/lock-info.js';
-import type { UpdateBranchOffer } from '#lib/offers.js';
 import type { PullRequestFold } from '#lib/pr-fold.js';
 import {
   type RowClaim,
@@ -66,9 +62,6 @@ export type RowChipsPage = {
   openPipelineDialog: (item: PullRequestItem) => void;
   proactiveActionLockReason: (item: PullRequestItem) => LockInfo | null;
   isSettled: (item: PullRequestItem) => boolean;
-  // The Update branch the Behind chip carries (#7280).
-  rowUpdateBranchOffer: (item: PullRequestItem) => UpdateBranchOffer | null;
-  mergeBusy: (item: PullRequestItem) => boolean;
   fixRequested: (item: PullRequestItem) => boolean;
   // An Update branch is under way, so the checks on the row belong to the
   // head it replaces.
@@ -156,7 +149,8 @@ export function createRowChips(page: RowChipsPage) {
       // queued and nothing has run.
       reportsQueued: read.reportsQueued,
     });
-    return { status, awaiting, model };
+    const holdsMerge = liveRunHoldsMerge(item, live);
+    return { status, awaiting, model, holdsMerge };
   }
 
   // What a pull request's CI pill is drawn from, on a row and in the dialog's
@@ -210,10 +204,6 @@ export function createRowChips(page: RowChipsPage) {
               answered: false,
               updateOffered: liveUpdateBranch(item),
             }).reason;
-      // Updating the branch is how to find out, so it stays beside the pill
-      // (#7280), as beside the Behind chip.
-      const update = !page.mergeBusy(item) && page.rowUpdateBranchOffer(item);
-      if (update) facts.update = update;
     }
     return facts;
   }
@@ -223,20 +213,21 @@ export function createRowChips(page: RowChipsPage) {
   function mergeFacts(item: PullRequestItem, onRow: boolean): MergeFacts {
     return {
       status: item.mergeStatus,
-      ci: item.ci,
+      // Beside the pill, so it reads what the pill reads.
+      ci: ciRead(item, liveFold(item)).status,
       conflict: conflictFacts(item),
       earlier: earlierWords(item, onRow),
       lineSaysChecking: page.checkingLineShown(item),
       blockSaysConflict: conflictBlockShown(item, onRow),
       stopped: onRow ? stoppedFacts(item) : undefined,
-      behind: withUpdate(behindFacts(item), item),
+      behind: behindFacts(item),
       conflictText: onRow
         ? conflictChipText(item, page.statusAreaId(item))
         : undefined,
     };
   }
 
-  // The "Behind <base>" chip. Its words keep the old note's id (#4578).
+  // The hidden "Behind <base>" words. They keep the old note's id (#4578).
   const behindFacts = (item: PullRequestItem): MergeFacts['behind'] =>
     behindChipFacts(
       item,
@@ -248,44 +239,15 @@ export function createRowChips(page: RowChipsPage) {
       page.statusAreaId(item),
     );
 
-  // The chip's own fix: the button drawn beside it, when the row offers one.
-  function withUpdate(
-    facts: MergeFacts['behind'],
-    item: PullRequestItem,
-  ): MergeFacts['behind'] {
-    const update =
-      facts && !page.mergeBusy(item) && page.rowUpdateBranchOffer(item);
-    return update ? { ...facts, update } : facts;
-  }
-
   // A refused merge or an empty pull request: the chip and its reason as
   // text (#6482). rowState decides, so a conflict is never Stopped too.
   function stoppedFacts(item: PullRequestItem): MergeFacts['stopped'] {
     if (rowState(item).chip !== 'stopped' || !item.autoMerge) return undefined;
     const id = `${page.idScope()}stopped-reason-${domSafeId(prKey(item))}`;
-    const update = !page.mergeBusy(item) && page.rowUpdateBranchOffer(item);
     return {
       reason: autoMergeWording(item.autoMerge.message, item.forge),
       id,
-      ...(update ? { update } : {}),
     };
-  }
-
-  // The pop-up's Out of date chip; a row has its Behind chip instead.
-  function behindPill(
-    item: PullRequestItem,
-    onRow = false,
-  ): AttrChipModel | null {
-    if (onRow) return null;
-    return showsBehindPill({
-      outOfDate: !!item.outOfDate,
-      conflictShown: item.mergeStatus === 'conflicting',
-      chipSaysBehind: !!behindFacts(item),
-      blockSaysBehind:
-        item.status?.code === 'behind' && statusShown(item, false) !== null,
-    })
-      ? claimedChip('behind', 'Out of date', item)
-      : null;
   }
 
   // The earlier-answer words for a pill: a row says it briefly, since the
@@ -298,7 +260,7 @@ export function createRowChips(page: RowChipsPage) {
 
   // An attribute chip with the earlier-answer words claimed() puts on pills.
   function claimedChip(
-    name: 'auto-merge' | 'behind',
+    name: 'auto-merge',
     label: string,
     item: { forge: string },
     onRow = false,
@@ -361,7 +323,7 @@ export function createRowChips(page: RowChipsPage) {
 
   // The attribute tier (#1563): something set on the pull request that holds
   // until someone changes it. The chips of a row's cluster, in one order:
-  // auto-merge, draft, bot, out of date, auto-update. Draft and bot come
+  // auto-merge, draft, bot, auto-update. Draft and bot come
   // from the fields the row already has (a bot's pull request is the
   // server's `kind: dependency`). The Bots page is a bots-only overview, so
   // its rows leave the bot chip out: it would say the same on every row. The
@@ -380,7 +342,6 @@ export function createRowChips(page: RowChipsPage) {
       showBot && pr.kind === 'dependency'
         ? { name: 'bot', icon: 'bot', label: 'Bot' }
         : null,
-      behindPill(pr, onRow),
       autoUpdateChip(pr),
     ];
     return chips.filter((chip) => chip !== null);
@@ -401,7 +362,7 @@ export function createRowChips(page: RowChipsPage) {
     return status;
   }
 
-  // The chip says behind, and a row's chip says conflict (#4578, #4655).
+  // The hidden words say behind, and a row's chip says conflict (#4578, #4655).
   function chipSaysIt(item: PullRequestItem, code: string, withFix: boolean) {
     if (!showsBehindStatus(code, withFix || !!behindFacts(item))) return true;
     return withFix && !!conflictChipText(item, '');
@@ -474,7 +435,8 @@ export function createRowChips(page: RowChipsPage) {
     const counting = item.checksIncomplete === true && status !== 'none';
     // Only a pull request with nothing to say keeps the plain pill. A
     // cancelled, all-skipped or unknown one has counts, so it keeps its word.
-    const counted = checkSegments(item.checks).length > 0;
+    const { counts } = ciRead(item, liveFold(item)).read;
+    const counted = checkSegments(counts).length > 0;
     if (!counted && !awaiting && !counting) return null;
     return {
       badge: { model, earlier: page.stateClaim(item).earlier },
@@ -493,8 +455,6 @@ export function createRowChips(page: RowChipsPage) {
     conflictFacts,
     mergeFacts,
     stoppedFacts,
-    behindPill,
-    claimedChip,
     conflictBlockShown,
     autoMergePill,
     attributeChips,

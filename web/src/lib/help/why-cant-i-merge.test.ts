@@ -7,12 +7,7 @@ import { CI_LABELS } from '#lib/features/rows/index.js';
 import { rowState } from '#lib/row-state.js';
 import { ciPillModel } from '#lib/ui/ci-pill-model.js';
 import { mergeWaitChip, STILL_WAITING } from '#lib/wait-chip.js';
-import {
-  indexLegacy,
-  replacementsFor,
-  resolveSlug,
-  USER_DOCS,
-} from './docs-list';
+import { replacementsFor, resolveSlug, USER_DOCS } from './docs-list';
 
 // "Why can't I merge this?" names each reason by the words a row shows. The
 // ones the server writes are pinned in internal/dashboard; these are the words
@@ -52,12 +47,9 @@ describe('the Why can’t I merge this page', () => {
 
   test('moves the old address to its replacements once all exist', () => {
     expect(resolveSlug('pull-request-actions')?.kind).toBe('moved');
-    expect(indexLegacy().map((d) => d.slug)).not.toContain(
-      'pull-request-actions',
-    );
   });
 
-  test('has a heading for the Behind chip, with the base branch named', () => {
+  test('has a heading for a behind branch, with the base branch named', () => {
     expect(rowState(row({ behind: true })).chipLabel).toBe('Behind main');
     expect(headings).toContain('Behind main');
   });

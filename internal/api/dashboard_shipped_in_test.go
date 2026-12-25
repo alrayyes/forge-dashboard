@@ -71,7 +71,7 @@ func TestDashboard_AnIssueAndAPullRequestSayWhichReleaseShippedThem(t *testing.T
 		shipped, ok := shippedTags(t, body, "issues", 12)
 
 		return ok && len(shipped) == 1
-	}, 10*time.Second, 10*time.Millisecond)
+	}, pollBudget, 10*time.Millisecond)
 
 	issue, _ := shippedTags(t, body, "issues", 12)
 	pr, _ := shippedTags(t, body, "pullRequests", 14)
@@ -108,7 +108,7 @@ func TestIssueDetails_SaysWhichReleaseShippedTheIssue(t *testing.T) {
 		shipped, _ = body["shippedIn"].([]any)
 
 		return len(shipped) == 1
-	}, 10*time.Second, 10*time.Millisecond)
+	}, pollBudget, 10*time.Millisecond)
 
 	assert.Equal(t, "v1.0.0", shipped[0].(map[string]any)["tag"])
 }

@@ -248,7 +248,7 @@ test.describe('a row that waits, 1280px', () => {
     await expect(r.locator('[aria-disabled="true"]')).toHaveCount(0);
     await expect(r.getByText('Waiting for CI to finish')).toHaveCount(0);
     await expect(r.locator('.status-area')).toHaveCount(0);
-    await expect(r.locator('.row-action-locked-hint')).toHaveCount(0);
+    await expect(r.locator('.info')).toHaveCount(0);
   });
 
   test('a status the forge has not reported is one status chip, with the Auto-merge switch in the action column and no locked Merge', async ({
@@ -450,7 +450,7 @@ for (const width of [1280, 1024, 390]) {
     // The phone card stacks the chip by design, so only wide rows apply.
 
     if (width >= 1024) {
-      test('a row with a comment pill and Update branch is no more than a chip line taller than the same row with Merge', async ({
+      test('a row with a comment pill and Update branch is no more than a control line taller than the same row with Merge', async ({
         page,
       }) => {
         const comments = { reviewComments: 3, unresolvedThreads: 1 };
@@ -477,25 +477,18 @@ for (const width of [1280, 1024, 390]) {
         await expect(
           r.getByRole('button', { name: /^Update branch/ }),
         ).toBeVisible();
-        // From 1280px the chip, the pill and the button on one line left the
-        // title 70px, so the chip takes a line of its own there (#4795): one
-        // 36px line taller than the Merge row, and the title keeps 200px.
+        // The Commented row stacks its Auto-merge switch over Update branch,
+        // the two controls a row has room for (#8472): one line more than
+        // the Merge row, and no more.
         const merge = await heightOf(page, 'Normal');
+        expect(await heightOf(page, 'Commented')).toBeLessThanOrEqual(
+          merge + 37,
+        );
         if (width >= 1280) {
-          expect(await heightOf(page, 'Commented')).toBeLessThanOrEqual(
-            merge + 37,
-          );
           const title = await r
             .locator('.title-cell')
             .evaluate((e) => e.getBoundingClientRect().width);
           expect(title).toBeGreaterThanOrEqual(200);
-        } else {
-          // Update branch is the Behind chip's own button now (#7280), the
-          // same on both rows, so neither is a chip line taller than the
-          // other.
-          expect(
-            Math.abs((await heightOf(page, 'Commented')) - merge),
-          ).toBeLessThanOrEqual(1);
         }
       });
     }

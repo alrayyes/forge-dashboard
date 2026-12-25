@@ -36,14 +36,12 @@ type connectionAuthorizeResponse struct {
 
 // forgejoStartProblem names the first field of a start request that is
 // unusable, with why, or returns an empty message when both are fine.
-func forgejoStartProblem(deps Deps, clientID, raw string) (field, msg string) {
+func forgejoStartProblem(clientID, raw string) (field, msg string) {
 	if len(clientID) > maxClientIDLen {
 		return "clientId", "clientId is too long"
 	}
 
-	// A Client ID the owner names wins; without one the server's own client
-	// is used, and without that there is nothing to sign in with.
-	if clientID == "" && !deps.ForgejoOAuth.Configured() {
+	if clientID == "" {
 		return "clientId", "clientId is the Client ID of the app you created on your Forgejo"
 	}
 
@@ -75,6 +73,12 @@ func handleForgejoConnectionStart(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 
+		if deps.ForgejoOAuth == nil {
+			writeJSON(w, http.StatusBadRequest, errorBody("this server cannot link a Forgejo account"))
+
+			return
+		}
+
 		var req startForgejoConnectionRequest
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			writeJSON(w, http.StatusBadRequest, errorBody("request body must be JSON with an instanceUrl"))
@@ -98,19 +102,13 @@ func handleForgejoConnectionStart(deps Deps) http.HandlerFunc {
 			return
 		}
 
-		if field, msg := forgejoStartProblem(deps, clientID, raw); msg != "" {
+		if field, msg := forgejoStartProblem(clientID, raw); msg != "" {
 			writeJSON(w, http.StatusBadRequest, fieldErrorBody(field, msg))
 
 			return
 		}
 
-		if clientID != "" {
-			writeJSON(w, http.StatusOK, connectionAuthorizeResponse{AuthorizeURL: deps.ForgejoOAuth.BeginPublic(raw, clientID, to)})
-
-			return
-		}
-
-		writeJSON(w, http.StatusOK, connectionAuthorizeResponse{AuthorizeURL: deps.ForgejoOAuth.Begin(raw, to)})
+		writeJSON(w, http.StatusOK, connectionAuthorizeResponse{AuthorizeURL: deps.ForgejoOAuth.BeginPublic(raw, clientID, to)})
 	}
 }
 
@@ -181,7 +179,7 @@ func loadSettings(ctx context.Context, store *settings.Store) (settings.Credenti
 // saveForgejoLink stores a finished sign-in with the settings that name it, in
 // one write. On any error nothing has changed.
 func saveForgejoLink(ctx context.Context, store *settings.Store, link oauth.Link) error {
-	stored := settings.ForgejoLink{Instance: link.Instance, Account: link.Account, AccountID: link.AccountID, ClientID: link.ClientID, Token: link.Token}
+	stored := settings.ForgejoLink{Instance: link.Instance, Account: link.Account, AccountID: link.AccountID, AvatarURL: link.AvatarURL, ClientID: link.ClientID, Token: link.Token}
 
 	if err := store.SaveForgejoLink(ctx, stored); err != nil {
 		return fmt.Errorf("api: save the link: %w", err)
@@ -202,6 +200,9 @@ func handleForgejoConnectionDelete(deps Deps) http.HandlerFunc {
 		}
 
 		if err := disconnect(r.Context(), deps, forgejoForge, end); err != nil {
+			if writeWayInRefusal(r.Context(), w, deps, forgejoForge, err) {
+				return
+			}
 			serverError(w, r, err, "could not disconnect")
 
 			return
@@ -252,7 +253,6 @@ func addOAuthStatus(w http.ResponseWriter, r *http.Request, deps Deps, resp *Set
 
 	resp.ForgejoOAuthNeedsSignIn = forgejoNeedsSignIn
 	resp.GitHubOAuthNeedsSignIn = githubNeedsSignIn
-	resp.ForgejoOAuthConfigured = deps.ForgejoOAuth.Configured()
 	resp.ForgejoOAuthConnected = connected
 	if !connected {
 		resp.ForgejoLogin = ""
@@ -262,6 +262,7 @@ func addOAuthStatus(w http.ResponseWriter, r *http.Request, deps Deps, resp *Set
 	resp.GitHubOAuthConfigured = deps.GitHubOAuth.Configured()
 	resp.GitHubOAuthConnected = githubConnected
 	resp.GitHubLogin = githubLogin(ctx, deps, githubConnected)
+	resp.ForgejoAvatarURL, resp.GitHubAvatarURL = linkedAvatars(ctx, deps, connected, githubConnected)
 
 	return true
 }

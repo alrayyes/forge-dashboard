@@ -5,11 +5,14 @@ personal API token, then send it as a Bearer credential.
 
 ## Create one
 
-Open **Settings**, then **Integrations and security**, and find the "API tokens"
+Open **Settings**, then **Integrations**, and find the "API tokens"
 card. Give the token a label and generate it.
 
 The card shows the token once. Only its hash is stored, so if you lose it,
 generate a new one. Keep it out of addresses and logs.
+
+The same box can copy the Claude Code command with the token in it. See
+[Connect an AI client](connect-an-ai-client.md).
 
 ## Use it
 

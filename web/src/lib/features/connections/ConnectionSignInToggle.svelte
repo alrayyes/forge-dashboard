@@ -9,12 +9,18 @@
     forge,
     enabled = false,
     blocked = false,
+    lockedBy,
+    onsaved,
   }: {
     forge: Forge;
     // What the server holds.
     enabled?: boolean;
     // The page is writing: a Save, or a disconnect.
     blocked?: boolean;
+    // The id of the words saying why it can't be changed, when it can't.
+    lockedBy?: string;
+    // What the server holds after a change.
+    onsaved?: (enabled: boolean) => void;
   } = $props();
 
   const name = $derived(FORGE_NAMES[forge]);
@@ -39,9 +45,11 @@
     busy = false;
     if (result.kind === "saved") {
       saved = "Saved.";
+      onsaved?.(wanted);
       return;
     }
     checked = result.enabled ?? before;
+    onsaved?.(checked);
     error = result.message;
   }
 </script>
@@ -52,10 +60,12 @@
     <input
       type="checkbox"
       {checked}
-      aria-describedby={`${forge}-sign-in-hint`}
-      aria-disabled={busy || blocked ? "true" : undefined}
+      aria-describedby={[`${forge}-sign-in-hint`, lockedBy]
+        .filter(Boolean)
+        .join(" ")}
+      aria-disabled={busy || blocked || lockedBy ? "true" : undefined}
       onclick={(e) => {
-        if (busy || blocked) e.preventDefault();
+        if (busy || blocked || lockedBy) e.preventDefault();
       }}
       onkeydown={(e) => {
         // Enter here would save the whole Connections form.

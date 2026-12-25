@@ -8,27 +8,27 @@
   import FirstRefreshStatus from "./FirstRefreshStatus.svelte";
   import InfoButton from "./InfoButton.svelte";
   import ListSkeleton from "./ListSkeleton.svelte";
+  import { NoForgeConnected } from "#lib/features/connections/index.js";
   import PollingOnlyNotice from "./PollingOnlyNotice.svelte";
   import ReadFailureAlert from "./ReadFailureAlert.svelte";
   import RepoControlIcon from "./RepoControlIcon.svelte";
   import { tipDismiss } from "./tip-dismiss";
   import RepoLogo from "./RepoLogo.svelte";
   import RepoToggle from "./RepoToggle.svelte";
+  import Switch from "#lib/ui/Switch.svelte";
   import { failingBadge } from "./failing-repo.js";
   import { firstRefresh } from "./first-refresh.svelte.js";
   import { firstRefreshLoading, readPhase } from "./first-refresh.js";
   import { appConnectionCopy, noReposCopy } from "./forge-copy.js";
   import { dependabotBlockedForForge } from "./forge-lock.js";
-  import { forgeToneClassOf, forgeLabelOf } from "./forges.js";
+  import ForgeBadge from "#lib/ui/ForgeBadge.svelte";
+  import Marked from "#lib/ui/Marked.svelte";
+  import { createMarkFlash } from "#lib/mark-flash.js";
+  import { textMarks } from "#lib/search-marks.js";
+  import { forgeLabelOf } from "./forges.js";
   import { formatTime } from "./time.svelte.js";
-  import {
-    bulkConfirmText,
-    bulkOutcome,
-    bulkProgressText,
-    plural,
-    shortReason,
-  } from "./repo-bulk-copy.js";
   import { planHold, type Room } from "./hold-in-place.js";
+  import { keepTipThroughScroll } from "./touch-tip.js";
   import {
     pollingFilterHolds,
     pollingOnlyCount,
@@ -38,27 +38,37 @@
     autoUpdateName,
     lockedTip,
     toggleTip,
-    bulkTargets,
-    type BulkControl,
+    type Automation,
+    automationWords,
+    type Automations,
     barShown,
+    clearableSettings,
+    defaultConfirmText,
+    defaultFollowers,
     filterRepos,
     filtersAreClear,
+    followedValue,
     forgeChoices,
+    ignoredChoices,
     ignoreName,
     ignoreScopeOf,
     ignoreScopeWords,
     ignoreTip,
     type IgnoredView,
+    keepsOwnChoice,
     repoKey,
     NO_FILTER,
     type RepoSortKey,
     repoCountText,
     repoScope,
-    type ToggleView,
+    ownFlag,
+    ownSettingText,
     rebaseBotsName,
     searchShown,
+    settingNoMatch,
+    settingOffered,
+    type SettingView,
     sortRepos,
-    viewChoices,
   } from "./repositories.js";
   import { goToSignIn } from "#lib/data/sign-in.js";
 
@@ -85,6 +95,10 @@
   let forges = $state<
     { forge: string; blocks?: { code: string; message?: string }[] }[]
   >([]);
+  let defaults = $state<Automations>({
+    autoUpdateBranch: false,
+    rebaseBots: false,
+  });
   let loaded = $state(false);
   let originProblem = $state("");
   // Until the first read has an answer worth drawing, the list must not say
@@ -105,8 +119,7 @@
   function keep(repo: Repo) {
     kept = new Set(kept).add(repoKey(repo));
   }
-  // A toggle can add or take away a filter group or a bulk button above its
-  // row, so the page moves with it. Where the page can't scroll, blank room
+  // A toggle can add or take away a filter group above its row, so the page moves with it. Where the page can't scroll, blank room
   // goes in until the next filter change.
   let room = $state<Room>({ above: 0, below: 0 });
   // A scroll lands on whole pixels, so each hold can leave part of one over.
@@ -147,6 +160,7 @@
     room = { above, below: below > 0 ? below + tail : 0 };
     await tick();
     window.scrollTo({ top: scrollTo, behavior: "instant" });
+    keepTipThroughScroll();
     const off = control.getBoundingClientRect().top - target;
     // More than a pixel is not rounding, and must not be made up later.
     leftOver.set(control, Math.abs(off) <= 1 ? off : 0);
@@ -178,9 +192,8 @@
   );
   const pollingCount = $derived(pollingOnlyCount(repos));
   const offeredForges = $derived(forgeChoices(repos, filter));
-  const offeredIgnored = $derived(viewChoices(repos, filter, "ignored"));
-  const offeredAutoUpdate = $derived(viewChoices(repos, filter, "autoUpdate"));
-  const offeredRebaseBots = $derived(viewChoices(repos, filter, "rebaseBots"));
+  const offeredIgnored = $derived(ignoredChoices(repos, filter));
+  const offerSetting = $derived(settingOffered(repos, filter));
   const offerSearch = $derived(searchShown(repos, filter, kept));
   const offerBar = $derived(barShown(repos, filter));
   const filtersClear = $derived(filtersAreClear(filter));
@@ -204,8 +217,7 @@
     void [
       offeredForges,
       offeredIgnored,
-      offeredAutoUpdate,
-      offeredRebaseBots,
+      offerSetting,
       offerSearch,
       offerBar,
       filtersClear,
@@ -248,6 +260,8 @@
 
   // A person's filter change lets go of the rows kept after a toggle; the
   // automatic reset below keeps them.
+  const flashMarks = createMarkFlash();
+
   function changeFilter(releaseKept = true) {
     if (releaseKept) {
       kept = new Set();
@@ -296,13 +310,13 @@
     filter.ignored = view;
     changeFilter();
   }
-  const TOGGLE_VIEWS: { view: ToggleView; label: string }[] = [
+  const SETTING_VIEWS: { view: SettingView; label: string }[] = [
     { view: "all", label: "All" },
-    { view: "on", label: "On" },
-    { view: "off", label: "Off" },
+    { view: "default", label: "Default" },
+    { view: "own", label: "Own" },
   ];
-  function pickToggle(control: BulkControl, view: ToggleView) {
-    filter[control] = view;
+  function pickSetting(view: SettingView) {
+    filter.setting = view;
     changeFilter();
   }
   function pickForge(forge: string) {
@@ -369,6 +383,8 @@
       Repo,
       | "autoUpdateBranch"
       | "rebaseBots"
+      | "autoUpdateBranchOwn"
+      | "rebaseBotsOwn"
       | "ignored"
       | "ignoredPRs"
       | "ignoredIssues"
@@ -377,12 +393,21 @@
   };
   const saved = new Map<string, Saved>();
   function remember(repo: Repo) {
-    const { autoUpdateBranch, rebaseBots, ignored, ignoredPRs, ignoredIssues } =
-      repo;
+    const {
+      autoUpdateBranch,
+      rebaseBots,
+      autoUpdateBranchOwn,
+      rebaseBotsOwn,
+      ignored,
+      ignoredPRs,
+      ignoredIssues,
+    } = repo;
     saved.set(repoKey(repo), {
       values: {
         autoUpdateBranch,
         rebaseBots,
+        autoUpdateBranchOwn,
+        rebaseBotsOwn,
         ignored,
         ignoredPRs,
         ignoredIssues,
@@ -407,9 +432,32 @@
     });
   }
 
-  // An answer that arrives while a save or a bulk run is going waits here and
-  // is taken when it ends: a swap now would drop the rows being changed.
-  let held: Repo[] | null = null;
+  // The same for a default just saved.
+  let savedDefaults: { values: Automations; answers: number } | null = null;
+  function takeDefaults(next: Automations) {
+    const mine = savedDefaults;
+    const stale =
+      mine !== null &&
+      (next.autoUpdateBranch !== mine.values.autoUpdateBranch ||
+        next.rebaseBots !== mine.values.rebaseBots);
+    if (mine && stale && mine.answers === 0) {
+      mine.answers++;
+      defaults = { ...mine.values };
+      return;
+    }
+    savedDefaults = null;
+    defaults = next;
+  }
+
+  type Read = { list: Repo[]; defaults?: Automations };
+  function takeRead(read: Read) {
+    takeRepos(read.list);
+    if (read.defaults) takeDefaults(read.defaults);
+  }
+
+  // An answer that arrives while a save is going waits here and is taken when
+  // it ends: a swap now would drop the rows being changed.
+  let held: Read | null = null;
 
   // The layout makes the one /api/v1/dashboard read and owns its 401; follow
   // its answers.
@@ -417,9 +465,12 @@
     const { state, data } = dashboardRead;
     if (state === "pending") return;
     untrack(() => {
-      const list = (data?.repos as Repo[]) || [];
-      if (loaded && editing) held = list;
-      else takeRepos(list);
+      const read = {
+        list: (data?.repos as Repo[]) || [],
+        defaults: data?.repoDefaults,
+      };
+      if (loaded && editing) held = read;
+      else takeRead(read);
       forges = (data?.forges as typeof forges) || [];
       originProblem = data?.webhookOriginProblem ?? "";
       loaded = true;
@@ -427,9 +478,9 @@
   });
   $effect(() => {
     if (editing || !held) return;
-    const list = held;
+    const read = held;
     held = null;
-    untrack(() => takeRepos(list));
+    untrack(() => takeRead(read));
   });
 
   // Dependabot ignores a GitHub App, so the switch can't work on a repo whose
@@ -442,12 +493,16 @@
       : null;
   }
 
-  // One POST for every write: a pure settings change that never touches the
+  // One request for every write: a pure settings change that never touches the
   // forge, so a status line is enough. Returns the error text, or null.
-  async function post(path: string, body: Record<string, unknown>) {
+  async function post(
+    path: string,
+    body: Record<string, unknown>,
+    method = "POST",
+  ) {
     try {
       const res = await fetch(path, {
-        method: "POST",
+        method,
         headers: {
           "Content-Type": "application/json",
           Accept: "application/json",
@@ -473,24 +528,45 @@
   let busy = $state<Record<string, boolean>>({});
   const busyKey = (control: string, repo: Repo) => `${control}:${rowKey(repo)}`;
 
-  // A bulk run passes quiet and reports one summary itself; a per-repo line
-  // would be left over from an earlier repo in the batch. Both setters return
-  // the failure text, or null on success.
-  async function setAutoUpdate(
+  const editing = $derived(Object.keys(busy).length > 0);
+
+  // Each setting's endpoint, and what the status line says about one row.
+  const ROW_COPY = {
+    autoUpdateBranch: {
+      path: "auto-update-branch",
+      saving: (on: string, repo: string) =>
+        `Turning auto-update ${on} for ${repo}…`,
+      failed: (on: string, repo: string) =>
+        `Couldn't turn auto-update ${on} for ${repo}`,
+      done: (on: string, repo: string) =>
+        `Auto-update turned ${on} for ${repo}.`,
+    },
+    rebaseBots: {
+      path: "rebase-bots",
+      saving: (on: string, repo: string) =>
+        `Turning ${on} rebase bots for ${repo}…`,
+      failed: (on: string, repo: string) =>
+        `Couldn't turn ${on} rebase bots for ${repo}`,
+      done: (on: string, repo: string) => `Rebase bots ${on} for ${repo}.`,
+    },
+  } as const;
+
+  // Turns one repo's setting on or off. "Use the default" passes quiet and
+  // says one thing itself. Returns the failure text, or null on success.
+  async function setAutomation(
     repo: Repo,
+    name: Automation,
     enabled: boolean,
     quiet = false,
     control?: HTMLElement,
   ): Promise<string | null> {
-    const key = busyKey("auto", repo);
+    const copy = ROW_COPY[name];
+    const on = enabled ? "on" : "off";
+    const key = busyKey(name, repo);
     busy[key] = true;
-    if (!quiet)
-      await sayAt(
-        control,
-        `Turning auto-update ${enabled ? "on" : "off"} for ${repo.fullName}…`,
-      );
+    if (!quiet) await sayAt(control, copy.saving(on, repo.fullName));
     const failed = await post(
-      `/api/v1/repos/auto-update-branch/${enabled ? "enable" : "disable"}`,
+      `/api/v1/repos/${copy.path}/${enabled ? "enable" : "disable"}`,
       {
         forge: repo.forge,
         fullName: repo.fullName,
@@ -501,63 +577,122 @@
       if (!quiet)
         await sayAt(
           control,
-          `Couldn't turn auto-update ${enabled ? "on" : "off"} for ${repo.fullName}: ${failed}`,
+          `${copy.failed(on, repo.fullName)}: ${failed}`,
           "error",
         );
       return failed;
     }
     await holdInPlace(control, () => {
       keep(repo);
-      repo.autoUpdateBranch = enabled;
+      repo[name] = enabled;
+      repo[ownFlag[name]] = keepsOwnChoice(
+        repo,
+        name,
+        enabled,
+        defaults[name],
+        rebaseBotsLock(repo) !== null,
+      );
       remember(repo);
-      if (!quiet)
-        setStatus(
-          `Auto-update turned ${enabled ? "on" : "off"} for ${repo.fullName}.`,
-        );
+      if (!quiet) setStatus(copy.done(on, repo.fullName));
     });
     return null;
   }
 
-  async function setRebaseBots(
-    repo: Repo,
-    enabled: boolean,
-    quiet = false,
-    control?: HTMLElement,
-  ): Promise<string | null> {
-    const key = busyKey("rebase", repo);
+  // Sets each named choice to the default, which is how the server drops it.
+  // The link goes with the choices, so focus moves to the row's first toggle.
+  async function useDefault(repo: Repo, link: HTMLElement) {
+    const key = busyKey("use-default", repo);
+    if (busy[key]) return;
     busy[key] = true;
-    if (!quiet)
-      await sayAt(
-        control,
-        `${enabled ? "Turning on" : "Turning off"} rebase bots for ${repo.fullName}…`,
+    const first = link
+      .closest("tr")
+      ?.querySelector<HTMLElement>(".repo-toggle");
+    const names = clearableSettings(
+      repo,
+      defaults,
+      rebaseBotsLock(repo) !== null,
+    );
+    for (const name of names) {
+      const failed = await setAutomation(
+        repo,
+        name,
+        defaults[name],
+        true,
+        first ?? undefined,
       );
+      if (failed) {
+        delete busy[key];
+        await sayAt(
+          first ?? undefined,
+          `Couldn't use the default for ${repo.fullName}: ${failed}`,
+          "error",
+        );
+        return;
+      }
+    }
+    delete busy[key];
+    await sayAt(
+      first ?? undefined,
+      `${repo.fullName} now follows the default.`,
+    );
+    const active = document.activeElement;
+    if (active === link || active === document.body)
+      first?.focus({ preventScroll: true });
+  }
+
+  const DEFAULTS: { name: Automation; label: string; hint: string }[] = [
+    {
+      name: "autoUpdateBranch",
+      label: "Auto-update",
+      hint: "Updates a pull request that falls behind its base branch.",
+    },
+    {
+      name: "rebaseBots",
+      label: "Rebase bots",
+      hint: "Does the same for Dependabot and Renovate pull requests only.",
+    },
+  ];
+
+  // The repos with no choice of their own take the new value.
+  function follow(repo: Repo, name: Automation) {
+    if (repo[ownFlag[name]]) return;
+    repo[name] = followedValue(
+      repo,
+      name,
+      defaults[name],
+      rebaseBotsLock(repo) !== null,
+    );
+  }
+
+  // Asks first when the change reaches a repo. The switch keeps the saved
+  // value until the server has taken the new one.
+  async function setDefault(name: Automation) {
+    const enabled = !defaults[name];
+    const count = defaultFollowers(repos, name, rebaseBotsLock);
+    if (count > 0 && !window.confirm(defaultConfirmText(name, enabled, count)))
+      return;
+    const words = `${automationWords(name)} ${enabled ? "on" : "off"} by default`;
+    const key = `default:${name}`;
+    busy[key] = true;
+    setStatus(`Turning ${words}…`);
     const failed = await post(
-      `/api/v1/repos/rebase-bots/${enabled ? "enable" : "disable"}`,
-      {
-        forge: repo.forge,
-        fullName: repo.fullName,
-      } satisfies Schema<"WebhookEnsureRequest">,
+      "/api/v1/repos/defaults",
+      { setting: name, enabled } satisfies Schema<"RepoDefaultRequest">,
+      "PUT",
     );
     delete busy[key];
     if (failed) {
-      if (!quiet)
-        await sayAt(
-          control,
-          `Couldn't turn ${enabled ? "on" : "off"} rebase bots for ${repo.fullName}: ${failed}`,
-          "error",
-        );
-      return failed;
+      setStatus(`Couldn't turn ${words}: ${failed}`, "error");
+      return;
     }
-    await holdInPlace(control, () => {
-      keep(repo);
-      repo.rebaseBots = enabled;
+    defaults[name] = enabled;
+    savedDefaults = { values: { ...defaults }, answers: 0 };
+    for (const repo of repos) {
+      follow(repo, name);
       remember(repo);
-      if (!quiet)
-        setStatus(
-          `Rebase bots ${enabled ? "on" : "off"} for ${repo.fullName}.`,
-        );
-    });
-    return null;
+    }
+    const sentence = `${automationWords(name)} turned ${enabled ? "on" : "off"} by default.`;
+    setStatus(sentence.charAt(0).toUpperCase() + sentence.slice(1));
   }
 
   // Reversible and local, so no confirm step. A repeat call with another scope
@@ -590,6 +725,8 @@
       repo.ignored = true;
       repo.ignoredPRs = scope === "prs" || scope === "both";
       repo.ignoredIssues = scope === "issues" || scope === "both";
+      follow(repo, "autoUpdateBranch");
+      follow(repo, "rebaseBots");
       remember(repo);
       setStatus(
         `${repo.fullName} is now ignored — ${IGNORE_SCOPE_DESCRIPTIONS[scope]}.`,
@@ -620,112 +757,12 @@
       repo.ignored = false;
       repo.ignoredPRs = false;
       repo.ignoredIssues = false;
+      follow(repo, "autoUpdateBranch");
+      follow(repo, "rebaseBots");
       remember(repo);
       setStatus(`${repo.fullName} is no longer ignored.`);
     });
   }
-
-  // The bulk buttons act on the filtered list, every page of it, kept rows
-  // included: what the person sees is what the button acts on, so narrowing
-  // to "Auto-update off" and pressing "Turn on" does what it reads. With no
-  // filter set that is every repo, and the label says "filtered" only when a
-  // filter is cutting the list (#4857).
-  const bulk = $derived({
-    autoUpdateOn: bulkTargets(sortedRepos, "autoUpdate", true, rebaseBotsLock),
-    autoUpdateOff: bulkTargets(
-      sortedRepos,
-      "autoUpdate",
-      false,
-      rebaseBotsLock,
-    ),
-    rebaseBotsOn: bulkTargets(sortedRepos, "rebaseBots", true, rebaseBotsLock),
-    rebaseBotsOff: bulkTargets(
-      sortedRepos,
-      "rebaseBots",
-      false,
-      rebaseBotsLock,
-    ),
-  });
-  // What a bulk button reaches, in the button's own words.
-  const reach = (n: number) =>
-    filtersClear ? plural(n) : plural(n, "filtered repo");
-  let bulkRunning = $state<string | null>(null);
-  const editing = $derived(
-    Object.keys(busy).length > 0 || bulkRunning !== null,
-  );
-
-  async function runBulk(
-    control: BulkControl,
-    enabled: boolean,
-    targets: Repo[],
-  ) {
-    if (targets.length === 0) return;
-    // Said as it was when pressed; a row toggled mid-run can't change it.
-    const noun = filtersClear
-      ? plural
-      : (n: number) => plural(n, "filtered repo");
-    const count = noun(targets.length);
-    if (!window.confirm(bulkConfirmText(control, enabled, count))) return;
-    bulkRunning = `${control}:${enabled ? "on" : "off"}`;
-    setStatus(bulkProgressText(control, enabled, count));
-    const skipped: string[] = [];
-    const reasons: string[] = [];
-    for (const repo of targets) {
-      const failed =
-        control === "autoUpdate"
-          ? await setAutoUpdate(repo, enabled, true)
-          : await setRebaseBots(repo, enabled, true);
-      if (failed) {
-        reasons.push(failed);
-        skipped.push(`${repo.fullName} (${shortReason(failed)})`);
-      }
-    }
-    bulkRunning = null;
-    const { message, kind } = bulkOutcome({
-      control,
-      enabled,
-      targets: targets.map((repo) => repo.fullName),
-      skipped,
-      reasons,
-      noun,
-    });
-    setStatus(message, kind);
-  }
-
-  const bulkButtons = $derived([
-    {
-      key: "autoUpdate:on",
-      control: "autoUpdate",
-      enabled: true,
-      targets: bulk.autoUpdateOn,
-      text: `Turn on auto-update for ${reach(bulk.autoUpdateOn.length)}`,
-      busyText: "Turning auto-update on…",
-    },
-    {
-      key: "autoUpdate:off",
-      control: "autoUpdate",
-      enabled: false,
-      targets: bulk.autoUpdateOff,
-      text: `Turn off auto-update for ${reach(bulk.autoUpdateOff.length)}`,
-      busyText: "Turning auto-update off…",
-    },
-    {
-      key: "rebaseBots:on",
-      control: "rebaseBots",
-      enabled: true,
-      targets: bulk.rebaseBotsOn,
-      text: `Rebase bots on for ${reach(bulk.rebaseBotsOn.length)}`,
-      busyText: "Turning rebase bots on…",
-    },
-    {
-      key: "rebaseBots:off",
-      control: "rebaseBots",
-      enabled: false,
-      targets: bulk.rebaseBotsOff,
-      text: `Rebase bots off for ${reach(bulk.rebaseBotsOff.length)}`,
-      busyText: "Turning rebase bots off…",
-    },
-  ] as const);
 </script>
 
 <div id="repositories-section" aria-busy={awaiting ? "true" : undefined}>
@@ -744,21 +781,33 @@
     {#if showSkeleton}<ListSkeleton />{/if}
   {:else if readFailedEmpty}
     <!-- The alert above says why; an empty list must not read as a result. -->
+  {:else if loaded && repos.length === 0 && forges.length === 0}
+    <NoForgeConnected />
   {:else if loaded && repos.length === 0}
     <p class="empty-state" id="repositories-empty">{noReposCopy()}</p>
   {:else if loaded}
-    {#each bulkButtons as b (b.key)}
-      {#if b.targets.length > 0}
-        <button
-          type="button"
-          class="row-action bulk-button"
-          disabled={bulkRunning !== null}
-          onclick={() => runBulk(b.control, b.enabled, [...b.targets])}
-        >
-          {bulkRunning === b.key ? b.busyText : b.text}
-        </button>
-      {/if}
-    {/each}
+    <div
+      class="defaults"
+      role="group"
+      aria-labelledby="repositories-defaults-title"
+    >
+      <h3 id="repositories-defaults-title">Default for all repos</h3>
+      <p class="defaults-note">
+        New repos follow it too. A repo you set on its own row keeps its own
+        setting.
+      </p>
+      {#each DEFAULTS as { name, label, hint } (name)}
+        <Switch
+          class="default-switch"
+          {label}
+          checked={defaults[name]}
+          busy={busy[`default:${name}`] === true}
+          aria-describedby={`repositories-default-${name}`}
+          onpress={() => setDefault(name)}
+        />
+        <p class="default-hint" id={`repositories-default-${name}`}>{hint}</p>
+      {/each}
+    </div>
 
     <p
       class="status"
@@ -797,6 +846,7 @@
                 <FilterPill
                   pressed={filter.forge === forge}
                   data-forge={forge}
+                  {forge}
                   onclick={() => pickForge(forge)}
                 >
                   {forgeLabelOf(forge)}
@@ -820,35 +870,16 @@
             </FilterGroup>
           </div>
         {/if}
-        {#if offeredAutoUpdate.length > 0}
+        {#if offerSetting}
           <div class="forge-scroll">
-            <FilterGroup
-              label="Auto-update"
-              id="repositories-auto-update-filter"
-            >
-              {#each TOGGLE_VIEWS.filter( (v) => offeredAutoUpdate.includes(v.view) ) as { view, label } (view)}
+            <FilterGroup label="Setting" id="repositories-setting-filter">
+              {#each SETTING_VIEWS as { view, label } (view)}
+                {@const picked = (filter.setting ?? "all") === view}
                 <FilterPill
-                  pressed={(filter.autoUpdate ?? "all") === view}
+                  pressed={picked}
+                  noMatch={!picked && settingNoMatch(repos, filter, view)}
                   data-view={view}
-                  onclick={() => pickToggle("autoUpdate", view)}
-                >
-                  {label}
-                </FilterPill>
-              {/each}
-            </FilterGroup>
-          </div>
-        {/if}
-        {#if offeredRebaseBots.length > 0}
-          <div class="forge-scroll">
-            <FilterGroup
-              label="Rebase bots"
-              id="repositories-rebase-bots-filter"
-            >
-              {#each TOGGLE_VIEWS.filter( (v) => offeredRebaseBots.includes(v.view) ) as { view, label } (view)}
-                <FilterPill
-                  pressed={(filter.rebaseBots ?? "all") === view}
-                  data-view={view}
-                  onclick={() => pickToggle("rebaseBots", view)}
+                  onclick={() => pickSetting(view)}
                 >
                   {label}
                 </FilterPill>
@@ -866,7 +897,10 @@
               aria-label="Filter by repo name"
               autocomplete="off"
               bind:value={filter.search}
-              oninput={() => changeFilter()}
+              oninput={() => {
+                changeFilter();
+                flashMarks();
+              }}
             />
           </div>
         {/if}
@@ -952,13 +986,11 @@
             {@const lock = rebaseBotsLock(repo)}
             {@const lockedOff = lock !== null && !repo.rebaseBots}
             {@const scope = ignoreScopeOf(repo)}
+            {@const own = clearableSettings(repo, defaults, lock !== null)}
             <!-- svelte-ignore a11y_no_redundant_roles -->
             <tr role="row">
               <td role="cell" data-label="Forge">
-                <span class={`forge-badge ${forgeToneClassOf(repo.forge)}`}>
-                  <span class="dot"></span>
-                  {forgeLabelOf(repo.forge)}
-                </span>
+                <ForgeBadge forge={repo.forge} />
               </td>
               <td role="cell" data-label="Repo" class="name-cell">
                 <RepoLogo
@@ -966,16 +998,37 @@
                   url={repo.logoUrl}
                   name={repo.fullName}
                 /><span class="repo-line-name">
-                  {#if repo.url}<a
+                  {#snippet name()}<span>
+                      <Marked
+                        text={repo.fullName}
+                        ranges={textMarks(repo.fullName, filter.search)}
+                      />
+                    </span>{/snippet}{#if repo.url}<a
                       class="repo-link"
                       href={repo.url}
                       title={repo.fullName}
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      {repo.fullName}
-                    </a>{:else}{repo.fullName}{/if}
+                      {@render name()}
+                    </a>{:else}{@render name()}{/if}
                 </span>
+                {#if own.length > 0}
+                  <span class="own-setting">
+                    <span>{ownSettingText(repo, own)}</span>
+                    <button
+                      type="button"
+                      class="use-default"
+                      aria-label={`Use the default for ${repo.fullName}`}
+                      aria-busy={busy[busyKey("use-default", repo)]
+                        ? "true"
+                        : undefined}
+                      onclick={(e) => useDefault(repo, e.currentTarget)}
+                    >
+                      Use the default
+                    </button>
+                  </span>
+                {/if}
                 {#if repo.failingSince}
                   {@const failing = failingBadge(repo, formatTime)}
                   <span class="failing-live">
@@ -1041,10 +1094,11 @@
                     name={autoUpdateName(repo.fullName)}
                     tip={toggleTip("Auto-update", repo.autoUpdateBranch)}
                     pressed={repo.autoUpdateBranch}
-                    busy={busy[busyKey("auto", repo)]}
+                    busy={busy[busyKey("autoUpdateBranch", repo)]}
                     onclick={(control) =>
-                      setAutoUpdate(
+                      setAutomation(
                         repo,
+                        "autoUpdateBranch",
                         !repo.autoUpdateBranch,
                         false,
                         control,
@@ -1063,13 +1117,19 @@
                       ? lockedTip("Rebase bots")
                       : toggleTip("Rebase bots", repo.rebaseBots)}
                     pressed={repo.rebaseBots}
-                    busy={busy[busyKey("rebase", repo)]}
+                    busy={busy[busyKey("rebaseBots", repo)]}
                     disabled={lockedOff}
                     describedby={lockedOff
                       ? `rebase-bots-lock-${rowKey(repo)}`
                       : undefined}
                     onclick={(control) =>
-                      setRebaseBots(repo, !repo.rebaseBots, false, control)}
+                      setAutomation(
+                        repo,
+                        "rebaseBots",
+                        !repo.rebaseBots,
+                        false,
+                        control,
+                      )}
                   /><span class="control-label" aria-hidden="true">
                     Rebase bots
                   </span>
@@ -1262,15 +1322,65 @@
   .status.error {
     color: var(--critical);
   }
-  .bulk-button {
-    margin: 0 8px 10px 0;
-    max-width: 100%;
-    white-space: normal;
-    text-align: start;
+  .defaults {
+    margin: 0 0 14px;
   }
-  .bulk-button:disabled {
-    opacity: 0.6;
-    cursor: default;
+  .defaults h3 {
+    margin: 0 0 4px;
+    font-size: 0.875rem;
+  }
+  .defaults-note,
+  .default-hint {
+    margin: 0;
+    font-size: 0.8125rem;
+    color: var(--ink-2);
+  }
+  .defaults :global(.default-switch) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    min-height: 44px;
+    margin-top: 6px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--ink);
+    text-align: start;
+    cursor: pointer;
+  }
+  .defaults :global(.default-switch .row-action-switch) {
+    width: 34px;
+    height: 20px;
+    border-radius: 10px;
+  }
+  .defaults :global(.default-switch .row-action-thumb) {
+    width: 12px;
+    height: 12px;
+    border-width: 6px;
+  }
+  .own-setting {
+    display: block;
+    margin-top: 4px;
+    font-size: 0.75rem;
+    color: var(--ink-2);
+  }
+  .use-default {
+    display: flex;
+    align-items: center;
+    min-height: 24px;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    font: inherit;
+    color: var(--accent-text);
+    text-decoration: underline;
+    cursor: pointer;
   }
   .polling-reason {
     display: flex;
@@ -1546,10 +1656,9 @@
       align-items: center;
       gap: 2px 4px;
     }
-    /* The logo and the badge's dot are decoration; on a phone the room goes
-       to the name, which keeps at least 12 characters. */
-    .repo-table .name-cell > :global(.repo-logo),
-    .repo-table .forge-badge .dot {
+    /* The logo is decoration; on a phone the room goes to the name, which
+       keeps at least 12 characters. */
+    .repo-table .name-cell > :global(.repo-logo) {
       display: none;
     }
     .repo-table td.name-cell,
@@ -1570,10 +1679,16 @@
       text-overflow: ellipsis;
       white-space: nowrap;
     }
+    /* A name a search matched shows whole: no match hides past the cut. */
+    .repo-line-name:has(:global(mark)) {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
     /* The ellipsis clips to the name, so the link's focus ring goes inside it. */
     .repo-line-name :global(.repo-link:focus-visible) {
       outline-offset: -2px;
     }
+    .repo-table .own-setting,
     .repo-table .failing-live,
     .repo-table .polling-reason,
     .repo-table .ignored-scope,
@@ -1583,6 +1698,16 @@
       max-width: none;
       margin: 2px 0 0;
       text-align: left;
+    }
+    /* Text and link share a line, and the link is a full touch target. */
+    .repo-table .own-setting {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      column-gap: 8px;
+    }
+    .use-default {
+      min-height: 44px;
     }
     .ignore-select {
       width: 44px;
@@ -1606,6 +1731,10 @@
         content: "";
         flex: 0 0 100%;
         height: 0;
+        order: 1;
+      }
+      /* Under the name, above the icons. */
+      .repo-table .own-setting {
         order: 1;
       }
       /* Basis 0, so the three never split over two lines; large text wraps

@@ -11,8 +11,10 @@ those, so no whitespace sits between elements.
   import type { FilterableItem } from "#lib/filters.js";
   import { labelChipStyle } from "#lib/label-color.js";
   import { labelParts } from "#lib/label-name.js";
+  import { numberMarks, textMarks } from "#lib/search-marks.js";
   import type { TitleHover } from "#lib/title-hover.js";
   import { dragGuard } from "#lib/ui/drag-guard.js";
+  import Marked from "#lib/ui/Marked.svelte";
   import { uniqueKeys } from "#lib/ui/unique-keys.js";
 
   interface Props {
@@ -23,10 +25,19 @@ those, so no whitespace sits between elements.
     prefetch: { enter(ref: DetailsRef): void; leave(): void };
     titleHover: TitleHover;
     onOpen: (triggerId: string) => void;
+    /** What the title box searches for, marked where it matched. */
+    term?: string;
   }
 
-  let { item, triggerId, detailsRef, prefetch, titleHover, onOpen }: Props =
-    $props();
+  let {
+    item,
+    triggerId,
+    detailsRef,
+    prefetch,
+    titleHover,
+    onOpen,
+    term = "",
+  }: Props = $props();
 
   const SHOWN = 2;
   const allLabels = $derived(item.labels || []);
@@ -140,8 +151,13 @@ those, so no whitespace sits between elements.
   onblur={leave}
 >
   <span class="title-text" {@attach hoverText}>
-    <span class="num">#{item.number}</span>
-    {item.title}
+    <span class="num">
+      #<Marked
+        text={String(item.number)}
+        ranges={numberMarks(item.number, term)}
+      />
+    </span>
+    <Marked text={item.title} ranges={textMarks(item.title, term)} />
   </span>
 </button>{#snippet chipText(chip: (typeof chips)[number])}<span
     class="label-chip"

@@ -1,8 +1,10 @@
 package auth_test
 
 import (
+	"context"
 	"database/sql"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"testing"
@@ -10,7 +12,6 @@ import (
 
 	"github.com/alrayyes/forge-dashboard/internal/auth"
 	"github.com/alrayyes/forge-dashboard/internal/dbdsn"
-	"github.com/alrayyes/forge-dashboard/internal/singleuser"
 	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -274,30 +275,11 @@ func TestStore_AddFirstCredential_NobodyRegisteredYet_AttachesThePasskey(t *test
 	u, err := store.CreateUser(t.Context(), "ryan", "Ryan")
 	require.NoError(t, err)
 
-	require.NoError(t, store.AddFirstCredential(t.Context(), u.ID, webauthn.Credential{ID: []byte("cred-1"), PublicKey: []byte("pk")}))
+	require.NoError(t, store.AddFirstCredential(t.Context(), u.ID, webauthn.Credential{ID: []byte("cred-1"), PublicKey: []byte("pk")}, ""))
 
 	got, err := store.Owner(t.Context())
 	require.NoError(t, err)
 	assert.Len(t, got.Credentials, 1)
-}
-
-// A release rolled back to looks for this marker before it deletes all but one
-// user, so the first registration still writes it.
-func TestStore_AddFirstCredential_RecordsThatTheDatabaseHasOneUser(t *testing.T) {
-	t.Parallel()
-	db, err := sql.Open("sqlite", dbdsn.For(filepath.Join(t.TempDir(), "auth.db")))
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = db.Close() })
-	store := auth.NewStore(db)
-	require.NoError(t, store.Init(t.Context()))
-	u, err := store.CreateUser(t.Context(), "ryan", "Ryan")
-	require.NoError(t, err)
-
-	require.NoError(t, store.AddFirstCredential(t.Context(), u.ID, webauthn.Credential{ID: []byte("cred-1"), PublicKey: []byte("pk")}))
-
-	var kept string
-	require.NoError(t, db.QueryRowContext(t.Context(), `SELECT kept_username FROM `+singleuser.MarkerTable).Scan(&kept))
-	assert.Equal(t, "ryan", kept)
 }
 
 func TestStore_AddFirstCredential_AnotherUserHoldsAPasskey_ReturnsErrRegistrationClosed(t *testing.T) {
@@ -307,9 +289,9 @@ func TestStore_AddFirstCredential_AnotherUserHoldsAPasskey_ReturnsErrRegistratio
 	require.NoError(t, err)
 	loser, err := store.CreateUser(t.Context(), "loser", "Loser")
 	require.NoError(t, err)
-	require.NoError(t, store.AddFirstCredential(t.Context(), winner.ID, webauthn.Credential{ID: []byte("cred-1"), PublicKey: []byte("pk")}))
+	require.NoError(t, store.AddFirstCredential(t.Context(), winner.ID, webauthn.Credential{ID: []byte("cred-1"), PublicKey: []byte("pk")}, ""))
 
-	err = store.AddFirstCredential(t.Context(), loser.ID, webauthn.Credential{ID: []byte("cred-2"), PublicKey: []byte("pk")})
+	err = store.AddFirstCredential(t.Context(), loser.ID, webauthn.Credential{ID: []byte("cred-2"), PublicKey: []byte("pk")}, "")
 
 	assert.ErrorIs(t, err, auth.ErrRegistrationClosed)
 }
@@ -321,9 +303,9 @@ func TestStore_AddFirstCredential_Refused_RemovesThePendingUser(t *testing.T) {
 	require.NoError(t, err)
 	loser, err := store.CreateUser(t.Context(), "loser", "Loser")
 	require.NoError(t, err)
-	require.NoError(t, store.AddFirstCredential(t.Context(), winner.ID, webauthn.Credential{ID: []byte("cred-1"), PublicKey: []byte("pk")}))
+	require.NoError(t, store.AddFirstCredential(t.Context(), winner.ID, webauthn.Credential{ID: []byte("cred-1"), PublicKey: []byte("pk")}, ""))
 
-	_ = store.AddFirstCredential(t.Context(), loser.ID, webauthn.Credential{ID: []byte("cred-2"), PublicKey: []byte("pk")})
+	_ = store.AddFirstCredential(t.Context(), loser.ID, webauthn.Credential{ID: []byte("cred-2"), PublicKey: []byte("pk")}, "")
 
 	_, err = store.GetUserByUsername(t.Context(), "loser")
 	assert.ErrorIs(t, err, auth.ErrNotFound)
@@ -335,23 +317,23 @@ func TestStore_AddFirstCredential_KeepsTheRowsUsername(t *testing.T) {
 	u, err := store.CreateUser(t.Context(), "ryan", "Ryan")
 	require.NoError(t, err)
 
-	require.NoError(t, store.AddFirstCredential(t.Context(), u.ID, webauthn.Credential{ID: []byte("cred-1"), PublicKey: []byte("pk")}))
+	require.NoError(t, store.AddFirstCredential(t.Context(), u.ID, webauthn.Credential{ID: []byte("cred-1"), PublicKey: []byte("pk")}, ""))
 
 	got, err := store.GetUserByUsername(t.Context(), "ryan")
 	require.NoError(t, err)
 	assert.Equal(t, u.ID, got.ID, "a registration after a passkey reset must not rename the kept row")
 }
 
-func TestStore_HasAnyRegisteredUser_NoUsersYet_ReportsFalse(t *testing.T) {
+func TestStore_HasPasskey_NoUsersYet_ReportsFalse(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)
 
-	has, err := store.HasAnyRegisteredUser(t.Context())
+	has, err := store.HasPasskey(t.Context())
 	require.NoError(t, err)
 	assert.False(t, has)
 }
 
-func TestStore_HasAnyRegisteredUser_UnfinishedRegistration_StillReportsFalse(t *testing.T) {
+func TestStore_HasPasskey_UnfinishedRegistration_StillReportsFalse(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)
 
@@ -360,12 +342,12 @@ func TestStore_HasAnyRegisteredUser_UnfinishedRegistration_StillReportsFalse(t *
 	_, err := store.CreateUser(t.Context(), "ryan", "Ryan")
 	require.NoError(t, err)
 
-	has, err := store.HasAnyRegisteredUser(t.Context())
+	has, err := store.HasPasskey(t.Context())
 	require.NoError(t, err)
 	assert.False(t, has, "an abandoned registration shouldn't count as a real user existing")
 }
 
-func TestStore_HasAnyRegisteredUser_CompletedRegistration_ReportsTrue(t *testing.T) {
+func TestStore_HasPasskey_CompletedRegistration_ReportsTrue(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)
 
@@ -373,7 +355,7 @@ func TestStore_HasAnyRegisteredUser_CompletedRegistration_ReportsTrue(t *testing
 	require.NoError(t, err)
 	require.NoError(t, store.AddCredential(t.Context(), webauthn.Credential{ID: []byte("cred-1"), PublicKey: []byte("pk")}))
 
-	has, err := store.HasAnyRegisteredUser(t.Context())
+	has, err := store.HasPasskey(t.Context())
 	require.NoError(t, err)
 	assert.True(t, has)
 }
@@ -702,7 +684,7 @@ func TestStore_RemoveCredential_WithAnotherRemaining_RemovesIt(t *testing.T) {
 	require.NoError(t, store.AddCredential(t.Context(), webauthn.Credential{ID: []byte("cred-2"), PublicKey: []byte("pk2")}))
 	require.NoError(t, store.SetCredentialLabel(t.Context(), []byte("cred-2"), "YubiKey"))
 
-	require.NoError(t, store.RemoveCredential(t.Context(), credentialIDKeyForTest([]byte("cred-1"))))
+	require.NoError(t, store.RemoveCredential(t.Context(), credentialIDKeyForTest([]byte("cred-1")), auth.SessionPasskey))
 
 	got, err := store.Owner(t.Context())
 	require.NoError(t, err)
@@ -726,7 +708,7 @@ func TestStore_RemoveCredential_LastOne_RefusedWithErrLastCredential(t *testing.
 	require.NoError(t, err)
 	require.NoError(t, store.AddCredential(t.Context(), webauthn.Credential{ID: []byte("cred-1"), PublicKey: []byte("pk")}))
 
-	err = store.RemoveCredential(t.Context(), credentialIDKeyForTest([]byte("cred-1")))
+	err = store.RemoveCredential(t.Context(), credentialIDKeyForTest([]byte("cred-1")), auth.SessionPasskey)
 
 	//nolint:testifylint // deliberately assert, not require: whether the
 	// credential survived is worth checking independently of which exact
@@ -745,9 +727,88 @@ func TestStore_RemoveCredential_UnknownID_IsIdempotent(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, store.AddCredential(t.Context(), webauthn.Credential{ID: []byte("cred-1"), PublicKey: []byte("pk")}))
 
-	err = store.RemoveCredential(t.Context(), "not-a-real-credential-id")
+	err = store.RemoveCredential(t.Context(), "not-a-real-credential-id", auth.SessionPasskey)
 
 	assert.NoError(t, err)
+}
+
+// ownerWithOnePasskey is an owner holding cred-1, on a board whose forge
+// sign-ins answer allowed and err.
+func ownerWithOnePasskey(t *testing.T, allowed bool, err error) *auth.Store {
+	t.Helper()
+	store := newTestStore(t)
+	store.SetForgeSignIns(func(context.Context, *sql.Tx) (bool, error) { return allowed, err })
+	_, createErr := store.CreateUser(t.Context(), "ryan", "Ryan")
+	require.NoError(t, createErr)
+	require.NoError(t, store.AddCredential(t.Context(), webauthn.Credential{ID: []byte("cred-1"), PublicKey: []byte("pk")}))
+	require.NoError(t, store.SetCredentialLabel(t.Context(), []byte("cred-1"), "Laptop"))
+
+	return store
+}
+
+func TestStore_RemoveCredential_LastOneWithAForgeSignIn_RemovesItAndKeepsTheOwner(t *testing.T) {
+	t.Parallel()
+	store := ownerWithOnePasskey(t, true, nil)
+
+	require.NoError(t, store.RemoveCredential(t.Context(), credentialIDKeyForTest([]byte("cred-1")), auth.SessionPasskey))
+
+	passkey, err := store.HasPasskey(t.Context())
+	require.NoError(t, err)
+	assert.False(t, passkey)
+	// The claim must outlive the passkey, or registration reopens to anybody.
+	owned, err := store.HasOwner(t.Context())
+	require.NoError(t, err)
+	assert.True(t, owned)
+}
+
+func TestStore_RemoveCredential_LastOneRefused_KeepsThePasskey(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		allowed bool
+		readErr error
+		by      auth.SessionKind
+		want    error
+	}{
+		"no other way in":  {by: auth.SessionPasskey, want: auth.ErrLastCredential},
+		"forge session":    {allowed: true, by: auth.SessionForge, want: auth.ErrLastCredentialNeedsPasskey},
+		"ways unreadable":  {readErr: errors.New("boom"), by: auth.SessionPasskey, want: auth.ErrWaysUnreadable},
+		"forge, no way in": {by: auth.SessionForge, want: auth.ErrLastCredentialNeedsPasskey},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			store := ownerWithOnePasskey(t, tc.allowed, tc.readErr)
+
+			err := store.RemoveCredential(t.Context(), credentialIDKeyForTest([]byte("cred-1")), tc.by)
+
+			require.ErrorIs(t, err, tc.want)
+			passkey, hasErr := store.HasPasskey(t.Context())
+			require.NoError(t, hasErr)
+			assert.True(t, passkey)
+		})
+	}
+}
+
+func TestStore_RemoveCredential_BothAtOnce_OnlyOneSucceeds(t *testing.T) {
+	t.Parallel()
+
+	for range 20 {
+		store := ownerWithOnePasskey(t, false, nil)
+		require.NoError(t, store.AddCredential(t.Context(), webauthn.Credential{ID: []byte("cred-2"), PublicKey: []byte("pk2")}))
+
+		results := make(chan error, 2)
+		for _, id := range []string{"cred-1", "cred-2"} {
+			go func() {
+				results <- store.RemoveCredential(t.Context(), credentialIDKeyForTest([]byte(id)), auth.SessionPasskey)
+			}()
+		}
+
+		first, second := <-results, <-results
+		require.NotEqual(t, first == nil, second == nil, "exactly one removal succeeds: %v, %v", first, second)
+		passkey, err := store.HasPasskey(t.Context())
+		require.NoError(t, err)
+		require.True(t, passkey)
+	}
 }
 
 func newOwnerWithEverything(t *testing.T, store *auth.Store) *auth.User {
@@ -781,6 +842,8 @@ func TestStore_ResetPasskeys_ClearsPasskeysAndSessionsAndKeepsTheRowAndTokens(t 
 	res, err := store.ResetPasskeys(t.Context(), false)
 	require.NoError(t, err)
 
+	assert.NotEmpty(t, res.SetupCode)
+	res.SetupCode = ""
 	assert.Equal(t, auth.ResetResult{Username: "ryan", Passkeys: 1, Sessions: 1}, res)
 	got, err := store.Owner(t.Context())
 	require.NoError(t, err, "the row, and so its id, is what the settings hang off")
@@ -791,7 +854,7 @@ func TestStore_ResetPasskeys_ClearsPasskeysAndSessionsAndKeepsTheRowAndTokens(t 
 	tokens, err := store.ListAPITokens(t.Context())
 	require.NoError(t, err)
 	assert.Len(t, tokens, 1)
-	registered, err := store.HasAnyRegisteredUser(t.Context())
+	registered, err := store.HasPasskey(t.Context())
 	require.NoError(t, err)
 	assert.False(t, registered, "registration is open again")
 }
@@ -828,11 +891,11 @@ func TestStore_AddFirstCredential_PendingRowCreatedAfterAnotherRegistered_Return
 	store := newTestStore(t)
 	first, err := store.CreateUser(t.Context(), "first", "First")
 	require.NoError(t, err)
-	require.NoError(t, store.AddFirstCredential(t.Context(), first.ID, webauthn.Credential{ID: []byte("cred-1"), PublicKey: []byte("pk")}))
+	require.NoError(t, store.AddFirstCredential(t.Context(), first.ID, webauthn.Credential{ID: []byte("cred-1"), PublicKey: []byte("pk")}, ""))
 	late, err := store.CreateUser(t.Context(), "late", "Late")
 	require.NoError(t, err)
 
-	err = store.AddFirstCredential(t.Context(), late.ID, webauthn.Credential{ID: []byte("cred-2"), PublicKey: []byte("pk")})
+	err = store.AddFirstCredential(t.Context(), late.ID, webauthn.Credential{ID: []byte("cred-2"), PublicKey: []byte("pk")}, "")
 
 	assert.ErrorIs(t, err, auth.ErrRegistrationClosed)
 }

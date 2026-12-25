@@ -1,16 +1,17 @@
 # Bring a branch up to date
 
-A row that reads **Behind main** means the base branch has changes this pull
-request doesn't have yet. If your base branch isn't main, the chip shows its
-name instead.
+A pull request is behind when its base branch has changes it doesn't have
+yet. Its row offers an **Update branch** button. No label says it's behind, but
+a screen reader hears **Behind main**, with your base branch's name.
 
 ## Update it yourself
 
-Press **↻ Update**, the button beside the **Behind main** chip, on the row or
-in the pop-up. Assistive technology reads it as **Update branch**. The forge
-adds the base branch to yours. The chip itself is plain status and does nothing
-when pressed. The same button sits beside **Conflict not confirmed** and beside
-**Stopped**, when the branch is behind too.
+Press **Update branch**. The forge adds the base branch to yours. The button is
+outlined, just left of the row's main button. In the pop-up it follows the first
+button.
+
+A row holds two controls. Where both places are taken, as with **Auto-merge**
+beside a bot's rebase or **Open**, the pop-up offers **Update branch**.
 
 The button goes as soon as you press it, and an **Updating branch** chip takes
 its place with a countdown to the next refresh. When the branch is current, the

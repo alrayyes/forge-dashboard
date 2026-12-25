@@ -15,55 +15,58 @@ you see: it's the index page, `/`, reached from the **Branches** item, the first
 one in the navigation. The item always shows. The page reads
 `GET /api/v1/main-branches`, so a broken main shows up without opening each
 repo. A repo you ignore for pull requests is left out here and in the badge.
-The pull request list is at `/pull-requests.html`. The page used to live at
-`/main-branches.html`, which now redirects to `/`.
+The pull request list is at `/pull-requests.html`.
 
 ## What a row shows
 
-Each row shows the status top right (on a phone it sits over the name, so a wide
-count capsule never squeezes the name), in the same slot the pull request rows
-use: a running branch is a state (Running, an amber spinner, a still clock under
-reduced motion) and a finished one an outcome (Failed, Passed or Cancelled),
-with the same glyphs and colours, so a run turns into its result without the row
-moving. A branch with no pipeline is neither, so it gets a quiet outlined "No
-pipeline" note instead. The row also shows the repo, led by its forge's logo
-(its name is hidden text for a screen
-reader, and a forge with no logo keeps a name tag), the branch (a chip, below),
-the short SHA,
-subject and author of the newest commit, how long ago the run finished and how
-long it ran. The short SHA links to the commit on its forge, in a new tab. The
-button beside it, named "Copy full commit hash" and the short SHA, copies the
-whole SHA and says "Copied" once the clipboard has taken it, or "Couldn't copy"
-when it can't, on screen and to a screen reader. Both are at least 24 pixels,
-and on a phone they are drawn 32 pixels tall with a 44 pixel tap area. A `#123`
-in the subject links to that issue or pull request in the branch's repository,
-at the same sizes. A click, tap or Enter opens the same read-only details dialog
-as elsewhere, which reads the item then, not with the page, and says so if it
-can't be loaded; closing it puts focus back on the number. A modified or middle
-click opens the forge in a new tab. A number whose item is closed or merged is
-struck through, with its underline kept, and a screen reader says the number,
-then "merged" or "closed", then the repository and "open details". The page asks
-the dashboard once for the numbers on the page shown, and once more for any a
-later page or a new commit adds, never one request for each. The dashboard
-answers only from what it already holds, so an item it knows nothing about, an
-open one, and every number when the request fails are drawn plain, never as
-closed. Most numbers in a squash-merge subject are the pull request that merged,
-so many read as struck. Another repository's `owner/repo#123` stays text. While
-any check is running or waiting, also after one has failed, the line
-says "Running, commit made" with the commit's age instead. That line is worded
-like the other lists' dates ("finished 12 min ago", then the run time): the age
-is a `<time>` element holding the exact value, and hovering it or tabbing to it
-shows a tip with the exact commit and finish times, which Escape hides. A GitHub
-repo with a published release also shows its tag (for example `v1.2.3`) as a
-button beside the repo name. It opens the same details dialog as the Releases
-page, showing the release's title and notes, with the repository and tag in its
-header as one link to the release itself. The notes are read when the dialog
-opens, not with the page. Escape or Close puts focus back on the tag. A screen
-reader hears it as "Latest
-release v1.2.3, open details", and on a phone it is 44 pixels tall. It is
-underlined like the repo name, and a tag too long for the row is cut to one
-line, with the whole tag on hover. A repo with no release, or only drafts and
-pre-releases, shows no tag.
+Wider than 1103 pixels each row has four columns, lined up as on Pull requests:
+repository (with its pills, and its star and fork counts, under the name),
+commit, author and date, and CI. At 1103 pixels and below they stack as
+repository, commit, then author and date on one line, with CI on the right; at
+420 pixels and below CI sits on top. CI is in the same slot the pull request
+rows use: a running branch is a state (Running, an amber spinner, a still clock
+under reduced motion) and a finished one an outcome (Failed, Passed or
+Cancelled), with the same glyphs and colours, so a run turns into its result
+without the row moving. A branch with no pipeline is neither, so it gets a quiet
+outlined "No pipeline" note instead. The row also shows the repo, led by its
+forge's logo (its name is hidden text for a screen reader, and a forge with no
+logo keeps a name tag), the branch (a chip, below), the short SHA, subject of
+the newest commit, and its author (avatar, bot tag, initial when there is no
+avatar, profile link) with how long ago the run finished and how long it ran. A
+finished run reads "finished …", an unfinished one, or a commit with no run,
+"committed …" ("Running" when an unfinished run has no date). A row with no
+commit shows no author. The short SHA links to the commit on its forge, in a new
+tab. The button beside it, named "Copy full commit hash" and the short SHA,
+copies the whole SHA and says "Copied" once the clipboard has taken it, or
+"Couldn't copy" when it can't, on screen and to a screen reader. Both are at
+least 24 pixels, and on a phone they are drawn 32 pixels tall with a 44 pixel
+tap area. A `#123` in the subject links to that issue or pull request in the
+branch's repository, at the same sizes. A click, tap or Enter opens the same
+read-only details dialog as elsewhere, which reads the item then, not with the
+page, and says so if it can't be loaded; closing it puts focus back on the
+number. A modified or middle click opens the forge in a new tab. A number whose
+item is closed or merged is struck through, with its underline kept, and a
+screen reader says the number, then "merged" or "closed", then the repository
+and "open details". The page asks the dashboard once for the numbers on the page
+shown, and once more for any a later page or a new commit adds, never one
+request for each. The dashboard answers only from what it already holds, so an
+item it knows nothing about, an open one, and every number when the request
+fails are drawn plain, never as closed. Most numbers in a squash-merge subject
+are the pull request that merged, so many read as struck. Another repository's
+`owner/repo#123` stays text. While any check is running or waiting, also after
+one has failed, the line says "committed" with the commit's age instead. That
+line is worded like the other lists' dates ("finished 12 min ago", then the run
+time): the age is a `<time>` element holding the exact value, and hovering it or
+tabbing to it shows a tip with the exact commit and finish times, which Escape
+hides. A GitHub repo with a published release also shows its tag (for example
+`v1.2.3`) as a button beside the repo name. It opens the same details dialog as
+the Releases page, showing the release's title and notes, with the repository
+and tag in its header as one link to the release itself. The notes are read when
+the dialog opens, not with the page. Escape or Close puts focus back on the tag.
+A screen reader hears it as "Latest release v1.2.3, open details", and on a
+phone it is 44 pixels tall. It is underlined like the repo name, and a tag too
+long for the row is cut to one line, with the whole tag on hover. A repo with no
+release, or only drafts and pre-releases, shows no tag.
 
 A branch name, the latest release tag, the tag in "N commits since" and a
 deployed version are one **ref chip** (`RefChip`), in the package pill's shape:
@@ -131,6 +134,11 @@ gets `403`), answers `Cache-Control: no-store`, and has no MCP tool or SDK
 method. The page reads it when it loads, again on a `needsYou` event on the
 dashboard stream, and again after the stream was down or the tab was hidden. The
 event carries no data, so no alert is ever on the stream.
+
+Each item carries `hideId`, `hidden` and `hiddenUntil`, and the card hides and
+restores it with `POST /api/v1/needs-you/hide` and `/unhide`. The page reads the
+lists again after a write. Hiding is the card's alone: the counts on the rows
+and the navigation still include hidden items.
 
 The server asks GitHub for open alerts with `hide_secret=true`, keeps only the
 number, type, validity, time and link, and holds them in memory for fifteen
@@ -266,17 +274,19 @@ still see what switching would show.
 
 The Branches item in the navigation draws the status counts over every branch,
 whatever the filter, the unknown ones with the question-mark glyph and an
-"unknown" in its spoken name. A pill, and each forge in its group, is offered
-only when a row would show under it, given the search and the other pills, so
-none leads to an empty list; the one that is active always stays, so it can be
-cleared. The forge group and a search box narrow the list further; search
-(**Search repos, commit messages, authors, jobs**) matches the repo, branch,
-commit, author, and failing job names. Once the box holds text, a **Clear
-search** button appears inside it, and Escape with focus inside the box does the
-same: both empty the search alone, leave the other filters as they are, and keep
-focus inside the box. On a phone the button is a 44px target. The filter is
-saved with the other pages' filters, in the shared filter cookie and in the copy
-on the server, so it is still set after a reload and in another browser.
+"unknown" in its spoken name. A status pill that no row would show under, given
+the search and the other pills, is dimmed, says why and can still be pressed;
+the one that is active is never dimmed. A forge pill is offered only when a row
+would show under it, or while it is active. See [Choices with no
+results](pull-request-pages.md#choices-with-no-results). The forge group and a
+search box narrow the list further; search (**Search repos, commit messages,
+authors, jobs**) matches the repo, branch, commit, author, and failing job
+names. Once the box holds text, a **Clear search** button appears inside it,
+and Escape with focus inside the box does the same: both empty the search
+alone, leave the other filters as they are, and keep focus inside the box. On a
+phone the button is a 44px target. The filter is saved with the other pages'
+filters, in the shared filter cookie and in the copy on the server, so it is
+still set after a reload and in another browser.
 
 ### Unreleased work
 
@@ -303,9 +313,9 @@ meanwhile, since a lifted scope or a restored tag should show without a
 restart.
 
 The **Release** group (**Any**, **Unreleased work** and **Failed deployment**)
-works like the Advisories group. It's always drawn, and each pick is disabled
-while no row would show under it. **Failed deployment** keeps the rows with a
-failed entry in `deployments`.
+works like the Alerts group. It's always drawn, and a pick is dimmed while
+no row would show under it. **Failed deployment** keeps the rows with a failed
+entry in `deployments`.
 
 ### Deployed
 
@@ -345,17 +355,20 @@ permission beyond reading the repository's contents.
 
 The page shows two environments and "and N more"; a failed one is always shown.
 
-### Advisories filter
+### Alerts filter
 
-An advisories group (**Any**, **Has advisories**, **No advisories** and
-**Unknown**) has its own row under the forge group once a row would show under
-one of its choices. **Has** keeps rows with at least one open advisory and **No**
-keeps rows known to have none, and each is offered only when a row would show
-under it. **Unknown**, with the question-mark glyph, keeps the rows whose answer
-is unknown or that no source reads, so unknown is never counted as none. With no
-such row it stays in the group, disabled, and its tooltip says why; while it's
-the choice it stays enabled. Pressing **Clear filters** sets the group back to
-Any, along with the other groups.
+An alerts group (**Any**, **Leaked secret**, **Has alerts**, **No alerts** and
+**Unknown**) has its own row under the forge group. **Has alerts** keeps rows
+with an open alert of any kind, leaked secrets included, and **No alerts** keeps
+rows with none whose advisories are known. **Unknown**, with the question-mark
+glyph, keeps the other rows whose advisory answer is unknown or that no source
+reads, so unknown is never counted as none. While the leaked secrets, reports or
+code scanning list is unread, or its read failed, a row with no advisory is
+**Unknown** too. All four are drawn, and one with no
+such row is dimmed, says why and can still be pressed. Until the leaked secrets
+are read, **Leaked secret** doesn't narrow the list, so an empty result can't
+pass for "none leaked". The saved filter keeps the key `advisories`. Pressing
+**Clear filters** sets the group back to Any, along with the other groups.
 
 ## Stale rows
 
@@ -369,7 +382,7 @@ by itself: a lone status pick reads as an answer ("Nothing is failing."), and
 with several set the message names each (`No branches match these filters:
 Status Failing, Search "build".`), with one button for each filter that undoes
 only that one (**Show all statuses**, **Show all forges**, **Show any
-advisories**, **Show all authors**, **Show any commit date**, **Clear search**,
+alerts**, **Show all authors**, **Show any commit date**, **Clear search**,
 **Show all repos**). The other filters stay. Pressing a pill group's button puts
 focus on that group's first pill, **All** or **Any**. A message written into a
 status region tells a screen reader once when the list empties, and focus never
@@ -384,27 +397,31 @@ run was found.
 The advisories pill on a GitHub row opens a dialog, titled **Security alerts**,
 with that repository's open Dependabot alerts. A repository with an open leaked
 secret gets one pill for the row, for example "1 leaked secret, 3 advisories,
-critical", and the dialog opens with a secrets section above the advisories.
+critical". The dialog holds every kind of alert in one list, the most urgent
+first: leaked secrets, then critical, high, medium, low, and unrated. Inside one
+severity, reports come before code scanning alerts and those before advisories.
 Each secret has a solid **Leaked secret** badge with a key, so the urgency is
 never only a colour, then its type, whether it still works, what to do (revoke
 it where it was issued, then close the alert) and an **Open** link to the alert.
-The secret is never shown. Vulnerability reports sent privately to the
-repository come next, each with a **Reported to you** badge and a shield, its
-severity when the reporter gave one, "Waiting for you" and its age. Open
-code scanning alerts follow, each with its severity, its rule, "Code scanning"
-and its age: the server keeps no code, path or message. The pill says "1
+The secret is never shown. A vulnerability report sent privately to the
+repository has a **Reported to you** chip and a shield, its severity when the
+reporter gave one, "Waiting for you" and its age. An open code scanning alert
+has its severity, its rule, "Code scanning" and its age: the server keeps no
+code, path or message. The pill says "1
 vulnerability report" after any secrets, then "2 code scanning alerts", then the
 advisories. Secrets, reports and code scanning alerts come from the page's own
 lists, which the dialog follows
 while it is open, so a repository with only those makes no advisory read and
-shows no loading or failure text. The advisories list
-them with the worst first (critical, high, medium,
-low, then the newest first). Each row shows the severity word, the title, the
+shows no loading or failure text. These rows stay listed while the advisories
+load or if they can't be read. Advisories of one severity are the newest first.
+Each advisory row shows the severity word, the title, the
 package and its ecosystem, whether it is a runtime or development dependency
 and a direct or transitive one, the file that pulled it in, and how long ago it
-opened. A labelled Severity group of filter pills ahead of the list (All open,
-Critical, High, Medium, Low, each with its count) narrows it. They are the same
-pills the page's own filters use, and a level with none open has no pill.
+opened. A labelled Show group of filter pills ahead of the list (All open, then
+Leaked secret, Reported to you, Critical, High, Medium and Low, each with its
+count) narrows it. They are the same pills the page's own filters use, and a
+choice with nothing open has no pill. If the last alert of the picked choice
+goes, the list shows all of them again.
 
 Picking a row shows its detail: the GHSA and CVE ids, the package, the file,
 when it opened, the vulnerable and patched versions, the severity score with its
@@ -560,7 +577,7 @@ least this many". A module on the Forgejo host itself or a local `replace`
 directive counts as left out too. The pill then says "At least 3 advisories,
 high", and a count of zero says "None found, partly checked" instead of
 passing for a clean repo. In the filter a partly checked zero is under
-**Unknown**, since it proves neither **Has advisories** nor **No advisories**.
+**Unknown**, since it proves neither **Has alerts** nor **No alerts**.
 The MCP `get_main_branches` tool says the same in its description, so an
 agent doesn't read a partial zero as a clean repo.
 

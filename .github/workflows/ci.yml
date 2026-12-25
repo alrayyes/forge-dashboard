@@ -641,6 +641,10 @@ jobs:
         run: bun run lint:links
       - name: every doc is in Help or excluded from it
         run: bun run lint:help
+      # The release pull request skips the web jobs, so this is where a
+      # changelog the app can't read fails.
+      - name: the changelog page can read CHANGELOG.md
+        run: bun scripts/changelog-json.ts
 
   # Style (Vale) and mechanics (grammar and spelling). The jobs are in
   # prose.yml, which has no triggers of its own, so `ci result` waits for them.

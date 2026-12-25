@@ -1,17 +1,11 @@
 <script lang="ts">
-  import { onMount, tick } from "svelte";
+  import { onMount } from "svelte";
   import type { Schema } from "../../data/api.js";
   import { goToSignIn } from "../../data/sign-in.js";
   import { reserveButtons } from "../../reserve-buttons.js";
-  import { PASSKEY_REQUIRED, session } from "../../session-state.svelte.js";
   import { formatDate } from "../../time.svelte.js";
-  import {
-    creationCredentialToJSON,
-    prepareCreationOptions,
-  } from "./webauthn.js";
 
   type ApiToken = Schema<"APIToken">;
-  type Passkey = Schema<"Credential">;
 
   function escapeHTML(s: string): string {
     return s;
@@ -20,255 +14,13 @@
   function copyToClipboard(
     value: string,
     onResult: (message: string, kind: "ok" | "error") => void,
+    copied = "Copied.",
+    failed = "Could not copy — select and copy the URL by hand.",
   ) {
     navigator.clipboard
       .writeText(value)
-      .then(() => onResult("Copied.", "ok"))
-      .catch(() =>
-        onResult("Could not copy — select and copy the URL by hand.", "error"),
-      );
-  }
-
-  // ---- passkeys ----
-  let passkeys = $state<Passkey[]>([]);
-  let passkeyLabel = $state("");
-  let passkeyLabelError = $state("");
-  let passkeyBusy = $state(false);
-  let passkeyStatus = $state("");
-  let passkeyStatusKind = $state<"" | "error" | "ok">("");
-
-  function loadPasskeys(): Promise<void> {
-    return fetch("/api/v1/auth/credentials", {
-      headers: { Accept: "application/json" },
-    })
-      .then((res) => {
-        if (res.status === 401) {
-          goToSignIn();
-          return null;
-        }
-        return res.ok
-          ? res.json()
-          : Promise.reject(
-              new Error(`could not load passkeys (${res.status})`),
-            );
-      })
-      .then((got: Passkey[] | null) => {
-        if (!got) return;
-        passkeys = got;
-      });
-  }
-
-  async function submitAddPasskey(e: SubmitEvent) {
-    e.preventDefault();
-    if (session.kind === "forge") return;
-    const label = passkeyLabel.trim();
-    if (!label) return;
-    // Same rule as renaming. Counted in characters, so the field has no
-    // maxlength (that counts UTF-16 units) and the refusal comes here, before
-    // the browser asks for a passkey that would then be thrown away.
-    if ([...label].length > PASSKEY_NAME_MAX) {
-      passkeyLabelError = `The name can be at most ${PASSKEY_NAME_MAX} characters.`;
-      return;
-    }
-    passkeyLabelError = "";
-    if (!window.PublicKeyCredential) {
-      passkeyStatus = "This browser does not support passkeys.";
-      passkeyStatusKind = "error";
-      return;
-    }
-
-    passkeyBusy = true;
-    passkeyStatus = "Follow your browser or device prompt to create a passkey…";
-    passkeyStatusKind = "";
-    try {
-      const beginRes = await fetch("/api/v1/auth/credentials/begin", {
-        method: "POST",
-        headers: { Accept: "application/json" },
-      });
-      if (beginRes.status === 401) {
-        goToSignIn();
-        return;
-      }
-      if (!beginRes.ok) {
-        const body: Partial<Schema<"Error">> = await beginRes
-          .json()
-          .catch(() => ({}));
-        throw new Error(body.error || "could not start passkey registration");
-      }
-      const options = await beginRes.json();
-      const publicKey = prepareCreationOptions(options);
-      const credential = (await navigator.credentials.create({
-        publicKey,
-      })) as PublicKeyCredential;
-      const credentialJSON = creationCredentialToJSON(credential);
-
-      const finishRes = await fetch(
-        `/api/v1/auth/credentials/finish?label=${encodeURIComponent(label)}`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "application/json",
-          },
-          body: JSON.stringify(credentialJSON),
-        },
-      );
-      if (!finishRes.ok) {
-        const body: Partial<Schema<"Error">> = await finishRes
-          .json()
-          .catch(() => ({}));
-        if (finishRes.status === 400 && body.field === "label" && body.error) {
-          passkeyLabelError = body.error;
-          passkeyStatus = "";
-          passkeyStatusKind = "";
-          return;
-        }
-        throw new Error(body.error || "passkey registration failed");
-      }
-
-      passkeyLabel = "";
-      passkeyStatus = `Added "${label}".`;
-      passkeyStatusKind = "ok";
-      await loadPasskeys();
-    } catch (err) {
-      passkeyStatus = (err as Error).message || "Could not add passkey.";
-      passkeyStatusKind = "error";
-    } finally {
-      passkeyBusy = false;
-    }
-  }
-
-  // Renaming happens in place in the list: one row at a time is in edit mode.
-  const PASSKEY_NAME_MAX = 64;
-  let renamingId = $state("");
-  let renameDraft = $state("");
-  let renameError = $state("");
-  let renameBusy = $state(false);
-
-  // What a row calls a passkey: its name, or when it was added if it never
-  // had one.
-  function passkeyName(key: Passkey): string {
-    return key.label.trim() || `Passkey added ${formatDate(key.createdAt)}`;
-  }
-
-  // Focus goes back to the row's Rename button, which is a new element once
-  // the editor closes.
-  async function focusRenameButton(id: string) {
-    await tick();
-    document
-      .querySelector<HTMLElement>(
-        `[data-rename-passkey-id="${CSS.escape(id)}"]`,
-      )
-      ?.focus();
-  }
-
-  function startRename(key: Passkey) {
-    renamingId = key.id;
-    renameDraft = key.label.trim();
-    renameError = "";
-    passkeyStatus = "";
-    passkeyStatusKind = "";
-    void tick().then(() =>
-      document
-        .querySelector<HTMLInputElement>(
-          `[data-rename-input-id="${CSS.escape(key.id)}"]`,
-        )
-        ?.select(),
-    );
-  }
-
-  function cancelRename() {
-    const id = renamingId;
-    renamingId = "";
-    renameError = "";
-    void focusRenameButton(id);
-  }
-
-  async function submitRename(e: SubmitEvent) {
-    e.preventDefault();
-    const id = renamingId;
-    const name = renameDraft.trim();
-    if (!name) {
-      renameError = "Give the passkey a name.";
-      return;
-    }
-    // Counted in characters, so the field has no maxlength (that counts
-    // UTF-16 units and would cut 64 emoji short).
-    if ([...name].length > PASSKEY_NAME_MAX) {
-      renameError = `The name can be at most ${PASSKEY_NAME_MAX} characters.`;
-      return;
-    }
-    renameBusy = true;
-    renameError = "";
-    try {
-      const res = await fetch(
-        `/api/v1/auth/credentials/${encodeURIComponent(id)}`,
-        {
-          method: "PATCH",
-          headers: {
-            Accept: "application/json",
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            label: name,
-          } satisfies Schema<"RenameCredentialRequest">),
-        },
-      );
-      if (res.status === 401) {
-        goToSignIn();
-        return;
-      }
-      if (!res.ok) {
-        const body: Partial<Schema<"Error">> = await res
-          .json()
-          .catch(() => ({}));
-        throw new Error(
-          res.status === 404
-            ? "That passkey no longer exists."
-            : body.error || "Could not rename the passkey.",
-        );
-      }
-      const saved: Passkey = await res.json();
-      passkeys = passkeys.map((k) => (k.id === saved.id ? saved : k));
-      renamingId = "";
-      passkeyStatus = `Renamed to "${saved.label}".`;
-      passkeyStatusKind = "ok";
-      void focusRenameButton(id);
-    } catch (err) {
-      renameError = (err as Error).message || "Could not rename the passkey.";
-    } finally {
-      renameBusy = false;
-    }
-  }
-
-  async function removePasskey(id: string) {
-    passkeyStatus = "Removing…";
-    passkeyStatusKind = "";
-    try {
-      const res = await fetch(
-        `/api/v1/auth/credentials/${encodeURIComponent(id)}`,
-        {
-          method: "DELETE",
-          headers: { Accept: "application/json" },
-        },
-      );
-      if (res.status === 401) {
-        goToSignIn();
-        return;
-      }
-      if (!res.ok) {
-        const body: Partial<Schema<"Error">> = await res
-          .json()
-          .catch(() => ({}));
-        throw new Error(body.error || "could not remove passkey");
-      }
-      passkeyStatus = "Removed.";
-      passkeyStatusKind = "ok";
-      await loadPasskeys();
-    } catch (err) {
-      passkeyStatus = (err as Error).message || "Could not remove passkey.";
-      passkeyStatusKind = "error";
-    }
+      .then(() => onResult(copied, "ok"))
+      .catch(() => onResult(failed, "error"));
   }
 
   // ---- API tokens ----
@@ -424,148 +176,33 @@
     });
   }
 
+  // One source for the permanent example and the one-time copy. Double quotes
+  // and a single line read the same in bash, zsh, fish and PowerShell.
+  function claudeCommand(token: string): string {
+    return `claude mcp add -s user --transport http forge-dashboard ${mcpUrl} --header "Authorization: Bearer ${token}"`;
+  }
+
+  // Built at click time, so the token is kept nowhere but the box itself.
+  function copyClaudeCommand() {
+    copyToClipboard(
+      claudeCommand(tokenRevealValue),
+      (message, kind) => {
+        tokenStatus = message;
+        tokenStatusKind = kind;
+      },
+      "Copied command.",
+      "Could not copy — copy the token and add it to the command below by hand.",
+    );
+  }
+
   onMount(() => {
     mcpUrl = `${window.location.origin}/api/v1/mcp`;
     loadTokens().catch((err) => {
       tokenStatus = err.message || "Could not load API tokens.";
       tokenStatusKind = "error";
     });
-
-    loadPasskeys().catch((err) => {
-      passkeyStatus = err.message || "Could not load passkeys.";
-      passkeyStatusKind = "error";
-    });
   });
 </script>
-
-<div class="card" id="passkeys">
-  <h2>Passkeys</h2>
-  <p class="hint">
-    Every passkey that can sign in to this account &mdash; add one per device
-    (e.g. a laptop and a security key) so losing access to any single one
-    doesn't lock you out.
-  </p>
-  <form id="passkey-form" class="entry-form" onsubmit={submitAddPasskey}>
-    <label for="passkey-label" class="sr-only">
-      Name for the new passkey
-    </label>
-    <input
-      id="passkey-label"
-      type="text"
-      autocomplete="off"
-      placeholder="name, e.g. MacBook"
-      required
-      aria-invalid={passkeyLabelError ? "true" : undefined}
-      aria-describedby={passkeyLabelError ? "passkey-label-error" : undefined}
-      bind:value={passkeyLabel}
-      oninput={() => (passkeyLabelError = "")}
-    />
-    <button
-      type="submit"
-      class="btn btn-primary"
-      disabled={passkeyBusy}
-      aria-disabled={session.kind === "forge" ? "true" : undefined}
-      aria-describedby={session.kind === "forge"
-        ? "passkey-add-locked"
-        : undefined}
-    >
-      {passkeyBusy ? "Waiting for your passkey…" : "Add passkey"}
-    </button>
-  </form>
-  {#if session.kind === "forge"}
-    <p class="hint" id="passkey-add-locked">{PASSKEY_REQUIRED}</p>
-  {/if}
-  {#if passkeyLabelError}
-    <p class="status error" id="passkey-label-error" role="alert">
-      {passkeyLabelError}
-    </p>
-  {/if}
-  <ul class="entry-list" id="passkey-list">
-    {#each passkeys as key (key.id)}
-      <li>
-        {#if renamingId === key.id}
-          <form class="rename-form" onsubmit={submitRename}>
-            <label for="rename-{key.id}">
-              New name for {passkeyName(key)}
-            </label>
-            <div class="rename-row">
-              <input
-                id="rename-{key.id}"
-                type="text"
-                autocomplete="off"
-                data-rename-input-id={key.id}
-                aria-invalid={renameError ? "true" : undefined}
-                aria-describedby={renameError
-                  ? `rename-error-${key.id}`
-                  : undefined}
-                bind:value={renameDraft}
-                oninput={() => (renameError = "")}
-                onkeydown={(e) => {
-                  if (e.key === "Escape") {
-                    e.preventDefault();
-                    cancelRename();
-                  }
-                }}
-              />
-              <button type="submit" class="btn-small" disabled={renameBusy}>
-                Save
-              </button>
-              <button type="button" class="btn-small" onclick={cancelRename}>
-                Cancel
-              </button>
-            </div>
-            <p class="status error" id="rename-error-{key.id}" role="alert">
-              {renameError}
-            </p>
-          </form>
-        {:else}
-          <span>
-            {passkeyName(key)}<br />
-            <span class="api-token-meta">
-              Created <time datetime={key.createdAt}>
-                {formatDate(key.createdAt)}
-              </time>
-            </span>
-          </span>
-          <span class="entry-actions">
-            <button
-              class="btn-small"
-              type="button"
-              data-rename-passkey-id={key.id}
-              aria-label="Rename {passkeyName(key)}"
-              onclick={() => startRename(key)}
-            >
-              Rename
-            </button>
-            <button
-              class="btn-remove"
-              type="button"
-              data-passkey-id={key.id}
-              disabled={passkeys.length <= 1}
-              title={passkeys.length <= 1
-                ? "Can't remove your only passkey"
-                : ""}
-              onclick={() => removePasskey(key.id)}
-            >
-              Remove
-            </button>
-          </span>
-        {/if}
-      </li>
-    {/each}
-  </ul>
-  <p class="empty-state" id="passkey-empty" hidden={passkeys.length > 0}>
-    No passkeys yet.
-  </p>
-  <p
-    class={`status${passkeyStatusKind ? ` ${passkeyStatusKind}` : ""}`}
-    id="passkey-status"
-    role="status"
-    aria-live="polite"
-  >
-    {passkeyStatus}
-  </p>
-</div>
 
 <div class="card" id="api-tokens">
   <h2>API tokens</h2>
@@ -608,25 +245,38 @@
   </form>
   <div class="field" id="token-reveal-field" hidden={!tokenRevealVisible}>
     <label for="token-reveal-value"> New token &mdash; copy it now </label>
-    <div class="token-input" use:reserveButtons>
-      <input
-        id="token-reveal-value"
-        type="text"
-        readonly
-        value={tokenRevealValue}
-      />
+    <div class="token-reveal-row">
+      <div class="token-input" use:reserveButtons>
+        <input
+          id="token-reveal-value"
+          type="text"
+          readonly
+          value={tokenRevealValue}
+        />
+        <button
+          type="button"
+          class="token-copy-button"
+          data-copy-target="token-reveal-value"
+          onclick={() => copyTokenReveal(tokenRevealValue)}
+        >
+          Copy token
+        </button>
+      </div>
       <button
         type="button"
-        class="token-copy-button"
-        data-copy-target="token-reveal-value"
-        onclick={() => copyTokenReveal(tokenRevealValue)}
+        class="token-command-button"
+        onclick={copyClaudeCommand}
       >
-        Copy token
+        Copy command with token
       </button>
     </div>
     <p class="field-hint">
       Shown once. It won't be shown again &mdash; losing it means generating a
       new one.
+    </p>
+    <p class="field-hint">
+      The command will stay in your shell history, and you can revoke the token
+      here if it leaks.
     </p>
   </div>
   <ul class="entry-list" id="api-token-list">
@@ -694,7 +344,7 @@
     <ul>
       <li>
         Claude Code: run
-        <pre>claude mcp add -s user --transport http forge-dashboard {mcpUrl} --header "Authorization: Bearer &lt;token&gt;"</pre>
+        <pre>{claudeCommand("<token>")}</pre>
       </li>
       <li>
         Claude (claude.ai and Claude Desktop): open Customize, then Connectors,
@@ -720,23 +370,6 @@
 </div>
 
 <style>
-  .entry-form {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-bottom: 14px;
-  }
-  .entry-form input {
-    flex: 1;
-    min-width: 140px;
-    font-family: inherit;
-    font-size: 0.84375rem;
-    padding: 9px 11px;
-    border-radius: 8px;
-    border: 1px solid var(--control-border);
-    background: var(--surface-sunken);
-    color: var(--ink);
-  }
   /* #token-form's own expiry preset -- not part of the label/date
      input's flex:1 group above, or it'd grow to match their width on
      a wide viewport for no reason; a fixed intrinsic width instead,
@@ -750,44 +383,25 @@
     background: var(--surface-sunken);
     color: var(--ink);
   }
-  .entry-form input[aria-invalid="true"] {
-    border-color: var(--critical);
-  }
-  .entry-actions {
-    display: flex;
-    gap: 8px;
-    flex-shrink: 0;
-  }
-  .rename-form {
-    flex: 1;
-  }
-  .rename-form label {
-    display: block;
-    font-size: 0.78125rem;
-    color: var(--ink-2);
-    margin-bottom: 4px;
-  }
-  .rename-row {
+  /* The command button sits beside the field, and under it on a phone. */
+  .token-reveal-row {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 8px;
   }
-  .rename-row input {
-    flex: 1;
-    min-width: 140px;
-    font-family: inherit;
-    font-size: 0.84375rem;
-    padding: 7px 10px;
-    border-radius: 8px;
-    border: 1px solid var(--control-border);
-    background: var(--surface-sunken);
-    color: var(--ink);
+  .token-reveal-row .token-input {
+    flex: 1 1 18rem;
+    min-width: 0;
   }
   .token-copy-button {
     position: absolute;
     right: 5px;
     top: 50%;
     transform: translateY(-50%);
+  }
+  .token-copy-button,
+  .token-command-button {
     font-family: inherit;
     font-size: 0.75rem;
     font-weight: 500;
@@ -798,16 +412,19 @@
     color: var(--ink-2);
     cursor: pointer;
   }
-  .token-copy-button:hover {
+  @media (width <= 760px) {
+    .token-command-button {
+      min-height: var(--tap);
+    }
+  }
+  .token-copy-button:hover,
+  .token-command-button:hover {
     color: var(--ink);
   }
-  .token-copy-button:focus-visible {
+  .token-copy-button:focus-visible,
+  .token-command-button:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 1px;
-  }
-  .api-token-meta {
-    font-size: 0.75rem;
-    color: var(--ink-3);
   }
   .mcp-help {
     margin: 16px 0 0;

@@ -50,7 +50,7 @@ func (a *Aggregator) updatePending(ctx context.Context) bool {
 		return false
 	}
 
-	enabled, err := cfg.lister.AutoUpdateBranchRepos(ctx)
+	setting, err := cfg.lister.AutoUpdateBranchSetting(ctx)
 	if err != nil {
 		slog.Warn("auto-update-branch: could not load enabled repos", "error", err)
 
@@ -61,8 +61,10 @@ func (a *Aggregator) updatePending(ctx context.Context) bool {
 		slog.Warn("auto-update-branch: could not load pull request choices", "error", err)
 		overrides = nil
 	}
-	rebaseBots := a.rebaseBotRepos(ctx)
-	prs, _ := a.withAutoMergeIntents(ctx, a.Get().PullRequests)
+	snap := a.Get()
+	prs, _ := a.withAutoMergeIntents(ctx, snap.PullRequests)
+	enabled := setting.among(prs)
+	rebaseBots := a.rebaseBotsSetting(ctx).LockedBy(snap.Forges).among(prs)
 	if len(enabled) == 0 && len(overrides) == 0 && len(rebaseBots) == 0 && !slices.ContainsFunc(prs, autoMergeNeedsUpdate) {
 		return false
 	}

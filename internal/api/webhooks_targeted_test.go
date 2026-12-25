@@ -63,7 +63,7 @@ func newTargetedServer(t *testing.T) (*targetedSource, string, string, string) {
 	srvURL, sessionCookie, service := newTestServerWithService(t, source, func(_ time.Duration, f func()) func() bool {
 		return time.AfterFunc(time.Millisecond, f).Stop
 	})
-	require.Eventually(t, func() bool { return len(service.Get().PullRequests) == 1 }, time.Second, 5*time.Millisecond, "the board holds the pull request")
+	require.Eventually(t, func() bool { return len(service.Get().PullRequests) == 1 }, pollBudget, 5*time.Millisecond, "the board holds the pull request")
 	token, secret := webhookCredentials(t, srvURL, sessionCookie)
 
 	return source, srvURL, token, secret
@@ -75,7 +75,7 @@ func TestGitHubWebhook_ReviewOfAPullRequestOnTheBoard_AsksAboutThatPullRequestFi
 
 	deliverReview(t, srvURL, token, secret, "1")
 
-	require.Eventually(t, func() bool { return source.asked.Load() >= 1 }, time.Second, 10*time.Millisecond)
+	require.Eventually(t, func() bool { return source.asked.Load() >= 1 }, pollBudget, 10*time.Millisecond)
 	assert.Zero(t, source.repoFetchCallCount(targetedRepo), "the whole repository is not fetched")
 }
 
@@ -85,7 +85,7 @@ func TestGitHubWebhook_ReviewOfAPullRequestNotOnTheBoard_FallsBackToTheWholeRepo
 
 	deliverReview(t, srvURL, token, secret, "99")
 
-	require.Eventually(t, func() bool { return source.repoFetchCallCount(targetedRepo) >= 1 }, time.Second, 10*time.Millisecond)
+	require.Eventually(t, func() bool { return source.repoFetchCallCount(targetedRepo) >= 1 }, pollBudget, 10*time.Millisecond)
 	assert.Zero(t, source.asked.Load(), "nothing was asked about the pull request alone")
 }
 
@@ -103,5 +103,5 @@ func TestGitHubWebhook_ReopenedIssue_FetchesItsRepository(t *testing.T) {
 	_ = resp.Body.Close()
 
 	require.Equal(t, http.StatusNoContent, resp.StatusCode)
-	require.Eventually(t, func() bool { return source.repoFetchCallCount(targetedRepo) >= 1 }, time.Second, 10*time.Millisecond)
+	require.Eventually(t, func() bool { return source.repoFetchCallCount(targetedRepo) >= 1 }, pollBudget, 10*time.Millisecond)
 }

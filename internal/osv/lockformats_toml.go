@@ -150,17 +150,11 @@ func publicOrError(out []Package, left int) (Lockfile, error) {
 	return Lockfile{Packages: out, Left: left}, nil
 }
 
-// ParsePoetryLock reads the packages in a poetry.lock. Poetry writes a
+// readPoetryLock reads the packages in a poetry.lock. Poetry writes a
 // [package.source] table for a package from a git repo, a path, a URL or a
 // package index other than PyPI; those stay out, since they are not the PyPI
 // package of that name.
-func ParsePoetryLock(data []byte) ([]Package, error) {
-	lf, err := readPoetryLock(data)
-
-	return lf.Packages, err
-}
-
-// readPoetryLock is ParsePoetryLock with the count of packages it left out.
+// It also counts the packages it left out.
 func readPoetryLock(data []byte) (Lockfile, error) {
 	tables, err := readTOMLPackages(data)
 	if err != nil {
@@ -187,17 +181,11 @@ func readPoetryLock(data []byte) (Lockfile, error) {
 // from the public index.
 var publicPyPIIndexes = []string{"https://pypi.org/simple", "https://pypi.python.org/simple"}
 
-// ParseUvLock reads the packages in a uv.lock. A package's source is an inline
+// readUvLock reads the packages in a uv.lock. A package's source is an inline
 // table: only one from the public PyPI index is kept. The project itself
 // (editable, virtual or a workspace member) and git, path or URL sources are
 // not PyPI releases.
-func ParseUvLock(data []byte) ([]Package, error) {
-	lf, err := readUvLock(data)
-
-	return lf.Packages, err
-}
-
-// readUvLock is ParseUvLock with the count of packages it left out.
+// It also counts the packages it left out.
 func readUvLock(data []byte) (Lockfile, error) {
 	tables, err := readTOMLPackages(data)
 	if err != nil {
@@ -236,15 +224,9 @@ var publicCrateIndexes = []string{
 	"registry+sparse+https://index.crates.io/",
 }
 
-// ParseCargoLock reads the packages in a Cargo.lock. A crate with no source is
+// readCargoLock reads the packages in a Cargo.lock. A crate with no source is
 // the workspace's own; one from git or another registry is not on crates.io.
-func ParseCargoLock(data []byte) ([]Package, error) {
-	lf, err := readCargoLock(data)
-
-	return lf.Packages, err
-}
-
-// readCargoLock is ParseCargoLock with the count of packages it left out.
+// It also counts the packages it left out.
 func readCargoLock(data []byte) (Lockfile, error) {
 	tables, err := readTOMLPackages(data)
 	if err != nil {

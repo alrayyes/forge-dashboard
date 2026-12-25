@@ -222,10 +222,9 @@ test.describe('phone row status gap (#3834)', () => {
         .toBeLessThanOrEqual(MAX_DIVIDER_GAP);
     });
 
-    // The user's own tap swaps the chip: the Behind chip gives way to the
-    // wait chip. The card resizes at its bottom edge only: nothing above it
-    // moves and the page keeps its scroll position. It may end shorter than it
-    // began, since the Behind chip (on its own line at 320px) is gone.
+    // The user's own tap swaps Update branch for the wait chip. The card
+    // resizes at its bottom edge only: nothing above it moves and the page
+    // keeps its scroll position. It may end shorter than it began.
     test(`${width}px: a tap that swaps the chip moves nothing above the card`, async ({
       page,
     }) => {
@@ -481,7 +480,7 @@ test.describe('phone row, wait chip to divider (#4099)', () => {
       const m = await row.evaluate((r) => {
         const chip = r.querySelector('.wait-chip')!.getBoundingClientRect();
         const slot = r.querySelector('.wait-slot')!.getBoundingClientRect();
-        // With Update branch in the Behind chip (#7280) a queued row may have
+        // A queued row may have
         // no bar: then the divider is the row's own bottom edge.
         const barEl = r.querySelector('.row-action-bar');
         const bar = barEl

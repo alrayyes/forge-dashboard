@@ -64,7 +64,6 @@ function header(over: Partial<DialogHeaderPage<string>> = {}) {
       return {} as never;
     },
     attributeChips: () => [],
-    claimedChip: (name, label) => ({ name, label }),
     statusModel: () => null,
     inDialogScope: (build) => {
       inScope = true;
@@ -108,12 +107,12 @@ describe('the dialog header', () => {
     expect(asked).toEqual([true]);
   });
 
-  test('says a pull request is out of date and its release version', () => {
+  test('draws no Out of date chip, only the release version (#8472)', () => {
     const h = header();
     h.detailsStatus(
       pr({ behind: true, kind: 'release', title: 'chore: release 1.2.3' }),
     );
-    expect(h.drawn.chips).toEqual(['behind', 'mono']);
+    expect(h.drawn.chips).toEqual(['mono']);
   });
 
   test('leaves the conflict files to the dialog note, not the header', () => {
@@ -183,6 +182,21 @@ describe('the dialog header', () => {
     });
     settled.detailsStatus(pr());
     expect(settled.drawn.chips).toEqual(['auto-merge']);
+  });
+
+  test('leaves the auto-update chip to the switch in the Automation card', () => {
+    const attributeChips = () => [
+      { name: 'auto-update', label: 'Auto-update on' } as never,
+      { name: 'bot', label: 'bot' } as never,
+    ];
+    const item = pr({ autoUpdate: { enabled: true, source: 'pullRequest' } });
+    const open = header({ attributeChips });
+    open.detailsStatus(item);
+    expect(open.drawn.chips).toEqual(['bot']);
+    // A settled pull request has no switch, so the chip is the one statement.
+    const settled = header({ attributeChips, isSettled: () => true });
+    settled.detailsStatus(item);
+    expect(settled.drawn.chips).toEqual(['auto-update', 'bot']);
   });
 
   test('drops only the auto-merge chip, and keeps the others', () => {

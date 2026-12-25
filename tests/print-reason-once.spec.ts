@@ -132,10 +132,9 @@ const row = (page: Page, title: string) =>
 const axe = (page: Page) =>
   new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
 
-// Nothing to reveal: no "i" hint, no tooltip bubble, no info button.
+// Nothing to reveal: no tooltip bubble, no info button.
 async function expectNoHoverOnly(scope: Locator) {
-  await expect(scope.locator('.row-action-locked-hint')).toHaveCount(0);
-  await expect(scope.locator('.row-action-reason')).toHaveCount(0);
+  await expect(scope.getByRole('tooltip')).toHaveCount(0);
   await expect(scope.locator('.info')).toHaveCount(0);
 }
 
@@ -227,13 +226,13 @@ for (const scheme of ['light', 'dark'] as const) {
             exact: true,
           }),
         ).toHaveAccessibleDescription(/No merge or update has been refused/);
-        // The Update beside the pill is described by the same printed words.
+        // The pop-up's Update is described by the same printed words.
         await expect(
           dialog.getByRole('button', { name: 'Update branch', exact: true }),
         ).toHaveAccessibleDescription(/No merge or update has been refused/);
         await expect(
           actionsFooter(dialog).getByRole('button', { name: 'Update branch' }),
-        ).toHaveCount(0);
+        ).toHaveCount(1);
         expect((await axe(page)).violations).toEqual([]);
       });
     });

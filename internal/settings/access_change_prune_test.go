@@ -34,7 +34,9 @@ func listedIDs(t *testing.T, store *settings.Store) []string {
 	require.NoError(t, err)
 	ids := make([]string, 0, len(got))
 	for _, c := range got {
-		ids = append(ids, c.ID)
+		if !c.Hidden {
+			ids = append(ids, c.ID)
+		}
 	}
 
 	return ids

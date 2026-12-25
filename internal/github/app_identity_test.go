@@ -80,10 +80,7 @@ func TestAppVerifier_Errors(t *testing.T) {
 func TestAppVerifier_NoAnswerIsUnreachable(t *testing.T) {
 	t.Parallel()
 
-	srv := appServer(t, http.StatusOK, `{}`)
-	srv.Close()
-
-	_, err := github.NewAppVerifier(srv.URL).Verify(t.Context(), 222, string(testAppPrivateKeyPEM))
+	_, err := github.NewAppVerifier(unreachableURL).Verify(t.Context(), 222, string(testAppPrivateKeyPEM))
 
 	require.ErrorIs(t, err, github.ErrAppUnreachable)
 }

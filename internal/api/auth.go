@@ -2,7 +2,9 @@ package api
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/auth"
 )
@@ -12,16 +14,48 @@ type SessionUser struct {
 	Username    string `json:"username"`
 	DisplayName string `json:"displayName"`
 	Kind        string `json:"kind"`
+	// SignedInWith is the label of the forge a forge session started with.
+	SignedInWith string `json:"signedInWith,omitempty"`
 }
 
 func sessionUserOf(u *auth.User, kind auth.SessionKind) SessionUser {
 	return SessionUser{Username: u.Username, DisplayName: u.DisplayName, Kind: string(kind)}
 }
 
+// sessionKindOf is how the request authenticated: an API token counts as a
+// passkey session.
+func sessionKindOf(r *http.Request, store *auth.Store) (auth.SessionKind, error) {
+	token, ok := auth.SessionToken(r)
+	if !ok {
+		return auth.SessionPasskey, nil
+	}
+
+	kind, err := store.SessionKind(r.Context(), token)
+	if err != nil {
+		return "", fmt.Errorf("api: read the session kind: %w", err)
+	}
+
+	return kind, nil
+}
+
+// forgeLabel is the name a forge is shown under, "" for one not known.
+func forgeLabel(forge string) string {
+	for _, f := range signInForges {
+		if f.Forge == forge {
+			return f.Label
+		}
+	}
+
+	return ""
+}
+
 func handleRegisterBegin(svc *auth.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		creation, err := svc.BeginRegistration(r.Context())
+		creation, err := svc.BeginRegistration(r.Context(), auth.SetupPass(r))
 		if err != nil {
+			if writeSetupRequired(w, err) {
+				return
+			}
 			if errors.Is(err, auth.ErrRegistrationClosed) {
 				writeJSON(w, http.StatusForbidden, errorBody("registration is closed"))
 
@@ -37,31 +71,50 @@ func handleRegisterBegin(svc *auth.Service) http.HandlerFunc {
 
 // registrationStatusResponse matches components.schemas.RegistrationStatus.
 type registrationStatusResponse struct {
-	// Open is true only when the instance has zero registered users, the one
+	// Open is true only when nobody owns the instance, the one
 	// moment POST /api/v1/auth/register/begin is allowed at all. The login page
-	// uses this to decide whether to offer its register button.
+	// uses this to decide whether to show the setup screen.
 	Open bool `json:"open"`
+	// Reset is true while a reset board waits for its new owner.
+	Reset bool `json:"reset"`
+	// SetupCodeRequired is true while this browser still has to enter the code.
+	SetupCodeRequired bool `json:"setupCodeRequired"`
 }
 
 // handleRegistrationStatus is unauthenticated — a visitor deciding
-// whether to show a login page's register button has no session yet by
+// whether to show the setup screen has no session yet by
 // definition.
-func handleRegistrationStatus(svc *auth.Service) http.HandlerFunc {
+func handleRegistrationStatus(svc *auth.Service, store *auth.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		registered, err := svc.HasAnyRegisteredUser(r.Context())
+		owned, err := svc.HasOwner(r.Context())
 		if err != nil {
 			serverError(w, r, err, "could not check registration status")
 
 			return
 		}
-		writeJSON(w, http.StatusOK, registrationStatusResponse{Open: !registered})
+		reset, err := store.AwaitingSetup(r.Context())
+		if err != nil {
+			serverError(w, r, err, "could not check registration status")
+
+			return
+		}
+		passed, err := store.HasSetupPass(r.Context(), auth.SetupPass(r), time.Now())
+		if err != nil {
+			serverError(w, r, err, "could not check registration status")
+
+			return
+		}
+		writeJSON(w, http.StatusOK, registrationStatusResponse{Open: !owned, Reset: reset, SetupCodeRequired: reset && !passed})
 	}
 }
 
 func handleRegisterFinish(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		u, err := deps.AuthService.FinishRegistration(r.Context(), r)
+		u, err := deps.AuthService.FinishRegistration(r.Context(), r, auth.SetupPass(r))
 		if err != nil {
+			if writeSetupRequired(w, err) {
+				return
+			}
 			if errors.Is(err, auth.ErrRegistrationClosed) {
 				writeJSON(w, http.StatusForbidden, errorBody("registration is closed"))
 
@@ -72,6 +125,9 @@ func handleRegisterFinish(deps Deps) http.HandlerFunc {
 			return
 		}
 
+		if auth.SetupPass(r) != "" {
+			auth.ClearSetupCookie(w, auth.IsHTTPS(r))
+		}
 		startSession(w, r, deps, u)
 	}
 }
@@ -149,21 +205,29 @@ func handleGetSession(store *auth.Store) http.HandlerFunc {
 			return
 		}
 
-		kind := auth.SessionPasskey
-		if token, ok := auth.SessionToken(r); ok {
-			var err error
-			if kind, err = store.SessionKind(r.Context(), token); err != nil {
-				if errors.Is(err, auth.ErrNotFound) {
-					writeJSON(w, http.StatusUnauthorized, errorBody("not authenticated"))
+		kind, err := sessionKindOf(r, store)
+		if errors.Is(err, auth.ErrNotFound) {
+			writeJSON(w, http.StatusUnauthorized, errorBody("not authenticated"))
 
-					return
-				}
+			return
+		}
+		if err != nil {
+			serverError(w, r, err, "could not read session")
+
+			return
+		}
+
+		res := sessionUserOf(u, kind)
+		if token, ok := auth.SessionToken(r); ok && kind == auth.SessionForge {
+			forge, err := store.SessionForgeName(r.Context(), token)
+			if err != nil && !errors.Is(err, auth.ErrNotFound) {
 				serverError(w, r, err, "could not read session")
 
 				return
 			}
+			res.SignedInWith = forgeLabel(forge)
 		}
-		writeJSON(w, http.StatusOK, sessionUserOf(u, kind))
+		writeJSON(w, http.StatusOK, res)
 	}
 }
 

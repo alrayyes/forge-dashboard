@@ -215,16 +215,6 @@ const scenarios: Scenario[] = [
 
 for (const s of scenarios) {
   test.describe(`queued state: ${s.name}`, () => {
-    test.beforeEach(async ({ page }) => {
-      await page.route('**/api/v1/settings/bot-pr-updates', (route: Route) =>
-        route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ allowBotPrUpdates: false }),
-        }),
-      );
-    });
-
     async function prepare(
       page: Page,
       endpointStatus = 204,
@@ -621,16 +611,6 @@ for (const s of scenarios) {
 }
 
 test.describe('queued state: bot rebases move on once a snapshot shows pickup', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.route('**/api/v1/settings/bot-pr-updates', (route: Route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ allowBotPrUpdates: false }),
-      }),
-    );
-  });
-
   test('a Renovate rebase stays queued after the request succeeds, then moves to Rebasing once a snapshot shows it landed', async ({
     page,
   }) => {

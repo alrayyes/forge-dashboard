@@ -807,6 +807,42 @@ test('each installation lacking a permission is named with it', async () => {
   await expect.element(screen.getByText(/octo-demo/)).not.toBeInTheDocument();
 });
 
+test('each installation is told apart for the optional permissions it has not accepted', async () => {
+  server(
+    status({
+      app: {
+        ...app,
+        missingPermissions: [],
+        installations: [
+          {
+            id: 2,
+            accountLogin: 'acme-demo',
+            missingPermissions: [
+              {
+                name: 'security_events',
+                required: 'read',
+                granted: 'none',
+                optional: true,
+              },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+  const screen = await render(GitHubAppCard, {});
+
+  await expect
+    .element(screen.getByText('Optional permissions not accepted'))
+    .toBeVisible();
+  await expect
+    .element(screen.getByRole('listitem').filter({ hasText: 'acme-demo' }))
+    .toMatchTextContent(/Security events: code scanning alerts/);
+  await expect
+    .element(screen.getByText(/haven't accepted everything the board needs/))
+    .not.toBeInTheDocument();
+});
+
 test('installations with everything the board needs add nothing', async () => {
   server(
     status({

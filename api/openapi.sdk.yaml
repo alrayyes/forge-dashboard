@@ -116,9 +116,10 @@ paths:
       description: |
         Unauthenticated, and never cached (`Cache-Control: no-store`), because
         the answer changes the moment a passkey is registered or a forge is
-        linked. `passkey` is true once an account holds a passkey.
+        linked. `passkey` is true while the owner holds a passkey.
         `registrationOpen` is the same fact as `open` on
-        GET /api/v1/auth/registration-status. While registration is open,
+        GET /api/v1/auth/registration-status, so both it and `passkey` are
+        false for an owner with no passkey left. While registration is open,
         `oauth` is empty: a forge sign-in must never stand in for the first
         passkey.
 
@@ -175,7 +176,7 @@ paths:
 
         A forge that isn't on offer, for any reason, answers the same 404
         `not_available`: not opted in, not linked, no client on this server, or
-        no account holds a passkey yet. The same list is on
+        the instance has no owner yet. The same list is on
         `GET /api/v1/auth/methods`. At most 100 sign-ins wait at once; past that
         the answer is 429 `rate_limited` with `Retry-After`. One client address
         holds at most 20 of them: its next one replaces its own oldest.
@@ -496,16 +497,18 @@ paths:
       summary: Unlink the GitHub account
       description: |
         Asks GitHub to revoke the App's grant for the linked user, if there is
-        one (the access and refresh token both stop working), then removes
-        everything saved for GitHub: the token pair, every GitHub App
-        installation and the GitHub token. There is no
-        fallback, and it works with or without a sign-in. The dashboard stops
-        reading GitHub at once, and a pending sign-in can no longer finish. If
-        GitHub is unreachable or refuses the revocation, everything is removed
-        all the same and the answer is 200 with `revoked: false`; nothing is
-        retried. Forgejo, the webhook token and secret, and the choices made per
-        repository stay. The App stays installed on GitHub and webhooks
-        registered there stay too. Passkey sign-in is unaffected.
+        one (the access and refresh token both stop working), then unlinks the
+        account: the token pair and the sign-in opt-in are removed. The App's
+        saved installations stay, so the dashboard keeps reading their
+        repositories, and what it read for GitHub stays with them. With no
+        installation saved, what was read for GitHub is removed too. A pending
+        sign-in can no longer finish. If GitHub is unreachable or refuses the
+        revocation, the account is unlinked all the same and the answer is 200
+        with `revoked: false`; nothing is retried. Forgejo, the webhook token
+        and secret, and the choices made per repository stay. The App stays
+        installed on GitHub and webhooks registered there stay too. Passkey
+        sign-in is unaffected. A link allowed to sign in can't be disconnected
+        while it is the only way in.
       tags: [settings]
       security: [{ bearerAuth: [] }]
       responses:
@@ -529,8 +532,25 @@ paths:
           description: Disconnected and the grant revoked, or there was nothing to disconnect.
         "403":
           description: |
-            The session began with a forge sign-in, which can't disconnect a forge. The
-            error's `code` is `passkey_required`: sign in with a passkey first.
+            The session began with a forge sign-in and a passkey is registered,
+            so it can't disconnect a forge. The error's `code` is
+            `passkey_required`: sign in with a passkey first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: |
+            It is the only way to sign in (`code` `last_way_in`): add a passkey or
+            allow another account first. Nothing was changed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: |
+            The other ways to sign in couldn't be read (`code`
+            `ways_in_unreadable`). Nothing was changed; try again.
           content:
             application/json:
               schema:
@@ -567,7 +587,9 @@ paths:
         can change it. A sign-in started for `setup` goes to `/setup`, or
         `/setup?error=<code>`. One started for `settings` goes to
         `/settings.html#connections`, or
-        `/settings.html?error=<code>&forge=github#connections`. `<code>` is a
+        `/settings.html?error=<code>&forge=github#connections`. One started
+        for `account` goes to `/account.html`, or
+        `/account.html?error=<code>&forge=github`. `<code>` is a
         `SetupErrorCode`. Every answer uses up the `state`, a denied consent
         included. When `state` is missing, unknown, used or older than ten
         minutes (or the server restarted, or the forge was disconnected,
@@ -591,8 +613,8 @@ paths:
         answered with a server error. When the account is the linked one but
         the forge has rejected the link stored for it (a revoked or expired
         token), the session still starts, and the redirect goes to
-        `/settings.html?error=needs_reconnect&forge=<forge>#connections`
-        instead of `next`, so Settings can say to sign in again. A sign-in's
+        `/account.html?error=needs_reconnect&forge=<forge>`
+        instead of `next`, so the Account page can say to sign in again. A sign-in's
         callback counts against the address's sign-in allowance
         (`AuthRateLimited`); past it the attempt is dropped and the redirect
         says `rate_limited`, not 429. A connection's callback isn't counted.
@@ -623,12 +645,12 @@ paths:
         ID is stored as an installation only when it is in the connected
         user's own `GET /user/installations`, read with the linked account's
         token. Otherwise nothing is stored, and neither is it when GitHub is
-        disconnected while it is being checked. This redirect carries no
-        `state` that `returnTo` could be held with, so the board decides where
-        it ends. A board that has finished setup, with an installation saved or
-        Forgejo linked, redirects to `/settings.html#connections`, with
-        `?error=<code>&forge=github` when nothing was stored. A board still in
-        first-time setup redirects to `/setup`, with `?error=<code>` when
+        disconnected while it is being checked. The setup page opens once,
+        so only an install started there returns to it: its install link adds
+        `state=setup`, which GitHub hands back, and that redirects to
+        `/setup`, with `?error=<code>` when nothing was stored. Every other
+        return, such as an install started on GitHub's own site, redirects to
+        `/settings.html#connections`, with `?error=<code>&forge=github` when
         nothing was stored. An owner who may not install
         the App sends a request to the organisation's owners instead, and
         GitHub then sends the browser here with `setup_action=request` and no
@@ -649,6 +671,7 @@ paths:
             required: false,
             schema: { type: string },
           }
+        - { name: state, in: query, required: false, schema: { type: string } }
       responses:
         "303":
           description: Stored, or not. Redirects to Settings or the setup page, as described above. With no valid session and no API token, redirects to `/login.html?expired=connect&next=<page>` instead, and nothing is stored.
@@ -744,6 +767,8 @@ paths:
         checking on GitHub; `null` when no revocation was tried: there was no
         sign-in, or no app in effect to revoke it as).
 
+        Refused with 409 while that sign-in is the only way in.
+
         A 500 means the change may already be applied: the app and its
         grants can be gone while a later step, such as rebuilding the
         sources, failed. Send the same request again; a repeat is safe, but
@@ -772,6 +797,22 @@ paths:
                 $ref: "#/components/schemas/Error"
         "403":
           description: A personal API token was presented. This endpoint is for a browser session.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: |
+            It is the only way to sign in (`code` `last_way_in`): add a passkey or
+            allow another account first. Nothing was changed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: |
+            The other ways to sign in couldn't be read (`code`
+            `ways_in_unreadable`). Nothing was changed; try again.
           content:
             application/json:
               schema:
@@ -813,7 +854,8 @@ paths:
         revocation still makes the change (`revoked: false`). Saving the same
         `appId` again, with a new secret or key, keeps the sign-in and the
         installations. The webhook secret already saved for the same app is
-        kept.
+        kept. Another `appId` is refused with 409 while the GitHub sign-in is
+        the only way in.
 
         A 500 means the change may already be applied: the app can be saved
         and in effect while a later step failed. Read `GET` to see, and send
@@ -860,7 +902,18 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: The server has no `ENCRYPTION_KEY`, so a secret can't be stored. Nothing was saved.
+          description: |
+            The server has no `ENCRYPTION_KEY`, so a secret can't be stored, or
+            another app would end the only way to sign in (`code` `last_way_in`).
+            Nothing was saved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: |
+            The other ways to sign in couldn't be read (`code`
+            `ways_in_unreadable`). Nothing was changed; try again.
           content:
             application/json:
               schema:
@@ -919,6 +972,10 @@ paths:
         `GET /api/v1/connections/github/app`); otherwise the webhook is
         inactive and nothing else changes.
 
+        Refused while an app is in effect and its GitHub sign-in is the only
+        way in, since the new app would end it: better here than after the app
+        exists on GitHub.
+
         Needs `ENCRYPTION_KEY`, since the app's secrets are stored encrypted.
         A signed-in browser session only: a personal API token is refused
         with 403.
@@ -956,7 +1013,18 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: The server has no `ENCRYPTION_KEY`, so the app's secrets could not be stored.
+          description: |
+            The server has no `ENCRYPTION_KEY`, so the app's secrets could not be
+            stored, or a new app would end the only way to sign in (`code`
+            `last_way_in`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: |
+            The other ways to sign in couldn't be read (`code`
+            `ways_in_unreadable`). Nothing was changed; try again.
           content:
             application/json:
               schema:
@@ -1001,7 +1069,10 @@ paths:
 
         Where the browser goes was fixed when the attempt started
         (`returnTo`); nothing in this request can change it. A `setup` attempt
-        goes to `/setup`, a `settings` one to `/settings.html#connections`.
+        goes to `/setup`, a `settings` or `account` one to
+        `/settings.html#connections`.
+        `error=last_way_in` means the new app would end the only way to sign
+        in, so it was not stored: it exists on GitHub only.
         A state that is missing, unknown, used, expired or another session's
         goes to `/setup?error=app_invalid_state`, and the app is not touched.
         Any other failure stores nothing and goes to the page the attempt
@@ -1195,6 +1266,47 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/v1/repos/defaults:
+    put:
+      operationId: setRepoDefault
+      summary: Set the default for one per-repo automation control
+      description: |
+        Sets what a repo with no choice of its own follows, for automatic
+        branch updates or for rebasing bot pull requests, including repos the
+        dashboard first sees later. A repo that keeps its own choice is not
+        changed, even when that choice now equals the default. A repo whose
+        pull requests are ignored is never turned on by a default, and on a
+        forge where rebasing bot pull requests is locked a follower stays off
+        until the lock lifts. Both defaults start off on a new install.
+      tags: [dashboard]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RepoDefaultRequest"
+      responses:
+        "204":
+          description: The default is set.
+        "400":
+          description: The request body wasn't valid JSON, `setting` wasn't a known control, or `enabled` was missing.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The server couldn't write its own settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/repos/auto-update-branch/enable:
     post:
       operationId: enableAutoUpdateBranch
@@ -1204,8 +1316,11 @@ paths:
         behind its base branch gets updated automatically from then on, the same as clicking
         "Update branch" would, except that a Dependabot pull request gets
         its rebase comment and a Renovate one its rebase label instead, and
-        a release-please pull request follows only its own switch. Idempotent: enabling an already-enabled repo
-        is a no-op, not an error.
+        a release-please pull request follows only its own switch. A value
+        equal to the default (PUT /api/v1/repos/defaults) is not kept as the
+        repo's own, so the repo follows the default again; a different one is.
+        A repo whose pull requests are ignored keeps "on" as its own.
+        Idempotent: enabling an already-enabled repo is a no-op, not an error.
       tags: [dashboard]
       security: [{ bearerAuth: [] }]
       requestBody:
@@ -1240,9 +1355,10 @@ paths:
       operationId: disableAutoUpdateBranch
       summary: Turn off automatic branch updates for one tracked repo
       description: |
-        The reverse of POST /api/v1/repos/auto-update-branch/enable.
-        Idempotent: disabling a repo that was never enabled is a no-op,
-        not an error.
+        The reverse of POST /api/v1/repos/auto-update-branch/enable. A repo
+        turned off while the default is on keeps that as its own choice;
+        otherwise it follows the default again. Idempotent: disabling a repo
+        that was never enabled is a no-op, not an error.
       tags: [dashboard]
       security: [{ bearerAuth: [] }]
       requestBody:
@@ -1283,8 +1399,10 @@ paths:
         rebase label. It is never given a generic branch update or a pushed
         commit. Human, draft and release-please pull requests are not
         touched, and a choice made on one pull request still wins. Works
-        with or without automatic branch updates on the repo. Idempotent:
-        enabling an already-enabled repo is a no-op, not an error.
+        with or without automatic branch updates on the repo. A value equal
+        to the default (PUT /api/v1/repos/defaults) is not kept as the repo's
+        own, except on an ignored repo or a forge where the control is locked.
+        Idempotent: enabling an already-enabled repo is a no-op, not an error.
       tags: [dashboard]
       security: [{ bearerAuth: [] }]
       requestBody:
@@ -1319,8 +1437,10 @@ paths:
       operationId: disableRebaseBots
       summary: Stop rebasing Dependabot and Renovate pull requests for one tracked repo
       description: |
-        The reverse of POST /api/v1/repos/rebase-bots/enable. Idempotent:
-        disabling a repo that was never enabled is a no-op, not an error.
+        The reverse of POST /api/v1/repos/rebase-bots/enable. A repo turned
+        off while the default is on keeps that as its own choice; otherwise it
+        follows the default again. Idempotent: disabling a repo that was never
+        enabled is a no-op, not an error.
       tags: [dashboard]
       security: [{ bearerAuth: [] }]
       requestBody:
@@ -1473,9 +1593,9 @@ paths:
       operationId: enablePullRequestAutoMerge
       summary: Arm auto-merge on a pull request, on the signed-in user's behalf
       description: |
-        Forgejo: this app keeps the intent itself and merges the pull
-        request from its background pass once its checks pass (Forgejo's
-        own scheduled merge has no way to read its state back). That merge
+        Forgejo: this app keeps the intent itself, instead of scheduling
+        the merge on Forgejo, and merges the pull request from its
+        background pass once its checks pass. That merge
         names the head whose checks it read, so a push in between is not
         merged unchecked: the pass tries again later. Nothing is
         sent to the forge now. The intent is stored per signed-in user and
@@ -2760,7 +2880,8 @@ paths:
         A read the forge rate-limits or can't reach answers 200 with the last
         read kept for the item, when there is one, marked by `stale` (why, and
         when a rate limit lifts) with `readAt` the time of that earlier read.
-        The kept reads of a forge are removed when it is disconnected.
+        The kept reads of a forge are removed when it is disconnected. GitHub's
+        stay while an App installation is saved.
       tags: [pull-requests]
       security: [{ bearerAuth: [] }]
       parameters:
@@ -3219,6 +3340,11 @@ paths:
         The page filters the list itself by forge, repository, title, author
         and label, with the fields each item carries.
 
+        Issues of a repository ignored for issues are left out, as are the ones
+        the saved issue settings (ignored titles, the Dependency Dashboard)
+        hide from the open issues. They're still kept, so they come back once
+        the setting changes.
+
         The list is kept by the server and grows by reading only what closed
         since the last read, so this request never reads a forge. An issue
         that closed again after a reopen carries its latest close. An issue
@@ -3242,6 +3368,60 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ClosedIssues"
+        "401":
+          description: No valid session cookie or token was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/pull-requests/closed:
+    get:
+      operationId: listClosedPullRequests
+      x-mcp-excluded: "Not offered to MCP clients yet: the Insights page is its only reader."
+      summary: List the pull requests closed in the last 90 days
+      description: |
+        Every pull request the dashboard has read that was merged or closed
+        within `windowDays` days, from every connected forge, newest close
+        first. Bot and release pull requests are included. Each item keeps its
+        own `createdAt`, `closedAt` and `mergedAt`, so a reader can work out
+        the time to merge, or count merges on a given day, without another
+        request.
+
+        The list is kept by the server. It grows from `closed` webhook
+        deliveries, and by reading only what changed since the last read, so
+        this request never reads a forge. One that is open again is gone from
+        the list until it closes once more. Anything that closed more than
+        `windowDays` days ago is dropped. A repository ignored for pull
+        requests, or no longer listed by the dashboard, is left out.
+
+        `filling` is true while a forge's first read of the window is still
+        running, so a list that looks short is not mistaken for a quiet period.
+
+        The list can be long, so the reply carries an `ETag`. Send it back as
+        `If-None-Match` and an unchanged list answers 304 with no body.
+      tags: [dashboard]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: If-None-Match
+          in: header
+          required: false
+          description: The `ETag` of the list already held.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The closed pull requests kept so far.
+          headers:
+            ETag:
+              description: Changes whenever the reply does.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClosedPullRequests"
+        "304":
+          description: The list is the one `If-None-Match` names.
         "401":
           description: No valid session cookie or token was presented.
           content:
@@ -4856,6 +5036,7 @@ paths:
         An `auth` event is one step of signing in or setting the server up, with
         the step as its `subject`: `register`, `sign_in`, `sign_out`,
         `forge_sign_in_begin`, `forge_sign_in`, `sign_in_guard`, `passkey_add`,
+        `setup_code`,
         `passkey_remove`, `token_create`, `token_revoke`, `connect`,
         `installations`, `app_save`, `app_remove` or `app_manifest`. Its `code`
         is `done`, `refused`, `rate_limited`, `error`, `requested`,
@@ -5246,7 +5427,11 @@ components:
           description: |
             A stable name for the refusal, present where a client acts on it.
             `passkey_required` means the session began with a forge sign-in,
-            which can't add a passkey or disconnect a forge.
+            which can't disconnect a forge, add a passkey while one is
+            registered, or remove the last one.
+            `last_way_in` means the change would leave no way to sign in, and
+            `ways_in_unreadable` that the ways in couldn't be read, so the
+            change is worth trying again.
             `stream_unknown` means the stream a watch named is gone, as after
             a restart: open a new stream and watch again.
             `installation_permission` is a read a GitHub App installation
@@ -5401,10 +5586,10 @@ components:
       properties:
         passkey:
           type: boolean
-          description: True once an account holds a passkey.
+          description: True while the owner holds a passkey.
         registrationOpen:
           type: boolean
-          description: True only when the instance has zero registered users.
+          description: True only when the instance has no owner.
         oauth:
           type: array
           description: |
@@ -5435,15 +5620,20 @@ components:
           type: string
         displayName:
           type: string
+        signedInWith:
+          type: string
+          description: |
+            The name of the forge a `forge` session started with, to show as it
+            is. Absent for a passkey session.
         kind:
           type: string
           enum: [passkey, forge]
           x-enum-varnames: [SessionUserKindPasskey, SessionUserKindForge]
           description: |
             How the session began. A `forge` session started with a connected
-            forge account and can't add a passkey or disconnect a forge. A
-            request with a personal API token and no cookie reports `passkey`,
-            since a token can do both.
+            forge account and can't disconnect a forge or add a passkey while one
+            is registered, or remove the last passkey. A request with a personal API token and no cookie
+            reports `passkey`, since a token can do both.
     SettingsResponse:
       type: object
       description: |
@@ -5456,7 +5646,6 @@ components:
           githubAppConfigured,
           githubAppInstalled,
           forgejoUrl,
-          forgejoOAuthConfigured,
           forgejoOAuthConnected,
           githubOAuthConfigured,
           githubOAuthConnected,
@@ -5487,12 +5676,6 @@ components:
           description: |
             Always without a username, password, query string or fragment,
             even if the stored value predates those being refused.
-        forgejoOAuthConfigured:
-          type: boolean
-          description: |
-            Whether this server has a Forgejo OAuth client (`FORGEJO_OAUTH_CLIENT_ID`
-            and `FORGEJO_OAUTH_CLIENT_SECRET`), so `POST /api/v1/connections/forgejo`
-            can work at all.
         forgejoOAuthConnected:
           type: boolean
           description: |
@@ -5542,6 +5725,18 @@ components:
           description: |
             The name of the linked Forgejo account, or an empty string when
             none is linked. Never a token.
+        forgejoAvatarUrl:
+          type: string
+          format: uri
+          description: |
+            Where the linked Forgejo account's picture is, as the instance gave
+            it. Load it through `GET /api/v1/images?kind=avatar`. Absent when no
+            account is linked, and until the address has been read.
+        githubAvatarUrl:
+          type: string
+          format: uri
+          description: |
+            `forgejoAvatarUrl` for the linked GitHub account.
         renovateRebaseLabel:
           type: string
           description: |
@@ -5660,7 +5855,6 @@ components:
           githubAppConfigured,
           githubAppInstalled,
           forgejoUrl,
-          forgejoOAuthConfigured,
           forgejoOAuthConnected,
           githubOAuthConfigured,
           githubOAuthConnected,
@@ -5685,8 +5879,6 @@ components:
           type: boolean
         forgejoUrl:
           type: string
-        forgejoOAuthConfigured:
-          type: boolean
         forgejoOAuthConnected:
           type: boolean
         githubOAuthConfigured:
@@ -5705,6 +5897,18 @@ components:
           type: string
         forgejoLogin:
           type: string
+        forgejoAvatarUrl:
+          type: string
+          format: uri
+          description: |
+            Where the linked Forgejo account's picture is, as the instance gave
+            it. Load it through `GET /api/v1/images?kind=avatar`. Absent when no
+            account is linked, and until the address has been read.
+        githubAvatarUrl:
+          type: string
+          format: uri
+          description: |
+            `forgejoAvatarUrl` for the linked GitHub account.
         webhookConfigured:
           type: boolean
           description: |
@@ -5838,9 +6042,11 @@ components:
       description: |
         The page a sign-in comes back to: `setup` is the first-login page
         (`/setup`), `settings` is Settings, Connections
-        (`/settings.html#connections`). Omitted means `setup`. A name from this
+        (`/settings.html#connections`), `account` is the Account page
+        (`/account.html`). Creating a GitHub App is Settings' job, so there
+        `account` ends as `settings` does. Omitted means `setup`. A name from this
         list, never an address; any other value is refused with 400.
-      enum: [setup, settings]
+      enum: [setup, settings, account]
       maxLength: 8
     ConnectionAuthorizeResponse:
       type: object
@@ -6134,6 +6340,10 @@ components:
           description: The authorized account's login, or empty.
         installations:
           type: array
+          description: |
+            What GitHub lists for the authorized account, or what this server has
+            saved when it could not be asked. With no account authorized, it is
+            what this server has saved.
           items:
             $ref: "#/components/schemas/SetupInstallation"
         installationsUnavailable:
@@ -8004,8 +8214,9 @@ components:
           description: |
             The open issues blocking this one, at most the first 50. A closed
             blocker blocks nothing and is left out. Left out when nothing open
-            blocks the issue, for a pull request, and on a forge without issue
-            dependencies (Forgejo, for now).
+            blocks the issue, for a pull request, and in a repository with
+            dependencies turned off. On Forgejo, a blocker the token may not see
+            is left out.
     IssueLink:
       type: object
       description: |
@@ -8137,6 +8348,28 @@ components:
             tell where the forge's web UI lives (the board holds no item of
             that forge yet): unknown, never a guess. A client then keeps the
             address it already has.
+    RepoDefaults:
+      type: object
+      description: |
+        The value of each per-repo automation control for a repo with no
+        choice of its own (PUT /api/v1/repos/defaults).
+      required: [autoUpdateBranch, rebaseBots]
+      properties:
+        autoUpdateBranch:
+          type: boolean
+        rebaseBots:
+          type: boolean
+    RepoDefaultRequest:
+      type: object
+      required: [setting, enabled]
+      properties:
+        setting:
+          type: string
+          enum: [autoUpdateBranch, rebaseBots]
+          maxLength: 32
+          description: Which control.
+        enabled:
+          type: boolean
     MergeStatus:
       type: string
       enum: [mergeable, conflicting, blocked, checking, unstable, unknown]
@@ -8158,6 +8391,75 @@ components:
         running. Merge stays available.
         "unknown" covers both a forge that hasn't determined this yet and
         this service being unable to determine it.
+    ClosedPullRequests:
+      type: object
+      required: [windowDays, filling, items]
+      properties:
+        windowDays:
+          type: integer
+          description: How many days back closed pull requests are kept.
+          examples: [90]
+        filling:
+          type: boolean
+          description: |
+            True while a forge's first read of the window has not finished, so
+            `items` may be missing pull requests that closed inside it.
+        items:
+          type: array
+          description: Newest close first.
+          items:
+            $ref: "#/components/schemas/ClosedPullRequest"
+    ClosedPullRequest:
+      type: object
+      required:
+        [
+          forge,
+          repo,
+          number,
+          title,
+          url,
+          author,
+          authorAvatarUrl,
+          labels,
+          createdAt,
+          closedAt,
+          mergedAt,
+        ]
+      properties:
+        forge:
+          $ref: "#/components/schemas/Forge"
+        repo:
+          type: string
+          description: The repository as "owner/name".
+        number:
+          type: integer
+        title:
+          type: string
+          description: Untrusted text from the forge.
+        url:
+          type: string
+        author:
+          type: string
+        authorAvatarUrl:
+          type: string
+          description: Empty where the forge supplies none.
+        labels:
+          type: array
+          items:
+            $ref: "#/components/schemas/Label"
+        createdAt:
+          type: string
+          format: date-time
+        closedAt:
+          type: string
+          format: date-time
+          description: |
+            When the pull request closed. For one reopened and closed again,
+            its latest close.
+        mergedAt:
+          type: [string, "null"]
+          format: date-time
+          description: When it merged. Null for one closed without merging.
     ClosedIssues:
       type: object
       required: [windowDays, filling, items]
@@ -10610,9 +10912,10 @@ components:
       type: object
       description: |
         What still blocks an issue. Left out for an issue nothing open blocks,
-        and for a forge without issue dependencies (Forgejo, for now). A
-        blocker that is closed doesn't count. It comes with the issue list, so
-        it costs the forge no request per issue.
+        and in a repository with dependencies turned off. A blocker that is
+        closed doesn't count. On GitHub it comes with the issue list. Forgejo
+        takes a read per issue, kept while an issue without dependencies is
+        unchanged.
       required: [open]
       properties:
         open:
@@ -11001,6 +11304,7 @@ components:
           mainBranchPage,
           mainBranches,
           repos,
+          repoDefaults,
           hiddenDrafts,
           hiddenDraftsByPage,
           hiddenDraftsByKind,
@@ -11166,6 +11470,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/RepoStatus"
+        repoDefaults:
+          $ref: "#/components/schemas/RepoDefaults"
         webhookOriginProblem:
           type: string
           description: |
@@ -11221,6 +11527,18 @@ components:
           description: |
             The commit author's login where the forge knows it, else the name
             on the commit. Empty when the forge didn't say.
+        authorAvatarUrl:
+          type: string
+          description: |
+            The forge's own avatar URL for the author of this commit, passed
+            through unchanged. The page loads it through GET /api/v1/images.
+            Empty when the forge gives no picture.
+        authorUrl:
+          type: string
+          description: |
+            The author's profile page on the forge, built by the server from the
+            forge's own web address. Empty when no account matched the commit, so
+            a client never has to guess a link from a name.
         committedAt:
           type: [string, "null"]
           format: date-time
@@ -11356,6 +11674,18 @@ components:
             ones first. Absent when there are none, when the read was refused
             and for a Forgejo row. Kept with the row, so reading it costs no
             forge request.
+        registryReleases:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublishedPackage"
+          description: |
+            Releases the dashboard takes to be published to PyPI (type `pypi`)
+            or Packagist (type `composer`), inferred from a successful
+            deployment to an environment named `pypi` or `packagist` of a
+            release's tag or commit. It is a guess: the deployment may not have
+            published anything. Among the newest 50 deployments and 30 releases.
+            Absent when there are none, when the read was refused and for a
+            Forgejo row. Read with the deployments, so it costs no forge request.
         staleSince:
           type: [string, "null"]
           format: date-time
@@ -11447,6 +11777,40 @@ components:
             It is when the forge was read. Absent when no list is kept, and
             the dashboard then reads one when the dialog opens. The advisory
             text itself is never part of the stream.
+    PublishedPackage:
+      type: object
+      description: |
+        One version of a package a repository published, as a webhook delivery
+        said. Nothing of the delivery beyond these fields is kept. A release
+        inferred from a deployment (`registryReleases`) has the same shape.
+      required: [forge, fullName, type, name, version, at]
+      properties:
+        forge:
+          $ref: "#/components/schemas/Forge"
+        fullName:
+          type: string
+          description: The repository, as owner/name.
+        type:
+          type: string
+          description: The registry's own word in lower case, such as npm, container, maven, nuget or rubygems.
+        name:
+          type: string
+          description: |
+            The package's name. A pill shows only the type, and the name goes in
+            its link's accessible name. Empty on an inferred release whose
+            registry address is unknown.
+        version:
+          type: string
+          description: The version published. For a container image, the tag.
+        url:
+          type: string
+          description: |
+            The package's page on the forge, or on pypi.org or packagist.org for
+            an inferred release. Always an http or https address, absent when
+            none is known.
+        at:
+          type: string
+          format: date-time
     ApprovalWait:
       type: string
       enum: [waiting, not_waiting, unknown]
@@ -11694,6 +12058,18 @@ components:
       required: [environment, state, sha, at]
       description: The newest finished deployment to one environment of a repository.
       properties:
+        hideId:
+          type: string
+          description: |
+            Only on a failed deployment. Names this failure to POST /api/v1/needs-you/hide and /unhide. Send it
+            back as it is, and don't read anything into it.
+        hidden:
+          type: boolean
+          description: True while this item is hidden. Absent otherwise.
+        hiddenUntil:
+          type: string
+          format: date-time
+          description: When the hide ends by itself. Absent when it has no end.
         environment:
           type: string
         state:
@@ -11767,6 +12143,8 @@ components:
           ignoredIssues,
           autoUpdateBranch,
           rebaseBots,
+          autoUpdateBranchOwn,
+          rebaseBotsOwn,
         ]
       description: |
         One tracked repository, whether or not it currently has anything
@@ -11920,19 +12298,29 @@ components:
             so a client shows it without doing the arithmetic, and a
             repository crosses the cutoff in what the client sees at the
             next refresh. Absent otherwise.
+        autoUpdateBranchOwn:
+          type: boolean
+          description: |
+            Whether this repo keeps a choice of its own for automatic branch
+            updates, rather than following `repoDefaults`. It says nothing
+            about whether the two differ.
+        rebaseBotsOwn:
+          type: boolean
+          description: |
+            The same for rebasing bot pull requests.
         rebaseBots:
           type: boolean
           description: |
-            Whether the signed-in user has turned on rebasing bot pull
-            requests for this repo. A behind Dependabot or Renovate pull
+            Whether rebasing bot pull requests is on for this repo: its own
+            choice, else the default. A behind Dependabot or Renovate pull
             request gets the bot's own rebase, whatever the repo's
             automatic branch update setting says. Human, draft and
             release-please pull requests are not covered.
         autoUpdateBranch:
           type: boolean
           description: |
-            Whether the signed-in user has turned on automatic branch
-            updates for this repo — any of its pull requests the
+            Whether automatic branch updates are on for this repo (its own
+            choice, else the default) — any of its pull requests the
             background refresh finds behind its base branch gets updated
             the same way a manual "Update branch" click would. A
             Dependabot pull request gets its own rebase comment instead,

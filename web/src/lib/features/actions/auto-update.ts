@@ -2,7 +2,7 @@
 // write behind it, and the accepted choice drawn over reads that predate it.
 // The page passes its lists and what redraws them.
 import { mount } from 'svelte';
-import { autoUpdateControl } from '#lib/auto-update.js';
+import { type AutoUpdateControl, autoUpdateControl } from '#lib/auto-update.js';
 import { domSafeId, prKey } from '#lib/data/pull-key.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
 import type { AutoUpdateOffer } from '#lib/offers.js';
@@ -23,6 +23,28 @@ function isOutdated(
   return choice.enabled === null
     ? read.source === 'repo'
     : read.source === 'pullRequest' && read.enabled === choice.enabled;
+}
+
+// The line under the switch. Where it follows the repo, those words link to
+// the repo's switches in Settings (#8509); the link's id keeps focus on it
+// across a redraw.
+function noteElement(
+  control: AutoUpdateControl,
+  saving: boolean,
+  id: string,
+): HTMLElement {
+  const text = saving ? 'Saving…' : control.note;
+  const note = el('p', 'auto-update-note', text);
+  note.setAttribute('role', 'status');
+  note.id = `${id}-note`;
+  const before = 'Follows the ';
+  const words = "repo's setting";
+  if (control.disabled || !text.startsWith(`${before}${words}.`)) return note;
+  const link = el('a', '', words) as HTMLAnchorElement;
+  link.id = `${id}-setting`;
+  link.href = '/settings.html#repositories';
+  note.replaceChildren(before, link, text.slice(before.length + words.length));
+  return note;
 }
 
 export function createAutoUpdate(page: {
@@ -178,10 +200,7 @@ export function createAutoUpdate(page: {
         'aria-describedby': `${id}-note`,
       },
     });
-    const note = el('p', 'auto-update-note', saving ? 'Saving…' : control.note);
-    note.setAttribute('role', 'status');
-    note.id = `${id}-note`;
-    wrap.appendChild(note);
+    wrap.appendChild(noteElement(control, Boolean(saving), id));
     if (control.canReset && !saving) {
       const reset = buttonEl(
         'row-action auto-update-reset',

@@ -5,12 +5,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"strconv"
 	"time"
 
+	"github.com/alrayyes/forge-dashboard/internal/auth"
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/oauth"
 	"github.com/alrayyes/forge-dashboard/internal/settings"
@@ -158,22 +160,42 @@ func removeOnly(ctx context.Context, remove func(context.Context) error) error {
 	return remove(ctx)
 }
 
-// disconnect removes everything saved for forge and rebuilds the sources
-// without it. A client leaving cancels neither: the grant may be revoked
-// already, and the running sources still hold what was removed. end has no
-// deadline here, since the revocation bounds its own calls. The removal's time
-// starts when the revocation is over, so a slow one can't use it up.
+// disconnect removes what linking forge saved (settings.Store.DisconnectForge)
+// and rebuilds the sources. A link that is the only way in stays, and so does
+// its grant: the refusal comes before the revocation, and again from the removal
+// itself. A client leaving cancels neither: the grant may be revoked already,
+// and the running sources still hold what was removed. end has no deadline
+// here, since the revocation bounds its own calls. The removal's time starts
+// when the revocation is over, so a slow one can't use it up.
 func disconnect(ctx context.Context, deps Deps, forge string, end endLink) error {
+	forgeSession := auth.OnlyWhileNoPasskey(ctx)
 	ctx = context.WithoutCancel(ctx)
 	limit := cmp.Or(deps.DisconnectTimeout, disconnectTimeout)
 
-	err := end(ctx, func(ctx context.Context) error {
-		return deps.Service.RemoveFactCounts(dashboard.Forge(forge), func() error {
-			ctx, cancel := context.WithTimeout(ctx, limit)
-			defer cancel()
+	if err := deps.SettingsStore.CheckDisconnect(ctx, forge, forgeSession); err != nil {
+		return fmt.Errorf("disconnect %s: %w", forge, err)
+	}
 
-			return deps.SettingsStore.DisconnectForge(ctx, forge)
-		})
+	remove := deps.SettingsStore.DisconnectForge
+	if forgeSession {
+		remove = deps.SettingsStore.DisconnectForgeWithoutPasskey
+	}
+
+	err := end(ctx, func(ctx context.Context) error {
+		ctx, cancel := context.WithTimeout(ctx, limit)
+		defer cancel()
+
+		unlink := func() error { return remove(ctx, forge) }
+
+		kept, err := readWithoutAccount(ctx, deps, forge)
+		if err != nil {
+			return err
+		}
+		if kept {
+			return unlink()
+		}
+
+		return deps.Service.RemoveFactCounts(dashboard.Forge(forge), unlink)
 	})
 	if err == nil || errors.Is(err, oauth.ErrNotRevoked) {
 		ctx, cancel := context.WithTimeout(ctx, limit)
@@ -185,10 +207,23 @@ func disconnect(ctx context.Context, deps Deps, forge string, end endLink) error
 	return err
 }
 
+// readWithoutAccount reports whether forge is still read once its account is
+// unlinked: GitHub, through a saved App installation.
+func readWithoutAccount(ctx context.Context, deps Deps, forge string) (bool, error) {
+	if forge != githubForge {
+		return false, nil
+	}
+	installations, err := deps.SettingsStore.Installations(ctx)
+	if err != nil {
+		return false, fmt.Errorf("read installations: %w", err)
+	}
+
+	return len(installations) > 0, nil
+}
+
 // handleGitHubConnectionDelete answers DELETE /api/v1/connections/github. It
-// revokes the grant at GitHub where it can and removes everything saved for
-// GitHub, however it was configured: the token pair, every installation, a
-// pasted token.
+// revokes the grant at GitHub where it can and unlinks the account. The App's
+// installations stay.
 func handleGitHubConnectionDelete(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		end := endLink(removeOnly)
@@ -198,7 +233,7 @@ func handleGitHubConnectionDelete(deps Deps) http.HandlerFunc {
 
 		err := disconnect(r.Context(), deps, githubForge, end)
 
-		// Everything is gone either way. When GitHub did not confirm the
+		// The link is gone either way. When GitHub did not confirm the
 		// revocation the owner is told, so they can revoke it by hand.
 		if errors.Is(err, oauth.ErrNotRevoked) {
 			writeJSON(w, http.StatusOK, map[string]any{
@@ -206,6 +241,10 @@ func handleGitHubConnectionDelete(deps Deps) http.HandlerFunc {
 				"message": "Disconnected here, but GitHub did not confirm the revocation. Revoke the app under GitHub's Settings, Applications, Authorized GitHub Apps.",
 			})
 
+			return
+		}
+
+		if writeWayInRefusal(r.Context(), w, deps, githubForge, err) {
 			return
 		}
 
@@ -228,7 +267,7 @@ func handleGitHubInstalled(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 
-		landing := landingAfterInstall(r, deps)
+		landing := landingAfterInstall(r)
 
 		if !deps.GitHubOAuth.Configured() {
 			landing.fail(w, r, setupErrNotConnected)

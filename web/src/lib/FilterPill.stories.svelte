@@ -4,6 +4,13 @@
   import { expect, fn } from "storybook/test";
   import FilterGroup from "./FilterGroup.svelte";
   import FilterPill from "./FilterPill.svelte";
+  import { registerForgeCapabilities } from "./forges.js";
+
+  // What a read of the API teaches: the slug that picks each forge's mark.
+  registerForgeCapabilities([
+    { forge: "github", capabilities: { brandMark: "github" } },
+    { forge: "forgejo", capabilities: { brandMark: "forgejo" } },
+  ]);
 
   // The one pill every filter group draws (#4279): a labelled radio
   // group of `aria-checked` buttons, 32px high with a count, the CI states wearing
@@ -108,8 +115,12 @@
   <div style="display: grid; gap: 10px">
     <FilterGroup label="Forge" id="story-forge">
       <FilterPill pressed={true} count={42} onclick={fn()}>All</FilterPill>
-      <FilterPill pressed={false} count={30} onclick={fn()}>GitHub</FilterPill>
-      <FilterPill pressed={false} count={12} onclick={fn()}>Forgejo</FilterPill>
+      <FilterPill pressed={false} count={30} forge="github" onclick={fn()}>
+        GitHub
+      </FilterPill>
+      <FilterPill pressed={false} count={12} forge="forgejo" onclick={fn()}>
+        Forgejo
+      </FilterPill>
     </FilterGroup>
     <FilterGroup label="CI" id="story-ci">
       <FilterPill pressed={false} count={42} onclick={fn()}>All</FilterPill>
@@ -202,6 +213,7 @@
         pressed={false}
         count={0}
         status="failed"
+        forge="forgejo"
         data-no-match="true"
         aria-describedby="filter-no-match-reason"
         title="Nothing matches with the other filters"

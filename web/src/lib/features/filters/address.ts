@@ -53,7 +53,8 @@ const SINGLES: Single[] = [
   // Pull requests read `refs`, issues `refBy`; each page reads its own.
   {
     param: 'refs',
-    accepts: isYesNo,
+    accepts: (value) =>
+      isYesNo(value) || value === 'closes' || value === 'refs',
     into: [
       ['pr', 'refs'],
       ['issue', 'refBy'],

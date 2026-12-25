@@ -177,12 +177,15 @@ func (a *Aggregator) RereadMilestonesOlderThan(ctx context.Context, store Milest
 	if !ok {
 		return 0
 	}
+	// Taken before listing: a read that ends from here on may be missing from
+	// the list, so this visit shares it.
+	entered := time.Now()
 	snap := a.Get()
 	due := a.milestoneReadsOlderThan(ctx, store, snap, forge, maxAge)
 	launch, cancelLaunch := context.WithCancel(context.WithoutCancel(ctx))
 	stop := a.work.cancelOnStop(cancelLaunch)
 	batch := &milestoneReread{
-		agg: a, store: store, forge: forge, lister: lister, snap: snap, maxAge: maxAge, entered: time.Now(),
+		agg: a, store: store, forge: forge, lister: lister, snap: snap, maxAge: maxAge, entered: entered,
 		ctx: apistats.WithKind(launch, apistats.KindDetails),
 	}
 	finished := make(chan struct{})

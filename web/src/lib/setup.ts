@@ -27,6 +27,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   // connection stored for it was rejected by the forge earlier.
   needs_reconnect:
     'You are signed in, but the forge rejected the saved connection. Use Sign in again below to reconnect it.',
+  last_way_in:
+    'Saving that would have left no way to sign in, so it was not saved. Add a passkey or allow another account first, then try again. A GitHub App just created for this can be deleted on GitHub.',
   save_failed:
     'Something went wrong saving the link. Nothing was saved. Try again.',
   not_connected: 'Authorize first, then install the app. Nothing was saved.',
@@ -254,43 +256,47 @@ export function forgejoView(facts: SetupFacts): ForgeView {
 export type Continue = { enabled: boolean; hint: string };
 
 function stepList(open: number[]): string {
-  if (open.length === 0) return '';
   if (open.length === 1) return `step ${open[0]}`;
   return `steps ${open.slice(0, -1).join(', ')} and ${open.at(-1)}`;
 }
 
-// Continue opens once one forge is at its last step. While it is shut, the
-// hint says which steps are left, naming the forge the person has started.
+function stillOpen(forge: string, open: number[]): string {
+  const verb = open.length === 1 ? 'is' : 'are';
+  const list = stepList(open);
+  return `${list[0].toUpperCase()}${list.slice(1)} ${verb} still open for ${forge}.`;
+}
+
+// Continue shows once one forge is at its last step. Until then the page
+// offers to skip, and the hint says what is left for a forge the person has
+// started, or that either can wait.
 export function continueState(facts: SetupFacts): Continue {
   const gh = githubView(facts);
   const fj = forgejoView(facts);
   if (gh.ready || fj.ready) return { enabled: true, hint: '' };
-  const ghStarted = facts.github.authorized;
-  const fjStarted = facts.forgejo.linked;
-  if (ghStarted && !fjStarted) {
+  const left: { text: string; steps: number }[] = [];
+  if (facts.github.authorized)
+    left.push({ text: stillOpen('GitHub', gh.open), steps: gh.open.length });
+  if (facts.forgejo.linked)
+    left.push({ text: stillOpen('Forgejo', fj.open), steps: fj.open.length });
+  if (left.length === 0)
     return {
       enabled: false,
-      hint: `Finish ${stepList(gh.open)} for GitHub, or set up Forgejo.`,
+      hint: 'You can connect either one later in Settings.',
     };
-  }
-  if (fjStarted && !ghStarted) {
-    return {
-      enabled: false,
-      hint: `Finish ${stepList(fj.open)} for Forgejo, or set up GitHub.`,
-    };
-  }
+  const many = left.length > 1 || left[0].steps > 1;
   return {
     enabled: false,
-    hint: 'Set up GitHub or Forgejo to continue. One is enough.',
+    hint: `${left.map((l) => l.text).join(' ')} You can finish ${many ? 'them' : 'it'} later in Settings.`,
   };
 }
 
-// Whether the board has anything to show: a linked Forgejo, or a GitHub
-// account with an installation it can read. The layout around every other page
-// sends a person who has neither to the setup page. A saved installation counts
-// when GitHub could not be asked too: an outage there should send nobody away.
-export function isLinked(facts: SetupFacts): boolean {
-  return facts.forgejo.linked || facts.github.installations.some(isReadable);
+// The install link from the setup page says where the install started. GitHub
+// hands `state` back to the App's one Setup URL, which the server reads.
+export function setupInstallUrl(installUrl: string): string {
+  if (!URL.canParse(installUrl)) return installUrl;
+  const url = new URL(installUrl);
+  url.searchParams.set('state', 'setup');
+  return url.toString();
 }
 
 // Parses an answer from GET /api/v1/setup, or null when it is not one, so a

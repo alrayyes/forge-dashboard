@@ -33,7 +33,7 @@ func newSetupFixture(t *testing.T, slug string) *setupFixture {
 			d.GitHubAppSlug = slug
 			d.GitHubOAuth = oauth.NewGitHubAt(t.Context(), "gh-id", "gh-secret", ghConnRedirect, d.SettingsStore,
 				oauth.GitHubURLs{Web: ghHost.server.URL, API: ghHost.server.URL})
-			d.ForgejoOAuth = oauth.NewForgejo(t.Context(), "", "", connRedirect, d.SettingsStore)
+			d.ForgejoOAuth = oauth.NewForgejo(t.Context(), connRedirect, d.SettingsStore)
 			d.ForgejoOAuth.UseClientStore(d.SettingsStore)
 			store = d.SettingsStore
 		})
@@ -41,7 +41,7 @@ func newSetupFixture(t *testing.T, slug string) *setupFixture {
 
 	return &setupFixture{
 		gh: &ghConnFixture{srv: srv, cookie: cookie, gh: ghHost, db: db},
-		fj: &connFixture{srv: srv, cookie: cookie, forge: forge, db: db, store: store},
+		fj: &connFixture{srv: srv, cookie: cookie, forge: forge, db: db, store: store, clientID: "client-id"},
 	}
 }
 
@@ -446,4 +446,45 @@ func TestSetupGet_WhenInstallationsCannotBeListed_LogsWhyAndWhatIsSaved(t *testi
 	assert.Contains(t, logs.String(), "could not list the user's installations")
 	assert.Contains(t, logs.String(), "status 403")
 	assert.Contains(t, logs.String(), "saved=1")
+}
+
+// Unlinking the account keeps the installations, so setup still lists them.
+func TestSetupGet_AfterGitHubIsDisconnected_ListsTheSavedInstallations(t *testing.T) {
+	t.Parallel()
+
+	c := newGHConnFixture(t, true)
+	c.gh.lists(0, ghInstallation(100, "octocat"), ghSuspendedInstallation(200, "acme-org"))
+	c.signIn(t, "setup")
+	_, err := c.store.SetInstallationHidden(t.Context(), 100, true)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusNoContent, ghDisconnect(t, c))
+
+	resp := doJSON(t, http.MethodGet, c.srv.URL+"/api/v1/setup", "", c.cookie)
+	defer func() { _ = resp.Body.Close() }()
+	var body struct {
+		GitHub struct {
+			Authorized    bool                    `json:"authorized"`
+			Installations []api.SetupInstallation `json:"installations"`
+		} `json:"github"`
+	}
+	require.NoError(t, readJSON(resp, &body))
+
+	hidden, shown := false, true
+	assert.False(t, body.GitHub.Authorized)
+	assert.Equal(t, []api.SetupInstallation{
+		{ID: 100, AccountLogin: "octocat", Saved: true, ShowOnBoard: &hidden},
+		{ID: 200, AccountLogin: "acme-org", Saved: true, Suspended: true, ShowOnBoard: &shown},
+	}, body.GitHub.Installations)
+}
+
+func TestSetupGet_WithNoOAuthClientAndASavedInstallation_ListsIt(t *testing.T) {
+	t.Parallel()
+
+	c := newGHConnFixture(t, false)
+	require.NoError(t, c.store.SaveInstallation(t.Context(), settingspkg.Installation{ID: 100, AccountLogin: "octocat"}))
+
+	installations, _ := c.setupInstallations(t)
+
+	require.Len(t, installations, 1)
+	assert.Equal(t, int64(100), installations[0].ID)
 }

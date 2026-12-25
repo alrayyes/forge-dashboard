@@ -28,10 +28,7 @@ Short pages, written separately. Each is in `USER_DOCS` in
 understand), and has 500 words or fewer. `bun run lint:help` enforces the cap
 and names a page over it.
 
-The long pages stay in `LEGACY_DOCS` until every page that replaces them is
-written. Until then the word cap skips them, they keep their address, and the
-index lists them under "More help", so nothing goes missing. Once the last
-replacement exists, the long file goes, and its address stays in
+The long pages have all been replaced. Each old address stays in
 `OLD_ADDRESSES` and opens a short page that lists the new ones.
 
 Pictures are embedded in the binary. The Content Security Policy sets

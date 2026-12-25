@@ -6,6 +6,8 @@ import {
   resetDashboardRead,
   settleDashboardRead,
 } from './dashboard-read.svelte.js';
+import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
+import { teachShippedForges } from './forges-fixture.js';
 import RepositoriesSection from './RepositoriesSection.svelte';
 
 // The Repositories filter box draws only what can change the list, and a toggle
@@ -83,6 +85,7 @@ beforeEach(() => {
 afterEach(() => {
   window.fetch = realFetch;
   resetDashboardRead();
+  resetForgeCapabilities();
   document.documentElement.removeAttribute('data-theme');
   document.body.style.minHeight = '';
 });
@@ -140,7 +143,7 @@ for (const [width, height] of [
 ] as const) {
   for (const [when, extra, name] of [
     ['appears', {}, 'b'],
-    ['goes', { rebaseBots: true }, 'a'],
+    ['goes', { rebaseBots: true, rebaseBotsOwn: true }, 'a'],
   ] as const) {
     test(`${width}x${height}: the control stays put when a group ${when} and is undone`, async () => {
       await open(width, four(extra), height);
@@ -150,9 +153,7 @@ for (const [width, height] of [
 
       for (const count of counts) {
         await control.click();
-        await expect
-          .poll(() => group('Rebase bots').elements().length)
-          .toBe(count);
+        await expect.poll(() => group('Setting').elements().length).toBe(count);
         await expectUnmoved(control, before);
       }
       // Back where it started, so no blank room is left over.
@@ -165,7 +166,7 @@ for (const theme of ['light', 'dark'] as const) {
   for (const width of [390, 1280]) {
     test(`${width}px, ${theme}: draws no group that cannot change the list`, async () => {
       await open(width, [repo('a'), repo('b')], 800, theme);
-      for (const name of ['Forge', 'Ignored', 'Auto-update', 'Rebase bots']) {
+      for (const name of ['Forge', 'Ignored', 'Setting']) {
         await gone(group(name));
         const words = [...document.querySelectorAll('.filter-bar *')].filter(
           (e) => e.textContent?.trim() === name,
@@ -176,18 +177,18 @@ for (const theme of ['light', 'dark'] as const) {
       expect(await clean()).toEqual([]);
     });
 
-    test(`${width}px, ${theme}: groups follow a toggled row, which stays put`, async () => {
+    test(`${width}px, ${theme}: the Setting group follows a toggled row, which stays put`, async () => {
       await open(width, [repo('a'), repo('b')], 800, theme);
       const control = toggle('Auto-update', 'a');
 
       await control.click();
-      await expect.element(pill('Auto-update', 'On')).toBeVisible();
-      await expect.element(pill('Auto-update', 'Off')).toBeVisible();
-      await gone(group('Rebase bots'));
+      for (const name of ['All', 'Default', 'Own']) {
+        await expect.element(pill('Setting', name)).toBeVisible();
+      }
       expect(await clean()).toEqual([]);
 
       await control.click();
-      await gone(group('Auto-update'));
+      await gone(group('Setting'));
       const names = rows();
       expect(names).toHaveLength(2);
       expect(names[0]).toMatch(/owner\/a/);
@@ -203,11 +204,14 @@ for (const theme of ['light', 'dark'] as const) {
     test(`${width}px, ${theme}: Clear filters works over one row, with no search box`, async () => {
       await open(
         width,
-        [repo('a', { autoUpdateBranch: true }), repo('b')],
+        [
+          repo('a', { autoUpdateBranch: true, autoUpdateBranchOwn: true }),
+          repo('b'),
+        ],
         800,
         theme,
       );
-      await pill('Auto-update', 'On').click();
+      await pill('Setting', 'Own').click();
       await gone(searchbox());
       expect(await clean()).toEqual([]);
       await press(page.getByRole('button', { name: 'Clear filters' }));
@@ -216,14 +220,19 @@ for (const theme of ['light', 'dark'] as const) {
     });
 
     test(`${width}px, ${theme}: it stays put when a group goes from a page not yet scrolled`, async () => {
-      await open(width, four({ rebaseBots: true }), 800, theme);
+      await open(
+        width,
+        four({ rebaseBots: true, rebaseBotsOwn: true }),
+        800,
+        theme,
+      );
       const control = toggle('Rebase bots', 'a');
       // A phone has to scroll to reach the first card; a desktop does not.
       reach(control);
       const before = top(control);
 
       await control.click();
-      await gone(group('Rebase bots'));
+      await gone(group('Setting'));
       await expectUnmoved(control, before);
       expect(await clean()).toEqual([]);
 
@@ -236,16 +245,19 @@ for (const theme of ['light', 'dark'] as const) {
 
 for (const width of [390, 1280]) {
   test(`${width}px: a group that goes with its own pick leaves focus on a control`, async () => {
-    await open(width, [repo('a', { autoUpdateBranch: true }), repo('b')]);
-    await pill('Auto-update', 'Off').click();
-    // The only row left is switched on, so every repo agrees.
-    await toggle('Auto-update', 'b').click();
+    await open(width, [
+      repo('a', { autoUpdateBranch: true, autoUpdateBranchOwn: true }),
+      repo('b'),
+    ]);
+    await pill('Setting', 'Own').click();
+    // Back on the default, so no repo has its own setting.
+    await toggle('Auto-update', 'a').click();
     // The pick keeps the group, to be undone.
     await expect
-      .element(pill('Auto-update', 'Off'))
+      .element(pill('Setting', 'Own'))
       .toHaveAttribute('aria-checked', 'true');
-    await press(pill('Auto-update', 'All'));
-    await gone(group('Auto-update'));
+    await press(pill('Setting', 'All'));
+    await gone(group('Setting'));
     await expect.element(searchbox()).toHaveFocus();
     expect(onBody()).toBe(false);
   });
@@ -257,11 +269,11 @@ for (const width of [390, 1280]) {
     const before = top(control);
 
     await control.click();
-    await expect.element(group('Rebase bots')).toBeVisible();
+    await expect.element(group('Setting')).toBeVisible();
     await expectUnmoved(control, before);
 
     await control.click();
-    await gone(group('Rebase bots'));
+    await gone(group('Setting'));
     await expectUnmoved(control, before);
   });
 
@@ -335,9 +347,9 @@ for (const width of [390, 1280]) {
     await open(width, [
       repo('a'),
       repo('b'),
-      repo('c', { autoUpdateBranch: true }),
+      repo('c', { autoUpdateBranch: true, autoUpdateBranchOwn: true }),
     ]);
-    await pill('Auto-update', 'Off').click();
+    await pill('Setting', 'Default').click();
     await toggle('Auto-update', 'a').click();
     // Everything below is already true until the write has been applied.
     await said(/Auto-update turned on/);
@@ -350,14 +362,14 @@ for (const width of [390, 1280]) {
 
   test(`${width}px: focus from a group that goes lands on a pressed pill`, async () => {
     await open(width, [
-      repo('a', { autoUpdateBranch: true }),
-      repo('b', { forge: 'beta', autoUpdateBranch: true }),
+      repo('a', { autoUpdateBranch: true, autoUpdateBranchOwn: true }),
+      repo('b', { forge: 'beta' }),
       repo('c', { forge: 'beta' }),
     ]);
-    await pill('Auto-update', 'Off').click();
-    await toggle('Auto-update', 'c').click();
-    await press(pill('Auto-update', 'All'));
-    await gone(group('Auto-update'));
+    await pill('Setting', 'Own').click();
+    await toggle('Auto-update', 'a').click();
+    await press(pill('Setting', 'All'));
+    await gone(group('Setting'));
     await expect.element(pill('Forge', 'All')).toHaveFocus();
   });
 
@@ -524,3 +536,73 @@ for (const width of [390, 768, 1280]) {
     await expectUnmoved(menu, before);
   });
 }
+
+test("each forge pill carries its forge's mark", async () => {
+  registerForgeCapabilities([
+    { forge: 'alpha', capabilities: { brandMark: 'github' } },
+    { forge: 'beta', capabilities: { brandMark: 'forgejo' } },
+  ] as never);
+  await open(1280, four({ forge: 'beta' }));
+
+  await expect
+    .poll(() =>
+      [
+        ...document.querySelectorAll(
+          '[aria-labelledby="repositories-forge-label"] svg.forge-mark',
+        ),
+      ]
+        .map((m) => m.getAttribute('data-mark'))
+        .sort(),
+    )
+    .toEqual(['forgejo', 'github']);
+});
+
+test("a result row's Forge badge draws the forge's mark (#8510)", async () => {
+  teachShippedForges();
+  await open(1280, [repo('a', { forge: 'github' })]);
+  const cell = document.querySelector('td[data-label="Forge"]') as HTMLElement;
+  expect(cell.querySelector('.forge-badge svg.forge-mark')).not.toBeNull();
+  expect(cell.textContent?.trim()).toBe('GitHub');
+});
+
+// What a repo name search matched is marked (#8470).
+test('a search marks every occurrence in each listed name, and keeps focus', async () => {
+  await open(1280, [repo('owl-owl'), repo('owl'), repo('cat')]);
+  const marked = () =>
+    [...document.querySelectorAll('#repositories-rows mark')].map(
+      (m) => m.textContent,
+    );
+
+  await searchbox().fill('OWL');
+
+  await expect.poll(marked).toEqual(['owl', 'owl', 'owl']);
+  await expect.element(searchbox()).toHaveFocus();
+  await expect
+    .element(page.getByRole('link', { name: 'owner/owl', exact: true }))
+    .toBeVisible();
+  expect(await clean()).toEqual([]);
+  await expect
+    .poll(() => document.querySelector('#repositories-rows mark[data-flash]'))
+    .not.toBeNull();
+  await searchbox().fill('');
+  await expect.poll(marked).toEqual([]);
+});
+
+test('a phone shows a name whole when the match is past its cut', async () => {
+  const long = `${'a-long-repository-name-'.repeat(4)}needle`;
+  await open(320, [repo(long), ...four()]);
+
+  await searchbox().fill('needle');
+
+  await expect
+    .poll(() => {
+      const mark = document.querySelector('#repositories-rows mark');
+      const name = mark?.closest('.repo-line-name');
+      if (!mark || !name) return false;
+      return (
+        mark.getBoundingClientRect().right <=
+        name.getBoundingClientRect().right + 1
+      );
+    })
+    .toBe(true);
+});

@@ -36,8 +36,9 @@ row says **Merge conflict** at once and lists the files git named. Reading the
 flag alone never settles it, and the server doesn't run git against both
 branches. That would need a clone of every repository.
 
-So when you see **Conflict not confirmed**, press **↻ Update**, the button
-beside it. If the row has no such button, open the pull request on Forgejo. See
+So when you see **Conflict not confirmed**, press **Update branch**, on the row
+or in the pop-up. If neither has that button, open the pull request on Forgejo.
+See
 [Why can't I merge this?](why-cant-i-merge-this.md) for the other reasons.
 
 ## Upstream

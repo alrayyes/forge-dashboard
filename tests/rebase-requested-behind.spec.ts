@@ -210,20 +210,24 @@ for (const width of [360, 1280]) {
       await expect(merge).toHaveAccessibleDescription(/Behind the base branch/);
     });
 
-    test('a timed out request brings the Behind chip back', async ({
+    test('a timed out request brings the behind words back', async ({
       page,
     }) => {
       const r = row(page, 'Timed out rebase');
       await expect(r.locator('.attr-chip.behind')).toHaveCount(0);
       await expect(r.locator('.status-area')).toHaveCount(0);
-      await expect(r.locator('.merge-pill.behind')).toBeVisible();
+      await expect(
+        r.locator('.status-cell > .sr-only').filter({ hasText: 'Behind' }),
+      ).toHaveCount(1);
     });
 
     test('with no request the row is as it was', async ({ page }) => {
       const r = row(page, 'No rebase asked');
       await expect(r.locator('.attr-chip.behind')).toHaveCount(0);
       await expect(r.locator('.status-area')).toHaveCount(0);
-      await expect(r.locator('.merge-pill.behind')).toBeVisible();
+      await expect(
+        r.locator('.status-cell > .sr-only').filter({ hasText: 'Behind' }),
+      ).toHaveCount(1);
     });
   });
 }
@@ -292,13 +296,6 @@ test.describe('keyboard focus after a Dependabot request', () => {
   });
 
   test.beforeEach(async ({ page }) => {
-    await page.route('**/api/v1/settings/bot-pr-updates', (route: Route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ allowBotPrUpdates: false }),
-      }),
-    );
     await page.route('**/api/v1/pull-requests/bot-rebase', (route: Route) =>
       route.fulfill({ status: 204 }),
     );

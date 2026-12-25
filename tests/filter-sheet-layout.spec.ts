@@ -207,13 +207,15 @@ for (const size of sizes) {
           expect(b.right).toBeLessThanOrEqual(box.right + 0.5);
           expect(b.h).toBe(32);
         }
-        // Compact: Any and both choices share one row, with short visible
-        // text and the full wording in the name (label in name).
+        // Short visible text, with the full wording in the title. Pills
+        // wrap as in every pill group: five with counts need two rows here.
+        // A button with a name of its own keeps its text in it (label in name).
         expect(buttons.length).toBeGreaterThanOrEqual(2);
-        expect(new Set(buttons.map((b) => Math.round(b.y))).size).toBe(1);
         for (const b of buttons.slice(1)) {
           const text = b.text.trim();
-          expect(b.name.toLowerCase()).toContain(text.toLowerCase());
+          if (b.name) {
+            expect(b.name.toLowerCase()).toContain(text.toLowerCase());
+          }
           expect(b.title.length).toBeGreaterThan(text.length);
         }
         expect(box.right).toBeLessThanOrEqual(size.width);
@@ -236,17 +238,14 @@ test('keyboard focus follows the visual order and shows a ring in the Issues she
   await open(page, '/issues.html', sizes[0]);
   const refs = page.locator('dialog#filter-sheet .refs-group button');
   const count = await refs.count();
-  expect(count).toBe(3);
+  expect(count).toBe(5);
   const boxes: { x: number; y: number; w: number }[] = [];
   for (let i = 0; i < count; i++) {
     const box = await refs.nth(i).boundingBox();
     boxes.push({ x: box!.x, y: Math.round(box!.y), w: box!.width });
   }
-  // One row, left to right: the order Tab walks is the order the eye reads.
-  expect(new Set(boxes.map((b) => b.y)).size).toBe(1);
-  expect([...boxes.map((b) => b.x)].sort((a, b) => a - b)).toEqual(
-    boxes.map((b) => b.x),
-  );
+  // Row by row, left to right: the order Tab walks is the order the eye reads.
+  expect([...boxes].sort((a, b) => a.y - b.y || a.x - b.x)).toEqual(boxes);
   // The group lines up with the pickers on the sheet's left edge. Its pills
   // are content-sized like every other pill group's (#5870).
   const picker = (await page

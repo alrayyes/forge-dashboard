@@ -30,8 +30,11 @@ var choiceTables = []string{
 	"ignored_repos",
 	"auto_update_branch_repos",
 	"rebase_bots_repos",
+	"auto_update_branch_off_repos",
+	"rebase_bots_off_repos",
 	"pull_request_auto_update",
 	"hidden_pull_requests",
+	"hidden_needs_you",
 	"webhook_deliveries",
 }
 
@@ -100,46 +103,6 @@ func (s *Store) SavedForgejoInstance(ctx context.Context) (string, error) {
 	}
 
 	return InstanceIdentity(address), nil
-}
-
-// rememberSavedInstance runs at startup. It records the saved Forgejo address
-// as the instance of the choices already stored, for a database from before
-// choice_instances. When one is already recorded and isn't the saved address
-// (a release rolled back, the link moved, then upgraded again), the Forgejo
-// choices are dropped and the saved address recorded, in one transaction.
-func (s *Store) rememberSavedInstance(ctx context.Context) error {
-	var address string
-	err := s.db.QueryRowContext(ctx,
-		`SELECT COALESCE((SELECT forgejo_url FROM settings WHERE id = 1), '')`,
-	).Scan(&address)
-	if err != nil {
-		return fmt.Errorf("settings: read the saved instance: %w", err)
-	}
-	if address == "" {
-		return nil
-	}
-
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("settings: remember the saved instance: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-
-	_, err = tx.ExecContext(ctx,
-		`INSERT INTO choice_instances (forge, instance) VALUES (?, ?) ON CONFLICT (forge) DO NOTHING`,
-		forgejoForge, InstanceIdentity(address))
-	if err != nil {
-		return fmt.Errorf("settings: remember the saved instance: %w", err)
-	}
-	if err := moveForgejoChoices(ctx, tx, address); err != nil {
-		return err
-	}
-
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("settings: remember the saved instance: %w", err)
-	}
-
-	return nil
 }
 
 // moveForgejoChoices runs in the transaction that saves address. When it names

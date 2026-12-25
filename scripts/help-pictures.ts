@@ -15,10 +15,15 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { chromium, type Page } from '@playwright/test';
+import { chromium, type Locator, type Page } from '@playwright/test';
 import { serveChecks } from '../tests/checks-feed-helper';
 import { addVirtualAuthenticator } from '../tests/webauthn-helper';
-import { dashboardWith, PICTURES } from './help-pictures-facts';
+import {
+  dashboardWith,
+  PICTURES,
+  SECTION_PICTURES,
+  sectionDashboard,
+} from './help-pictures-facts';
 
 const BASE_URL = process.env.BASE_URL || 'http://localhost:8080';
 const OUT_DIR =
@@ -68,6 +73,20 @@ async function setTheme(page: Page, theme: (typeof THEMES)[number]) {
   );
 }
 
+async function shoot(
+  target: Locator,
+  name: string,
+  theme: (typeof THEMES)[number],
+  scratch: string,
+) {
+  const png = path.join(scratch, `${name}-${theme}.png`);
+  await target.screenshot({ path: png });
+  const suffix = theme === 'dark' ? '-dark' : '';
+  const out = path.join(OUT_DIR, `${name}${suffix}.webp`);
+  execFileSync('cwebp', ['-quiet', '-q', '80', '-m', '6', png, '-o', out]);
+  console.log(`ok   ${out} (${readFileSync(out).length} bytes)`);
+}
+
 async function main() {
   mkdirSync(OUT_DIR, { recursive: true });
   const scratch = mkdtempSync(path.join(tmpdir(), 'help-pictures-'));
@@ -82,13 +101,11 @@ async function main() {
     // The first visit registers the owner, through a virtual passkey.
     await addVirtualAuthenticator(page);
     await page.goto(`${BASE_URL}/login.html`);
-    await page.click('#show-register');
     await page.click('#register-submit');
-    await page.waitForURL(`${BASE_URL}/`, { timeout: 15_000 });
+    await page.waitForURL(`${BASE_URL}/setup`, { timeout: 15_000 });
 
     await page.route('**/api/v1/dashboard/stream*', (r) => r.abort());
-    // A signed-in owner with a connected account, so the board isn't
-    // replaced by the setup page.
+    // A signed-in owner with a connected account.
     await page.route('**/api/v1/setup', (route) =>
       route.fulfill({
         status: 200,
@@ -128,21 +145,30 @@ async function main() {
           .first()
           .waitFor();
         await page.waitForLoadState('networkidle');
-        const png = path.join(scratch, `${picture.name}-${theme}.png`);
-        await row.screenshot({ path: png });
-        const suffix = theme === 'dark' ? '-dark' : '';
-        const out = path.join(OUT_DIR, `${picture.name}${suffix}.webp`);
-        execFileSync('cwebp', [
-          '-quiet',
-          '-q',
-          '80',
-          '-m',
-          '6',
-          png,
-          '-o',
-          out,
-        ]);
-        console.log(`ok   ${out} (${readFileSync(out).length} bytes)`);
+        await shoot(row, picture.name, theme, scratch);
+      }
+    }
+    await page.route('**/api/v1/dashboard*', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(sectionDashboard()),
+      }),
+    );
+    for (const picture of SECTION_PICTURES) {
+      for (const theme of THEMES) {
+        await setTheme(page, theme);
+        // The board applies the saved theme; Settings then reads it from there.
+        await page.goto(`${BASE_URL}/pull-requests.html`);
+        await page.waitForFunction(
+          (t) => document.documentElement.getAttribute('data-theme') === t,
+          theme,
+        );
+        await page.goto(`${BASE_URL}${picture.page}`);
+        const part = page.locator(picture.selector);
+        await part.getByText(picture.words).waitFor();
+        await page.waitForLoadState('networkidle');
+        await shoot(part, picture.name, theme, scratch);
       }
     }
   } finally {

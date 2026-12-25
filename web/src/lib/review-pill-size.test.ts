@@ -111,6 +111,13 @@ describe('the comment pill is the size of the filter pills (#8254)', () => {
     expect(declared(base, 'min-height')).toBe('28px');
   });
 
+  // In the title cell it sits among the chips, so it takes their size (#8473).
+  test("the title cell's pill is 24px at the chip text size", () => {
+    const chip = block(style, ':global(.title-cell .review-pill) {');
+    expect(declared(chip, 'min-height')).toBe('24px');
+    expect(declared(chip, 'font-size')).toBe('0.75rem');
+  });
+
   for (const [name, theme] of themes) {
     test(`the quiet count reads at 4.5:1 on the row in the ${name} theme`, () => {
       const ink = resolve(declared(base, 'color') ?? '', theme);

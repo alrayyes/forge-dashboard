@@ -54,6 +54,14 @@ func (c *Client) GetIssueDetails(ctx context.Context, owner, name string, number
 		if err != nil {
 			return dashboard.IssueDetails{}, err
 		}
+	} else {
+		// Like the references, the blockers are an addition to the thread: a
+		// failed read leaves them out.
+		blockers, err := c.readDependencies(ctx, owner, name, int64(number))
+		if err != nil {
+			slog.Debug("forgejo dependencies unavailable", "repo", owner+"/"+name, "issue", number, "err", err)
+		}
+		details.Blockers = blockerLinks(blockers)
 	}
 	details.State = dashboard.IssueStateOpen
 	if issue.State == gitea.StateClosed {

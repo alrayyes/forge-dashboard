@@ -13,6 +13,7 @@ import (
 const (
 	expiredToSetup    = "/login.html?expired=connect&next=%2Fsetup"
 	expiredToSettings = "/login.html?expired=connect&next=%2Fsettings.html%23connections"
+	expiredToAccount  = "/login.html?expired=connect&next=%2Faccount.html"
 )
 
 // comeBack is the forge sending a browser back, holding cookie when it is not
@@ -60,7 +61,7 @@ func TestForgeReturn_WithoutASession_GoesToSignIn(t *testing.T) {
 		"the Forgejo callback": "/api/v1/connections/forgejo/callback?code=THE-CODE&state=THE-STATE",
 		"the GitHub callback":  "/api/v1/connections/github/callback?code=THE-CODE&state=THE-STATE",
 		"the app created":      "/api/v1/connections/github/app/created?code=THE-CODE&state=THE-STATE",
-		"the app installed":    "/api/v1/connections/github/installed?installation_id=100&setup_action=install",
+		"the app installed":    "/api/v1/connections/github/installed?installation_id=100&setup_action=install&state=setup",
 	}
 	cookies := map[string]*http.Cookie{
 		"no cookie":     nil,
@@ -91,7 +92,7 @@ func TestForgeReturn_WithoutASession_ReturnsToWhereTheSignInStarted(t *testing.T
 
 		c := newConnFixture(t, true)
 		state := startedState(t, c.srv.URL+"/api/v1/connections/forgejo",
-			`{"instanceUrl":"`+c.forge.server.URL+`","returnTo":"settings"}`, c.cookie)
+			`{"instanceUrl":"`+c.forge.server.URL+`","clientId":"client-id","returnTo":"settings"}`, c.cookie)
 
 		back := comeBack(t, c.srv.URL+"/api/v1/connections/forgejo/callback?code=c&state="+state, nil) //nolint:bodyclose // closed in t.Cleanup
 
@@ -105,6 +106,27 @@ func TestForgeReturn_WithoutASession_ReturnsToWhereTheSignInStarted(t *testing.T
 		state := startedState(t, c.srv.URL+"/api/v1/connections/github", `{"returnTo":"settings"}`, c.cookie)
 
 		back := comeBack(t, c.srv.URL+"/api/v1/connections/github/callback?code=c&state="+state, nil) //nolint:bodyclose // closed in t.Cleanup
+
+		assert.Equal(t, expiredToSettings, back.Header.Get("Location"))
+	})
+
+	t.Run("GitHub from Account", func(t *testing.T) {
+		t.Parallel()
+
+		c := newGHConnFixture(t, true)
+		state := startedState(t, c.srv.URL+"/api/v1/connections/github", `{"returnTo":"account"}`, c.cookie)
+
+		back := comeBack(t, c.srv.URL+"/api/v1/connections/github/callback?code=c&state="+state, nil) //nolint:bodyclose // closed in t.Cleanup
+
+		assert.Equal(t, expiredToAccount, back.Header.Get("Location"))
+	})
+
+	t.Run("an App installed outside the setup page", func(t *testing.T) {
+		t.Parallel()
+
+		srv := newTestServer(t)
+
+		back := comeBack(t, srv.URL+"/api/v1/connections/github/installed?installation_id=100&setup_action=install", nil) //nolint:bodyclose // closed in t.Cleanup
 
 		assert.Equal(t, expiredToSettings, back.Header.Get("Location"))
 	})

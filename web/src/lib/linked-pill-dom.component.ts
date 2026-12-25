@@ -265,6 +265,9 @@ test('a number answers the pointer with its tip and keeps it while the pointer i
   // The tip alone says the title: no native title doubles it.
   expect(row.querySelector('.linked-pr')?.getAttribute('title')).toBeNull();
   expect(getComputedStyle(tip).display).toBe('none');
+  // The tip is gated on a pointer that can hover. Without one it never opens,
+  // and the poll below would report only its display (#8413).
+  expect(matchMedia('(hover: hover)').matches).toBe(true);
 
   await userEvent.hover(host.querySelector('.linked-pr') as HTMLElement);
   await expect.poll(() => getComputedStyle(tip).display).not.toBe('none');

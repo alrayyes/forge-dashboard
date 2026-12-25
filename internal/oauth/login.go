@@ -26,8 +26,8 @@ func (g *GitHub) BeginLogin(client, next string) (authorizeURL, browser string, 
 }
 
 // BeginLogin starts a sign-in to the dashboard with the account linked on
-// instance. A link made with a public client signs in with that same client,
-// so the forge sees the application the owner already approved.
+// instance. It signs in with the link's own client, so the forge sees the
+// application the owner already approved.
 func (f *Forgejo) BeginLogin(ctx context.Context, instance, client, next string) (authorizeURL, browser string, err error) {
 	if f == nil {
 		return "", "", ErrNotConfigured
@@ -40,15 +40,11 @@ func (f *Forgejo) BeginLogin(ctx context.Context, instance, client, next string)
 		return "", "", err
 	}
 
-	if clientID != "" {
-		return f.flow.BeginLoginAs(endpoint(instance), instance, clientID, ForgejoScopes(), client, next)
-	}
-
-	if !f.Configured() {
+	if clientID == "" {
 		return "", "", ErrNotConfigured
 	}
 
-	return f.flow.BeginLogin(endpoint(instance), instance, client, next)
+	return f.flow.BeginLoginAs(endpoint(instance), instance, clientID, ForgejoScopes(), client, next)
 }
 
 // LoginIdentity is who a forge says completed a sign-in, and where to go next.

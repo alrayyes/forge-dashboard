@@ -2,6 +2,7 @@
 // opens an item, and the Related band's, which is a link. The words are the
 // caller's; the components only put them in place.
 
+import type { Range } from '../search-marks.js';
 import type { CiPillDraw } from './ci-pill-model.js';
 
 type PillContent = {
@@ -15,6 +16,8 @@ type PillContent = {
   word?: string;
   /** What follows the word, up to a cross-repo reference. */
   text: string;
+  /** What a search matched in `text`. */
+  marks?: Range[];
   /** A number in another repository, whose name alone may be cut short. */
   repoRef?: { repo: string; number: string };
   /** What follows the reference. */
@@ -62,7 +65,23 @@ export type PillRow<T> = {
    * one that only points at it ("Refs"). */
   tone: 'strong' | 'muted';
   pill: (item: T) => PillModel;
+  /** Whether a search matched this item, which then shows. */
+  matches?: (item: T) => boolean;
 };
+
+/**
+ * Each row's items that show: what a search matched, however many, and the
+ * first others while there is room, all in their own order.
+ */
+export function shownPills<T>(rows: PillRow<T>[]): T[][] {
+  const matched = rows.flatMap((row) =>
+    row.items.filter((item) => row.matches?.(item)),
+  );
+  let spare = SHOWN_REFS - matched.length;
+  return rows.map((row) =>
+    row.items.filter((item) => row.matches?.(item) || spare-- > 0),
+  );
+}
 
 /** The pills of one row of the Related band, and the words its fold needs. */
 export type PillFold = {

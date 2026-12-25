@@ -56,7 +56,7 @@ func TestWebhook_NewEvents_RefetchTheRepoOnlyWhenSomethingShownCanMove(t *testin
 			timers := &heldTimers{}
 			source := &shownRepoCountingSource{repoCountingSource{fetchCalls: &atomic.Int64{}, forge: tc.forge}}
 			srvURL, sessionCookie := newTestServerWithDebounceTimer(t, source, timers.After)
-			require.Eventually(t, func() bool { return len(dashboardRepos(t, srvURL, sessionCookie)) == 1 }, time.Second, 5*time.Millisecond)
+			require.Eventually(t, func() bool { return len(dashboardRepos(t, srvURL, sessionCookie)) == 1 }, pollBudget, 5*time.Millisecond)
 			token, secret := webhookCredentials(t, srvURL, sessionCookie)
 
 			header, prefix := "X-Hub-Signature-256", "sha256="
@@ -83,7 +83,7 @@ func TestWebhook_NewEvents_RefetchTheRepoOnlyWhenSomethingShownCanMove(t *testin
 
 				return
 			}
-			assert.Eventually(t, fetched, time.Second, 5*time.Millisecond)
+			assert.Eventually(t, fetched, pollBudget, 5*time.Millisecond)
 			assert.Equal(t, tc.fetches, source.repoFetchCallCount("o/r"))
 		})
 	}
@@ -97,7 +97,7 @@ func TestWebhook_RepositoryRenamed_RefreshesEveryRepoOnceTheBurstEnds(t *testing
 	timers := &heldTimers{}
 	source := &shownRepoCountingSource{repoCountingSource{fetchCalls: &atomic.Int64{}}}
 	srvURL, sessionCookie := newTestServerWithDebounceTimer(t, source, timers.After)
-	require.Eventually(t, func() bool { return len(dashboardRepos(t, srvURL, sessionCookie)) == 1 }, time.Second, 5*time.Millisecond)
+	require.Eventually(t, func() bool { return len(dashboardRepos(t, srvURL, sessionCookie)) == 1 }, pollBudget, 5*time.Millisecond)
 	token, secret := webhookCredentials(t, srvURL, sessionCookie)
 	before := source.fetchCalls.Load()
 	body := `{"action":"renamed","repository":{"full_name":"o/new-name","name":"new-name","owner":{"login":"o"}}}`
@@ -117,6 +117,6 @@ func TestWebhook_RepositoryRenamed_RefreshesEveryRepoOnceTheBurstEnds(t *testing
 		timers.fireAll()
 
 		return source.fetchCalls.Load() > before
-	}, time.Second, 5*time.Millisecond)
+	}, pollBudget, 5*time.Millisecond)
 	assert.Zero(t, source.repoFetchCallCount("o/new-name"))
 }

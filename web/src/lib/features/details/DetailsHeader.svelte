@@ -16,8 +16,8 @@
   import type { ShippedModel } from "#lib/shipped-in.js";
   import { adopt, type Byline } from "./header.js";
   import DetailsStatusPill from "./DetailsStatusPill.svelte";
-  import ActionsMenuButton from "./ActionsMenu.svelte";
-  import type { ActionsMenu } from "./actions-menu.js";
+  import ActionsMenuButton from "#lib/ui/ActionsMenu.svelte";
+  import type { ActionsMenu } from "#lib/ui/actions-menu-types.js";
   import type { StateMenu } from "#lib/issue-dialog-actions.js";
 
   let {
@@ -166,7 +166,7 @@
   {/if}
   <div class="details-buttons">
     {#if actionsMenu.length > 0}
-      <ActionsMenuButton groups={actionsMenu} />
+      <ActionsMenuButton id="details-actions-button" groups={actionsMenu} />
     {/if}
     <button
       type="button"

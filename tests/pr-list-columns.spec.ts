@@ -185,7 +185,7 @@ const CELLS = {
   author: '.author',
   activity: '.activity',
   'check pill': '.ci-pill',
-  'comment pill': '.status-flags',
+  'merge chip': '.status-flags',
   action: '.row-action-bar',
 };
 
@@ -215,7 +215,6 @@ function measure(page: Page): Promise<Row[]> {
         '.activity-when',
         '.ci-pill',
         '.wait-chip',
-        '.status-flags .review-pill',
         '.status-flags .merge-pill',
         '.row-action-bar .row-action',
         '.go',
@@ -318,20 +317,30 @@ const BOT_ROWS = [
 // width are in web/src/lib/features/rows/list-columns.component.ts. Here the
 // whole page draws them once per list, so the page's own width, fonts and fit
 // are in the measure.
+// The flags slot is drawn only for a row with something to say in it, and a
+// column takes two rows to compare. A behind row draws nothing there (#8472).
+const conflicting = (number: number, over: Record<string, unknown> = {}) =>
+  pr(number, `Conflicting ${number}`, {
+    mergeStatus: 'conflicting',
+    conflictConfirmed: true,
+    ...over,
+  });
+const BOT = { author: 'dependabot[bot]', kind: 'dependency' };
+
 const JOURNEYS = [
   {
     list: 'pull requests',
     scheme: 'light',
     width: 1280,
     path: '/pull-requests.html',
-    prs: ROWS,
+    prs: [...ROWS, conflicting(40)] as unknown[],
   },
   {
     list: 'bots',
     scheme: 'dark',
     width: 1920,
     path: '/bots.html',
-    prs: BOT_ROWS,
+    prs: [...BOT_ROWS, conflicting(41, BOT), conflicting(42, BOT)] as unknown[],
   },
 ] as const;
 
@@ -350,7 +359,8 @@ for (const { list, scheme, width, path, prs } of JOURNEYS) {
         expect(
           rows.filter((r) => name in r.lefts).length,
           name,
-        ).toBeGreaterThan(2);
+          // Only a row with a merge state draws the flags slot (#8473).
+        ).toBeGreaterThan(name === 'merge chip' ? 1 : 2);
       await expect
         .poll(async () => misaligned(await measure(page)))
         .toEqual([]);
@@ -521,24 +531,25 @@ for (const width of [1280]) {
 // phone's meta line) are 8px taller than before; the others are unchanged.
 // At 820px the long pill's row is the exception: its pill ran past the
 // status track and now wraps inside it (#5118).
-// At 820px a behind row with Update branch and Merge is a line taller: the
-// Behind chip takes the room the two buttons shared.
 // Up to 1024px a row is 28px taller again: the repository sits on a line of
 // its own above the title (#6210).
 // On a phone the confirmed conflict row (the 8th) is 59px taller: it gained
 // the Resolve link (#5886), which sits in the card's action tier like every
 // other row's button (4px margin, 10px padding, 1px divider, 44px target).
-// On a phone the row with Update branch beside Merge is 50px taller: Update
-// sits in the Behind chip now (#7280), which takes a line of its own where the
-// two buttons shared one in the action tier.
+// Above 760px the row with Update branch beside Merge is 4px taller: its
+// buttons start below the check counts, so a tap on those opens the pipeline
+// (#8472).
 // The long check pill's row is 5px taller where the comment pill sits on a
 // line of its own: the pill is 28px drawn, not 23 (#5892).
+// On a phone the comment pill is under the title (#8473), so a row with nothing
+// else there (the 4th) is a 30px line taller, and one whose labels leave it no
+// room (the 6th) is 6px taller.
 const HEIGHTS = {
-  1190: [85, 83, 85, 85, 85, 85, 85, 127, 62, 84],
-  1024: [113, 111, 113, 113, 113, 113, 113, 155, 77, 112],
-  861: [113, 111, 113, 113, 113, 113, 113, 155, 77, 112],
+  1190: [85, 83, 85, 85, 85, 85, 89, 127, 62, 84],
+  1024: [113, 111, 113, 113, 113, 113, 117, 155, 77, 112],
+  861: [113, 111, 113, 113, 113, 113, 117, 155, 77, 112],
   820: [113, 111, 113, 114, 113, 113, 149, 172.5, 77, 112],
-  390: [233, 218, 233, 233, 233, 257, 233, 280, 168, 299],
+  390: [233, 218, 233, 263, 233, 263, 233, 280, 168, 299],
 };
 
 for (const [width, before] of Object.entries(HEIGHTS)) {
@@ -549,12 +560,7 @@ for (const [width, before] of Object.entries(HEIGHTS)) {
     await expect
       .poll(async () =>
         (await measure(page)).flatMap((r, i) =>
-          r.height >
-          before[i] +
-            1 +
-            (Number(width) === 390 && /Update branch beside Merge/.test(r.title)
-              ? 50
-              : 0)
+          r.height > before[i] + 1
             ? [`${r.title}: ${r.height} was ${before[i]}`]
             : [],
         ),
@@ -586,6 +592,10 @@ const UNKNOWN_HEIGHTS = {
   861: 112,
   860: 112,
   820: 112,
+  819: 112,
+  800: 112,
+  780: 112,
+  761: 112,
   390: 231,
 };
 
@@ -597,21 +607,15 @@ for (const [width, before] of Object.entries(UNKNOWN_HEIGHTS)) {
     await expect
       .poll(async () => (await measure(page))[0].height)
       .toBeLessThanOrEqual(before + 1);
-  });
-}
-
-// Known limit: from 761px to 819px the status track is 232px and the chip
-// (139px) and Enable auto-merge (131px) do not fit side by side, so the button
-// wraps and the row is 148px with the repository line (#6210), not 112px. The heights are recorded here so a change to them is
-// deliberate; #5064's "no taller than before" holds from 820px up only.
-for (const width of [761, 780, 800, 819]) {
-  test(`a row with an unknown merge status keeps its recorded height at ${width}px`, async ({
-    page,
-  }) => {
-    await open(page, width, [UNKNOWN_STATUS]);
-    await expect
-      .poll(async () => (await measure(page))[0].height)
-      .toBeLessThanOrEqual(149);
+    // The wider status track (#5856) must not eat the title.
+    expect((await measure(page))[0].titleWidth).toBeGreaterThanOrEqual(160);
+    // There the chip sits under the check counts, and must not cover them.
+    if (Number(width) > 760 && Number(width) <= 860) {
+      const counts = await page.locator('#pr-rows .ci-tally').boundingBox();
+      const chip = await page.locator('#pr-rows .wait-chip').boundingBox();
+      if (!counts || !chip) throw new Error('counts and chip are not drawn');
+      expect(chip.y).toBeGreaterThanOrEqual(counts.y + counts.height);
+    }
   });
 }
 

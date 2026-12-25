@@ -8,6 +8,7 @@ import { repoKey } from './data/repo-ref.js';
 import { ciBucket } from './data/row-matching.js';
 import type { FilterableItem } from './filters';
 import { forgeLabelOf } from './forges.js';
+import { effectiveCiOf } from './live-folds.js';
 
 // One bar per CI status the API has, and Queued beside Running for the rows the
 // server says only wait for a runner. The Record makes a new status fail the
@@ -29,7 +30,7 @@ export const CI_STATES = (Object.keys(CI_BARS) as CiBar[]).map((key) => ({
 
 // The bar a pull request is counted in.
 export function ciBarOf(item: FilterableItem): CiBar | undefined {
-  const bar = item.queuedOnly === true ? 'queued' : ciBucket(item);
+  const bar = effectiveCiOf(item).queuedOnly ? 'queued' : ciBucket(item);
   return bar && Object.hasOwn(CI_BARS, bar) ? (bar as CiBar) : undefined;
 }
 
@@ -94,6 +95,20 @@ export function rankByRepo(items: FilterableItem[]) {
   const maxCount = top.length > 0 ? top[0].count : 0;
   const remaining = ranked.length - top.length;
   return { top, maxCount, remaining };
+}
+
+// The page's tabs, addressed by the hash (#8502).
+export const INSIGHTS_TABS = [
+  { id: 'issues', label: 'Issues' },
+  { id: 'pull-requests', label: 'Pull requests' },
+  { id: 'api-limits', label: 'API limits' },
+] as const;
+export type InsightsTab = (typeof INSIGHTS_TABS)[number]['id'];
+
+// No hash, or one no tab has, opens Issues.
+export function insightsTabFromHash(hash: string): InsightsTab {
+  const tab = INSIGHTS_TABS.find((t) => `#${t.id}` === hash);
+  return tab?.id ?? 'issues';
 }
 
 // What to say when the filters, not an empty forge, left a kind of item with

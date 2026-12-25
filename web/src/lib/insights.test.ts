@@ -1,5 +1,6 @@
 /// <reference types="bun" />
 import { afterEach, describe, expect, test } from 'bun:test';
+import { prKey } from './data/pull-key';
 import { parseAddressFilters } from './features/filters';
 import type { FilterableItem } from './filters';
 import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
@@ -10,11 +11,13 @@ import {
   CI_STATES,
   countByCi,
   filteredOutNote,
+  insightsTabFromHash,
   linkName,
   listHref,
   rankByRepo,
   splitByList,
 } from './insights';
+import { setLiveFolds } from './live-folds';
 
 // The Insights page's aggregation rules, with no browser: which age bucket an
 // item falls into, and how repos are ranked. The page only draws the answers.
@@ -167,6 +170,21 @@ describe('rankByRepo', () => {
 });
 
 describe('countByCi', () => {
+  test('a live read moves a queued-only pull request off Queued (#8114)', () => {
+    const queued = item({ ci: 'pending', queuedOnly: true, number: 7 });
+    setLiveFolds(
+      new Map([
+        [
+          prKey(queued as never),
+          { ci: 'success', awaiting: false, counts: {} as never },
+        ],
+      ]),
+    );
+
+    expect(countByCi([queued])).toMatchObject({ queued: 0, success: 1 });
+    setLiveFolds(new Map());
+  });
+
   test('every CI status the API has gets a bar, so the bars add up to the total', () => {
     const items = (
       ['success', 'failure', 'pending', 'cancelled', 'none'] as const
@@ -346,5 +364,18 @@ describe('linkName', () => {
     expect(
       linkName(2, 'issues', { repo: { forge: 'github', repo: 'acme/a' } }),
     ).toBe('2 issues in acme/a on GitHub, open the Issues list');
+  });
+});
+
+// #8502: the page's three tabs are addressed by the hash.
+describe('insightsTabFromHash', () => {
+  test.each([
+    ['', 'issues'],
+    ['#nonsense', 'issues'],
+    ['#issues', 'issues'],
+    ['#pull-requests', 'pull-requests'],
+    ['#api-limits', 'api-limits'],
+  ] as const)('%p opens %p', (hash, tab) => {
+    expect(insightsTabFromHash(hash)).toBe(tab);
   });
 });

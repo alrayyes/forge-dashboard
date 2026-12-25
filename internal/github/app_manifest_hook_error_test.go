@@ -2,7 +2,6 @@ package github_test
 
 import (
 	"net/http"
-	"net/http/httptest"
 	"testing"
 
 	"github.com/alrayyes/forge-dashboard/internal/github"
@@ -29,11 +28,7 @@ func TestAppManifests_AHookConfigRefusalNamesTheStatusButNotTheBody(t *testing.T
 func TestAppManifests_AHookConfigThatNeverReachesGitHubHasNoStatus(t *testing.T) {
 	t.Parallel()
 
-	srv := httptest.NewServer(http.NotFoundHandler())
-	url := srv.URL
-	srv.Close()
-
-	err := github.NewAppManifests(url).SetHookConfig(t.Context(), 333, string(testAppPrivateKeyPEM), "https://x", "s")
+	err := github.NewAppManifests(unreachableURL).SetHookConfig(t.Context(), 333, string(testAppPrivateKeyPEM), "https://x", "s")
 
 	var hookErr *github.HookConfigError
 	require.ErrorAs(t, err, &hookErr)

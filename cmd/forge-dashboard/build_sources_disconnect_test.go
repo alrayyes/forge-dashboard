@@ -17,13 +17,14 @@ import (
 )
 
 // A restart builds the sources from what is saved, so this is what keeps a
-// disconnected forge from coming back.
-func TestBuildSources_ADisconnectedForgeGetsNoSource(t *testing.T) {
+// disconnected forge from coming back. Unlinking GitHub leaves the App's
+// installations, which are read without the account.
+func TestBuildSources_AfterADisconnect(t *testing.T) {
 	t.Parallel()
 
-	for forge, left := range map[string]dashboard.Forge{
-		"github":  dashboard.ForgeForgejo,
-		"forgejo": dashboard.ForgeGitHub,
+	for forge, left := range map[string][]dashboard.Forge{
+		"github":  {dashboard.ForgeGitHub, dashboard.ForgeForgejo},
+		"forgejo": {dashboard.ForgeGitHub},
 	} {
 		t.Run(forge, func(t *testing.T) {
 			t.Parallel()
@@ -35,7 +36,7 @@ func TestBuildSources_ADisconnectedForgeGetsNoSource(t *testing.T) {
 			// Signed in through the same store, so only the disconnect can stop
 			// the Forgejo source: the address it needs stays saved.
 			require.NoError(t, store.SaveOAuthToken(t.Context(), "forgejo", "https://git.example.com", &oauth2.Token{AccessToken: "a"}))
-			linked := oauth.NewForgejo(t.Context(), "id", "secret", "https://dash.example.com/cb", store)
+			linked := oauth.NewForgejo(t.Context(), "https://dash.example.com/cb", store)
 			build := buildSources(newTestAuthStore(t), nil, 1, testGitHubAppPrivateKeyPEM, nil, linked, nil)
 
 			require.NoError(t, store.DisconnectForge(t.Context(), forge))
@@ -46,7 +47,7 @@ func TestBuildSources_ADisconnectedForgeGetsNoSource(t *testing.T) {
 			for _, s := range build(creds) {
 				built = append(built, s.Forge())
 			}
-			assert.Equal(t, []dashboard.Forge{left}, built)
+			assert.ElementsMatch(t, left, built)
 		})
 	}
 }

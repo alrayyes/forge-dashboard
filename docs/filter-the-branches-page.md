@@ -11,13 +11,12 @@ pick never narrows its own counts.
   approval, Unknown and No pipeline. Queued and Running are separate, so a
   branch sits under one of the two.
 - **Forge**: one pill for each forge you've connected.
-- **Advisories**: Any, Has advisories, No advisories and Unknown. **Unknown**
-  keeps the rows whose answer is unknown, so unknown is never counted as none.
-  A partly checked Forgejo repo with a count of zero is also under **Unknown**.
+- **Alerts**: Any, Leaked secret, Has alerts, No alerts and Unknown. **Has
+  alerts** counts every kind of open alert. **Unknown** holds rows not proven
+  clean: advisories or an alert list unread, or a partly checked Forgejo repo.
 - **Release**: Any, Unreleased work and Failed deployment. **Unreleased work**
   keeps the rows with an **Unreleased** line. **Failed deployment** keeps the
-  rows whose newest deployment to an environment failed. Both are always
-  shown, and dimmed when no row has one.
+  rows whose newest deployment to an environment failed.
 - **Package**: Any, each package type the latest releases published, and None
   for rows with no package.
 - **Author**: tick one or more people. It filters on who wrote the newest
@@ -25,19 +24,21 @@ pick never narrows its own counts.
   least two authors.
 - **Committed**: newest commit under 1 hour, 24 hours, 7 days or 30 days old.
 
-A pill no row would show under isn't offered. The one you picked always stays.
-**Unknown** under Advisories, **Unreleased work**, **Failed deployment** and the
-package pills are dimmed instead.
+Every **Status**, **Alerts**, **Release** and **Package** pill shows.
+One with no rows is dimmed, and its tooltip and a screen reader say why. You can
+still press it, and your pick is never dimmed. A **Forge** pill is offered only
+when a row would show under it, or while picked.
 
 ## Search
 
 **Search repos, commit messages, authors, jobs** matches the repo, branch,
-commit, author and failing job names. Press **/** to jump to it. Once the box has
-text, **Clear search** appears inside it. Escape does the same, and the cursor
-stays in the box. It empties only the search and leaves the other filters alone.
+commit, author and failing job names, and marks each match, even one behind
+**+N more**. Press **/** to jump to it. Once the box has text, **Clear search**
+appears inside it. Escape does the same, and the cursor stays in the box. Other
+filters stay set.
 
-Your filters are kept in the browser and on the server, so they're still set
-after a reload and in another browser. **Clear filters** puts everything back,
+Your filters are kept in the browser and on the server, so they survive
+a reload and follow you to another browser. **Clear filters** puts everything back,
 sort excluded. It's disabled while nothing is set.
 
 ## On a phone

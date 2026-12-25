@@ -1,6 +1,6 @@
 # Which filter choices a page offers
 
-A filter never offers a choice that would give an empty list. The repo, author
+A dropdown never offers a choice that would give an empty list. Its repo, author
 and label choices on the Pull requests, Releases, Bots and Issues pages and on
 Insights come from what the page can show: the items every other filter lets
 through, without the Dependency Dashboard while it's hidden.
@@ -11,9 +11,8 @@ A repo whose only issue is the Dependency Dashboard isn't offered until you
 clear **Hide Dependency Dashboard**. Hiding it again clears a repo picked on
 that basis.
 
-- Every **Created** and **Updated** range is drawn. One that nothing in the
-  results is in is disabled, reads "(none)" and says why in its tooltip. The
-  range you picked stays enabled, so you can take it off.
+- **Created** and **Updated** list only ranges that have results, plus the one
+  you picked. With neither, the dropdown isn't drawn.
 - On Insights, the **Forge** filter goes once the repo filter (and the title)
   leave repos on one forge.
 - On Pull requests, the repo, author, label and age choices also follow the
@@ -23,10 +22,11 @@ that basis.
 
 ## Dimmed choices
 
-The quick pills, **Auto-merge** and **Refs** stay where they are instead. Every
-choice is drawn. One that matches nothing with the other filters is dimmed, and
-its tooltip and a screen reader say why. The picked one is never dimmed, so you
-can take it off.
+The quick pills and the **Auto-merge** and **Refs** groups never change shape,
+and neither do the groups on the Branches page apart from **Forge**: every choice
+is drawn. One that matches nothing with the other filters is
+dimmed, and its tooltip and a screen reader say why. The picked one is never
+dimmed, so you can take it off.
 
 You can still press a dimmed choice, except a **Forge** pill, which takes focus
 and shows the reason instead. Each pill keeps a count from the same pool, so it
@@ -55,7 +55,7 @@ button on Bots and dims it on Releases.
 ## Settings, Repositories
 
 This list offers only what would change it. A choice in the **Forge**,
-**Ignored**, **Auto-update** or **Rebase bots** group appears only if picking
+**Ignored** or **Setting** group appears only if picking
 it gives a different, non-empty list, or it's the active one. The default
 stays beside what's offered. The search box goes while one repo or fewer is
 listed. The whole bar goes when only one repo is tracked, unless it's ignored

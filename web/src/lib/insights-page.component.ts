@@ -10,6 +10,8 @@ import {
   settleDashboardRead,
 } from './dashboard-read.svelte.js';
 import { dialogAxe } from './dialog-axe';
+import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
+import { teachShippedForges } from './forges-fixture';
 
 // The Insights page, mounted with the app's styles over a stubbed API.
 
@@ -71,8 +73,10 @@ async function open({
   width = 1280,
   closed = undefined as Parameters<typeof serveClosed>[0] | undefined,
   forges = [] as object[],
+  tab = 'issues',
 } = {}) {
   if (closed) serveClosed(closed);
+  history.replaceState(history.state, '', `#${tab}`);
   await page.viewport(width, 844);
   settleDashboardRead({
     generatedAt: new Date().toISOString(),
@@ -104,6 +108,7 @@ afterEach(() => {
   vi.useRealTimers();
   window.fetch = realFetch;
   resetDashboardRead();
+  resetForgeCapabilities();
   // The filter state is a cookie, so one test's picks would reach the next.
   for (const cookie of document.cookie.split(';')) {
     const name = cookie.split('=')[0].trim();
@@ -111,10 +116,175 @@ afterEach(() => {
     if (name) document.cookie = `${name}=; max-age=0; path=/`;
   }
   localStorage.clear();
+  history.replaceState(history.state, '', location.pathname + location.search);
 });
 
+// ---- The three tabs (#8502) ----
+
+const selectedTab = () =>
+  document
+    .querySelector('[role="tab"][aria-selected="true"]')
+    ?.textContent?.trim();
+const headings = () =>
+  all('.tabpanel .card h2')
+    .filter((h) => h.offsetParent !== null)
+    .map((h) => h.textContent?.trim());
+// The middle of the page, where unhover goes, can be a chart row.
+const pointerAway = () =>
+  userEvent.hover(document.querySelector('h1') as Element);
+const showTab = (name: 'Issues' | 'Pull requests' | 'API limits') =>
+  page.getByRole('tab', { name }).click();
+const bothKinds = {
+  pullRequests: [pull('foundry', 1)],
+  issues: [pull('foundry', 2)],
+  forges: [{ forge: 'foundry', reachable: true, repoCount: 3, rateLimits: [] }],
+};
+
+test.each([
+  ['', 'Issues'],
+  ['nonsense', 'Issues'],
+  ['issues', 'Issues'],
+  ['pull-requests', 'Pull requests'],
+  ['api-limits', 'API limits'],
+])('the address #%s opens the %s tab', async (tab, name) => {
+  await open({ ...bothKinds, tab });
+  await expect.poll(selectedTab).toBe(name);
+});
+
+test('each tab holds its own cards, and choosing one changes the address', async () => {
+  await open(bothKinds);
+  await expect
+    .poll(headings)
+    .toEqual(['Backlog', 'Time to close', 'Issue age', 'Busiest repos']);
+
+  await page.getByRole('tab', { name: 'Pull requests' }).click();
+  expect(location.hash).toBe('#pull-requests');
+  await expect
+    .poll(headings)
+    .toEqual([
+      'Backlog',
+      'Time to merge',
+      'Pull request age',
+      'CI status',
+      'Busiest repos',
+    ]);
+
+  await page.getByRole('tab', { name: 'API limits' }).click();
+  expect(location.hash).toBe('#api-limits');
+  await expect.poll(headings).toEqual(['API rate limits']);
+  await expect.element(page.getByRole('search')).not.toBeInTheDocument();
+});
+
+test('a later change of address changes the tab', async () => {
+  await open(bothKinds);
+  await expect.poll(selectedTab).toBe('Issues');
+
+  location.hash = '#api-limits';
+  await expect.poll(selectedTab).toBe('API limits');
+  history.back();
+  await expect.poll(selectedTab).toBe('Issues');
+});
+
+test('the tabs work by keyboard', async () => {
+  await open(bothKinds);
+  (page.getByRole('tab', { name: 'Issues' }).element() as HTMLElement).focus();
+  await userEvent.keyboard('{ArrowRight}');
+  await expect.poll(selectedTab).toBe('Pull requests');
+  await userEvent.keyboard('{End}');
+  await expect.poll(selectedTab).toBe('API limits');
+  await userEvent.keyboard('{Home}');
+  await expect.poll(selectedTab).toBe('Issues');
+});
+
+test('filters set on one tab still apply on another', async () => {
+  await open(bothKinds);
+  await page.getByLabelText('Filter by title').fill('nothing like it');
+  await page.getByRole('tab', { name: 'Pull requests' }).click();
+
+  await expect
+    .element(page.getByLabelText('Filter by title'))
+    .toHaveValue('nothing like it');
+  await expect
+    .poll(() => document.querySelector('#ci-status-empty')?.textContent?.trim())
+    .toBe('No pull requests match your filters.');
+});
+
+test('the Dependency Dashboard toggle is only on the Issues tab', async () => {
+  await open(bothKinds);
+  const toggle = () =>
+    document.getElementById('issue-hide-dependency-dashboard') as HTMLElement;
+  await expect.poll(() => toggle()?.offsetParent).not.toBeNull();
+  await page.getByRole('tab', { name: 'Pull requests' }).click();
+  await expect.poll(() => toggle().offsetParent).toBeNull();
+});
+
+test.each(['issues', 'pull-requests', 'api-limits'])(
+  'the %s tab has none of the removed texts',
+  async (tab) => {
+    await open({ ...bothKinds, tab });
+    await expect.poll(() => headings().length).toBeGreaterThan(0);
+    for (const gone of [
+      'tracked',
+      'hidden by your settings',
+      'Scopes every chart',
+    ]) {
+      expect(document.body.textContent).not.toContain(gone);
+    }
+  },
+);
+
+test('a forge without a limit lines its labels up with its name', async () => {
+  await open({
+    tab: 'api-limits',
+    forges: [
+      {
+        forge: 'foundry',
+        reachable: true,
+        repoCount: 3,
+        rateLimits: [],
+        capabilities: { rateLimitKind: 'unlimited' },
+      },
+    ],
+  });
+  await expect.poll(() => all('.rate-limit-note').length).toBe(2);
+
+  // Where the text starts, past any padding.
+  const start = (el: Element) =>
+    el.getBoundingClientRect().left +
+    parseFloat(getComputedStyle(el).paddingLeft);
+  const name = start(
+    document.querySelector('.rate-limit-forge-name') as Element,
+  );
+  const [graphql] = all('.rate-limit-forge');
+  expect(start(graphql)).toBe(name);
+  expect(start(all('.rate-limit-note')[0])).toBe(name);
+});
+
+test.each(['light', 'dark'])(
+  'axe finds nothing on any tab at 390, 768 and 1280 in %s',
+  async (theme) => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      await open(bothKinds);
+      for (const width of [390, 768, 1280]) {
+        await page.viewport(width, 844);
+        for (const name of ['Issues', 'Pull requests', 'API limits']) {
+          await page.getByRole('tab', { name }).click();
+          expect(await axeViolations(), `${name} at ${width}`).toEqual([]);
+          expect(noOverflow(), `${name} at ${width}`).toBe(true);
+        }
+      }
+    } finally {
+      delete document.documentElement.dataset.theme;
+    }
+  },
+);
+
 test('Busiest repos lists the same name on two forges apart, each with its forge', async () => {
-  await open({ pullRequests: [pull('foundry', 1), pull('citadel', 2)] });
+  await open({
+    tab: 'pull-requests',
+    pullRequests: [pull('foundry', 1), pull('citadel', 2)],
+  });
 
   await expect.poll(() => all('#repo-pr-ranking .rank-row').length).toBe(2);
   const marks = all('#repo-pr-ranking .rank-row .forge-badge').map((el) =>
@@ -128,7 +298,7 @@ test('Busiest repos lists the same name on two forges apart, each with its forge
 });
 
 test('filters that hide everything say so, are announced, and can be cleared', async () => {
-  await open({ pullRequests: [pull('foundry', 1)] });
+  await open({ tab: 'pull-requests', pullRequests: [pull('foundry', 1)] });
   await page.getByLabelText('Filter by title').fill('nothing like it');
 
   const status = page.getByRole('status').filter({
@@ -148,7 +318,7 @@ test('filters that hide everything say so, are announced, and can be cleared', a
 });
 
 test('with nothing open at all the cards keep their wording', async () => {
-  await open();
+  await open({ tab: 'pull-requests' });
 
   await expect
     .poll(() => document.querySelector('#ci-status-empty')?.textContent?.trim())
@@ -158,6 +328,7 @@ test('with nothing open at all the cards keep their wording', async () => {
 
 test('CI status leaves only its links to be read, and every chart has a table', async () => {
   await open({
+    tab: 'pull-requests',
     pullRequests: [pull('foundry', 1)],
     issues: [pull('foundry', 2)],
   });
@@ -174,6 +345,7 @@ test('CI status leaves only its links to be read, and every chart has a table', 
     if (text) expect(holder?.closest('a, [aria-hidden]'), text).not.toBeNull();
   }
   for (const id of ['ci-status', 'pr-age', 'issue-age']) {
+    if (id === 'issue-age') await showTab('Issues');
     const chart = document.getElementById(`${id}-chart`);
     // The age charts are read row by row, so a keyboard can walk them (#7422).
     expect(chart?.closest('[aria-hidden]'), id).toBeNull();
@@ -185,9 +357,12 @@ test('CI status leaves only its links to be read, and every chart has a table', 
 });
 
 test('Busiest repos reads each repository and its count as one list item', async () => {
-  await open({ pullRequests: [pull('foundry', 1), pull('foundry', 2)] });
+  await open({
+    tab: 'pull-requests',
+    pullRequests: [pull('foundry', 1), pull('foundry', 2)],
+  });
 
-  const list = page.getByRole('list', { name: 'Pull requests' });
+  const list = page.getByRole('list', { name: 'Busiest repos' });
   await expect.element(list).toBeInTheDocument();
   const items = list.getByRole('listitem').elements();
   expect(
@@ -208,40 +383,86 @@ const card = (name: string) => {
 const noOverflow = () =>
   document.documentElement.scrollWidth <= window.innerWidth;
 
-test('a wide screen pairs the charts and spans Filters and Busiest repos', async () => {
-  await open({ pullRequests: [pull('foundry', 1)], width: 1600 });
-  await expect.poll(() => all('#ci-status-chart').length).toBe(1);
-
+test('a wide screen lays each tab out as drawn (#8502)', async () => {
+  await open({ ...bothKinds, width: 1600 });
+  await expect.poll(() => all('#issue-age-chart').length).toBe(1);
   const wrap = document.querySelector('.insights-wrap') as HTMLElement;
   expect(wrap.getBoundingClientRect().width).toBe(1400);
   expect(
     document.querySelector('.filter-bar')?.getBoundingClientRect().width,
   ).toBe(1400);
-  expect(card('Busiest repos').width).toBe(1400);
-  for (const [left, right] of [
-    ['CI status', 'Pull request age'],
-    ['Issue age', 'Time to close'],
-  ]) {
-    expect(card(left).top, left).toBe(card(right).top);
-    expect(card(left).right, left).toBeLessThan(card(right).left);
-  }
-  // Backlog (#7421, #7665) takes the left half of the row below, with API
-  // rate limits beside it.
-  expect(card('Backlog').top).toBeGreaterThan(card('Time to close').bottom);
-  expect(card('Backlog').top).toBe(card('API rate limits').top);
-  expect(card('Backlog').right).toBeLessThan(card('API rate limits').left);
-  expect(card('Busiest repos').top).toBeGreaterThan(
-    card('API rate limits').bottom,
+
+  // Issues: Backlog beside Time to close over Issue age, Busiest below.
+  const [backlog, close, age, busiest] = [
+    'Backlog',
+    'Time to close',
+    'Issue age',
+    'Busiest repos',
+  ].map(card);
+  expect(backlog.right).toBeLessThan(close.left);
+  expect(backlog.top).toBe(close.top);
+  expect(backlog.bottom).toBe(age.bottom);
+  expect(age.left).toBe(close.left);
+  expect(age.top).toBeGreaterThan(close.bottom);
+  expect(busiest.top).toBeGreaterThan(age.bottom);
+  expect(busiest.width).toBe(1400);
+  expect(noOverflow()).toBe(true);
+
+  await showTab('Pull requests');
+  // Pull requests: the same shape, Time to merge over Pull request age, with
+  // CI status and Busiest repos in halves below (#8504).
+  expect(card('Backlog').right).toBeLessThan(card('Time to merge').left);
+  expect(card('Backlog').top).toBe(card('Time to merge').top);
+  expect(card('Backlog').bottom).toBe(card('Pull request age').bottom);
+  expect(card('Pull request age').top).toBeGreaterThan(
+    card('Time to merge').bottom,
   );
+  expect(card('CI status').top).toBe(card('Busiest repos').top);
+  expect(card('CI status').right).toBeLessThan(card('Busiest repos').left);
+  expect(card('CI status').top).toBeGreaterThan(card('Backlog').bottom);
+
+  await showTab('API limits');
+  expect(card('API rate limits').width).toBe(1400);
   expect(noOverflow()).toBe(true);
 });
 
+test('a phone stacks the Issues cards in order (#8502)', async () => {
+  await open({ ...bothKinds, width: 390 });
+  await expect.poll(() => all('#issue-age-chart').length).toBe(1);
+  const boxes = ['Backlog', 'Time to close', 'Issue age', 'Busiest repos'].map(
+    card,
+  );
+  for (let i = 1; i < boxes.length; i++) {
+    expect(boxes[i].top).toBeGreaterThan(boxes[i - 1].bottom);
+  }
+  expect(noOverflow()).toBe(true);
+});
+
+test('on a wide screen ten busiest issue repos run five to a column', async () => {
+  await open({
+    issues: [1, 2, 3, 4, 5, 6].map((n) =>
+      pull('foundry', n, { repo: `acme/repo-${n}` }),
+    ),
+  });
+  await expect.poll(() => all('#repo-issue-ranking .rank-row').length).toBe(6);
+  const boxes = all('#repo-issue-ranking .rank-row').map((el) =>
+    el.getBoundingClientRect(),
+  );
+  for (const box of boxes.slice(1, 5)) expect(box.left).toBe(boxes[0].left);
+  expect(boxes[5].left).toBeGreaterThan(boxes[0].right);
+  expect(boxes[5].top).toBe(boxes[0].top);
+});
+
 test.each([1280, 1099, 390])('no sideways scroll at %ipx', async (width) => {
-  await open({ pullRequests: [pull('foundry', 1)], width });
+  await open({
+    tab: 'pull-requests',
+    pullRequests: [pull('foundry', 1)],
+    width,
+  });
   await expect.poll(() => all('#ci-status-chart').length).toBe(1);
 
   expect(noOverflow()).toBe(true);
-  const paired = card('CI status').top === card('Pull request age').top;
+  const paired = card('CI status').top === card('Busiest repos').top;
   expect(paired).toBe(width >= 1100);
   expect(await axeViolations()).toEqual([]);
 });
@@ -249,22 +470,28 @@ test.each([1280, 1099, 390])('no sideways scroll at %ipx', async (width) => {
 const sheet = () => document.querySelector<HTMLDialogElement>('#filter-sheet');
 
 test('a phone folds the filters behind the shared Filters sheet', async () => {
-  await open({ pullRequests: [pull('foundry', 1)], width: 390 });
+  await open({
+    tab: 'pull-requests',
+    pullRequests: [pull('foundry', 1)],
+    width: 390,
+  });
   await expect.poll(() => all('#ci-status-chart').length).toBe(1);
 
   const trigger = page.getByRole('button', { name: 'Filters', exact: true });
   await expect.element(trigger).toBeVisible();
+  // Search stays on the page (#8418); the rest is in the sheet.
+  await expect.element(page.getByLabelText('Filter by title')).toBeVisible();
   await expect
-    .element(page.getByLabelText('Filter by title'))
-    .not.toBeVisible();
+    .element(page.getByLabelText('Repository', { exact: true }))
+    .not.toBeInTheDocument();
   expect(document.body.textContent).not.toContain('No filters');
-  expect(
-    document.getElementById('ci-status-chart')?.getBoundingClientRect().bottom,
-  ).toBeLessThan(700);
+  // The first card starts near the top, with the filters out of the way.
+  expect(card('Backlog').top).toBeLessThan(400);
 
-  await trigger.click();
-  expect(sheet()?.open).toBe(true);
   await page.getByLabelText('Filter by title').fill('nothing like it');
+  // The button says how many filters are on by now.
+  await page.getByRole('button', { name: 'Filters (1)' }).click();
+  expect(sheet()?.open).toBe(true);
   // axe skips contrast inside the open sheet, so the helper keeps a copy of it
   // and checks that at the end, once the sheet has closed.
   const sheetAxe = dialogAxe(() => sheet() as HTMLDialogElement);
@@ -408,9 +635,11 @@ test.each([390, 768, 1280])(
     const later = new Date(Date.now() + 30 * 60_000).toISOString();
 
     await page.viewport(width, 844);
+    history.replaceState(history.state, '', '#pull-requests');
     settleDashboardRead(answer([pull('foundry', 1)], 100, past));
     await render(Insights);
     await expect.poll(() => all('#repo-pr-ranking .rank-row').length).toBe(1);
+    await showTab('API limits');
     await expect
       .poll(() => all('.rate-limit-reset')[0]?.textContent?.trim())
       .toContain('resets within a minute');
@@ -423,10 +652,12 @@ test.each([390, 768, 1280])(
       ),
     );
 
-    await expect.poll(() => all('#repo-pr-ranking .rank-row').length).toBe(2);
     await expect
       .poll(() => all('.rate-limit-reset')[0]?.textContent)
       .toMatch(/^resets at /);
+    expect(await axeViolations()).toEqual([]);
+    await showTab('Pull requests');
+    await expect.poll(() => all('#repo-pr-ranking .rank-row').length).toBe(2);
     expect(await axeViolations()).toEqual([]);
   },
 );
@@ -606,7 +837,7 @@ test.each([
       await expect.poll(() => rows().length).toBe(5);
 
       expect(noOverflow()).toBe(true);
-      const beside = card('Issue age').top === card('Time to close').top;
+      const beside = card('Backlog').top === card('Time to close').top;
       expect(beside).toBe(width >= 1100);
       expect(card('Time to close').right).toBeLessThanOrEqual(
         window.innerWidth,
@@ -834,7 +1065,7 @@ test('pointing at a day shows its figures, fades the other bars and goes back to
   for (const el of backlogCard().querySelectorAll('dt, dd, .bl-axis span'))
     expect(getComputedStyle(el).opacity).toBe('1');
 
-  await userEvent.unhover(dayCol(3));
+  await pointerAway();
   await expect.poll(dayLine).toContain('2 closed');
   expect(shownDay()).toEqual([dayCol(29).dataset.day]);
   await expect.poll(() => closedBarOpacity(29)).toBe('1');
@@ -847,7 +1078,7 @@ test('a day the buttons selected comes back after the pointer leaves', async () 
 
   await userEvent.hover(dayCol(29));
   await expect.poll(dayLine).toContain('2 closed');
-  await userEvent.unhover(dayCol(29));
+  await pointerAway();
 
   await expect.poll(dayLine).toContain('0 closed');
   expect(shownDay()).toEqual([dayCol(28).dataset.day]);
@@ -1297,7 +1528,7 @@ test.each([
       await expect.poll(() => cols().length).toBe(days);
 
       expect(noOverflow()).toBe(true);
-      const beside = card('Backlog').top === card('API rate limits').top;
+      const beside = card('Backlog').top === card('Time to close').top;
       expect(beside).toBe(width >= 1100);
       expect(card('Backlog').right).toBeLessThanOrEqual(window.innerWidth);
       expect(await axeViolations()).toEqual([]);
@@ -1333,7 +1564,12 @@ const barOpacity = (bucket: string) =>
   ).opacity;
 
 async function openAged(width = 1280) {
-  await open({ pullRequests: aged, issues: [pull('foundry', 9)], width });
+  await open({
+    tab: 'pull-requests',
+    pullRequests: aged,
+    issues: [pull('foundry', 9)],
+    width,
+  });
   await expect.poll(() => all('#pr-age-chart [data-chart-row]').length).toBe(5);
   await expect.poll(() => all('.counting').length).toBe(0);
   // A pointer left over a row by the last test would show its label.
@@ -1359,7 +1595,7 @@ test('pointing at an age row shows its share and fades only the other bars', asy
   await userEvent.hover(labelOf(ageRow('1to3')));
   expect(shownLabels()).toEqual(['2 of 8 · 25%']);
 
-  await userEvent.unhover(ageRow('1to3'));
+  await pointerAway();
   await expect.poll(shownLabels).toEqual([]);
   await expect.poll(() => barOpacity('lt1')).toBe('1');
 });
@@ -1369,7 +1605,7 @@ test('a clicked age row clears when the mouse leaves it', async () => {
   await userEvent.click(ageRow('1to3'));
   await expect.poll(shownLabels).toEqual(['2 of 8 · 25%']);
 
-  await userEvent.unhover(ageRow('1to3'));
+  await pointerAway();
 
   await expect.poll(shownLabels).toEqual([]);
   await expect.poll(() => barOpacity('lt1')).toBe('1');
@@ -1380,7 +1616,7 @@ test('a row the keyboard is on keeps its label when the mouse passes over', asyn
   ageRow('lt1').focus();
   await userEvent.keyboard('{ArrowDown}');
   await userEvent.hover(ageRow('3to7'));
-  await userEvent.unhover(ageRow('3to7'));
+  await pointerAway();
 
   await expect.poll(shownLabels).toEqual(['2 of 8 · 25%']);
 });
@@ -1452,6 +1688,7 @@ test('each age chart has a name, rows that say their share, and a share column',
   expect(
     all('#pr-age-table tbody tr:nth-child(2) td').map((td) => td.textContent),
   ).toEqual(['1-3 days', '2', '25%']);
+  await showTab('Issues');
   expect(
     document.getElementById('issue-age-chart')?.getAttribute('aria-label'),
   ).toBe('Issue age');
@@ -1550,7 +1787,7 @@ test('pointing at a Time to close row shows its running total and fades only the
   ))
     expect(getComputedStyle(text).opacity).toBe('1');
 
-  await userEvent.unhover(closeRow('1to3'));
+  await pointerAway();
   await expect.poll(shownLabels).toEqual([]);
 });
 
@@ -1735,6 +1972,7 @@ const gauge = (forge: string, kind: string) =>
 
 test('Rate-limit headroom shows remaining and limit for each budget a forge reports', async () => {
   await open({
+    tab: 'api-limits',
     forges: [
       forgeRow('github', [
         { name: 'graphql', ...budget(5000, 4321) },
@@ -1753,6 +1991,7 @@ test('Rate-limit headroom shows remaining and limit for each budget a forge repo
 
 test("Rate-limit headroom shows the last poll's point cost on GraphQL only (#440)", async () => {
   await open({
+    tab: 'api-limits',
     forges: [
       forgeRow('github', [
         {
@@ -1772,6 +2011,7 @@ test("Rate-limit headroom shows the last poll's point cost on GraphQL only (#440
 
 test('Rate-limit headroom never words an unknown poll cost as zero points', async () => {
   await open({
+    tab: 'api-limits',
     forges: [
       forgeRow('github', [
         {
@@ -1790,7 +2030,7 @@ test('Rate-limit headroom never words an unknown poll cost as zero points', asyn
 });
 
 test("Rate-limit headroom says a budget isn't reported, with no bar", async () => {
-  await open({ forges: [forgeRow('forgejo')] });
+  await open({ tab: 'api-limits', forges: [forgeRow('forgejo')] });
 
   const row = document.querySelector<HTMLElement>('[data-forge="forgejo"]');
   expect(row?.textContent).toContain('Not reported.');
@@ -1801,6 +2041,7 @@ test("Rate-limit headroom says a budget isn't reported, with no bar", async () =
 
 test('Rate-limit headroom says a forge with no limit has none, with no bar (#8355)', async () => {
   await open({
+    tab: 'api-limits',
     forges: [
       {
         ...forgeRow('forgejo'),
@@ -1821,6 +2062,7 @@ test('Rate-limit headroom says a forge with no limit has none, with no bar (#835
 
 test('Rate-limit headroom calls an exhausted budget exceeded, styled apart from a low one', async () => {
   await open({
+    tab: 'api-limits',
     forges: [
       forgeRow('github', [{ name: 'rest', ...budget(5000, 0, { secs: 90 }) }]),
     ],
@@ -1850,7 +2092,12 @@ const ciOpacity = (state: string) =>
   ).opacity;
 
 async function openCi(width = 1280) {
-  await open({ pullRequests: ciRows, issues: [pull('foundry', 9)], width });
+  await open({
+    tab: 'pull-requests',
+    pullRequests: ciRows,
+    issues: [pull('foundry', 9)],
+    width,
+  });
   await expect
     .poll(() => all('#ci-status-chart [data-chart-row]').length)
     .toBe(6);
@@ -1869,7 +2116,7 @@ test('pointing at a CI status row shows its share and fades only the other bars'
   for (const text of ciRow('success').querySelectorAll('span'))
     expect(getComputedStyle(text).opacity).toBe('1');
 
-  await userEvent.unhover(ciRow('failure'));
+  await pointerAway();
   await expect.poll(shownLabels).toEqual([]);
   await expect.poll(() => ciOpacity('success')).toBe('1');
 });
@@ -1998,14 +2245,12 @@ const rankOpacity = (list: 'pr' | 'issue', repo: string) =>
     rankRow(list, repo).querySelector('[data-chart-bar]') as HTMLElement,
   ).opacity;
 
-async function openRanked(width = 1280) {
-  await open({ pullRequests: rankPulls, issues: rankIssues, width });
+async function openRanked(width = 1280, tab = 'pull-requests') {
+  await open({ pullRequests: rankPulls, issues: rankIssues, width, tab });
+  const [list, count] = tab === 'issues' ? ['issue', 2] : ['pr', 3];
   await expect
-    .poll(() => all('#repo-pr-ranking [data-chart-row]').length)
-    .toBe(3);
-  await expect
-    .poll(() => all('#repo-issue-ranking [data-chart-row]').length)
-    .toBe(2);
+    .poll(() => all(`#repo-${list}-ranking [data-chart-row]`).length)
+    .toBe(count);
   await expect.poll(() => all('.counting').length).toBe(0);
   // A pointer left over a row by the last test would outrank the keyboard.
   await userEvent.hover(document.querySelector('h1') as Element);
@@ -2020,25 +2265,26 @@ test('pointing at a busiest repo row shows its share of the open total and fades
   await expect.poll(shownLabels).toEqual(['25% of 8 open']);
   await expect.poll(() => rankOpacity('pr', 'acme/storefront')).toBe('0.4');
   expect(rankOpacity('pr', 'acme/billing')).toBe('1');
-  // The other list is its own chart and keeps its bars.
-  expect(rankOpacity('issue', 'acme/storefront')).toBe('1');
   for (const text of rankRow('pr', 'acme/storefront').querySelectorAll('span'))
     expect(getComputedStyle(text).opacity).toBe('1');
 
-  await userEvent.unhover(rankRow('pr', 'acme/billing'));
+  await pointerAway();
   await expect.poll(shownLabels).toEqual([]);
   await expect.poll(() => rankOpacity('pr', 'acme/storefront')).toBe('1');
 
+  await showTab('Issues');
   await userEvent.hover(rankRow('issue', 'acme/storefront'));
   await expect.poll(shownLabels).toEqual(['75% of 4 open']);
 });
 
 test('each busiest repos list is one named tab stop with arrows and Escape', async () => {
   await openRanked();
-  for (const [list, name] of [
-    ['pr', 'Pull requests'],
-    ['issue', 'Issues'],
-  ] as const) {
+  for (const list of ['issue', 'pr'] as const) {
+    // By the address, so no pointer takes the focus ring's modality.
+    location.hash = list === 'pr' ? '#pull-requests' : '#issues';
+    await expect
+      .poll(() => document.getElementById(`repo-${list}-ranking`))
+      .not.toBeNull();
     const chart = document.getElementById(
       `repo-${list}-ranking`,
     ) as HTMLElement;
@@ -2050,7 +2296,7 @@ test('each busiest repos list is one named tab stop with arrows and Escape', asy
     expect(
       document.getElementById(chart.getAttribute('aria-labelledby') as string)
         ?.textContent,
-    ).toBe(name);
+    ).toBe('Busiest repos');
     expect(
       all(`#repo-${list}-ranking [data-chart-row]`).filter(
         (row) => row.tabIndex === 0,
@@ -2060,14 +2306,14 @@ test('each busiest repos list is one named tab stop with arrows and Escape', asy
 
   rankRow('pr', 'acme/storefront').focus();
   await expect.poll(shownLabels).toEqual(['50% of 8 open']);
+  await userEvent.keyboard('{ArrowDown}');
+  expect(document.activeElement).toBe(rankRow('pr', 'acme/billing'));
+  await expect.poll(shownLabels).toEqual(['25% of 8 open']);
   // The chart takes the focus ring, as the other charts do.
   expect(
     getComputedStyle(document.getElementById('repo-pr-ranking') as Element)
       .outlineStyle,
   ).toBe('solid');
-  await userEvent.keyboard('{ArrowDown}');
-  expect(document.activeElement).toBe(rankRow('pr', 'acme/billing'));
-  await expect.poll(shownLabels).toEqual(['25% of 8 open']);
   await userEvent.keyboard('{End}');
   expect(document.activeElement).toBe(rankRow('pr', 'acme/docs'));
 
@@ -2076,7 +2322,7 @@ test('each busiest repos list is one named tab stop with arrows and Escape', asy
 });
 
 test('a tap shows a busiest repo label and a tap elsewhere clears it', async () => {
-  await openRanked(390);
+  await openRanked(390, 'issues');
   const tap = (target: Element) => {
     for (const type of ['pointerover', 'pointerdown', 'pointerup'])
       target.dispatchEvent(
@@ -2131,6 +2377,7 @@ test.each([
         ['pr', 'acme/docs'],
         ['issue', 'acme/billing'],
       ] as const) {
+        if (list === 'issue') await showTab('Issues');
         const row = rankRow(list, repo);
         row.focus();
         await expect.poll(() => shownLabels().length).toBe(1);
@@ -2175,7 +2422,7 @@ const limitOpacity = (forge: string, kind: string) =>
   ).opacity;
 
 async function openLimits(width = 1280) {
-  await open({ forges: limitForges, width });
+  await open({ tab: 'api-limits', forges: limitForges, width });
   await expect
     .poll(() => all('#rate-limit-list [data-chart-row]').length)
     .toBe(3);
@@ -2197,7 +2444,7 @@ test('pointing at a rate limit shows how much is left and fades only the other b
   for (const text of limitRow('github', 'GraphQL').querySelectorAll('span'))
     expect(getComputedStyle(text).opacity).toBe('1');
 
-  await userEvent.unhover(limitRow('github', 'REST'));
+  await pointerAway();
   await expect.poll(shownLabels).toEqual([]);
   await expect.poll(() => limitOpacity('github', 'GraphQL')).toBe('1');
 });
@@ -2245,6 +2492,7 @@ test('a tap shows a rate limit label and a tap elsewhere clears it', async () =>
 
 test('a rate limit names its forge, what is left and the share, and a budget not reported is no row', async () => {
   await open({
+    tab: 'api-limits',
     forges: [...limitForges, forgeRow('gitea')],
   });
   await expect
@@ -2268,7 +2516,7 @@ test('a rate limit names its forge, what is left and the share, and a budget not
 });
 
 test('rate limits that arrive after the page opened are reached by keyboard too', async () => {
-  await open({ forges: [] });
+  await open({ tab: 'api-limits', forges: [] });
   expect(all('#rate-limit-list [data-chart-row]')).toHaveLength(0);
 
   settleDashboardRead({
@@ -2393,37 +2641,43 @@ const drawn = () => {
 const many = (count: number) =>
   Array.from({ length: count }, (_, i) => pull('foundry', i + 1));
 
-const charts = ['ci', 'prAge', 'issueAge', 'prRank', 'issueRank'] as const;
+const chartsByTab = [
+  ['pull-requests', ['ci', 'prAge', 'prRank']],
+  ['issues', ['issueAge', 'issueRank']],
+] as const;
 
-test('the four charts draw together over 450ms and keep their width', async () => {
-  const clock = stillClock();
-  try {
-    await open({ pullRequests: many(8), issues: many(8) });
-    await expect.poll(() => drawn().ci.step).toBe('0');
-    const counters = () => all('.ci-count, .age-count, .rank-count');
-    const widths = () =>
-      counters().map((el) => el.getBoundingClientRect().width);
-    const first = widths();
-    for (const chart of charts) expect(drawn()[chart].width, chart).toBe(0);
+test.each(chartsByTab)(
+  'the %s charts draw together over 450ms and keep their width',
+  async (tab, charts) => {
+    const clock = stillClock();
+    try {
+      await open({ tab, pullRequests: many(8), issues: many(8) });
+      await expect.poll(() => drawn()[charts[0]].step).toBe('0');
+      const counters = () => all('.ci-count, .age-count, .rank-count');
+      const widths = () =>
+        counters().map((el) => el.getBoundingClientRect().width);
+      const first = widths();
+      for (const chart of charts) expect(drawn()[chart].width, chart).toBe(0);
 
-    clock.advance(440);
-    for (const chart of charts)
-      expect(drawn()[chart].width, chart).toBeLessThan(100);
-    clock.advance(10);
-    for (const chart of charts)
-      expect(drawn()[chart], chart).toEqual({ step: '8', width: 100 });
-    expect(widths()).toEqual(first);
-  } finally {
-    clock.restore();
-  }
-});
+      clock.advance(440);
+      for (const chart of charts)
+        expect(drawn()[chart].width, chart).toBeLessThan(100);
+      clock.advance(10);
+      for (const chart of charts)
+        expect(drawn()[chart], chart).toEqual({ step: '8', width: 100 });
+      expect(widths()).toEqual(first);
+    } finally {
+      clock.restore();
+    }
+  },
+);
 
 test('a filter change takes 300ms, and a live update switches the numbers at once', async () => {
   const clock = stillClock();
   try {
     const mine = { ...pull('foundry', 9), title: 'Keep me' };
     const red = many(3).map((item) => ({ ...item, ci: 'failure' }));
-    await open({ pullRequests: [...red, mine] });
+    await open({ tab: 'pull-requests', pullRequests: [...red, mine] });
     await expect.poll(() => drawn().ci.step).toBe('0');
     clock.advance(450);
 
@@ -2456,22 +2710,25 @@ test('a filter change takes 300ms, and a live update switches the numbers at onc
   }
 });
 
-test('with reduced motion the four charts show their final values at once', async () => {
-  const motion = (value: 'reduce' | 'no-preference') =>
-    cdp().send('Emulation.setEmulatedMedia', {
-      features: [{ name: 'prefers-reduced-motion', value }],
-    });
-  await motion('reduce');
-  try {
-    await open({ pullRequests: many(2), issues: many(2) });
-    await expect.poll(() => all('#ci-status-chart').length).toBe(1);
-    for (const chart of charts)
-      expect(drawn()[chart], chart).toEqual({ step: '2', width: 100 });
-    expect(document.querySelectorAll('.counting').length).toBe(0);
-  } finally {
-    await motion('no-preference');
-  }
-});
+test.each(chartsByTab)(
+  'with reduced motion the %s charts show their final values at once',
+  async (tab, charts) => {
+    const motion = (value: 'reduce' | 'no-preference') =>
+      cdp().send('Emulation.setEmulatedMedia', {
+        features: [{ name: 'prefers-reduced-motion', value }],
+      });
+    await motion('reduce');
+    try {
+      await open({ tab, pullRequests: many(2), issues: many(2) });
+      await expect.poll(() => drawn()[charts[0]].step).toBe('2');
+      for (const chart of charts)
+        expect(drawn()[chart], chart).toEqual({ step: '2', width: 100 });
+      expect(document.querySelectorAll('.counting').length).toBe(0);
+    } finally {
+      await motion('no-preference');
+    }
+  },
+);
 
 // ---- Empty buckets (#8352) ----
 
@@ -2507,7 +2764,7 @@ test('an empty age bucket opens its label on hover and on the keyboard, and name
   await userEvent.hover(empty);
   await expect.poll(shownLabels).toEqual(['0 of 8 · 0%']);
   await expect.poll(() => barOpacity('lt1')).toBe('0.4');
-  await userEvent.unhover(empty);
+  await pointerAway();
   await expect.poll(shownLabels).toEqual([]);
 
   ageRow('lt1').focus();
@@ -2519,13 +2776,12 @@ test('an empty age bucket opens its label on hover and on the keyboard, and name
 
 test('an empty CI status row and an empty Time to close row keep their slot and a muted 0', async () => {
   await open({
+    tab: 'pull-requests',
     pullRequests: ciRows,
     issues: [pull('foundry', 9)],
     closed: closedMix,
   });
-  await expect
-    .poll(() => all('#time-to-close-chart [data-chart-row]').length)
-    .toBe(5);
+  await expect.poll(() => all('#ci-status-chart').length).toBe(1);
 
   const ci = ciRow('queued');
   expect(all('#ci-status-chart [data-chart-row]').length).toBe(6);
@@ -2536,6 +2792,10 @@ test('an empty CI status row and an empty Time to close row keep their slot and 
   );
   await expect.poll(() => fillOf(ci).getBoundingClientRect().width).toBe(0);
 
+  await showTab('Issues');
+  await expect
+    .poll(() => all('#time-to-close-chart [data-chart-row]').length)
+    .toBe(5);
   const close = closeRow('3to7');
   expect(close.querySelector('.age-count')?.textContent?.trim()).toBe('0');
   expect(close.getAttribute('aria-label')).toBe('3-7 days: 0 closed, 0%');
@@ -2564,8 +2824,9 @@ test.each([
   ],
 ])(
   'the %s count link is underlined in the link colour, titled, and 44px on a phone',
-  async (_name, find) => {
+  async (name_, find) => {
     await open({
+      tab: name_ === 'Busiest repos issues' ? 'issues' : 'pull-requests',
       width: 390,
       pullRequests: [pull('foundry', 1, { ci: 'failure' })],
       issues: [{ ...closedIssue(1), closedAt: undefined }],
@@ -2591,3 +2852,38 @@ test.each([
     expect(await axeViolations()).toEqual([]);
   },
 );
+
+test("each forge pill carries its forge's mark", async () => {
+  registerForgeCapabilities([
+    { forge: 'foundry', capabilities: { brandMark: 'forgejo' } },
+    { forge: 'citadel', capabilities: { brandMark: 'github' } },
+  ] as never);
+  await open({ pullRequests: [pull('foundry', 1), pull('citadel', 2)] });
+
+  await expect
+    .poll(() =>
+      all('[aria-labelledby="insights-forge-label"] svg.forge-mark')
+        .map((m) => m.getAttribute('data-mark'))
+        .sort(),
+    )
+    .toEqual(['forgejo', 'github']);
+});
+
+test("each API rate limits heading leads with its forge's mark (#8510)", async () => {
+  teachShippedForges();
+  await open({
+    tab: 'api-limits',
+    forges: [
+      { forge: 'github', reachable: true, rateLimits: [] },
+      { forge: 'forgejo', reachable: true, rateLimits: [] },
+    ],
+  });
+
+  await expect.poll(() => all('.rate-limit-forge-name').length).toBe(2);
+  for (const heading of all('.rate-limit-forge-name')) {
+    expect(
+      heading.querySelector('svg.forge-mark')?.getAttribute('aria-hidden'),
+    ).toBe('true');
+  }
+  expect(await axeViolations()).toEqual([]);
+});

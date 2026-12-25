@@ -7,6 +7,11 @@
 // the pipeline dialog), come as functions read when used. Moved out of
 // startDashboard (#6994).
 
+import {
+  createOfflineRunners,
+  pollWhileVisible,
+  pullRunnerWait,
+} from '#lib/features/needs-you/index.js';
 import { wireRowParts } from '#lib/features/rows/index.js';
 import { type BoardsWiring, wireBoards } from '#lib/wire-boards.js';
 import {
@@ -18,7 +23,7 @@ type RowPartsWiring = Parameters<typeof wireRowParts>[0];
 
 export type RowsBoardsPage<W> = Omit<
   RowPartsWiring,
-  'pullFields' | 'issueFields' | 'oneLine'
+  'pullFields' | 'issueFields' | 'oneLine' | 'searchTerm' | 'runnerWait'
 > &
   Omit<SharedFiltersWiring, 'renderBoth' | 'resetBoards'> &
   Omit<
@@ -96,13 +101,36 @@ export function wireRowsFiltersBoards<W>(page: RowsBoardsPage<W>) {
     resume,
   } = page;
 
+  // ---- offline runners, asked about once a row's checks are queued ----
+  const readRunners = createOfflineRunners((runners) => {
+    const had = dashboard.offlineRunners.length;
+    dashboard.offlineRunners = runners;
+    // Drawn again while any is offline, so the age on a row keeps up.
+    if (!destroyed() && (had || runners.length)) renderPRBoard();
+  });
+  let polling = false;
+  function runnerWait(
+    pr: Parameters<typeof pullRunnerWait>[0],
+    queued: boolean,
+  ) {
+    if (!queued) return undefined;
+    if (!polling) {
+      polling = true;
+      void readRunners();
+      pollWhileVisible(() => void readRunners(), { left: destroyed });
+    }
+    return pullRunnerWait(pr, queued, dashboard.offlineRunners);
+  }
+
   // ---- what the lists draw for one item, in features/rows ----
   const { pullPart, issuePart, placeAllNotes } = wireRowParts({
     view: () => page.view(),
+    searchTerm: () => sharedState.shared.title ?? '',
     pullFields: () => boardState.pullFields,
     issueFields: () => boardState.issueFields,
     oneLine: () => boardState.oneLineKnown,
     linkedCi,
+    runnerWait,
     isSettled,
     mergeActionCell,
     mergeOffer,

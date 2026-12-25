@@ -13,14 +13,20 @@ const ok = (path: string, status: number, body: unknown, method = 'GET') =>
 
 describe('SpecValidator', () => {
   test('accepts a body that matches the documented schema', () => {
-    expect(ok('/api/v1/auth/registration-status', 200, { open: true })).toEqual(
-      { kind: 'ok' },
-    );
+    expect(
+      ok('/api/v1/auth/registration-status', 200, {
+        open: true,
+        reset: false,
+        setupCodeRequired: false,
+      }),
+    ).toEqual({ kind: 'ok' });
   });
 
   test('rejects a deliberately wrong body', () => {
     const verdict = ok('/api/v1/auth/registration-status', 200, {
       open: 'yes',
+      reset: false,
+      setupCodeRequired: false,
     });
     expect(verdict.kind).toBe('violation');
     if (verdict.kind === 'violation') {

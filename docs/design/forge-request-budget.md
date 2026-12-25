@@ -914,6 +914,31 @@ second case costs no request. Forgejo has no such case, so it always reads.
   keeps its own open and closed counts, which include pull requests, and
   there is no extra request to correct them.
 
+## Closed pull requests and issues
+
+The dashboard keeps what closed in the last 90 days, pull requests and issues
+in separate lists. `GET /api/v1/pull-requests/closed` and
+`GET /api/v1/issues/closed` answer from those lists and never read a forge.
+Each list is read from a forge when the server starts, then every 15 minutes
+for what changed since. The lists live in memory, so a restart reads the whole
+window again. With more than 10 repositories, each first reads the last two
+days of all of them, so today is there early.
+
+For pull requests:
+
+- **GitHub** has no "changed since" filter on pull requests. The dashboard
+  reads the closed and merged ones of each repository, most recently updated
+  first, and stops at the first one updated before the time it wants. One
+  GraphQL request covers up to 20 repositories. The first read asks for pages
+  of 100, about one point for each repository and each further 100 pull
+  requests. A later read asks for pages of 20: 20 quiet repositories are one
+  request of about 4 points.
+- **Forgejo** takes one request for each repository and each 50 results, and a
+  repository where nothing changed is one request.
+- **A webhook delivery** that says a pull request closed adds it at once, and
+  one that says it reopened takes it off. Neither costs a request, and neither
+  moves where the next read starts.
+
 ## What you can do
 
 - **Install the GitHub App** rather than rely on your linked account alone. An

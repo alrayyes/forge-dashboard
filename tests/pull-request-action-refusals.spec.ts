@@ -86,13 +86,6 @@ async function mockBoard(page: Page, prs: MockPR[]) {
       body: snapshot(prs),
     }),
   );
-  await page.route('**/api/v1/settings/bot-pr-updates', (route: Route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ allowBotPrUpdates: false }),
-    }),
-  );
 }
 
 // The action is locked and says why. A button is aria-disabled and described
@@ -171,7 +164,7 @@ const drivers: Driver[] = [
     endpoint: '**/api/v1/pull-requests/update-branch',
     pr: { behind: true, ci: 'success', mergeStatus: 'mergeable' },
     button: 'Update branch',
-    // Beside the Behind chip on the row (#7280), no longer in the pop-up.
+    // On the row (#8472); the pop-up’s own is covered elsewhere.
     act: (row) => row.getByRole('button', { name: 'Update branch' }).click(),
     find: async (row) =>
       row.getByRole('button', { name: 'Update branch', exact: true }),
@@ -541,8 +534,8 @@ for (const d of drivers) {
           specific.message,
         );
         if (d.retryOnLock) {
-          // The button sits beside the Behind chip on the row (#7280), so the
-          // Retry that replaces it does too.
+          // The button is on the row (#8472), so the Retry that replaces it
+          // is too.
           await expect(
             row.getByRole('button', { name: 'Retry' }),
           ).toBeVisible();

@@ -78,7 +78,7 @@ func newKeptChecksFixture(t *testing.T) *keptChecksFixture {
 	srvURL, cookie, svc := newTestServerWithService(t, source, func(_ time.Duration, f func()) func() bool {
 		return time.AfterFunc(time.Millisecond, f).Stop
 	})
-	require.Eventually(t, func() bool { return len(svc.Get().PullRequests) == 1 }, 2*time.Second, 5*time.Millisecond)
+	require.Eventually(t, func() bool { return len(svc.Get().PullRequests) == 1 }, pollBudget, 5*time.Millisecond)
 
 	return &keptChecksFixture{srvURL: srvURL, cookie: cookie, source: source, svc: svc, t: t}
 }

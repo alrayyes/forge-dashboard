@@ -53,8 +53,29 @@ export interface TipView {
 const isTouch = (e: PointerEvent) =>
   e.pointerType === 'touch' || e.pointerType === 'pen';
 
-// Only one tip is open by touch at a time.
-let open: { host: HTMLElement; close: () => void } | null = null;
+// Only one tip is open by touch at a time. `held` is where its host sat when
+// the page last scrolled itself to keep it there.
+let open: {
+  host: HTMLElement;
+  close: () => void;
+  held?: { top: number; left: number };
+} | null = null;
+
+// A page that scrolls to hold a pressed control still calls this afterwards: a
+// scroll that left the host where it was is not the reader scrolling away.
+export function keepTipThroughScroll(): void {
+  if (open) open.held = open.host.getBoundingClientRect();
+}
+
+// Within a pixel: a scroll lands on whole pixels.
+function stillHeld(): boolean {
+  if (!open?.held) return false;
+  const now = open.host.getBoundingClientRect();
+  return (
+    Math.abs(now.top - open.held.top) <= 1 &&
+    Math.abs(now.left - open.held.left) <= 1
+  );
+}
 
 // A host removed from the page while its tip is open (a row re-rendered) can
 // never get its own close, so drop the reference rather than keep it alive.
@@ -80,7 +101,9 @@ function bindDocument(): void {
     forgetDetached();
     if (open && !open.host.contains(e.target as Node | null)) open.close();
   };
-  const onScroll = () => open?.close();
+  const onScroll = () => {
+    if (!stillHeld()) open?.close();
+  };
   const onKey = (e: KeyboardEvent) => {
     if (e.key !== 'Escape' || !open) return;
     open.close();

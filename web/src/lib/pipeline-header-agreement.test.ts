@@ -94,6 +94,7 @@ function pullPills(item: PullRequestItem, checks: Check[]) {
       proactiveLock: () => null,
       hiddenByRateLimit: () => false,
       lockedButton: () => ({}) as never,
+      notice: () => undefined,
     }).open(item);
   } finally {
     globalThis.document = globalDocument;

@@ -21,9 +21,8 @@ isn't picked. The Forge group goes only when one forge is configured.
 - **Cancelled:** the only non-passing runs were cancelled. A pull request doesn't
   read Passing while its row counts a cancelled job.
 - **No checks:** no CI is configured.
-- **Out of date:** on Pull requests and Bots, the base branch has moved on. A row
-  with a live **Update branch** button or a confirmed conflict leaves the badge
-  out, and an empty pull request is left out.
+- **Out of date:** on Pull requests and Bots, the base branch has moved on. Rows
+  carry no label for it. An empty pull request is left out.
 
 The Insights CI chart draws the same pills, so its bars add up to the number of
 open pull requests.
@@ -31,9 +30,11 @@ open pull requests.
 ## Auto-merge and Refs issue
 
 **Auto-merge** has Any, On and Off. On shows only pull requests with auto-merge
-armed, Off only those without. **Refs issue** has Any, **Has issue** and **No
-issue**. **Has issue** keeps the pull requests with a "Closes" or "Refs" pill,
-since a close is the strong form of a ref.
+armed, Off only those without. **Refs issue** has Any, **Has issue**,
+**Closes**, **Refs only** and **No issue**, each with the number of pull
+requests it would list. **Has issue** keeps the pull requests with a "Closes"
+or "Refs" pill. **Closes** keeps those that close an issue, even if they also
+ref another, and **Refs only** those that ref an issue and close none.
 
 The choice named **From** has Anyone and **Outside contributors**, which keeps
 the rows marked as
@@ -42,7 +43,8 @@ the rows marked as
 All three are drawn as labelled pill groups, like Forge, CI, Merge and Review.
 They are saved with your other filters, come back after a reload and are
 emptied by **Clear filters**. Every choice is drawn, and one no row has is
-disabled with a reason. The active one stays enabled so you can clear it.
+dimmed and says why. You can still press it, and the active one is never
+dimmed.
 
 ## On a phone
 

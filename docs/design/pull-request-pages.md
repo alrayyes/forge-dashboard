@@ -187,8 +187,10 @@ and text already inside a link stay as written.
 
 ### The comment pill
 
-The pill is drawn at the filter pills' size. Its text is 13px, its icon 14px
-and its dot 8px across. It stays 28px tall, with a 44px tap area on a phone.
+On a row the pill sits in the title cell, after the labels, the linked issues
+and the shipped pill, at their size. Its text is 12px, its icon 14px and its
+dot 8px across. It is 24px tall, with a 44px tap area on a phone. Its tip
+opens to the right and is moved back where it would run off the window.
 With no thread open, the count is in the secondary ink, not the faintest grey.
 
 The comment pill on a row opens the pull request's pop-up, not the forge, at
@@ -312,6 +314,31 @@ Releases, and Bots pages draw the same header and bar with their own noun. The
 header's count is the one count on screen, and it is the count a screen reader
 reads. It stays when a short list draws no filter bar.
 
+## Choices with no results
+
+One rule covers every filter on every page. What draws the control decides
+which half applies.
+
+- **A dropdown or list built from the board's data** (Repository, Author,
+  Label, Milestone, the Created, Updated and Committed ranges) lists no entry
+  that would show nothing. A picked entry always stays so it can be cleared.
+  With no entry to list and nothing picked, the control is not drawn, rather
+  than left holding only its placeholder.
+- **A fixed set of pills** (the quick pills, Auto-merge, Refs, and the Status,
+  Advisories, Release and Package pills on Branches) keeps its shape. A pill with
+  nothing to show is dimmed, says why in its tooltip and to a screen reader,
+  and can still be pressed. The picked one is never dimmed.
+
+The two differ because a list can be long and its entries come and go with the
+data, while a short set is found by position. A new pill passes `noMatch` to
+`FilterPill`, which has no `disabled` prop, as the Audit log and Milestones
+pills do. `web/src/lib/filter-design.test.ts` fails on a disabled pill, a pill
+that marks itself empty by hand, or a "(none)" entry.
+
+Sort and Group by order the list rather than filter it, so their disabled
+"(none)" options stay. The Forge pills on Branches and Insights still leave
+when they have no result.
+
 ## Short lists
 
 A page with one row, or none, has nothing to search or sort, so the filter bar,
@@ -327,22 +354,22 @@ Issues, Releases, and Bots pages. The bar comes back when a second row arrives.
 When the filters narrow a longer list to one row or none, the **Sort** and
 **Group** selects and the **Created** and **Updated** filters are not drawn,
 since there is nothing to reorder, group or tell apart. A **Created** or
-**Updated** value that is set stays drawn so you can undo it. Every option is
-drawn while its select is, and disabled with "(none)" and a reason where it
-would change nothing over the rows in view: **Group by
+**Updated** value that is set stays drawn so you can undo it. Every **Sort**
+and **Group** option is drawn while its select is, and disabled with "(none)"
+and a reason where it would change nothing over the rows in view: **Group by
 repository** needs rows from two repositories, **Group by forge** rows from two
-forges, and **Sorted by Repository** two repositories. When no grouping qualifies,
-the **Group** select goes too. Your chosen sort and grouping are kept and apply
-again when the select comes back. A saved Repository sort over one repository,
-or a saved grouping that does not apply, is not used: the list keeps the server
-order, or stays flat, and the select reads the default. The repo, author and
-**Labels** filters hide over one row unless something is picked in that filter,
-since their choices can then only empty the list. A filter that holds a pick
-stays drawn so you can clear it. If a control held focus when it went, focus
-moves to the first control still drawn, or on a phone to the **Filters** button
-while that is drawn, so the title box's suggestions don't open over the page. The
-same holds for the Issues, Releases, and Bots pages. In the Filters sheet on a
-phone, focus stays inside the sheet.
+forges, and **Sorted by Repository** two repositories. When no grouping
+qualifies, the **Group** select goes too. Your chosen sort and grouping are
+kept and apply again when the select comes back. A saved Repository sort over
+one repository, or a saved grouping that does not apply, is not used: the list
+keeps the server order, or stays flat, and the select reads the default. The
+repo, author and **Labels** filters hide over one row unless something is
+picked in that filter, since their choices can then only empty the list. A
+filter that holds a pick stays drawn so you can clear it. If a control held
+focus when it went, focus moves to the first control still drawn, or on a phone
+to the **Filters** button while that is drawn, so the title box's suggestions
+don't open over the page. The same holds for the Issues, Releases, and Bots
+pages. In the Filters sheet on a phone, focus stays inside the sheet.
 
 The title box hides on its own when the other filters leave exactly one row,
 since it has nothing to narrow. It counts the rows before the box's own text
@@ -647,8 +674,8 @@ as the title does. Merge is offered when the release can merge, or
 greyed out with the reason when it can't. A release that is behind its base
 branch gets Update branch, and, where its repo has auto-update on and the pull
 request's own switch is off, a line saying it follows its own auto-update
-switch, not the repo's. A behind row says so once, with its Behind chip and the
-server's next step; it has no standing paragraph about release-please. With no release
+switch, not the repo's. A behind row offers Update branch and draws no pill; it
+has no standing paragraph about release-please. With no release
 pull requests open the page says nothing is waiting to ship.
 
 The pills ahead of the list are four labelled groups, **Forge** (GitHub,
@@ -701,9 +728,8 @@ row counts a cancelled job. The **No checks** pill shows the pull requests that
 have no CI configured. A CI status saved from when the dropdown existed is
 ignored, and the next save leaves it out. The **Out of date** pill, on this page
 and on Bots, keeps the pull requests whose base branch has moved on, the same
-`outOfDate` answer the server sends for the row's Out of date badge, though a
-row with a live Update branch button (a bot row keeps the badge beside it) or a
-confirmed conflict leaves the badge out. An empty pull request is left out. The
+`outOfDate` answer the server sends, though no row draws
+a badge for it. An empty pull request is left out. The
 choice is saved like the other pills. Next to them an **Auto-merge** control has
 Any, On, and Off. On shows only pull requests that have auto-merge armed, Off
 only those without. It combines with the pill groups, so Failing with Auto-merge
@@ -711,21 +737,25 @@ On finds armed pull requests whose checks have since failed. In the phone
 Filters sheet its choices are 44px targets at their own width, and a pressed
 choice keeps its size when high-contrast mode swaps the fill for a border.
 
-A **Refs issue** control beside it has Any, **Has issue**, and **No issue**
-(the full wording, "References an issue" and "References no issue", is each
-button's name and tooltip, and the active-filter chip's text). **Has issue**
-keeps the pull requests that close or reference at least one ticket (the ones
-with a "Closes" or a "Refs" pill), since a close is the strong form of a ref,
-and **No issue** the rest. There is no separate closing control. Like
+A **Refs issue** control beside it has Any, **Has issue**, **Closes**, **Refs
+only** and **No issue**, each with its count. The full wording, such as
+"References an issue" or "Refs an issue without closing it", is each button's
+tooltip and the active-filter chip's text. The button's name is its label and
+count. **Has issue** keeps the pull requests that close or reference at least
+one ticket (the ones with a "Closes" or a "Refs" pill), since a close is the
+strong form of a ref, and **No issue** the rest. **Closes** and **Refs only**
+split **Has issue** in two: one that closes an issue is under **Closes** even if
+it also refs another. There is no separate closing control. Like
 Auto-merge it is saved with your other filters, comes back after a reload, is
-emptied by **Clear filters**, and draws every choice: one no row has is
-disabled and says why, unless it is the active pick, which stays enabled so it
-can be cleared. The same goes for Auto-merge and the pill groups. On a phone it
-is in the Filters sheet with 44px choices. The pick is shared with the Bots and
-Releases pages, which filter by it too, so a pick made here can leave those
-lists empty; the control shows it there, and Any or **Clear filters** brings
-the rows back. A pick that is not yes or no is dropped on load, and so is a
-closing choice saved before the two controls were merged.
+emptied by **Clear filters**, and draws every choice, like Auto-merge and the
+pill groups (see [Choices with no results](#choices-with-no-results)). On a
+phone it is in the Filters sheet with 44px choices. The pick is shared with the
+Bots and Releases pages, which filter by it too, so a pick made here can leave
+those lists empty; the control shows it there, and Any or **Clear filters**
+brings the rows back. A pick the control does not offer is dropped on load, and
+so is a closing choice saved before the two controls were merged. The Issues
+page's **Refs PR** control offers Any,
+Has PR, Closes, Refs only and No PR.
 
 ## Bots
 
@@ -764,8 +794,8 @@ labels the region. The group follows the page's sort and active filters, and
 its N counts the ones they let through, while the button's N counts every
 hidden one. When the filters let none through, the group says so. Each hidden
 pull request is drawn as the pull request rows below are: repository, title
-with its labels, author and times, the CI and merge-state pills and the comment
-pill, at the same widths and in the same layout. An outlined "Hidden"
+with its labels and comment pill, author and times, the CI and merge-state
+pills, at the same widths and in the same layout. An outlined "Hidden"
 chip, in text and not colour alone, comes first among the title's labels. A
 timed hide adds when it comes back ("Hidden · back in 6 days"). **Restore** is
 an outlined button in the row's action column, and an "Open (N)" heading

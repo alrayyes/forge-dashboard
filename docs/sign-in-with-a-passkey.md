@@ -1,45 +1,38 @@
 # Sign in with a passkey
 
-The dashboard has no passwords. You sign in with a passkey, a key your browser,
-password manager, phone or security key keeps for the site.
+There are no passwords. You sign in with a passkey your browser, password
+manager, phone or security key keeps.
 
 ## The first visit
 
-The first visit registers a passkey and makes you the dashboard's only user.
-Neither registering nor signing in asks for a username. The sign-in button
-starts the passkey prompt straight away, and the browser offers the passkey it
-has saved for the site.
+A board with no owner shows **Set up Forge Board**. Press **Create a passkey**,
+and you're its only user. Neither this nor signing in asks for a username; the
+browser offers the passkey it saved for the site.
 
-Registration closes for good once a passkey exists. The registration button
-shows only on an instance with no users, and the server refuses a second
-registration even if you call it by hand. Add more passkeys from Settings while
-signed in.
+Once the board has an owner, the setup screen is gone and the server refuses a
+second registration. If someone else finishes first, your open page says
+**This board already has an owner**. Add more passkeys on the Account page.
 
 ## Add, rename and remove passkeys
 
-Settings lists each passkey by name. Give each one a name you will recognise,
-such as "laptop" or "YubiKey", with 1 to 64 characters. **Rename** and
-**Remove** sit beside each name. A passkey that never had a name shows the date
-it was added.
+The Account page (`/account.html`) lists each passkey by name. Give each one a
+name you will recognise, such as "laptop" or "YubiKey", with 1 to 64 characters.
+**Rename** and **Remove** sit beside each name. A passkey that never had a name
+shows the date it was added.
 
-## Your account and signing out
+The header's round button leads here and to **Sign out**.
 
-The round button in the header says who's signed in, and holds **Account**,
-where your passkeys are, and **Sign out**. On a phone, **More** has the account
-row first and **Sign out** last.
+You can remove your last passkey, from a passkey session, while a [forge
+account is allowed to sign in](sign-in-with-a-forge-account.md).
 
 ## A security key that sign-in can't use
 
-A key registered back when sign-in asked for a username, such as a YubiKey, may
-hold a passkey the browser can't offer on its own. Sign in on a device with a
-saved passkey, then add the key again from Settings. It now registers in a form
-sign-in can use.
+An old key, such as a YubiKey registered when sign-in asked for a username, may
+hold a passkey the browser can't offer on its own. Sign in with a saved passkey,
+then add the key again on the Account page.
 
-The login page points here after a second failed prompt in a row. The browser
-reports a cancelled prompt and a missing passkey the same way, so the page can't
-tell which one happened.
-
-If that key was your only passkey, see the next section.
+The login page points here after two failed prompts. If that key was your only
+passkey, see the next section.
 
 ## You lost every passkey
 
@@ -50,8 +43,15 @@ runs the dashboard runs this command:
 forge-dashboard reset-passkeys
 ```
 
-It clears your passkeys and reopens registration. Settings and the webhook
-token stay.
+It clears your passkeys and prints a setup code. Run it with `--yes` to go
+ahead. Open the site, enter the code, then create a passkey. Only the browser
+that entered the code can finish, within 15 minutes.
+
+The code works once. Five wrong tries from one address and you wait 5 minutes.
+Lost it, or ran out of time? Run the command again for a new one.
+
+Settings and the webhook token stay. [Forge
+sign-in](sign-in-with-a-forge-account.md) is off until you turn it on again.
 
 ## Pages you were on
 
@@ -60,8 +60,8 @@ goes to the sign-in page. The card says which page you'll return to, and signing
 in takes you there. Only the dashboard's own pages are followed. Anything else
 leads to the front page.
 
-If the session ends while you're at a forge connecting it, the sign-in page says
-the connection wasn't saved. Sign in, then start the connection again.
+If it ends while you're at a forge connecting it, the connection isn't saved.
+Sign in, then start again.
 
 ## For the person who runs it
 

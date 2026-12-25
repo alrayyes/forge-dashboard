@@ -35,11 +35,11 @@ export type DetailsAdapterNow = {
     refreshBoard: () => Promise<unknown>;
     refreshNow: () => Promise<unknown>;
   };
+  mergeBusy: (item: PullRequestItem) => boolean;
   mergeState: Record<string, Parameters<Actions['dialogOffer']>[1]>;
   ciPillProps: Page['header']['ciPillProps'];
   mergeFacts: Page['header']['mergeFacts'];
   attributeChips: Page['header']['attributeChips'];
-  claimedChip: Page['header']['claimedChip'];
   statusModel: Page['header']['statusModel'];
   claimed: Page['header']['claimed'];
   armedChipOf: Chips['armedChipOf'];
@@ -72,7 +72,7 @@ export type DetailsAdapterNow = {
 export type DetailsAdapterLate = {
   mergeOffer: Actions['mergeOffer'];
   mergeActionCell: Actions['mergeActionCell'];
-  updateBranchActionCell: Actions['updateBranchActionCell'];
+  rowUpdateBranchOffer: Actions['rowUpdateBranchOffer'];
   statusFix: Actions['statusFix'];
   dependabotActionButton: Actions['dependabotActionButton'];
   renovateRebaseActionCell: Actions['renovateRebaseActionCell'];
@@ -103,7 +103,6 @@ export function createDetailsPage(
         const mergeNow = late().mergeOffer(item);
         return mergeNow ? now.footerButtons.merge(mergeNow) : null;
       },
-      updateBranch: (item) => late().updateBranchActionCell(item),
       dependabotRebase: (item) => late().statusFix.dependabotCell(item),
       hasAction: (item, action) => !!now.findAction(item, action),
       dependabotRecreate: (item) =>
@@ -132,6 +131,13 @@ export function createDetailsPage(
         settledBadge: (item) => late().mergeActionCell(item),
         primary: (item) => now.primaryAction(item)?.action,
         close: (item) => late().closeActionCell(item),
+        // None while Merge asks to be confirmed or is running, nor once one is
+        // asked for, as on the row (#8472).
+        updateBranch: (item) => {
+          if (now.mergeBusy(item)) return null;
+          const offer = late().rowUpdateBranchOffer(item);
+          return offer ? now.footerButtons.updateBranch(offer) : null;
+        },
         dedupeRetryButtons: (holder) => now.dedupeRetryButtons(holder),
       },
       buttons: { settle: (drawn) => now.footerButtons.settle(drawn) },
@@ -151,7 +157,6 @@ export function createDetailsPage(
       ciPillProps: now.ciPillProps,
       mergeFacts: now.mergeFacts,
       attributeChips: now.attributeChips,
-      claimedChip: now.claimedChip,
       statusModel: now.statusModel,
       // Built in the dialog's scope, so the ids are the ones the footer's
       // buttons are described by (#4531).

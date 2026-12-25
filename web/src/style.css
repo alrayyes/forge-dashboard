@@ -453,7 +453,7 @@ header,
   gap: 8px;
 }
 
-/* aria-current="page" (nav.js) is the WAI-ARIA Authoring Practices way
+/* aria-current="page" is the WAI-ARIA Authoring Practices way
    to mark the current nav item (ARIA26) — this is the visual half,
    kept in sync with the same attribute rather than a separate class,
    so a screen reader and a sighted user get the same "you are here"
@@ -994,27 +994,40 @@ section.board {
    button's reason where it hangs past the last row (#6408). It is lifted only
    while the reason shows; min-width stands in for what the clip gave a flex
    item. */
-section.board:has(
-  .row-action-locked:is(:hover, :focus-within, [data-tip-touch]),
-  .row-action-locked .info-button[aria-expanded="true"]
-) {
+section.board:has(.row-action-locked .info-button[aria-expanded="true"]) {
   overflow: visible;
   min-width: 0;
 }
 /* The last row keeps the card's corners while the clip is off. */
-section.board:has(
-    .row-action-locked:is(:hover, :focus-within, [data-tip-touch])
-  )
+section.board:has(.row-action-locked .info-button[aria-expanded="true"])
   :is(#pr-rows, #issue-rows)
   > :last-child,
-section.board:has(
-    .row-action-locked:is(:hover, :focus-within, [data-tip-touch])
-  )
+section.board:has(.row-action-locked .info-button[aria-expanded="true"])
   #pr-rows
   > .stack-group:last-child
   > .stack-member:last-child
   > .row {
   border-radius: 0 0 var(--radius) var(--radius);
+}
+
+/* The search and filters are a row of the card, under its header (#5896), and
+   not a card of their own. */
+section.board > .filter-bar {
+  margin-bottom: 0;
+  background: none;
+  border-width: 0 0 1px;
+  border-radius: 0;
+  box-shadow: none;
+}
+/* Saved picks sit under the filters, inset like the rows above them. */
+section.board > .held-picks:not(:empty) {
+  margin: 0;
+  padding: 8px 18px;
+  border-bottom: 1px solid var(--border);
+}
+/* The clip would cut off a list of choices opened over a short board. */
+section.board:has(> .filter-bar [aria-expanded="true"]) {
+  overflow: visible;
 }
 
 .board-head {
@@ -1550,20 +1563,39 @@ html:has(section.board) {
   }
 }
 
-/* #5064: Enable auto-merge is a row action, 131px wide, and the 232px track
-   holds the 123px chip beside it only 1px short of wrapping. A waiting row
-   that draws it takes a 282px track, so the chip (up to 139px) and the button
-   share the line under the CI pill and the row is no taller than one with
-   Merge. The title keeps its 160px from 820px; a narrower list has no room
-   to give. From 761px to 819px the 232px track stays and the button wraps
-   under the chip: the row is 120px, not 85px (limit, pinned in
-   tests/pr-list-columns.spec.ts). */
-@media (width >= 820px) and (width <= 860px) {
+/* #8472: Update branch and a bot's split Rebase button are 257px with their
+   gap. A row holding both takes a 260px track in this band, so they share a
+   line. */
+@media (width > 760px) and (width <= 860px) {
+  @container (max-width: min(calc(700px + 19rem), 1190px)) {
+    .row:not(.issue-row):has(
+      .status-cell > .row-action-bar > .row-action-update ~ .row-action-group
+    ) {
+      grid-template-columns: 240px minmax(0, 1fr) 260px 22px;
+    }
+  }
+}
+
+/* #5064: the auto-merge switch is a row action, and the 232px track can't
+   hold it beside the chip (up to 139px). A waiting row that draws it takes a
+   282px track, so the two share the line under the CI pill and the row is no
+   taller than one with Merge. Up to 1024px the title spans the repository
+   track too (#6210), so it has the room to give (#5856). */
+@media (width > 760px) and (width <= 860px) {
   @container (max-width: min(calc(700px + 19rem), 1190px)) {
     .row:not(.issue-row):has(.status-cell > .wait-slot:not(:empty)):has(
       .status-cell > .row-action-bar > .row-action-enable
     ) {
       grid-template-columns: 240px minmax(0, 1fr) 282px 22px;
+    }
+    /* The check counts hang 4px into that line, and the chip is under them.
+       Offset, not spaced, so the row stays as tall. */
+    .row:not(.issue-row)
+      .status-cell:has(> .state-group .ci-tally):has(
+        > .row-action-bar > .row-action-enable
+      )
+      > .wait-slot {
+      top: 4px;
     }
   }
 }
@@ -1651,8 +1683,7 @@ html:has(section.board) {
 
 /* #4502: from 1191px of list width (a 1280px window) a pull request row is
    one centred line. The status area holds three slots: the CI pill, the
-   merge-state and comment pills (a Conflicting pill takes the same slot as the
-   comment pill, and both stack there when a row has both), and the action,
+   merge-state chip, and the action,
    with the labels, the attribute chips and the note under the title. The chips
    and the note are moved into the title cell by
    lib/features/rows/place-notes.ts, and Dashboard.svelte measures the same
@@ -1682,10 +1713,10 @@ html:has(section.board) {
          one track, where the author and the two dates had three. The three
          status tracks hold what the widest row puts in them (#6726): the CI
          capsule (8.75rem and 4px) with a 8px gutter, the wait chip and the
-         comment pill beside the CI pill ("Still waiting" is 173px, so 8.75rem
+         merge-state chip beside the CI pill ("Still waiting" is 173px, so 8.75rem
          for the two tracks to hold it on one line) and the action column's
          floor, 8.5rem, each less its share of the 12px gap, which the status
-         cell narrows to 4px. The comment track is the same with or without a
+         cell narrows to 4px. The middle track is the same with or without a
          chip, so a chip arriving or going moves no title. Each grows only for
          content that does not fit it: the CI track to a long pill, as far as
          the title can keep 200px (#4541, #4795), after which the pill wraps.
@@ -1704,7 +1735,7 @@ html:has(section.board) {
         var(--act)
         minmax(calc(8.75rem + 12px), max-content)
         minmax(8.75rem, min-content)
-        fit-content(13.5rem)
+        fit-content(16rem)
         40px;
       column-gap: 12px;
     }
@@ -1856,7 +1887,6 @@ html:has(section.board) {
       padding-inline: 1px;
     }
     /* Sentences wrap inside the three tracks and never widen them. */
-    .row:not(.issue-row) .status-cell > .auto-merge-status,
     .row:not(.issue-row) .status-cell > .row-lock-cue {
       contain: inline-size;
     }
@@ -1878,21 +1908,15 @@ html:has(section.board) {
       text-align: left;
     }
     /* The flags slot is 120px, so the pills in it fit it instead of the other
-       way round: a merge-state label wraps to a second line (the row is
-       already as tall as two stacked pills), and the comment pill gives up a
-       little padding. Without this "Conflict not confirmed" ran 30px past the
-       slot under the buttons (#4518). */
+       way round: a merge-state label wraps to a second line. Without this
+       "Conflict not confirmed" ran 30px past the slot under the buttons
+       (#4518). */
     .row:not(.issue-row) .status-flags .merge-pill {
       max-width: 100%;
       min-width: 0;
       white-space: normal;
       border-radius: 14px;
       padding-inline: 8px;
-    }
-    .row:not(.issue-row) .status-flags .review-pill {
-      max-width: 100%;
-      /* 5px and the 1px border: the 6px it took before the outline (#5892). */
-      padding-inline: 5px;
     }
     .row:not(.issue-row) .status-cell > .wait-slot:empty {
       display: none;
@@ -2024,7 +2048,7 @@ html:has(section.board) {
 
 /* #4517: on a list narrower than the one-line row (761px to 1190px, or any
    width at a large root font size) the status cell is a stack: the CI pill, the
-   comment pill, the action and the note each on a line of their own, which is
+   merge-state chip, the action and the note each on a line of their own, which is
    as much as 280px holds. The title, repo and arrow were centred on the
    whole stack, so the CI pill, the first thing in it, sat above them by half
    the stack's height. They start at the top of the row instead, each on a line
@@ -2056,6 +2080,20 @@ html:has(section.board) {
     .row:not(.issue-row) .status-cell > .state-group:has(.ci-tally) {
       margin-bottom: 6px;
     }
+    /* A button or a switch with a second control sits higher than the counts
+       end, so it starts clear of them and takes none of their taps (#8472). */
+    .row:not(.issue-row)
+      .status-cell:has(
+        > .row-action-bar
+          > :is(
+            .row-action-update,
+            .row-action-locked,
+            .row-action-toggle ~ .row-action-bot
+          )
+      )
+      > .state-group:has(.ci-tally) {
+      margin-bottom: 10px;
+    }
     .row:not(.issue-row) .title {
       display: flex;
       align-items: center;
@@ -2064,7 +2102,7 @@ html:has(section.board) {
     .row:not(.issue-row) .title-cell {
       align-content: flex-start;
     }
-    /* #4663: with a comment pill and a chip, the CI pill and the pill share
+    /* #4663: with a flags chip and a wait chip, the CI pill and the pill share
        the first line and the chip takes the next, so the cell holds the same
        number of lines as one with a Merge button. */
     .row:not(.issue-row)
@@ -2344,8 +2382,18 @@ select.group-select,
 .pick-image:not(.has-picture) {
   border-color: var(--control-border);
 }
+/* An author is an avatar like any other: the small size, ringed (#6856). */
 .pick-avatar {
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
+  font-size: 0.6875rem;
+  line-height: 22px;
+}
+/* Room between one author's ring and the next, where a row is only as tall as
+   the picture in it. */
+.label-filter-option:has(.pick-avatar) {
+  padding-block: 2px;
 }
 .pick-logo {
   border-radius: 4px;
@@ -2359,6 +2407,20 @@ select.group-select,
   height: 16px;
   border-radius: inherit;
   object-fit: cover;
+}
+/* The picture brings its own ring and backing, so dark or transparent artwork
+   reads, and covers the initial under it (#6856). */
+.pick-avatar img {
+  width: 24px;
+  height: 24px;
+  box-sizing: border-box;
+  border: 1px solid var(--control-border);
+  background: var(--avatar-backing);
+}
+@media (forced-colors: active) {
+  .pick-avatar img {
+    border-color: CanvasText;
+  }
 }
 /* The "bot" after an author's name. */
 .pick-tag {
@@ -3192,8 +3254,8 @@ select.group-select,
   }
 }
 /* mergeActionCell's locked Merge (#705): the reason is the content, so it
-   sits beside the button as plain text instead of the hover bubble. Same
-   aria-describedby wiring as .row-action-reason, which this replaces. */
+   sits beside the button as plain text. It is the button's
+   aria-describedby target. */
 .row-action-locked-visible {
   flex-direction: column;
   align-items: flex-end;
@@ -3242,23 +3304,6 @@ select.group-select,
      of them rather than the stretched-link gap between. */
   gap: 8px;
 }
-/* Wired up via aria-describedby (lockedActionButton's own comment in
-   app.js), not a native title attribute or a native disabled button —
-   both drop the reason from keyboard/screen-reader reach. That's still
-   true here: .row-action-reason stays a real, permanent DOM node the
-   button's own aria-describedby points at, so a screen reader announces
-   it on focus regardless of what's visually shown. What changed (#565,
-   "the always-on reason text is ugly stacked under every locked button")
-   is only the *sighted, hovering-or-focusing* presentation: it now
-   floats as a tooltip-style bubble instead of permanently pushing the
-   row's own layout around. Revealed on both :hover and :focus-within —
-   never hover alone — since a hover-only reveal is exactly what fails
-   keyboard and touch users WCAG 1.4.13 exists to protect (a title
-   attribute has the same failure mode, which is why this was never one).
-   Hidden with opacity/pointer-events rather than display:none/
-   visibility:hidden, which some screen readers skip over even for an
-   aria-describedby target — this one shouldn't disappear from that
-   relationship just because nobody's pointer or focus is on it yet. */
 /* Merge's slot while the row only waits on the forge (#4528): one line of
    text, as tall as the button it stands in for so the row keeps its height. */
 .merge-wait {
@@ -3278,10 +3323,8 @@ select.group-select,
 /* Every locked control is its own layer, so the reason can't rise above the
    next row's by itself: the control it belongs to rises, with the group
    around it, and stays under the sticky banner (#6408). */
-.row-action-locked:is(:hover, :focus-within, [data-tip-touch]),
-.row-action-group:has(
-  .row-action-locked:is(:hover, :focus-within, [data-tip-touch])
-) {
+.row-action-locked:is(:hover, :focus-within),
+.row-action-group:has(.row-action-locked:is(:hover, :focus-within)) {
   z-index: 4;
 }
 .row-action-locked .row-action {
@@ -3304,32 +3347,11 @@ select.group-select,
   background: var(--row-action-fill, var(--accent));
   color: var(--accent-ink);
 }
-/* lockedActionButton's own decorative hint (aria-hidden — the real
-   explanation is aria-describedby, this is sighted-only) — a small badge
-   overlapping the button's own corner, the same "something's attached
-   here" shape a notification dot uses, rather than a word inline that'd
-   change the button's own visual label. pointer-events:none so it never
-   steals the hover/focus that reveals .row-action-reason out from under
-   the button or wrap it's layered on top of. */
-.row-action-locked-hint {
-  position: absolute;
-  top: -5px;
-  right: -5px;
-  z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
+/* A Retry Update branch stays outlined, as every Update branch is (#8472). */
+.row-action-locked .row-action.row-action-outlined:not([aria-disabled]) {
   background: var(--surface);
-  border: 1px solid var(--border-strong);
-  color: var(--ink-3);
-  font-size: 0.5625rem;
-  font-weight: 700;
-  font-style: italic;
-  line-height: 1;
-  pointer-events: none;
+  color: var(--ink);
+  border-color: var(--control-border);
 }
 /* A locked button's reason behind the shared info button (#5883): it sits
    beside the button, and the words open from it on a tap, never on hover. */
@@ -3337,50 +3359,6 @@ select.group-select,
   align-items: center;
   gap: 2px;
 }
-.row-action-reason {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  z-index: 10;
-  width: max-content;
-  max-width: 220px;
-  padding: 6px 10px;
-  border-radius: 6px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow);
-  font-size: 0.6875rem;
-  color: var(--ink-2);
-  white-space: normal;
-  opacity: 0;
-  pointer-events: none;
-  transform: translateY(-2px);
-  transition:
-    opacity 0.12s ease,
-    transform 0.12s ease;
-}
-.row-action-locked:focus-within .row-action-reason,
-.row-action-locked[data-tip-touch] .row-action-reason {
-  opacity: 1;
-  transform: translateY(0);
-}
-@media (hover: hover) {
-  .row-action-locked:hover .row-action-reason {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-/* Escape, or a finger's four seconds, with the pointer or focus still there. */
-.row-action-locked[data-tip-dismissed] .row-action-reason {
-  opacity: 0;
-  pointer-events: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .row-action-reason {
-    transition: none;
-  }
-}
-
 .go {
   color: var(--ink-3);
   display: flex;
@@ -3411,7 +3389,7 @@ select.group-select,
 /* An author-stylesheet display rule always wins over the UA's default
    [hidden] { display: none }, regardless of selector specificity — the
    flex rule above needs this explicit override or the hidden attribute
-   toggled in app.js has no visual effect. */
+   has no visual effect. */
 .pagination[hidden] {
   display: none;
 }
@@ -3452,15 +3430,28 @@ select.group-select,
   opacity: 0.5;
   cursor: not-allowed;
 }
+/* The page you're on is state, not something to press, so it takes the tint
+   of a selected filter and leaves the solid accent to a row's action (#6851). */
 .pagination-page.active {
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--accent-tint);
+  color: var(--accent-text);
   border-color: var(--accent);
 }
 .pagination-nav:focus-visible,
 .pagination-page:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
+}
+/* Forced colours drops the tint, so the current page takes a system-colour
+   ring, thicker while focused. */
+@media (forced-colors: active) {
+  .pagination-page.active {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .pagination-page.active:focus-visible {
+    outline-width: 4px;
+  }
 }
 
 /* The phone stepper's "Page N of M" (#3450): hidden until the pager is a
@@ -4405,7 +4396,7 @@ footer a.mono:focus-visible {
     flex-wrap: wrap;
   }
   /* The merge-state chip sits beside the CI pill on every card. The pills'
-     box takes what the line has left and wraps the comment pill inside it, so
+     box takes what the line has left and wraps inside itself, so
      the chip starts in one place and whatever follows the box stays under it
      (#7108). A chip too wide for what is left starts the next line. */
   .row:not(.issue-row) .status-cell > .status-flags {
@@ -4425,27 +4416,10 @@ footer a.mono:focus-visible {
     min-width: min-content;
   }
   /* The chip is shorter than the CI pill's 44px line, and sat flush with its
-     top. The margin keeps it on that line's middle, also where the comment
-     pill wraps under it (#7302). */
+     top. The margin keeps it on that line's middle (#7302). */
   .row:not(.issue-row) .status-cell > .status-flags > .merge-pill,
   .row:not(.issue-row) .status-cell > .status-flags > .merge-state {
     margin-block: 10px;
-  }
-  /* The Behind chip with its Update button is the 44px line itself (#7280):
-     no margin, and the comment pill beside it keeps its middle. */
-  .row:not(.issue-row) .status-cell > .status-flags > .behind-widget {
-    margin-block: 0;
-  }
-  .row:not(.issue-row) .status-cell > .status-flags:has(> .behind-widget) {
-    align-items: center;
-  }
-  /* The Behind chip's label ends in an ellipsis, so the box needs no floor as
-     wide as the whole name (#8383): about the Update button and a few letters. */
-  .row:not(.issue-row) .status-cell > .status-flags:has(> .behind-widget),
-  .row:not(.issue-row)
-    .status-cell:has(> .state-group .ci-tally)
-    > .status-flags:has(> .behind-widget) {
-    min-width: min(11rem, 100%);
   }
   /* An Approve link is taller than the CI pill and shares its line, so those
      cards keep the line's parts centred on each other. */
@@ -4503,8 +4477,8 @@ footer a.mono:focus-visible {
   .row:not(.issue-row) .status-cell-armed:has(> .status-flags) > .state-group {
     flex: 0 0 auto !important;
   }
-  /* One line of pills: the CI pill, then the merge-state and comment pills
-     (#4502). The attribute chips are in the title cell, under the labels. */
+  /* One line of pills: the CI pill, then the merge-state chip (#4502). The
+     attribute chips and the comment count are in the title cell. */
   /* A row with no attribute to show still builds the cluster. Empty, it is a
      zero-height flex item that takes a whole wrapped line and the gap above
      it (#3834). Phone only: on desktop the empty box is part of the layout. */
@@ -4587,6 +4561,11 @@ footer a.mono:focus-visible {
      line. */
   .row-action-bar > :last-child:not(.row-action-locked-visible, .merge-wait) {
     margin-inline-start: auto;
+  }
+  /* Update branch gives up some side padding, so it and a bot's split Rebase
+     button share a line from 380px (#8472). */
+  .row-action-bar > .row-action.row-action-update {
+    padding-inline: 14px;
   }
   /* At 320px the bar is 246px and two 120px minimums plus the gap need more,
      so the pair gives up a little width before it would wrap (#4099). */
@@ -5605,6 +5584,14 @@ button.pipeline-check-link:disabled {
 }
 .sheet-field {
   display: contents;
+}
+/* "Narrow to" with nothing left to narrow says nothing (#8418). */
+.optional-narrow
+  .filter-controls:not(
+    :has(> .sheet-field > div:not([hidden]), > .filter-pill:not([hidden]))
+  )
+  > .bar-label {
+  display: none;
 }
 .sheet-field-label {
   display: none;
@@ -7081,8 +7068,9 @@ footer a[aria-current="page"] {
   padding: 0 6px;
   font-size: 0.75rem;
   text-align: center;
-  color: var(--accent-ink);
-  background: var(--accent);
+  color: var(--accent-text);
+  background: var(--accent-tint);
+  border: 1px solid var(--accent);
   border-radius: 999px;
 }
 .filter-pills {
@@ -7129,6 +7117,11 @@ footer a[aria-current="page"] {
   border-color: var(--warning);
   color: var(--warning);
 }
+/* A forge pill's mark stays in the text ink when pressed: GitHub allows its
+   mark in black, white and a few greys, not the accent (#8490). */
+.filter-pill:is([aria-pressed="true"], [aria-checked="true"]) > .forge-mark {
+  color: var(--ink);
+}
 .filter-pill-count {
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
@@ -7138,9 +7131,9 @@ footer a[aria-current="page"] {
   .filter-pill-count {
   opacity: var(--pill-active-count-opacity);
 }
-/* A disabled pill is already in the faintest ink; fading its count too drops
-   it under 4.5:1 in dark. */
-.filter-pill:disabled .filter-pill-count {
+/* A dimmed pill is already in the faintest ink; fading its count too drops it
+   under 4.5:1 in dark. */
+.filter-pill[data-no-match="true"] .filter-pill-count {
   opacity: 1;
 }
 /* Forced colors drops the accent fill (#3377): a thicker system-colour border
@@ -7246,16 +7239,6 @@ footer a[aria-current="page"] {
     border-color: Highlight;
     box-shadow: none;
   }
-}
-
-/* A pill that would show nothing but is still drawn: dashed and faded, and
-   hover does not lift it. */
-.filter-pill:disabled,
-.filter-pill.ci-filter-pill[data-status]:disabled {
-  color: var(--ink-3);
-  border-color: var(--control-border);
-  border-style: dashed;
-  cursor: default;
 }
 
 /* A label in the Label filter, drawn as the chip a row shows: outlined, in the
@@ -7613,8 +7596,7 @@ footer a[aria-current="page"] {
    read, so a button with a fill of its own (confirm, cancel, the secondary and
    outlined ones, the queued Cancel) is left alone. A disabled or locked
    control, and the Auto-merge and Auto-update switches (which keep their own
-   wash), get none of it. The ↻ Update wash is
-   in MergeState.svelte, beside its rest look. The sort select's and the
+   wash), get none of it. The sort select's and the
    unselected pill's edge hover is #8331's. */
 .row-action:not(:disabled, [aria-disabled="true"]):hover {
   --row-action-fill: color-mix(in srgb, var(--accent) 82%, var(--ink));
@@ -7638,4 +7620,14 @@ footer a[aria-current="page"] {
       background-color 120ms ease-out,
       color 120ms ease-out;
   }
+}
+
+/* A search never leaves a match hidden (#8468): a title whose matches all sit
+   past the cut shows whole (fit-marked-cuts.ts). */
+.row .title-cell .title-text[data-open-cut] {
+  display: block;
+  overflow: visible;
+  white-space: normal;
+  -webkit-line-clamp: none;
+  line-clamp: none;
 }

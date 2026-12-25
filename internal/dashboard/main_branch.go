@@ -56,6 +56,11 @@ type MainBranchCommit struct {
 	URL     string `json:"url,omitempty"`
 	Subject string `json:"subject"`
 	Author  string `json:"author"`
+	// AuthorAvatarURL is the forge's own avatar URL for this commit's author,
+	// and AuthorURL their profile page. Each is empty when the forge gives
+	// none, and neither is guessed from a name.
+	AuthorAvatarURL string `json:"authorAvatarUrl"`
+	AuthorURL       string `json:"authorUrl"`
 	// CommittedAt is nil when the forge didn't say.
 	CommittedAt *time.Time `json:"committedAt"`
 }
@@ -129,6 +134,9 @@ type MainBranchDeployment struct {
 	// LiveOID is the full id of the commit the environment runs, for the
 	// comparison behind Behind. Never sent.
 	LiveOID string `json:"-"`
+	// HideID, Hidden and HiddenUntil are set on a failed one, when the
+	// response is built.
+	Hiding
 }
 
 // MainBranchDeploymentLive is the deployment an environment still runs.
@@ -147,6 +155,17 @@ type MainBranch struct {
 	Status   MainBranchStatus `json:"status"`
 	// Commit is nil when the forge named no commit.
 	Commit *MainBranchCommit `json:"commit"`
+	// Tip is the commit the branch is at, empty when the source didn't say.
+	// Commit is the newest one with CI, which can be older. A push is compared
+	// with it, and it is never sent.
+	Tip string `json:"-"`
+	// CommitMayTrail is set by a source that can't say Tip and reads Commit
+	// from the newest commit with a run: a push to another commit is then no
+	// difference unless RunCommits has it. Never sent.
+	CommitMayTrail bool `json:"-"`
+	// RunCommits is the commits that source saw a run of on the branch, Commit's
+	// included. A push to one of them can be disproved. Never sent.
+	RunCommits []string `json:"-"`
 	// FailingJobs names the failed jobs, or the failed workflow when its jobs
 	// couldn't be read. Never nil: the contract promises an array.
 	FailingJobs []string `json:"failingJobs"`
@@ -180,6 +199,9 @@ type MainBranch struct {
 	// environment, failed ones first. Absent when it has none, when the forge
 	// wasn't asked (Forgejo) or when the read was refused.
 	Deployments []MainBranchDeployment `json:"deployments,omitempty"`
+	// RegistryReleases are releases inferred, from a successful deployment, to
+	// be published to PyPI or Packagist, which send no package event (#8442).
+	RegistryReleases []PublishedPackage `json:"registryReleases,omitempty"`
 	// StaleSince is set on a row carried over from an earlier refresh because
 	// its forge couldn't be read (#922): when it was last fetched. The API
 	// derives the stale flag from it.

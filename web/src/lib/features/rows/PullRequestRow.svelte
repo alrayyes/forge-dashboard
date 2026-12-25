@@ -14,6 +14,8 @@
   import type { PillRow } from "#lib/ui/pill-model.js";
   import AuthorAndTimes from "./AuthorAndTimes.svelte";
   import ReleaseDetails from "./ReleaseDetails.svelte";
+  import ReviewPill from "./ReviewPill.svelte";
+  import { commentCount } from "./review-pill-tip.js";
   import MilestoneChip from "#lib/ui/MilestoneChip.svelte";
   import type { MilestoneCounts } from "#lib/ui/milestone-counts.js";
   import OutsideContributorChip from "#lib/OutsideContributorChip.svelte";
@@ -60,10 +62,11 @@
     update,
     resolve,
     open,
-    rerun,
     ci,
     merge,
     review,
+    runnerWait,
+    term = "",
     ...title
   }: Omit<TitleProps, "item"> &
     Omit<StatusProps, "item"> & {
@@ -74,6 +77,7 @@
         TimesProps["item"] &
         ReleaseProps["item"] &
         StatusProps["item"] &
+        ComponentProps<typeof ReviewPill>["item"] &
         Waiting & {
           shippedIn?: readonly ShippedRelease[];
           milestone?:
@@ -86,6 +90,8 @@
         "onOpenIssue" | "onOpenLinked"
       >;
       logoUrl: RepoProps["logoUrl"];
+      /** The title cell's comment count; none is drawn without a comment. */
+      review: ComponentProps<typeof ReviewPill>;
       /** What the list leaves out of the row (#5857). */
       fields?: RowFields;
       ago: TimesProps["ago"];
@@ -100,6 +106,8 @@
       release: boolean;
       /** A stacked row's lines; null where the pull request is in no stack. */
       stack: ComponentProps<typeof StackLines> | null;
+      /** Why the queued checks don't start: no runner is online (#8058). */
+      runnerWait?: string;
     } = $props();
 </script>
 
@@ -113,8 +121,10 @@
       {...title}
       {item}
       {titleHover}
+      {term}
     /><OutsideContributorChip {item} waiting={waitingDays(item)} />{#if item.milestone && milestoneOpens && (fields?.milestone ?? true)}<MilestoneChip
         title={item.milestone.title}
+        {term}
         openCount={item.milestone.openCount}
         closedCount={item.milestone.closedCount}
         id="milestone-chip-{domSafeId(rowKey)}"
@@ -132,7 +142,7 @@
         onmore={onOpenRelated}
         moreName={(count) =>
           `${count} more linked ${count === 1 ? 'issue' : 'issues'}, opens the related list`}
-      /><ShippedPill model={shippedModel(item.shippedIn, { forge: item.forge, repo: item.repo })} idBase="shipped-{domSafeId(rowKey)}" />{#if release}<ReleaseDetails {item} />{/if}</div><div
+      /><ShippedPill model={shippedModel(item.shippedIn, { forge: item.forge, repo: item.repo })} idBase="shipped-{domSafeId(rowKey)}" />{#if commentCount(review.item) > 0}<ReviewPill {...review} />{/if}{#if release}<ReleaseDetails {item} />{/if}{#if runnerWait}<p class="runner-wait">{runnerWait}</p>{/if}</div><div
     class="row-meta"
   ><AuthorAndTimes
       {item}
@@ -159,10 +169,19 @@
       {update}
       {resolve}
       {open}
-      {rerun}
       {ci}
       {merge}
-      {review}
     /></div><div class="go">→</div>{#if stack}<div class="stack-band"><div
         class="stack-info"
       ><StackLines {...stack} /></div></div>{/if}</div>{/if}
+
+<style>
+  /* A line of its own under the title and its chips. */
+  .runner-wait {
+    flex-basis: 100%;
+    margin: 0;
+    font-size: 0.78125rem;
+    color: var(--ink-2);
+    overflow-wrap: anywhere;
+  }
+</style>

@@ -29,12 +29,12 @@ export const SETTINGS_GROUPS: {
   {
     id: 'behaviour',
     label: 'Behaviour',
-    caption: () => 'Pull requests, issues, auto-merge',
+    caption: () => 'Pull requests, issues',
   },
   {
     id: 'integrations',
-    label: 'Integrations and security',
-    caption: () => 'Passkeys, API tokens, MCP',
+    label: 'Integrations',
+    caption: () => 'API tokens, MCP',
   },
   {
     id: 'repositories',
@@ -48,19 +48,15 @@ export const DEFAULT_GROUP: SettingsGroupId = 'display';
 // Card and field ids that existing links use, and the group each lives in.
 const ANCHOR_GROUPS: Record<string, SettingsGroupId> = {
   'issue-settings': 'behaviour',
-  passkeys: 'integrations',
   'api-tokens': 'integrations',
   'forgejo-url': 'connections',
   'timezone-select': 'display',
 };
 
-// Anchors of cards that no longer exist. An old link opens the closest
-// remaining group and scrolls nowhere, since there is no card to name.
-const REMOVED_ANCHOR_GROUPS: Record<string, SettingsGroupId> = {
-  webhooks: 'integrations',
-  'webhook-howto': 'integrations',
-  'github-token': 'connections',
-};
+// Where a link to a card that left Settings goes now, or null.
+export function movedAnchorPath(hash: string): string | null {
+  return hash === '#passkeys' ? '/account.html' : null;
+}
 
 export function groupFromHash(hash: string): {
   group: SettingsGroupId;
@@ -75,12 +71,9 @@ export function groupFromHash(hash: string): {
   }
   const direct = SETTINGS_GROUPS.find((g) => g.id === id);
   if (direct) return { group: direct.id };
-  const removed = REMOVED_ANCHOR_GROUPS[id];
-  if (removed) return { group: removed };
-  // One auto-merge card per forge that holds the merge: `<forge>-auto-merge`.
-  const group = /^[\w-]+-auto-merge$/.test(id)
-    ? 'behaviour'
-    : ANCHOR_GROUPS[id];
+  // The removed per-forge cards, `<forge>-auto-merge`, sat in Behaviour.
+  if (/^[\w-]+-auto-merge$/.test(id)) return { group: 'behaviour' };
+  const group = ANCHOR_GROUPS[id];
   if (group) return { group, anchor: id };
   return { group: DEFAULT_GROUP };
 }

@@ -24,6 +24,8 @@ const repo = (name: string, extra: Record<string, unknown> = {}) => ({
   ignoredIssues: false,
   autoUpdateBranch: false,
   rebaseBots: false,
+  autoUpdateBranchOwn: false,
+  rebaseBotsOwn: false,
   ...extra,
 });
 
@@ -186,23 +188,32 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
-test('each icon toggles and the row keeps its place', async ({ page }) => {
+// The first press gives the repo its own setting, so the row grows by that
+// line (#8508). The control pressed stays under the finger.
+test('each icon toggles and the control stays put', async ({ page }) => {
   await open(page, 390, 'light');
   await mockWrites(page);
   const row = rowOf(page, 'owner/app');
   const place = () =>
-    row.evaluate((el) => ({
-      index: Array.from(el.parentElement?.children ?? []).indexOf(el),
-      height: el.getBoundingClientRect().height,
-    }));
-  const before = await place();
+    row.evaluate((el) =>
+      Array.from(el.parentElement?.children ?? []).indexOf(el),
+    );
+  const index = await place();
   for (const name of [/^Auto-update on /, /^Rebase bots on /]) {
     const button = row.getByRole('button', { name });
     await expect(button).toHaveAttribute('aria-pressed', 'false');
+    await button.scrollIntoViewIfNeeded();
+    const before = (await rect(button)).y;
     await button.click();
     await expect(button).toHaveAttribute('aria-pressed', 'true');
-    expect(await place()).toEqual(before);
+    expect(await place()).toBe(index);
+    await expect
+      .poll(async () => Math.abs((await rect(button)).y - before))
+      .toBeLessThanOrEqual(1);
   }
+  await expect(row.locator('.own-setting')).toContainText(
+    'Own setting: auto-update on, rebase bots on',
+  );
   // Ignore keeps its scope choice (prs, issues, both) beside Not ignored.
   const ignore = row.getByRole('combobox', { name: /^Ignore / });
   await expect(ignore.locator('option')).toHaveCount(4);

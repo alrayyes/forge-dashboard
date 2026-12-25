@@ -38,7 +38,7 @@ const json = (body: unknown, status = 200) =>
   );
 
 // The API answers as a fresh server with an encryption key and no saved app
-// gives them, with one passkey. A request with no answer here fails the test,
+// gives them. A request with no answer here fails the test,
 // so no group can be measured in its error state unnoticed.
 const ANSWERS = new Map<string, unknown>(Object.entries(FIXTURE.answers));
 const tokens: object[] = [];
@@ -88,8 +88,11 @@ const FIVE_FORGES = [
 
 // The values differ, so every filter group has something to offer.
 const OFFERED = [
-  repo('foundry', 'app', { autoUpdateBranch: true }),
-  repo('citadel', 'wiki', { rebaseBots: true }),
+  repo('foundry', 'app', {
+    autoUpdateBranch: true,
+    autoUpdateBranchOwn: true,
+  }),
+  repo('citadel', 'wiki', { rebaseBots: true, rebaseBotsOwn: true }),
   repo('harbour', 'tools'),
   repo('bastion', 'docs'),
   repo('lantern', 'site'),
@@ -152,13 +155,10 @@ async function open({
       ),
     )
     .toBe(true);
-  // Connections and the passkey list are drawn from their answers.
+  // Connections is drawn from its answers.
   await expect
     .poll(() => document.getElementById(FIXTURE.appCreateTitleId))
     .not.toBeNull();
-  await expect
-    .poll(() => byId('passkey-list').textContent)
-    .toContain('Initial passkey');
   expect(document.body.textContent).not.toContain('could not be loaded');
   await document.fonts.ready;
   return screen;
@@ -315,6 +315,18 @@ for (const scheme of SCHEMES) {
   }
 }
 
+test('the copy command button is a phone-sized target beside the new token', async () => {
+  await open({ width: 390, scheme: 'light', text: 100, group: 'integrations' });
+  await makeToken();
+  const button = page
+    .getByRole('button', { name: 'Copy command with token' })
+    .element() as HTMLElement;
+  expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+    window.innerWidth,
+  );
+});
+
 // --- The room under Save ---------------------------------------------------
 
 // The gap between two stacked cards, and the room under the visible Save row:
@@ -400,9 +412,8 @@ for (const scheme of SCHEMES) {
         });
         const bar = document.querySelector('.filter-bar') as HTMLElement;
         const pills = all('.filter-pill', bar);
-        // Six Forge pills and the three each of Ignored, Auto-update and
-        // Rebase bots.
-        expect(pills).toHaveLength(15);
+        // Six Forge pills and the three each of Ignored and Setting.
+        expect(pills).toHaveLength(12);
         if (width === 320 && text === 175) {
           // Five forges at the narrowest width and largest text must wrap
           // inside the Forge group, so this keeps exercising the wrapped
@@ -468,7 +479,7 @@ for (const scheme of SCHEMES) {
       });
     }
 
-    test(`${width}px, ${scheme}: six controls share one width, axe clean`, async () => {
+    test(`${width}px, ${scheme}: five controls share one width, axe clean`, async () => {
       await openRepositories({ width, scheme, repos: OFFERED });
       if (width <= 760) {
         const boxes = [
@@ -476,7 +487,7 @@ for (const scheme of SCHEMES) {
           ...all('.filter-bar .search-field'),
           ...all('.filter-bar .repositories-sort'),
         ].map(box);
-        expect(boxes).toHaveLength(6);
+        expect(boxes).toHaveLength(5);
         for (const b of boxes) {
           expect(Math.abs(b.left - boxes[0].left)).toBeLessThanOrEqual(0.5);
           expect(Math.abs(b.right - boxes[0].right)).toBeLessThanOrEqual(0.5);
@@ -487,16 +498,14 @@ for (const scheme of SCHEMES) {
   }
 }
 
-// --- The Connections card without a token field ---------------------------
+// --- The Connections card -------------------------------------------------
 
-// Dependabot commands go out as the signed-in account, so the card has no
-// token input and no saved hint, and says so in one line (#8125).
+// Dependabot commands go out as the signed-in account, and the card says so in
+// one line (#8125).
 for (const width of [320, 390, 1280]) {
   for (const scheme of SCHEMES) {
-    test(`the Connections card has no token field at ${width}px, ${scheme}`, async () => {
+    test(`the Connections card names the signed-in account at ${width}px, ${scheme}`, async () => {
       await open({ width, scheme, group: 'connections' });
-      expect(document.getElementById('github-token')).toBeNull();
-      expect(document.getElementById('github-token-saved')).toBeNull();
       expect(document.getElementById('connections')?.textContent).toMatch(
         /signed-in\s+GitHub account/,
       );

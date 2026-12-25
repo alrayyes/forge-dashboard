@@ -12,7 +12,7 @@ func linkedStore(t *testing.T) *settings.Store {
 	t.Helper()
 
 	store, _ := newTokenStore(t)
-	require.NoError(t, store.SaveOAuthAccount(t.Context(), "github", "https://github.example", 4242, sampleToken()))
+	require.NoError(t, store.SaveOAuthAccount(t.Context(), "github", "https://github.example", 4242, "", sampleToken()))
 
 	return store
 }
@@ -40,6 +40,7 @@ func TestStore_SetSignIn_TurnsItOffAgain(t *testing.T) {
 	t.Parallel()
 
 	store := linkedStore(t)
+	withPasskey(store, true, nil)
 	require.NoError(t, store.SetSignIn(t.Context(), "github", true))
 	require.NoError(t, store.SetSignIn(t.Context(), "github", false))
 
@@ -80,8 +81,9 @@ func TestStore_SignInEnabled_ANewLinkStartsOff(t *testing.T) {
 	t.Parallel()
 
 	store := linkedStore(t)
+	withPasskey(store, true, nil)
 	require.NoError(t, store.SetSignIn(t.Context(), "github", true))
-	require.NoError(t, store.SaveOAuthAccount(t.Context(), "github", "https://github.example", 9999, sampleToken()))
+	require.NoError(t, store.SaveOAuthAccount(t.Context(), "github", "https://github.example", 9999, "", sampleToken()))
 
 	on, err := store.SignInEnabled(t.Context(), "github")
 	require.NoError(t, err)

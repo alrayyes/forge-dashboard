@@ -22,9 +22,26 @@ const SIZES: [number, number][] = [
 ];
 const SCHEMES = ['light', 'dark'] as const;
 
+const LONG =
+  'Move the settings pages to the new layout without losing anyone’s saved choices along the way';
+// The fixture, then a name too long for one line and a milestone with nothing
+// in it, both last by due date.
+const LOOKS = [
+  ...LIST,
+  { ...LIST[0], number: 6, title: LONG, dueOn: null },
+  {
+    ...LIST[0],
+    number: 7,
+    title: 'Ideas',
+    dueOn: null,
+    openCount: 0,
+    closedCount: 0,
+  },
+];
+
 async function open(width: number, height: number, scheme: 'light' | 'dark') {
   document.documentElement.setAttribute('data-theme', scheme);
-  window.fetch = reply(LIST);
+  window.fetch = reply(LOOKS);
   await page.viewport(width, height);
   await render(MilestonesPage);
   await expect.element(ready()).toBeVisible();
@@ -181,4 +198,67 @@ test('the pager groups Previous, the pages and Next, as the other lists do', asy
     expect(between, buttons[i].textContent ?? '').toBeCloseTo(gap, 0);
   }
   expect(document.querySelector('.mb-pagination')).toBeNull();
+});
+
+const all = (selector: string) => [
+  ...document.querySelectorAll<HTMLElement>(selector),
+];
+const box = (el: Element) => el.getBoundingClientRect();
+
+test('the name is 15px, weight 600, and wraps in full (#8493)', async () => {
+  for (const [width, height] of [
+    [1280, 900],
+    [390, 844],
+  ]) {
+    await open(width, height, 'light');
+    const title = all('.mile-title').find(
+      (el) => el.textContent?.trim() === LONG,
+    ) as HTMLElement;
+    const style = getComputedStyle(title);
+    expect(style.fontSize).toBe('15px');
+    expect(style.fontWeight).toBe('600');
+    expect(style.whiteSpace).toBe('normal');
+    expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth);
+    document.body.replaceChildren();
+  }
+});
+
+test('above 760px every progress column is 220px and starts at one place (#8493)', async () => {
+  for (const width of [1280, 768]) {
+    await open(width, 900, 'light');
+    const columns = all('.mile-progress').map(box);
+    expect(columns.map((c) => c.width)).toEqual(columns.map(() => 220));
+    expect(new Set(columns.map((c) => c.left)).size).toBe(1);
+    document.body.replaceChildren();
+  }
+});
+
+test('at 760px and below progress is under the text, full width (#8493)', async () => {
+  for (const width of [760, 390]) {
+    await open(width, 844, 'light');
+    for (const row of all('.mile-row')) {
+      const text = box(row.querySelector('.mile-text') as Element);
+      const progress = box(row.querySelector('.mile-progress') as Element);
+      expect(progress.top).toBeGreaterThanOrEqual(text.bottom);
+      expect(progress.width).toBeCloseTo(text.width, 0);
+    }
+    document.body.replaceChildren();
+  }
+});
+
+test('a phone’s repository link stays on top of the title’s hit area (#8493)', async () => {
+  await open(390, 844, 'light');
+  const link = all('.mile-row a.repo-link')[0];
+  const at = box(link);
+  expect(document.elementFromPoint(at.left + 2, at.top + 1)).toBe(link);
+});
+
+test('a milestone with no issues has the grey edge (#8493)', async () => {
+  await open(1280, 900, 'light');
+  const edge = (name: string) =>
+    getComputedStyle(
+      all('.mile-row').find((r) => r.dataset.edge === name) as HTMLElement,
+    ).borderLeftColor;
+  expect(edge('empty')).not.toBe(edge('done'));
+  expect(edge('empty')).not.toBe(edge('open'));
 });

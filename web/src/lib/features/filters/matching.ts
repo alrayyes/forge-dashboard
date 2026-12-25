@@ -10,6 +10,7 @@ import {
   matchesRefs,
 } from '../../data/row-matching.js';
 import { carriesAny, labelKey, parsePick } from '../../label-filter.js';
+import { numberMarks, textMarks } from '../../search-marks.js';
 import { carriesMilestone } from './milestone-pick.js';
 import { effectiveForge } from './pill-groups.js';
 import { titleRuleHides } from './title-rule.js';
@@ -29,19 +30,18 @@ export function minutesAgo(iso: string): number {
 // same way; one it only mentions does not count.
 // An issue also matches the title of its milestone, so a release or a goal
 // lists its issues; a row with no milestone matches on its own title only.
+// What a row marks comes from the same two functions (#8468).
 export function matchesTitleTerm(item: FilterableItem, term: string): boolean {
-  const inText =
-    item.title.toLowerCase().includes(term) ||
-    (item.milestone?.title.toLowerCase().includes(term) ?? false);
-  if (item.number === undefined) return inText;
-  const digits = /^#?(\d+)$/.exec(term.trim());
-  if (!digits) return inText;
+  if (!term) return true;
+  const inText = (text: string) => textMarks(text, term).length > 0;
+  if (inText(item.title) || (item.milestone && inText(item.milestone.title)))
+    return true;
+  if (item.number === undefined) return false;
   const linked = [...(item.closesIssues ?? []), ...(item.refsIssues ?? [])] as {
     number: number;
   }[];
-  return (
-    [item, ...linked].some((t) => String(t.number).startsWith(digits[1])) ||
-    inText
+  return [item.number, ...linked.map((issue) => issue.number)].some(
+    (number) => numberMarks(number as number, term).length > 0,
   );
 }
 

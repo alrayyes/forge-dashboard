@@ -51,7 +51,7 @@ func (m *memoryClients) current() string {
 func newPublicConn(t *testing.T, store *memoryTokens, clients *memoryClients) *oauth.Forgejo {
 	t.Helper()
 
-	conn := oauth.NewForgejo(t.Context(), "", "", testRedirect, store)
+	conn := oauth.NewForgejo(t.Context(), testRedirect, store)
 	conn.UseClientStore(clients)
 
 	return conn

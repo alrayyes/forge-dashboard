@@ -52,7 +52,7 @@ func TestSettings_ForgejoOAuthNeedsSignIn(t *testing.T) {
 
 		c := newConnFixture(t, true)
 		c.connect(t)
-		c.forge.server.Close()
+		c.forge.hangUp()
 		c.refreshWith(t)
 
 		assert.False(t, getSettings(t, c.srv.URL, c.cookie).ForgejoOAuthNeedsSignIn)

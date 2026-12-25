@@ -93,7 +93,7 @@ test('a repository heading says forge, host, name, sync status and count', () =>
   expect(heading.textContent).toBe(
     'GitHubgit.example.comdemo-owner/demo-repoWebhook3',
   );
-  expect(heading.querySelector('.forge-badge > .dot')).not.toBeNull();
+  expect(heading.querySelector('.forge-badge > svg.forge-mark')).not.toBeNull();
 });
 
 test('a repository with no webhook says it is polled', () => {
@@ -140,10 +140,10 @@ test('a Forgejo pull request group says who merges, with a way to more', () => {
   ]);
   const note = list.querySelector('p.group-callout') as HTMLElement;
   expect(note.textContent).toBe(
-    'Auto-merge on Forgejo is handled by Forge Dashboard, not Forgejo itself. Manage it in Settings.',
+    'Auto-merge on Forgejo is handled by Forge Dashboard, not Forgejo itself. How it works.',
   );
   expect(note.querySelector('a')?.getAttribute('href')).toBe(
-    '/settings.html#forgejo-auto-merge',
+    '/help/merge-when-checks-pass',
   );
 });
 

@@ -289,11 +289,16 @@ const ROWS = [
     ci: 'failure',
     counts: LONG_PILL,
     comments: true,
+    conflicting: true,
   }),
   pr(3, 'Waiting chip', OFFERED),
   pr(4, 'Waiting chip with comments', { ...OFFERED, comments: true }),
   pr(5, 'Armed chip', { ci: 'pending', wait: 'armed' }),
-  pr(6, 'Labels and comments', { labels: LABELS, comments: true }),
+  pr(6, 'Labels and comments', {
+    labels: LABELS,
+    comments: true,
+    conflicting: true,
+  }),
   pr(7, 'Update branch beside Merge', { actions: 'update' }),
   pr(8, 'Conflicting with comments', { conflicting: true, comments: true }),
   pr(9, 'No action', {
@@ -322,6 +327,7 @@ const BOT_ROWS = [
     author: 'dependabot[bot]',
     actions: 'dependabot',
     comments: true,
+    conflicting: true,
   }),
   pr(33, 'Renovate with a long pill', {
     author: 'renovate[bot]',
@@ -329,11 +335,13 @@ const BOT_ROWS = [
     ci: 'failure',
     counts: LONG_PILL,
     comments: true,
+    conflicting: true,
   }),
   pr(34, 'Plain bot row', { author: 'renovate[bot]' }),
   pr(35, 'Another plain bot row', {
     author: 'dependabot[bot]',
     comments: true,
+    conflicting: true,
   }),
 ];
 void bot;
@@ -423,7 +431,7 @@ const CELLS = {
   author: '.author',
   activity: '.activity',
   'check pill': '.ci-pill',
-  'comment pill': '.status-flags',
+  'merge chip': '.status-flags',
   action: '.row-action-bar',
 };
 
@@ -450,7 +458,6 @@ function measure(list: HTMLElement): Row[] {
       '.activity-when',
       '.ci-pill',
       '.wait-chip',
-      '.status-flags .review-pill',
       '.status-flags .merge-pill',
       '.row-action-bar .row-action',
       '.go',

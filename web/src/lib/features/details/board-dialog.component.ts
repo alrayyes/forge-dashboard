@@ -100,6 +100,7 @@ function page() {
       extras: () => [button('Hide')],
       menu: () => [] as HTMLElement[][],
       close: () => button('Close'),
+      updateBranch: (): HTMLElement | null => null,
       dedupeRetryButtons: () => {},
     },
     buttons: { settle: () => {} },
@@ -180,6 +181,65 @@ test('Dependabot Rebase and Recreate stay together beside the one action', () =>
   boardDialog.open(item, 'trigger');
 
   expect(chromes[0]?.actions).toEqual(['Merge', 'Rebase', 'Recreate']);
+});
+
+// Update branch has its own place, straight after the first action (#8472).
+test.each([
+  ['after Merge', ['merge'], 'merge', ['Merge', 'Update branch']],
+  [
+    'between Rebase and Recreate',
+    ['dependabot_rebase', 'dependabot_recreate'],
+    'dependabot_rebase',
+    ['Rebase', 'Update branch', 'Recreate'],
+  ],
+  [
+    'before Recreate where Dependabot cannot rebase',
+    ['dependabot_recreate'],
+    undefined,
+    ['Update branch', 'Recreate'],
+  ],
+  ['alone where nothing else is offered', [], undefined, ['Update branch']],
+  [
+    'before a rerun where updating is the main action',
+    ['rerun_checks'],
+    'update_branch',
+    ['Update branch', 'Rerun'],
+  ],
+] as const)('Update branch goes %s', (_, offered, primary, order) => {
+  const { boardDialog, chromes, footer, host } = page();
+  const words = {
+    merge: 'Merge',
+    dependabot_rebase: 'Rebase',
+    dependabot_recreate: 'Recreate',
+    rerun_checks: 'Rerun',
+  };
+  footer.named = () =>
+    offered.map((name) => [name, button(words[name])]) as never;
+  footer.primary = () => primary as never;
+  footer.extras = () => [];
+  footer.updateBranch = () => button('Update branch');
+
+  boardDialog.open(item, 'trigger');
+
+  expect(chromes[0]?.actions).toEqual(order);
+  // It is never the filled one.
+  expect(
+    [...host.querySelectorAll('.details-action-primary')].map(
+      (cell) => cell.textContent,
+    ),
+  ).not.toContain('Update branch');
+});
+
+test('a confirmed conflict offers no Update branch', () => {
+  const { boardDialog, chromes, footer, state } = page();
+  state.conflict = { base: 'main', files: ['a.ts'] };
+  footer.named = () => [['merge', null]] as never;
+  footer.extras = () => [];
+  footer.updateBranch = () => button('Update branch');
+
+  boardDialog.open(item, 'trigger');
+
+  expect(chromes[0]?.actions).toEqual([]);
 });
 
 test('Merge is the footer action while the row has one, whatever is primary', () => {

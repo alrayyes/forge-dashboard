@@ -22,7 +22,6 @@ const settings = {
   githubOAuthConnected: false,
   githubLogin: '',
   githubAppInstalled: false,
-  forgejoOAuthConfigured: false,
   forgejoOAuthConnected: false,
   forgejoLogin: 'octo-demo',
   forgejoUrl: '',
@@ -164,20 +163,14 @@ test('GitHub connected and installed: the account and a way to change it', async
   const manage = screen.getByRole('link', {
     name: 'Add or change repositories on GitHub',
   });
-  // A new tab would start with empty session storage, and not come back.
+  // GitHub comes back to Settings, so it stays in this tab.
   await expect.element(manage).not.toHaveAttribute('target');
-  sessionStorage.clear();
-  manage.element().addEventListener('click', (e) => e.preventDefault());
-  await manage.click();
-  expect(sessionStorage.length).toBe(1);
-  sessionStorage.clear();
   await expect
     .element(screen.getByRole('button', { name: 'Connect GitHub' }))
     .not.toBeInTheDocument();
 });
 
-test('GitHub connected, not installed: the install link stays in this tab and notes where it came from', async () => {
-  sessionStorage.clear();
+test('GitHub connected, not installed: the install link stays in this tab', async () => {
   const screen = await github(signedIn);
 
   const install = screen.getByRole('link', {
@@ -186,13 +179,8 @@ test('GitHub connected, not installed: the install link stays in this tab and no
   await expect
     .element(install)
     .toHaveAttribute('href', facts.github.installUrl);
-  // A new tab would start with empty session storage.
+  // A new tab would leave this page behind.
   await expect.element(install).not.toHaveAttribute('target');
-  const element = install.element();
-  element.addEventListener('click', (e) => e.preventDefault());
-  await install.click();
-  expect(sessionStorage.length).toBe(1);
-  sessionStorage.clear();
 });
 
 test('GitHub: an install an owner still has to approve says it is waiting', async () => {
@@ -334,28 +322,26 @@ test('Forgejo: the server refusal is shown and the button works again', async ()
     .toBeEnabled();
 });
 
-test('Forgejo: with a server client the Client ID is optional and left out when empty', async () => {
+test('Forgejo: the saved address is there, with a Client ID to fill in and how to get one', async () => {
   const sent = answer({});
-  const screen = await forgejo({
-    forgejoOAuthConfigured: true,
-    forgejoUrl: 'https://git.example.com',
-  });
+  const screen = await forgejo({ forgejoUrl: 'https://git.example.com' });
 
-  // The saved address is there already.
   await expect
     .element(screen.getByLabelText('Instance address'))
     .toHaveValue('https://git.example.com');
   await expect
-    .element(screen.getByLabelText('Client ID (optional)'))
+    .element(screen.getByRole('button', { name: 'Copy redirect URI' }))
     .toBeVisible();
-  await expect
-    .element(screen.getByText('Redirect URI:'))
-    .not.toBeInTheDocument();
+  await screen.getByLabelText('Client ID', { exact: true }).fill('demo-client');
   await screen.getByRole('button', { name: 'Connect Forgejo' }).click();
 
   await expect.poll(() => sent.length).toBe(1);
   expect(sent).toEqual([
-    { instanceUrl: 'https://git.example.com', returnTo: 'settings' },
+    {
+      instanceUrl: 'https://git.example.com',
+      clientId: 'demo-client',
+      returnTo: 'settings',
+    },
   ]);
 });
 
@@ -652,13 +638,8 @@ test('GitHub: a suspended installation says so, and not that it is connected', a
     .not.toBeInTheDocument();
   const manage = screen.getByRole('link', { name: 'Manage the app on GitHub' });
   await expect.element(manage).toHaveAttribute('href', facts.github.installUrl);
-  // A new tab would start with empty session storage, and not come back.
+  // GitHub comes back to Settings, so it stays in this tab.
   await expect.element(manage).not.toHaveAttribute('target');
-  sessionStorage.clear();
-  manage.element().addEventListener('click', (e) => e.preventDefault());
-  await manage.click();
-  expect(sessionStorage.length).toBe(1);
-  sessionStorage.clear();
 });
 
 test('GitHub: a suspended installation beside a working one on the same login', async () => {

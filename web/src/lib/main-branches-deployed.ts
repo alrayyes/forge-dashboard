@@ -20,6 +20,9 @@ type DeployedEntry = {
   // What a failed environment still runs, null when nothing earlier is known.
   stillOn: string | null;
   stillOnTagged: boolean;
+  // How many commits the default branch holds beyond what the environment runs,
+  // in words. Null when it is on the head or the forge couldn't say.
+  behind: string | null;
   url: string | null;
 };
 
@@ -42,6 +45,9 @@ export function deployedLine(
       age: d.at ? ago(d.at, now) : null,
       stillOn: d.live ? d.live.tag || d.live.sha : null,
       stillOnTagged: !!d.live?.tag,
+      behind: d.behind
+        ? `${d.behind} ${d.behind === 1 ? 'commit' : 'commits'} behind`
+        : null,
       // Only a failure has a run worth opening (#8257).
       url: d.state === 'failed' && d.url ? httpHref(d.url) : null,
     })),
@@ -60,6 +66,9 @@ export type FailedDeployment = {
   stillOn: string | null;
   at: string | null;
   url: string | null;
+  hideId?: string;
+  hidden?: boolean;
+  hiddenUntil?: string | null;
 };
 
 export function failedDeployments(branches: MainBranch[]): FailedDeployment[] {
@@ -74,6 +83,11 @@ export function failedDeployments(branches: MainBranch[]): FailedDeployment[] {
         stillOn: d.live ? d.live.tag || d.live.sha : null,
         at: d.at,
         url: d.url ? httpHref(d.url) : null,
+        ...(d.hideId && {
+          hideId: d.hideId,
+          hidden: d.hidden,
+          hiddenUntil: d.hiddenUntil,
+        }),
       })),
   );
 }

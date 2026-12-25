@@ -8,12 +8,10 @@ import type { Schema } from '#lib/data/api.js';
 import { goToSignIn } from '#lib/data/sign-in.js';
 import { exceptTyped } from '#lib/except-typed.js';
 import type { SettingsGroupId } from '#lib/settings-groups.js';
-import { allowLeaving } from '#lib/settings-leave.js';
 import { listedInstallations, readSetupFacts } from '#lib/setup.js';
-import { boardNeedsSetup } from '#lib/setup-gate.js';
 import { type Disconnected, follow, recheck } from './disconnect.js';
 import type { SignInReturn } from './return.js';
-import { parseSignInReturn, rememberRevokeUnconfirmed } from './return.js';
+import { parseSignInReturn } from './return.js';
 import type SignInCheck from './SignInCheck.svelte';
 import { FORGE_NAMES, type Forge, warnForgejoChoices } from './state.js';
 
@@ -257,25 +255,10 @@ export class ConnectionsForm {
     const after = result.settings as SettingsResponse | null;
     if (after) this.#followServer(after, removed ? forge : undefined);
     // The card gets its facts now. The form is followed once every setup read,
-    // the gate's included, has had its chance to save. Not awaited: the card
+    // has had its chance to save. Not awaited: the card
     // moves focus when this returns.
     const read = this.#readSetup();
-    if (removed) {
-      this.#githubRevokeUnconfirmed ||= result.revokeUnconfirmed;
-      const at = {
-        pathname: window.location.pathname,
-        search: window.location.search,
-      };
-      // Without storage the warning would be lost on the way, so stay here.
-      if (
-        (await boardNeedsSetup(fetch, at)) &&
-        (!this.#githubRevokeUnconfirmed || rememberRevokeUnconfirmed())
-      ) {
-        allowLeaving();
-        window.location.href = '/setup';
-        return;
-      }
-    }
+    if (removed) this.#githubRevokeUnconfirmed ||= result.revokeUnconfirmed;
     void read.then(() => this.#followSetup());
   }
 

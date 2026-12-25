@@ -11,8 +11,8 @@ import type { components } from './data/api-schema.js';
 import { session as sessionState } from './session-state.svelte.js';
 import FIXTURE from './settings-page.fixture.json';
 
-// A session opened through a forge may not add a passkey or disconnect a
-// forge (#6800). The page shows those controls locked, with the reason. The
+// A session opened through a forge may not disconnect a forge while a passkey
+// exists (#6800). The page shows the control locked, with the reason. The
 // app layout reads the session once and writes its kind; the test does the same.
 
 type Session = components['schemas']['SessionUser'];
@@ -31,15 +31,17 @@ async function open(
   kind: Session['kind'],
   width: number,
   saved = false,
-  hash = '#integrations',
+  hash = '#connections',
+  passkeys?: unknown[],
 ) {
   const answers = new Map<string, unknown>(Object.entries(FIXTURE.answers));
+  if (passkeys) answers.set('/api/v1/auth/credentials', passkeys);
   sessionState.kind = kind;
   if (saved)
     answers.set('/api/v1/settings', {
       ...FIXTURE.answers['/api/v1/settings'],
       // Something is saved for GitHub, so Disconnect shows.
-      githubAppInstalled: true,
+      githubOAuthConnected: true,
     });
   window.fetch = ((input: RequestInfo | URL) => {
     const path = new URL(String(input), window.location.origin).pathname;
@@ -59,54 +61,36 @@ async function open(
     firstRefreshDone: true,
   } as never);
   await render(Settings);
-  await expect
-    .poll(() => document.getElementById('passkey-list')?.textContent)
-    .toContain('Initial passkey');
 }
 
 afterEach(() => {
   sessionState.kind = null;
+  sessionState.signedInWith = '';
+  sessionState.hasPasskey = null;
   window.fetch = realFetch;
   resetDashboardRead();
   history.replaceState(history.state, '', window.location.pathname);
 });
 
-for (const width of [390, 768, 1280]) {
-  test(`a forge session sees Add passkey locked with a reason at ${width}px`, async () => {
-    await open('forge', width);
-    const add = document.querySelector(
-      '#passkey-form button[type="submit"]',
+test('a forge session may disconnect while there is no passkey', async () => {
+  await open('forge', 1280, true, '#connections', []);
+  const button = () =>
+    document.querySelector(
+      'button[aria-label^="Disconnect from "]',
     ) as HTMLButtonElement;
-    await expect.poll(() => add.getAttribute('aria-disabled')).toBe('true');
-    expect(add.disabled).toBe(false);
-    const reason = document.getElementById(
-      add.getAttribute('aria-describedby') ?? 'none',
-    );
-    expect(reason?.textContent).toContain(LOCKED);
-    const { violations } = await axe.run(document.body, {
-      rules: { region: { enabled: false } },
-    });
-    expect(violations.map((v) => v.id)).toEqual([]);
-  });
-
-  test(`a passkey session sees Add passkey as before at ${width}px`, async () => {
-    await open('passkey', width);
-    const add = document.querySelector(
-      '#passkey-form button[type="submit"]',
-    ) as HTMLButtonElement;
-    expect(add.getAttribute('aria-disabled')).toBeNull();
-    expect(document.body.textContent).not.toContain(LOCKED);
-    const { violations } = await axe.run(document.body, {
-      rules: { region: { enabled: false } },
-    });
-    expect(violations.map((v) => v.id)).toEqual([]);
-  });
-}
+  await expect.poll(() => button()).not.toBeNull();
+  await expect.poll(() => button().getAttribute('aria-disabled')).toBeNull();
+  expect(document.body.textContent).not.toContain(LOCKED);
+  button().click();
+  await expect
+    .poll(() => document.body.textContent)
+    .toContain('Confirm disconnect');
+});
 
 for (const width of [390, 768, 1280]) {
   test(`a forge session sees Disconnect locked with a reason at ${width}px`, async () => {
     // Disconnect lives in the Connections group, so open that one.
-    await open('forge', width, true, '#connections');
+    await open('forge', width, true);
     const button = () =>
       document.querySelector(
         'button[aria-label^="Disconnect from "]',

@@ -1,18 +1,19 @@
 // The "Needs you" card: what can't wait, above the default branches.
 
-export {
-  type AccessChange,
-  answerAccessChange,
-  createAccessChanges,
-} from './access-changes.js';
+export { type AccessChange, createAccessChanges } from './access-changes.js';
 export { alertPillText } from './alert-pill.js';
 export {
   type CodeScanningAlert,
   codeAlertsOf,
   createCodeScanningAlerts,
 } from './code-scanning-alerts.js';
+export { type HideItem, hideNeedsYou, unhideNeedsYou } from './hiding.js';
 export { default as NeedsYou } from './NeedsYou.svelte';
-export { createOfflineRunners, type OfflineRunner } from './offline-runners.js';
+export {
+  createOfflineRunners,
+  type OfflineRunner,
+  pollWhileVisible,
+} from './offline-runners.js';
 export {
   createPushMirrors,
   type PushMirror,
@@ -32,7 +33,11 @@ export {
 } from './vulnerability-reports.js';
 export {
   isWaitingForRunner,
+  noRunnerNotice,
+  pullRunnerNotice,
+  pullRunnerWait,
   runnerHolding,
+  waitedFor,
   waitingRunCount,
   waitingSince,
 } from './waiting-runs.js';

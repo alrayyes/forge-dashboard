@@ -53,6 +53,9 @@ func handleCredentialsAddBegin(svc *auth.Service) http.HandlerFunc {
 		}
 
 		creation, err := svc.BeginAddCredential(r.Context(), u)
+		if writeSetupRequired(w, err) {
+			return
+		}
 		if err != nil {
 			serverError(w, r, err, "could not start passkey registration")
 
@@ -85,6 +88,14 @@ func handleCredentialsAddFinish(deps Deps) http.HandlerFunc {
 		}
 
 		cred, err := deps.AuthService.FinishAddCredential(r.Context(), u, label, r)
+		if errors.Is(err, auth.ErrPasskeyRegistered) {
+			auth.WritePasskeyRequired(w)
+
+			return
+		}
+		if writeSetupRequired(w, err) {
+			return
+		}
 		if err != nil {
 			writeJSON(w, http.StatusBadRequest, errorBody("passkey registration failed"))
 
@@ -146,13 +157,17 @@ func handleCredentialsRename(store *auth.Store) http.HandlerFunc {
 	}
 }
 
-func handleCredentialsDelete(store *auth.Store) http.HandlerFunc {
+func handleCredentialsDelete(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		id := r.PathValue("id")
-		if err := store.RemoveCredential(r.Context(), id); err != nil {
-			if errors.Is(err, auth.ErrLastCredential) {
-				writeJSON(w, http.StatusBadRequest, errorBody("can't remove the account's last remaining passkey"))
+		kind, err := sessionKindOf(r, deps.AuthStore)
+		if err != nil {
+			serverError(w, r, err, "could not read session")
 
+			return
+		}
+
+		if err := deps.AuthStore.RemoveCredential(r.Context(), r.PathValue("id"), kind); err != nil {
+			if writeWayInRefusal(r.Context(), w, deps, "", err) {
 				return
 			}
 			serverError(w, r, err, "could not remove passkey")

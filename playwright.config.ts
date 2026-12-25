@@ -5,6 +5,7 @@ import { unlistedSpecs } from './scripts/unlisted-e2e-specs';
 // Specs run against a server of their own with one signed-in user and a reset
 // between tests (tests/server-fixture.ts). Every spec must be listed here.
 const singleUserSpecs = [
+  '**/account.spec.ts',
   '**/actions-menu-narrow.spec.ts',
   '**/shipped-pill-opens-release.spec.ts',
   '**/sticky-head-focus.spec.ts',
@@ -17,7 +18,6 @@ const singleUserSpecs = [
   '**/activity-cell.spec.ts',
   '**/ci-counts.spec.ts',
   '**/behind-chip.spec.ts',
-  '**/behind-chip-long-base.spec.ts',
   '**/mock-spec-guard.spec.ts',
   '**/first-login-setup.spec.ts',
   '**/locked-note-align.spec.ts',
@@ -37,7 +37,6 @@ const singleUserSpecs = [
   '**/live-control.spec.ts',
   '**/root-font-size.spec.ts',
   '**/pager-stepper.spec.ts',
-  '**/rerun-count.spec.ts',
   '**/landscape-first-row.spec.ts',
   '**/forced-colors-pressed-pills.spec.ts',
   '**/forced-colors-pressed-toggles.spec.ts',
@@ -61,7 +60,6 @@ const singleUserSpecs = [
   '**/insights-webhooks-pending.spec.ts',
   '**/branches-load-failure.spec.ts',
   '**/out-of-date-filter.spec.ts',
-  '**/out-of-date-chip-fit.spec.ts',
   '**/one-line-wait.spec.ts',
   '**/long-label-card.spec.ts',
   '**/long-label-dialog.spec.ts',
@@ -88,7 +86,6 @@ const singleUserSpecs = [
   '**/wide-screen-title.spec.ts',
   '**/wait-chip-desktop.spec.ts',
   '**/stopped-merge-chip.spec.ts',
-  '**/behind-merge-chip.spec.ts',
   '**/status-pills-one-line.spec.ts',
   '**/stopped-blocked-reason.spec.ts',
   '**/filter-bar-widths.spec.ts',

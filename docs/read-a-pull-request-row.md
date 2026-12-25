@@ -46,14 +46,14 @@ same host and scheme as the saved instance, or on Gravatar or Libravatar. Any
 other host, a missing image or one that can't load shows the author's initial
 on a neutral circle. A screen reader hears the name once.
 
-A locked Merge, Update branch, Close pull request or bot rebase button has an
-info button beside it. Tap it, or press Enter or Space, to read why. Escape
-closes it.
+A locked Merge, Update branch, Rerun failed, Close pull request or bot rebase
+button has an info button beside it. Tap it, or press Enter or Space, to read
+why. Escape closes it.
 
 ## On a phone
 
 The row's buttons, Merge when it is offered, are the last tier of the card,
 after a divider, each 44 pixels tall. A locked Merge stays there greyed, and
 the status block above it says why. A confirmed conflict shows its warning and a
-**Resolve** link to the forge instead. The **↻ Update** button beside the
-**Behind main** chip is 44 pixels tall too (30 pixels on a desktop).
+**Resolve** link to the forge instead. An **Update branch**
+button is 44 pixels tall too (30 pixels on a desktop).

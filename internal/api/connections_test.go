@@ -43,7 +43,13 @@ type fakeForgejoInstance struct {
 	// Forgejo, a client's next code exchange or refresh retires its last one.
 	refresh map[string]string
 	forms   []url.Values // every token request, as received
+	down    atomic.Bool
 }
+
+// hangUp makes the fake drop every request unanswered, as an unreachable
+// instance would. It keeps the port: a closed server's port can be taken by a
+// parallel test's server, which would then answer (#8538).
+func (f *fakeForgejoInstance) hangUp() { f.down.Store(true) }
 
 func (f *fakeForgejoInstance) received() []url.Values {
 	f.mu.Lock()
@@ -118,7 +124,12 @@ func newFakeForgejoInstance(t *testing.T) *fakeForgejoInstance {
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"login": "alice", "id": 2002})
 	})
-	f.server = httptest.NewServer(mux)
+	f.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if f.down.Load() {
+			panic(http.ErrAbortHandler)
+		}
+		mux.ServeHTTP(w, r)
+	}))
 	t.Cleanup(f.server.Close)
 
 	return f
@@ -131,17 +142,19 @@ type connFixture struct {
 	db     *sql.DB
 	store  *settingspkg.Store
 	conn   *oauth.Forgejo
+	// clientID is what start names; "" names none, as signing in again does.
+	clientID string
 }
 
 func newConnFixture(t *testing.T, configured bool, configure ...func(*api.Deps)) *connFixture {
 	t.Helper()
 
-	c := &connFixture{forge: newFakeForgejoInstance(t)}
+	c := &connFixture{forge: newFakeForgejoInstance(t), clientID: "client-id"}
 	srv, _, _, _, db := newTestServerWithDatabase(t, func(settingspkg.Credentials) []dashboard.Source { return nil }, false, 0,
 		func(d *api.Deps) {
 			c.store = d.SettingsStore
 			if configured {
-				d.ForgejoOAuth = oauth.NewForgejo(t.Context(), "client-id", "client-secret", connRedirect, d.SettingsStore)
+				d.ForgejoOAuth = oauth.NewForgejo(t.Context(), connRedirect, d.SettingsStore)
 				d.ForgejoOAuth.UseClientStore(d.SettingsStore)
 				c.conn = d.ForgejoOAuth
 			}
@@ -158,7 +171,7 @@ func newConnFixture(t *testing.T, configured bool, configure ...func(*api.Deps))
 func (c *connFixture) start(t *testing.T, instance string) (int, map[string]any) {
 	t.Helper()
 
-	resp := doJSON(t, http.MethodPost, c.srv.URL+"/api/v1/connections/forgejo", `{"instanceUrl":"`+instance+`"}`, c.cookie)
+	resp := doJSON(t, http.MethodPost, c.srv.URL+"/api/v1/connections/forgejo", `{"instanceUrl":"`+instance+`","clientId":"`+c.clientID+`"}`, c.cookie)
 	defer func() { _ = resp.Body.Close() }()
 	var body map[string]any
 	require.NoError(t, readJSON(resp, &body))
@@ -245,7 +258,24 @@ func TestConnectionsStart_WithoutAnOAuthClient_Is400(t *testing.T) {
 	status, _ := c.start(t, "https://git.example.com")
 
 	assert.Equal(t, http.StatusBadRequest, status)
-	assert.False(t, getSettings(t, c.srv.URL, c.cookie).ForgejoOAuthConfigured)
+}
+
+// The server has no Forgejo client of its own (#8465): the owner always names
+// one, and neither settings read says anything about a server client.
+func TestConnections_HaveNoServerClient(t *testing.T) {
+	t.Parallel()
+
+	c := newConnFixture(t, true)
+
+	resp := doJSON(t, http.MethodPost, c.srv.URL+"/api/v1/connections/forgejo", `{"instanceUrl":"https://git.example.com"}`, c.cookie)
+	defer func() { _ = resp.Body.Close() }()
+	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
+
+	for _, path := range []string{"/api/v1/settings", "/api/v1/settings/summary"} {
+		read := doJSON(t, http.MethodGet, c.srv.URL+path, "", c.cookie)
+		defer func() { _ = read.Body.Close() }()
+		assert.NotContains(t, connBodyText(t, read), "forgejoOAuthConfigured", path)
+	}
 }
 
 func TestConnectionsStart_RefusesURLsThatCouldCarryACredentialNamingTheField(t *testing.T) {
@@ -264,7 +294,6 @@ func TestConnectionsStart_AnswersTheConsentPageOnTheInstance(t *testing.T) {
 	t.Parallel()
 
 	c := newConnFixture(t, true)
-	assert.True(t, getSettings(t, c.srv.URL, c.cookie).ForgejoOAuthConfigured)
 
 	status, body := c.start(t, "https://git.example.com")
 	require.Equal(t, http.StatusOK, status)
@@ -464,7 +493,7 @@ func TestConnections_StartAndCallbackAreNeverCached(t *testing.T) {
 	t.Parallel()
 
 	c := newConnFixture(t, true)
-	started := doJSON(t, http.MethodPost, c.srv.URL+"/api/v1/connections/forgejo", `{"instanceUrl":"`+c.forge.server.URL+`"}`, c.cookie)
+	started := doJSON(t, http.MethodPost, c.srv.URL+"/api/v1/connections/forgejo", `{"instanceUrl":"`+c.forge.server.URL+`","clientId":"client-id"}`, c.cookie)
 	defer func() { _ = started.Body.Close() }()
 	assert.Equal(t, "no-store", started.Header.Get("Cache-Control"), "start")
 

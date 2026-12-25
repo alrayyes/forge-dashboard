@@ -69,14 +69,14 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-test('stands last in the action bar, after what the board puts there', () => {
+test('stands in the action bar, after what the board puts there', () => {
   const { draw, find, button } = setup();
 
   draw(row(1, { update: open(), built: { leading: [built('merge')] } }));
 
   expect(classes(find('.row-action-bar'))).toEqual([
     'merge',
-    'row-action row-action-update',
+    'row-action row-action-update row-action-outlined',
   ]);
   expect(button().textContent).toBe('Update branch');
   expect(button().type).toBe('button');
@@ -156,7 +156,7 @@ test('a locked one stays reachable and says why', () => {
   expect(button().getAttribute('aria-describedby')).toBe(reason.id);
   expect(reason.id).not.toBe('');
   expect(reason.textContent).toBe('The token may not write here.');
-  expect(find('.row-action-locked-hint')).toBeNull();
+  expect(find('[role="tooltip"]')).toBeNull();
   expect(find('[role="tooltip"]')).toBeNull();
   const info = find('button.info-button');
   expect(info.getAttribute('aria-label')).toBe('Why Update branch is locked');
@@ -176,6 +176,7 @@ test('a locked one that can be tried again is a live Retry', () => {
 
   expect(retried).toBe(1);
   expect(button().textContent).toBe('Retry');
+  expect(button().classList).toContain('row-action-outlined');
   expect(button().getAttribute('aria-disabled')).toBeNull();
   expect(button().getAttribute('aria-describedby')).toBe(
     find('.row-action-reason-text').id,
@@ -203,16 +204,10 @@ test('goes, and its bar with it, when nothing is offered', () => {
   expect(find('.row-action-bar')).toBeNull();
 });
 
-// One solid per row (#6851): Merge, or the bot's rebase, is the row's one
-// solid button when it is live. Update branch is solid only when nothing live
-// and solid sits beside it, and outlined otherwise. The colours themselves are
-// measured in the browser spec `one-solid-per-row`.
+// Merge, or the bot's rebase, is the row's one solid button. Update branch is
+// outlined whatever stands beside it, alone too (#8472). The colours themselves
+// are measured in the browser spec `one-solid-per-row`.
 const mergeOpen = { kind: 'open' as const, id: 'merge-arm-1', press: () => {} };
-const mergeRetry = {
-  kind: 'locked' as const,
-  reason: 'Checks are still running.',
-  retry: () => {},
-};
 const mergeGreyed = {
   kind: 'locked' as const,
   reason: 'Checks are still running.',
@@ -224,30 +219,16 @@ const bot = {
 };
 
 test.each([
-  ['Merge is offered', { mergeAction: mergeOpen }, true],
-  ['Merge is a live Retry', { mergeAction: mergeRetry }, true],
-  [
-    'Merge is the confirm step',
-    { mergeAction: { ...mergeOpen, kind: 'merging' as const } },
-    true,
-  ],
-  ['Merge is greyed', { mergeAction: mergeGreyed }, false],
-  ['a Renovate rebase is the main button', { renovate: bot }, true],
-  [
-    'a Renovate rebase is outlined beside the switch',
-    { renovate: { ...bot, secondary: true } },
-    false,
-  ],
-  ['a locked Renovate rebase', { renovate: { ...bot, lock: 'no' } }, false],
-  ['nothing else is drawn', {}, false],
-])('Update branch is outlined when %s: %s', (_name, over, outlined) => {
+  ['Merge is offered', { mergeAction: mergeOpen }],
+  ['Merge is greyed', { mergeAction: mergeGreyed }],
+  ['a Renovate rebase is the main button', { renovate: bot }],
+  ['nothing else is drawn', {}],
+])('Update branch is outlined when %s', (_name, over) => {
   const { draw, find } = setup();
 
   draw(row(1, { update: open(), ...over } as never));
 
-  expect(
-    find('.row-action-update').classList.contains('row-action-outlined'),
-  ).toBe(outlined);
+  expect(find('.row-action-update').classList).toContain('row-action-outlined');
 });
 
 test('a greyed Update branch is not marked outlined', () => {

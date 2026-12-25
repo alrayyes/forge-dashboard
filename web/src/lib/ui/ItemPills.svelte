@@ -1,7 +1,7 @@
 <script lang="ts" generics="T">
   import { untrack } from "svelte";
   import ItemPill from "./ItemPill.svelte";
-  import { type PillModel, type PillRow, SHOWN_REFS } from "./pill-model.js";
+  import { type PillModel, type PillRow, shownPills } from "./pill-model.js";
   import { uniqueKeys } from "./unique-keys.js";
 
   let {
@@ -33,13 +33,13 @@
     };
   });
 
-  // The first few numbers across the groups, each group's lead word once.
+  // The first few numbers across the groups, and every one a search matched,
+  // each group's lead word once.
+  let kept = $derived(shownPills(rows));
   let groups = $derived.by(() => {
-    let room = SHOWN_REFS;
     const shown = [];
     for (const [g, row] of rows.entries()) {
-      const items = row.items.slice(0, room);
-      room -= items.length;
+      const items = kept[g];
       if (items.length === 0) continue;
       const pills = items.map((item, i) => ({
         item,
@@ -62,7 +62,7 @@
     return shown;
   });
   let total = $derived(rows.reduce((sum, row) => sum + row.items.length, 0));
-  let rest = $derived(total - SHOWN_REFS);
+  let rest = $derived(total - kept.flat().length);
 </script>
 
 <!-- A lead word and its first number are one unit, so they wrap together.

@@ -41,7 +41,6 @@ function props(over: Partial<Draw> = {}): Draw {
       conflict: {},
       earlier: '',
     },
-    review: { item: {}, triggerId: 'review-pill-7', onOpen: () => {} },
     ...over,
   };
 }
@@ -192,11 +191,10 @@ test('a stopped auto-merge is the merge-state chip, its reason as text', () => {
       '<span class="merge-where" id="stopped-why">The forge turned it off.</span>' +
       '</span></div>',
   );
-  expect(cell.querySelector('.auto-merge-status')).toBeNull();
   expect(cell.querySelector('.wait-slot')?.matches(':empty')).toBe(true);
 });
 
-test('a behind pull request is the Behind chip, its words hidden', () => {
+test('a behind pull request has no pill, only its words for a screen reader (#8472)', () => {
   const { cell } = draw({
     merge: {
       status: 'mergeable',
@@ -204,19 +202,16 @@ test('a behind pull request is the Behind chip, its words hidden', () => {
       conflict: {},
       earlier: '',
       behind: {
-        label: 'Behind main',
         text: 'Behind main. Bring it up to date to unlock Merge.',
         id: 'behind-why',
       },
     },
   });
-  const flags = cell.querySelector('.status-flags') as HTMLElement;
 
-  expect(markup(flags)).toBe(
-    '<div class="status-flags">' +
-      '<span class="merge-pill behind" title="Behind main"><span class="dot"></span><span class="merge-label">Behind main</span></span>' +
-      '<span class="sr-only" id="behind-why">' +
-      'Behind main. Bring it up to date to unlock Merge.</span></div>',
+  expect(cell.querySelector('.status-flags')).toBeNull();
+  expect(cell.querySelector('.merge-pill')).toBeNull();
+  expect(cell.querySelector('#behind-why')?.textContent?.trim()).toBe(
+    'Behind main. Bring it up to date to unlock Merge.',
   );
   expect(cell.querySelector('.status-area')).toBeNull();
 });
@@ -243,45 +238,17 @@ test.each(['', null, undefined])(
   },
 );
 
-test('the merge state and then the comment pill share one slot', () => {
+// The comment count is in the title cell (#8473), so the slot is the merge
+// state's alone.
+test('the merge state has the flags slot to itself', () => {
   const { cell } = draw({
     merge: { status: 'blocked', ci: 'success', conflict: {}, earlier: '' },
-    review: {
-      item: { reviewComments: 2 },
-      triggerId: 'review-pill-7',
-      onOpen: () => {},
-    },
   });
   const flags = cell.querySelector('.status-flags') as HTMLElement;
 
   expect([...flags.children].map((c) => c.classList[0])).toEqual([
     'merge-pill',
-    'pill-tip-host',
   ]);
-});
-
-test('draws no comment pill and no slot without a comment', () => {
-  const { cell } = draw({
-    review: {
-      item: { reviewComments: 0, conversationComments: 0 },
-      triggerId: 'none',
-      onOpen: () => {},
-    },
-  });
-
-  expect(cell.querySelector('.status-flags, .review-pill')).toBeNull();
-});
-
-test('the comment pill alone makes the slot', () => {
-  const { cell } = draw({
-    review: {
-      item: { conversationComments: 1, reviewComments: null },
-      triggerId: 'review-pill-7',
-      onOpen: () => {},
-    },
-  });
-
-  expect(cell.querySelector('.status-flags')?.childElementCount).toBe(1);
 });
 
 test('brings its own look', async () => {

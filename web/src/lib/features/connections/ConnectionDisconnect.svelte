@@ -9,10 +9,14 @@
     FORGE_NAMES,
     type Forge,
     hasSaved,
-    type SavedConnection,
+    type Confirming,
   } from "./state.js";
   import { goToSignIn } from "#lib/data/sign-in.js";
-  import { PASSKEY_REQUIRED, session } from "#lib/session-state.svelte.js";
+  import {
+    PASSKEY_REQUIRED,
+    readHasPasskey,
+    session,
+  } from "#lib/session-state.svelte.js";
 
   // A card's row of actions: what the card offers, then Disconnect and its
   // confirmation. Only the saved-data facts decide whether there is one.
@@ -23,17 +27,20 @@
     children,
     error = $bindable(""),
     blocked = false,
+    onlyWay,
     onbusy,
     ondisconnected,
   }: {
     forge: Forge;
-    settings: SavedConnection;
+    settings: Confirming;
     connected: boolean;
     children?: Snippet;
     // Why the last disconnect did not happen.
     error?: string;
     // The page is writing: a Save, or the other forge's disconnect.
     blocked?: boolean;
+    // The id of the words saying this is the only way in, when it is (#8449).
+    onlyWay?: string;
     onbusy?: (busy: boolean) => void;
     ondisconnected?: (result: Disconnected) => void | Promise<void>;
   } = $props();
@@ -47,6 +54,22 @@
   let confirmButton = $state<HTMLButtonElement>();
   let disconnectButton = $state<HTMLButtonElement>();
   let scope = $state<HTMLElement>();
+
+  // A forge session may disconnect only while no passkey is registered, so it
+  // is locked until that is known.
+  const locked = $derived(
+    session.kind === "forge" && session.hasPasskey !== false,
+  );
+  const why = $derived(
+    [locked ? `disconnect-${forge}-locked` : undefined, onlyWay]
+      .filter(Boolean)
+      .join(" "),
+  );
+  $effect(() => {
+    if (saved && session.kind === "forge" && session.hasPasskey === null) {
+      void readHasPasskey();
+    }
+  });
 
   async function open() {
     error = "";
@@ -75,7 +98,11 @@
     busy = false;
     confirming = false;
     onbusy?.(false);
-    if (result.kind === "failed") error = result.message;
+    if (result.kind === "failed") {
+      error = result.message;
+      // A passkey added elsewhere may be why, so ask again.
+      if (session.kind === "forge") void readHasPasskey();
+    }
     await ondisconnected?.(result);
   }
 </script>
@@ -129,16 +156,14 @@
           busyLabel="Disconnect"
           name={`Disconnect from ${name}`}
           disabled={blocked}
-          locked={session.kind === "forge"}
-          describedby={session.kind === "forge"
-            ? `disconnect-${forge}-locked`
-            : undefined}
+          locked={why !== ""}
+          describedby={why || undefined}
           bind:element={disconnectButton}
           onclick={open}
         />
       {/if}
     </ConnectionActions>
-    {#if session.kind === "forge" && !confirming}
+    {#if locked && !confirming}
       <p class="hint" id={`disconnect-${forge}-locked`}>{PASSKEY_REQUIRED}</p>
     {/if}
   </div>

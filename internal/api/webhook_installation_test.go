@@ -35,7 +35,7 @@ type installationHook struct {
 	builds [][]int64
 }
 
-func newInstallationHook(t *testing.T, connected bool) *installationHook {
+func newInstallationHook(t *testing.T, connected bool, opts ...func(*api.Deps)) *installationHook {
 	t.Helper()
 
 	h := &installationHook{calls: &atomic.Int64{}}
@@ -53,6 +53,9 @@ func newInstallationHook(t *testing.T, connected bool) *installationHook {
 	srv, service, _, store, db := newTestServerWithDatabase(t, build, false, 0, func(d *api.Deps) {
 		d.GitHubOAuth = oauth.NewGitHubAt(t.Context(), "gh-id", "gh-secret", ghConnRedirect, d.SettingsStore,
 			oauth.GitHubURLs{Web: gh.server.URL, API: gh.server.URL})
+		for _, opt := range opts {
+			opt(d)
+		}
 	})
 	cookie, _, _ := registerViaRealCeremony(t, srv)
 	h.conn = &ghConnFixture{srv: srv, cookie: cookie, gh: gh, db: db}
@@ -232,7 +235,7 @@ func TestInstallationWebhook_DeletingTheLastInstallation_ReplacesTheSourcesWithN
 	require.NoError(t, h.store.SaveInstallation(t.Context(), settingspkg.Installation{ID: 501, AccountLogin: "acme-org"}))
 	src := &replacedSource{}
 	h.service.Ensure(t.Context(), []dashboard.Source{src})
-	require.Eventually(t, func() bool { return src.fetches.Load() > 0 }, time.Second, time.Millisecond)
+	require.Eventually(t, func() bool { return src.fetches.Load() > 0 }, pollBudget, time.Millisecond)
 
 	h.deliver(t, "installation", hookBody("deleted", 501, "acme-org"))
 	src.replaced.Store(true)
@@ -336,7 +339,7 @@ func TestInstallationRepositoriesWebhook_KnownInstallation_RefreshesTheBoard(t *
 
 	h.deliver(t, "installation_repositories", hookBody("added", 501, "acme-org"))
 
-	require.Eventually(t, func() bool { return calls.Load() > before }, time.Second, 10*time.Millisecond)
+	require.Eventually(t, func() bool { return calls.Load() > before }, pollBudget, 10*time.Millisecond)
 }
 
 func TestInstallationRepositoriesWebhook_UnknownInstallation_DoesNotRefresh(t *testing.T) {

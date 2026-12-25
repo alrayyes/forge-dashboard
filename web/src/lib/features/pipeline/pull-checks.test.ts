@@ -43,6 +43,7 @@ function closeAfterOpening() {
     proactiveLock: () => null,
     hiddenByRateLimit: () => false,
     lockedButton: () => ({}) as never,
+    notice: () => undefined,
   });
   checks.open(item);
   onClose();
@@ -72,6 +73,7 @@ describe('opening the checks dialog', () => {
       proactiveLock: () => null,
       hiddenByRateLimit: () => false,
       lockedButton: () => ({}) as never,
+      notice: () => undefined,
     });
     checks.open(stale);
     expect(cancelAllowed()).toBe(true);

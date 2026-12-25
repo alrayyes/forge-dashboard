@@ -286,8 +286,6 @@ don't change.
 - Update all, Rerun all and Rebase all take a 22% accent tint and
   `--accent-text`. A selected filter pill keeps its state tint, so what it
   says at rest stays true under the pointer.
-- ↻ Update, next to the Behind chip, gets a 6% wash of its own colour. It has no
-  fill to darken.
 - A CI pill that works as a button gets an underline, as a link pill does, and
   changes no colour.
 - A hover fades in over 120 ms, ease-out. Letting go is instant, so a state
@@ -299,6 +297,30 @@ don't change.
 
 `web/src/lib/control-hover.component.ts` measures them in both themes at 390px,
 768px and 1280px, and the contrast tests pin the colours.
+
+## What a search matched
+
+A search marks what made each row match, so the reader can see why the row is
+there. It holds for every search box.
+
+- Each match sits in a `<mark>`: `--warning-bg` behind, `--ink` text and a 2px
+  `--warning` underline. No weight change, so marking moves nothing.
+- The marks follow the matcher. Numbers match from their start, so `41` marks
+  412 and not 1410, and every occurrence in a title is marked. One function
+  per search both matches and marks.
+- 200 ms after the last letter the marks flash once: 45% `--warning` mixed into
+  `--surface` and a 2px `--warning` ring, settling over 450 ms, ease-out. The
+  text colour never moves, and a live update doesn't flash again. Under
+  `prefers-reduced-motion: reduce` there is no flash. Forced colours use `Mark`
+  and `MarkText`.
+- A match is never hidden. A title, branch or author name whose matches all sit
+  past the cut shows whole, and so does a repository name a phone cuts short. A
+  linked issue behind "+N", or a failed job behind "+N more", moves in among the
+  shown ones. A Help result's snippet adds a short piece for a search word its
+  first one misses.
+- On a filled milestone chip the mark sits above the fill.
+- The marks stay until the search is cleared. Focus stays in the box, and the
+  result count is the only announcement.
 
 ## Dialog chrome
 

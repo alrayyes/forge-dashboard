@@ -43,6 +43,8 @@ describe('returnPath', () => {
     ['/%2e%2e/bots.html', '/bots.html'],
     ['/./issues.html', '/issues.html'],
     ['/settings.html#repositories', '/settings.html'],
+    ['/account.html', '/account.html'],
+    ['/account', '/account'],
     ['/bots.html#connections', '/bots.html'],
     ['/bots.html?q=a b', '/bots.html?q=a%20b'],
   ])('rebuilds %s', (next, want) => {
@@ -76,7 +78,7 @@ describe('returnPath', () => {
     '/login.html',
     '/login.html?next=%2Fbots.html',
     '/api/v1/auth/logout',
-    '/app.js',
+    '/favicon.svg',
     '/changelog.json',
     '/nope',
     // These don't parse as addresses at all.
@@ -106,6 +108,7 @@ describe('returnPageName', () => {
     expect(returnPageName('/pull-requests.html?q=x')).toBe('Pull requests');
     expect(returnPageName('/setup')).toBe('board setup');
     expect(returnPageName('/settings.html#connections')).toBe('Settings');
+    expect(returnPageName('/account.html')).toBe('Account');
   });
 
   test('says nothing for the front page', () => {

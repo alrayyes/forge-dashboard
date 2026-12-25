@@ -169,7 +169,7 @@ for (const scenario of ['stale', 'held'] as const)
       // the note the menu already prints.
       await rebase.hover();
       const shown = await row
-        .locator('.status-area-message, .row-action-reason, .row-action-note')
+        .locator('.status-area-message, .row-action-note')
         .evaluateAll(
           (els, words) =>
             els

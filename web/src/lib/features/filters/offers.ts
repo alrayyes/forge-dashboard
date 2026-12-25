@@ -57,8 +57,6 @@ export function distinctValues(
 export interface Choice {
   value: string;
   label: string;
-  /** Drawn but not offered: nothing would match (#6171). */
-  disabled?: boolean;
 }
 
 // populateSelect for options whose label isn't their value (the
@@ -73,11 +71,7 @@ export function populateChoices(
   for (const c of choices) {
     const option = document.createElement('option');
     option.value = c.value;
-    option.textContent = c.disabled ? `${c.label} (none)` : c.label;
-    if (c.disabled) {
-      option.disabled = true;
-      option.title = NO_MATCH_REASON;
-    }
+    option.textContent = c.label;
     select.appendChild(option);
   }
   // Saved picks are lowercase (the filter compares lowercase) while the page
@@ -135,17 +129,15 @@ export function ageChoices(
   );
 }
 
-// Every range is drawn (#6171). One no item falls in is disabled and says why,
-// unless it is the pick, which stays enabled so it can be taken off.
+// What the date filters list (#8494): the ranges some item falls in, plus the
+// pick, so it can be taken off.
 export function ageRanges(
   items: FilterableItem[],
   field: 'createdAt' | 'updatedAt',
   picked: string,
 ): Choice[] {
   const matching = new Set(ageChoices(items, field).map((c) => c.value));
-  return AGE_RANGES.map((r) =>
-    matching.has(r.value) || r.value === picked ? r : { ...r, disabled: true },
-  );
+  return AGE_RANGES.filter((r) => matching.has(r.value) || r.value === picked);
 }
 
 // The items the Forge filter is judged over: what the title and the repo
@@ -214,7 +206,7 @@ export const NO_MATCH_REASON = 'Nothing matches with the other filters';
 // alone never reaches touch or keyboard users.
 export const NO_MATCH_ID = 'filter-no-match-reason';
 
-function reasonElement(doc: Document | undefined): void {
+export function ensureNoMatchReason(doc: Document | undefined): void {
   if (!doc || doc.getElementById(NO_MATCH_ID)) return;
   const reason = doc.createElement('span');
   reason.id = NO_MATCH_ID;
@@ -242,7 +234,7 @@ function setOffered(
     button.title = NO_MATCH_REASON;
     button.setAttribute('aria-describedby', NO_MATCH_ID);
     if (locks) button.setAttribute('aria-disabled', 'true');
-    reasonElement(button.ownerDocument);
+    ensureNoMatchReason(button.ownerDocument);
     return;
   }
   delete button.dataset.noMatch;
@@ -492,22 +484,32 @@ export function dateFilterOffered(rows: number, value: string): boolean {
   return rows > 1 || value !== '';
 }
 
-// The refs segment's Yes and No.
+// The refs group's choices, each with how many it would list (#8459, #8489);
+// Any is the whole pool.
 export function offerRefs(
   groups: Iterable<HTMLElement>,
   pool: FilterableItem[],
   isPR: boolean,
   picked: string,
 ): void {
-  offerSegment(
-    groups,
-    'ref',
-    {
-      yes: pool.filter((i) => matchesRefs(i, isPR, 'yes')).length,
-      no: pool.filter((i) => matchesRefs(i, isPR, 'no')).length,
-    },
-    picked,
-  );
+  const count = (value: string) =>
+    pool.filter((i) => matchesRefs(i, isPR, value)).length;
+  const counts = {
+    yes: count('yes'),
+    closes: count('closes'),
+    refs: count('refs'),
+    no: count('no'),
+  };
+  const drawn = [...groups];
+  offerSegment(drawn, 'ref', counts, picked);
+  for (const group of drawn) {
+    for (const [value, n] of Object.entries({ any: pool.length, ...counts })) {
+      const shown = group
+        .querySelector<HTMLElement>(`[data-ref="${value}"]`)
+        ?.querySelector?.('.filter-pill-count');
+      if (shown) shown.textContent = String(n);
+    }
+  }
 }
 
 // The Blocked segment's Can start and Blocked, on the Issues page (#8047).

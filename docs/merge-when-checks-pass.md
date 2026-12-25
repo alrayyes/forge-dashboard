@@ -21,10 +21,14 @@ for. Merge the pull request it depends on first.
 
 ## Who does the merge
 
-On some forges the forge merges it. On Forgejo, Forge Dashboard does. It keeps
-your choice, and after the next refresh it merges the pull request once its
-checks have passed and Forgejo says it can. The pop-up shows **Managed by Forge
-Dashboard** beside the switch.
+On some forges the forge merges it. On Forgejo, Codeberg included, Forge
+Dashboard does. It keeps your choice, and after the next refresh it merges the
+pull request once its checks have passed and Forgejo says it can. The pop-up
+shows **Managed by Forge Dashboard** beside the switch.
+
+For that merge, Forge Dashboard has to be running: nothing merges while it's
+stopped. It merges with your Forgejo or Codeberg token, so the token needs
+permission to merge.
 
 Either way the pull request is merged with a method the repository allows. A
 pull request you didn't arm is never merged. A merge you scheduled on Forgejo

@@ -19,9 +19,9 @@ const PAGES = [
   {
     name: 'Insights',
     url: '/insights.html',
-    shows: '#insights-tracked',
-    text: '3 repositories tracked',
-    empty: '0 repositories tracked',
+    shows: '#issue-age-empty',
+    text: 'No open issues.',
+    empty: 'No open issues.',
     redirects: true,
     full: true,
   },

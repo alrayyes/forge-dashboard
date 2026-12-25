@@ -2,6 +2,7 @@ import { findAction, primaryAction } from '#lib/allowed-actions.js';
 import { autoUpdateBadge } from '#lib/auto-update.js';
 import { domSafeId, prKey } from '#lib/data/pull-key.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
+import { effectiveCi } from '#lib/effective-ci.js';
 import * as Filters from '#lib/filters.js';
 import { scheduledOnCopy } from '#lib/forge-copy.js';
 import { rowState } from '#lib/row-state.js';
@@ -132,9 +133,9 @@ export function autoUpdateHasRoom(bar: {
 // run) has no Auto-merge in the left slot, so Auto-update takes it and Merge
 // keeps the right-hand one (#7714). Where Auto-merge is there too, three
 // controls do not fit the 216px column, and Auto-update stays in the dialog.
-// The same goes for a row with open review threads: at 768px its "N open"
-// pill, the switch and Merge are 30px more than the 232px cell, so the row
-// would grow. The chip keeps saying the choice there.
+// The same goes for a row with open review threads, whose marker keeps saying
+// the choice. That was for room, while the "N open" pill sat in this cell; it
+// is in the title cell now (#8473) and the rule has not been revisited.
 export function autoUpdateBesideMerge(bar: {
   autoMerge: unknown;
   /** The row's Merge, when it is the live solid button. */
@@ -192,7 +193,10 @@ export function autoMergeCiWaitIsStale(
   ciDone: boolean,
 ): boolean {
   return (
-    pr.autoMerge?.code === 'checks_pending' && pr.ci === 'pending' && ciDone
+    pr.autoMerge?.code === 'checks_pending' &&
+    // What the snapshot said, with no live jobs over it.
+    effectiveCi(pr, null).status === 'pending' &&
+    ciDone
   );
 }
 
@@ -319,6 +323,13 @@ export function updateBranchBesidePrimary(
 ): boolean {
   if (primaryAction(pr)?.action === 'update_branch') return false;
   return updateBranchUsable(pr, mergeBusy);
+}
+
+// A row has at most two controls (#5886), so Update branch takes a place on it
+// only while the others leave one free (#8472). The pop-up's footer offers it
+// either way.
+export function updateBranchFits(others: readonly unknown[]): boolean {
+  return others.filter(Boolean).length < 2;
 }
 
 // A merged or closed row is settled: it keeps its badge and offers nothing.

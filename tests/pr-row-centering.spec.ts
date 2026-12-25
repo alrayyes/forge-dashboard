@@ -174,7 +174,6 @@ async function measure(page: Page): Promise<Measure[]> {
       const centres: Record<string, number> = {};
       for (const s of [
         '.ci-pill',
-        '.review-pill',
         '.merge-pill',
         '.row-action',
         '.activity',
@@ -223,7 +222,10 @@ test.describe('at 1280px', () => {
     await expect
       .poll(async () =>
         (await measure(page))
-          .filter((r) => /Clean|comment pill|failed/.test(r.title))
+          // A comment pill is something under the title (#8473).
+          .filter(
+            (r) => /Clean|failed/.test(r.title) && !/comment/.test(r.title),
+          )
           .filter(
             (m) =>
               !(
@@ -235,15 +237,12 @@ test.describe('at 1280px', () => {
       .toEqual([]);
   });
 
-  test('the comment pill sits on the CI pill line, and the CI pills line up down the list', async ({
-    page,
-  }) => {
+  test('the CI pills line up down the list', async ({ page }) => {
     await expect
       .poll(async () => {
         const info = await page.locator('#pr-rows > .row').evaluateAll((rows) =>
           rows.map((r) => {
             const ci = r.querySelector('.ci-pill')?.getBoundingClientRect();
-            const rv = r.querySelector('.review-pill')?.getBoundingClientRect();
             return {
               // Rows that fill the same columns share them; a row with both
               // columns, or a wait chip or note, keeps the list's (#5126).
@@ -253,17 +252,13 @@ test.describe('at 1280px', () => {
                   '.status-cell > .row-action-bar > *',
                 );
                 const lines = !!r.querySelector(
-                  '.status-cell-armed, .title-cell > .status-area, .status-cell > .wait-slot > *, .status-cell > .status-area, .status-cell > .auto-merge-status, .status-cell > .approve-link, .status-cell > .row-lock-cue',
+                  '.status-cell-armed, .title-cell > .status-area, .status-cell > .wait-slot > *, .status-cell > .status-area, .status-cell > .approve-link, .status-cell > .row-lock-cue',
                 );
                 return lines || (flags && action)
                   ? 'shared'
                   : `${flags} ${action}`;
               })(),
               ciLeft: ci?.left ?? 0,
-              reviewTop: rv?.top ?? null,
-              ciTop: ci?.top ?? 0,
-              reviewLeft: rv?.left ?? null,
-              ciRight: ci?.right ?? 0,
             };
           }),
         );
@@ -272,11 +267,6 @@ test.describe('at 1280px', () => {
             i.ciLeft - (info.find((o) => o.group === i.group)?.ciLeft ?? 0),
           ) > 1
             ? [`row ${n}: CI pill is not in the column`]
-            : []),
-          ...(i.reviewTop !== null &&
-          (Math.abs(i.reviewTop - i.ciTop) > 6 ||
-            (i.reviewLeft as number) <= i.ciRight)
-            ? [`row ${n}: comment pill is not on the CI pill line, after it`]
             : []),
         ]);
       })
@@ -297,16 +287,16 @@ test.describe('at 1280px', () => {
       }),
     ]);
     // Rows with the same filled columns share the action column (#5126).
-    // Update branch is the Behind chip's own button now (#7280), so it is not
-    // one of the column's.
+    // Update branch stands beside the primary (#8472), so it is not one of the
+    // column's.
     const lefts = await page
-      .locator('#pr-rows > .row .row-action:not(.behind-update)')
+      .locator('#pr-rows > .row .row-action:not(.row-action-update)')
       .evaluateAll((els) =>
         els.map((e) => {
           const r = e.closest('.row') as Element;
           const flags = !!r.querySelector('.status-cell > .status-flags');
           const lines = !!r.querySelector(
-            '.status-cell-armed, .title-cell > .status-area, .status-cell > .wait-slot > *, .status-cell > .status-area, .status-cell > .auto-merge-status, .status-cell > .approve-link, .status-cell > .row-lock-cue',
+            '.status-cell-armed, .title-cell > .status-area, .status-cell > .wait-slot > *, .status-cell > .status-area, .status-cell > .approve-link, .status-cell > .row-lock-cue',
           );
           return {
             group: lines || flags ? 'shared' : 'action only',
@@ -331,7 +321,7 @@ test.describe('at 1280px', () => {
 
 // Merge and Update branch used to stack as one block inside the action slot,
 // which made that row taller than its neighbours (#4518). Merge is the one
-// button in the action slot now, Update sits in the Behind chip (#7280), and
+// button of the pair that is solid, Update stands beside it (#8472), and
 // the row is as tall as a row with a single button.
 // https://github.com/alrayyes/forge-dashboard/issues/4518
 // The list is 62px narrower than the window, so a 1253px window is the 1191px
@@ -349,23 +339,23 @@ for (const width of [1280, 1253]) {
         .poll(() =>
           page.locator('#pr-rows > .row').evaluateAll((rows) => {
             const [one, both] = rows;
-            const btns = [
-              ...both.querySelectorAll('.row-action:not(.behind-update)'),
+            const boxes = [
+              ...both.querySelectorAll('.row-action-bar .row-action'),
             ].map((b) => b.getBoundingClientRect());
-            const update = both
-              .querySelector('.behind-widget .behind-update')
-              ?.getBoundingClientRect();
+            const [update, merge] = boxes;
             return {
-              buttons: btns.length,
-              // Update stands in the status cell, left of Merge's slot.
+              buttons: boxes.length,
+              // Update stands left of Merge, on the same line.
               updateBeforeMerge:
-                btns.length === 1 && !!update && update.right <= btns[0].left,
+                !!merge &&
+                update.right <= merge.left &&
+                Math.abs(update.top - merge.top) < 1,
               // clientHeight leaves out the last row's missing bottom border.
               heightDiff: Math.abs(both.clientHeight - one.clientHeight),
             };
           }),
         )
-        .toEqual({ buttons: 1, updateBeforeMerge: true, heightDiff: 0 });
+        .toEqual({ buttons: 2, updateBeforeMerge: true, heightDiff: 0 });
     });
 
     test('the buttons stay inside the row and the page does not scroll sideways', async ({
@@ -534,23 +524,19 @@ test.describe('at 390px', () => {
     await open(page, 390);
   });
 
-  test('the pills share one line, the action is one 44px button in the right-hand slot under a divider', async ({
+  test('the action is one 44px button in the right-hand slot under a divider', async ({
     page,
   }) => {
     const info = await page.locator('#pr-rows > .row').evaluateAll((rows) =>
       rows.map((r) => {
         const box = (s: string) => r.querySelector(s)?.getBoundingClientRect();
         const ci = box('.ci-pill');
-        const rv = box('.review-pill');
         const bar = r.querySelector('.row-action-bar');
-        // The action column's button: Update branch beside the Behind chip is
-        // not in it (#7280).
         const action = box('.row-action-bar .row-action');
         const rowBox = r.getBoundingClientRect();
         return {
           title: r.querySelector('.title-text')?.textContent ?? '',
           ciMid: ci ? ci.top + ci.height / 2 : null,
-          rvMid: rv ? rv.top + rv.height / 2 : null,
           ciBottom: ci?.bottom ?? 0,
           actionTop: action?.top ?? null,
           actionHeight: action?.height ?? null,
@@ -563,11 +549,6 @@ test.describe('at 390px', () => {
     );
     for (const i of info) {
       expect(i.ciMid, `${i.title} has a CI pill`).not.toBeNull();
-      if (i.rvMid !== null)
-        expect(
-          Math.abs(i.rvMid - (i.ciMid as number)),
-          i.title,
-        ).toBeLessThanOrEqual(TOLERANCE);
       if (i.actionTop !== null) {
         expect(i.actionHeight, i.title).toBeGreaterThanOrEqual(44);
         expect(i.actionWidth, i.title).toBeLessThan(i.rowWidth - 60);
@@ -596,14 +577,12 @@ test.describe('at 390px', () => {
       hasText: 'only offers Update',
     });
     await expect(row.locator('.row-action')).toHaveCount(1);
-    // It is the Behind chip's own button (#7280), so there is no action bar.
     await expect(
-      row.locator('.behind-widget').getByRole('button', {
+      row.locator('.row-action-bar').getByRole('button', {
         name: 'Update branch',
         exact: true,
       }),
-    ).toHaveText(/Update/);
-    await expect(row.locator('.row-action-bar')).toHaveCount(0);
+    ).toHaveText('Update branch');
   });
 });
 
@@ -657,9 +636,10 @@ test.describe('the one-line row and the root font size', () => {
   });
 });
 
-// Update branch is beside the Behind chip at every width (#7280), after the
-// pills in the status cell, so Tab reaches it last and the DOM order matches
-// the visual one. The note, where it moves under the title, holds words only.
+// Update branch is a bar button at every width (#8472), and the comment count
+// is in the title cell (#8473), before it, so Tab reaches them in the DOM order
+// that matches the visual one. The note, where it moves under the title, holds
+// words only.
 // Pinned so a change is a decision.
 test.describe('keyboard order of a row with a fix button', () => {
   const order = (page: Page) =>
@@ -677,22 +657,22 @@ test.describe('keyboard order of a row with a fix button', () => {
         ),
       );
 
-  test('at 1280px Update branch comes after the CI pill, with the Behind chip', async ({
+  test('at 1280px Update branch comes after the CI pill, with the row buttons', async ({
     page,
   }) => {
     await open(page, 1280, [BEHIND]);
     await expect
       .poll(() => order(page))
-      .toEqual(['title', 'ci', 'Update branch', 'comments']);
+      .toEqual(['title', 'comments', 'ci', 'Update branch']);
   });
 
-  test('at 390px the CI pill comes first, then Update branch with the Behind chip', async ({
+  test('at 390px the CI pill comes first, then Update branch with the row buttons', async ({
     page,
   }) => {
     await open(page, 390, [BEHIND]);
     await expect
       .poll(() => order(page))
-      .toEqual(['title', 'ci', 'Update branch', 'comments']);
+      .toEqual(['title', 'comments', 'ci', 'Update branch']);
   });
 });
 
@@ -708,8 +688,7 @@ for (const width of [1280, 1000, 390]) {
 }
 
 // Every pill that can sit in the flags slot (the merge-state pills in
-// lib/ui/merge-state.ts, the unconfirmed one included, and the
-// comment pill at its widest) has to fit its slot, or the action beside it
+// lib/ui/merge-state.ts, the unconfirmed one included) has to fit its slot, or the action beside it
 // covers the end of it. The slot is narrower than the status track's old
 // middle slot to leave room for two buttons, so the longest label is the one
 // at risk (#4518).
@@ -738,12 +717,6 @@ const FLAG_ROWS = [
       { action: 'close' },
     ],
   }),
-  pr(25, {
-    title: 'Widest comment pill',
-    reviewComments: 128,
-    conversationComments: 12,
-    unresolvedThreads: 44,
-  }),
   pr(26, {
     title: 'Conflicting with a comment pill',
     mergeStatus: 'conflicting',
@@ -765,23 +738,15 @@ for (const width of [1280, 1253]) {
             const title = row.querySelector('.title')?.textContent ?? '';
             if (!slot) return [];
             const box = slot.getBoundingClientRect();
-            // Update beside the Behind chip is part of the chip (#7280): it
-            // has to fit the slot, and is no action to stay clear of.
-            const actions = [
-              ...row.querySelectorAll('.row-action:not(.behind-update)'),
-            ].map((b) => b.getBoundingClientRect());
-            return [
-              ...slot.querySelectorAll(
-                '.merge-pill, .review-pill, .behind-widget',
-              ),
-            ]
+            const actions = [...row.querySelectorAll('.row-action')].map((b) =>
+              b.getBoundingClientRect(),
+            );
+            return [...slot.querySelectorAll('.merge-pill')]
               .map((pill) => ({ pill, r: pill.getBoundingClientRect() }))
               .filter(
                 ({ pill, r }) =>
                   r.right > box.right + 0.5 ||
-                  (!pill.closest('.behind-widget') &&
-                    !pill.matches('.behind-widget') &&
-                    actions.some((a) => r.right > a.left && r.left < a.right)),
+                  actions.some((a) => r.right > a.left && r.left < a.right),
               )
               .map(
                 ({ pill, r }) =>

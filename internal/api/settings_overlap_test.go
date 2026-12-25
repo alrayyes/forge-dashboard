@@ -9,11 +9,13 @@ import (
 	"testing"
 
 	"github.com/alrayyes/forge-dashboard/internal/api"
+	authpkg "github.com/alrayyes/forge-dashboard/internal/auth"
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/dbdsn"
 	"github.com/alrayyes/forge-dashboard/internal/oauth"
 	settingspkg "github.com/alrayyes/forge-dashboard/internal/settings"
 	"github.com/alrayyes/forge-dashboard/internal/sqlinterleave"
+	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -33,13 +35,13 @@ func newOverlapFixture(t *testing.T) *overlapFixture {
 
 	db, gate, err := sqlinterleave.Open(dbdsn.For(filepath.Join(t.TempDir(), "settings.db")))
 	require.NoError(t, err)
-	t.Cleanup(func() { _ = db.Close() })
+	t.Cleanup(func() { closeDatabase(t, db) })
 	cipher, err := settingspkg.NewCipher(testEncryptionKey(t))
 	require.NoError(t, err)
 	store := settingspkg.NewStore(db, cipher)
 	require.NoError(t, store.Init(t.Context()))
 
-	f := &overlapFixture{connFixture: &connFixture{forge: newFakeForgejoInstance(t), db: db, store: store}, gate: gate}
+	f := &overlapFixture{connFixture: &connFixture{forge: newFakeForgejoInstance(t), db: db, store: store, clientID: "client-id"}, gate: gate}
 	build := func(c settingspkg.Credentials) []dashboard.Source {
 		f.mu.Lock()
 		defer f.mu.Unlock()
@@ -49,7 +51,13 @@ func newOverlapFixture(t *testing.T) *overlapFixture {
 	}
 	srv, _, _, _, _ := newTestServerWithDatabase(t, build, false, 0, func(d *api.Deps) {
 		d.SettingsStore = store
-		d.ForgejoOAuth = oauth.NewForgejo(t.Context(), "client-id", "client-secret", connRedirect, store)
+		// One database for both, as the server has: a disconnect reads the passkeys.
+		d.AuthStore = authpkg.NewStore(db)
+		require.NoError(t, d.AuthStore.Init(t.Context()))
+		wa, err := webauthn.New(&webauthn.Config{RPID: testRPID, RPDisplayName: "Forge Board Test", RPOrigins: []string{testOrigin}})
+		require.NoError(t, err)
+		d.AuthService = authpkg.NewService(wa, d.AuthStore)
+		d.ForgejoOAuth = oauth.NewForgejo(t.Context(), connRedirect, store)
 		d.ForgejoOAuth.UseClientStore(store)
 		f.conn = d.ForgejoOAuth
 	})

@@ -40,7 +40,7 @@ func openGatedKeptStream(t *testing.T, source *gatedChecksSource) *keptStream {
 	srvURL, cookie, svc := newTestServerWithService(t, source, func(_ time.Duration, f func()) func() bool {
 		return time.AfterFunc(time.Millisecond, f).Stop
 	})
-	require.Eventually(t, func() bool { return len(svc.Get().PullRequests) == 1 }, 2*time.Second, 5*time.Millisecond)
+	require.Eventually(t, func() bool { return len(svc.Get().PullRequests) == 1 }, pollBudget, 5*time.Millisecond)
 	f := &keptChecksFixture{srvURL: srvURL, cookie: cookie, source: &source.keptChecksSource, svc: svc, t: t}
 	req, err := http.NewRequest(http.MethodGet, srvURL+"/api/v1/dashboard/stream?sid="+keptStreamID, nil)
 	require.NoError(t, err)

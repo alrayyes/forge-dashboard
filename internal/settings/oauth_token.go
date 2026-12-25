@@ -22,9 +22,39 @@ const oauthTokensSchema = `
 		forge TEXT PRIMARY KEY,
 		token TEXT NOT NULL,
 		updated_at TIMESTAMP NOT NULL,
-		needs_sign_in INTEGER NOT NULL DEFAULT 0
+		needs_sign_in INTEGER NOT NULL DEFAULT 0,
+		sign_in_revoked INTEGER NOT NULL DEFAULT 0
 	);
 `
+
+// keepSignInRevoked adds the revocation column to a database made before it
+// existed. No link in one has been revoked.
+func (s *Store) keepSignInRevoked(ctx context.Context) error {
+	var has int
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info('oauth_tokens') WHERE name = 'sign_in_revoked'`).Scan(&has)
+	if err != nil {
+		return fmt.Errorf("settings: look for the sign-in revocation: %w", err)
+	}
+	if has > 0 {
+		return nil
+	}
+	if _, err := s.db.ExecContext(ctx, `ALTER TABLE oauth_tokens ADD COLUMN sign_in_revoked INTEGER NOT NULL DEFAULT 0`); err != nil {
+		return fmt.Errorf("settings: add the sign-in revocation: %w", err)
+	}
+
+	return nil
+}
+
+// RevokeSignIns turns forge sign-in off for every link inside tx, keeping the
+// links and their tokens. It is for a passkey reset, which has no cipher to
+// reseal the links with. Only turning sign-in on again lifts it.
+func (s *Store) RevokeSignIns(ctx context.Context, tx *sql.Tx) error {
+	if _, err := tx.ExecContext(ctx, `UPDATE oauth_tokens SET sign_in_revoked = 1`); err != nil {
+		return fmt.Errorf("settings: revoke forge sign-in: %w", err)
+	}
+
+	return nil
+}
 
 // MarkOAuthNeedsSignIn records that the forge rejected the link's refresh
 // token, so only a new sign-in can revive it. It never creates a link, and
@@ -74,7 +104,7 @@ func (s *Store) SaveOAuthToken(ctx context.Context, forge, instance string, toke
 
 	// A row that can't be read or opened carries no id or opt-in worth keeping.
 	if blob, err := s.readOAuthBlob(ctx, tx, forge); err == nil && sameInstance(blob.Instance, instance) {
-		next.AccountID, next.SignIn = blob.AccountID, blob.SignIn
+		next.AccountID, next.AvatarURL, next.SignIn = blob.AccountID, blob.AvatarURL, blob.SignIn
 	}
 
 	if err := s.writeOAuthBlob(ctx, tx, forge, next); err != nil {
@@ -89,9 +119,18 @@ func (s *Store) SaveOAuthToken(ctx context.Context, forge, instance string, toke
 }
 
 // SaveOAuthAccount stores the token pair of a new link together with the
-// immutable id of the account that granted it, replacing any earlier link.
-func (s *Store) SaveOAuthAccount(ctx context.Context, forge, instance string, accountID int64, token *oauth2.Token) error {
-	return s.writeOAuthBlob(ctx, s.db, forge, sealedToken{Instance: instance, AccountID: accountID, Token: token})
+// immutable id of the account that granted it and the address of its picture,
+// replacing any earlier link. The sign-in opt-in follows keepSignIn's rule.
+func (s *Store) SaveOAuthAccount(ctx context.Context, forge, instance string, accountID int64, avatarURL string, token *oauth2.Token) error {
+	next := sealedToken{Instance: instance, AccountID: accountID, AvatarURL: avatarURL, Token: token}
+
+	return s.inWriteTx(ctx, "save oauth account", func(tx *sql.Tx) error {
+		if err := s.keepSignIn(ctx, tx, forge, &next); err != nil {
+			return err
+		}
+
+		return s.writeOAuthBlob(ctx, tx, forge, next)
+	})
 }
 
 func sameInstance(a, b string) bool {
@@ -112,8 +151,9 @@ func (s *Store) writeOAuthBlob(ctx context.Context, q queryer, forge string, blo
 
 	_, err = q.ExecContext(ctx, `
 		INSERT INTO oauth_tokens (forge, token, updated_at, needs_sign_in) VALUES (?, ?, CURRENT_TIMESTAMP, 0)
-		ON CONFLICT (forge) DO UPDATE SET token = excluded.token, updated_at = excluded.updated_at, needs_sign_in = 0`,
-		forge, sealed,
+		ON CONFLICT (forge) DO UPDATE SET token = excluded.token, updated_at = excluded.updated_at, needs_sign_in = 0,
+			sign_in_revoked = CASE WHEN ? THEN 0 ELSE sign_in_revoked END`,
+		forge, sealed, blob.SignIn,
 	)
 	if err != nil {
 		return fmt.Errorf("settings: save oauth token: %w", err)
@@ -125,8 +165,9 @@ func (s *Store) writeOAuthBlob(ctx context.Context, q queryer, forge string, blo
 // readOAuthBlob opens forge's sealed row: ErrNotFound when never linked.
 func (s *Store) readOAuthBlob(ctx context.Context, q queryer, forge string) (sealedToken, error) {
 	var sealed string
+	var revoked bool
 
-	err := q.QueryRowContext(ctx, `SELECT token FROM oauth_tokens WHERE forge = ?`, forge).Scan(&sealed)
+	err := q.QueryRowContext(ctx, `SELECT token, sign_in_revoked FROM oauth_tokens WHERE forge = ?`, forge).Scan(&sealed, &revoked)
 	if errors.Is(err, sql.ErrNoRows) {
 		return sealedToken{}, ErrNotFound
 	}
@@ -137,12 +178,15 @@ func (s *Store) readOAuthBlob(ctx context.Context, q queryer, forge string) (sea
 
 	raw, err := s.cipher.DecryptBound(sealed, oauthAAD(forge))
 	if err != nil {
-		return sealedToken{}, err
+		return sealedToken{}, fmt.Errorf("%w: %w", errBadOAuthBlob, err)
 	}
 
 	var blob sealedToken
 	if err := json.Unmarshal([]byte(raw), &blob); err != nil || blob.Token == nil {
 		return sealedToken{}, fmt.Errorf("settings: decode oauth token: %w", errBadOAuthBlob)
+	}
+	if revoked {
+		blob.SignIn = false
 	}
 
 	return blob, nil
@@ -171,11 +215,22 @@ func (s *Store) LinkedAccount(ctx context.Context, forge string) (instance strin
 	return blob.Instance, blob.AccountID, nil
 }
 
-// RecordOAuthAccountID adds the account id to a link that has none, keeping
-// its token pair. It does nothing when forge is not linked, is linked to
-// another instance, or already has an id, so a link that was replaced in the
-// meantime is never touched.
-func (s *Store) RecordOAuthAccountID(ctx context.Context, forge, instance string, id int64) error {
+// LinkedAvatar returns the address of the linked account's picture, "" while
+// none is recorded, or ErrNotFound when the forge was never linked.
+func (s *Store) LinkedAvatar(ctx context.Context, forge string) (string, error) {
+	blob, err := s.readOAuthBlob(ctx, s.db, forge)
+	if err != nil {
+		return "", err
+	}
+
+	return blob.AvatarURL, nil
+}
+
+// RecordOAuthAccount adds the account id and the picture's address to a link
+// that lacks them, keeping its token pair. It does nothing when forge is not
+// linked, is linked to another instance or to another account, so a link that
+// was replaced in the meantime is never touched.
+func (s *Store) RecordOAuthAccount(ctx context.Context, forge, instance string, id int64, avatarURL string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("settings: record oauth account: %w", err)
@@ -191,11 +246,18 @@ func (s *Store) RecordOAuthAccountID(ctx context.Context, forge, instance string
 		return err
 	}
 
-	if blob.AccountID != 0 || !sameInstance(blob.Instance, instance) {
+	if !sameInstance(blob.Instance, instance) || (blob.AccountID != 0 && blob.AccountID != id) {
+		return nil
+	}
+
+	if blob.AccountID == id && (blob.AvatarURL != "" || avatarURL == "") {
 		return nil
 	}
 
 	blob.AccountID = id
+	if blob.AvatarURL == "" {
+		blob.AvatarURL = avatarURL
+	}
 
 	if err := s.rewriteOAuthBlob(ctx, tx, forge, blob); err != nil {
 		return err
@@ -222,7 +284,9 @@ func (s *Store) rewriteOAuthBlob(ctx context.Context, q queryer, forge string, b
 		return err
 	}
 
-	if _, err := q.ExecContext(ctx, `UPDATE oauth_tokens SET token = ? WHERE forge = ?`, sealed, forge); err != nil {
+	if _, err := q.ExecContext(ctx,
+		`UPDATE oauth_tokens SET token = ?, sign_in_revoked = CASE WHEN ? THEN 0 ELSE sign_in_revoked END WHERE forge = ?`,
+		sealed, blob.SignIn, forge); err != nil {
 		return fmt.Errorf("settings: rewrite oauth token: %w", err)
 	}
 
@@ -235,6 +299,8 @@ type sealedToken struct {
 	// AccountID is the forge's immutable id for the linked account, 0 for a
 	// link sealed before it was recorded.
 	AccountID int64 `json:"accountId,omitempty"`
+	// AvatarURL is where the linked account's picture is, "" until read.
+	AvatarURL string `json:"avatarUrl,omitempty"`
 	// SignIn is the owner's opt-in to sign in to the dashboard with this
 	// account. It sits in the sealed blob so a database edit can't switch it
 	// on, and a new link starts without it.

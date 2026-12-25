@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -102,6 +103,26 @@ func TestGitHubAppRuntime_ANewAppIDRevokesAndForgetsWhatTheOldOneGranted(t *test
 	rows, err := store.Installations(t.Context())
 	require.NoError(t, err)
 	assert.Empty(t, rows)
+}
+
+func TestGitHubAppRuntime_ANewAppIDIsRefusedWhileItsSignInIsTheOnlyWayIn(t *testing.T) {
+	t.Parallel()
+	store := savedSettings(t)
+	urls, asked := revokeServer(t, http.StatusNoContent)
+	rt, _ := newRuntime(t, store, urls, otherIdentity)
+	require.NoError(t, store.SaveOAuthAccount(t.Context(), "github", urls.Web, 42, "",
+		&oauth2.Token{AccessToken: "at", RefreshToken: "rt", Expiry: time.Now().Add(time.Hour)}))
+	require.NoError(t, store.SetSignIn(t.Context(), "github", true))
+	store.SetPasskeys(func(context.Context, *sql.Tx) (bool, error) { return false, nil })
+	require.NoError(t, store.SaveGitHubApp(t.Context(), runtimeSavedApp()))
+
+	_, err := rt.Apply(t.Context())
+
+	require.ErrorIs(t, err, settings.ErrLastWayIn)
+	assert.Empty(t, asked(), "nothing is revoked for a change that is refused")
+	linked, err := store.HasOAuthToken(t.Context(), "github")
+	require.NoError(t, err)
+	assert.True(t, linked)
 }
 
 func TestGitHubAppRuntime_ARefusedRevocationStillForgetsAndSaysSo(t *testing.T) {

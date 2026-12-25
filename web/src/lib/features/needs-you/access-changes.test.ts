@@ -1,9 +1,5 @@
 import { expect, test } from 'bun:test';
-import {
-  type AccessChange,
-  answerAccessChange,
-  createAccessChanges,
-} from './access-changes.js';
+import { type AccessChange, createAccessChanges } from './access-changes.js';
 
 const change = (id: string): AccessChange => ({
   id,
@@ -45,6 +41,20 @@ test('reads the list and hands it over', async () => {
   expect(held).toEqual([['a', 'b']]);
 });
 
+test('a hidden change is handed over too', async () => {
+  const { read, waiting, held } = harness();
+
+  const done = read();
+  waiting[0]?.(
+    Response.json({
+      changes: [{ ...change('a'), hidden: true }, change('b')],
+    }),
+  );
+  await done;
+
+  expect(held).toEqual([['a', 'b']]);
+});
+
 test('a reply older than one already handed over is dropped', async () => {
   const { read, waiting, held } = harness();
 
@@ -69,35 +79,4 @@ test.each([
   await done;
 
   expect(held).toEqual([]);
-});
-
-test('dismiss and restore post to the change, and say whether it was kept', async () => {
-  const posted: [string, string | undefined][] = [];
-  const post = async (url: string, init?: RequestInit) => {
-    posted.push([url, init?.method]);
-    return new Response(null, { status: 204 });
-  };
-
-  expect(await answerAccessChange('abc', 'dismiss', post)).toBe(true);
-  expect(await answerAccessChange('abc', 'restore', post)).toBe(true);
-
-  expect(posted).toEqual([
-    ['/api/v1/access-changes/abc/dismiss', 'POST'],
-    ['/api/v1/access-changes/abc/restore', 'POST'],
-  ]);
-});
-
-test('a refused or failed answer is not kept', async () => {
-  expect(
-    await answerAccessChange(
-      'a',
-      'dismiss',
-      async () => new Response('', { status: 404 }),
-    ),
-  ).toBe(false);
-  expect(
-    await answerAccessChange('a', 'dismiss', async () => {
-      throw new Error('offline');
-    }),
-  ).toBe(false);
 });

@@ -59,6 +59,8 @@ const trackedRepo = {
   ignoredIssues: false,
   autoUpdateBranch: false,
   rebaseBots: false,
+  autoUpdateBranchOwn: false,
+  rebaseBotsOwn: false,
 };
 
 const issueOf = (number: number) => ({

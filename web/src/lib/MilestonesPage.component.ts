@@ -16,7 +16,11 @@ async function open(milestones: unknown[] = LIST, extra = {}) {
   const answer = reply(milestones, extra);
   window.fetch = ((url: string) => {
     asked.push(String(url));
-    return answer(url);
+    // The dialog is mounted once on the page and outlives a test, so a read of
+    // its own gets no answer: one that did could go on into a later test.
+    return String(url).includes('/issues?')
+      ? new Promise<Response>(() => {})
+      : answer(url);
   }) as unknown as typeof fetch;
   await page.viewport(1280, 900);
   await render(MilestonesPage);
@@ -25,8 +29,11 @@ async function open(milestones: unknown[] = LIST, extra = {}) {
 
 beforeEach(() => {
   registerForgeCapabilities([
-    { forge: 'github', capabilities: { label: 'GitHub' } },
-    { forge: 'forgejo', capabilities: { label: 'Forgejo' } },
+    { forge: 'github', capabilities: { label: 'GitHub', brandMark: 'github' } },
+    {
+      forge: 'forgejo',
+      capabilities: { label: 'Forgejo', brandMark: 'forgejo' },
+    },
   ] as never);
   document.documentElement.setAttribute('data-theme', 'light');
 });
@@ -37,9 +44,47 @@ afterEach(() => {
   document.documentElement.removeAttribute('data-theme');
 });
 
+// The list can be read before the dashboard has named any forge (#8511).
+test('names and marks the forges a later read teaches', async () => {
+  resetForgeCapabilities();
+  await open();
+  const forge = () => page.getByRole('radiogroup', { name: 'Forge' });
+  await expect
+    .element(forge().getByRole('radio', { name: /^github/ }))
+    .toBeVisible();
+  expect(document.querySelector('.mile-repo .forge-mark')).toBeNull();
+
+  registerForgeCapabilities([
+    { forge: 'github', capabilities: { label: 'GitHub', brandMark: 'github' } },
+    {
+      forge: 'forgejo',
+      capabilities: { label: 'Forgejo', brandMark: 'forgejo' },
+    },
+  ] as never);
+
+  await expect
+    .element(forge().getByRole('radio', { name: /^GitHub/ }))
+    .toBeVisible();
+  await expect
+    .element(forge().getByRole('radio', { name: /^Forgejo/ }))
+    .toBeVisible();
+  await expect
+    .poll(() => document.querySelectorAll('.mile-repo .forge-mark').length)
+    .toBe(rows().length);
+});
+
 const rows = () => [...document.querySelectorAll('.mile-row')] as HTMLElement[];
 const titles = () =>
-  rows().map((r) => r.querySelector('button.milestone-chip')?.textContent);
+  rows().map((r) => r.querySelector('button.mile-title')?.textContent?.trim());
+const counts = (r: HTMLElement) =>
+  [...r.querySelectorAll('.mile-counts > span')].map((s) => s.textContent);
+const fill = (r: HTMLElement) => {
+  const bar = r.querySelector('.milestone-meter') as HTMLElement;
+  const part = bar.firstElementChild as HTMLElement;
+  return part.getBoundingClientRect().width / bar.clientWidth;
+};
+const titleButton = (name: string) =>
+  page.getByRole('button', { name, exact: true });
 
 test('reads every milestone in one call', async () => {
   await open();
@@ -59,20 +104,40 @@ test('shows the open milestones by due date, the undated last', async () => {
   );
 });
 
-test('a milestone with nothing left open says so', async () => {
+test('a milestone with nothing left open says so once, over a full bar', async () => {
   await open();
   const done = rows()[3];
-  expect(done.textContent).toContain('All done: nothing left open');
+  expect(counts(done)).toEqual(['All 5 closed']);
+  await expect.poll(() => fill(done)).toBeCloseTo(1, 2);
   expect(done.dataset.edge).toBe('done');
 });
 
-test('an overdue milestone has the amber edge and the overdue chip', async () => {
+test('progress is said once, beside a bar filled to the share (#8493)', async () => {
+  await open([{ ...LIST[0], openCount: 1, closedCount: 11 }]);
+  const row = rows()[0];
+  expect(counts(row)).toEqual(['11 of 12 closed', '1 open']);
+  expect(row.textContent?.match(/11/g)).toHaveLength(1);
+  await expect.poll(() => fill(row)).toBeCloseTo(11 / 12, 2);
+  const bar = row.querySelector('.milestone-meter') as HTMLElement;
+  expect(bar.getAttribute('aria-hidden')).toBe('true');
+  expect(row.querySelector('[role="meter"], [role="progressbar"]')).toBeNull();
+  expect(row.querySelector('.milestone-pill')).toBeNull();
+});
+
+test('a milestone with no issues says so, with a grey edge (#8493)', async () => {
+  await open([{ ...LIST[0], dueOn: null, openCount: 0, closedCount: 0 }]);
+  const row = rows()[0];
+  expect(counts(row)).toEqual(['No issues yet']);
+  expect(fill(row)).toBe(0);
+  expect(row.dataset.edge).toBe('empty');
+});
+
+test('the title is the name in full, described by the progress (#8493)', async () => {
   await open();
-  expect(rows()[0].dataset.edge).toBe('overdue');
-  expect(rows()[0].querySelector('.attr-chip.overdue')?.textContent).toMatch(
-    /^\s*Overdue since/,
-  );
-  expect(rows()[1].dataset.edge).toBe('open');
+  const button = titleButton('Overdue one');
+  await expect
+    .element(button)
+    .toHaveAccessibleDescription('4 of 7 closed 3 open');
 });
 
 test('Overdue shows only the open milestones past their due date', async () => {
@@ -154,13 +219,74 @@ test('pages hold 25', async () => {
   await expect.poll(() => rows().length).toBe(5);
 });
 
-test('the milestone chip opens the milestone dialog', async () => {
+test('the milestone title, by click, Enter and Space, and a click on the row body open the milestone dialog (#8437, #8493)', async () => {
   await open();
-  window.fetch = realFetch;
-  await userEvent.click(
-    page.getByRole('button', { name: /Milestone: Overdue one/ }),
-  );
+  await userEvent.click(titleButton('Overdue one'));
   await expect.element(page.getByRole('dialog')).toBeVisible();
+  expect(asked.at(-1)).toContain('/milestones/github/demo-org/gadget-api/1/');
+  // The dialog is mounted once for the page's life, so the row click is the
+  // second step of this test and not a test of its own.
+  const dialog = document.querySelector(
+    '#milestone-dialog',
+  ) as HTMLDialogElement;
+  const title = titleButton('Overdue one').element() as HTMLButtonElement;
+  // The close event is queued, so wait for it: opening again before it lands
+  // lets the late handler forget the new opener.
+  const closeWithEscape = async () => {
+    const closed = new Promise((resolve) =>
+      dialog.addEventListener('close', resolve, { once: true }),
+    );
+    await userEvent.keyboard('{Escape}');
+    await closed;
+    // Closing hands focus back to the title, however it was opened.
+    expect(document.activeElement).toBe(title);
+  };
+  await closeWithEscape();
+  for (const press of ['{Enter}', ' ']) {
+    title.focus();
+    await userEvent.keyboard(press);
+    await expect.poll(() => dialog.open).toBe(true);
+    await closeWithEscape();
+  }
+  const note = rows()[0].querySelector('.mile-counts') as HTMLElement;
+  await userEvent.click(page.elementLocator(note));
+  await expect.poll(() => dialog.open).toBe(true);
+});
+
+// The milestone dialog is mounted once, on the first open, so no dialog yet
+// counts as closed.
+const dialogOpen = () =>
+  document.querySelector<HTMLDialogElement>('#milestone-dialog')?.open ?? false;
+
+test('the repository link keeps its own click, and the title is the only button in a row (#8437)', async () => {
+  await open();
+  const row = rows()[0];
+  const link = row.querySelector('a.repo-link') as HTMLAnchorElement;
+  link.addEventListener('click', (e) => e.preventDefault());
+  link.click();
+  expect(dialogOpen()).toBe(false);
+  expect(row.querySelectorAll('button')).toHaveLength(1);
+});
+
+test('selecting text in a row does not open the milestone (#8437)', async () => {
+  await open();
+  const row = rows()[0];
+  const note = row.querySelector('.mile-counts') as HTMLElement;
+  // The dialog is mounted once and its element is torn down between tests, so
+  // count the row's hand-over to the title, which is what opens it.
+  let handedOver = 0;
+  row
+    .querySelector('button.mile-title')
+    ?.addEventListener('click', () => handedOver++);
+  getSelection()?.selectAllChildren(note);
+  expect(getSelection()?.isCollapsed).toBe(false);
+  note.click();
+  expect(handedOver).toBe(0);
+  expect(dialogOpen()).toBe(false);
+  // With the selection gone, the same click goes to the title.
+  getSelection()?.removeAllRanges();
+  note.click();
+  expect(handedOver).toBe(1);
 });
 
 test('says so when no repository has a milestone', async () => {
@@ -244,6 +370,9 @@ test('a chosen pill the other filters leave empty says it matches nothing', asyn
   // drawn in front of the words.
   const chosen = radio('Due', /Overdue/);
   await expect.element(chosen).toHaveAttribute('data-no-match', 'true');
+  await expect
+    .element(chosen)
+    .toHaveAccessibleDescription('Nothing matches with the other filters');
   await expect.element(chosen).toHaveTextContent('Overdue matches nothing');
   await expect.element(chosen).toHaveAttribute('aria-checked', 'true');
 });
@@ -286,4 +415,15 @@ test('Clear filters in the sheet puts every filter back', async () => {
   expect(rows()).toHaveLength(5);
   await userEvent.click(sheet.getByRole('button', { name: 'Clear filters' }));
   expect(rows()).toHaveLength(4);
+});
+
+test("each forge pill carries its forge's mark", async () => {
+  await open();
+  const marks = document.querySelectorAll(
+    '[aria-labelledby="milestones-forge-label"] svg.forge-mark',
+  );
+  expect([...marks].map((m) => m.getAttribute('data-mark')).sort()).toEqual([
+    'forgejo',
+    'github',
+  ]);
 });

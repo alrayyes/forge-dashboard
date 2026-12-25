@@ -221,7 +221,7 @@ type Client struct {
 	// permanentError, when non-empty, makes every Fetch report this forge
 	// as unreachable with this exact reason (#620) — used by
 	// NewUnreachableClient for a credential that failed to construct at
-	// all (an App installation with no PAT to fall back to), so the
+	// all (an App installation whose key is refused), so the
 	// failure surfaces as a real forge-health error instead of the
 	// source silently never being added.
 	permanentError string
@@ -491,9 +491,8 @@ func (c *Client) SetStats(counters *apistats.Counters, credential string) {
 
 // NewUnreachableClient returns a Client whose Fetch always reports reason
 // as an unreachable GitHub forge (#620) — used when an App installation's
-// credentials fail to construct and there's no personal access token to
-// fall back to, so the failure surfaces as a real forge-health error
-// instead of the GitHub source silently never being added at all.
+// credentials fail to construct, so the failure surfaces as a real
+// forge-health error instead of the GitHub source silently never being added at all.
 func NewUnreachableClient(reason string) *Client {
 	return &Client{permanentError: reason}
 }
@@ -4061,6 +4060,7 @@ func (c *Client) appendFetched(ctx context.Context, res *dashboard.Result, fetch
 		row := withAdvisories(mainBranchFrom(fullName, r.URL, r.LatestRelease, r.DefaultBranchRef), advisories[fullName])
 		row.Unreleased = unreleased[fullName]
 		row.Deployments = deployments[fullName]
+		row.RegistryReleases = c.keptRegistryReleases(fullName)
 		res.MainBranches = append(res.MainBranches, row)
 	}
 	c.resolveAmbiguousBehind(ctx, res.PullRequests, behindChecks)

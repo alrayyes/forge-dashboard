@@ -5,7 +5,6 @@ import {
   authorChoices,
   type FilterableItem,
   heldPicks,
-  loadState,
   matchesFilters,
   reconcilePick,
   releaseAllHeld,
@@ -223,57 +222,6 @@ describe('a hand-edited partial login', () => {
   });
 });
 
-// An author saved as the bare login, from before logins were qualified by
-// forge, is no longer rewritten (#5182): it is ignored, not held aside and not
-// saved back. The forge-qualified picks beside it stay.
-describe('an author saved as a bare login by an earlier release', () => {
-  const fresh = (): SharedFilterState => ({
-    shared: {},
-    pr: {},
-    issue: {},
-    view: {},
-  });
-  const offered = ['forgejo:ryan', 'github:ann', 'github:ryan'];
-  const realDocument = globalThis.document;
-  afterEach(() => {
-    Object.assign(globalThis, { document: realDocument });
-  });
-
-  test('from the server copy reads as no author', () => {
-    const s = fresh();
-    applyServerState(s, { shared: { author: 'ryan' } });
-    expect(s.shared.author).toBe('');
-    expect(reconcilePick(s, 'author', offered, true)).toBe(false);
-    expect(heldPicks()).toEqual([]);
-  });
-
-  test('from the cookie reads as no author', () => {
-    const saved = { shared: { author: 'Ryan' }, pr: {}, issue: {}, view: {} };
-    Object.assign(globalThis, {
-      document: {
-        cookie: `forge-board-filters=${encodeURIComponent(JSON.stringify(saved))}`,
-      },
-    });
-    const s = loadState();
-    expect(s.shared.author).toBe('');
-    expect(reconcilePick(s, 'author', offered, true)).toBe(false);
-    expect(heldPicks()).toEqual([]);
-  });
-
-  test('keeps the forge-qualified picks beside it', () => {
-    const s = fresh();
-    applyServerState(s, { shared: { author: 'ryan\ngithub:ann\nghost' } });
-    expect(s.shared.author).toBe('github:ann');
-  });
-
-  test('a forge-qualified login nothing offers is still set aside', () => {
-    const s = fresh();
-    applyServerState(s, { shared: { author: 'github:ghost' } });
-    expect(reconcilePick(s, 'author', offered, true)).toBe(true);
-    expect(heldPicks().map((h) => h.text)).toEqual(['ghost']);
-  });
-});
-
 describe('picks the page does not offer', () => {
   const state = (shared: Record<string, string>): SharedFilterState => ({
     shared,
@@ -281,6 +229,14 @@ describe('picks the page does not offer', () => {
     issue: {},
     view: {},
   });
+
+  test('a forge-qualified login nothing offers is still set aside', () => {
+    const s: SharedFilterState = { shared: {}, pr: {}, issue: {}, view: {} };
+    applyServerState(s, { shared: { author: 'github:ghost' } });
+    expect(reconcilePick(s, 'author', ['github:ann'], true)).toBe(true);
+    expect(heldPicks().map((h) => h.text)).toEqual(['ghost']);
+  });
+
   test('repos are set aside and the rest stay picked, named without the forge', () => {
     const s = state({ repo: 'github:a/b\ngithub:gone/x' });
     expect(reconcilePick(s, 'repo', ['github:a/b'], true)).toBe(true);

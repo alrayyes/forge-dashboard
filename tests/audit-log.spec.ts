@@ -101,6 +101,8 @@ async function serve(
             ignoredIssues: false,
             autoUpdateBranch: false,
             rebaseBots: false,
+            autoUpdateBranchOwn: false,
+            rebaseBotsOwn: false,
           },
         ],
       }),

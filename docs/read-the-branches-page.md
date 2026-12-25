@@ -1,18 +1,18 @@
 # Read the Branches page
 
 **Branches** is the first item in the navigation and the page you land on. It
-shows the CI status of the default branch of every repository you track, so a
-broken main shows. A repo you ignore for pull requests is left out.
+shows the default branch's CI status for every repository you track. A repo you
+ignore for pull requests is left out.
 
 ## What a row shows
 
-The status sits top right. A
-running branch is amber with a spinner. A finished one reads **Passed**,
-**Failed** or **Cancelled**. A branch with no pipeline gets a quiet **No
-pipeline** note instead, which isn't a button.
+A wide window shows columns: repository, commit, author and date, CI. A narrow
+one stacks them. A running branch is amber with a spinner. A finished one reads
+**Passed**, **Failed** or **Cancelled**. A branch with no pipeline gets a quiet
+**No pipeline** note.
 
-Beside the status you get the repo, the branch, the short SHA, the subject and
-author of the newest commit, how long ago the run finished and how long it ran.
+The commit column has the subject, branch and short SHA. By the author is when
+the run finished and how long it ran, or, until then, when the commit was made.
 Failing jobs show as chips that open the pipeline.
 
 - A branch whose only trouble is a cancelled run reads **Cancelled**.
@@ -24,7 +24,7 @@ start](when-a-run-is-held-or-doesnt-start.md).
   notes and a release link. Drafts and pre-releases don't count.
 - A GitHub repo with unreleased work gets an **Unreleased** line.
 - A **Deployed** line: [what it shows](read-the-deployed-line.md).
-- A public repo's row ends with its star and fork counts. Zeros and phones
+- A public repo shows its star and fork counts under its name. Zeros and phones
   leave them out.
 - A repo with open advisories shows a pill with the count and the worst
   severity. See [Read the advisory dialog](read-the-advisory-dialog.md).
@@ -62,9 +62,8 @@ Hover the mark for the reason. See [When a forge can't be
 reached](when-a-forge-cant-be-reached.md) and [Read the rate limit
 gauges](read-the-rate-limit-gauges.md).
 
-If the live connection drops, it reads the list
-again and reconnects. After five failed attempts in a row it shows what it last
-read until you reload.
+If the live connection drops, it reconnects and rereads. After five failed
+attempts in a row it shows what it last read until you reload.
 
 ## Next
 

@@ -287,8 +287,8 @@ func (behindDependabotSource) Fetch(context.Context) dashboard.Result {
 // autoUpdateOne has auto-update on for octocat/one and nothing else.
 type autoUpdateOne struct{}
 
-func (autoUpdateOne) AutoUpdateBranchRepos(context.Context) (map[string]struct{}, error) {
-	return map[string]struct{}{"github/octocat/one": {}}, nil
+func (autoUpdateOne) AutoUpdateBranchSetting(context.Context) (dashboard.RepoSetting, error) {
+	return dashboard.OwnOn(map[string]struct{}{"github/octocat/one": {}}), nil
 }
 
 func (autoUpdateOne) PullRequestAutoUpdates(context.Context) (map[string]bool, error) {

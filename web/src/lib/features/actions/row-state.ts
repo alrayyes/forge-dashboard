@@ -1,6 +1,5 @@
 import type { ActionCode } from '#lib/action-error.js';
 import { appVersion } from '#lib/app-version.js';
-import { forgeHoldsArmed as forgeHolds } from '#lib/auto-merge-adapter.js';
 import { prKey } from '#lib/data/pull-key.js';
 import type {
   ActionState,
@@ -10,7 +9,6 @@ import type {
 } from '#lib/data/wire.js';
 import { dependabotActionKey } from '#lib/dependabot-action.js';
 import type { ActionRef, BotRequest } from '#lib/feedback.js';
-import { scheduledOnCopy } from '#lib/forge-copy.js';
 import type { LockInfo } from '#lib/lock-info.js';
 import { rowClaim } from '#lib/row-claim.js';
 import { rowStateBlock } from '#lib/row-state-block.js';
@@ -125,17 +123,6 @@ export function botRequestOf(
 // forge, repository, number and merge time. The server lists them for
 // ten minutes, so a reload inside that window must not say it again.
 export const AUTO_MERGED_SEEN_KEY = 'forge-dashboard.auto-merged-seen';
-
-export function cancelAutoMergeLabel(
-  item: PullRequestItem,
-  requesting: boolean,
-): string {
-  return requesting
-    ? 'Cancelling auto-merge'
-    : forgeHolds(item)
-      ? scheduledOnCopy(item.forge).cancelLabel
-      : 'Cancel auto-merge';
-}
 
 export const waiting = (entry: ActionState | undefined) =>
   entry?.phase === 'queued' || entry?.phase === 'rebasing';

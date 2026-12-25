@@ -310,7 +310,6 @@
       conflictReasonOf,
       mergeFacts,
       stoppedFacts,
-      claimedChip,
       attributeChips,
       statusModel,
       stateClaim,
@@ -328,7 +327,6 @@
       openPipelineDialog: (item) => pullChecks.open(item),
       proactiveActionLockReason: (item) =>
         locks.proactiveActionLockReason(item),
-      rowUpdateBranchOffer: (item) => rowUpdateBranchOffer(item),
       updateRequested: (item) => updateRequested(item),
       fixRequested: (item) => fixRequested(item),
       queuedLive: (queued) => queuedCancel.live(queued),
@@ -363,10 +361,10 @@
             locks,
             reads,
             mergeState,
+            mergeBusy,
             ciPillProps,
             mergeFacts,
             attributeChips,
-            claimedChip,
             statusModel,
             claimed,
             armedChipOf,
@@ -390,7 +388,7 @@
           () => ({
             mergeOffer,
             mergeActionCell,
-            updateBranchActionCell,
+            rowUpdateBranchOffer,
             statusFix,
             dependabotActionButton,
             renovateRebaseActionCell,
@@ -477,7 +475,6 @@
       doUpdateBranch,
       updateBranchHidden,
       rowUpdateBranchOffer,
-      updateBranchActionCell,
       dependabotActionState,
       doDependabotAction,
       dependabotCommand,
@@ -510,6 +507,7 @@
       conflictReasonId,
       conflictReasonOf,
       isSettled,
+      heldForReset: (item) => !!queuedCancel.live(item.queued),
       keepFocusAcross,
       boardState,
       prBoard: () => prBoard,
@@ -895,7 +893,7 @@
           {#each forgePills as pill (pill.id)}
             <FilterPill
               class="quick-pill"
-              data-pill={pill.id}
+              {...{ "data-pill": pill.id, forge: pill.id }}
               pressed={false}
               count={0}
               onclick={(e) => pillClick(e.currentTarget)}
@@ -954,94 +952,89 @@
 
 <div class="wrap">
   <!--
-    This page's own genuinely-unique content — the
-    forge-health panel, the ticking "refreshed"
-    clock, the manual refresh button — used to be injected into the
-    shared layout's <header> landmark (see the script block's own
-    comment for why that broke under SSR). It's plain, non-landmark
-    markup here instead, styled to read as a continuation of the header
-    above it (see .dashboard-toolbar in style.css) without actually being
-    one.
+    This page's own forge-health panel. Plain, non-landmark markup, styled to
+    continue the header above it (.dashboard-toolbar in style.css): injecting
+    it into the layout's <header> broke under SSR (see the script block).
   -->
   <div class="dashboard-toolbar">
     <ForgeHealthBar forges={healthForges} ago={relativeTime} />
   </div>
   <EarlierDataNotice forges={banners.notice} ago={relativeTime} />
   <ErrorBanner error={banners.error} />
-  <div
-    class="filter-bar"
-    hidden
-    role="search"
-    aria-label={view === "issues" ? "Filter issues" : "Filter pull requests"}
-  >
-    <!-- The search leads the panel (#5870). On phones (#828) it stays when
-         the rest of the controls fold into the Filters sheet. -->
-    <div class="filter-bar-top">
-      <TitleSearch {view} />
-    </div>
-    {@render pillGroups(false)}
-    {#if pullsView}
-      <AutoMergeSegment />
-    {/if}
-    <ActiveFilters chips={shownChips} />
-    <div class="filter-controls" id="filter-controls">
-      <span class="filter-group-label bar-label" aria-hidden="true">
-        Narrow to
-      </span>
-      {@render pillGroups(true)}
+  {#snippet filterBar()}
+    <div
+      class="filter-bar"
+      hidden
+      role="search"
+      aria-label={view === "issues" ? "Filter issues" : "Filter pull requests"}
+    >
+      <!-- Search leads (#5870), and stays on phones (#828). -->
+      <div class="filter-bar-top">
+        <TitleSearch {view} />
+      </div>
+      {@render pillGroups(false)}
       {#if pullsView}
-        <AutoMergeSegment sheet />
-        <FilterToggle id="show-drafts-toggle" pressed={false}>
-          Show drafts<span class="drafts-hidden" id="drafts-hidden-count" hidden
-          ></span>
-        </FilterToggle>
+        <AutoMergeSegment />
       {/if}
-      {@render refsSegment(true)}
-      <!-- Sheet labels (#4611); the bar's one "Narrow to" stands in (#5870). -->
-      {#each [["Repository", "repo"], ["Author", "author"], ["Label", "label"], ["Milestone", "milestone"]] as [name, key] (key)}
-        <div class="sheet-field">
-          <span class="sheet-field-label" aria-hidden="true">{name}</span>
-          <div id="shared-{key}-filter"></div>
-        </div>
-      {/each}
-      <DateFilters />
+      <ActiveFilters chips={shownChips} />
+      <div class="filter-controls" id="filter-controls">
+        <span class="filter-group-label bar-label" aria-hidden="true">
+          Narrow to
+        </span>
+        {@render pillGroups(true)}
+        {#if pullsView}
+          <AutoMergeSegment sheet />
+          <FilterToggle id="show-drafts-toggle" pressed={false}>
+            Show drafts<span
+              class="drafts-hidden"
+              id="drafts-hidden-count"
+              hidden
+            ></span>
+          </FilterToggle>
+        {/if}
+        {@render refsSegment(true)}
+        <!-- Sheet labels (#4611); the bar's one "Narrow to" stands in (#5870). -->
+        {#each [["Repository", "repo"], ["Author", "author"], ["Label", "label"], ["Milestone", "milestone"]] as [name, key] (key)}
+          <div class="sheet-field">
+            <span class="sheet-field-label" aria-hidden="true">{name}</span>
+            <div id="shared-{key}-filter"></div>
+          </div>
+        {/each}
+        <DateFilters />
+      </div>
+      <!-- Last: pills appearing above it move only this segment. -->
+      {@render refsSegment(false)}
+      <!-- The result bar (#4288): Clear filters and the phone's Filters button.
+         The region says "N of M" (#5896): the header's line is redrawn. -->
+      <div class="result-bar" id="result-bar">
+        <!-- Phone only: the Filters button leads the line, as in the draft. -->
+        <button
+          type="button"
+          class="filters-trigger"
+          id="filters-button"
+          aria-haspopup="dialog"
+          aria-expanded="false"
+          aria-controls="filter-sheet"
+        >
+          Filters
+        </button>
+        <ClearFiltersButton id="clear-filters-button" disabled />
+        <span
+          class="sr-only"
+          id="result-live"
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+        ></span>
+      </div>
     </div>
-    <!-- Last in the bar: pills appearing above it move only this segment. -->
-    {@render refsSegment(false)}
-    <!-- The result bar (#4288): Clear filters, and on a phone the Filters
-         button, where the rest of the bar folds into the Filters sheet. The
-         count is in the list's header (#5896); the polite region here says
-         "N of M" when it changes, since that line is redrawn on every render. -->
-    <div class="result-bar" id="result-bar">
-      <!-- Phone only: the Filters button leads the line, as in the draft. -->
-      <button
-        type="button"
-        class="filters-trigger"
-        id="filters-button"
-        aria-haspopup="dialog"
-        aria-expanded="false"
-        aria-controls="filter-sheet"
-      >
-        Filters
-      </button>
-      <ClearFiltersButton id="clear-filters-button" disabled />
-      <span
-        class="sr-only"
-        id="result-live"
-        role="status"
-        aria-live="polite"
-        aria-atomic="true"
-      ></span>
-    </div>
-  </div>
 
-  <!-- Saved picks this page does not offer (#1620). Always in the page, so a
-       screen reader hears a line appear in it. -->
-  <HeldPicks picks={heldList} onclear={(pick) => clearHeldPick(pick)} />
+    <!-- Saved picks not offered here (#1620); always drawn, so lines are heard. -->
+    <HeldPicks picks={heldList} onclear={(pick) => clearHeldPick(pick)} />
+  {/snippet}
 
-  <!-- The Filters sheet (#828), phones only: the controls move in here
-       while it's open and back when it closes, so every id and handler
-       they already have survives. -->
+  <!-- The phone Filters sheet (#828): controls move in while it's open and
+       back after, so their ids and handlers survive. -->
   <FilterSheet />
 
   <span
@@ -1066,6 +1059,7 @@
           {@render liveControl()}
         {/snippet}
       </SectionHeader>
+      {@render filterBar()}
 
       <BulkDialogs bind:this={bulkDialogs} {view} />
 
@@ -1152,6 +1146,7 @@
           <p class="rule-note" id="issue-address-note" role="status" hidden></p>
         {/snippet}
       </SectionHeader>
+      {@render filterBar()}
 
       <FirstRefreshStatus pending={loadingFirst} subject={loadingSubject} />
       <div class="list-region" aria-busy={loadingFirst ? "true" : undefined}>

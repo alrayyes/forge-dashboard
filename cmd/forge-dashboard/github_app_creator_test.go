@@ -43,7 +43,11 @@ func TestGitHubAppCreator_SetHookConfigPassesOnOnlyTheFailureCategory(t *testing
 			err := githubAppCreator{inner: hookInner{err: tc.err}}.SetHookConfig(t.Context(), 1, "k", "u", "s")
 
 			require.Error(t, err)
-			assert.Equal(t, tc.want, string(api.WebhookFailureOf(err)))
+			reason := api.WebhookOther
+			if hookErr, ok := errors.AsType[*api.HookConfigError](err); ok {
+				reason = hookErr.Reason
+			}
+			assert.Equal(t, tc.want, string(reason))
 			assert.NotContains(t, err.Error(), "PRIVATE-KEY-TEXT")
 		})
 	}

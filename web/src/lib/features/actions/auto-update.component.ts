@@ -1,5 +1,6 @@
 import axe from 'axe-core';
 import { afterEach, expect, test, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import type { AutoUpdate } from '#lib/auto-update.js';
 import { prKey } from '#lib/data/pull-key.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
@@ -199,6 +200,76 @@ test('where it cannot apply it is aria-disabled, still focusable, with the reaso
   );
   expect(note?.textContent).toBe('A draft is never updated.');
   expect(forge.sent).toEqual([]);
+});
+
+// #8509: "repo's setting" leads to the repo's switches in Settings.
+const noteIn = (option: HTMLElement) =>
+  option.querySelector('.auto-update-note') as HTMLElement;
+
+test.each(['light', 'dark'])(
+  'following the repo, "repo\'s setting" links to it and reads as before, axe clean, %s',
+  async (scheme) => {
+    document.documentElement.setAttribute('data-theme', scheme);
+    const { item, update } = setUp();
+    const host = document.body.appendChild(document.createElement('div'));
+    host.style.background = 'var(--surface)';
+    const option = update.option(item) as HTMLElement;
+    host.append(option);
+
+    const link = noteIn(option).querySelector('a') as HTMLAnchorElement;
+    expect(link.textContent).toBe("repo's setting");
+    expect(link.getAttribute('href')).toBe('/settings.html#repositories');
+    expect(link.id).toBe(`${noteIn(option).id.replace(/note$/, 'setting')}`);
+    expect(noteIn(option).textContent).toBe(
+      "Follows the repo's setting. Changing it here applies to this pull request only.",
+    );
+
+    // A native link in the tab order, so Enter follows it.
+    boxOf(option).focus();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(link);
+    const followed = vi.fn((event: Event) => event.preventDefault());
+    link.addEventListener('click', followed);
+    await userEvent.keyboard('{Enter}');
+    expect(followed).toHaveBeenCalledOnce();
+
+    const { violations } = await axe.run(host, {
+      runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
+      rules: { region: { enabled: false } },
+    });
+    expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+  },
+);
+
+test.each<[string, Partial<AutoUpdate>]>([
+  ['a choice for this pull request', { source: 'pullRequest' }],
+  ['auto-merge', { enabled: true, source: 'autoMerge' }],
+  [
+    'unavailable',
+    {
+      unavailable: { code: 'draft', reason: 'A draft is never updated.' },
+    } as never,
+  ],
+  [
+    'a failed update',
+    { enabled: true, failure: { reason: 'Conflict.' } } as never,
+  ],
+])('%s has no link in its note', (_name, state) => {
+  const { item, update } = setUp(pull({ ...fromRepo, ...state } as AutoUpdate));
+
+  expect(
+    noteIn(update.option(item) as HTMLElement).querySelector('a'),
+  ).toBeNull();
+});
+
+test('a note that is saving has no link', () => {
+  server();
+  const { item, update } = setUp();
+  draw(update.option(item)).click();
+
+  const note = noteIn(update.option(item) as HTMLElement);
+  expect(note.textContent).toBe('Saving…');
+  expect(note.querySelector('a')).toBeNull();
 });
 
 // Criteria 4 and 5, measured on the real stylesheet: no lower layer resolves

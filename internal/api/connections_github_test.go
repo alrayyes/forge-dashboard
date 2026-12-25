@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/base64"
@@ -56,6 +57,8 @@ type fakeGitHubHost struct {
 	// and installationsCode makes the list answer that status instead.
 	installations     []map[string]any
 	installationsCode int
+
+	userID atomic.Int64 // GET /user answers this id when set, 1001 when not
 }
 
 // lists sets what GET /user/installations answers from now on: a status other
@@ -162,7 +165,7 @@ func newFakeGitHubHost(t *testing.T) *fakeGitHubHost {
 
 			return
 		}
-		_ = json.NewEncoder(w).Encode(map[string]any{"login": "octocat", "id": 1001})
+		_ = json.NewEncoder(w).Encode(map[string]any{"login": "octocat", "id": cmp.Or(f.userID.Load(), 1001)})
 	}))
 	mux.HandleFunc("/user/installations", func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasPrefix(r.Header.Get("Authorization"), "Bearer "+strings.TrimSuffix(ghAccessTok, "1")) {

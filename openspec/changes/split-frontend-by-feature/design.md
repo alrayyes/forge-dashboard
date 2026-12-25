@@ -334,7 +334,7 @@ aside: they share the old-format migrations, `savedCopy` and the module state
 (the known revision, the page counter, the held picks), so they move as one unit
 (`persistence.ts`), byte for byte, migrations included. Task 5.1 then deleted
 the migrations. `dropRetiredKeys` drops the old `pr.status` and `pr.quick` on
-read, and `withoutBareLogins` drops a bare author login, so none is saved back.
+read. A shim that dropped a bare author login went later (#8467).
 The held-pick note for an author with no forge went with them. `filters.ts`
 re-exports what moved, so callers and tests keep their imports. It is now nothing but
 re-exports: task 5.1 or a follow-up decides when it goes.

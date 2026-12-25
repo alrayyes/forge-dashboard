@@ -22,7 +22,7 @@ address, so a reload applies them again.
 | `merge`              | `conflicting`, `out-of-date` or `behind-base`                         |
 | `review`             | `ready`, `needs-review` or `review-requested`                         |
 | `auto-merge`         | `on` or `off`                                                         |
-| `refs`               | `yes` or `no`                                                         |
+| `refs`               | `yes`, `no`, `closes` or `refs`                                       |
 
 `repo`, `author`, `label` and `milestone` can repeat. A name or value that isn't
 listed is ignored, and so is a repository, author, label or milestone the page

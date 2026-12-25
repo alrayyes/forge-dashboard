@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -24,6 +25,7 @@ import (
 const (
 	testRedirect = "https://dash.example.com/api/v1/connections/forgejo/callback"
 	goodCode     = "good-code"
+	fjAvatar     = "https://forge.example/avatars/abc"
 )
 
 // memoryTokens is a fake token store, one pair.
@@ -35,14 +37,16 @@ type memoryTokens struct {
 	rejected bool
 	// accountID is the id recorded with the link, 0 when none.
 	accountID int64
-	// recordCalls counts RecordOAuthAccountID calls, whatever they did.
+	// avatar is the address recorded with the link, "" when none.
+	avatar string
+	// recordCalls counts RecordOAuthAccount calls, whatever they did.
 	recordCalls int
 }
 
-func (m *memoryTokens) SaveOAuthAccount(_ context.Context, _, instance string, id int64, t *oauth2.Token) error {
+func (m *memoryTokens) SaveOAuthAccount(_ context.Context, _, instance string, id int64, avatar string, t *oauth2.Token) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.instance, m.token, m.rejected, m.accountID = instance, t, false, id
+	m.instance, m.token, m.rejected, m.accountID, m.avatar = instance, t, false, id, avatar
 
 	return nil
 }
@@ -57,12 +61,17 @@ func (m *memoryTokens) LinkedAccount(_ context.Context, _ string) (string, int64
 	return m.instance, m.accountID, nil
 }
 
-func (m *memoryTokens) RecordOAuthAccountID(_ context.Context, _, instance string, id int64) error {
+func (m *memoryTokens) RecordOAuthAccount(_ context.Context, _, instance string, id int64, avatar string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.recordCalls++
-	if m.token != nil && m.accountID == 0 && m.instance == instance {
-		m.accountID = id
+	if m.token != nil && m.instance == instance {
+		if m.accountID == 0 {
+			m.accountID = id
+		}
+		if m.avatar == "" && m.accountID == id {
+			m.avatar = avatar
+		}
 	}
 
 	return nil
@@ -80,6 +89,23 @@ func (m *memoryTokens) recordedID() int64 {
 	defer m.mu.Unlock()
 
 	return m.accountID
+}
+
+func (m *memoryTokens) LinkedAvatar(_ context.Context, _ string) (string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.token == nil {
+		return "", settings.ErrNotFound
+	}
+
+	return m.avatar, nil
+}
+
+func (m *memoryTokens) recordedAvatar() string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	return m.avatar
 }
 
 func (m *memoryTokens) MarkOAuthNeedsSignIn(_ context.Context, _ string) error {
@@ -151,6 +177,7 @@ type fakeForgejo struct {
 	// noUserID makes /user answer with a login and no id.
 	noUserID bool
 	hits     int
+	down     atomic.Bool
 	// publicClient, when set, makes the instance expect that client id and no
 	// secret, as for a public client the owner registered by hand.
 	publicClient string
@@ -176,6 +203,9 @@ func newFakeForgejo(t *testing.T) *fakeForgejo {
 	mux.HandleFunc("/login/oauth/access_token", f.token)
 	mux.HandleFunc("/api/v1/user", f.user)
 	f.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if f.down.Load() {
+			panic(http.ErrAbortHandler)
+		}
 		f.mu.Lock()
 		f.hits++
 		f.mu.Unlock()
@@ -185,6 +215,11 @@ func newFakeForgejo(t *testing.T) *fakeForgejo {
 
 	return f
 }
+
+// hangUp makes the fake drop every request unanswered, as an unreachable
+// instance would. It keeps the port: a closed server's port can be taken by a
+// parallel test's server, which would then answer (#8538).
+func (f *fakeForgejo) hangUp() { f.down.Store(true) }
 
 func (f *fakeForgejo) token(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
@@ -264,7 +299,7 @@ func (f *fakeForgejo) clientOK(form url.Values) bool {
 		return form.Get("client_id") == f.publicClient && form.Get("client_secret") == ""
 	}
 
-	return form.Get("client_id") == "client-id" && form.Get("client_secret") == "client-secret"
+	return form.Get("client_id") == "client-id" && form.Get("client_secret") == ""
 }
 
 func (f *fakeForgejo) user(w http.ResponseWriter, r *http.Request) {
@@ -291,7 +326,7 @@ func (f *fakeForgejo) user(w http.ResponseWriter, r *http.Request) {
 
 		return
 	}
-	_ = json.NewEncoder(w).Encode(map[string]any{"login": "alice", "id": 2002})
+	_ = json.NewEncoder(w).Encode(map[string]any{"login": "alice", "id": 2002, "avatar_url": fjAvatar})
 }
 
 func (f *fakeForgejo) setChallenge(c string) {
@@ -310,14 +345,17 @@ func (f *fakeForgejo) refreshCount() int {
 func newForgejoConn(t *testing.T, store *memoryTokens) *oauth.Forgejo {
 	t.Helper()
 
-	return oauth.NewForgejo(t.Context(), "client-id", "client-secret", testRedirect, store)
+	conn := oauth.NewForgejo(t.Context(), testRedirect, store)
+	conn.UseClientStore(&memoryClients{id: "client-id"})
+
+	return conn
 }
 
 // finish completes a sign-in with a saver that keeps the pair in store, which is
 // all these tests look at. What the real saver writes is tested in the API.
 func finish(ctx context.Context, conn *oauth.Forgejo, store oauth.TokenStore, state, code string) (instance, account string, err error) {
 	instance, account, err = conn.FinishWith(ctx, state, code, func(ctx context.Context, link oauth.Link) error {
-		return store.SaveOAuthAccount(ctx, "forgejo", link.Instance, link.AccountID, link.Token)
+		return store.SaveOAuthAccount(ctx, "forgejo", link.Instance, link.AccountID, link.AvatarURL, link.Token)
 	})
 
 	return instance, account, wrapFinish(err)
@@ -327,7 +365,7 @@ func finish(ctx context.Context, conn *oauth.Forgejo, store oauth.TokenStore, st
 func begun(t *testing.T, conn *oauth.Forgejo, forge *fakeForgejo, instance string) url.Values {
 	t.Helper()
 
-	u, err := url.Parse(conn.Begin(instance, oauth.ReturnSetup))
+	u, err := url.Parse(conn.BeginPublic(instance, "client-id", oauth.ReturnSetup))
 	require.NoError(t, err)
 	forge.setChallenge(u.Query().Get("code_challenge"))
 
@@ -338,7 +376,7 @@ func TestForgejo_Begin_SendsTheBrowserToTheInstanceWithTheExactRedirectURI(t *te
 	t.Parallel()
 
 	conn := newForgejoConn(t, &memoryTokens{})
-	u, err := url.Parse(conn.Begin("https://git.example.com/", oauth.ReturnSetup))
+	u, err := url.Parse(conn.BeginPublic("https://git.example.com/", "client-id", oauth.ReturnSetup))
 	require.NoError(t, err)
 
 	assert.Equal(t, "git.example.com", u.Host)
@@ -346,7 +384,7 @@ func TestForgejo_Begin_SendsTheBrowserToTheInstanceWithTheExactRedirectURI(t *te
 	assert.Equal(t, testRedirect, u.Query().Get("redirect_uri"))
 	assert.Equal(t, "S256", u.Query().Get("code_challenge_method"))
 	assert.Equal(t, "client-id", u.Query().Get("client_id"))
-	assert.NotContains(t, u.String(), "client-secret")
+	assert.NotContains(t, u.String(), "client_secret")
 }
 
 func TestForgejo_FinishWith_StoresTheEncryptedPairsSourceAndNamesTheAccount(t *testing.T) {
@@ -550,15 +588,6 @@ func TestForgejo_Disconnect_DeletesTheTokensAndASlowRefreshCannotPutThemBack(t *
 	assert.False(t, ok)
 }
 
-func TestForgejo_Connected_IsFalseWithoutAClient(t *testing.T) {
-	t.Parallel()
-
-	var conn *oauth.Forgejo
-
-	assert.False(t, conn.Configured())
-	assert.False(t, oauth.NewForgejo(t.Context(), "", "", testRedirect, &memoryTokens{}).Configured())
-}
-
 func wrapFinish(err error) error {
 	if err != nil {
 		return fmt.Errorf("finish: %w", err)
@@ -650,7 +679,7 @@ func TestForgejo_TokenRequests_NeverFollowARedirect(t *testing.T) {
 		t.Run("the code exchange", func(t *testing.T) {
 			store := &memoryTokens{}
 			conn := newForgejoConn(t, store)
-			consent, err := url.Parse(conn.Begin(redirector.URL, oauth.ReturnSetup))
+			consent, err := url.Parse(conn.BeginPublic(redirector.URL, "client-id", oauth.ReturnSetup))
 			require.NoError(t, err)
 			_, _, err = finish(t.Context(), conn, store, consent.Query().Get("state"), goodCode)
 

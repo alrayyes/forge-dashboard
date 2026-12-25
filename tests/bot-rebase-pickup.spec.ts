@@ -140,13 +140,6 @@ for (const b of bots) {
           }
         };
       });
-      await page.route('**/api/v1/settings/bot-pr-updates', (route: Route) =>
-        route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ allowBotPrUpdates: false }),
-        }),
-      );
       const answer = (route: Route) =>
         route.fulfill({
           status: 200,
@@ -212,12 +205,10 @@ for (const b of bots) {
       page,
     }) => {
       await page.goto('/bots.html');
-      // The Behind chip says it, so there is no Out of date chip.
-      await expect(row(page).locator('.merge-pill.behind')).toBeVisible();
+      // No pill says the row is behind (#8472).
+      await expect(row(page).locator('.merge-pill.behind')).toHaveCount(0);
       await expect(row(page).getByText('Out of date')).toHaveCount(0);
       await request(page);
-      // The request already does what the chip asks for, so it goes.
-      await expect(row(page).locator('.merge-pill.behind')).toHaveCount(0);
 
       await expect(label(page)).toHaveText('Rebase requested');
       await expect(chip(page).locator('.wait-chip-detail')).toContainText(
@@ -539,13 +530,6 @@ test.describe('bot rebase pickup with another row still queued', () => {
         }
       };
     });
-    await page.route('**/api/v1/settings/bot-pr-updates', (route: Route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ allowBotPrUpdates: false }),
-      }),
-    );
     const first = makePR({ number: 42 });
     const second = makePR({ number: 43 });
     const asked = (pr: MockPR, phase: 'queued' | 'rebasing') => ({

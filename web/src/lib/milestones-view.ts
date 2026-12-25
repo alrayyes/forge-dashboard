@@ -173,23 +173,37 @@ export function pageOf<T>(
   };
 }
 
-/** The line under a row's due date: how far along it is. */
+/** A row's progress column: each number once, and the share for its bar. */
 export function progressNote(m: ListedMilestone): {
   done: boolean;
-  text: string;
+  closed: string;
+  /** Empty when there is nothing open to count. */
+  open: string;
+  percent: number;
 } {
+  if (total(m) === 0)
+    return { done: false, closed: 'No issues yet', open: '', percent: 0 };
   if (m.openCount === 0)
-    return { done: true, text: 'All done: nothing left open' };
+    return {
+      done: true,
+      closed: `All ${m.closedCount} closed`,
+      open: '',
+      percent: 100,
+    };
   return {
     done: false,
-    text: `${m.closedCount} of ${total(m)} issues closed · ${m.openCount} open`,
+    closed: `${m.closedCount} of ${total(m)} closed`,
+    open: `${m.openCount} open`,
+    percent: share(m) * 100,
   };
 }
 
-export type Edge = 'overdue' | 'done' | 'open' | 'closed';
+export type Edge = 'overdue' | 'done' | 'open' | 'closed' | 'empty';
 
-/** The row's left edge: amber when overdue, green when done, teal when open. */
+/** The row's left edge: amber when overdue, green when done, teal when open,
+ * grey when closed or when it has no issues to say anything about. */
 export function edgeOf(m: ListedMilestone, today: string): Edge {
+  if (total(m) === 0) return 'empty';
   if (m.openCount === 0) return 'done';
   if (m.state === 'closed') return 'closed';
   if (dueMatches(m, 'overdue', today)) return 'overdue';

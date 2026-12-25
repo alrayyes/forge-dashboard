@@ -68,26 +68,32 @@ lands on the sign-in page too. The card says the connection wasn't saved, and
 signing in leads back to Connections or setup, to start again. Neither the
 forge's `code` nor its `state` is put in the address.
 
-- **Registration closes for good once a passkey exists.** No environment
-  variable to set or get wrong, and no reliance on a deployment's own
-  network boundary either: `Service.BeginRegistration` checks server-side
-  whether any user already holds a passkey and answers 403
+- **Registration closes for good once somebody owns the instance.** No
+  environment variable to set or get wrong, and no reliance on a deployment's
+  own network boundary either: `Service.BeginRegistration` checks server-side
+  whether the instance has an owner and answers 403
   `registration is closed` if so. The login page only shows the registration
-  button on an instance with no users. More passkeys for the same account are
+  button on an instance with no owner. More passkeys for the same account are
   added from Settings, signed in.
-- **Passkeys can be renamed.** Settings lists each passkey by name, with a
-  Rename button next to Remove, so a password manager and a security key can
-  be told apart. A name is trimmed and 1 to 64 characters, whether it is
-  given when adding a passkey or when renaming one, and is always shown as
-  plain text. A passkey that never had a name is listed by the date it was
-  added. For one with no stored record at all, from before names existed,
-  that date is the account's creation time. The API route is
-  `PATCH /api/v1/auth/credentials/{id}`.
+- **Owning the instance is recorded apart from the passkeys.** The first
+  registration marks its user as the owner, and only
+  `forge-dashboard reset-passkeys` takes the mark away. An owner with no passkey
+  left is still the owner: registration stays closed and a connected forge
+  account signs them in. A database from before the mark gets it at start, for
+  the user who holds a passkey.
+- **Passkeys can be renamed.** The Account page lists each passkey by name, with
+  a Rename button next to Remove, so a password manager and a security key can
+  be told apart. A name is trimmed and 1 to 64 characters, whether it is given
+  when adding a passkey or when renaming one, and is always shown as plain text.
+  A passkey that never had a name is listed by the date it was added. For one
+  with no stored record at all, from before names existed, that date is the
+  account's creation time. The API route is `PATCH
+  /api/v1/auth/credentials/{id}`.
 - **A security key may hold a passkey that sign-in can't use.** Registered
   before sign-in dropped the username, a key such as a YubiKey stored a
   credential that isn't discoverable, which the browser can't offer without
   being told its ID. Sign in on a device with a saved passkey, then add the
-  key again from Settings: it is now registered as a discoverable passkey.
+  key again on the Account page: it is now registered as a discoverable passkey.
   If the old key was the only passkey, no device offers one, and the way back
   in is `forge-dashboard reset-passkeys` below.
   The login page points to this after a second failed prompt in a row, since
@@ -95,8 +101,16 @@ forge's `code` nor its `state` is put in the address.
 - **Losing every passkey is fixed from the host, not the browser.** There's
   no email or SMS channel here to build a self-service recovery flow on, so
   the operator runs `forge-dashboard reset-passkeys`, which clears the
-  owner's passkeys and reopens registration. Settings and the webhook token
-  are kept.
+  owner's passkeys and reopens registration behind a setup code. Settings and
+  the webhook token are kept.
+- **A reset board asks for a setup code.** Registration is open after a reset,
+  and the settings behind it are worth taking, so the command prints a code and
+  the server refuses both registration steps without it. Only a hash of the code
+  is stored. It works once, survives a restart, and entering it binds the rest
+  of the registration to that browser for 15 minutes, with a cookie whose hash
+  is stored too. Each address gets 5 tries, then one every 5 minutes. A reset
+  also turns every forge sign-in off, so a linked account can't go round the
+  code. A board nobody has owned asks for no code.
 - **`RP_ID`** / **`RP_ORIGIN`** configure the WebAuthn relying party.
   They default to `localhost` / `http://localhost:8080` for a local run;
   a real deployment **must** set both to its real domain, or every
@@ -203,7 +217,10 @@ Authorization: Bearer <token>
 Generate the token first (the card shows it once) and keep it out of the
 address: it goes in the header only.
 
-- **Claude Code**: run
+- **Claude Code**: run the command below. The one-time box that shows a new
+  token has a **Copy command with token** button that fills in both the address
+  and the token. It is built when pressed and saved nowhere. The command stays
+  in the shell history, so revoke the token in Settings if it leaks.
 
   ```sh
   claude mcp add -s user --transport http forge-dashboard \
@@ -260,9 +277,10 @@ budget.
 
 ## First-login setup
 
-A signed-in board with nothing linked sends every page to `/setup`, "Set up
-your board". It has one block per forge and one is enough. Continue opens once
-a forge has repositories to show, or is still counting them, and Sign out is
+`/setup`, "Set up your board", opens once, right after someone becomes the
+owner. No page sends anyone to it later, and no forge is required. It has
+one block per forge. **Continue** takes the place of **Skip for now** once a
+forge has repositories to show, or is still counting them, and Sign out is
 always there, even when the page cannot load its details.
 
 - **GitHub**: authorize with GitHub, install the App on your account or an
@@ -294,19 +312,17 @@ always there, even when the page cannot load its details.
 - **Installations that appear later**: when a read of the page lists one that
   isn't saved, such as one an organization owner just approved, it's saved. An
   installation you removed here stays removed until you sign in again.
-- **Why the board is not empty on upgrade**: a board that already reads a
-  linked account or an installation is never sent here.
 
 The page reads `GET /api/v1/setup`, which states facts only. It says of each
 GitHub installation whether GitHub has it suspended. When GitHub can't be asked,
 it lists the saved installations as the server last stored them. Which step is
-current and whether Continue is open are worked out in the browser. A sign-in
-started here lands back on `/setup`, with `?error=<code>` after a failure. The
-App's Setup URL lands here too while the board is still in first-time setup,
-with `?install=requested` after an installation request. A board that has
-finished setup, meaning it has an installation saved or Forgejo linked, lands on
-Settings instead, so installing the App or changing its repositories on GitHub
-never walks you through setup again.
+current and whether a forge is ready are worked out in the browser. A sign-in
+started here lands back on `/setup`, with `?error=<code>` after a failure.
+
+GitHub has one Setup URL for the App, wherever the install started. The setup
+page's install link adds `state=setup`, which GitHub hands back, so only that
+install returns to `/setup`, with `?install=requested` after an installation
+request. Every other install lands on Settings, Connections.
 
 A sign-in can also be started to end on the Settings page: send
 `"returnTo": "settings"` when starting it
@@ -331,29 +347,26 @@ and signs you in from there. You don't need the setup page for it.
   installation, a plain **Install the app** link and no list). While an owner
   has to approve, the step says so and there's no install link. Once it is
   installed, the link is **Add or change repositories on GitHub**. Both open in
-  the same tab. GitHub always comes back to `/setup` from there, so the browser
-  notes that Settings started it and `/setup` sends you back. A browser that
-  blocks session storage stays on `/setup`. Signing in saves the installations
-  your account already has. If they can't be read, **Check again** retries and
-  saves them, and the card says if they still can't. After a server restart,
-  sign in again instead. **Check again**, or reopening the card, also saves an
-  installation GitHub lists for the first time, such as one just approved, and
-  leaves one you removed alone. A suspended installation reads **Suspended** and
-  isn't listed as installed: lift the suspension on GitHub, then open the setup
-  page or **Check again**: the next read GitHub answers lifts it, with no new
-  sign-in. While GitHub can't be asked, the card lists no installation as
-  connected, and one stored as suspended reads **Suspended when last checked**.
+  the same tab, and GitHub comes back to Settings. Signing in saves the
+  installations your account already has. If they can't be read, **Check again**
+  retries and saves them, and the card says if they still can't. After a server
+  restart, sign in again instead. **Check again**, or reopening the card, also
+  saves an installation GitHub lists for the first time, such as one just
+  approved, and leaves one you removed alone. A suspended installation reads
+  **Suspended** and isn't listed as installed: lift the suspension on GitHub,
+  then open the setup page or **Check again**: the next read GitHub answers
+  lifts it, with no new sign-in. While GitHub can't be asked, the card lists no
+  installation as connected, and one stored as suspended reads **Suspended when
+  last checked**.
 - **Forgejo**: type the instance address and the Client ID of an app you
-  register there, as on the setup page, then **Connect Forgejo**. Where the
-  deployment has its own Forgejo client, the
-  Client ID can stay empty. While an account is connected the **Instance URL**
-  field is hidden, and the card's "Connected as" line names the host: disconnect
-  to bring it back and use a different instance.
+  register there, as on the setup page, then **Connect Forgejo**. While an
+  account is connected the **Instance URL** field is hidden, and the card's
+  "Connected as" line names the host: disconnect to bring it back and use a
+  different instance.
 - **Sign in again**: a connected card offers it, and you needn't disconnect
   first. The old link stays until the new one is saved. On GitHub, it needs the
   GitHub App sign-in, as connecting does. On Forgejo it goes to the same
-  instance, with the Client ID saved for it or the deployment's own, so there is
-  nothing to type.
+  instance, with the Client ID saved for it, so there is nothing to type.
 - **A sign-in the forge rejected** is named on the card. When GitHub or the
   Forgejo instance refuses the saved refresh token (revoked, expired or access
   removed), the card's status line says the forge rejected the saved sign-in
@@ -376,11 +389,10 @@ error or a decryption error), it answers with an error saying the settings are
 saved but not in effect, logs the reason, and keeps whatever connection it had
 before. Save again to retry.
 
-**Disconnect** is on a card as soon as anything is saved for that forge: a
-sign-in, a token, an App installation or an instance address. It
-says what it [removes](#disconnecting) and asks you to confirm, there on the
-card; **Cancel** or Escape backs out. On Forgejo the confirmation also says
-that Forge Board can't revoke the access you granted.
+**Disconnect** is on a card while an account is linked there. It says what it
+[removes](#disconnecting) and asks you to confirm, there on the card;
+**Cancel** or Escape backs out. On Forgejo the confirmation also says that
+Forge Board can't revoke the access you granted.
 
 - Disconnecting can take a while when the forge is slow. The button stays busy,
   **Save** asks you to wait until it's done, and the other forge's sign-in and
@@ -395,17 +407,16 @@ that Forge Board can't revoke the access you granted.
 - If GitHub can't confirm that it revoked the grant, the card says the link was
   removed all the same, and where to revoke the App yourself: GitHub's
   **Settings, Applications, Authorized GitHub Apps**.
-- Disconnecting the last forge the board reads opens the
-  [setup page](#first-login-setup), with that warning on it if it applies. A
-  browser that blocks session storage stays on Settings when there is a warning
-  to show.
+- A disconnect that leaves the board nothing to read stays on Settings, with
+  that warning on the card if it applies. The board is then empty and says what
+  to connect.
 
 ## Credentials
 
 Set from the Settings page (`/settings.html`, linked from the dashboard
 header) once you're signed in — nothing forge-related is configured by
 the process itself. The page has five groups (Display, Connections,
-Behaviour, Integrations and security, Repositories), one shown at a time; the
+Behaviour, Integrations, Repositories), one shown at a time; the
 group is in the URL hash, so `/settings.html#connections` opens Connections.
 
 Each forge is read through a linked account, or on GitHub an App
@@ -449,9 +460,8 @@ your requests](../why-the-forge-limits-your-requests.md) explains the budgets.
   `token_refresh` server event records it. Signing in again replaces
   the link without disconnecting first. Disconnect asks GitHub to revoke the
   App's grant, so the access and refresh token stop working at once, then
-  removes
-  [everything saved for GitHub](#disconnecting). If GitHub can't be reached
-  or refuses, everything is still removed, the answer says the grant was not
+  [removes the link](#disconnecting). If GitHub can't be reached
+  or refuses, the link is still removed, the answer says the grant was not
   revoked, and nothing is retried: revoke it by hand under GitHub's Settings,
   Applications, Authorized GitHub Apps. Each repo is read through the
   installation's token and narrowed to the ones your account can read; with no
@@ -480,15 +490,15 @@ your requests](../why-the-forge-limits-your-requests.md) explains the budgets.
 
 ### Forgejo
 
-- **Linked account** (operator opt-in): if this deployment has a Forgejo
-  OAuth client configured, you can link your account.
-  The access token renews itself. Disconnect removes
-  [everything saved for Forgejo](#disconnecting). Forgejo has no token
+- **Linked account**: you can link your account with an OAuth app you
+  register on your instance.
+  The access token renews itself. Disconnect
+  [removes the link](#disconnecting). Forgejo has no token
   revocation endpoint, so Disconnect only deletes the dashboard's copy: the
   grant stays valid at the instance until you remove it under Settings,
   Applications, Authorized OAuth2 Applications. Tokens are stored encrypted and
   are never in
-  `GET /api/v1/settings`, which only reports `forgejoOAuthConfigured` and
+  `GET /api/v1/settings`, which only reports
   `forgejoOAuthConnected`. When the instance rejects the saved refresh token it
   also reports `forgejoOAuthNeedsSignIn: true` until you sign in again; an
   instance that is only unreachable or failing doesn't set it. The board asks
@@ -502,12 +512,18 @@ your requests](../why-the-forge-limits-your-requests.md) explains the budgets.
 ### Disconnecting
 
 Disconnect (`DELETE /api/v1/connections/github` or `DELETE
-/api/v1/connections/forgejo`) removes everything saved for that forge, however
-it was set up: the linked account, for GitHub every App
-installation, and for Forgejo the instance address and
-the Client ID you gave. There is no fallback to an earlier credential. The
-dashboard stops reading that forge at once, and a sign-in you started before
-can't be finished. The other forge isn't touched.
+/api/v1/connections/forgejo`) removes the link to the account: its tokens and
+the opt-in to sign in with that forge go. A sign-in you started before can't be
+finished, and the other forge isn't touched.
+
+On GitHub the App and its installations stay, and the board keeps reading
+through them, with what it had read. `GET /api/v1/setup` lists the saved
+installations with no account linked. Without one, the board stops reading
+GitHub and drops what it had read. Uninstalling the App, or **Remove saved
+app**, is what removes installations.
+
+On Forgejo the board stops reading at once and drops what it had read. The
+instance address and the Client ID stay, ready to link again.
 
 Nothing is deleted on the forge itself. The GitHub App stays installed, a
 Forgejo grant stays valid until you remove it there, and webhooks stay on their
@@ -576,13 +592,36 @@ as soon as it is pressed, apart from the Save button. `GET /api/v1/settings`
 and `GET /api/v1/settings/summary` report it as `githubSignInEnabled` and
 `forgejoSignInEnabled`, both absent while off.
 
+`GET /api/v1/settings` and `GET /api/v1/settings/summary` also give the address
+of each linked account's picture, as
+`githubAvatarUrl` and `forgejoAvatarUrl`, absent without a link. It's read from
+the forge when you connect and kept with the link. A link from before it was
+kept is filled in behind a settings read, which never waits for the forge: the
+address is there on a later read. While the forge can't be reached, it's asked
+again at most every five minutes. A picture you change on the forge is picked up
+the next time you connect.
+
 Turning it on needs the account id recorded when the forge was linked. A link
 from before that was recorded answers 409; connect the forge again. Linking the
-forge again switches the setting back off. The login page lists only the forges
+same account again keeps the setting (on Forgejo, on the same instance), and
+another account starts with it off. The login page lists only the forges
 that are on, through `GET /api/v1/auth/methods`.
 
-Turning the last forge sign-in off while no passkey is registered answers 409,
-since nothing else would let you in. Register a passkey first.
+### The last way in
+
+The ways in are each passkey and each forge link that is allowed to sign in and
+records an account. One rule covers every change that can take one away: it is
+refused only when it removes a way and none would remain. That covers removing a
+passkey, turning a sign-in off, disconnecting, removing the GitHub App or saving
+one with another App ID, and linking a different account. A refusal answers 409
+with `code: last_way_in` and changes nothing. The check and the write share one
+database transaction, so two removals at once can't both pass, and a passkey
+saved meanwhile counts. When the answer depends on what can't be read, the
+change answers 503 with `code: ways_in_unreadable` and can be sent again.
+
+A flow that leaves the board, creating an App on GitHub, is checked before it
+starts as well. Changing the App in the server's own configuration is outside
+the rule: `reset-passkeys` is the way back from the host.
 
 `POST /api/v1/auth/oauth/{forge}/begin` starts a sign-in and returns the forge's
 consent page. It sets a ten-minute `__Host-fd_login` cookie, and only the
@@ -658,14 +697,20 @@ forge didn't answer, or answered with a server error. `needs_reconnect` isn't
 one of these: it never refuses a sign-in, and goes to Settings, as above.
 
 A session started this way is a forge session, and it can't change how you sign
-in. Adding a passkey (`POST /api/v1/auth/credentials/begin` and `.../finish`)
+in. While a passkey is registered, adding one (`POST
+/api/v1/auth/credentials/begin` and `.../finish`)
 and disconnecting a forge (`DELETE /api/v1/connections/{forge}`) answer 403 with
 `code: passkey_required`, so a stolen forge session can neither make itself
-permanent nor cut you off. Sign in with a passkey to do either. A personal API
-token isn't a session and is not affected. Settings reads the session's `kind` from
-`GET /api/v1/auth/session` and shows
-Add passkey and Disconnect locked in a forge session, with the reason "sign in
-with a passkey to do this"; a refusal that still arrives shows the same message.
-Every other action works as in a
-passkey session. Sessions that were open before the
-dashboard recorded how they began count as passkey sessions.
+permanent nor cut you off. Removing the last passkey answers the same way. Sign
+in with a passkey to do any of them. With no passkey registered, a forge session
+may add one, since the owner could otherwise never have a passkey again (it
+saves one and no more), and may disconnect a forge if another way in remains.
+
+A personal API token isn't a session and is not affected. Settings reads the
+session's `kind` from `GET /api/v1/auth/session` and, once a passkey is
+registered, shows Add passkey and Disconnect locked in a forge session, with the
+reason "sign in with a passkey to do this". With one passkey, its Remove is
+locked too, and says which forge the session signed in with. A refusal that
+still arrives shows the server's words. Every other action works as in a
+passkey session. Sessions that were open before the dashboard recorded how they
+began count as passkey sessions.

@@ -1321,7 +1321,7 @@ test.describe('pull request details dialog', () => {
     await page.goto('/bots.html');
     await trigger(page).click();
     const chips = dialog(page).locator('.attr-cluster .attr-chip');
-    // The Out of date chip is the Behind chip beside the status now (#7280).
+    // There is no Out of date chip (#8472).
     await expect(chips).toHaveCount(3);
     const quietStyles = () =>
       chips.evaluateAll((els) =>

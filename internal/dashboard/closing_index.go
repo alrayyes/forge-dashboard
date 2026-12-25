@@ -23,16 +23,11 @@ func PullRequestsMentioning(prs []PullRequest) ClosingIndex {
 	return indexByIssue(prs, PullRequest.MentionedPlainly)
 }
 
-// MentionedOnly lists the references pr mentions without closing: the
-// mentions less what ClosesIssues holds, which is the forge's own word on what
-// closes. Cut at maxClosingRefs after the closed ones are off, so a long
+// MentionedPlainly lists the references pr mentions without closing or
+// referencing: the mentions less what ClosesIssues holds, which is the forge's
+// own word on what closes, and less RefsIssues, for the list that sits beside
+// the refs one. Cut at maxClosingRefs after those are off, so a long
 // description doesn't push real mentions out. Never nil.
-func (pr PullRequest) MentionedOnly() []IssueRef {
-	return pr.withoutClosed(pr.MentionsIssues)
-}
-
-// MentionedPlainly is MentionedOnly less what pr references too (RefsIssues),
-// for the list that sits beside the refs one.
 func (pr PullRequest) MentionedPlainly() []IssueRef {
 	return pr.withoutClosed(pr.MentionsIssues, pr.RefsIssues)
 }

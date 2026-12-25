@@ -4,8 +4,7 @@ import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
-// Insights drew its empty-data text ("0 repositories tracked",
-// "No open pull requests.") while the first dashboard
+// Insights drew its empty-data text ("No open issues.") while the first dashboard
 // read was still pending. It now draws the Pull requests/Issues skeleton,
 // aria-busy and a polite status, and the empty text only after a read that
 // answered with zero records. https://github.com/alrayyes/forge-dashboard/issues/3367
@@ -25,8 +24,20 @@ const FULL = {
   ...EMPTY,
   forges: [forgeHealth('github', { repoCount: 2 })],
   repos: [
-    { forge: 'github', fullName: 'acme/web', hasWebhook: true },
-    { forge: 'github', fullName: 'acme/api', hasWebhook: false },
+    {
+      forge: 'github',
+      fullName: 'acme/web',
+      hasWebhook: true,
+      autoUpdateBranchOwn: false,
+      rebaseBotsOwn: false,
+    },
+    {
+      forge: 'github',
+      fullName: 'acme/api',
+      hasWebhook: false,
+      autoUpdateBranchOwn: false,
+      rebaseBotsOwn: false,
+    },
   ],
 };
 
@@ -56,21 +67,15 @@ const PAGES = [
     name: 'Insights',
     line: 'Loading your insights…',
     url: '/insights.html',
-    emptyTexts: [
-      '0 repositories tracked',
-      'No open pull requests.',
-      'No open issues.',
-    ],
+    emptyTexts: ['No open issues.'],
     // The chart cards' own text on a failed read is #3361.
-    failedHides: ['0 repositories tracked'],
-    neutral: 'Checking tracked repositories...',
-    zeroText: '0 repositories tracked',
-    real: { selector: '#insights-tracked', text: '2 repositories tracked' },
-    // Time to close (#7420) adds a card beside Issue age, Backlog (#7421,
-    // #7665) one more below it, and API rate limits (#8453) one after that.
-    // Busiest repos has two lists in one region.
-    skeletons: 8,
-    busyRegions: 7,
+    failedHides: ['No open issues.'],
+    zeroText: 'No open issues.',
+    real: { selector: '#issue-age-empty', text: 'No open issues.' },
+    // The Issues tab (#8502): Backlog, Time to close, Issue age and Busiest
+    // repos.
+    skeletons: 4,
+    busyRegions: 4,
   },
 ];
 
@@ -103,9 +108,6 @@ for (const p of PAGES) {
       const box = await live.boundingBox();
       expect(box?.width).toBeLessThanOrEqual(1);
       expect(box?.height).toBeLessThanOrEqual(1);
-      if (p.name === 'Insights') {
-        await expect(page.locator('#insights-tracked')).toHaveText(p.neutral);
-      }
       for (const text of p.emptyTexts) {
         await expect(page.locator('body')).not.toContainText(text);
       }
@@ -145,12 +147,6 @@ for (const p of PAGES) {
       await expect(page.locator('body')).toContainText(p.zeroText);
       await expect(page.getByTestId('list-skeleton')).toHaveCount(0);
       await expect(busy(page)).toHaveCount(0);
-      if (p.name === 'Insights') {
-        await expect(page.locator('body')).toContainText(
-          'No open pull requests.',
-        );
-        await expect(page.locator('body')).not.toContainText(p.neutral);
-      }
     });
 
     test('a failed read shows the alert, not the skeleton and not the empty text', async ({
@@ -169,7 +165,6 @@ for (const p of PAGES) {
       );
       await expect(page.getByTestId('list-skeleton')).toHaveCount(0);
       await expect(busy(page)).toHaveCount(0);
-      await expect(page.locator('body')).not.toContainText(p.neutral);
       for (const text of p.failedHides) {
         await expect(page.locator('body')).not.toContainText(text);
       }

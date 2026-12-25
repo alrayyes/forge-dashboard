@@ -19,7 +19,7 @@ function parts() {
       openDetailsDialog,
       openIssueDialog,
       view: () => 'pulls',
-      ciPillProps: () => ({ status: 'none' }),
+      ciPillProps: () => ({ status: 'none', model: {} }),
     },
     {
       get: (target, name) =>
@@ -70,8 +70,8 @@ function mergeRow(
       rowEnableOffer: () => null,
       rowAutoUpdateOffer: () => switchOffer,
       rowCloseOffer: () => null,
-      rowUpdateBranchOffer: () => null,
-      ciPillProps: () => ({ status }),
+      rowUpdateBranch: () => null,
+      ciPillProps: () => ({ status, model: {} }),
       attributeChips: () => [],
       mergeState: {},
       closeState: {},
@@ -91,7 +91,8 @@ function mergeRow(
     allowedActions: [],
     ...itemOver,
   } as unknown as PullRequestItem;
-  return { offer: p.pullPart(item).row.autoUpdate, switchOffer };
+  const part = p.pullPart(item);
+  return { offer: part.row.autoUpdate, switchOffer, part };
 }
 
 test('a running row with a live Merge draws the Auto-update switch', () => {
@@ -112,6 +113,35 @@ test('a running row with open threads draws none: its pill leaves no room', () =
 
 test('a row with no pipeline draws none', () => {
   expect(mergeRow('none').offer).toBeNull();
+});
+
+// Update branch takes one of the row's two places only while one is free, and
+// stands left of the main control (#8472).
+const update = { kind: 'open', press: () => {} };
+
+test('a row whose Merge leaves a place draws Update branch', () => {
+  const { part } = mergeRow('success', { rowUpdateBranch: () => update });
+  expect(part.row.update).toBe(update);
+});
+
+test('a row whose two places are taken leaves Update branch to the pop-up', () => {
+  const { part } = mergeRow('success', {
+    rowUpdateBranch: () => update,
+    rowCloseOffer: () => ({ kind: 'open' }),
+  });
+  expect(part.row.update).toBeNull();
+});
+
+test('a built main control is appended after Update branch, so it stands to its right', () => {
+  const built = document.createElement('button');
+  const { part } = mergeRow('success', {
+    rowUpdateBranch: () => update,
+    mergeOffer: () => null,
+    rowActionCell: () => built,
+  });
+  expect(part.row.update).toBe(update);
+  expect(part.built.leading).toEqual([]);
+  expect(part.built.actions).toEqual([built]);
 });
 
 test("a pull request row's +N opens its dialog at the Related band", () => {

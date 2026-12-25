@@ -49,7 +49,7 @@ func TestLoadBoardSettings_EveryFailedReadIsADegradedEventOfItsOwn(t *testing.T)
 	}
 	assert.ElementsMatch(t, []string{
 		"webhook_deliveries", "ignored_repos", "auto_update_branch_repos", "rebase_bots_repos",
-		"pull_request_auto_update", "queued_actions", "auto_merge_intents", "hidden_pull_requests",
+		"pull_request_auto_update", "queued_actions", "auto_merge_intents", "hidden_pull_requests", "hidden_needs_you",
 		"issue_settings", "milestones",
 	}, subjects)
 }

@@ -37,7 +37,7 @@ const imagesToken = "forgejo-token-for-images" //nolint:gosec // a fixture, not 
 func imagesServer(t *testing.T, forge *httptest.Server, opts ...func(*api.Deps)) (srv string, cookie *http.Cookie) {
 	t.Helper()
 	linked := func(d *api.Deps) {
-		d.ForgejoOAuth = oauth.NewForgejo(t.Context(), "", "", connRedirect, d.SettingsStore)
+		d.ForgejoOAuth = oauth.NewForgejo(t.Context(), connRedirect, d.SettingsStore)
 	}
 	testSrv, _, _, store := newTestServerWithSettingsStore(t, func(settingspkg.Credentials) []dashboard.Source { return nil }, false, 0, append(opts, linked)...)
 	cookie, _, _ = registerViaRealCeremony(t, testSrv)
@@ -713,7 +713,7 @@ func TestImages_BoundsHowManyUpstreamFetchesRunAtOnce(t *testing.T) {
 	for i := range requests {
 		wg.Go(func() { codes[i] = avatarStatus(t, srv, cookie, forge.URL+"/img"+strconv.Itoa(i)) })
 	}
-	require.Eventually(t, func() bool { return forge.peakSeen() == limit }, 5*time.Second, 10*time.Millisecond)
+	require.Eventually(t, func() bool { return forge.peakSeen() == limit }, pollBudget, 10*time.Millisecond)
 	time.Sleep(100 * time.Millisecond) // room for an unbounded proxy to overshoot
 	assert.Equal(t, limit, forge.peakSeen(), "no more than the limit are in flight")
 	close(forge.release)
@@ -734,7 +734,7 @@ func TestImages_RefusesWithRetryAfterWhenTheQueueWaitRunsOut(t *testing.T) {
 	})
 	first := make(chan int, 1)
 	go func() { first <- avatarStatus(t, srv, cookie, forge.URL+"/first") }()
-	require.Eventually(t, func() bool { return forge.peakSeen() == 1 }, 5*time.Second, 10*time.Millisecond)
+	require.Eventually(t, func() bool { return forge.peakSeen() == 1 }, pollBudget, 10*time.Millisecond)
 
 	resp := getAvatar(t, srv, cookie, forge.URL+"/second")
 	defer func() { _ = resp.Body.Close() }()

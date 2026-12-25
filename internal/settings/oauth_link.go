@@ -15,10 +15,31 @@ type ForgejoLink struct {
 	Account string
 	// AccountID is the immutable id of the account on the instance.
 	AccountID int64
+	// AvatarURL is where the account's picture is.
+	AvatarURL string
 	// ClientID is the public client the pair was granted to. Empty forgets any
 	// stored one.
 	ClientID string
 	Token    *oauth2.Token
+}
+
+// DropForgejoLinkWithoutClient removes a Forgejo link that no client id is on
+// file for, and says whether there was one. The instance address stays.
+func (s *Store) DropForgejoLinkWithoutClient(ctx context.Context) (bool, error) {
+	res, err := s.db.ExecContext(ctx, `
+		DELETE FROM oauth_tokens
+		WHERE forge = ? AND NOT EXISTS (SELECT 1 FROM oauth_clients WHERE oauth_clients.forge = oauth_tokens.forge)`,
+		forgejoForge)
+	if err != nil {
+		return false, fmt.Errorf("settings: drop oauth link: %w", err)
+	}
+
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("settings: drop oauth link: %w", err)
+	}
+
+	return n > 0, nil
 }
 
 // SaveForgejoLink stores a sign-in and the settings that name its account in one
@@ -32,7 +53,11 @@ func (s *Store) SaveForgejoLink(ctx context.Context, link ForgejoLink) error {
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	if err := s.writeOAuthBlob(ctx, tx, forgejoForge, sealedToken{Instance: link.Instance, AccountID: link.AccountID, Token: link.Token}); err != nil {
+	next := sealedToken{Instance: link.Instance, AccountID: link.AccountID, AvatarURL: link.AvatarURL, Token: link.Token}
+	if err := s.keepSignIn(ctx, tx, forgejoForge, &next); err != nil {
+		return fmt.Errorf("settings: save oauth link: %w", err)
+	}
+	if err := s.writeOAuthBlob(ctx, tx, forgejoForge, next); err != nil {
 		return err
 	}
 

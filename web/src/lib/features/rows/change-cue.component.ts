@@ -88,13 +88,6 @@ test('the cue tint is a shadow layer, so a hover background is not overridden', 
   }
 });
 
-test('Behind marks the row and rings the Behind chip', () => {
-  const row = drawPull(undefined, [{ name: 'behind', label: 'Out of date' }]);
-  markChanges(document, [{ key: KEY, fields: ['behind'], labelsAdded: [] }]);
-  expect(row.hasAttribute('data-cue-row')).toBe(true);
-  expect(marks(row, 'data-cue-pill')).toEqual(['attr-chip']);
-});
-
 test('a row that is not on screen is skipped', () => {
   drawPull();
   expect(() =>

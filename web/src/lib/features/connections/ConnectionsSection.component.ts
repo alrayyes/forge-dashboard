@@ -18,7 +18,6 @@ const settings = {
   githubLogin: '',
   githubAppConfigured: false,
   githubAppInstalled: false,
-  forgejoOAuthConfigured: false,
   forgejoOAuthConnected: false,
   forgejoUrl: 'https://forge.example',
 } as unknown as Schema<'SettingsResponse'>;
@@ -102,9 +101,6 @@ test('Save sends the trimmed fields, then counts them as saved and says so', asy
   await userEvent.click(page.getByRole('button', { name: 'Save' }));
   await expect.element(page.getByText('Saved.')).toBeVisible();
   const body = JSON.parse(sent[0]);
-  expect(body).not.toHaveProperty('githubUsername');
-  expect(body).not.toHaveProperty('forgejoUsername');
-  expect(body).not.toHaveProperty('githubToken');
   expect(body.forgejoUrl).toBe('https://new.example');
   expect(form.unsaved).toBe(false);
   await expect

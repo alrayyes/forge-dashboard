@@ -35,13 +35,13 @@ const GROUPS = [
   {
     id: 'behaviour',
     label: 'Behaviour',
-    cards: ['Pull request behavior', 'Issues', 'Forgejo auto-merge'],
-    absent: ['GitHub', 'Webhooks'],
+    cards: ['Pull request behavior', 'Issues'],
+    absent: ['GitHub', 'Webhooks', 'Forgejo auto-merge'],
   },
   {
     id: 'integrations',
-    label: 'Integrations and security',
-    cards: ['Passkeys', 'API tokens'],
+    label: 'Integrations',
+    cards: ['API tokens'],
     absent: ['Issues', 'Appearance'],
   },
   {
@@ -72,8 +72,7 @@ function stub(input: RequestInfo | URL, init?: RequestInit) {
   return json({ error: 'not stubbed' }, 404);
 }
 
-// The forges the dashboard would list when both are set up: the Forgejo
-// auto-merge card is drawn from what a read lists.
+// The forges the dashboard would list when both are set up.
 async function open(hash = '', width = 1280) {
   await page.viewport(width, 900);
   window.fetch = stub as typeof fetch;
@@ -229,8 +228,8 @@ test('360px: all five groups are reachable, 44px high, with no sideways scroll',
     expect(box.left).toBeGreaterThanOrEqual(0);
     expect(box.right).toBeLessThanOrEqual(window.innerWidth);
   }
-  await userEvent.click(groupLink('Integrations and security'));
-  await expect.poll(headings).toContain('Passkeys');
+  await userEvent.click(groupLink('Integrations'));
+  await expect.poll(headings).toContain('API tokens');
   expect(
     document.documentElement.scrollWidth - document.documentElement.clientWidth,
   ).toBeLessThanOrEqual(0);

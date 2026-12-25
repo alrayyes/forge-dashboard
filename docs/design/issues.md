@@ -313,13 +313,21 @@ repository again. So does closing, deleting or transferring any issue, while
 that repository holds a blocked issue, since the closed one may have been its
 blocker. A blocker in another repository can close without the chip moving until
 the next full refresh. Pressing the chip opens the issue's dialog at its
-"Blocked by" section (see below). Forgejo's
-dependencies are not read yet, so its issues show no chip.
+"Blocked by" section (see below).
+
+Forgejo's issue list doesn't carry dependencies, so each open issue needs a read
+of its own. An issue with none is read again only once it changes. An issue
+with any is read at every refresh, since closing a blocker doesn't change the
+issue it blocked. One listing reads at most 50 new or changed issues per
+repository, so a large one fills in over the next refreshes. Forgejo sends no
+webhook for a dependency. A blocker the token may not see is left out, since
+Forgejo doesn't say whether it is still open. A repository with dependencies
+turned off shows no chip.
 
 ## Sub-issues and blockers in the dialog
 
-A GitHub issue's dialog lists its blockers above the description under
-"Blocked by", and its sub-issues after the description under "Sub-issues". A
+An issue's dialog lists its blockers above the description under "Blocked by",
+and a GitHub issue's sub-issues after the description under "Sub-issues". A
 blocker is named by number, in full from another repository, with its title.
 Sub-issues show "3 of 7 done", a bar, and the open ones as rows. A blocked
 sub-issue names its blocker on a second line. Finished sub-issues sit
@@ -329,10 +337,11 @@ does. Only open blockers are listed, as on the chip.
 
 The lists come with the one read the dialog already makes when it opens
 (`GET /api/v1/issues/details`): the first 50 of each, with the total in
-`subIssueProgress`. They cost no extra request. A copy the server kept without
-a live read carries no lists, so they show once the live read answers.
-Forgejo's issues carry neither list yet. A row's state is drawn as open or
-done only: GitHub's in-progress state has no glyph.
+`subIssueProgress`. They cost no extra request on GitHub. On Forgejo the
+blockers are read from the issue's dependency list when the dialog opens. A copy
+the server kept without a live read carries no lists, so they show once the live
+read answers. Forgejo has no sub-issues. A row's state is drawn as open or done
+only: GitHub's in-progress state has no glyph.
 
 ## Milestone
 
@@ -608,11 +617,11 @@ account and applied by the server, so they follow you to another browser:
 Because the server applies them, the Issues badge in the navigation, the
 Issues page and the Insights issue charts all leave those issues out, and the
 Issues page shows "N hidden" in its header, before Sort and Group (a link back
-to Settings, plain text at 0) and Insights says "N hidden by your settings"
-with a link. They cover issues only, not pull requests. The server checks the
-patterns with Go's own syntax (RE2), which cannot look ahead or refer
-to an earlier match, unlike the filter box on the Issues page. A pattern it
-refuses is shown beside the list with the reason, and nothing is saved.
+to Settings, plain text at 0). Insights shows no such count. They cover issues
+only, not pull requests. The server checks the patterns with Go's own syntax
+(RE2), which cannot look ahead or refer to an earlier match, unlike the filter
+box on the Issues page. A pattern it refuses is shown beside the list with the
+reason, and nothing is saved.
 
 While a setting applies, the page's own field for it is not shown: the **Hide
 Dependency Dashboard** checkbox on the Issues page and Insights while the first
@@ -624,14 +633,17 @@ setting.
 The issues page filters like the pull request page: forge, repo, title, author,
 label, created and updated, plus Group by. Those filters are shared and saved
 with your other filters, so a filter set on one page is still set on the other.
-A **Refs PR** control adds Any, **Has PR** and **No PR** (a pull request
-references the issue, or none does; the full wording is the button's name and
-tooltip). A pull request that closes an issue counts as referencing it, since a
-close is the strong form of a ref, so there is no separate closing control. It
-finds the issues something is already working on and the ones nothing is. Only
+A **Refs PR** control adds Any, **Has PR**, **Closes**, **Refs only** and **No
+PR**, each with its count; the full wording is the button's tooltip. **Has PR**
+and **No PR** say whether any pull request references the issue. A close is the
+strong form of a ref, so **Has PR** splits in two: **Closes** keeps the issues
+an open pull request will close, even if another only references them, and
+**Refs only** those that are referenced and that none will close. A mention
+counts for neither. It finds the issues that are nearly done, the ones being
+worked on and the ones nothing is. Only
 this page's list is filtered by it, it is saved and restored like the others,
 and a choice no issue matches is dimmed and says why, but can still be pressed.
-On a phone it is in the Filters sheet. A value other than yes or no in a saved
+On a phone it is in the Filters sheet. A value other than these in a saved
 pick is dropped on load, and so is a closing choice saved before the two
 controls were merged. The row's pills still tell a close from a ref. The
 pull-request-only controls (the CI quick filters, the quick filters for failing,

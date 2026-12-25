@@ -79,7 +79,6 @@ const bodies: Record<string, () => unknown> = {
   '/api/v1/pull-requests/details': () => details,
   '/api/v1/status': () => ({ phase: 'ready', version: 'dev' }),
   '/api/v1/settings/filter-state': () => ({}),
-  '/api/v1/settings/bot-pr-updates': () => ({ allowBotPrUpdates: false }),
 };
 
 function clearState() {
@@ -299,10 +298,10 @@ test("Update branch listed as blocked is locked with the server's reason", async
       ],
     }),
   );
-  // A blocked Update branch stays beside the Behind chip, locked, with the
-  // server's reason behind its info button (#7280); the footer has none.
-  const widget = () => row.querySelector('.behind-widget') as HTMLElement;
-  const update = within(widget()).getByRole('button', {
+  // A blocked Update branch is locked on the row and in the pop-up's footer,
+  // each with the server's reason behind its info button (#8472).
+  const bar = () => row.querySelector('.row-action-bar') as HTMLElement;
+  const update = within(bar()).getByRole('button', {
     name: 'Update branch',
     exact: true,
   });
@@ -310,7 +309,7 @@ test("Update branch listed as blocked is locked with the server's reason", async
   await expect
     .element(update)
     .toHaveAccessibleDescription('Server conflict words');
-  await within(row)
+  await within(bar())
     .getByRole('button', { name: 'Why Update branch is locked', exact: true })
     .click();
   await expect
@@ -321,10 +320,14 @@ test("Update branch listed as blocked is locked with the server's reason", async
     )
     .toBeVisible();
   const footer = await footerOf(row);
-  expect(
-    footer.getByRole('button', { name: 'Update branch' }).elements(),
-  ).toHaveLength(0);
-  await expect.element(within(widget())).toBeVisible();
+  const inFooter = footer.getByRole('button', {
+    name: 'Update branch',
+    exact: true,
+  });
+  await expect.element(inFooter).toHaveAttribute('aria-disabled', 'true');
+  await expect
+    .element(inFooter)
+    .toHaveAccessibleDescription('Server conflict words');
 });
 
 test('a Dependabot-authored pull request with none listed has no Dependabot actions', async () => {

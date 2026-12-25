@@ -5,6 +5,7 @@
     forgeIds,
     registerForgeCapabilities,
   } from "#lib/forges.js";
+  import { NoForgeConnected } from "#lib/features/connections/index.js";
   import SectionHeader from "#lib/SectionHeader.svelte";
   import InfoButton from "#lib/InfoButton.svelte";
   import { pipelineTarget } from "#lib/pipeline-target.js";
@@ -54,6 +55,14 @@
   } from "#lib/nav-counts.svelte.js";
   import AdvisoriesDialog from "#lib/AdvisoriesDialog.svelte";
   import AdvisoriesNotice from "#lib/AdvisoriesNotice.svelte";
+  import PermissionsNotice from "#lib/PermissionsNotice.svelte";
+  import {
+    dismissedNotices,
+    dismissNotice,
+    noticeKey,
+    readUnaccepted,
+    type UnacceptedAccount,
+  } from "#lib/features/connections/index.js";
   import PipelineDialog from "#lib/PipelineDialog.svelte";
   import { BRANCH_ROW_CANDIDATES } from "#lib/address-focus.js";
   import { drawnFallback } from "#lib/ui/dom.js";
@@ -100,7 +109,12 @@
   import ListSkeleton from "#lib/ListSkeleton.svelte";
   import LiveControl from "#lib/LiveControl.svelte";
   import { goToSignIn } from "#lib/data/sign-in.js";
-  import { ListPager, relativeTime } from "#lib/features/rows/index.js";
+  import {
+    AuthorAndTimes,
+    ListPager,
+    relativeTime,
+  } from "#lib/features/rows/index.js";
+  import { createTitleHover } from "#lib/title-hover.js";
   import { resultBarSentence, resultBarText } from "#lib/result-bar.js";
   import { createConnection } from "#lib/connection.svelte.js";
   import ReadFailureAlert from "#lib/ReadFailureAlert.svelte";
@@ -123,6 +137,7 @@
   import {
     ago,
     applyFilter,
+    withAlerts,
     branchTimes,
     isStale,
     mainBranchClaim,
@@ -148,6 +163,7 @@
     offeredAdvisories,
     type AdvisoryFilter,
     type ReleaseFilter,
+    advisoryReasonNeedsGrant,
     advisoryUnknownReason,
     advisoryRowUnreadable,
     advisoryRowHint,
@@ -168,6 +184,7 @@
     supersedes,
     withLiveJobs,
     withSnapshotRuns,
+    searchMarks,
   } from "#lib/main-branches.js";
   import { followMainBranchPage } from "#lib/main-branch-stream.js";
   import {
@@ -178,8 +195,14 @@
   } from "#lib/main-branch-packages.js";
   import PackagePill from "#lib/ui/PackagePill.svelte";
   import RefChip from "#lib/ui/RefChip.svelte";
+  import Marked from "#lib/ui/Marked.svelte";
+  import { createMarkFlash } from "#lib/mark-flash.js";
+  import { fitMarkedCuts } from "#lib/fit-marked-cuts.js";
+  import { sliceMarks } from "#lib/search-marks.js";
   import {
-    answerAccessChange,
+    hideNeedsYou,
+    unhideNeedsYou,
+    type HideItem,
     createAccessChanges,
     createOfflineRunners,
     createPushMirrors,
@@ -194,7 +217,10 @@
     createVulnerabilityReports,
     NeedsYou,
     isWaitingForRunner,
+    noRunnerNotice,
+    pollWhileVisible,
     runnerHolding,
+    waitedFor,
     waitingRunCount,
     waitingSince,
     type AccessChange,
@@ -225,13 +251,17 @@
     secretAlertsLoaded = true;
   });
   let vulnerabilityReports = $state.raw<VulnerabilityReport[]>([]);
-  const readVulnerabilityReports = createVulnerabilityReports(
-    (reports) => (vulnerabilityReports = reports),
-  );
+  let vulnerabilityReportsLoaded = $state(false);
+  const readVulnerabilityReports = createVulnerabilityReports((reports) => {
+    vulnerabilityReports = reports;
+    vulnerabilityReportsLoaded = true;
+  });
   let codeAlerts = $state.raw<CodeScanningAlert[]>([]);
-  const readCodeAlerts = createCodeScanningAlerts(
-    (alerts) => (codeAlerts = alerts),
-  );
+  let codeAlertsLoaded = $state(false);
+  const readCodeAlerts = createCodeScanningAlerts((alerts) => {
+    codeAlerts = alerts;
+    codeAlertsLoaded = true;
+  });
   let offlineRunners = $state.raw<OfflineRunner[]>([]);
   const readOfflineRunners = createOfflineRunners(
     (runners) => (offlineRunners = runners),
@@ -257,6 +287,13 @@
     readAccessChanges();
     readPackages();
   };
+  // The server republishes after a hide, and the lists are asked for afresh so
+  // the card agrees without waiting for that.
+  async function answerNeedsYou(sent: Promise<boolean>) {
+    const kept = await sent;
+    if (kept) readNeedsYou();
+    return kept;
+  }
   // A repository that syncs again is asked for afresh, so its line goes.
   async function syncMirrors(fullName: string) {
     const mirror = pushMirrors.find((m) => m.fullName === fullName);
@@ -362,11 +399,20 @@
   });
   // The rows the filter bar works over: "Polling only" is a choice of its own,
   // so the rows, the chips offered and their counts all start from these.
+  // What the Alerts filter counts besides advisories.
+  const alertLists = $derived({
+    secrets: secretAlertsLoaded ? secretAlerts : null,
+    reports: vulnerabilityReportsLoaded ? vulnerabilityReports : null,
+    code: codeAlertsLoaded ? codeAlerts : null,
+  });
   const scoped = $derived(
-    scopeToPolling(
-      withPackageTypes(branches, packages),
-      onlyPolling,
-      pollingKeys,
+    withAlerts(
+      scopeToPolling(
+        withPackageTypes(branches, packages),
+        onlyPolling,
+        pollingKeys,
+      ),
+      alertLists,
     ),
   );
   const visible = $derived(applyFilter(scoped, filter));
@@ -411,10 +457,13 @@
     rowsToWatch(
       pageOfRows(
         applyFilter(
-          scopeToPolling(
-            withPackageTypes(refreshed, packages),
-            onlyPolling,
-            pollingKeys,
+          withAlerts(
+            scopeToPolling(
+              withPackageTypes(refreshed, packages),
+              onlyPolling,
+              pollingKeys,
+            ),
+            alertLists,
           ),
           filter,
         ),
@@ -485,7 +534,7 @@
       authorHost.contains(document.activeElement)
     );
   });
-  // A status or forge pill is offered only when clicking it would show
+  // A forge pill is offered only when clicking it would show
   // something, and the active one stays (#1427).
   const statusOffered = $derived(offeredStatuses(scoped, filter));
   const forgeOffered = $derived(offeredForges(scoped, filter));
@@ -493,13 +542,38 @@
   // The forges whose advisories can't be read at all, each with the one cause
   // its rows share, so the notices come from the rows, not from a forge's name.
   const advisoryStateByForge = $derived(advisoryCoverageByForge(branches));
+  // What accounts have not accepted, read once per visit.
+  let unaccepted = $state<UnacceptedAccount[]>([]);
+  let dismissed = $state<string[]>([]);
+  const permissionNotices = $derived(
+    unaccepted.filter((a) => !dismissed.includes(noticeKey(a))),
+  );
+  async function dismissPermissions(account: UnacceptedAccount) {
+    dismissNotice(account, localStorage);
+    dismissed = [...dismissed, noticeKey(account)];
+    await tick();
+    document.getElementById(drawnFallback(BRANCH_ROW_CANDIDATES))?.focus();
+  }
+  // A forge's advisories notice gives way to the permissions one when it could
+  // only repeat it: a grant is the fix, and that grant is listed.
+  const saidByPermissions = (
+    forge: string,
+    reason: ReturnType<typeof advisoryUnknownReason>,
+  ) =>
+    (!reason || advisoryReasonNeedsGrant(reason)) &&
+    permissionNotices.some(
+      (a) =>
+        a.forge === forge &&
+        a.permissions.some((p) => p.name === "vulnerability_alerts"),
+    );
   const advisoryNotices = $derived(
     Object.entries(advisoryStateByForge)
       .filter(([, state]) => state === "none")
       .map(([forge]) => ({
         forge,
         reason: advisoryUnknownReason(branches, forge),
-      })),
+      }))
+      .filter((n) => !saidByPermissions(n.forge, n.reason)),
   );
   const staleSplit = $derived(
     splitStaleRows(branches.filter(isStale), data?.forges),
@@ -655,7 +729,7 @@
       }),
       notice: () =>
         isWaitingForRunner(latest(b), offlineRunners)
-          ? "No runner is online to take this run."
+          ? noRunnerNotice
           : undefined,
       failureUrl: () => {
         const row = latest(b);
@@ -882,8 +956,15 @@
   // The filter is saved with the other pages' (#1620): the cookie at once for
   // the first paint, the server copy for another browser. The search box is
   // free text, so it takes the debounced path the other pages' title boxes use.
+  // A cut-off author name gets its full text on hover. No observer while the
+  // page is prerendered, where nothing is measured.
+  const titleHover =
+    typeof ResizeObserver === "undefined"
+      ? { track() {}, recheck() {}, prune() {}, destroy() {} }
+      : createTitleHover();
   let page = -1;
   onDestroy(() => {
+    titleHover.destroy();
     clearTimeout(coolingTimer);
     checkWarmer.destroy();
     advisoryWarmer.destroy();
@@ -944,9 +1025,28 @@
   $effect(() =>
     searchBox && searchClear ? wireClearBox(searchBox, searchClear) : undefined,
   );
+  const flashMarks = createMarkFlash();
+
+  // A branch or author name cut short opens where its matches are all past the
+  // cut: again after each search, each new read and a change of width.
+  function openMarkedCuts(list: HTMLElement) {
+    void filter.query;
+    void shown.rows;
+    let width = list.clientWidth;
+    fitMarkedCuts(list);
+    const observer = new ResizeObserver(() => {
+      if (list.clientWidth === width) return;
+      width = list.clientWidth;
+      fitMarkedCuts(list);
+    });
+    observer.observe(list);
+    return () => observer.disconnect();
+  }
+
   function setQuery(event: Event) {
     filter.query = (event.currentTarget as HTMLInputElement).value;
     save(["query"], true);
+    flashMarks();
   }
   // Where a reset leaves focus (#6126): the pill, or on a phone with the sheet
   // shut, where no pill is drawn, the Filters button (#6820).
@@ -1110,25 +1210,7 @@
     };
   });
 
-  // A runner going offline sends no event and has no webhook, so the page asks
-  // again about every minute while it is visible, and when it becomes visible
-  // after at least a minute away. Never faster than a minute.
-  $effect(() => {
-    const every = 60_000;
-    let readAt = Date.now();
-    const again = () => {
-      if (document.visibilityState !== "visible") return;
-      if (Date.now() - readAt < every) return;
-      readAt = Date.now();
-      readOfflineRunners();
-    };
-    const timer = setInterval(again, every);
-    document.addEventListener("visibilitychange", again);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", again);
-    };
-  });
+  $effect(() => pollWhileVisible(readOfflineRunners));
 
   // A plain click opens the item here; a modified or middle one is the
   // browser's (#6150). A row redrawn while the dialog is open can lose the
@@ -1167,6 +1249,12 @@
     });
   }
 
+  // Rows that left the list take their watched names with them.
+  $effect(() => {
+    void shown.rows;
+    tick().then(() => titleHover.prune());
+  });
+
   // Any other link to an item of a listed repository opens here too (#7205).
   onMount(() =>
     catchItemLinks(
@@ -1176,21 +1264,10 @@
     ),
   );
 
-  function noRunText(b: MainBranch): string {
-    const last = ago(b.commit?.committedAt ?? null);
-    return last
-      ? `No run was found for this branch. Last commit ${last}.`
-      : "No run was found for this branch.";
-  }
   // The branch's one dated line, worded like a row's Activity cell: the word,
-  // the age in a <time>, and a tip with the exact times. A branch with checks
-  // still going is dated by its commit, a finished one by when the run
-  // finished. Null where there is no time to show.
-  // "3h" from "3h ago"; a minute or less has no age to give.
-  const waitedFor = (iso: string) => {
-    const since = ago(iso)?.replace(/ ago$/, "");
-    return !since || since === "just now" ? "under a minute" : since;
-  };
+  // the age in a <time>, and a tip with the exact times. A finished run is
+  // dated by when it finished; a branch with checks still going, or no run, by
+  // its commit. Null where there is no time to show.
   function whenLine(b: MainBranch) {
     const { unfinished, committed, finished } = branchTimes(b);
     const exact = (label: string, iso: string | null) =>
@@ -1199,13 +1276,11 @@
       ...exact("Committed", committed),
       ...exact("Finished", finished),
     ].join("\n");
-    if (unfinished) {
+    if (unfinished || b.status === "none") {
       const since = ago(committed);
       return since && committed
         ? {
-            word: isWaitingForRunner(b, offlineRunners)
-              ? "Waiting, commit made"
-              : "Running, commit made",
+            word: "committed",
             iso: committed,
             age: since,
             tip,
@@ -1263,6 +1338,10 @@
     }
     load(!heldRows);
     readNeedsYou();
+    dismissed = dismissedNotices(localStorage);
+    void readUnaccepted().then((got) => {
+      unaccepted = got;
+    });
     // A gap in the stream may have held a change to either.
     const catchUp = () => {
       load();
@@ -1364,7 +1443,14 @@
     }
     .mb-row {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
+      /* Each row is its own grid, so the tracks are fixed shares, never the
+         content's width: the columns line up from row to row (#8461). The
+         repository track is the Pull requests list's. */
+      grid-template-columns:
+        minmax(0, 280px) minmax(0, 1fr) minmax(0, max(200px, 12.5rem))
+        minmax(0, max(170px, 10.625rem));
+      grid-template-areas: "repo commit who ci";
+      align-items: center;
       gap: 6px 16px;
       padding: 12px 16px;
       background: var(--surface);
@@ -1382,17 +1468,63 @@
     .mb-row[data-status="passed"] {
       border-left-color: var(--good);
     }
-    .mb-main {
+    .mb-commit {
+      grid-area: commit;
       min-width: 0;
       display: flex;
       flex-direction: column;
       gap: 4px;
     }
+    .mb-subject {
+      margin: 0;
+      font-size: 0.875rem;
+      color: var(--ink);
+      overflow-wrap: anywhere;
+    }
+    /* The branch, the hash, what is unreleased and where it is deployed share
+       a line, and wrap onto as many as they need. */
+    .mb-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 4px 16px;
+    }
+    /* A branch name longer than the row is cut inside it. */
+    .mb-meta {
+      min-width: 0;
+      max-width: 100%;
+    }
+    .mb-who {
+      grid-area: who;
+      min-width: 0;
+    }
+    /* The date may take two lines rather than be cut off. */
+    .mb-who .activity-when {
+      white-space: normal;
+    }
+    .mb-who .mb-when {
+      display: inline;
+    }
     .mb-top {
+      grid-area: repo;
+      min-width: 0;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 8px;
+    }
+    .mb-name {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      max-width: 100%;
+    }
+    /* In its column the name takes a line, and the pills go under it. */
+    @media (width > 1103px) {
+      .mb-name {
+        flex-basis: 100%;
+      }
     }
     .mb-forge {
       display: inline-flex;
@@ -1500,7 +1632,7 @@
       text-decoration: underline;
     }
     .mb-meta,
-    .mb-when,
+    .mb-who > .mb-when,
     .mb-waiting,
     .mb-unreleased,
     .mb-deployed,
@@ -1562,14 +1694,12 @@
       color: inherit;
       text-decoration: underline;
     }
-    /* A public repository's stars and forks, ending the row's last line. */
+    /* A public repository's stars and forks, ending the repository's column. */
     .mb-counts {
       white-space: nowrap;
+      font-size: 0.78125rem;
+      color: var(--ink-2);
       font-variant-numeric: tabular-nums;
-      margin-left: 12px;
-    }
-    .mb-counts.alone {
-      margin-left: 0;
     }
     .mb-count + .mb-count {
       margin-left: 8px;
@@ -1634,6 +1764,11 @@
       .mb-meta {
         margin-block: 2px;
       }
+      /* A number in the subject reaches 6px below its line and the Copy
+         button 7px above the next one, so the two are kept apart. */
+      .mb-subject:has(.mb-ref) {
+        margin-bottom: 8px;
+      }
     }
     .mb-empty {
       padding: 28px 16px;
@@ -1664,16 +1799,29 @@
       margin: 0;
       overflow-wrap: anywhere;
     }
-    /* The CI slot (#1563) sits top right; its look comes from CiPill.svelte. */
+    /* The CI slot (#1563) ends the row; its look comes from CiPill.svelte. */
     .mb-row .ci-slot {
-      grid-column: 2;
-      grid-row: 1;
-      align-self: start;
+      grid-area: ci;
       justify-self: end;
     }
-    .mb-row .mb-main {
-      grid-column: 1;
-      grid-row: 1 / span 2;
+    /* Narrower than four columns: name and pills, the commit, then who and
+       when on one line, with CI on the right. */
+    @media (width <= 1103px) {
+      .mb-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+          "repo ci"
+          "commit ci"
+          "who ci";
+        align-items: start;
+      }
+      .mb-who .activity {
+        flex-direction: row;
+        flex-wrap: wrap;
+        justify-content: flex-start;
+        align-items: center;
+        column-gap: 10px;
+      }
     }
     /* The pill is the row's one way to the pipeline. It is the same fixed-width
        pill the pull request board draws, so nothing here restyles it. */
@@ -1711,16 +1859,15 @@
          inside a word, so on a phone it sits above. */
       .mb-row {
         grid-template-columns: minmax(0, 1fr);
+        grid-template-areas:
+          "ci"
+          "repo"
+          "commit"
+          "who";
         padding: 12px;
       }
       .mb-row .ci-slot {
-        grid-column: 1;
-        grid-row: 1;
         justify-self: start;
-      }
-      .mb-row .mb-main {
-        grid-column: 1;
-        grid-row: 2;
       }
     }
   </style>
@@ -1771,8 +1918,9 @@
     mirrors={pushMirrors}
     onSync={syncMirrors}
     ago={relativeTime}
-    ondismiss={(id) => answerAccessChange(id, "dismiss")}
-    onundo={(id) => answerAccessChange(id, "restore")}
+    onhide={(items: HideItem[], days?: number) =>
+      answerNeedsYou(hideNeedsYou(items, days))}
+    onrestore={(items: HideItem[]) => answerNeedsYou(unhideNeedsYou(items))}
   />
   {#if !barShown}
     <div class="mb-panel">{@render header(false)}</div>
@@ -1852,6 +2000,13 @@
       </div>
     {/if}
 
+    {#each permissionNotices as account (`${account.forge}/${account.account}`)}
+      <PermissionsNotice
+        {account}
+        ondismiss={() => dismissPermissions(account)}
+      />
+    {/each}
+
     {#each advisoryNotices as notice (notice.forge)}
       <AdvisoriesNotice forge={notice.forge} reason={notice.reason} />
     {/each}
@@ -1861,9 +2016,13 @@
         Loading the main branches…
       </p>
     {:else if counts.total === 0}
-      <div class="mb-empty" data-testid="no-repos">
-        <p>No repositories are tracked yet.</p>
-      </div>
+      {#if data?.forges.length === 0}
+        <div data-testid="no-repos"><NoForgeConnected /></div>
+      {:else}
+        <div class="mb-empty" data-testid="no-repos">
+          <p>No repositories are tracked yet.</p>
+        </div>
+      {/if}
     {:else}
       {#if allGreen && secretAlerts.length === 0 && vulnerabilityReports.length === 0 && offlineRunners.length === 0 && failedDeploys.length === 0 && accessChanges.length === 0 && pushMirrors.length === 0}
         <div class="mb-note good" data-testid="all-green">
@@ -1939,6 +2098,7 @@
             </FilterPill>
             {#each forgeIds().filter( (f) => forgeOffered.has(f) ) as forge (forge)}
               <FilterPill
+                {forge}
                 pressed={filter.forge === forge}
                 count={chips.forge[forge]}
                 onclick={() => setForge(forge)}
@@ -1947,43 +2107,33 @@
               </FilterPill>
             {/each}
           </FilterGroup>
-          {#if advisoryOffered.size > 1}
-            <FilterGroup label="Advisories" id="mb-advisories">
+          <FilterGroup label="Alerts" id="mb-advisories">
+            <FilterPill
+              pressed={filter.advisories === "all"}
+              onclick={() => setAdvisories("all")}
+            >
+              Any
+            </FilterPill>
+            {#each [["leaked", "Leaked secret"], ["has", "Has alerts"], ["none", "No alerts"]] as const as [key, label] (key)}
               <FilterPill
-                pressed={filter.advisories === "all"}
-                onclick={() => setAdvisories("all")}
+                pressed={filter.advisories === key}
+                count={chips.advisories[key]}
+                noMatch={!advisoryOffered.has(key)}
+                onclick={() => setAdvisories(key)}
               >
-                Any
+                {label}
               </FilterPill>
-              {#each [["has", "Has advisories"], ["none", "No advisories"]] as const as [key, label] (key)}
-                {#if advisoryOffered.has(key)}
-                  <FilterPill
-                    pressed={filter.advisories === key}
-                    count={chips.advisories[key]}
-                    onclick={() => setAdvisories(key)}
-                  >
-                    {label}
-                  </FilterPill>
-                {/if}
-              {/each}
-              <!-- Drawn even with nothing to show, so the control stays put
-                (#6171); the title says why it can't be picked. -->
-              <FilterPill
-                status="unknown"
-                pressed={filter.advisories === "unknown"}
-                count={chips.advisories.unknown}
-                disabled={!advisoryOffered.has("unknown")}
-                title={advisoryOffered.has("unknown")
-                  ? undefined
-                  : "No branch matching the other filters has unknown advisories"}
-                onclick={() => setAdvisories("unknown")}
-              >
-                Unknown
-              </FilterPill>
-            </FilterGroup>
-          {/if}
-          <!-- Always drawn, so the control stays put (#6171); the title says
-            why it can't be picked. -->
+            {/each}
+            <FilterPill
+              status="unknown"
+              pressed={filter.advisories === "unknown"}
+              count={chips.advisories.unknown}
+              noMatch={!advisoryOffered.has("unknown")}
+              onclick={() => setAdvisories("unknown")}
+            >
+              Unknown
+            </FilterPill>
+          </FilterGroup>
           <FilterGroup label="Release" id="mb-release">
             <FilterPill
               pressed={filter.release === "all"}
@@ -1994,11 +2144,8 @@
             <FilterPill
               pressed={filter.release === "unreleased"}
               count={chips.release.unreleased}
-              disabled={chips.release.unreleased === 0 &&
+              noMatch={chips.release.unreleased === 0 &&
                 filter.release !== "unreleased"}
-              title={chips.release.unreleased === 0
-                ? "No branch matching the other filters has unreleased work"
-                : undefined}
               onclick={() => setRelease("unreleased")}
             >
               Unreleased work
@@ -2006,11 +2153,8 @@
             <FilterPill
               pressed={filter.release === "failed"}
               count={chips.release.failed}
-              disabled={chips.release.failed === 0 &&
+              noMatch={chips.release.failed === 0 &&
                 filter.release !== "failed"}
-              title={chips.release.failed === 0
-                ? "No branch matching the other filters has a failed deployment"
-                : undefined}
               onclick={() => setRelease("failed")}
             >
               Failed deployment
@@ -2030,10 +2174,7 @@
                 <FilterPill
                   pressed={filter.package === type}
                   {count}
-                  disabled={count === 0 && filter.package !== type}
-                  title={count === 0
-                    ? `No branch matching the other filters published a ${type} package`
-                    : undefined}
+                  noMatch={count === 0 && filter.package !== type}
                   onclick={() => setPackage(type)}
                 >
                   {type}
@@ -2042,10 +2183,7 @@
               <FilterPill
                 pressed={filter.package === "none"}
                 count={chips.package.none}
-                disabled={chips.package.none === 0 && filter.package !== "none"}
-                title={chips.package.none === 0
-                  ? "Every branch matching the other filters published a package"
-                  : undefined}
+                noMatch={chips.package.none === 0 && filter.package !== "none"}
                 onclick={() => setPackage("none")}
               >
                 None
@@ -2101,7 +2239,11 @@
         view={emptyText}
       />
       {#if visible.length > 0}
-        <ul class="mb-list" aria-label="Default branches">
+        <ul
+          class="mb-list"
+          aria-label="Default branches"
+          {@attach openMarkedCuts}
+        >
           {#each shown.rows as b (rowKey(b))}
             {@const adv = advisoryPill(b.advisories)}
             {@const leaked = secretsOf(secretAlerts, b.forge, b.fullName)}
@@ -2152,12 +2294,12 @@
                   />
                 {/if}
               </div>
-              <div class="mb-main">
-                <div class="mb-top">
-                  <!-- The forge's logo leads the name, as the row's one forge
+              <div class="mb-top">
+                <!-- The forge's logo leads the name, as the row's one forge
                     cue, always: rows that lose it when a filter leaves one
                     forge look broken. Its name is the hidden text. A forge
                     with no logo keeps its tag. -->
+                <span class="mb-name">
                   <span class="mb-forge" data-testid="main-branch-forge-mark">
                     <ForgeMark
                       forge={b.forge}
@@ -2177,201 +2319,207 @@
                     rel="noopener noreferrer"
                     aria-label="{b.fullName} (opens in a new tab)"
                   >
-                    {b.fullName}
-                  </a>
-                  {#if pollingKeys.has(rowKey(b))}<span
-                      class="mb-chip mb-polling"
-                      data-testid="polling-only-chip"
-                    >
-                      Polling only<a
-                        class="mb-polling-link"
-                        href="/settings.html#repositories"
-                      >
-                        See why in Settings<span class="sr-only">
-                          for {b.fullName}
-                        </span>
-                      </a>
-                    </span>{/if}
-                  {#if rerunQueued(b)}<span
-                      class="mb-chip mb-rerun-queued"
-                      data-testid="rerun-queued-chip"
-                    >
-                      Rerun queued
-                    </span>{/if}
-                  {#if isStale(b)}<span class="mb-chip mb-stale">stale</span>
-                    <InfoButton label="About stale {b.fullName}">
-                      {mainBranchClaim(
-                        b,
-                        b.staleSince ? formatTime(b.staleSince) : undefined,
-                      ).reason}
-                    </InfoButton>{/if}
-                  {#if b.latestRelease && httpHref(b.latestRelease.url)}
-                    {@const release = b.latestRelease}
-                    <!-- A native button, as the CI pill is: it opens the
-                      release dialog, which carries the link to the forge. -->
-                    <RefChip
-                      icon="tag"
-                      text={release.tag}
-                      id={releaseTriggerId(b)}
-                      testid="main-branch-release"
-                      title={release.tag}
-                      haspopup
-                      label="Latest release {release.tag}, open details"
-                      onclick={() => openRelease(b)}
+                    <Marked
+                      text={b.fullName}
+                      ranges={searchMarks(b.fullName, filter.query)}
                     />
-                    <PackagePill packages={packagePills(b, packages ?? [])} />
-                  {/if}
-                  {#if advisoryStateByForge[b.forge] === "partial" && advisoryRowUnreadable(b)}
-                    <span
-                      class="mb-advisory-cue"
-                      data-testid="main-branch-advisories-cue"
-                      role="img"
-                      aria-label={advisoryRowHint(b)}
+                  </a>
+                </span>
+                {#if pollingKeys.has(rowKey(b))}<span
+                    class="mb-chip mb-polling"
+                    data-testid="polling-only-chip"
+                  >
+                    Polling only<a
+                      class="mb-polling-link"
+                      href="/settings.html#repositories"
                     >
-                      <span aria-hidden="true">&#8211;</span>
-                    </span>
-                    {#if advisoryRowHint(b) !== "Advisories unknown"}
-                      <InfoButton
-                        label="About unknown advisories for {b.fullName}"
-                      >
-                        {advisoryRowHint(b)}
-                      </InfoButton>
-                    {/if}
+                      See why in Settings<span class="sr-only">
+                        for {b.fullName}
+                      </span>
+                    </a>
+                  </span>{/if}
+                {#if rerunQueued(b)}<span
+                    class="mb-chip mb-rerun-queued"
+                    data-testid="rerun-queued-chip"
+                  >
+                    Rerun queued
+                  </span>{/if}
+                {#if isStale(b)}<span class="mb-chip mb-stale">stale</span>
+                  <InfoButton label="About stale {b.fullName}">
+                    {mainBranchClaim(
+                      b,
+                      b.staleSince ? formatTime(b.staleSince) : undefined,
+                    ).reason}
+                  </InfoButton>{/if}
+                {#if b.latestRelease && httpHref(b.latestRelease.url)}
+                  {@const release = b.latestRelease}
+                  <!-- A native button, as the CI pill is: it opens the
+                      release dialog, which carries the link to the forge. -->
+                  <RefChip
+                    icon="tag"
+                    text={release.tag}
+                    id={releaseTriggerId(b)}
+                    testid="main-branch-release"
+                    title={release.tag}
+                    haspopup
+                    label="Latest release {release.tag}, open details"
+                    onclick={() => openRelease(b)}
+                  />
+                  <PackagePill packages={packagePills(b, packages ?? [])} />
+                {/if}
+                {#if advisoryStateByForge[b.forge] === "partial" && advisoryRowUnreadable(b)}
+                  <span
+                    class="mb-advisory-cue"
+                    data-testid="main-branch-advisories-cue"
+                    role="img"
+                    aria-label={advisoryRowHint(b)}
+                  >
+                    <span aria-hidden="true">&#8211;</span>
+                  </span>
+                  {#if advisoryRowHint(b) !== "Advisories unknown"}
+                    <InfoButton
+                      label="About unknown advisories for {b.fullName}"
+                    >
+                      {advisoryRowHint(b)}
+                    </InfoButton>
                   {/if}
-                  {#if leaked.length > 0 || reported.length > 0 || scanned.length > 0}
-                    <!-- One pill for the row: the leaked secrets first, then the
+                {/if}
+                {#if leaked.length > 0 || reported.length > 0 || scanned.length > 0}
+                  <!-- One pill for the row: the leaked secrets first, then the
                       reports, then the advisories. The words carry it, not the
                       colour. -->
+                  <button
+                    type="button"
+                    class="mb-advisory"
+                    data-tone={leaked.length > 0 ? "critical" : "high"}
+                    data-testid="main-branch-secrets"
+                    aria-haspopup="dialog"
+                    aria-label="{pillText} (opens the security alerts)"
+                    onclick={(e) => {
+                      advisories?.open({
+                        forge: b.forge,
+                        fullName: b.fullName,
+                        branch: b.branch,
+                        advisories: b.advisories,
+                        secrets: leaked,
+                        reports: reported,
+                        codeAlerts: scanned,
+                        opener: e.currentTarget,
+                        onClose: leftList.bind(null, e.currentTarget),
+                      });
+                    }}
+                  >
+                    {pillText}
+                  </button>
+                {:else if adv}
+                  <!-- Severity is the word beside the count; the colour
+                      only echoes it. -->
+                  {#if advisoryPillOpensDialog(b.forge, adv)}
+                    <!-- A pill opens the list of the row's advisories here;
+                        each advisory there links on to the forge's page for it,
+                        or to OSV's. -->
                     <button
                       type="button"
                       class="mb-advisory"
-                      data-tone={leaked.length > 0 ? "critical" : "high"}
-                      data-testid="main-branch-secrets"
+                      data-tone={adv.tone}
+                      data-testid="main-branch-advisories"
+                      title={adv.hint}
+                      {@attach (el) =>
+                        intentOn(el, advisoryWarmer, () => rowKey(b))}
                       aria-haspopup="dialog"
-                      aria-label="{pillText} (opens the security alerts)"
+                      aria-label="{adv.text} (opens the advisories){adv.hint
+                        ? `. ${adv.hint}`
+                        : ''}"
                       onclick={(e) => {
                         advisories?.open({
                           forge: b.forge,
                           fullName: b.fullName,
                           branch: b.branch,
                           advisories: b.advisories,
+                          warm: advisoriesReadInFlight(b),
                           secrets: leaked,
                           reports: reported,
                           codeAlerts: scanned,
                           opener: e.currentTarget,
                           onClose: leftList.bind(null, e.currentTarget),
                         });
+                        advisoryWarmer.opened(rowKey(b));
                       }}
                     >
-                      {pillText}
+                      {adv.text}
                     </button>
-                  {:else if adv}
-                    <!-- Severity is the word beside the count; the colour
-                      only echoes it. -->
-                    {#if advisoryPillOpensDialog(b.forge, adv)}
-                      <!-- A pill opens the list of the row's advisories here;
-                        each advisory there links on to the forge's page for it,
-                        or to OSV's. -->
-                      <button
-                        type="button"
-                        class="mb-advisory"
-                        data-tone={adv.tone}
-                        data-testid="main-branch-advisories"
-                        title={adv.hint}
-                        {@attach (el) =>
-                          intentOn(el, advisoryWarmer, () => rowKey(b))}
-                        aria-haspopup="dialog"
-                        aria-label="{adv.text} (opens the advisories){adv.hint
-                          ? `. ${adv.hint}`
-                          : ''}"
-                        onclick={(e) => {
-                          advisories?.open({
-                            forge: b.forge,
-                            fullName: b.fullName,
-                            branch: b.branch,
-                            advisories: b.advisories,
-                            warm: advisoriesReadInFlight(b),
-                            secrets: leaked,
-                            reports: reported,
-                            codeAlerts: scanned,
-                            opener: e.currentTarget,
-                            onClose: leftList.bind(null, e.currentTarget),
-                          });
-                          advisoryWarmer.opened(rowKey(b));
-                        }}
-                      >
-                        {adv.text}
-                      </button>
-                    {:else if adv.href}
-                      <a
-                        class="mb-advisory"
-                        data-tone={adv.tone}
-                        data-testid="main-branch-advisories"
-                        href={adv.href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label="{adv.text} (opens in a new tab)"
-                      >
-                        {adv.text}
-                      </a>
-                    {:else}
-                      <span
-                        class="mb-advisory"
-                        data-tone={adv.tone}
-                        title={adv.hint}
-                        data-testid="main-branch-advisories"
-                      >
-                        {adv.text}
-                      </span>
-                    {/if}
+                  {:else if adv.href}
+                    <a
+                      class="mb-advisory"
+                      data-tone={adv.tone}
+                      data-testid="main-branch-advisories"
+                      href={adv.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="{adv.text} (opens in a new tab)"
+                    >
+                      {adv.text}
+                    </a>
+                  {:else}
+                    <span
+                      class="mb-advisory"
+                      data-tone={adv.tone}
+                      title={adv.hint}
+                      data-testid="main-branch-advisories"
+                    >
+                      {adv.text}
+                    </span>
                   {/if}
-                </div>
-                <p class="mb-meta">
-                  {#if b.branch}<RefChip
-                      icon="branch"
-                      prefix="Branch"
-                      text={b.branch}
-                    />{" "}{/if}
-                  {#if b.commit}<span class="mb-sha">
-                      <CommitHash
-                        short={b.commit.sha}
-                        full={b.commit.fullSha}
-                        url={b.commit.url}
-                      />
-                    </span>{" "}{@render commitLine(b, b.commit)}{/if}
-                </p>
-                {#if b.status === "failed" && b.failingJobs.length > 0}
-                  <div class="mb-failing">
-                    <FailedJobChips
-                      jobs={b.failingJobs}
-                      onopen={(button, job) => openPipeline(b, button, job)}
-                    />
-                  </div>
                 {/if}
+                {@render repoFigures(b)}
+              </div>
+              <div class="mb-commit">
+                {#if b.commit}<p class="mb-subject">
+                    {@render commitLine(b, b.commit)}
+                  </p>{/if}
                 {#if b.status === "none"}
-                  <p class="mb-none">{noRunText(b)}{@render repoFigures(b)}</p>
+                  <p class="mb-none">No run was found for this branch.</p>
                 {:else}
-                  {@const line = whenLine(b)}
-                  <p class="mb-when">
-                    {#if line}<ActivityDate
-                        {...line}
-                      />{:else if branchTimes(b).unfinished}Running{/if}{@render repoFigures(
-                      b,
-                      !line && !branchTimes(b).unfinished,
-                    )}
-                  </p>
                   {@const holder = runnerHolding(b, offlineRunners)}
                   {#if holder}
                     <p class="mb-waiting">
-                      No runner is online to take this run. Waiting for {waitedFor(
+                      {noRunnerNotice} Waiting for {waitedFor(
                         waitingSince(b, holder),
                       )}.
                     </p>
                   {/if}
                 {/if}
-                {@render unreleasedNote(b)}
-                {@render deployedNote(b)}
+                {#if b.status === "failed" && b.failingJobs.length > 0}
+                  <div class="mb-failing">
+                    <FailedJobChips
+                      jobs={b.failingJobs}
+                      marks={(job) => searchMarks(job, filter.query)}
+                      onopen={(button, job) => openPipeline(b, button, job)}
+                    />
+                  </div>
+                {/if}
+                <div class="mb-line">
+                  <p class="mb-meta">
+                    {#if b.branch}<RefChip
+                        icon="branch"
+                        prefix="Branch"
+                        text={b.branch}
+                        marks={searchMarks(b.branch, filter.query)}
+                      />{" "}{/if}
+                    {#if b.commit}<span class="mb-sha">
+                        <CommitHash
+                          short={b.commit.sha}
+                          full={b.commit.fullSha}
+                          url={b.commit.url}
+                          marks={searchMarks(b.commit.sha, filter.query)}
+                        />
+                      </span>{/if}
+                  </p>
+                  {@render unreleasedNote(b)}
+                  {@render deployedNote(b)}
+                </div>
               </div>
+              <div class="mb-who">{@render whoAndWhen(b)}</div>
             </li>
           {/each}
         </ul>
@@ -2419,8 +2567,8 @@
   {/if}
 </div>
 
-<!-- The subject, its numbers linked, and the author. No space between the
-  pieces: the subject's own are the only ones. -->
+<!-- The subject, its numbers linked. No space between the pieces: the
+  subject's own are the only ones. -->
 <!-- Merged work no release holds yet (#8046). -->
 {#snippet unreleasedNote(b: MainBranch)}
   {@const unreleased = unreleasedLine(b, openPulls)}
@@ -2482,7 +2630,7 @@
               <RefChip
                 icon={entry.stillOnTagged ? "tag" : undefined}
                 text={entry.stillOn}
-              />{/if}
+              />{/if}{#if entry.behind}, {entry.behind}{/if}
             {#if entry.url}<a
                 class="mb-deployed-run"
                 href={entry.url}
@@ -2501,10 +2649,38 @@
   {/if}
 {/snippet}
 
-{#snippet repoFigures(b: MainBranch, alone = false)}
+<!-- Who made the commit and when (#8461). A row with no commit has nobody to
+  name, so it keeps only a finished or unfinished run's own line. -->
+{#snippet whoAndWhen(b: MainBranch)}
+  {@const line = whenLine(b)}
+  {@const unfinished = branchTimes(b).unfinished}
+  {#snippet dated()}<span class="mb-when">
+      {#if line}<ActivityDate {...line} />{:else if unfinished}Running{/if}
+    </span>{/snippet}
+  {#if b.commit}
+    <AuthorAndTimes
+      item={{
+        forge: b.forge,
+        author: b.commit.author,
+        authorUrl: b.commit.authorUrl,
+        authorAvatarUrl: b.commit.authorAvatarUrl,
+        createdAt: "",
+        updatedAt: "",
+      }}
+      ago={relativeTime}
+      {titleHover}
+      line={dated}
+      authorMarks={searchMarks(b.commit.author, filter.query)}
+    />
+  {:else if line || unfinished}
+    {@render dated()}
+  {/if}
+{/snippet}
+
+{#snippet repoFigures(b: MainBranch)}
   {@const shown = repoCounts(b)}
   {#if shown.length > 0}
-    <span class="mb-counts" class:alone>
+    <span class="mb-counts">
       {#each shown as count (count.icon)}
         <span class="mb-count">
           <AttrIcon name={count.icon} /><span aria-hidden="true">
@@ -2517,11 +2693,19 @@
 {/snippet}
 
 {#snippet commitLine(b: MainBranch, commit: NonNullable<MainBranch["commit"]>)}
-  {#each splitRefs(commit.subject) as part, i (i)}{@const url = part.number
-      ? itemUrl(b, part.number)
-      : null}{@const done = stateWord(
-      part.number ? refStates[refKey(b, part.number)] : undefined,
-    )}{#if url}<a
+  {@const found = searchMarks(commit.subject, filter.query)}
+  {@const parts = splitRefs(commit.subject)}
+  {#each parts as part, i (i)}{@const at = parts
+      .slice(0, i)
+      .map((p) => p.text)
+      .join("").length}{@const ranges = sliceMarks(
+      found,
+      at,
+      at + part.text.length,
+    )}{@const url = part.number ? itemUrl(b, part.number) : null}{@const done =
+      stateWord(
+        part.number ? refStates[refKey(b, part.number)] : undefined,
+      )}{#if url}<a
         id="commit-ref-{domRowKey(b)}-{i}"
         class="mb-ref"
         class:ref-struck={done}
@@ -2534,14 +2718,12 @@
         data-ref-url={url}
         onclick={(e) => openReference(e, b)}
       >
-        {part.text}
-      </a>{:else}{part.text}{/if}{/each}{commit.author
-    ? ` by ${commit.author}`
-    : ""}
+        <span><Marked text={part.text} {ranges} /></span>
+      </a>{:else}<Marked text={part.text} {ranges} />{/if}{/each}
 {/snippet}
 
 <PipelineDialog bind:this={pipeline} />
-<AdvisoriesDialog bind:this={advisories} />
+<AdvisoriesDialog bind:this={advisories} {unaccepted} />
 <PullRequestDetailsDialog
   bind:this={detailsDialog}
   onClosed={afterDetails}

@@ -142,6 +142,8 @@ async function serve(page: Page) {
             ignoredIssues: false,
             autoUpdateBranch: false,
             rebaseBots: false,
+            autoUpdateBranchOwn: false,
+            rebaseBotsOwn: false,
           },
         ],
       },

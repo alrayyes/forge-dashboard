@@ -8,10 +8,10 @@ export ENCRYPTION_KEY="$(openssl rand -base64 32)"   # once; keep it for later r
 DB_PATH=./data/forge-dashboard.db ./forge-dashboard
 ```
 
-Then open `http://localhost:8080` and register a passkey. `RP_ID` and
+Then open `http://localhost:8080` and create a passkey. `RP_ID` and
 `RP_ORIGIN` default to `localhost` and `http://localhost:8080`, which matches
 this local run with nothing extra to set. Then connect GitHub or Forgejo on the
-setup page it sends you to.
+setup page that opens, or skip it and connect later in Settings.
 
 ## Docker
 
@@ -169,14 +169,14 @@ reachable.
   memory outside the Go heap, such as the page cache or SQLite's own.
 
 `owners` lists the large in-memory stores, the biggest first, with `entries` and
-`bytes`, and `ownersBytes` is their sum. Job logs and images are counted
-exactly (`approximate: false`). The others (the snapshot, which is measured
-by encoding it as JSON, the check and webhook caches, the closed-issue ledger,
-the API counters, the event buffer and open check streams) are estimates from a
-size per entry, so read them to rank the stores, not to the byte. If
-`ownersBytes` is far below `heapLiveBytes`, the difference is in a store this
-list doesn't cover yet: the vulnerability-record client and the advisory
-caches of the forge clients.
+`bytes`, and `ownersBytes` is their sum. Job logs and images are counted exactly
+(`approximate: false`). The others (the snapshot, which is measured by encoding
+it as JSON, the check and webhook caches, the closed-issue and closed pull
+request ledgers, the API counters, the event buffer and open check streams) are
+estimates from a size per entry, so read them to rank the stores, not to the
+byte. If `ownersBytes` is far below `heapLiveBytes`, the difference is in a
+store this list doesn't cover yet: the vulnerability-record client and the
+advisory caches of the forge clients.
 
 `diskCaches` lists the caches kept on disk, which are not memory and are not in
 `ownersBytes`. The thumbnail cache (below) reports `enabled`, `entries`,
@@ -287,39 +287,21 @@ disk second.
   another writable mount. Without a volume, the cache lives and dies with the
   container, which is safe but saves nothing across a restart.
 
-## Before you upgrade
-
-**Run v20.0.0 first.** This release can only open a database that v20.0.0 or
-later has already run on. If yours is older, the server says
-`run v20.0.0 first, then start this release` and doesn't start. It writes
-nothing, so the database stays as it was. A new install needs none of this.
-
-1. Copy the database. Copy `DB_PATH` together with its `-wal` and `-shm` files,
-   with the server stopped, so the copy is complete.
-2. Start v20.0.0 once, with the same `DB_PATH` and `ENCRYPTION_KEY`, and let it
-   finish starting. If it says to run an earlier release first, do that.
-3. Start this release.
-
-Coming from an older release, you can lose some saved connections on the
-way. v19.0.0 deletes the stored Forgejo token and any installation that came
-from a pasted GitHub installation ID. v20.0.0 deletes saved usernames. The
-first start of the release that retires the saved GitHub token erases it, and
-Dependabot commands then go out as your linked account. Sign in again under
-Settings, Connections.
-
-An instance has one owner. Whoever finishes the first passkey registration on an
-empty instance becomes its owner, so register yours as soon as a new instance
-is up.
-
 ## Lost your only passkey
 
-An instance has no email or SMS recovery. Whoever controls the host can reopen
-registration with a command of the same binary, run with the same `DB_PATH`
+An instance has one owner. Whoever finishes the first passkey registration on
+an empty instance becomes its owner, so register yours as soon as a new instance
+is up.
+
+An instance has no email or SMS recovery. Whoever controls the host can reset
+the owner with a command of the same binary, run with the same `DB_PATH`
 as the server. It needs only the database, so `ENCRYPTION_KEY` is not required
 for this command. This is also the way back in when the only passkey is one
 kept on a security key from before sign-in went discoverable: no device offers
 it, so the sign-in prompt finds nothing. The login page names this command after
-a second failed prompt in a row. The distroless image has no shell, so
+a second failed prompt in a row. It's the way back too if you removed every
+passkey and can't use your forge account any more. The distroless image has no
+shell, so
 call the binary directly, without a terminal:
 
 ```sh
@@ -331,6 +313,7 @@ DB_PATH=./data/forge-dashboard.db ./forge-dashboard reset-passkeys --yes
 The command:
 
 - clears the owner's passkeys and signs every session out;
+- turns forge sign-in off and prints a setup code;
 - keeps the user row, so every saved setting and the webhook token stay, and the
   passkey you register next attaches to that same user;
 - keeps API tokens, unless you add `--tokens`;
@@ -345,16 +328,26 @@ The command applies any pending schema upgrade first, the same one the server
 runs at start. A database too old to upgrade stops the command with the
 server's refusal, and nothing is reset.
 
-If the owner still has a passkey, the command refuses until you pass `--yes`.
-With no passkey registered it changes nothing and says registration is already
-open.
+If the instance has an owner, with or without a passkey, the command refuses
+until you pass `--yes`. With no owner it changes nothing and says registration
+is already open.
 
-**Registration is open to anyone who can reach the site until the owner
-finishes a passkey.** Run the command when you are ready to register, open the
-site straight away, and register. If a stranger finishes first, they become the
-owner of your settings. Run the command again, then register yours.
-Restrict who can reach the instance while the window is open if it is exposed
-to the internet.
+A reset prints a **setup code** on the terminal. The server keeps only a hash of
+it and never logs it. Until a new passkey is registered, `/login` asks for the
+code and the server refuses a registration without it. A stranger who finds the
+site meanwhile can't take the board.
+
+- A code works once. The browser that entered it has 15 minutes to create the
+  passkey, and no other browser can.
+- Five wrong tries from one address, then one more every 5 minutes. The count
+  is per address, so a stranger's tries don't lock you out.
+- A lost, used or expired code: run the command again. It prints a new one, which
+  is the only one that works, and needs no `--yes`.
+- Forge sign-in is turned off. Turn it on again in Settings once you're back in,
+  so an account linked before the reset can't get in without the code.
+
+A new instance nobody has owned asks for no code. Whoever registers first owns
+it, so register as soon as it's up.
 
 ## Schema upgrades
 
@@ -366,9 +359,10 @@ that completed, the log says why, and the server does not start. A new instance
 has nothing to run and takes no copy.
 
 The steps of releases up to v20.0.0 are gone from the code, so an older database
-is refused: see [Before you upgrade](#before-you-upgrade). A database from a
-newer release is refused too. To go back to an older release, restore a copy of
-the database from before the upgrade.
+is refused with `run v20.0.0 first, then start this release`, and nothing is
+written. Start v20.0.0 once with the same `DB_PATH` and `ENCRYPTION_KEY`, then
+this release. A database from a newer release is refused too. To go back to an
+older release, restore a copy of the database from before the upgrade.
 
 The server never deletes a copy it made, so delete them once you are satisfied.
 That includes any `.before-single-user-` or `.before-migration-` file an earlier

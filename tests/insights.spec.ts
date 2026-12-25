@@ -108,7 +108,35 @@ function hoursAgo(hours: number) {
   return new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
 }
 
+const showTab = (page: Page, name: string) =>
+  page.getByRole('tab', { name, exact: true }).click();
+
 test.describe('insights page', () => {
+  test('a link to a tab opens it, and Back returns to the one before', async ({
+    page,
+  }) => {
+    await mockDashboard(page, {
+      pullRequests: [pr('success')],
+      issues: [issue()],
+    });
+    const selected = page.getByRole('tab', { selected: true });
+
+    await page.goto('/insights.html');
+    await expect(selected).toHaveText('Issues');
+    await expect(page.locator('#rate-limit-list')).toHaveCount(0);
+
+    await showTab(page, 'API limits');
+    await expect(page).toHaveURL(/\/insights\.html#api-limits$/);
+    await expect(page.locator('#rate-limit-list')).toBeVisible();
+
+    await page.reload();
+    await expect(selected).toHaveText('API limits');
+
+    await page.goBack();
+    await expect(selected).toHaveText('Issues');
+    await expect(page.locator('#issue-age-chart')).toBeVisible();
+  });
+
   test('is reachable from a link in the dashboard header', async ({ page }) => {
     await landOnPullRequests(page);
     // Scoped to .app-nav (the header's own nav landmark): #645's mobile
@@ -154,10 +182,11 @@ test.describe('insights page', () => {
       '/api/v1/setup',
       // The layout's service-status read (startup and visibility refresh): plumbing, not a data read.
       '/api/v1/status',
-      // Time to close (#7420) counts issues closed in the last 90 days, which
-      // the dashboard payload holds none of (it carries open ones). The card
-      // declares this one read of its own.
+      // Time to close (#7420) and Time to merge (#8504) count what closed in
+      // the last 90 days, which the dashboard payload holds none of (it
+      // carries open ones). Their cards declare these two reads of their own.
       '/api/v1/issues/closed',
+      '/api/v1/pull-requests/closed',
     ]);
     expect([...apiPaths].filter((p) => !layout.has(p))).toEqual([]);
   });
@@ -176,7 +205,7 @@ test.describe('insights page', () => {
       ],
     });
 
-    await page.goto('/insights.html');
+    await page.goto('/insights.html#pull-requests');
 
     await expect(
       page.locator('[data-ci-status="success"] .ci-count'),
@@ -209,13 +238,12 @@ test.describe('insights page', () => {
       pullRequests: [pr('success', { createdAt: hoursAgo(24 * 15) })],
       issues: [issue({ number: 1, createdAt: hoursAgo(2) })],
     });
-    await page.goto('/insights.html');
-
-    for (const [chart, table] of [
-      ['#ci-status-chart', '#ci-status-table'],
-      ['#pr-age-chart', '#pr-age-table'],
-      ['#issue-age-chart', '#issue-age-table'],
+    for (const [hash, chart, table] of [
+      ['#pull-requests', '#ci-status-chart', '#ci-status-table'],
+      ['#pull-requests', '#pr-age-chart', '#pr-age-table'],
+      ['#issues', '#issue-age-chart', '#issue-age-table'],
     ]) {
+      await page.goto(`/insights.html${hash}`);
       await expect(page.locator(chart)).toBeVisible();
       const box = await page.locator(table).locator('..').boundingBox();
       expect(
@@ -231,7 +259,7 @@ test.describe('insights page', () => {
   }) => {
     await mockDashboard(page, { pullRequests: [] });
 
-    await page.goto('/insights.html');
+    await page.goto('/insights.html#pull-requests');
 
     await expect(page.locator('#ci-status-empty')).toBeVisible();
     await expect(page.locator('#ci-status-chart')).toBeHidden();
@@ -302,7 +330,10 @@ test.describe('insights page', () => {
     ] as const) {
       test(`"${name}" opens that many rows`, async ({ page }) => {
         await mock(page);
-        await page.goto('/insights.html');
+        // Only the Issues tab counts issues (#8502).
+        await page.goto(
+          path === 'issues' ? '/insights.html' : '/insights.html#pull-requests',
+        );
         if (path === 'issues')
           await turnOff(
             page.getByRole('button', { name: 'Hide Dependency Dashboard' }),
@@ -320,20 +351,22 @@ test.describe('insights page', () => {
       test(`passes axe without overflow at ${width}px`, async ({ page }) => {
         await page.setViewportSize({ width, height: 900 });
         await mock(page);
-        await page.goto('/insights.html');
-        await expect(page.locator('.count-link').first()).toBeVisible();
+        for (const hash of ['#issues', '#pull-requests']) {
+          await page.goto(`/insights.html${hash}`);
+          await expect(page.locator('.count-link').first()).toBeVisible();
 
-        const results = await new AxeBuilder({ page })
-          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-          .analyze();
-        expect(results.violations).toEqual([]);
-        expect(
-          await page.evaluate(
-            () =>
-              document.documentElement.scrollWidth -
-              document.documentElement.clientWidth,
-          ),
-        ).toBeLessThanOrEqual(0);
+          const results = await new AxeBuilder({ page })
+            .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+            .analyze();
+          expect(results.violations).toEqual([]);
+          expect(
+            await page.evaluate(
+              () =>
+                document.documentElement.scrollWidth -
+                document.documentElement.clientWidth,
+            ),
+          ).toBeLessThanOrEqual(0);
+        }
       });
     }
   });
@@ -350,13 +383,14 @@ test.describe('insights page', () => {
         ],
       });
 
-      await page.goto('/insights.html');
+      await page.goto('/insights.html#pull-requests');
 
       const prRows = page.locator('#repo-pr-ranking .rank-row');
       await expect(prRows).toHaveCount(1);
       await expect(prRows.first()).toContainText('alrayyes/pr-heavy');
       await expect(prRows.first().locator('.rank-count')).toHaveText('5');
 
+      await showTab(page, 'Issues');
       const issueRows = page.locator('#repo-issue-ranking .rank-row');
       await expect(issueRows).toHaveCount(1);
       await expect(issueRows.first()).toContainText('alrayyes/issue-heavy');
@@ -371,7 +405,7 @@ test.describe('insights page', () => {
       ).flat();
       await mockDashboard(page, { pullRequests });
 
-      await page.goto('/insights.html');
+      await page.goto('/insights.html#pull-requests');
 
       await expect(page.locator('#repo-pr-ranking .rank-row')).toHaveCount(10);
       await expect(page.locator('#repo-pr-ranking-more')).toContainText(
@@ -384,9 +418,10 @@ test.describe('insights page', () => {
     }) => {
       await mockDashboard(page, { pullRequests: [], issues: [] });
 
-      await page.goto('/insights.html');
+      await page.goto('/insights.html#pull-requests');
 
       await expect(page.locator('#repo-pr-ranking-empty')).toBeVisible();
+      await showTab(page, 'Issues');
       await expect(page.locator('#repo-issue-ranking-empty')).toBeVisible();
     });
   });
@@ -397,7 +432,7 @@ test.describe('insights page', () => {
     }) => {
       await mockDashboard(page, { pullRequests: [] });
 
-      await page.goto('/insights.html');
+      await page.goto('/insights.html#pull-requests');
 
       await expect(page.locator('#pr-age-empty')).toBeVisible();
       await expect(page.locator('#pr-age-chart')).toBeHidden();
@@ -433,6 +468,7 @@ test.describe('insights page', () => {
       // The pull request age chart's own <1 day bucket must stay 0 — a
       // 7-30-day pull request should never bleed into the issue chart's
       // buckets or vice versa.
+      await showTab(page, 'Pull requests');
       const prChart = page.locator('#pr-age-chart');
       await expect(
         prChart.locator('[data-age-bucket="lt1"] .age-count'),
@@ -470,7 +506,6 @@ test.describe('insights page', () => {
       });
 
       await page.goto('/insights.html');
-      await expect(page.locator('#repo-pr-ranking .rank-row')).toHaveCount(2);
       await expect(page.locator('#repo-issue-ranking .rank-row')).toHaveCount(
         2,
       );
@@ -479,14 +514,16 @@ test.describe('insights page', () => {
 
       // Repo is shared — narrowing it scopes both entity types together,
       // not just the one whose chart happens to visualize it.
-      await expect(page.locator('#repo-pr-ranking .rank-row')).toHaveCount(1);
-      await expect(page.locator('#repo-pr-ranking .rank-row')).toContainText(
-        'alrayyes/one',
-      );
       await expect(page.locator('#repo-issue-ranking .rank-row')).toHaveCount(
         1,
       );
       await expect(page.locator('#repo-issue-ranking .rank-row')).toContainText(
+        'alrayyes/one',
+      );
+      // The pick is shared with the other tab.
+      await showTab(page, 'Pull requests');
+      await expect(page.locator('#repo-pr-ranking .rank-row')).toHaveCount(1);
+      await expect(page.locator('#repo-pr-ranking .rank-row')).toContainText(
         'alrayyes/one',
       );
       await expect(
@@ -518,7 +555,6 @@ test.describe('insights page', () => {
       await expect(page.locator('#repo-issue-ranking .rank-row')).toHaveCount(
         2,
       );
-      await expect(page.locator('#repo-pr-ranking .rank-row')).toHaveCount(2);
 
       await pickOnly(page, 'author', 'github:alice');
 
@@ -528,6 +564,7 @@ test.describe('insights page', () => {
       await expect(page.locator('#repo-issue-ranking .rank-row')).toContainText(
         'alrayyes/one',
       );
+      await showTab(page, 'Pull requests');
       await expect(page.locator('#repo-pr-ranking .rank-row')).toHaveCount(1);
       await expect(page.locator('#repo-pr-ranking .rank-row')).toContainText(
         'alrayyes/one',
@@ -549,7 +586,9 @@ test.describe('insights page', () => {
       });
 
       await page.goto('/insights.html');
-      await expect(page.locator('#repo-pr-ranking .rank-row')).toHaveCount(1);
+      await expect(page.locator('#repo-issue-ranking .rank-row')).toHaveCount(
+        1,
+      );
 
       await expect
         .poll(() => pickTexts(page, 'repo'))
@@ -581,7 +620,7 @@ test.describe('insights page', () => {
         ],
       });
 
-      await page.goto('/insights.html');
+      await page.goto('/insights.html#pull-requests');
 
       await expect(page.locator('#repo-pr-ranking .rank-row')).toHaveCount(1);
       await expect(page.locator('#repo-pr-ranking .rank-row')).toContainText(
@@ -621,7 +660,7 @@ test.describe('insights page', () => {
         ],
       });
 
-      await page.goto('/insights.html');
+      await page.goto('/insights.html#pull-requests');
 
       await expect(
         page.locator('[data-ci-status="success"] .ci-count'),
@@ -707,9 +746,9 @@ test.describe('insights page', () => {
         }),
       );
       await page.goto('/insights.html');
-      await expect(
-        page.locator('[data-ci-status="success"] .ci-count'),
-      ).toHaveText('1');
+      await expect(page.locator('#repo-issue-ranking .rank-row')).toHaveCount(
+        1,
+      );
       // A phone folds the controls behind a Filters button (#6213).
       if (width <= 760)
         await page
@@ -717,20 +756,15 @@ test.describe('insights page', () => {
           .click();
     }
 
-    test('the Title input is 44px tall and the gap above it is the sheet gap', async ({
+    test('the Title input is 44px tall and stays on the page, not in the sheet', async ({
       page,
     }) => {
       await open(page, 390);
-      const title = page.locator('#filter-controls input[data-col="title"]');
-      const box = await title.boundingBox();
-      expect(box?.height).toBe(44);
-      const previous = await title.evaluate((el) => {
-        // The input sits in its search wrap, beside the clear button (#4144).
-        const wrap = el.closest('.search-wrap') as HTMLElement;
-        const prev = wrap.previousElementSibling as HTMLElement;
-        return prev.getBoundingClientRect().bottom;
-      });
-      expect((box?.y ?? 0) - previous).toBe(12);
+      const title = page.locator('#insights-title-filter');
+      expect((await title.boundingBox())?.height).toBe(44);
+      await expect(
+        page.locator('#filter-sheet #insights-title-filter'),
+      ).toHaveCount(0);
     });
 
     test('every control sits the sheet gap below the one before it', async ({
@@ -773,7 +807,7 @@ test.describe('insights page', () => {
         await mockDashboard(page, {
           pullRequests: [pr('pending', { queuedOnly: true })],
         });
-        await page.goto('/insights.html');
+        await page.goto('/insights.html#pull-requests');
         await expect(
           page.locator('[data-ci-status="queued"] .ci-count'),
         ).toHaveText('1');
@@ -812,19 +846,28 @@ test.describe('insights page', () => {
         issues: [issue(), issue({ repo: 'alrayyes/other', number: 2 })],
       }),
     );
-    await page.goto('/insights.html');
+    await page.goto('/insights.html#pull-requests');
     await expect(
       page.locator('[data-ci-status="success"] .ci-count'),
     ).toHaveText('1');
     await expect(page.locator('#repo-pr-ranking .rank-row')).toHaveCount(2);
-    await expect(page.locator('[data-forge="forgejo"]')).toContainText(
-      'No limit.',
-    );
 
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze();
     expect(results.violations).toEqual([]);
+
+    for (const [tab, drawn] of [
+      ['Issues', '#repo-issue-ranking .rank-row'],
+      ['API limits', '[data-forge="forgejo"] .rate-limit-note'],
+    ]) {
+      await showTab(page, tab);
+      await expect(page.locator(drawn).first()).toBeVisible();
+      const scan = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .analyze();
+      expect(scan.violations).toEqual([]);
+    }
   });
 
   test('has no axe-core violations and no horizontal scroll at phone width', async ({
@@ -854,7 +897,7 @@ test.describe('insights page', () => {
         issues: [issue(), issue({ repo: 'alrayyes/other', number: 2 })],
       }),
     );
-    await page.goto('/insights.html');
+    await page.goto('/insights.html#pull-requests');
     await expect(
       page.locator('[data-ci-status="success"] .ci-count'),
     ).toHaveText('1');
@@ -872,5 +915,17 @@ test.describe('insights page', () => {
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze();
     expect(results.violations).toEqual([]);
+
+    for (const [tab, drawn] of [
+      ['Issues', '#repo-issue-ranking .rank-row'],
+      ['API limits', '[data-forge="forgejo"] .rate-limit-note'],
+    ]) {
+      await showTab(page, tab);
+      await expect(page.locator(drawn).first()).toBeVisible();
+      const scan = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .analyze();
+      expect(scan.violations).toEqual([]);
+    }
   });
 });

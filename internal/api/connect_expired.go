@@ -24,10 +24,7 @@ func orSignInAgain(store *auth.Store, returnTo func(*http.Request) oauth.ReturnT
 			return
 		}
 
-		next := setupPath
-		if returnTo(r) == oauth.ReturnSettings {
-			next = settingsPath + "#" + settingsSection
-		}
+		next := returnPage(returnTo(r))
 
 		w.Header().Set("Cache-Control", "no-store")
 		http.Redirect(w, r, "/login.html?"+url.Values{"expired": {"connect"}, "next": {next}}.Encode(), http.StatusSeeOther)
@@ -48,9 +45,6 @@ func sessionEnded(store *auth.Store, r *http.Request) bool {
 
 	return errors.Is(err, auth.ErrNotFound)
 }
-
-// toSetup is the returnTo of a redirect that carries no state.
-func toSetup(*http.Request) oauth.ReturnTo { return oauth.ReturnSetup }
 
 // forgejoReturn and githubReturn read where a pending sign-in goes back to and
 // leave it pending.

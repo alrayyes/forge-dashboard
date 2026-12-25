@@ -2,9 +2,10 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { markSegments } from '../search-marks';
 import { docsIndex } from './docs';
-import { SHIPPED_DOCS } from './docs-list';
-import { createSearch, highlight, searchRecords } from './search';
+import { USER_DOCS } from './docs-list';
+import { createSearch, highlight, type Marks, searchRecords } from './search';
 
 const docs = [
   {
@@ -39,8 +40,10 @@ const docs = [
 ];
 
 const search = createSearch(searchRecords(docs));
-const words = (s: { text: string; match: boolean }[]) =>
-  s.filter((x) => x.match).map((x) => x.text);
+const words = (s: Marks) =>
+  markSegments(s.text, s.ranges)
+    .filter((x) => x.marked)
+    .map((x) => x.text);
 
 describe('searchRecords', () => {
   test('makes a record per section, the lead carrying the title', () => {
@@ -107,7 +110,7 @@ describe('a search', () => {
       ]),
     );
     const snippet = s('needle')[0].sections[0].snippet;
-    const flat = snippet.map((p) => p.text).join('');
+    const flat = snippet.text;
     expect(flat.length).toBeLessThan(200);
     expect(flat.startsWith('…')).toBe(true);
     expect(flat.endsWith('…')).toBe(true);
@@ -115,19 +118,51 @@ describe('a search', () => {
   });
 });
 
+describe('a snippet', () => {
+  const filler = Array.from({ length: 80 }, (_, i) => `word${i}`).join(' ');
+  const s = createSearch(
+    searchRecords([
+      {
+        ...docs[1],
+        sections: [
+          {
+            id: 'x',
+            heading: 'X',
+            text: `${filler} needle ${filler} haystack ${filler} needle`,
+          },
+        ],
+      },
+    ]),
+  );
+  const snippet = (query: string) => s(query)[0].sections[0].snippet;
+
+  test('shows every search word the section holds, however far apart', () => {
+    expect(words(snippet('haystack needle'))).toEqual(['needle', 'haystack']);
+    expect(snippet('haystack needle').text.length).toBeLessThan(300);
+  });
+
+  test('shows a mistyped second word too', () => {
+    expect(words(snippet('needle haystak'))).toEqual(['needle', 'haystack']);
+  });
+});
+
 describe('highlight', () => {
   test('marks whole words that start with a term', () => {
-    expect(highlight('A Rebases rebase.', ['rebase'])).toEqual([
-      { text: 'A ', match: false },
-      { text: 'Rebases', match: true },
-      { text: ' ', match: false },
-      { text: 'rebase', match: true },
-      { text: '.', match: false },
-    ]);
+    expect(highlight('A Rebases rebase.', ['rebase'])).toEqual({
+      text: 'A Rebases rebase.',
+      ranges: [
+        [2, 9],
+        [10, 16],
+      ],
+    });
+  });
+
+  test('splits words where the matcher does, at an underscore', () => {
+    expect(words(highlight('set FD_TOKEN_FILE', ['token']))).toEqual(['TOKEN']);
   });
 
   test('marks nothing without terms', () => {
-    expect(highlight('plain', [])).toEqual([{ text: 'plain', match: false }]);
+    expect(highlight('plain', [])).toEqual({ text: 'plain', ranges: [] });
   });
 });
 
@@ -135,7 +170,7 @@ describe('highlight', () => {
 describe('the shipped docs', () => {
   test('every doc is findable by its own title', async () => {
     const sources = Object.fromEntries(
-      SHIPPED_DOCS.map((d) => [
+      USER_DOCS.map((d) => [
         d.slug,
         readFileSync(
           join(import.meta.dir, '..', '..', '..', '..', 'docs', `${d.slug}.md`),
@@ -144,7 +179,7 @@ describe('the shipped docs', () => {
       ]),
     );
     const s = createSearch(searchRecords(await docsIndex(sources)));
-    for (const d of SHIPPED_DOCS) {
+    for (const d of USER_DOCS) {
       expect(s(d.title).map((h) => h.slug)).toContain(d.slug);
     }
   });

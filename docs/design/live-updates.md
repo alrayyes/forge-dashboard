@@ -124,6 +124,12 @@ watched row's jobs arrived, and they still fold to pending, the row and the menu
 pill read the snapshot until the jobs are listed again. A list that arrives
 afterwards stands, a queued rerun for one.
 
+The other way round, the jobs can show a run the snapshot doesn't know of yet.
+The pill reads Running then, so Merge waits with it: the row draws none and the
+dialog says it waits for CI. A snapshot that already says pending keeps the
+server's answer, and so does an unstable pull request, which GitHub merges while
+optional checks run.
+
 When the live stream drops, a watched row reads the refresh again, so it doesn't
 show a pill the stream can no longer vouch for. The row stays watched, and it
 folds live again once the stream is back and lists it. A watch the server
@@ -997,9 +1003,8 @@ motion nothing animates.
 The pages start with their list, with no row of tiles repeating those numbers.
 The list's header says how many rows show: "12 pull requests"
 with no filter, "1 of 12 pull requests" when a filter narrows it. The Failing
-pill filters to failing pull requests, and All clears it. How many repositories
-are tracked is a quiet line under the Insights heading. A page with nothing open
-says so, even when its nav item is hidden.
+pill filters to failing pull requests, and All clears it. A page with nothing
+open says so, even when its nav item is hidden.
 
 When the filters on Insights leave no pull requests or no issues to chart while
 some are open, the page says so, announces it, and offers **Clear filters**,
@@ -1095,24 +1100,25 @@ filter lets through, and without the Dependency Dashboard while it is hidden. A
 repo whose only issue is that one isn't offered until **Hide Dependency
 Dashboard** is unchecked. Hiding it again clears a repo picked on that basis.
 The Created and Updated ranges and the forge buttons on Insights follow the
-same rule: a range appears only when something in the results is in it, and a
-pick that nothing matches any more is cleared. On Insights the Forge filter as
-a whole goes once the repo filter (and the title) leave repos on one forge, and
-a forge picked at that moment is cleared. The quick pills, the Auto-merge and
-the Refs controls are the exception, and are described below. On the pull
-request page the repo, author and label choices and the age choices also follow
-the board's own filters (the quick pills, Auto-merge and the closing-issue
-choice; on the issue page, the closing-pull-request choice), so an author with
-nothing in the list on screen isn't offered and picking a choice never leaves
-an empty list. The quick pills, **Auto-merge** and **Refs** stay where they are
-instead: every choice is drawn, one that matches nothing with the other filters
-is dimmed and says why, in its tooltip and to a screen reader, and the picked
-one is never dimmed so it can be taken off. A dimmed choice can still be
-pressed, except a Forge pill, which takes focus and shows the reason when it is
-pressed. Each pill keeps its count, worked out from the same pool, so it moves with
-every filter that changes what the pill would show. The one thing that hides a
-group is configuration: there is no Forge group when only one forge is
-configured. A choice that dims under keyboard focus keeps it.
+same rule: a range or a button appears only when something in the results is in
+it. A picked date range stays listed, and a picked forge that nothing matches
+any more is cleared. On Insights the Forge filter as a whole goes once the repo
+filter (and the title) leave repos on one forge, and a forge picked at that
+moment is cleared. The quick pills, the Auto-merge and the Refs controls are
+the exception, and are described below. On the pull request page the repo,
+author and label choices and the age choices also follow the board's own
+filters (the quick pills, Auto-merge and the closing-issue choice; on the issue
+page, the closing-pull-request choice), so an author with nothing in the list
+on screen isn't offered and picking a choice never leaves an empty list. The
+quick pills, **Auto-merge** and **Refs** stay where they are instead: every
+choice is drawn, one that matches nothing with the other filters is dimmed and
+says why, in its tooltip and to a screen reader, and the picked one is never
+dimmed so it can be taken off. A dimmed choice can still be pressed, except a
+Forge pill, which takes focus and shows the reason when it is pressed. Each
+pill keeps its count, worked out from the same pool, so it moves with every
+filter that changes what the pill would show. The one thing that hides a group
+is configuration: there is no Forge group when only one forge is configured. A
+choice that dims under keyboard focus keeps it.
 
 Settings, Repositories offers only what would change its list. A choice in the
 Forge, Ignored, Auto-update or `Rebase bots` group is offered only if picking

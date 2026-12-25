@@ -198,7 +198,7 @@ func TestForgejo_Bearer_ARefusalDuringAReconnectWaitsForItsPair(t *testing.T) {
 						return errDiskFull
 					}
 
-					return store.SaveOAuthAccount(ctx, "forgejo", link.Instance, link.AccountID, link.Token)
+					return store.SaveOAuthAccount(ctx, "forgejo", link.Instance, link.AccountID, link.AvatarURL, link.Token)
 				})
 				reconnected <- err
 			}()
@@ -249,7 +249,7 @@ func TestForgejo_Bearer_AClientOfAReplacedInstanceLeavesTheNewLinkRefreshingOnce
 	forge := newFakeForgejo(t)
 	state := begun(t, conn, forge, forge.server.URL).Get("state")
 	_, _, err := conn.FinishWith(t.Context(), state, goodCode, func(ctx context.Context, link oauth.Link) error {
-		return store.SaveOAuthAccount(ctx, "forgejo", link.Instance, link.AccountID, expired("access-1", "refresh-1"))
+		return store.SaveOAuthAccount(ctx, "forgejo", link.Instance, link.AccountID, link.AvatarURL, expired("access-1", "refresh-1"))
 	})
 	require.NoError(t, err)
 

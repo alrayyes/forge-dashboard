@@ -176,6 +176,11 @@ const minCIPollInterval = 10 * time.Second
 // list fresh enough for a page that shows days, not minutes.
 const closedIssuesPollInterval = 15 * time.Minute
 
+// closedPullsPollInterval is closedIssuesPollInterval for pull requests. A
+// close also arrives by webhook where one is set up, so the poll is the
+// backstop.
+const closedPullsPollInterval = 15 * time.Minute
+
 // releaseBackfillInterval is how often a repository whose releases were never
 // read, one just connected or one that failed, is looked for.
 const releaseBackfillInterval = 5 * time.Minute
@@ -405,9 +410,17 @@ func run() error {
 		return err
 	}
 
+	warnIgnoredForgejoOAuthEnv(os.Getenv)
+
+	if err := dropServerClientForgejoLink(ctx, settingsStore); err != nil {
+		return err
+	}
+
 	closedIssues := &dashboard.ClosedIssues{}
 	service := newService(settingsStore, refreshInterval, ciPollInterval)
 	service.SetClosedIssues(closedIssues, closedIssuesPollInterval)
+	closedPulls := &dashboard.ClosedPullRequests{}
+	service.SetClosedPullRequests(closedPulls, closedPullsPollInterval)
 	service.SetReleases(settingsStore, releaseBackfillInterval)
 	service.SetMilestones(settingsStore, milestoneBackfillInterval)
 	service.SetWebhookMinInterval(webhookMinInterval)
@@ -437,24 +450,25 @@ func run() error {
 	var drain api.Drain
 	drain.OnStart(func() { recordDraining(ctx, serverEvents, version) })
 	deps := api.Deps{
-		Push:           pushService,
-		Drain:          &drain,
-		Version:        version,
-		AuthService:    authService,
-		AuthStore:      authStore,
-		AuthLimiter:    authLimiter,
-		TrustedProxies: trustedProxies,
-		SettingsStore:  settingsStore,
-		ServerEvents:   serverEvents,
-		ServerEventLog: serverEventLog,
-		Service:        service,
-		MergesInFlight: merges,
-		Database:       schemaPinger{db: db},
-		Dashboard:      service,
-		APIStats:       apistats.New(),
-		ClosedIssues:   closedIssues,
-		AppContext:     ctx,
-		StartedAt:      processStart,
+		Push:               pushService,
+		Drain:              &drain,
+		Version:            version,
+		AuthService:        authService,
+		AuthStore:          authStore,
+		AuthLimiter:        authLimiter,
+		TrustedProxies:     trustedProxies,
+		SettingsStore:      settingsStore,
+		ServerEvents:       serverEvents,
+		ServerEventLog:     serverEventLog,
+		Service:            service,
+		MergesInFlight:     merges,
+		Database:           schemaPinger{db: db},
+		Dashboard:          service,
+		APIStats:           apistats.New(),
+		ClosedIssues:       closedIssues,
+		ClosedPullRequests: closedPulls,
+		AppContext:         ctx,
+		StartedAt:          processStart,
 		// Whether avatars on Gravatar and Libravatar are left alone.
 		FederatedAvatarsOff: federatedAvatarsOff(os.Getenv("FEDERATED_AVATARS"), slog.Default()),
 		// The env var buildAuth already requires for WebAuthn's RPOrigins; see
@@ -466,10 +480,7 @@ func run() error {
 			os.Getenv("IMAGE_CACHE_DIR"), os.Getenv("IMAGE_CACHE_MAX_MB"), os.Getenv("IMAGE_CACHE_TTL"), databasePath())),
 	}
 	// Forgejo links with a public client the owner names on the setup page.
-	// A server-wide client from the environment still works and wins when the
-	// owner names none (see docs/configuration.md).
 	deps.ForgejoOAuth = oauth.NewForgejo(ctx,
-		os.Getenv("FORGEJO_OAUTH_CLIENT_ID"), os.Getenv("FORGEJO_OAUTH_CLIENT_SECRET"),
 		strings.TrimSuffix(deps.PublicOrigin, "/")+"/api/v1/connections/forgejo/callback", settingsStore)
 	deps.ForgejoOAuth.UseClientStore(settingsStore)
 	// The GitHub App's own OAuth client, for linking a GitHub account. Without

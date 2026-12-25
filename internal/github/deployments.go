@@ -17,6 +17,9 @@ const (
 	deploymentsTTL = 5 * time.Minute
 	// deploymentsWindow is how many of a repository's newest deployments are read.
 	deploymentsWindow = 50
+	// releasesWindow is how many of a repository's newest releases a deployment
+	// is matched against (registry_releases.go).
+	releasesWindow = 30
 	// maxEnvironments bounds what one row carries.
 	maxEnvironments = 10
 )
@@ -24,9 +27,10 @@ const (
 // deploymentsEntry is the last answer for one repository. A refused read keeps
 // nil and waits refusalMemory, since a permission can be granted later.
 type deploymentsEntry struct {
-	value   []dashboard.MainBranchDeployment
-	at      time.Time
-	refused bool
+	value     []dashboard.MainBranchDeployment
+	published []dashboard.PublishedPackage
+	at        time.Time
+	refused   bool
 }
 
 func (e deploymentsEntry) fresh() bool {
@@ -49,8 +53,9 @@ type deploymentNode struct {
 		Prefix string `json:"prefix"`
 	} `json:"ref"`
 	LatestStatus *struct {
-		CreatedAt time.Time `json:"createdAt"`
-		LogURL    string    `json:"logUrl"`
+		CreatedAt      time.Time `json:"createdAt"`
+		LogURL         string    `json:"logUrl"`
+		EnvironmentURL string    `json:"environmentUrl"`
 	} `json:"latestStatus"`
 }
 
@@ -58,6 +63,9 @@ type deploymentsPage struct {
 	Deployments struct {
 		Nodes []deploymentNode `json:"nodes"`
 	} `json:"deployments"`
+	Releases struct {
+		Nodes []releaseNode `json:"nodes"`
+	} `json:"releases"`
 }
 
 // keptDeployments is the last answer read for a repository, asking nothing.
@@ -66,6 +74,18 @@ func (c *Client) keptDeployments(fullName string) []dashboard.MainBranchDeployme
 		entry, _ := held.(deploymentsEntry)
 
 		return entry.value
+	}
+
+	return nil
+}
+
+// keptRegistryReleases is what the last deployments read said was published,
+// asking nothing.
+func (c *Client) keptRegistryReleases(fullName string) []dashboard.PublishedPackage {
+	if held, ok := c.deployments.Load(fullName); ok {
+		entry, _ := held.(deploymentsEntry)
+
+		return entry.published
 	}
 
 	return nil
@@ -127,7 +147,8 @@ func (c *Client) readDeploymentBatch(ctx context.Context, batch []graphqlRepo, r
 			continue
 		}
 		value := deploymentsFrom(page.Deployments.Nodes)
-		c.deployments.Store(full, deploymentsEntry{value: value, at: time.Now()})
+		published := registryReleasesFrom(full, page.Deployments.Nodes, page.Releases.Nodes)
+		c.deployments.Store(full, deploymentsEntry{value: value, published: published, at: time.Now()})
 		result[full] = value
 	}
 }
@@ -146,7 +167,7 @@ func buildDeploymentsQuery(batch []graphqlRepo) (string, map[string]any) {
 	}
 	query.WriteString(") {\n  rateLimit {\n    cost\n  }\n")
 	for i := range batch {
-		fmt.Fprintf(&query, "  r%[1]d: repository(owner: $owner%[1]d, name: $name%[1]d) {\n    deployments(first: %[2]d, orderBy: {field: CREATED_AT, direction: DESC}) {\n      nodes {\n        environment state createdAt\n        commit { oid }\n        ref { name prefix }\n        latestStatus { createdAt logUrl }\n      }\n    }\n  }\n", i, deploymentsWindow)
+		fmt.Fprintf(&query, "  r%[1]d: repository(owner: $owner%[1]d, name: $name%[1]d) {\n    deployments(first: %[2]d, orderBy: {field: CREATED_AT, direction: DESC}) {\n      nodes {\n        environment state createdAt\n        commit { oid }\n        ref { name prefix }\n        latestStatus { createdAt logUrl environmentUrl }\n      }\n    }\n    releases(first: %[3]d, orderBy: {field: CREATED_AT, direction: DESC}) {\n      nodes { tagName isDraft tagCommit { oid } }\n    }\n  }\n", i, deploymentsWindow, releasesWindow)
 	}
 	query.WriteString("}")
 

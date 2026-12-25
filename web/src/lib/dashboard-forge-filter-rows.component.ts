@@ -233,3 +233,26 @@ test('a long title with several label chips wraps as a block instead of collapsi
   const root = document.documentElement;
   expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
 });
+
+test.each(['pulls', 'issues'] as const)(
+  'the forge pills on %s carry their marks, in the bar and the sheet',
+  async (view) => {
+    answerWith(
+      [GITHUB_PR, FORGEJO_PR],
+      [issue({}), issue({ forge: 'forgejo' })],
+    );
+    await page.viewport(1280, 900);
+    await render(Dashboard, { view });
+    for (const where of ['quick-pills', 'sheet-pills'])
+      for (const forge of ['github', 'forgejo'])
+        await expect
+          .poll(() =>
+            document
+              .querySelector(
+                `.${where}[data-group="forge"] [data-pill="${forge}"] svg.forge-mark`,
+              )
+              ?.getAttribute('data-mark'),
+          )
+          .toBe(forge);
+  },
+);

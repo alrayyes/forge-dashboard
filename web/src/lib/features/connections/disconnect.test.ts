@@ -8,10 +8,10 @@ const linked = {
   forgejoUrl: 'https://git.example.com',
 };
 
+// The installation outlives the account.
 const githubGone = {
   ...linked,
   githubOAuthConnected: false,
-  githubAppInstalled: false,
 };
 
 // The address outlives the sign-in.
@@ -49,6 +49,19 @@ describe('disconnect', () => {
       kind: 'failed',
       settings: linked,
       message: 'sign in with a passkey to do this',
+    });
+  });
+
+  test.each([
+    [409, 'last_way_in', 'add a passkey or allow another account first'],
+    [503, 'ways_in_unreadable', 'the ways to sign in could not be read'],
+  ])("%s %s says why, in the server's words", async (code, name, error) => {
+    const refusal = Response.json({ error, code: name }, { status: code });
+    const { fetcher } = server(refusal, linked);
+    expect(await disconnect('github', linked, fetcher)).toEqual({
+      kind: 'failed',
+      settings: linked,
+      message: error,
     });
   });
 

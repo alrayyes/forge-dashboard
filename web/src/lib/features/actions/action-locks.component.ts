@@ -1,4 +1,7 @@
+import axe from 'axe-core';
+import { flushSync } from 'svelte';
 import { afterEach, expect, test } from 'vitest';
+import '../../../../.storybook/app-styles.ts';
 import { createActionLocks } from './action-locks.js';
 
 // The buttons built here (Rerun, a queued request, a locked Update branch or
@@ -18,7 +21,7 @@ test('each of several locked buttons, on a row and in the dialog, is described b
     showError: () => {},
   });
   const built = () => [
-    // Behind a tip on a row, printed in the dialog.
+    // Behind an info button on a row, printed in the dialog.
     locks.lockedActionButton('Rerun failed checks', `${scope}rerun`),
     locks.lockedActionButton('Update branch', `${scope}update`),
     // Printed wherever it is, with what happens next.
@@ -29,7 +32,7 @@ test('each of several locked buttons, on a row and in the dialog, is described b
   scope = 'dlg-';
   document.body.append(...built());
 
-  const told = [...document.querySelectorAll('button')].map(
+  const told = [...document.querySelectorAll('button.row-action')].map(
     (button) =>
       document.getElementById(button.getAttribute('aria-describedby') ?? '')
         ?.textContent,
@@ -44,9 +47,9 @@ test('each of several locked buttons, on a row and in the dialog, is described b
   ]);
 });
 
-// A finger opens the reason a locked button carries on a row, a touch
-// elsewhere closes it, and a stuck :hover is not what keeps it open (#8308).
-test('a touch opens the reason behind a locked row button and a touch elsewhere closes it', () => {
+// On a row, a locked button keeps its reason behind the one info button: no
+// second "i" and no bubble that opens on hover (#5883).
+test('a locked row button keeps its reason behind the shared info button', async () => {
   const locks = createActionLocks({
     idScope: () => '',
     updatingLock: () => null,
@@ -55,19 +58,52 @@ test('a touch opens the reason behind a locked row button and a touch elsewhere 
     refresh: () => Promise.resolve(),
     showError: () => {},
   });
-  const wrap = locks.lockedActionButton('Rerun failed checks', 'rerun');
+  const wrap = locks.lockedActionButton(
+    'Rerun failed',
+    'The token cannot rerun',
+  );
   document.body.append(wrap);
-  expect(wrap.querySelector('.row-action-reason')).not.toBeNull();
-  const touch = (target: Element, type: string) =>
-    target.dispatchEvent(
-      new PointerEvent(type, {
-        pointerType: 'touch',
-        bubbles: true,
-        isPrimary: true,
-      }),
-    );
-  touch(wrap, 'pointerover');
-  expect(wrap.hasAttribute('data-tip-touch')).toBe(true);
-  touch(document.body, 'pointerdown');
-  expect(wrap.hasAttribute('data-tip-touch')).toBe(false);
+  flushSync();
+
+  const info = wrap.querySelector<HTMLButtonElement>('button.info-button');
+  expect(info?.getAttribute('aria-label')).toBe('Why Rerun failed is locked');
+  expect(wrap.querySelector('[role="tooltip"]')).toBeNull();
+  const described = wrap
+    .querySelector('.row-action')
+    ?.getAttribute('aria-describedby');
+  expect(document.getElementById(described ?? '')?.textContent).toBe(
+    'The token cannot rerun',
+  );
+
+  info?.click();
+  flushSync();
+  expect(wrap.querySelector('[role="status"]')?.textContent).toContain(
+    'The token cannot rerun',
+  );
+  const { violations } = await axe.run(wrap);
+  expect(violations).toEqual([]);
+});
+
+// A Retry is still named for the action it retries.
+test('a locked Retry button is explained by the action it stands for', () => {
+  const locks = createActionLocks({
+    idScope: () => '',
+    updatingLock: () => null,
+    forges: () => [],
+    failureShown: () => false,
+    refresh: () => Promise.resolve(),
+    showError: () => {},
+  });
+  const wrap = locks.lockedActionButton(
+    'Rerun failed',
+    { reason: 'The forge did not answer', code: 'forge_unreachable' },
+    () => {},
+  );
+  document.body.append(wrap);
+  flushSync();
+
+  expect(wrap.querySelector('.row-action')?.textContent).toBe('Retry');
+  expect(
+    wrap.querySelector('button.info-button')?.getAttribute('aria-label'),
+  ).toBe('Why Rerun failed is locked');
 });

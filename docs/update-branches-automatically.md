@@ -18,21 +18,27 @@ the repository's setting: it is updated only if you switched it on yourself.
 Switch on **Rebase bots** beside Auto-update to rebase only bot pull
 requests. A behind Dependabot or Renovate pull request then gets its own
 rebase, the same one its button sends, never a generic update. Human, draft and
-release-please pull requests are left alone. It is off by default.
+release-please pull requests are left alone.
+
+## Set it for every repository
+
+Each switch also has a default, under **Default for all repos** above the list.
+A repository follows it until you choose otherwise on its row:
+[Defaults for every repository](defaults-for-every-repository.md).
 
 ## Choose for one pull request
 
 In the details pop-up, the switch **Auto-update** is the second row of the
 **Automation** card, under **Auto-merge**. It shows the value in force, and the
 line under it says whether that is the repository's setting or a choice made
-for this pull request. Changing it saves at once and applies to this pull
-request only.
+for this pull request. Where it follows the repository, **repo's setting** in
+that line links to Settings, Repositories. Changing the switch saves at once and
+applies to this pull request only.
 
 On a running row where **Merge** is live, the same switch is drawn on the row,
 left of **Merge**, and saves the same per-pull-request choice. It replaces the
 **Auto-update on** marker there. A row with open review threads keeps the marker
-and has no switch on the row, as its comments pill leaves no room on a narrow
-window. The switch is in the details pop-up.
+and has no switch on the row. The switch is in the details pop-up.
 
 **Use the repo's setting** appears while the pull request has a choice of its
 own. A row carries an **Auto-update on** or **Auto-update off** marker only

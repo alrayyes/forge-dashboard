@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -15,8 +16,8 @@ type Packages struct {
 	Packages []dashboard.PublishedPackage `json:"packages"`
 }
 
-// handlePackages serves the package versions webhooks reported, newest first.
-// The page decides which belong to a release. It is for a signed-in session
+// handlePackages serves the package versions webhooks reported, newest first,
+// then the releases inferred from deployments. The page decides which belong to a release. It is for a signed-in session
 // only, like the other lists the page reads after a stream notice.
 func handlePackages(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -27,8 +28,30 @@ func handlePackages(deps Deps) http.HandlerFunc {
 
 			return
 		}
-		serveSessionList(w, r, nil, Packages{Packages: packages})
+		_, rows := followedSnapshot(r.Context(), deps)
+		serveSessionList(w, r, nil, Packages{Packages: withRegistryReleases(packages, rows)})
 	}
+}
+
+// withRegistryReleases adds each row's inferred releases that no delivery
+// reported, so a release has one pill of a kind.
+func withRegistryReleases(packages []dashboard.PublishedPackage, rows []dashboard.MainBranch) []dashboard.PublishedPackage {
+	key := func(p dashboard.PublishedPackage) string {
+		return strings.Join([]string{string(p.Forge), p.Repo, p.Type, strings.TrimPrefix(strings.ToLower(p.Version), "v")}, " ")
+	}
+	seen := make(map[string]bool, len(packages))
+	for _, p := range packages {
+		seen[key(p)] = true
+	}
+	for _, row := range rows {
+		for _, p := range row.RegistryReleases {
+			if !seen[key(p)] {
+				packages = append(packages, p)
+			}
+		}
+	}
+
+	return packages
 }
 
 // applyPackageDelivery stores the package version a delivery carries, or drops

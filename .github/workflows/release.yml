@@ -112,7 +112,7 @@ jobs:
         with:
           go-version-file: go.mod
       # goreleaser's own before.hooks run `bun install`/`bun run build:web`
-      # (see .goreleaser.yml) to produce the SvelteKit-migrated pages
+      # (see .goreleaser.yml) to produce the web pages
       # //go:embed reads at compile time — this just puts bun on PATH for
       # that shell to find; the actual build step lives in .goreleaser.yml
       # so `goreleaser build --snapshot` reproduces it locally too.

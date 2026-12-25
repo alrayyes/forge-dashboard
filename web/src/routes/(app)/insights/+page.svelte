@@ -3,6 +3,8 @@
   import { wireClearBox } from "#lib/clear-box.js";
   import { chartHover, openShareLabel, shareLabel } from "#lib/chart-hover.js";
   import { onDestroy, onMount, untrack } from "svelte";
+  import { afterNavigate } from "$app/navigation";
+  import Tabs from "#lib/Tabs.svelte";
   import { dashboardRead } from "#lib/dashboard-read.svelte.js";
   import ReadFailureAlert from "#lib/ReadFailureAlert.svelte";
   import FirstRefreshStatus from "#lib/FirstRefreshStatus.svelte";
@@ -16,6 +18,7 @@
   } from "#lib/first-refresh.js";
   import * as Filters from "#lib/filters.js";
   import { parsePick } from "#lib/label-filter.js";
+  import ForgeMark from "#lib/ForgeMark.svelte";
   import { forgeIds, forgeLabelOf } from "#lib/forges.js";
   import {
     ClearFiltersButton,
@@ -37,10 +40,13 @@
   } from "#lib/insights-motion.js";
   import TimeToCloseCard from "#lib/TimeToCloseCard.svelte";
   import BacklogCard from "#lib/BacklogCard.svelte";
-  import { readClosedIssues } from "#lib/closed-issues.js";
+  import {
+    readClosedIssues,
+    readClosedPullRequests,
+  } from "#lib/closed-items.js";
+  import { closedList } from "#lib/closed-list.svelte.js";
   import { insightsIssueFilters } from "#lib/insights-filters.js";
   import {
-    type ClosedIssue,
     type ClosePeriod,
     DEFAULT_CLOSE_PERIOD,
   } from "#lib/time-to-close.js";
@@ -62,6 +68,9 @@
     type Counted,
     countByCi,
     filteredOutNote,
+    INSIGHTS_TABS,
+    type InsightsTab,
+    insightsTabFromHash,
     linkName,
     type ListPage,
     listHref,
@@ -81,8 +90,25 @@
   const BUDGET_NAMES: RateLimitBudget["name"][] = ["graphql", "rest"];
   type Forge = Schema<"ForgeHealth">;
 
-  // ---- shared filter state — the same cookie/object app.js reads and
-  // writes (via the shared #lib/filters module), not a separate
+  // The tab is the address's hash, so a link, a reload and Back all land on it
+  // (#8502). The prerendered page has no address, so it draws Issues.
+  let tab = $state<InsightsTab>("issues");
+  const readTab = () => (tab = insightsTabFromHash(window.location.hash));
+  // The app's own links change the address without a hashchange event.
+  afterNavigate(readTab);
+  onMount(() => {
+    readTab();
+    window.addEventListener("hashchange", readTab);
+    return () => window.removeEventListener("hashchange", readTab);
+  });
+  function selectTab(id: string) {
+    if (id === tab) return;
+    history.pushState(history.state, "", `#${id}`);
+    readTab();
+  }
+
+  // ---- shared filter state — the same cookie/object the dashboard reads
+  // and writes (via the shared #lib/filters module), not a separate
   // preference store: filtering to a repo here or on the main dashboard
   // is one choice, not two independent ones. Only sharedState.shared
   // (forge/repo/label/author/title) and
@@ -151,16 +177,6 @@
     dashboardRead.lastError !== null && !dashboardRead.data,
   );
 
-  // How many repositories the forges report, across both (#1325).
-  const trackedText = $derived.by(() => {
-    if (awaiting) return "Checking tracked repositories...";
-    const repos = lastSnapshot.forges.reduce(
-      (sum, f) => sum + (f.repoCount || 0),
-      0,
-    );
-    return `${repos} ${repos === 1 ? "repository" : "repositories"} tracked`;
-  });
-
   const prItems = $derived(
     lastSnapshot.pullRequests.filter((item) =>
       Filters.matchesFilters(item, true, chartFilters(), undefined),
@@ -179,11 +195,19 @@
       Filters.matchesFilters(item, false, {}, issueFilters()),
     ),
   );
+  // Only the open tab's own kind is named.
+  const none = { total: 0, shown: 0 };
   const filteredNote = $derived(
-    filteredOutNote(
-      { total: lastSnapshot.pullRequests.length, shown: prItems.length },
-      { total: hasIssues ? 1 : 0, shown: issueItems.length },
-    ),
+    tab === "api-limits"
+      ? ""
+      : filteredOutNote(
+          tab === "pull-requests"
+            ? { total: lastSnapshot.pullRequests.length, shown: prItems.length }
+            : none,
+          tab === "issues"
+            ? { total: hasIssues ? 1 : 0, shown: issueItems.length }
+            : none,
+        ),
   );
   const noPulls = $derived(
     lastSnapshot.pullRequests.length > 0
@@ -237,7 +261,7 @@
   $effect(() => {
     sheet?.render({
       filters: filterCount,
-      results: prItems.length + issueItems.length,
+      results: tab === "pull-requests" ? prItems.length : issueItems.length,
       unfiltered: filterCount === 0,
     });
   });
@@ -260,54 +284,38 @@
   const prAgeHistogram = $derived.by(() => bucketAges(prItems));
   const issueAgeHistogram = $derived.by(() => bucketAges(issueItems));
 
-  // Time to close (#7420): the closed issues the server keeps, which the
-  // page's filters narrow by each issue's own fields like the open ones. A
-  // failed read keeps what an earlier one brought.
-  let closedRead = $state<{
-    state: "loading" | "ready" | "failed";
-    items: ClosedIssue[];
-    filling: boolean;
-    windowDays: number;
-  }>({ state: "loading", items: [], filling: false, windowDays: 90 });
+  // Time to close (#7420) and Time to merge (#8504): the closed issues and
+  // pull requests the server keeps, which the page's filters narrow by each
+  // one's own fields like the open ones.
+  const answered = () =>
+    dashboardRead.state === "pending"
+      ? undefined
+      : (dashboardRead.data?.generatedAt ?? null);
+  const signedOut = () => void goToSignIn();
+  const closedIssues = closedList(readClosedIssues, answered, signedOut);
+  const closedPulls = closedList(readClosedPullRequests, answered, signedOut);
+  // One period for all four cards, so a pick on any of them moves the rest.
   let closePeriod = $state<ClosePeriod>(DEFAULT_CLOSE_PERIOD);
-  let closedAsked = 0;
-  async function loadClosedIssues() {
-    const asked = ++closedAsked;
-    const answer = await readClosedIssues((url, init) => fetch(url, init));
-    if (asked !== closedAsked) return;
-    if (answer.kind === "signed-out") return goToSignIn();
-    if (answer.kind === "error") {
-      if (closedRead.state !== "ready") closedRead.state = "failed";
-      return;
-    }
-    closedRead = {
-      state: "ready",
-      items: answer.reply.items,
-      filling: answer.reply.filling,
-      windowDays: answer.reply.windowDays,
-    };
-  }
-  // Again with each new answer of the dashboard read, so a close that lands, or
-  // a first fill that finishes, shows without a reload.
-  $effect(() => {
-    if (dashboardRead.state === "pending") return;
-    void dashboardRead.data?.generatedAt;
-    untrack(loadClosedIssues);
-  });
+  // What the open tab's Backlog and time cards wait on.
+  const closedKind = $derived(
+    tab === "pull-requests"
+      ? { read: closedPulls.current, plural: "pull requests" }
+      : { read: closedIssues.current, plural: "issues" },
+  );
   // The dashboard's status line is done by the time this read runs, so it says
   // its own, and only for a wait long enough to notice (#8453).
   let closedWaited = $state(false);
   $effect(() => {
     closedWaited = false;
-    if (awaiting || closedRead.state !== "loading") return;
+    if (awaiting || closedKind.read.state !== "loading") return;
     const timer = setTimeout(
       () => (closedWaited = true),
       FIRST_REFRESH_SHOW_DELAY_MS,
     );
     return () => clearTimeout(timer);
   });
-  const closedItems = $derived(
-    closedRead.items.filter((item) =>
+  const closedIssueItems = $derived(
+    closedIssues.current.items.filter((item) =>
       Filters.matchesFilters(
         { ...item, updatedAt: item.closedAt },
         false,
@@ -316,6 +324,19 @@
       ),
     ),
   );
+  const closedPullItems = $derived(
+    closedPulls.current.items.filter((item) =>
+      Filters.matchesFilters(
+        { ...item, updatedAt: item.closedAt },
+        true,
+        chartFilters(),
+        undefined,
+      ),
+    ),
+  );
+  // A card's state: the dashboard read's while that has nothing, then its own.
+  const cardRead = (own: "loading" | "ready" | "failed") =>
+    readFailedEmpty ? "failed" : awaiting ? "loading" : own;
 
   // What the charts can show, for the filters' own choices (#1427): the pull
   // requests and issues that every other shared filter lets through, and the
@@ -533,11 +554,10 @@
 
   // The Issues settings (#1630). The server leaves the issues they match out
   // of the snapshot, so this page only stops drawing the checkbox the setting
-  // replaces (the page's own saved value stays and comes back) and says how
-  // many it hid. Hidden until known, so the checkbox never flashes in.
+  // replaces (the page's own saved value stays and comes back). Hidden until
+  // known, so the checkbox never flashes in.
   let issueSettingsKnown = $state(false);
   let settingsHideDependencyDashboard = $state(false);
-  let settingsHiddenIssues = $state(0);
 
   function toggleHideDependencyDashboard() {
     setHideDependencyDashboard(sharedState, hideDependencyDashboard);
@@ -558,11 +578,9 @@
     hideDependencyDashboard = sharedState.issue.hideDependencyDashboard === "1";
     wireFilterBar();
 
-    // #353: the same cross-device reconciliation app.js's own copy of
-    // this does — see its comment for the full reasoning. Insights and
-    // the main dashboard share the one saved filter state, so this
-    // page has to pull it too rather than only ever seeing whatever
-    // the cookie already has.
+    // #353: cross-device reconciliation. Insights and the main dashboard
+    // share the one saved filter state, so this page has to pull it too
+    // rather than only ever seeing whatever the cookie already has.
     page = Filters.currentPage();
     Filters.loadStateFromServer().then((got) => {
       if (page !== Filters.currentPage()) return;
@@ -591,7 +609,6 @@
       if (!data) return;
       settingsHideDependencyDashboard = data.hideDependencyDashboard === true;
       issueSettingsKnown = true;
-      settingsHiddenIssues = data.settingsHiddenIssueCount ?? 0;
       lastSnapshot.pullRequests = (data.pullRequests as FilterableItem[]) || [];
       lastSnapshot.issues = (data.issues as FilterableItem[]) || [];
       lastSnapshot.forges = (data.forges as Forge[]) || [];
@@ -674,47 +691,38 @@
     content="CI status, busiest repositories, pull request and issue age, and API rate limits across your tracked repositories."
   />
   <style>
-    .settings-note {
-      margin: 8px 0 0;
-      font-size: 0.75rem;
-      color: var(--ink-2);
-    }
-    .settings-note a {
-      color: inherit;
-      text-decoration: underline;
-    }
     .insights-wrap {
       max-width: 1400px;
       margin: 0 auto;
       padding: 28px 0 64px;
     }
+    .insights-wrap .tabpanel {
+      padding-top: 18px;
+    }
     /* Two columns for the charts once there is room for two (#6195). */
     @media (min-width: 1100px) {
-      .insights-wrap {
+      .insights-cards {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         column-gap: 18px;
       }
-      .insights-wrap > * {
+      .insights-cards > * {
         grid-column: 1 / -1;
       }
-      .insights-wrap > .half {
+      .insights-cards > .half {
         grid-column: auto;
+      }
+      /* Backlog is as tall as the two cards beside it (#8502). */
+      .insights-cards > .bl {
+        grid-row: span 2;
       }
     }
     .insights-header {
-      margin-bottom: 22px;
+      margin-bottom: 8px;
     }
     .insights-header h1 {
       font-size: 1.1875rem;
       margin: 0;
-    }
-    /* The repo count the dashboard's tiles used to carry (#1325): quiet, since
-       it is context for the charts and not something to act on. */
-    .insights-tracked {
-      margin: 4px 0 0;
-      font-size: 0.8125rem;
-      color: var(--ink-2);
     }
     .card {
       background: var(--surface);
@@ -865,22 +873,6 @@
     /* ---- repo ranking (single neutral hue — repo identity rides the
        label, not a color, since a fixed categorical hue order doesn't
        scale past a handful of repos) ---- */
-    .rank-columns {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 24px;
-    }
-    @media (max-width: 560px) {
-      .rank-columns {
-        grid-template-columns: 1fr;
-      }
-    }
-    .rank-columns h3 {
-      font-size: 0.75rem;
-      color: var(--ink-3);
-      margin: 0 0 10px;
-      font-weight: 500;
-    }
     .rank-list {
       display: flex;
       flex-direction: column;
@@ -888,6 +880,16 @@
       margin: 0 0 8px;
       padding: 0;
       list-style: none;
+    }
+    /* Across the whole card, the ten run down two columns (#8502). */
+    @media (min-width: 761px) {
+      .rank-list.rank-wide {
+        display: grid;
+        grid-auto-flow: column;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: repeat(5, auto);
+        column-gap: 32px;
+      }
     }
     .rank-row {
       display: grid;
@@ -1003,7 +1005,7 @@
     /* The chart's rows take 10px of padding and the chart gives it back as a
        negative margin, so what sits outside a row takes it too (#7422). */
     #rate-limit-list .rate-limit-forge-name,
-    #rate-limit-list .rate-limit-note {
+    #rate-limit-list .rate-limit-budget:not([data-chart-row]) {
       padding-inline: 10px;
     }
     .rate-limit-forge-name {
@@ -1027,498 +1029,576 @@
        dataviz house rule. .filter-bar and the Forge FilterGroup's pills
        come from style.css, shared with the main dashboard's own filter
        bar. ---- */
-    .issue-only-filter {
-      flex: 1 1 100%;
-      margin: 0;
-    }
   </style>
 </svelte:head>
 
 <div class="insights-wrap">
   <div class="insights-header">
     <h1>Insights</h1>
-    {#if !(dashboardRead.lastError && !dashboardRead.data)}
-      <p class="insights-tracked" id="insights-tracked">{trackedText}</p>
-    {/if}
   </div>
   <ReadFailureAlert />
   <FirstRefreshStatus pending={showSkeleton} subject="insights" srOnly />
   <!-- Always here, so a screen reader hears it arrive (#8453). -->
   <p class="sr-only" role="status" data-testid="closed-status">
-    {closedWaited ? "Loading closed issues…" : ""}
+    {closedWaited ? `Loading closed ${closedKind.plural}…` : ""}
   </p>
 
-  <div
-    class="filter-bar"
-    role="search"
-    aria-label="Filter Insights charts"
-    tabindex="-1"
-    bind:this={filterBarEl}
+  <Tabs
+    label="Insights"
+    tabs={[...INSIGHTS_TABS]}
+    selected={tab}
+    onselect={selectTab}
   >
-    <div class="filter-controls" id="filter-controls">
-      <p class="hint">
-        Scopes every chart below. Shared with the list pages' filters. The pills
-        show no counts: each chart counts its own data.
-      </p>
-      <!-- Hidden until the snapshot says more than one forge is in scope, so a
-           single-forge view never draws it and then takes it away (#4273). -->
-      <FilterGroup label="Forge" id="insights-forge" hidden={forgeOffer.hidden}>
-        <FilterPill
-          data-forge-pill=""
-          pressed={forgePick === ""}
-          onclick={() => pickForge("")}
-        >
-          All
-        </FilterPill>
-        {#each forgeList.filter( (f) => forgeOffer.forges.has(f.id) ) as forge (forge.id)}
-          <FilterPill
-            data-forge-pill={forge.id}
-            pressed={forgePick === forge.id}
-            onclick={() => pickForge(forge.id)}
-          >
-            {forge.label}
-          </FilterPill>
-        {/each}
-      </FilterGroup>
-      <div id="shared-repo-filter" bind:this={repoHost}></div>
-      <span class="search-wrap">
-        <input
-          class="col-filter filter-field"
-          id="insights-title-filter"
-          data-col="title"
-          type="text"
-          maxlength={Filters.MAX_TITLE}
-          placeholder="Title"
-          aria-label="Filter by title"
-          list="shared-title-options"
-          autocomplete="off"
-          bind:this={titleBox}
-        />
-        <button
-          type="button"
-          class="search-clear"
-          aria-label="Clear title filter"
-          aria-controls="insights-title-filter"
-          bind:this={titleClear}
-        >
-          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-            <path
-              d="M4 4l8 8M12 4l-8 8"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.75"
-              stroke-linecap="round"
-            />
-          </svg>
-        </button>
-      </span>
-      <datalist id="shared-title-options" bind:this={sharedTitleDatalist}
-      ></datalist>
-      <div id="shared-author-filter" bind:this={authorHost}></div>
-      <div id="shared-label-filter" bind:this={labelHost}></div>
-
-      <HeldPicks picks={heldList} onclear={releaseHeldPick} />
-
-      <FilterToggle
-        id="issue-hide-dependency-dashboard"
-        class="issue-only-filter"
-        pressed={hideDependencyDashboard}
-        hidden={!issueSettingsKnown || settingsHideDependencyDashboard}
-        onclick={() => {
-          hideDependencyDashboard = !hideDependencyDashboard;
-          toggleHideDependencyDashboard();
-        }}
-      >
-        Hide Dependency Dashboard (issue charts only)
-      </FilterToggle>
-      {#if settingsHiddenIssues > 0}
-        <p class="settings-note" id="issue-settings-note">
-          {settingsHiddenIssues} hidden by your settings.
-          <a href="/settings.html#issue-settings">Settings</a>
-        </p>
-      {/if}
-    </div>
-    <div class="result-bar" id="result-bar">
-      <button
-        type="button"
-        class="filters-trigger"
-        id="filters-button"
-        aria-haspopup="dialog"
-        aria-expanded="false"
-        aria-controls="filter-sheet"
-        bind:this={filtersButton}
-      >
-        Filters
-      </button>
-      <ClearFiltersButton
-        id="clear-filters-button"
-        disabled={filterCount === 0}
-        onclick={clearFilters}
-      />
-    </div>
-  </div>
-
-  <FilterSheet />
-
-  <!-- Always in the page, so a screen reader hears the note arrive. -->
-  <div class="filtered-note">
-    <p role="status">{awaiting ? "" : filteredNote}</p>
-  </div>
-
-  <div class="card half" aria-busy={awaiting ? "true" : undefined}>
-    <h2>CI status</h2>
-    <p class="hint">
-      The combined check result across every currently open pull request, broken
-      out by state.
-    </p>
-
-    {#if awaiting || readFailedEmpty || prItems.length === 0}
-      <ReservedSpace loading={awaiting}>
-        {#snippet message()}
-          {#if readFailedEmpty}
-            <p class="empty-state">Data unavailable</p>
-          {:else}
-            <p class="empty-state" id="ci-status-empty">{noPulls}</p>
-          {/if}
-        {/snippet}
-        {@render barsGhost(CI_STATES, "ci")}
-      </ReservedSpace>
-    {:else}
-      <!-- Each row names itself with its share; the table below says the same
-           as a table (#6203). The links stay readable and reachable. -->
+    {#snippet panel(id)}
+      <!-- The filter bar stays mounted on every tab, so its picks stay wired;
+           the rate limits take no filter, so it is hidden there. -->
       <div
-        class="ci-bars"
-        id="ci-status-chart"
-        role="group"
-        aria-label="CI status"
-        data-chart
-        {@attach chartHover}
+        class="filter-bar optional-narrow"
+        hidden={id === "api-limits"}
+        role="search"
+        aria-label="Filter Insights charts"
+        tabindex="-1"
+        bind:this={filterBarEl}
       >
-        {#each CI_STATES as state (state.key)}
-          {@const count = ciCounts[state.key]}
-          {@const pct = prItems.length > 0 ? (count / prItems.length) * 100 : 0}
-          {@const share = shareLabel(count, prItems.length)}
-          {@const parts = splitByList(
-            prItems.filter((item) => ciBarOf(item) === state.key),
-          )}
-          <div
-            class="ci-bar-row"
-            data-ci-status={state.key}
-            data-chart-row
-            data-empty={count === 0 ? "" : undefined}
-            role="group"
-            aria-label={`${state.label}: ${share}`}
-          >
-            <span class="ci-bar-label" aria-hidden="true">{state.label}</span>
-            <div class="ci-bar-track" aria-hidden="true" data-chart-track>
-              <div
-                class={`ci-bar-fill ${state.className}`}
-                data-chart-bar
-                style={`width: ${ciMotion.bar(state.key, pct)}%`}
-              ></div>
-            </div>
-            <span
-              class="ci-count"
-              aria-hidden={parts.length === 1 ? undefined : "true"}
+        <div class="filter-bar-top">
+          <span class="filter-group-label bar-label" aria-hidden="true">
+            Search
+          </span>
+          <span class="search-wrap">
+            <input
+              class="col-filter filter-field"
+              id="insights-title-filter"
+              data-col="title"
+              type="text"
+              maxlength={Filters.MAX_TITLE}
+              placeholder="Title"
+              aria-label="Filter by title"
+              list="shared-title-options"
+              autocomplete="off"
+              bind:this={titleBox}
+            />
+            <button
+              type="button"
+              class="search-clear"
+              aria-label="Clear title filter"
+              aria-controls="insights-title-filter"
+              bind:this={titleClear}
             >
-              {#if parts.length === 1}
-                {@render countLink(
-                  parts[0].list,
-                  count,
-                  { ci: state.key },
-                  ciMotion.text(state.key),
-                )}
-              {:else}
-                <CountUp value={count} step={ciMotion.text(state.key)} />
-              {/if}
-            </span>
-            {@render splitLinks(parts, { ci: state.key })}
-            <span data-chart-label aria-hidden="true">{share}</span>
-          </div>
-        {/each}
-      </div>
-
-      <div class="sr-only">
-        <table id="ci-status-table">
-          <caption class="sr-only">
-            CI status counts across open pull requests
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Status</th>
-              <th scope="col">Count</th>
-              <th scope="col">Share</th>
-            </tr>
-          </thead>
-          <tbody>
-            {#each CI_STATES as state (state.key)}
-              <tr>
-                <td>{state.label}</td>
-                <td class="num">{ciCounts[state.key]}</td>
-                <td class="num">
-                  {prItems.length > 0
-                    ? Math.round((ciCounts[state.key] / prItems.length) * 100)
-                    : 0}%
-                </td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
-    {/if}
-  </div>
-
-  <div class="card half" aria-busy={awaiting ? "true" : undefined}>
-    <h2>Pull request age</h2>
-    <p class="hint">
-      How long currently open pull requests have been sitting — a stale one
-      stands out here instead of just in its own row's timestamp.
-    </p>
-
-    {#if awaiting || readFailedEmpty || prItems.length === 0}
-      <ReservedSpace loading={awaiting}>
-        {#snippet message()}
-          {#if readFailedEmpty}
-            <p class="empty-state">Data unavailable</p>
-          {:else}
-            <p class="empty-state" id="pr-age-empty">{noPulls}</p>
-          {/if}
-        {/snippet}
-        {@render barsGhost(AGE_BUCKETS, "age")}
-      </ReservedSpace>
-    {:else}
-      <AgeChart
-        id="pr-age"
-        name="Pull request age"
-        caption="Open pull request counts by age"
-        counts={prAgeHistogram.counts}
-        maxCount={prAgeHistogram.maxCount}
-        motion={prAgeMotion}
-      />
-    {/if}
-  </div>
-
-  <div class="card half" aria-busy={awaiting ? "true" : undefined}>
-    <h2>Issue age</h2>
-    <p class="hint">Same idea as pull request age, for open issues.</p>
-
-    {#if awaiting || readFailedEmpty || issueItems.length === 0}
-      <ReservedSpace loading={awaiting}>
-        {#snippet message()}
-          {#if readFailedEmpty}
-            <p class="empty-state">Data unavailable</p>
-          {:else}
-            <p class="empty-state" id="issue-age-empty">{noIssues}</p>
-          {/if}
-        {/snippet}
-        {@render barsGhost(AGE_BUCKETS, "age")}
-      </ReservedSpace>
-    {:else}
-      <AgeChart
-        id="issue-age"
-        name="Issue age"
-        caption="Open issue counts by age"
-        counts={issueAgeHistogram.counts}
-        maxCount={issueAgeHistogram.maxCount}
-        motion={issueAgeMotion}
-      />
-    {/if}
-  </div>
-
-  <TimeToCloseCard
-    read={readFailedEmpty ? "failed" : awaiting ? "loading" : closedRead.state}
-    issues={closedItems}
-    filling={closedRead.filling}
-    windowDays={closedRead.windowDays}
-    unfiltered={closedRead.items}
-    bind:period={closePeriod}
-    {now}
-    {view}
-  />
-
-  <BacklogCard
-    read={readFailedEmpty ? "failed" : awaiting ? "loading" : closedRead.state}
-    closed={closedItems}
-    open={issueItems}
-    filling={closedRead.filling}
-    windowDays={closedRead.windowDays}
-    unfilteredClosed={closedRead.items}
-    unfilteredOpen={lastSnapshot.issues}
-    bind:period={closePeriod}
-    {now}
-    {view}
-  />
-
-  <div class="card half" aria-busy={awaiting ? "true" : undefined}>
-    <h2>API rate limits</h2>
-    <p class="hint">
-      How much of each forge's API budget is left before a refresh starts
-      failing. Not every forge reports one.
-    </p>
-
-    {#if showSkeleton}<ListSkeleton rows={3} />{/if}
-    <!-- Each reported budget is a row; the list is one tab stop (#7422). The
-         attachment reads the budgets so a row that appears or goes is picked up. -->
-    <div
-      id="rate-limit-list"
-      role="group"
-      aria-label="API rate limits"
-      data-chart
-      {@attach (list) => {
-        void limitRows;
-        return chartHover(list);
-      }}
-    >
-      {#each lastSnapshot.forges as f, i (`${f.forge}#${i}`)}
-        {@const label = forgeLabelOf(f.forge)}
-        <div class="rate-limit-row" data-forge={f.forge}>
-          <h3 class="rate-limit-forge-name">{label}</h3>
-          <div class="rate-limit-budgets">
-            {#each BUDGET_NAMES as name (name)}
-              <RateLimitGauge
-                kind={budgetLabel(name)}
-                budget={budgetNamed(f, name)}
-                {now}
-                chart
-                forge={label}
-                limitKind={f.capabilities?.rateLimitKind}
-              />
-            {/each}
-          </div>
+              <svg
+                viewBox="0 0 16 16"
+                width="14"
+                height="14"
+                aria-hidden="true"
+              >
+                <path
+                  d="M4 4l8 8M12 4l-8 8"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                />
+              </svg>
+            </button>
+          </span>
+          <datalist id="shared-title-options" bind:this={sharedTitleDatalist}
+          ></datalist>
         </div>
-      {/each}
-    </div>
-  </div>
-
-  <div class="card" aria-busy={awaiting ? "true" : undefined}>
-    <h2>Busiest repos</h2>
-    <p class="hint">
-      Tracked repos ranked by how many open pull requests and issues they
-      currently have — up to the ten busiest of each.
-    </p>
-
-    <div class="rank-columns">
-      <section aria-labelledby="repo-pr-ranking-heading">
-        <h3 id="repo-pr-ranking-heading">Pull requests</h3>
-        {#if awaiting}
-          {#if showSkeleton}<ListSkeleton rows={3} />{/if}
-        {:else if readFailedEmpty}
-          <p class="empty-state">Data unavailable</p>
-        {:else if prRepoRanking.top.length === 0}
-          <p class="empty-state" id="repo-pr-ranking-empty">{noPulls}</p>
-        {:else}
-          <!-- list-style: none drops list semantics in WebKit without the role. -->
-          <ul
-            class="rank-list"
-            id="repo-pr-ranking"
-            role="list"
-            aria-labelledby="repo-pr-ranking-heading"
-            data-chart
-            {@attach chartHover}
+        <div class="filter-controls" id="filter-controls">
+          <!-- Hidden until the snapshot says more than one forge is in scope, so a
+               single-forge view never draws it and then takes it away (#4273). -->
+          <FilterGroup
+            label="Forge"
+            id="insights-forge"
+            hidden={forgeOffer.hidden}
           >
-            {#each prRepoRanking.top as entry (Filters.repoKey(entry.forge, entry.repo))}
-              {@const parts = splitByList(pullsIn(entry))}
-              {@const share = openShareLabel(entry.count, prItems.length)}
-              <li
-                class="rank-row"
-                data-repo={entry.repo}
-                data-chart-row
-                aria-label={`${entry.repo}: ${entry.count}, ${share}`}
+            <FilterPill
+              data-forge-pill=""
+              pressed={forgePick === ""}
+              onclick={() => pickForge("")}
+            >
+              All
+            </FilterPill>
+            {#each forgeList.filter( (f) => forgeOffer.forges.has(f.id) ) as forge (forge.id)}
+              <FilterPill
+                data-forge-pill={forge.id}
+                forge={forge.id}
+                pressed={forgePick === forge.id}
+                onclick={() => pickForge(forge.id)}
               >
-                <span class="rank-label" title={entry.repo}>
-                  <ForgeBadge forge={entry.forge} />
-                  {entry.repo}
-                </span>
-                <span class="rank-count">
-                  {#if parts.length === 1}
-                    {@render countLink(
-                      parts[0].list,
-                      entry.count,
-                      { repo: entry },
-                      prRankMotion.text(rankKey(entry)),
-                    )}
+                {forge.label}
+              </FilterPill>
+            {/each}
+          </FilterGroup>
+          <span class="filter-group-label bar-label" aria-hidden="true">
+            Narrow to
+          </span>
+          <div class="sheet-field">
+            <span class="sheet-field-label" aria-hidden="true">Repository</span>
+            <div id="shared-repo-filter" bind:this={repoHost}></div>
+          </div>
+          <div class="sheet-field">
+            <span class="sheet-field-label" aria-hidden="true">Author</span>
+            <div id="shared-author-filter" bind:this={authorHost}></div>
+          </div>
+          <div class="sheet-field">
+            <span class="sheet-field-label" aria-hidden="true">Label</span>
+            <div id="shared-label-filter" bind:this={labelHost}></div>
+          </div>
+          <FilterToggle
+            id="issue-hide-dependency-dashboard"
+            pressed={hideDependencyDashboard}
+            hidden={id !== "issues" ||
+              !issueSettingsKnown ||
+              settingsHideDependencyDashboard}
+            onclick={() => {
+              hideDependencyDashboard = !hideDependencyDashboard;
+              toggleHideDependencyDashboard();
+            }}
+          >
+            Hide Dependency Dashboard
+          </FilterToggle>
+        </div>
+        <div class="result-bar" id="result-bar">
+          <button
+            type="button"
+            class="filters-trigger"
+            id="filters-button"
+            aria-haspopup="dialog"
+            aria-expanded="false"
+            aria-controls="filter-sheet"
+            bind:this={filtersButton}
+          >
+            Filters
+          </button>
+          <ClearFiltersButton
+            id="clear-filters-button"
+            disabled={filterCount === 0}
+            onclick={clearFilters}
+          />
+        </div>
+      </div>
+
+      <!-- Saved picks not offered here (#1620), under the bar as on the list pages. -->
+      <div hidden={id === "api-limits"}>
+        <HeldPicks picks={heldList} onclear={releaseHeldPick} />
+      </div>
+
+      <FilterSheet />
+
+      <!-- Always in the page, so a screen reader hears the note arrive. -->
+      <div class="filtered-note">
+        <p role="status">{awaiting ? "" : filteredNote}</p>
+      </div>
+
+      <div class="insights-cards">
+        {#if id === "issues"}
+          <BacklogCard
+            kind="issues"
+            read={cardRead(closedIssues.current.state)}
+            closed={closedIssueItems}
+            open={issueItems}
+            filling={closedIssues.current.filling}
+            windowDays={closedIssues.current.windowDays}
+            unfilteredClosed={closedIssues.current.items}
+            unfilteredOpen={lastSnapshot.issues}
+            bind:period={closePeriod}
+            {now}
+            {view}
+          />
+
+          <TimeToCloseCard
+            kind="issues"
+            read={cardRead(closedIssues.current.state)}
+            items={closedIssueItems}
+            filling={closedIssues.current.filling}
+            windowDays={closedIssues.current.windowDays}
+            unfiltered={closedIssues.current.items}
+            bind:period={closePeriod}
+            {now}
+            {view}
+          />
+
+          <div class="card half" aria-busy={awaiting ? "true" : undefined}>
+            <h2>Issue age</h2>
+            <p class="hint">
+              How long currently open issues have been sitting.
+            </p>
+
+            {#if awaiting || readFailedEmpty || issueItems.length === 0}
+              <ReservedSpace loading={awaiting}>
+                {#snippet message()}
+                  {#if readFailedEmpty}
+                    <p class="empty-state">Data unavailable</p>
                   {:else}
-                    <CountUp
-                      value={entry.count}
-                      step={prRankMotion.text(rankKey(entry))}
-                    />
+                    <p class="empty-state" id="issue-age-empty">{noIssues}</p>
                   {/if}
-                </span>
-                {@render splitLinks(parts, { repo: entry })}
-                <div class="rank-track" aria-hidden="true">
-                  <div
-                    class="rank-fill"
-                    data-chart-bar
-                    style={`width: ${prRankMotion.bar(rankKey(entry), barSize(entry.count, prRepoRanking.maxCount))}%`}
-                  ></div>
-                </div>
-                <span data-chart-label aria-hidden="true">{share}</span>
-              </li>
-            {/each}
-          </ul>
-          {#if prRepoRanking.remaining > 0}
-            <p class="rank-more" id="repo-pr-ranking-more">
-              +{prRepoRanking.remaining} more
+                {/snippet}
+                {@render barsGhost(AGE_BUCKETS, "age")}
+              </ReservedSpace>
+            {:else}
+              <AgeChart
+                id="issue-age"
+                name="Issue age"
+                caption="Open issue counts by age"
+                counts={issueAgeHistogram.counts}
+                maxCount={issueAgeHistogram.maxCount}
+                motion={issueAgeMotion}
+              />
+            {/if}
+          </div>
+
+          <div class="card" aria-busy={awaiting ? "true" : undefined}>
+            <h2 id="repo-issue-ranking-heading">Busiest repos</h2>
+            <p class="hint">
+              Tracked repos ranked by how many open issues they currently have,
+              up to ten.
             </p>
-          {/if}
-        {/if}
-      </section>
-      <section aria-labelledby="repo-issue-ranking-heading">
-        <h3 id="repo-issue-ranking-heading">Issues</h3>
-        {#if awaiting}
-          {#if showSkeleton}<ListSkeleton rows={3} />{/if}
-        {:else if readFailedEmpty}
-          <p class="empty-state">Data unavailable</p>
-        {:else if issueRepoRanking.top.length === 0}
-          <p class="empty-state" id="repo-issue-ranking-empty">{noIssues}</p>
-        {:else}
-          <!-- list-style: none drops list semantics in WebKit without the role. -->
-          <ul
-            class="rank-list"
-            id="repo-issue-ranking"
-            role="list"
-            aria-labelledby="repo-issue-ranking-heading"
-            data-chart
-            {@attach chartHover}
-          >
-            {#each issueRepoRanking.top as entry (Filters.repoKey(entry.forge, entry.repo))}
-              {@const share = openShareLabel(entry.count, issueItems.length)}
-              <li
-                class="rank-row"
-                data-repo={entry.repo}
-                data-chart-row
-                aria-label={`${entry.repo}: ${entry.count}, ${share}`}
+
+            {#if awaiting}
+              {#if showSkeleton}<ListSkeleton rows={3} />{/if}
+            {:else if readFailedEmpty}
+              <p class="empty-state">Data unavailable</p>
+            {:else if issueRepoRanking.top.length === 0}
+              <p class="empty-state" id="repo-issue-ranking-empty">
+                {noIssues}
+              </p>
+            {:else}
+              <!-- list-style: none drops list semantics in WebKit without the role. -->
+              <ul
+                class="rank-list rank-wide"
+                id="repo-issue-ranking"
+                role="list"
+                aria-labelledby="repo-issue-ranking-heading"
+                data-chart
+                {@attach chartHover}
               >
-                <span class="rank-label" title={entry.repo}>
-                  <ForgeBadge forge={entry.forge} />
-                  {entry.repo}
-                </span>
-                <span class="rank-count">
-                  {@render countLink(
-                    "issues",
+                {#each issueRepoRanking.top as entry (Filters.repoKey(entry.forge, entry.repo))}
+                  {@const share = openShareLabel(
                     entry.count,
-                    { repo: entry },
-                    issueRankMotion.text(rankKey(entry)),
+                    issueItems.length,
                   )}
-                </span>
-                <div class="rank-track" aria-hidden="true">
-                  <div
-                    class="rank-fill"
-                    data-chart-bar
-                    style={`width: ${issueRankMotion.bar(rankKey(entry), barSize(entry.count, issueRepoRanking.maxCount))}%`}
-                  ></div>
-                </div>
-                <span data-chart-label aria-hidden="true">{share}</span>
-              </li>
-            {/each}
-          </ul>
-          {#if issueRepoRanking.remaining > 0}
-            <p class="rank-more" id="repo-issue-ranking-more">
-              +{issueRepoRanking.remaining} more
+                  <li
+                    class="rank-row"
+                    data-repo={entry.repo}
+                    data-chart-row
+                    aria-label={`${entry.repo}: ${entry.count}, ${share}`}
+                  >
+                    <span class="rank-label" title={entry.repo}>
+                      <ForgeBadge forge={entry.forge} />
+                      {entry.repo}
+                    </span>
+                    <span class="rank-count">
+                      {@render countLink(
+                        "issues",
+                        entry.count,
+                        { repo: entry },
+                        issueRankMotion.text(rankKey(entry)),
+                      )}
+                    </span>
+                    <div class="rank-track" aria-hidden="true">
+                      <div
+                        class="rank-fill"
+                        data-chart-bar
+                        style={`width: ${issueRankMotion.bar(rankKey(entry), barSize(entry.count, issueRepoRanking.maxCount))}%`}
+                      ></div>
+                    </div>
+                    <span data-chart-label aria-hidden="true">{share}</span>
+                  </li>
+                {/each}
+              </ul>
+              {#if issueRepoRanking.remaining > 0}
+                <p class="rank-more" id="repo-issue-ranking-more">
+                  +{issueRepoRanking.remaining} more
+                </p>
+              {/if}
+            {/if}
+          </div>
+        {:else if id === "pull-requests"}
+          <BacklogCard
+            kind="pulls"
+            read={cardRead(closedPulls.current.state)}
+            closed={closedPullItems}
+            open={prItems}
+            filling={closedPulls.current.filling}
+            windowDays={closedPulls.current.windowDays}
+            unfilteredClosed={closedPulls.current.items}
+            unfilteredOpen={lastSnapshot.pullRequests}
+            bind:period={closePeriod}
+            {now}
+            {view}
+          />
+
+          <TimeToCloseCard
+            kind="pulls"
+            read={cardRead(closedPulls.current.state)}
+            items={closedPullItems}
+            filling={closedPulls.current.filling}
+            windowDays={closedPulls.current.windowDays}
+            unfiltered={closedPulls.current.items}
+            bind:period={closePeriod}
+            {now}
+            {view}
+          />
+
+          <div class="card half" aria-busy={awaiting ? "true" : undefined}>
+            <h2>Pull request age</h2>
+            <p class="hint">
+              How long currently open pull requests have been sitting.
             </p>
-          {/if}
+
+            {#if awaiting || readFailedEmpty || prItems.length === 0}
+              <ReservedSpace loading={awaiting}>
+                {#snippet message()}
+                  {#if readFailedEmpty}
+                    <p class="empty-state">Data unavailable</p>
+                  {:else}
+                    <p class="empty-state" id="pr-age-empty">{noPulls}</p>
+                  {/if}
+                {/snippet}
+                {@render barsGhost(AGE_BUCKETS, "age")}
+              </ReservedSpace>
+            {:else}
+              <AgeChart
+                id="pr-age"
+                name="Pull request age"
+                caption="Open pull request counts by age"
+                counts={prAgeHistogram.counts}
+                maxCount={prAgeHistogram.maxCount}
+                motion={prAgeMotion}
+              />
+            {/if}
+          </div>
+
+          <div class="card half" aria-busy={awaiting ? "true" : undefined}>
+            <h2>CI status</h2>
+            <p class="hint">
+              The combined check result across every currently open pull
+              request, broken out by state.
+            </p>
+
+            {#if awaiting || readFailedEmpty || prItems.length === 0}
+              <ReservedSpace loading={awaiting}>
+                {#snippet message()}
+                  {#if readFailedEmpty}
+                    <p class="empty-state">Data unavailable</p>
+                  {:else}
+                    <p class="empty-state" id="ci-status-empty">{noPulls}</p>
+                  {/if}
+                {/snippet}
+                {@render barsGhost(CI_STATES, "ci")}
+              </ReservedSpace>
+            {:else}
+              <!-- Each row names itself with its share; the table below says the same
+                   as a table (#6203). The links stay readable and reachable. -->
+              <div
+                class="ci-bars"
+                id="ci-status-chart"
+                role="group"
+                aria-label="CI status"
+                data-chart
+                {@attach chartHover}
+              >
+                {#each CI_STATES as state (state.key)}
+                  {@const count = ciCounts[state.key]}
+                  {@const pct =
+                    prItems.length > 0 ? (count / prItems.length) * 100 : 0}
+                  {@const share = shareLabel(count, prItems.length)}
+                  {@const parts = splitByList(
+                    prItems.filter((item) => ciBarOf(item) === state.key),
+                  )}
+                  <div
+                    class="ci-bar-row"
+                    data-ci-status={state.key}
+                    data-chart-row
+                    data-empty={count === 0 ? "" : undefined}
+                    role="group"
+                    aria-label={`${state.label}: ${share}`}
+                  >
+                    <span class="ci-bar-label" aria-hidden="true">
+                      {state.label}
+                    </span>
+                    <div
+                      class="ci-bar-track"
+                      aria-hidden="true"
+                      data-chart-track
+                    >
+                      <div
+                        class={`ci-bar-fill ${state.className}`}
+                        data-chart-bar
+                        style={`width: ${ciMotion.bar(state.key, pct)}%`}
+                      ></div>
+                    </div>
+                    <span
+                      class="ci-count"
+                      aria-hidden={parts.length === 1 ? undefined : "true"}
+                    >
+                      {#if parts.length === 1}
+                        {@render countLink(
+                          parts[0].list,
+                          count,
+                          { ci: state.key },
+                          ciMotion.text(state.key),
+                        )}
+                      {:else}
+                        <CountUp
+                          value={count}
+                          step={ciMotion.text(state.key)}
+                        />
+                      {/if}
+                    </span>
+                    {@render splitLinks(parts, { ci: state.key })}
+                    <span data-chart-label aria-hidden="true">{share}</span>
+                  </div>
+                {/each}
+              </div>
+
+              <div class="sr-only">
+                <table id="ci-status-table">
+                  <caption class="sr-only">
+                    CI status counts across open pull requests
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Status</th>
+                      <th scope="col">Count</th>
+                      <th scope="col">Share</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {#each CI_STATES as state (state.key)}
+                      <tr>
+                        <td>{state.label}</td>
+                        <td class="num">{ciCounts[state.key]}</td>
+                        <td class="num">
+                          {prItems.length > 0
+                            ? Math.round(
+                                (ciCounts[state.key] / prItems.length) * 100,
+                              )
+                            : 0}%
+                        </td>
+                      </tr>
+                    {/each}
+                  </tbody>
+                </table>
+              </div>
+            {/if}
+          </div>
+
+          <div class="card half" aria-busy={awaiting ? "true" : undefined}>
+            <h2 id="repo-pr-ranking-heading">Busiest repos</h2>
+            <p class="hint">
+              Tracked repos ranked by how many open pull requests they currently
+              have, up to ten.
+            </p>
+
+            {#if awaiting}
+              {#if showSkeleton}<ListSkeleton rows={3} />{/if}
+            {:else if readFailedEmpty}
+              <p class="empty-state">Data unavailable</p>
+            {:else if prRepoRanking.top.length === 0}
+              <p class="empty-state" id="repo-pr-ranking-empty">{noPulls}</p>
+            {:else}
+              <!-- list-style: none drops list semantics in WebKit without the role. -->
+              <ul
+                class="rank-list"
+                id="repo-pr-ranking"
+                role="list"
+                aria-labelledby="repo-pr-ranking-heading"
+                data-chart
+                {@attach chartHover}
+              >
+                {#each prRepoRanking.top as entry (Filters.repoKey(entry.forge, entry.repo))}
+                  {@const parts = splitByList(pullsIn(entry))}
+                  {@const share = openShareLabel(entry.count, prItems.length)}
+                  <li
+                    class="rank-row"
+                    data-repo={entry.repo}
+                    data-chart-row
+                    aria-label={`${entry.repo}: ${entry.count}, ${share}`}
+                  >
+                    <span class="rank-label" title={entry.repo}>
+                      <ForgeBadge forge={entry.forge} />
+                      {entry.repo}
+                    </span>
+                    <span class="rank-count">
+                      {#if parts.length === 1}
+                        {@render countLink(
+                          parts[0].list,
+                          entry.count,
+                          { repo: entry },
+                          prRankMotion.text(rankKey(entry)),
+                        )}
+                      {:else}
+                        <CountUp
+                          value={entry.count}
+                          step={prRankMotion.text(rankKey(entry))}
+                        />
+                      {/if}
+                    </span>
+                    {@render splitLinks(parts, { repo: entry })}
+                    <div class="rank-track" aria-hidden="true">
+                      <div
+                        class="rank-fill"
+                        data-chart-bar
+                        style={`width: ${prRankMotion.bar(rankKey(entry), barSize(entry.count, prRepoRanking.maxCount))}%`}
+                      ></div>
+                    </div>
+                    <span data-chart-label aria-hidden="true">{share}</span>
+                  </li>
+                {/each}
+              </ul>
+              {#if prRepoRanking.remaining > 0}
+                <p class="rank-more" id="repo-pr-ranking-more">
+                  +{prRepoRanking.remaining} more
+                </p>
+              {/if}
+            {/if}
+          </div>
+        {:else}
+          <div class="card" aria-busy={awaiting ? "true" : undefined}>
+            <h2>API rate limits</h2>
+            <p class="hint">
+              How much of each forge's API budget is left before a refresh
+              starts failing. Not every forge reports one.
+            </p>
+
+            {#if showSkeleton}<ListSkeleton rows={3} />{/if}
+            <!-- Each reported budget is a row; the list is one tab stop (#7422). The
+                 attachment reads the budgets so a row that appears or goes is picked up. -->
+            <div
+              id="rate-limit-list"
+              role="group"
+              aria-label="API rate limits"
+              data-chart
+              {@attach (list) => {
+                void limitRows;
+                return chartHover(list);
+              }}
+            >
+              {#each lastSnapshot.forges as f, i (`${f.forge}#${i}`)}
+                {@const label = forgeLabelOf(f.forge)}
+                <div class="rate-limit-row" data-forge={f.forge}>
+                  <h3 class="rate-limit-forge-name">
+                    <ForgeMark forge={f.forge} />{label}
+                  </h3>
+                  <div class="rate-limit-budgets">
+                    {#each BUDGET_NAMES as name (name)}
+                      <RateLimitGauge
+                        kind={budgetLabel(name)}
+                        budget={budgetNamed(f, name)}
+                        {now}
+                        chart
+                        forge={label}
+                        limitKind={f.capabilities?.rateLimitKind}
+                      />
+                    {/each}
+                  </div>
+                </div>
+              {/each}
+            </div>
+          </div>
         {/if}
-      </section>
-    </div>
-  </div>
+      </div>
+    {/snippet}
+  </Tabs>
 </div>

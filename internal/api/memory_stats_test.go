@@ -191,5 +191,5 @@ func TestMemoryStats_TheSnapshotAndTheEventBufferAreOwners(t *testing.T) {
 		}
 
 		return slices.Contains(names, "snapshot") && slices.Contains(names, "event_buffer")
-	}, 5*time.Second, 20*time.Millisecond, "owners %v", names)
+	}, pollBudget, 20*time.Millisecond, "owners %v", names)
 }

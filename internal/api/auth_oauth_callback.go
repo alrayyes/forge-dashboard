@@ -133,7 +133,7 @@ func handleAuthOAuthCallback(deps Deps, forge string) http.HandlerFunc {
 			return
 		}
 
-		token, err := deps.AuthService.CreateForgeSession(r.Context())
+		token, err := deps.AuthService.CreateForgeSession(r.Context(), forge)
 		if err != nil {
 			slog.Error("forge sign-in: could not start a session", "forge", forge, "err", err)
 			redirectLoginError(w, r, forge, loginErrInternal)
@@ -151,12 +151,12 @@ func handleAuthOAuthCallback(deps Deps, forge string) http.HandlerFunc {
 }
 
 // redirectSignedInLogin sends the browser on once the session has started. A
-// link the forge rejected stays dead until the owner signs in again from
-// Settings, so the browser goes there to be told, not to next.
+// link the forge rejected stays dead until the owner signs in again from the
+// Account page, so the browser goes there to be told, not to next.
 func redirectSignedInLogin(w http.ResponseWriter, r *http.Request, deps Deps, forge, next string) {
 	if stale, err := deps.SettingsStore.OAuthNeedsSignIn(r.Context(), forge); err == nil && stale {
 		setAuthOutcome(r.Context(), setupErrNeedsReconnect)
-		redirectSettings(w, r, url.Values{"error": {setupErrNeedsReconnect}, "forge": {forge}})
+		redirectAccount(w, r, url.Values{"error": {setupErrNeedsReconnect}, "forge": {forge}})
 
 		return
 	}
@@ -182,14 +182,14 @@ func loginBrowser(r *http.Request) string {
 // sign in, else the code that says why not. The match is on forge, instance and
 // the account's immutable id, never its name, which can be renamed or reused.
 func checkLoginAccount(ctx context.Context, deps Deps, forge string, who oauth.LoginIdentity) string {
-	registered, err := deps.AuthService.HasAnyRegisteredUser(ctx)
+	owned, err := deps.AuthService.HasOwner(ctx)
 	if err != nil {
 		slog.Warn("forge sign-in: reading whether an owner exists failed", "err", err)
 
 		return loginErrInternal
 	}
 
-	if !registered {
+	if !owned {
 		return loginErrNoAccount
 	}
 

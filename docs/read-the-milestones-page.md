@@ -9,18 +9,22 @@ under the title follows your filters.
 
 ## What a row shows
 
-- The milestone's name as a chip, with its closed and total issues, such as
-  `4/7`. Press it to [read the milestone](read-a-milestone-dialog.md).
+- The milestone's name, as the row's title. Press it, or anywhere else on the
+  row, to [read the milestone](read-a-milestone-dialog.md). The repository link
+  keeps its own click.
 - The forge's mark and the repository, as a link to the milestone on the forge.
 - The due date. A milestone past its date says "Overdue since" on an amber
   chip. One with no date says "No due date".
-- How far along it is: "4 of 7 issues closed · 3 open". A milestone with
-  nothing left open says "All done: nothing left open" in bold.
-- Its description, cut to one line.
+- Its description, cut to one line, or two on a phone.
+- How far along it is, in a column of its own with a bar: "4 of 7 closed" and
+  "3 open". On a phone it sits under the text. A milestone with nothing left
+  open says "All 7 closed" in bold, and one with no issues says "No issues yet"
+  over an empty bar.
 
 The row's left edge says what to look at first. Amber is an open milestone past
-its due date, green is one with nothing left open, and teal is any other open
-one. The words say the same, so colour is never the only signal.
+its due date, green is one with nothing left open, teal is any other open one,
+and grey is a closed one or one with no issues. The words say the same, so
+colour is never the only signal.
 
 A closed milestone has no due chip, whatever its date was.
 

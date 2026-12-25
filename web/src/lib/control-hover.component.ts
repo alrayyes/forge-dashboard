@@ -5,14 +5,12 @@ import { render } from 'vitest-browser-svelte';
 import './../../.storybook/app-styles.ts';
 import CiPill from './ui/CiPill.svelte';
 import { ciPillModel } from './ui/ci-pill-model.js';
-import MergeState from './ui/MergeState.svelte';
 
 // Every filled and outlined control reacts to the pointer (#8251): a filled
-// action moves 18% toward --ink, the bulk buttons take a 22% accent tint, ↻
-// Update gets a 6% wash of its own colour and a CI pill button underlines. A
-// selected filter pill keeps its state tint. Each fades over 120ms and, with
-// reduced motion, changes at once. Computed styles on the real stylesheet, in
-// both themes.
+// action moves 18% toward --ink, the bulk buttons take a 22% accent tint
+// and a CI pill button underlines. A selected filter pill keeps its state tint.
+// Each fades over 120ms and, with reduced motion, changes at once. Computed
+// styles on the real stylesheet, in both themes.
 
 const FADE = 120;
 
@@ -74,13 +72,6 @@ async function mount(width: number, html: string) {
   host.innerHTML = html;
 }
 const el = (sel: string) => host.querySelector(sel) as HTMLElement;
-const BEHIND = {
-  merge: {
-    pill: { status: 'behind', label: 'Behind' },
-    update: { kind: 'open', press: () => {} },
-  } as never,
-};
-
 const FILLED = `
   <button class="row-action" id="merge">Merge</button>
   <a class="row-action row-action-resolve" id="resolve" href="#x">Resolve</a>`;
@@ -182,19 +173,6 @@ describe.each([1280, 768, 390])('at %ipx', (width) => {
       expect(look()).toEqual(rest);
     });
 
-    test('↻ Update gets a 6% wash of its own colour', async () => {
-      await go('');
-      await render(MergeState, { props: BEHIND, target: host });
-      const b = el('.row-action.behind-update');
-      expect(bg(b)).toBe('rgba(0, 0, 0, 0)');
-      await userEvent.hover(b);
-      await wait();
-      expect(
-        same(bg(b), 'color-mix(in srgb, var(--warning) 6%, transparent)'),
-      ).toBe(true);
-      expect(same(fg(b), 'var(--warning)')).toBe(true);
-    });
-
     test('a disabled, locked, confirm or cancel control does not change on hover', async () => {
       await go(INERT);
       for (const b of host.querySelectorAll<HTMLElement>('button')) {
@@ -221,40 +199,14 @@ describe.each([1280, 768, 390])('at %ipx', (width) => {
   });
 });
 
-test('a Retry beside the Behind chip is a filled action and darkens like one', async () => {
-  for (const theme of ['light', 'dark']) {
-    document.documentElement.dataset.theme = theme;
-    await mount(
-      1280,
-      '<main><span class="merge-state behind-widget"><span class="row-action-locked"><button class="row-action behind-update" id="retry">Retry</button></span></span></main>',
-    );
-    const b = el('#retry');
-    await userEvent.hover(b);
-    await wait();
-    expect(
-      same(bg(b), 'color-mix(in srgb, var(--accent) 82%, var(--ink))'),
-      theme,
-    ).toBe(true);
-    expect(contrast(fg(b), bg(b)), theme).toBeGreaterThanOrEqual(4.5);
-    const r = await axe.run(host, { runOnly: ['wcag2aa'] });
-    expect(
-      r.violations.map((v) => v.id),
-      theme,
-    ).toEqual([]);
-    await userEvent.unhover(b);
-  }
-});
-
 test('a hover fades in over 120ms ease-out', async () => {
   await mount(1280, `${FILLED}${BULK}`);
-  await render(MergeState, { props: BEHIND, target: host });
   for (const sel of [
     '#merge',
     '#resolve',
     '.update-all-button',
     '.rerun-all-button',
     '.rebase-all-button',
-    '.behind-update',
   ]) {
     await userEvent.hover(el(sel));
     const s = getComputedStyle(el(sel));
@@ -291,14 +243,7 @@ test('a state change under a resting pointer snaps, so a scan never sees a half-
 test('with reduced motion the change is instant', async () => {
   await motion('reduce');
   await mount(1280, `${FILLED}${BULK}${PILLS}`);
-  await render(MergeState, { props: BEHIND, target: host });
-  for (const sel of [
-    '#merge',
-    '#resolve',
-    '.update-all-button',
-    '#selected',
-    '.behind-update',
-  ]) {
+  for (const sel of ['#merge', '#resolve', '.update-all-button', '#selected']) {
     const s = getComputedStyle(el(sel));
     expect(
       s.transitionDuration.split(', ').every((d) => d === '0s'),

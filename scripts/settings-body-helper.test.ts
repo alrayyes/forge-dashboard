@@ -7,7 +7,7 @@ import {
 test('a settings body is a user with nothing connected', () => {
   const body = settingsBody({});
   expect(body.githubAppInstalled).toBe(false);
-  expect(body.forgejoOAuthConfigured).toBe(false);
+  expect(body.forgejoOAuthConnected).toBe(false);
 });
 
 test('what a spec states wins', () => {

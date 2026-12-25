@@ -41,7 +41,7 @@ func TestWebhook_CheckFactsAreComparedWithALaterReadAndNeverShown(t *testing.T) 
 	srvURL, cookie, service := newTestServerWithService(t, source, func(_ time.Duration, f func()) func() bool {
 		return time.AfterFunc(time.Hour, f).Stop
 	})
-	require.Eventually(t, func() bool { return len(service.Get().PullRequests) == 1 }, time.Second, 5*time.Millisecond)
+	require.Eventually(t, func() bool { return len(service.Get().PullRequests) == 1 }, pollBudget, 5*time.Millisecond)
 	token, secret := webhookCredentials(t, srvURL, cookie)
 	before := service.Get().PullRequests[0]
 
@@ -86,7 +86,7 @@ func TestWebhook_AWorkflowRunDeliveryNamesWhatStartedItsChecks(t *testing.T) {
 	srvURL, cookie, service := newTestServerWithService(t, source, func(_ time.Duration, f func()) func() bool {
 		return time.AfterFunc(time.Hour, f).Stop
 	})
-	require.Eventually(t, func() bool { return len(service.Get().PullRequests) == 1 }, time.Second, 5*time.Millisecond)
+	require.Eventually(t, func() bool { return len(service.Get().PullRequests) == 1 }, pollBudget, 5*time.Millisecond)
 	token, secret := webhookCredentials(t, srvURL, cookie)
 	const repo = `"repository":{"full_name":"alrayyes/tempus-fugit","name":"tempus-fugit","owner":{"login":"alrayyes"}}}`
 	send := func(event, body string) {

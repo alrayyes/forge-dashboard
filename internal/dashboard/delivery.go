@@ -41,6 +41,9 @@ type RepoChange struct {
 	// Package is a package version a delivery says was published. Nil for any
 	// other delivery.
 	Package *PublishedPackage
+	// Opened is the secret or code scanning alert a delivery says was just
+	// created. Nil for any other delivery.
+	Opened *OpenedAlert
 	// PackageGone is true when Package was deleted rather than published, so
 	// the store drops that version.
 	PackageGone bool
@@ -50,6 +53,10 @@ type RepoChange struct {
 	// MilestonesStale says the delivery changed a milestone's issue counts
 	// without stating them, so the repository's milestones are read again.
 	MilestonesStale bool
+	// ClosedPullRequest is the pull request a "closed" delivery carries, for
+	// the list of recently closed ones. Nil for any other delivery, and for one
+	// that says too little to list.
+	ClosedPullRequest *ClosedPullRequest
 }
 
 // OnlyMilestone says the change carries a milestone and names no row, so the
@@ -89,6 +96,7 @@ func (a *Aggregator) Delivered(c RepoChange) bool {
 	for _, f := range c.Facts {
 		a.reportDelivered(f)
 	}
+	a.recordOpenedAlert(c)
 	if a.announceSecretAlerts(c.Facts, c.Access != nil || c.AccessGone != "" || c.Package != nil) {
 		return false
 	}

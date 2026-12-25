@@ -33,7 +33,7 @@ func byNumber(prs []dashboard.PullRequest) map[int]dashboard.PullRequest {
 
 // A stack is pull requests where each one's base branch is the previous one's
 // head branch (#860), worked out from branch names within one repository.
-func TestAnnotateStacks(t *testing.T) {
+func TestStackHistory_Annotate(t *testing.T) {
 	t.Parallel()
 
 	t.Run("a chain of three gets positions, parents and children", func(t *testing.T) {
@@ -44,7 +44,7 @@ func TestAnnotateStacks(t *testing.T) {
 			stackPR(2, "feat/a", "feat/b"),
 		}
 
-		dashboard.AnnotateStacks(prs)
+		dashboard.StackHistory{}.Annotate(prs)
 		got := byNumber(prs)
 
 		assert.Equal(t, [2]int{1, 3}, [2]int{got[1].Stack.Position, got[1].Stack.Size})
@@ -64,7 +64,7 @@ func TestAnnotateStacks(t *testing.T) {
 		t.Parallel()
 		prs := []dashboard.PullRequest{stackPR(1, "main", "feat/a"), stackPR(2, "main", "feat/b")}
 
-		dashboard.AnnotateStacks(prs)
+		dashboard.StackHistory{}.Annotate(prs)
 
 		for _, pr := range prs {
 			assert.Nil(t, pr.Stack)
@@ -81,7 +81,7 @@ func TestAnnotateStacks(t *testing.T) {
 			stackPR(2, "feat/a", "feat/b"),
 		}
 
-		dashboard.AnnotateStacks(prs)
+		dashboard.StackHistory{}.Annotate(prs)
 		got := byNumber(prs)
 
 		assert.Equal(t, []int{2, 3}, got[1].StackChildren, "sorted by number")
@@ -99,7 +99,7 @@ func TestAnnotateStacks(t *testing.T) {
 			stackPR(4, "feat/y", "feat/x"),
 		}
 
-		dashboard.AnnotateStacks(prs)
+		dashboard.StackHistory{}.Annotate(prs)
 		got := byNumber(prs)
 
 		assert.Nil(t, got[2].Stack)
@@ -115,7 +115,7 @@ func TestAnnotateStacks(t *testing.T) {
 			stackPR(7, "feat/a", "feat/b"),
 		}
 
-		dashboard.AnnotateStacks(prs)
+		dashboard.StackHistory{}.Annotate(prs)
 		got := byNumber(prs)
 
 		require.NotNil(t, got[7].StackedOn)
@@ -126,7 +126,7 @@ func TestAnnotateStacks(t *testing.T) {
 		t.Parallel()
 		prs := []dashboard.PullRequest{stackPR(1, "feat/b", "feat/a"), stackPR(2, "feat/a", "feat/b")}
 
-		dashboard.AnnotateStacks(prs)
+		dashboard.StackHistory{}.Annotate(prs)
 
 		for _, pr := range prs {
 			assert.Nil(t, pr.Stack)
@@ -139,7 +139,7 @@ func TestAnnotateStacks(t *testing.T) {
 		other := func(p *dashboard.PullRequest) { p.Repo = "o/other" }
 		prs := []dashboard.PullRequest{stackPR(1, "main", "feat/a"), stackPR(2, "feat/a", "feat/b", other)}
 
-		dashboard.AnnotateStacks(prs)
+		dashboard.StackHistory{}.Annotate(prs)
 
 		assert.Nil(t, prs[0].Stack)
 		assert.Nil(t, prs[1].Stack)
@@ -149,7 +149,7 @@ func TestAnnotateStacks(t *testing.T) {
 		t.Parallel()
 		prs := []dashboard.PullRequest{stackPR(1, "", ""), stackPR(2, "", "")}
 
-		dashboard.AnnotateStacks(prs)
+		dashboard.StackHistory{}.Annotate(prs)
 
 		assert.Nil(t, prs[0].Stack)
 		assert.Nil(t, prs[1].Stack)
@@ -158,10 +158,10 @@ func TestAnnotateStacks(t *testing.T) {
 	t.Run("re-running it clears a stack that is gone", func(t *testing.T) {
 		t.Parallel()
 		prs := []dashboard.PullRequest{stackPR(1, "main", "feat/a"), stackPR(2, "feat/a", "feat/b")}
-		dashboard.AnnotateStacks(prs)
+		dashboard.StackHistory{}.Annotate(prs)
 		require.NotNil(t, prs[1].Stack)
 
-		dashboard.AnnotateStacks(prs[1:])
+		dashboard.StackHistory{}.Annotate(prs[1:])
 
 		assert.Nil(t, prs[1].Stack)
 		assert.Nil(t, prs[1].StackedOn)

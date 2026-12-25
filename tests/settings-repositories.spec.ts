@@ -18,11 +18,17 @@ function repo(name: string, extra: Record<string, unknown> = {}) {
     ignoredIssues: false,
     autoUpdateBranch: false,
     rebaseBots: false,
+    autoUpdateBranchOwn: false,
+    rebaseBotsOwn: false,
     ...extra,
   };
 }
 
-async function mockDashboard(page: Page, repos: Record<string, unknown>[]) {
+async function mockDashboard(
+  page: Page,
+  repos: Record<string, unknown>[],
+  forges: ReturnType<typeof forgeHealth>[] = [],
+) {
   await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
     route.abort(),
   );
@@ -33,7 +39,7 @@ async function mockDashboard(page: Page, repos: Record<string, unknown>[]) {
       body: JSON.stringify(
         dashboardBody({
           generatedAt: new Date().toISOString(),
-          forges: [],
+          forges,
           pullRequests: [],
           issues: [],
           repos,
@@ -156,42 +162,98 @@ test.describe('settings, repositories', () => {
     await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   });
 
-  test('bulk auto-update asks first, then switches every repo that needs it', async ({
-    page,
-  }) => {
-    await mockDashboard(page, [
-      repo('a'),
-      repo('b'),
-      repo('c', { autoUpdateBranch: true }),
-    ]);
-    await page.route('**/api/v1/repos/auto-update-branch/*', (route) =>
-      route.fulfill({ status: 204 }),
-    );
-    const prompts: string[] = [];
-    page.on('dialog', (d) => {
-      prompts.push(d.message());
-      void d.dismiss();
-    });
-    await open(page);
-    const bulk = page.getByRole('button', {
-      name: 'Turn on auto-update for 2 repos',
-    });
-    await bulk.click();
-    expect(prompts).toEqual(['Turn on auto-update for 2 repos?']);
-    await expect(
-      page.getByRole('button', { name: 'Auto-update on alrayyes/a' }),
-    ).toHaveAttribute('aria-pressed', 'false');
+  for (const colorScheme of ['light', 'dark'] as const) {
+    for (const width of [390, 1280]) {
+      test(`${width}px, ${colorScheme}: change a default, then put a row back on it`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height: 844 });
+        await page.emulateMedia({ colorScheme });
+        await mockDashboard(page, [
+          repo('a'),
+          repo('b'),
+          repo('c', { autoUpdateBranchOwn: true }),
+        ]);
+        const calls: { method: string; path: string; body: unknown }[] = [];
+        await page.route(
+          '**/api/v1/repos/{defaults,auto-update-branch/*}',
+          (route) => {
+            calls.push({
+              method: route.request().method(),
+              path: new URL(route.request().url()).pathname,
+              body: route.request().postDataJSON(),
+            });
+            return route.fulfill({ status: 204 });
+          },
+        );
+        const prompts: string[] = [];
+        let accept = false;
+        page.on('dialog', (d) => {
+          prompts.push(d.message());
+          void (accept ? d.accept() : d.dismiss());
+        });
+        await open(page);
 
-    page.removeAllListeners('dialog');
-    page.on('dialog', (d) => void d.accept());
-    await bulk.click();
-    await expect(page.locator('#repositories-status')).toContainText(
-      'Auto-update turned on for all 2 repos.',
-    );
-    await expect(
-      page.getByRole('button', { name: 'Turn off auto-update for 3 repos' }),
-    ).toBeVisible();
-  });
+        const byDefault = page.getByRole('switch', {
+          name: 'Auto-update',
+          exact: true,
+        });
+        const toggle = (name: string) =>
+          page.getByRole('button', {
+            name: `Auto-update on alrayyes/${name}`,
+          });
+        await expect(byDefault).not.toBeChecked();
+        await byDefault.click();
+        expect(prompts).toEqual([
+          'Turn auto-update on for the 2 repos that follow the default?',
+        ]);
+        expect(calls).toEqual([]);
+        await expect(byDefault).not.toBeChecked();
+        await expectNoAxeViolations(page);
+
+        accept = true;
+        await byDefault.focus();
+        await page.keyboard.press('Space');
+        await expect(byDefault).toBeChecked();
+        await expect(byDefault).toBeFocused();
+        await expect(toggle('a')).toHaveAttribute('aria-pressed', 'true');
+        await expect(toggle('c')).toHaveAttribute('aria-pressed', 'false');
+        await expect(page.locator('.own-setting')).toContainText(
+          'Own setting: auto-update off',
+        );
+
+        await page
+          .getByRole('button', { name: 'Use the default for alrayyes/c' })
+          .focus();
+        await page.keyboard.press('Enter');
+        await expect(page.locator('.own-setting')).toHaveCount(0);
+        await expect(toggle('c')).toBeFocused();
+        await expect(toggle('c')).toHaveAttribute('aria-pressed', 'true');
+        expect(calls).toEqual([
+          {
+            method: 'PUT',
+            path: '/api/v1/repos/defaults',
+            body: { setting: 'autoUpdateBranch', enabled: true },
+          },
+          {
+            method: 'POST',
+            path: '/api/v1/repos/auto-update-branch/enable',
+            body: { forge: 'github', fullName: 'alrayyes/c' },
+          },
+        ]);
+        await expect
+          .poll(() =>
+            page.evaluate(
+              () =>
+                document.documentElement.scrollWidth -
+                document.documentElement.clientWidth,
+            ),
+          )
+          .toBeLessThanOrEqual(0);
+        await expectNoAxeViolations(page);
+      });
+    }
+  }
 
   test('Ignore is a native select with the three scopes and a way back', async ({
     page,
@@ -345,7 +407,9 @@ test.describe('settings, repositories', () => {
   });
 
   test('the empty state says nothing is tracked yet', async ({ page }) => {
-    await mockDashboard(page, []);
+    // With no forge at all it says what to connect instead, which
+    // no-forge-connected.component.ts covers.
+    await mockDashboard(page, [], [forgeHealth('github')]);
     await open(page);
     await expect(page.locator('#repositories-empty')).toContainText(
       'Nothing tracked yet',

@@ -30,6 +30,7 @@ var mcpToolOperations = map[string]string{
 	"get_server_event_facets":      "getServerEventFacets",
 
 	"set_pull_request_auto_update": "setPullRequestAutoUpdate",
+	"set_repo_default":             "setRepoDefault",
 
 	"request_pull_request_bot_rebase": "postPullRequestBotRebase",
 	"cancel_pull_request_bot_rebase":  "cancelPullRequestBotRebase",

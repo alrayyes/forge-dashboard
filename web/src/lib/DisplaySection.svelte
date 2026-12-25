@@ -18,6 +18,13 @@
     zoneNames,
   } from "#lib/time.svelte.js";
 
+  let heading = $state<HTMLHeadingElement>();
+
+  // Where focus goes when the card below this one takes itself away (#8500).
+  export function focusHeading() {
+    heading?.focus();
+  }
+
   // ---- theme (#352) ----
   // The page seeds it from the cookie (#548) and corrects it once the
   // settings load, so it is bound rather than owned here. Null until then.
@@ -153,7 +160,7 @@
 </script>
 
 <div class="card">
-  <h2>Appearance</h2>
+  <h2 tabindex="-1" bind:this={heading}>Appearance</h2>
   <!-- A binding, not onchange: the page is prerendered, and hydration only
        picks up a choice made before it through a binding (#7289). -->
   <fieldset class="theme-segmented">
@@ -261,13 +268,26 @@
     color: var(--ink-2);
     cursor: pointer;
   }
+  /* The chosen theme is state, so it takes the tint of a selected filter
+     (#6851). The edge is an outline: a border would move the segments. */
   .theme-segmented input:checked + span {
-    background: var(--accent);
-    color: var(--accent-ink);
+    background: var(--accent-tint);
+    color: var(--accent-text);
+    outline: 1px solid var(--accent);
+    outline-offset: -1px;
   }
   .theme-segmented input:focus-visible + span {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
+  }
+  @media (forced-colors: active) {
+    .theme-segmented input:checked + span {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+    .theme-segmented input:checked:focus-visible + span {
+      outline-width: 4px;
+    }
   }
   .timezone-row {
     display: flex;

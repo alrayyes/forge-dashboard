@@ -222,6 +222,27 @@ const violations = async () =>
       `${v.id}: ${v.help} ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`,
   );
 
+// The step you are on is state, so its number is a tint, never the solid
+// accent the page's primary button takes (#6851).
+for (const colour of SCHEMES) {
+  test(`the current step's number is a tint, ${colour}`, async () => {
+    await scheme(colour);
+    await open(base);
+    const num = document.querySelector(
+      '.step[data-state="current"] .step-num',
+    ) as HTMLElement;
+    const probe = document.body.appendChild(document.createElement('span'));
+    probe.style.color = 'var(--accent)';
+    const accent = getComputedStyle(probe).color;
+    probe.remove();
+    expect(getComputedStyle(num).backgroundColor).not.toBe(accent);
+    await cdp().send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'forced-colors', value: 'active' }],
+    });
+    expect(getComputedStyle(num).outlineStyle).toBe('solid');
+  });
+}
+
 for (const [name, facts] of Object.entries(states)) {
   for (const width of WIDTHS) {
     for (const colour of SCHEMES) {
@@ -243,12 +264,17 @@ for (const [name, facts] of Object.entries(states)) {
   }
 }
 
-test('nothing linked: Continue is shut and says why', async () => {
+test('nothing linked: Skip for now goes to the board and says either can wait', async () => {
   await open(base);
-  expect(attr(button('Continue'), 'aria-disabled')).toBe('true');
+  const skip = page.getByRole('link', { name: 'Skip for now' });
+  await expect.element(skip).toBeVisible();
+  expect(attr(skip, 'href')).toBe('/');
   await expect
-    .element(text('Set up GitHub or Forgejo to continue'))
+    .element(text('You can connect either one later in Settings.'))
     .toBeVisible();
+  expect(document.querySelector('.setup-foot')?.textContent).not.toContain(
+    'Continue',
+  );
   await expect.element(button('Authorize with GitHub')).toBeVisible();
 });
 
@@ -259,7 +285,7 @@ test('authorized, not installed: the account row and the install link', async ()
   const install = page.getByRole('link', {
     name: 'Install on GitHub (opens in a new tab)',
   });
-  expect(attr(install, 'href')).toBe(linked.github.installUrl);
+  expect(attr(install, 'href')).toBe(`${linked.github.installUrl}?state=setup`);
   expect(attr(install, 'target')).toBe('_blank');
   expect(attr(install, 'rel')).toMatch(/noopener/);
   await expect.element(button('Check again')).toBeVisible();
@@ -284,7 +310,9 @@ test('a suspended installation says so and does not count (#5316)', async () => 
     await expect
       .element(text('The board does not read a suspended installation.'))
       .toBeVisible();
-    expect(attr(button('Continue'), 'aria-disabled')).toBe('true');
+    await expect
+      .element(page.getByRole('link', { name: 'Skip for now' }))
+      .toBeVisible();
     expect(await violations()).toEqual([]);
     screen.unmount();
   }
@@ -604,6 +632,41 @@ test('Sign out stays on the page when the setup details cannot be loaded', async
   await render(Setup);
   await expect.element(button('Try again')).toBeVisible();
   await expect.element(button('Sign out')).toBeVisible();
+  await expect
+    .element(page.getByRole('link', { name: 'Skip for now' }))
+    .toBeVisible();
+});
+
+test('Skip for now does not wait for the setup details', async () => {
+  answer = () => new Promise<Response>(() => {});
+  await page.viewport(390, 900);
+  window.fetch = stub as typeof fetch;
+  await render(Setup);
+  await expect
+    .element(page.getByRole('link', { name: 'Skip for now' }))
+    .toBeVisible();
+  await expect.element(button('Sign out')).toBeVisible();
+});
+
+test('Skip for now keeps focus when the setup details arrive', async () => {
+  let arrive = (_: Response) => {};
+  answer = () =>
+    new Promise<Response>((resolve) => {
+      arrive = resolve;
+    });
+  window.fetch = stub as typeof fetch;
+  await render(Setup);
+  const skip = page.getByRole('link', { name: 'Skip for now' });
+  await expect.element(skip).toBeVisible();
+  (skip.element() as HTMLElement).focus();
+  const held = document.activeElement;
+
+  arrive(Response.json(base));
+
+  await expect
+    .element(text('You can connect either one later in Settings.'))
+    .toBeVisible();
+  expect(document.activeElement).toBe(held);
 });
 
 const rectOf = (selector: string) =>
@@ -645,7 +708,9 @@ test('no app: GitHub has four steps and the later ones say what comes first (#53
   // Forgejo is as it was: three steps.
   const forgejo = document.querySelectorAll('.setup-card')[1] as HTMLElement;
   expect(forgejo.querySelectorAll('li.step')).toHaveLength(3);
-  expect(attr(button('Continue'), 'aria-disabled')).toBe('true');
+  await expect
+    .element(page.getByRole('link', { name: 'Skip for now' }))
+    .toBeVisible();
 });
 
 test('an app saved here waits for authorizing and says so (#5343)', async () => {

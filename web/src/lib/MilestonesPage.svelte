@@ -33,7 +33,7 @@
   import { dayKey, effectiveZone, tickingNow } from "./time.svelte";
   import AttrChip from "./ui/AttrChip.svelte";
   import { domSafeId } from "./data/pull-key";
-  import MilestoneChip from "./ui/MilestoneChip.svelte";
+  import { openMilestone } from "./milestone-dialog";
 
   // The Milestones page (#8259): every milestone of every tracked repository,
   // open and closed, read once from /api/v1/milestones. The server states
@@ -113,6 +113,29 @@
     filters = { ...filters, ...change };
     page = 1;
   }
+  function openTitle(m: ListedMilestone, opener: HTMLButtonElement) {
+    openMilestone({
+      title: m.title,
+      targets: [{ forge: m.forge, repo: m.repo, number: m.number }],
+      opener,
+      openerId: opener.id,
+      onOpenIssue,
+      onOpenLinked,
+    });
+  }
+  // A click on the row's body is a click on its title. Links, buttons and a
+  // text selection keep their own meaning.
+  function openFromRow(event: MouseEvent & { currentTarget: HTMLElement }) {
+    const target = event.target as HTMLElement;
+    if (target.closest("a, button") || getSelection()?.isCollapsed === false)
+      return;
+    // The dialog closes on a click that reaches the page outside it, and this
+    // one is still on its way up.
+    event.stopPropagation();
+    event.currentTarget
+      .querySelector<HTMLButtonElement>("button.mile-title")
+      ?.click();
+  }
   function clearFilters() {
     filters = defaultFilters();
     page = 1;
@@ -169,14 +192,12 @@
 
   // A choice's count and how it is drawn (#7363's rule, as the audit log): All
   // and Any take none, a choice that would leave nothing is dashed and says so.
-  const NOTHING = "Nothing matches with the other filters";
   function tally(n: number, pressed: boolean, all = false) {
     if (all) return {};
     if (n > 0) return { count: n };
     return {
       count: pressed ? undefined : 0,
-      "data-no-match": true,
-      title: NOTHING,
+      noMatch: true,
     };
   }
   const ruledOut = (n: number, pressed: boolean) => pressed && n === 0;
@@ -280,6 +301,7 @@
                 {@const n = counts.forge[id]}
                 {@const pressed = filters.forge === id}
                 <FilterPill
+                  forge={id}
                   {pressed}
                   onclick={() => pick({ forge: id })}
                   {...tally(n, pressed)}
@@ -374,41 +396,61 @@
               {@const due =
                 m.state === "closed" ? null : dueChip(m.dueOn, now, zone)}
               {@const note = progressNote(m)}
-              <li class="mile-row" data-edge={edgeOf(m, today)}>
-                <div class="mile-line">
-                  <MilestoneChip
-                    title={m.title}
-                    openCount={m.openCount}
-                    closedCount={m.closedCount}
-                    id="milestone-chip-{domSafeId(key(m))}"
-                    targets={[
-                      { forge: m.forge, repo: m.repo, number: m.number },
-                    ]}
-                    {onOpenIssue}
-                    {onOpenLinked}
-                  />
-                  <span class="mile-repo">
-                    <ForgeMark forge={m.forge} label={forgeLabelOf(m.forge)} />
-                    <a href={m.url} class="repo-link">{m.repo}</a>
-                  </span>
-                </div>
-                <div class="mile-line mile-facts">
-                  {#if due}
-                    <AttrChip
-                      name={due.overdue ? "due overdue" : "due"}
-                      label={due.label}
-                      icon="calendar"
-                    />
-                  {:else if !m.dueOn}
-                    <span class="no-due">No due date</span>
+              {@const countsId = `milestone-counts-${domSafeId(key(m))}`}
+              <!-- The row is a pointer shortcut to its title: the title stays
+                   the one control, so the keyboard and screen readers meet no
+                   second button, and a click on the row's own links or on
+                   selected text is left alone. -->
+              <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+              <li
+                class="mile-row"
+                data-edge={edgeOf(m, today)}
+                onclick={openFromRow}
+              >
+                <div class="mile-text">
+                  <button
+                    type="button"
+                    class="mile-title"
+                    id="milestone-title-{domSafeId(key(m))}"
+                    aria-haspopup="dialog"
+                    aria-describedby={countsId}
+                    onclick={(event) => openTitle(m, event.currentTarget)}
+                  >
+                    {m.title}
+                  </button>
+                  <div class="mile-line">
+                    <span class="mile-repo">
+                      <ForgeMark
+                        forge={m.forge}
+                        label={forgeLabelOf(m.forge)}
+                      />
+                      <a href={m.url} class="repo-link">{m.repo}</a>
+                    </span>
+                    {#if due}
+                      <AttrChip
+                        name={due.overdue ? "due overdue" : "due"}
+                        label={due.label}
+                        icon="calendar"
+                      />
+                    {:else if !m.dueOn}
+                      <span class="no-due">No due date</span>
+                    {/if}
+                  </div>
+                  {#if m.description}
+                    <p class="mile-desc">{m.description}</p>
                   {/if}
-                  <span class="mile-note" class:done={note.done}>
-                    {note.text}
-                  </span>
                 </div>
-                {#if m.description}
-                  <p class="mile-desc">{m.description}</p>
-                {/if}
+                <div class="mile-progress">
+                  <p class="mile-counts" class:done={note.done} id={countsId}>
+                    <span>{note.closed}</span>
+                    {#if note.open}
+                      <span>{note.open}</span>
+                    {/if}
+                  </p>
+                  <div class="milestone-meter" aria-hidden="true">
+                    <span style:width="{note.percent}%"></span>
+                  </div>
+                </div>
               </li>
             {/each}
           </ul>
@@ -453,15 +495,19 @@
     padding: 0;
   }
   /* The left edge says what to look at first: amber when overdue, green when
-     done, teal while open. The words carry it too, so colour is never alone. */
+     done, teal while open, grey when there is nothing to do. The words carry
+     it too, so colour is never alone. Progress has a column of one width, so
+     rows compare. */
   .mile-row {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 220px;
+    align-items: start;
+    gap: 8px 24px;
     padding: 12px 16px 12px 13px;
     border-left: 3px solid var(--accent);
     border-bottom: 1px solid var(--border);
     min-width: 0;
+    cursor: pointer;
   }
   .mile-row[data-edge="overdue"] {
     border-left-color: var(--warning);
@@ -469,11 +515,36 @@
   .mile-row[data-edge="done"] {
     border-left-color: var(--good);
   }
-  .mile-row[data-edge="closed"] {
+  .mile-row[data-edge="closed"],
+  .mile-row[data-edge="empty"] {
     border-left-color: var(--border-strong);
+  }
+  .mile-row:hover,
+  .mile-row:has(.mile-title:focus-visible) {
+    background: var(--surface-sunken);
   }
   .mile-row:last-child {
     border-bottom: 0;
+  }
+  .mile-text {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+  .mile-title {
+    align-self: flex-start;
+    max-width: 100%;
+    border: 0;
+    padding: 0;
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: pointer;
   }
   .mile-line {
     display: flex;
@@ -490,18 +561,24 @@
     overflow-wrap: anywhere;
   }
   .repo-link {
-    color: var(--ink);
+    color: var(--ink-2);
+    font-size: 0.8125rem;
     text-decoration: underline;
   }
   .no-due {
     color: var(--ink-3);
     font-size: 0.8125rem;
   }
-  .mile-note {
+  .mile-counts {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0;
     color: var(--ink-2);
     font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
   }
-  .mile-note.done {
+  .mile-counts.done {
     font-weight: 600;
     color: var(--ink);
   }
@@ -517,8 +594,15 @@
     .milestones {
       padding: 0.5rem;
     }
-    .mile-row :global(.milestone-chip) {
+    .mile-row {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    /* A 44px box that moves nothing: the margin gives back the padding. The
+       repository link comes later, so it stays on top where they overlap. */
+    .mile-title {
       min-height: var(--tap, 44px);
+      padding-block: 10px;
+      margin-block: -10px;
     }
     .repo-link {
       display: inline-flex;

@@ -7,7 +7,7 @@ only.
 
 ## The address
 
-Settings, then Integrations and security, has a "Use with an AI client" section
+Settings, then Integrations, has a "Use with an AI client" section
 with the address for the page you are on and a copy button. It is your
 dashboard's own origin plus `/api/v1/mcp`:
 
@@ -20,6 +20,11 @@ The client sends `Authorization: Bearer <token>` on every request.
 ## Add the connection
 
 ### Claude Code
+
+Right after you generate a token, the box that shows it has a **Copy command
+with token** button. It copies the command below with your token and address
+filled in. The command stays in your shell history, so revoke the token in
+Settings if it leaks.
 
 ```sh
 claude mcp add -s user --transport http forge-dashboard \
@@ -61,8 +66,9 @@ Connectors. See the
 | `get_forge_api_stats`, `get_webhook_fact_stats`, `get_server_events`, `get_server_event_facets` | Request counters, webhook agreement and the server's events. |
 | `get_version`, `get_settings`                                                                   | The release tag, and your settings.                          |
 | `set_pull_request_auto_update`                                                                  | Turns branch update on or off for one pull request.          |
+| `set_repo_default`                                                                              | Sets the Auto-update or Rebase bots default.                 |
 | `request_pull_request_bot_rebase`, `cancel_pull_request_bot_rebase`                             | Asks Dependabot or Renovate to rebase, or takes it back.     |
 
-Three tools write. The first changes only this app's own setting. The two bot
+Four tools write. The first two change only this app's own settings. The two bot
 rebase tools write to the forge and take the same checks as the buttons. Several
 of the reads spend forge request budget.

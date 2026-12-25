@@ -60,26 +60,48 @@ func dropForeign[V any](set map[string]V, foreign map[string]bool) {
 	}
 }
 
-// AutoUpdateBranchRepos is Store.AutoUpdateBranchRepos without the repos of a
-// scoped forge that were enabled on another instance.
-func (c *scopedAutoUpdate) AutoUpdateBranchRepos(ctx context.Context) (map[string]struct{}, error) {
-	repos, err := c.Store.AutoUpdateBranchRepos(ctx)
-	if err != nil {
-		return nil, err
-	}
-
-	return withoutForeign(ctx, c, repos)
+// AutoUpdateBranchSetting is Store.AutoUpdateBranchSetting with nothing on for
+// a scoped forge whose choices were made on another instance.
+func (c *scopedAutoUpdate) AutoUpdateBranchSetting(ctx context.Context) (dashboard.RepoSetting, error) {
+	return c.scoped(ctx, c.Store.AutoUpdateBranchSetting)
 }
 
-// RebaseBotsRepos is Store.RebaseBotsRepos without the repos of a scoped forge
-// that were enabled on another instance.
-func (c *scopedAutoUpdate) RebaseBotsRepos(ctx context.Context) (map[string]struct{}, error) {
-	repos, err := c.Store.RebaseBotsRepos(ctx)
+// RebaseBotsSetting is Store.RebaseBotsSetting under the same rule.
+func (c *scopedAutoUpdate) RebaseBotsSetting(ctx context.Context) (dashboard.RepoSetting, error) {
+	return c.scoped(ctx, c.Store.RebaseBotsSetting)
+}
+
+func (c *scopedAutoUpdate) scoped(ctx context.Context, read func(context.Context) (dashboard.RepoSetting, error)) (dashboard.RepoSetting, error) {
+	setting, err := read(ctx)
 	if err != nil {
-		return nil, err
+		return dashboard.RepoSetting{}, err
+	}
+	foreign, err := c.foreign(ctx)
+	if err != nil {
+		return dashboard.RepoSetting{}, err
+	}
+	setting.Foreign = map[dashboard.Forge]bool{}
+	for forge, other := range foreign {
+		setting.Foreign[dashboard.Forge(forge)] = other
 	}
 
-	return withoutForeign(ctx, c, repos)
+	return setting, nil
+}
+
+// SettleRepoDefaults is Store.SettleRepoDefaults, left to a later pass while
+// this scope serves another instance than the stored choices'.
+func (c *scopedAutoUpdate) SettleRepoDefaults(ctx context.Context, read dashboard.SettledRead) error {
+	foreign, err := c.foreign(ctx)
+	if err != nil {
+		return err
+	}
+	for _, other := range foreign {
+		if other {
+			return nil
+		}
+	}
+
+	return c.Store.SettleRepoDefaults(ctx, read)
 }
 
 // PullRequestAutoUpdates is Store.PullRequestAutoUpdates without the choices of

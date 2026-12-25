@@ -25,6 +25,7 @@ import {
   snapshotWaitsOnCi,
   unconfirmedConflict,
 } from '#lib/features/rows/index.js';
+import { fitMarkedCuts } from '#lib/fit-marked-cuts.js';
 import type { createIdScope } from '#lib/id-scope.js';
 import { keepCancelFocus } from '#lib/list-announcer.js';
 import { watchRows } from '#lib/row-fit-watch.js';
@@ -61,6 +62,7 @@ export type PullActionsPage = {
   conflictReasonId: Chips['conflictReasonId'];
   conflictReasonOf: Chips['conflictReasonOf'];
   isSettled: (item: PullRequestItem) => boolean;
+  heldForReset: FixPage['heldForReset'];
   keepFocusAcross: (draw: () => void) => void;
   boardState: ReturnType<typeof createBoardState>;
   // Read when used: the page makes them later.
@@ -127,6 +129,7 @@ export function wirePullActions(page: PullActionsPage) {
       retryLockedAction: () => locks.retryLockedAction(),
       updateRequested: (item) => fix.updateRequested(item),
       ciStatus: (item) => ciModel(item).status,
+      liveRunHoldsMerge: (item) => ciModel(item).holdsMerge,
       stoppedReason: waits.stoppedBlockedReason,
       rowWait: (item) => rowWaitOf(item),
       mergeWait: mergeWaitOf,
@@ -193,8 +196,12 @@ export function wirePullActions(page: PullActionsPage) {
   // Rows are built anew on every render, so the armed group is checked against
   // the DOM: a pull request that left the board takes its armed state along.
   const prRowsEl = document.getElementById('pr-rows');
+  const fitRows = (list: HTMLElement) => {
+    fitArmedChips(list);
+    fitMarkedCuts(list);
+  };
   if (prRowsEl) {
-    watchRows(prRowsEl, signal, fitArmedChips, {
+    watchRows(prRowsEl, signal, fitRows, {
       layout: () => {
         const known = oneLineList();
         boardState.oneLineKnown = known;
@@ -221,6 +228,7 @@ export function wirePullActions(page: PullActionsPage) {
     focusWaitChip,
     refusal: renderActionRefusal,
     conflictReason: conflictReasonOf,
+    heldForReset: page.heldForReset,
     earlierWhyId,
     statusAreaId: (item) => ids.statusAreaId(item),
     scope: () => ids.current(),

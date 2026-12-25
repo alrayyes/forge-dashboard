@@ -154,7 +154,7 @@ test.describe('the review comments pill (#1335)', () => {
     expect(quiet.border).toBe('rgba(0, 0, 0, 0)');
   });
 
-  test("the text, icon and dot are the filter pills' size (#8254)", async ({
+  test('the text is the chip text size, with the filter pills icon and dot (#8473)', async ({
     page,
   }) => {
     await open(page);
@@ -165,17 +165,17 @@ test.describe('the review comments pill (#1335)', () => {
         icon: el.querySelector('svg')?.getBoundingClientRect().width,
         dot: el.querySelector('.dot')?.getBoundingClientRect().width,
       }));
-    expect(await size('Open')).toEqual({ font: '13px', icon: 14, dot: 8 });
-    expect((await size('Resolved')).font).toBe('13px');
+    expect(await size('Open')).toEqual({ font: '12px', icon: 14, dot: 8 });
+    expect((await size('Resolved')).font).toBe('12px');
   });
 
-  test('the pill is 28px drawn on desktop (#5892)', async ({ page }) => {
+  test('the pill is 24px drawn on desktop (#8473)', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await open(page);
 
     for (const title of ['Open', 'Resolved']) {
       const box = await pill(page, title).boundingBox();
-      expect(box?.height).toBe(28);
+      expect(box?.height).toBe(24);
     }
   });
 
@@ -276,6 +276,12 @@ test.describe('the review comments pill (#1335)', () => {
         await open(page, scheme);
 
         await expect(pill(page, 'Open')).toBeVisible();
+        const overflow = await page.evaluate(
+          () =>
+            document.documentElement.scrollWidth -
+            document.documentElement.clientWidth,
+        );
+        expect(overflow).toBeLessThanOrEqual(0);
 
         const results = await new AxeBuilder({ page })
           .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
@@ -286,7 +292,7 @@ test.describe('the review comments pill (#1335)', () => {
     }
   });
 
-  test('on a 360px phone the pill is a 28px pill with a 44px target, inside the card, with no axe violations', async ({
+  test('on a 360px phone the pill is a 24px pill with a 44px target, inside the card, with no axe violations', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 360, height: 740 });
@@ -296,10 +302,10 @@ test.describe('the review comments pill (#1335)', () => {
     await expect(p).toBeVisible();
     await p.scrollIntoViewIfNeeded();
     const box = await p.boundingBox();
-    // Drawn 28px; an ::after reaches the 44px target (#5892).
-    expect(box?.height).toBe(28);
+    // Drawn 24px; an ::after reaches the 44px target (#8473).
+    expect(box?.height).toBe(24);
     const cx = (box?.x ?? 0) + (box?.width ?? 0) / 2;
-    for (const dy of [-7, 28 + 7]) {
+    for (const dy of [-9, 24 + 9]) {
       const hit = await page.evaluate(
         ([x, y]) => document.elementFromPoint(x, y)?.className ?? '',
         [cx, (box?.y ?? 0) + dy],

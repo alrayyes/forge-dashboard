@@ -93,6 +93,9 @@ func githubAppStatus(r *http.Request, deps Deps) (GitHubAppStatus, error) {
 		},
 	}
 
+	// Someone is looking at the App, so the page's notice reads GitHub afresh.
+	deps.acceptance.forget()
+
 	saved, found, err := deps.SettingsStore.GitHubApp(r.Context())
 	if errors.Is(err, settings.ErrGitHubAppUnreadable) {
 		status.SavedUnreadable = true
@@ -187,6 +190,9 @@ func handleGitHubAppDelete(deps Deps) http.HandlerFunc {
 		w.Header().Set("Cache-Control", "no-store")
 
 		applied, err := RemoveGitHubApp(context.WithoutCancel(r.Context()), deps)
+		if writeWayInRefusal(r.Context(), w, deps, githubForge, err) {
+			return
+		}
 		if err != nil {
 			slog.Error("github app: could not remove the saved app", "error", err)
 			serverError(w, r, err, "could not remove the saved GitHub App; try again")

@@ -169,6 +169,56 @@ for (const view of ['pulls', 'issues'] as const) {
   }
 }
 
+// The header, then the search and filters, then the rows, all in one panel
+// (#5896, criterion 1). The panel is the card, so the bar draws none of its own.
+for (const view of ['pulls', 'issues'] as const) {
+  for (const width of [1280, 390]) {
+    test(`${view} at ${width}px: one panel holds the header, the search and the rows`, async () => {
+      await mount(view, width);
+      await expect.element(find('.filter-bar')).toBeVisible();
+
+      const panel = find('section.board');
+      const parts = [
+        ...panel.querySelectorAll<HTMLElement>(
+          '.board-head, .filter-bar, .list-region',
+        ),
+      ].map((el) => el.classList[0]);
+      expect(parts).toEqual(['board-head', 'filter-bar', 'list-region']);
+      const bar = getComputedStyle(find('.filter-bar'));
+      expect(bar.boxShadow).toBe('none');
+      expect([bar.borderTopWidth, bar.borderLeftWidth]).toEqual(['0px', '0px']);
+      expect(bar.marginBottom).toBe('0px');
+      expect(bar.borderBottomWidth).toBe('1px');
+      expect((await axe.run(panel)).violations).toEqual([]);
+    });
+  }
+}
+
+// The panel clips to its rounded corners, which must not cut off a list of
+// choices opened from a filter when there are few rows under it.
+test('a held pick under the filters is inset from the edge of the panel', async () => {
+  await mount('issues', 390);
+  const line = document.createElement('p');
+  line.className = 'held-pick';
+  line.textContent = 'Label bug is not offered here.';
+  find('section.board > .held-picks').append(line);
+  const panel = find('section.board').getBoundingClientRect();
+  const box = line.getBoundingClientRect();
+  expect(box.left - panel.left).toBeGreaterThanOrEqual(12);
+  expect(panel.right - box.right).toBeGreaterThanOrEqual(12);
+});
+
+test('a filter list opened on a short board is not clipped by the panel', async () => {
+  await mount('pulls', 1280);
+  const panel = find('section.board');
+  expect(getComputedStyle(panel).overflow).toBe('clip');
+
+  await page.elementLocator(find('.filter-bar .label-filter-button')).click();
+  await expect
+    .poll(() => getComputedStyle(panel).overflow, { timeout: 5000 })
+    .toBe('visible');
+});
+
 test('on a phone Sort and Group share a row and are 44px targets', async () => {
   await mount('pulls', 390);
   const sort = find('#pr-sort-select').getBoundingClientRect();

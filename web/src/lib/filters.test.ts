@@ -121,34 +121,25 @@ describe('ageChoices', () => {
   });
 });
 
-// Every range is drawn; one nothing falls in is disabled, the picked one
-// excepted (#6171).
+// A range nothing falls in is left out, the picked one excepted (#8494).
 describe('ageRanges', () => {
-  const disabled = (items: FilterableItem[], picked = '') =>
-    ageRanges(items, 'createdAt', picked)
-      .filter((c) => c.disabled)
-      .map((c) => c.value);
+  const values = (items: FilterableItem[], picked = '') =>
+    ageRanges(items, 'createdAt', picked).map((c) => c.value);
 
-  test('draws all four ranges and disables the ones nothing falls in', () => {
+  test('lists only the ranges something falls in', () => {
     const items = [choiceItem({ createdAt: minutesOld(2000) })];
 
-    expect(ageRanges(items, 'createdAt', '').map((c) => c.value)).toEqual([
-      '60',
-      '1440',
-      '10080',
-      '43200',
-    ]);
-    expect(disabled(items)).toEqual(['60', '1440']);
+    expect(values(items)).toEqual(['10080', '43200']);
   });
 
-  test('draws every range, all disabled, over no items', () => {
-    expect(disabled([])).toEqual(['60', '1440', '10080', '43200']);
+  test('lists nothing over no items', () => {
+    expect(values([])).toEqual([]);
   });
 
-  test('the picked range stays enabled although nothing falls in it', () => {
+  test('the picked range stays listed, in its place, although nothing falls in it', () => {
     const items = [choiceItem({ createdAt: minutesOld(2000) })];
 
-    expect(disabled(items, '60')).toEqual(['1440']);
+    expect(values(items, '60')).toEqual(['60', '10080', '43200']);
   });
 });
 
@@ -1005,6 +996,109 @@ describe('an author pick against a capitalised author', () => {
       matchesFilters(choiceItem({ author: 'sam' }), false, shared, undefined),
     ).toBe(false);
   });
+});
+
+describe('the Closes and Refs only choices', () => {
+  const link = { repo: 'a/b', number: 1 };
+  const closer = choiceItem({ closesIssues: [link] });
+  const referrer = choiceItem({ refsIssues: [link] });
+  const both = choiceItem({ closesIssues: [link], refsIssues: [link] });
+  const none = choiceItem({});
+
+  test('closes keeps what closes an issue, refs what only refs one', () => {
+    const kept = (value: string) =>
+      [closer, referrer, both, none].map((i) => matchesRefs(i, true, value));
+    expect(kept('closes')).toEqual([true, false, true, false]);
+    expect(kept('refs')).toEqual([false, true, false, false]);
+  });
+
+  test('on issues, closes keeps what a pull request will close, refs what is only referenced', () => {
+    const closing = choiceItem({ linkedPullRequests: [link] });
+    const referenced = choiceItem({ referencedByPullRequests: [link] });
+    const each = choiceItem({
+      linkedPullRequests: [link],
+      referencedByPullRequests: [link],
+    });
+    const kept = (value: string) =>
+      [closing, referenced, each, none].map((i) =>
+        matchesRefs(i, false, value),
+      );
+    expect(kept('closes')).toEqual([true, false, true, false]);
+    expect(kept('refs')).toEqual([false, true, false, false]);
+  });
+
+  test('on issues each has a full and a short name', () => {
+    expect(refsChoiceLabel(false, 'closes')).toBe(
+      'A pull request will close it',
+    );
+    expect(refsChoiceLabel(false, 'refs')).toBe(
+      'Referenced, but no pull request will close it',
+    );
+    expect(refsChoiceShort(false, 'closes')).toBe('Closes');
+    expect(refsChoiceShort(false, 'refs')).toBe('Refs only');
+  });
+
+  test('each has a full and a short name', () => {
+    expect(refsChoiceLabel(true, 'closes')).toBe('Closes an issue');
+    expect(refsChoiceLabel(true, 'refs')).toBe(
+      'Refs an issue without closing it',
+    );
+    expect(refsChoiceShort(true, 'closes')).toBe('Closes');
+    expect(refsChoiceShort(true, 'refs')).toBe('Refs only');
+  });
+
+  test.each([
+    ['pull requests', true, [closer, both, none]],
+    [
+      'issues',
+      false,
+      [
+        choiceItem({ linkedPullRequests: [link] }),
+        choiceItem({
+          linkedPullRequests: [link],
+          referencedByPullRequests: [link],
+        }),
+        choiceItem({}),
+      ],
+    ],
+  ])(
+    'on %s each button counts what it would list, and dims at none',
+    (_, isPR, pool) => {
+      const buttons = new Map(
+        ['any', 'yes', 'closes', 'refs', 'no'].map((value) => {
+          const count = { textContent: '' };
+          return [
+            value,
+            {
+              count,
+              dataset: {} as Record<string, string>,
+              title: '',
+              setAttribute() {},
+              removeAttribute() {},
+              querySelector: () => count,
+            },
+          ];
+        }),
+      );
+      const group = {
+        hidden: true,
+        querySelector: (selector: string) =>
+          buttons.get(/"(.*)"/.exec(selector)?.[1] ?? '') ?? null,
+      } as unknown as HTMLElement;
+
+      offerRefs([group], pool, isPR, '');
+
+      expect([...buttons.values()].map((b) => b.count.textContent)).toEqual([
+        '3',
+        '2',
+        '2',
+        '0',
+        '1',
+      ]);
+      expect(buttons.get('refs')?.dataset.noMatch).toBe('true');
+      expect(buttons.get('closes')?.dataset.noMatch).toBeUndefined();
+    },
+  );
 });
 
 describe('refsChoiceShort', () => {
