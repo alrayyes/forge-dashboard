@@ -270,7 +270,6 @@
         <ConnectionDisconnect
           {forge}
           {settings}
-          connected
           blocked={busy}
           onlyWay={onlyWay === forge ? `${forge}-only-way` : undefined}
           bind:error={

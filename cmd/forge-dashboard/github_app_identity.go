@@ -100,7 +100,7 @@ func reconcileGitHubApp(ctx context.Context, store githubAppReconciler, picked g
 	}
 
 	if result.Unchecked {
-		slog.Warn("a GitHub sign-in is stored from before the board recorded which App it belongs to, so it could not be checked against the App now in use and was kept; if it belongs to another App, remove it with Disconnect under Settings")
+		slog.Warn("a GitHub sign-in is stored from before the board recorded which App it belongs to, so it could not be checked against the App now in use and was kept; if it belongs to another App, remove it with Disconnect on the Account page")
 	}
 
 	if result.Forgot {

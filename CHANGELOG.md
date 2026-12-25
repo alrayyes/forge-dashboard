@@ -1,5 +1,19 @@
 # Changelog
 
+## [24.9.0](https://github.com/alrayyes/forge-dashboard/compare/v24.8.0...v24.9.0) (2026-12-25)
+
+
+### Features
+
+* **web:** trim Settings Connections ([#8622](https://github.com/alrayyes/forge-dashboard/issues/8622)) ([f31bfda](https://github.com/alrayyes/forge-dashboard/commit/f31bfdab987dd381ce5c62439f13d030139fbf4a))
+
+## [24.8.0](https://github.com/alrayyes/forge-dashboard/compare/v24.7.0...v24.8.0) (2026-12-25)
+
+
+### Features
+
+* **web:** say linking instead of authorizing on the setup page ([#8614](https://github.com/alrayyes/forge-dashboard/issues/8614)) ([460ff3c](https://github.com/alrayyes/forge-dashboard/commit/460ff3c7b308285bdaee2155f40e7b2204f32e1c))
+
 ## [24.7.0](https://github.com/alrayyes/forge-dashboard/compare/v24.6.0...v24.7.0) (2026-12-25)
 
 

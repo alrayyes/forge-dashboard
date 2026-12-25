@@ -342,7 +342,7 @@ func TestBuildSources_DependabotCommandsLockWhenTheLinkIsGone(t *testing.T) {
 
 			reason := dashboard.DependabotCommandsBlockedReason(src)
 
-			assert.Contains(t, reason, "Connect your GitHub account in Settings")
+			assert.Contains(t, reason, "Connect your GitHub account on the Account page")
 		})
 	}
 }

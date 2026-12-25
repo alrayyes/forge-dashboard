@@ -31,7 +31,7 @@ You need:
    and press GitHub's own **Create GitHub App** button within one hour.
 4. GitHub sends you back. You should see the card name your App and link to it
    on GitHub. If you started on the setup page, you land back there, where
-   **Authorize with GitHub** is now offered. After a webhook warning the board
+   **Link GitHub** is now offered. After a webhook warning the board
    keeps you on Settings so you can read it.
 
 Then go to [Install the GitHub App](install-the-github-app.md).

@@ -1,4 +1,4 @@
-// Disconnecting a forge from Settings, and what to believe afterwards.
+// Disconnecting a forge, and what the Settings form believes of the server.
 
 import { wayInRefusal } from './refusal.js';
 import {
@@ -129,93 +129,25 @@ export async function disconnect<S extends SavedConnection>(
   };
 }
 
-export type Recheck<S extends SavedConnection = SavedConnection> =
-  | { kind: 'unread' }
-  | { kind: 'signed-out' }
-  | { kind: 'unchanged' }
-  // `forges` are those in doubt that are no longer as they were.
-  | { kind: 'changed'; settings: S; forges: Forge[] };
-
-const KEPT: Record<Forge, (keyof SavedConnection)[]> = {
-  github: ['githubOAuthConnected'],
-  forgejo: ['forgejoOAuthConnected', 'forgejoUrl'],
-};
-
-// A disconnect that seemed to fail may have happened since, and a Save of what
-// the form still holds would then put the connection back. So the page reads
-// again before saving.
-export async function recheck<S extends SavedConnection>(
-  doubted: Iterable<Forge>,
-  before: S,
-  fetcher: Fetcher = fetch,
-  signal?: AbortSignal,
-): Promise<Recheck<S>> {
-  let status = 0;
-  const now = await readSettings<S>(async (url, init) => {
-    const res = await fetcher(url, init);
-    status = res.status;
-    return res;
-  }, signal);
-  if (status === 401) return { kind: 'signed-out' };
-  if (!now) return { kind: 'unread' };
-  const forges = [...doubted].filter((forge) =>
-    KEPT[forge].some((key) => before[key] !== now[key]),
-  );
-  if (forges.length === 0) return { kind: 'unchanged' };
-  return { kind: 'changed', settings: now, forges };
-}
-
 // The Settings form's fields for a forge.
 export type ConnectionFields = Partial<{
   forgejoUrl: string;
 }>;
 
-// The fields to overwrite after a disconnect, since a stale one would put the
-// value back on the next Save. When nothing was removed, only those the server
-// no longer holds as before, so unsaved edits stay.
-export function savedFields(
-  forge: Forge,
-  removed: boolean,
-  before: SavedConnection | null,
-  after: SavedConnection,
-): ConnectionFields {
-  const changed = (key: keyof SavedConnection) =>
-    removed || before?.[key] !== after[key];
-  return forge === 'github' ? {} : forgejoFields(changed, after);
-}
-
-function forgejoFields(
-  changed: (key: keyof SavedConnection) => boolean,
-  after: SavedConnection,
-): ConnectionFields {
-  const out: ConnectionFields = {};
-  if (changed('forgejoUrl')) out.forgejoUrl = after.forgejoUrl;
-  return out;
-}
-
-// What an answer from the server means for the page. `before` is what the page
-// last heard, and the form holds what came with it, so every answer is applied
-// to both forges at once: moving one on without the other would leave a stale
-// field that no later read could tell from a current one.
+// The form's fields to overwrite with what the server now says, since a stale
+// one would put the old value back on the next Save. A forge disconnected
+// since, from the Account page say, overwrites them whatever they were.
+// Otherwise only what the server changed, so unsaved edits stay. `before` is
+// what the page last heard. GitHub has no field on the form.
 export function follow(
   before: SavedConnection | null,
   after: SavedConnection,
-  doubted: Iterable<Forge>,
-  // The forge a disconnect has just removed.
-  removed?: Forge,
-): { fields: ConnectionFields; gone: Forge[]; revokeUnconfirmed: boolean } {
-  const wiped = (forge: Forge) =>
-    forge === removed ||
-    (before !== null && hasSaved(forge, before) && !hasSaved(forge, after));
-  const gone = [...doubted].filter((forge) => !hasSaved(forge, after));
-  return {
-    fields: {
-      ...savedFields('github', wiped('github'), before, after),
-      ...savedFields('forgejo', wiped('forgejo'), before, after),
-    },
-    gone,
-    // Gone with nobody to say so, so nobody confirmed a revocation either.
-    revokeUnconfirmed:
-      gone.includes('github') && Boolean(before?.githubOAuthConnected),
-  };
+): ConnectionFields {
+  const gone =
+    before !== null &&
+    hasSaved('forgejo', before) &&
+    !hasSaved('forgejo', after);
+  return gone || before?.forgejoUrl !== after.forgejoUrl
+    ? { forgejoUrl: after.forgejoUrl }
+    : {};
 }

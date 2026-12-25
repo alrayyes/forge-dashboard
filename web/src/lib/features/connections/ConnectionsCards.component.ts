@@ -3,10 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { AXE_TAGS } from '#lib/dialog-axe.js';
-import {
-  type MockRoute,
-  mockFetch,
-} from '../../../../.storybook/mock-fetch.js';
+import { mockFetch } from '../../../../.storybook/mock-fetch.js';
 import {
   resetDashboardRead,
   settleDashboardRead,
@@ -50,22 +47,13 @@ const base = {
   skippedAvatarHostList: [] as string[],
   fieldErrors: {} as Record<string, string>,
   saving: false,
-  disconnecting: null,
-  revokeFoundLater: false,
+  appBusy: false,
   unsavedGroups: [] as string[],
   typedForgejo: false,
   onretry: () => {},
   onpending: () => {},
-  ondisconnecting: () => {},
-  ondisconnected: () => {},
+  onappbusy: () => {},
 };
-
-test('says Dependabot commands go out as the signed-in account', async () => {
-  await render(ConnectionsCards, base);
-  await expect
-    .element(page.getByText(/posted as your\s+signed-in GitHub account/))
-    .toBeVisible();
-});
 
 test('flags a field the server refused and shows the refusal', async () => {
   await render(ConnectionsCards, {
@@ -237,38 +225,28 @@ const setupFacts = {
   },
 } as unknown as Schema<'SetupResponse'>;
 
-for (const forge of ['GitHub', 'Forgejo'] as const) {
-  test(`${forge}: a rejected sign-in says so beside Sign in again`, async () => {
-    answer();
-    await render(ConnectionsCards, {
-      ...base,
-      savedSettings: {
-        ...connected,
-        // GitHub offers Sign in again only where the server has its OAuth client.
-        githubOAuthConfigured: true,
-        [`${forge.toLowerCase()}OAuthNeedsSignIn`]: true,
-      } as Schema<'SettingsResponse'>,
-      setupFacts,
-    });
-    await expect
-      .element(page.getByText(/rejected the saved sign-in/))
-      .toBeVisible();
-    await expect
-      .element(
-        page.getByRole('button', {
-          name: `Sign in again to ${forge}`,
-          exact: true,
-        }),
-      )
-      .toBeVisible();
+test('neither card signs in or out, nor speaks of Dependabot, once connected', async () => {
+  answer();
+  const screen = await render(ConnectionsCards, {
+    ...base,
+    savedSettings: { ...connected, githubOAuthConfigured: true },
+    setupFacts,
   });
-}
+  await expect
+    .element(screen.getByText('Connected to git.example.com'))
+    .toBeVisible();
+  await expect.element(screen.getByRole('checkbox')).not.toBeInTheDocument();
+  await expect
+    .element(
+      screen.getByRole('button', { name: /Sign in|Connect GitHub|Disconnect/ }),
+    )
+    .not.toBeInTheDocument();
+  await expect.element(screen.getByText(/Dependabot/)).not.toBeInTheDocument();
+});
 
-function answer(del: Omit<MockRoute, 'match'> = {}) {
+function answer() {
   restore = mockFetch([
     { match: /\/api\/v1\/connections\/github\/app$/, hang: true },
-    { match: /\/api\/v1\/connections\//, status: 204, ...del },
-    { match: /\/api\/v1\/settings/, body: settings },
   ]);
 }
 
@@ -287,34 +265,6 @@ for (const forge of ['GitHub', 'Forgejo'] as const) {
       .getByRole('button', { name: `Try again: ${forge} setup details` })
       .click();
     expect(onretry).toHaveBeenCalledTimes(1);
-  });
-
-  test(`${forge}: a disconnect tells the page which forge is busy, then free, then what came of it`, async () => {
-    answer();
-    const ondisconnecting = vi.fn();
-    const ondisconnected = vi.fn();
-    await render(ConnectionsCards, {
-      ...base,
-      savedSettings: connected,
-      setupFacts,
-      ondisconnecting,
-      ondisconnected,
-    });
-    vi.useFakeTimers({ toFake: ['Date'] });
-    await page
-      .getByRole('button', { name: `Disconnect from ${forge}`, exact: true })
-      .click();
-    vi.setSystemTime(Date.now() + 500);
-    await page
-      .getByRole('button', {
-        name: `Confirm disconnect from ${forge}`,
-        exact: true,
-      })
-      .click();
-    await expect.poll(() => ondisconnected.mock.calls.length).toBe(1);
-    expect(ondisconnected.mock.calls[0][0]).toBe(key);
-    expect(ondisconnected.mock.calls[0][1]).toMatchObject({ kind: 'removed' });
-    expect(ondisconnecting.mock.calls).toEqual([[key], [null]]);
   });
 }
 

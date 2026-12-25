@@ -36,6 +36,45 @@ async function expectNoViolations(page: Page) {
 
 const schemes = ['light', 'dark'] as const;
 
+for (const width of [390, 1280]) {
+  for (const scheme of schemes) {
+    test(`linking, then the install warning, at ${width}px, ${scheme}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ colorScheme: scheme });
+      let facts = base;
+      await page.route(
+        (url) => url.pathname === '/api/v1/setup',
+        (route) => route.fulfill({ json: facts }),
+      );
+      await page.goto('/setup');
+      await expect(
+        page.getByRole('heading', { name: 'Link your GitHub account' }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: 'Link GitHub' }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: 'Link Forgejo' }),
+      ).toBeVisible();
+      await expectNoViolations(page);
+
+      // Back from GitHub with the account linked and nothing installed.
+      facts = {
+        ...base,
+        github: { ...base.github, authorized: true, account: 'octo-demo' },
+      };
+      await page.reload();
+      await expect(
+        page.getByRole('group', { name: 'The board has nothing to read yet' }),
+      ).toBeVisible();
+      await expect(page.getByText('Linked as octo-demo.')).toBeVisible();
+      await expectNoViolations(page);
+    });
+  }
+}
+
 test('ready: Continue opens the board', async ({ page }) => {
   await answerWith(page, linkedSetupFacts);
   await page.goto('/setup');
@@ -44,7 +83,7 @@ test('ready: Continue opens the board', async ({ page }) => {
   await page.waitForURL(/\/(index\.html)?$/);
 });
 
-test('Forgejo: Authorize sends the address and Client ID and follows the answer', async ({
+test('Forgejo: Link sends the address and Client ID and follows the answer', async ({
   page,
 }) => {
   await answerWith(page, base);
@@ -63,7 +102,7 @@ test('Forgejo: Authorize sends the address and Client ID and follows the answer'
   await page.goto('/setup');
   await page.getByLabel('Instance address').fill('https://git.example.com');
   await page.getByLabel('Client ID').fill('demo-client');
-  await page.getByRole('button', { name: 'Authorize with Forgejo' }).click();
+  await page.getByRole('button', { name: 'Link Forgejo' }).click();
   await expect(
     page.getByRole('alert').filter({ hasText: 'cancelled or denied' }),
   ).toBeVisible();
@@ -73,7 +112,7 @@ test('Forgejo: Authorize sends the address and Client ID and follows the answer'
   });
 });
 
-// Authorize deletes the Forgejo choices of another instance (#5364). Only the
+// Linking deletes the Forgejo choices of another instance (#5364). Only the
 // page knows when the question is asked and which answer it uses, so the
 // browser tier has it; the wording and the comparison are state.test.ts.
 // What a disconnect keeps, so connecting again needs no typing.
@@ -97,7 +136,7 @@ test('Forgejo: a kept address and Client ID are filled in, and the address alone
   await expectNoViolations(page);
 });
 
-test('Forgejo: Authorize for another instance asks first, on the choices read at that moment, and survives a failed read', async ({
+test('Forgejo: linking another instance asks first, on the choices read at that moment, and survives a failed read', async ({
   page,
 }) => {
   const stored = {
@@ -135,10 +174,10 @@ test('Forgejo: Authorize for another instance asks first, on the choices read at
 
   // Nothing was stored when the page loaded; something is by the click.
   answer = 'stored';
-  const authorize = page.getByRole('button', {
-    name: 'Authorize with Forgejo',
+  const link = page.getByRole('button', {
+    name: 'Link Forgejo',
   });
-  await authorize.click();
+  await link.click();
   await expect(
     page.getByText(
       'Signing in to https://other.example.com deletes your Forgejo choices for https://git.example.com',
@@ -151,13 +190,13 @@ test('Forgejo: Authorize for another instance asks first, on the choices read at
   await page
     .getByRole('button', { name: 'Cancel leaving for Forgejo' })
     .click();
-  await expect(authorize).toBeFocused();
+  await expect(link).toBeFocused();
   await expect(page.getByLabel('Client ID')).toHaveValue('demo-client');
   expect(sent).toEqual([]);
 
   // A read that fails keeps the choices last read, so it still asks.
   answer = 'failing';
-  await authorize.click();
+  await link.click();
   await expect(
     page.getByRole('button', { name: 'Continue to Forgejo' }),
   ).toBeVisible();

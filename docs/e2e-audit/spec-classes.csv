@@ -108,7 +108,7 @@ filter-sheet-forced-colors.spec.ts,5.704,1,1,A,,0.0
 filter-sheet-layout.spec.ts,12.392,3,3,A,,0.0
 filter-single-option.spec.ts,5.078,5,3,A,,2.0
 filter-stale-forge-pick.spec.ts,3.061,6,0,C,,3.1
-first-login-setup.spec.ts,7.655,10,4,C,,4.6
+first-login-setup.spec.ts,7.655,11,5,C,,4.2
 first-refresh-first-paint.spec.ts,18.228,15,2,C,web/src/lib/first-refresh.test.ts,15.8
 first-refresh-loading.spec.ts,25.289,10,5,A,web/src/lib/first-refresh.test.ts;FirstRefreshStatus.stories.svelte (proven);NavPills.stories.svelte (proven),12.6
 fixed-action-slots.spec.ts,14.028,10,10,A,,0.0
@@ -249,7 +249,6 @@ popup-focus-fallback-sites.spec.ts,4.289,7,0,C,,4.3
 pr-author-avatar.spec.ts,5.956,13,7,A,,2.7
 pr-auto-update.spec.ts,20.546,13,5,C,,12.6
 pr-details-cache.spec.ts,32.246,13,12,A,,2.5
-pr-details-dependabot-description.spec.ts,6.584,2,2,A,,0.0
 pr-details-description-scroll.spec.ts,21.686,5,5,A,,0.0
 pr-details-dialog.spec.ts,42.13,38,26,A,,13.3
 pr-details-images.spec.ts,22.962,11,11,A,,0.0
@@ -320,7 +319,6 @@ root-font-size.spec.ts,17.045,7,7,A,,0.0
 route-teardown.spec.ts,0.223,1,1,A,,0.0
 row-action-left-edge.spec.ts,3.839,2,2,A,,0.0
 row-auto-update-switch.spec.ts,22.302,11,8,A,,6.1
-row-claim-state-pills.spec.ts,11.195,7,1,C,web/src/lib/row-claim.test.ts,9.6
 row-failure-lines.spec.ts,6.004,8,1,C,,5.3
 row-feedback-persistence.spec.ts,1.993,2,0,C,,2.0
 row-layout-fractional-width.spec.ts,3.378,3,2,A,,1.1
@@ -336,7 +334,7 @@ search-single-row.spec.ts,29.579,8,4,A,web/src/lib/help/search.test.ts,14.8
 section-header.spec.ts,16.201,4,3,A,,4.1
 segment-single-choice.spec.ts,27.173,16,12,A,,6.8
 service-status.spec.ts,16.647,9,7,A,web/src/lib/service-status.test.ts,3.7
-settings-connect.spec.ts,26.269,24,12,A,,13.1
+settings-connect.spec.ts,26.269,14,7,A,,13.1
 settings-control-border.spec.ts,3.074,2,2,A,,0.0
 settings-counts-after-save.spec.ts,13.395,6,2,C,,8.9
 settings-field-errors.spec.ts,1.171,3,2,B,,0.4
