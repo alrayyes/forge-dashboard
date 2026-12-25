@@ -265,8 +265,8 @@ export function pickImageNode(
     const img = node('img');
     img.src = src;
     img.alt = '';
-    img.width = 16;
-    img.height = 16;
+    img.width = choice.imageKind === 'avatar' ? 24 : 16;
+    img.height = img.width;
     img.loading = 'lazy';
     img.referrerPolicy = 'no-referrer';
     img.addEventListener('load', () => wrap.classList.add('has-picture'));

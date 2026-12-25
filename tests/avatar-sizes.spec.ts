@@ -1,5 +1,7 @@
 import { expect, type Page, type Route } from '@playwright/test';
+import { pullRequestDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
+import { pickButton, pickPanel } from './label-filter-helper';
 import {
   branchFields,
   countFields,
@@ -9,10 +11,11 @@ import {
 import { routeImage } from './proxied-image';
 import { test } from './server-fixture';
 
-// Every avatar on a list is one of two sizes, 24px on a row and 32px in a
-// dialog, at every width the app is used at, and its ring survives forced
-// colours. The size and ring on one row are pinned by a component test; only
+// Every avatar is one of two sizes, 24px on a row or in a filter choice and 32px
+// in a comment, at every width the app is used at, and its ring survives forced
+// colours. The size and ring of each part are pinned by component tests; only
 // a real page at three widths shows a media query that resizes or hides one.
+// Settings has no person or bot on it, only repository logos.
 // https://github.com/alrayyes/forge-dashboard/issues/6856
 
 const SIZES = [24, 32];
@@ -24,6 +27,10 @@ const ART = Buffer.from(
 );
 
 const who = ['claude', 'release-bot', 'alrayyes'];
+const NO_REACTIONS = {
+  thumbsUp: { count: 0, logins: [] },
+  thumbsDown: { count: 0, logins: [] },
+};
 const stamp = (n: number) => new Date(Date.now() - n * 1000).toISOString();
 
 const PRS = who.map((author, i) => ({
@@ -104,6 +111,30 @@ const ISSUES = who.map((author, i) => ({
   updatedAt: stamp(i),
 }));
 
+const DETAILS = pullRequestDetailsBody({
+  description: {
+    text: 'A change.',
+    format: 'markdown',
+    truncated: false,
+    edited: false,
+    reactions: NO_REACTIONS,
+  },
+  comments: who.map((login, i) => ({
+    id: `c${i}`,
+    author: { login, avatarUrl: AVATAR, url: `https://example.test/${login}` },
+    createdAt: stamp(60),
+    updatedAt: null,
+    edited: false,
+    text: 'Looks good.',
+    format: 'markdown',
+    truncated: false,
+    reactions: NO_REACTIONS,
+  })),
+  commentCount: who.length,
+  commentsTruncated: false,
+  releaseNotes: null,
+});
+
 async function open(page: Page, path: string, rows: string, width: number) {
   await page.setViewportSize({ width, height: 900 });
   await routeImage(page, AVATAR, (route: Route) =>
@@ -147,7 +178,11 @@ async function open(page: Page, path: string, rows: string, width: number) {
 // The width of every avatar that takes room on the page, picture or initial.
 const drawn = (page: Page) =>
   page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>('.avatar-placeholder')]
+    [
+      ...document.querySelectorAll<HTMLElement>(
+        '.avatar-placeholder, .pick-avatar, .filer-avatar, .details-comment .avatar',
+      ),
+    ]
       .map((el) => el.getBoundingClientRect())
       .filter((r) => r.width > 0)
       .map((r) => [
@@ -155,6 +190,62 @@ const drawn = (page: Page) =>
         Math.round(r.height * 100) / 100,
       ]),
   );
+
+const allSized = (sizes: (number | undefined)[][]) =>
+  sizes.length > 0 &&
+  sizes.every(([w, h]) => w === h && SIZES.includes(w as number));
+
+for (const width of WIDTHS) {
+  test(`Author filter avatars are 24px at ${width}px`, async ({ page }) => {
+    await open(page, '/pull-requests.html', '#pr-rows', width);
+    // On a phone the filters live in a sheet.
+    if (width === 390) {
+      await page.getByRole('button', { name: /^Filters/ }).click();
+    }
+    await pickButton(page, 'author').click();
+    const pictures = pickPanel(page, 'author').locator('.pick-avatar');
+    // The bot's pull request is on the Bots page.
+    await expect(pictures).toHaveCount(who.length - 1);
+    for (const picture of await pictures.all()) {
+      await expect
+        .poll(async () => {
+          const box = await picture.boundingBox();
+          return [box?.width, box?.height];
+        })
+        .toEqual([24, 24]);
+    }
+    // Two rings that touch read as one shape.
+    const [first, second] = await Promise.all(
+      (await pictures.all()).map((picture) => picture.boundingBox()),
+    );
+    expect(
+      (second?.y ?? 0) - (first?.y ?? 0) - (first?.height ?? 0),
+    ).toBeGreaterThanOrEqual(4);
+  });
+
+  test(`pull request dialog avatars are 24px or 32px at ${width}px`, async ({
+    page,
+  }) => {
+    await page.route('**/api/v1/pull-requests/details*', (route: Route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(DETAILS),
+      }),
+    );
+    await open(page, '/pull-requests.html', '#pr-rows', width);
+    await page
+      .locator('#pr-rows')
+      .getByRole('button', { name: /^#1 / })
+      .click();
+    const dialog = page.getByRole('dialog', { name: /^Pull request details/ });
+    await expect(dialog.locator('img.avatar')).toHaveCount(who.length);
+    // The rows behind the dialog are measured with it.
+    await expect.poll(async () => allSized(await drawn(page))).toBe(true);
+    const comment = await dialog.locator('img.avatar').first().boundingBox();
+    expect([comment?.width, comment?.height]).toEqual([32, 32]);
+  });
+}
 
 for (const [path, rows] of [
   ['/pull-requests.html', '#pr-rows'],
