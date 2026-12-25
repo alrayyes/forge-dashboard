@@ -44,6 +44,7 @@
     embedded = false,
     onheading,
     onchange,
+    locked = false,
   }: {
     // The page is writing, so nothing may be removed meanwhile.
     blocked?: boolean;
@@ -61,6 +62,9 @@
     // The app was saved, replaced or removed here, so the page around it can
     // read its own facts again. Not called for the first read.
     onchange?: () => void;
+    // The board has no owner yet: the App can be entered but not changed,
+    // which the server refuses too.
+    locked?: boolean;
   } = $props();
 
   // Focus the heading that names this card, wherever it is. False when there
@@ -307,7 +311,7 @@
       hookFailure = result.webhookFailure;
       onapp?.(result.view);
       error = "";
-      done = savedNotice(result.view.app?.name ?? "the app", result);
+      done = savedNotice(result.view.app?.name ?? "the app", result, locked);
       onchange?.();
       // The form is gone with the need for it.
       await tick();
@@ -652,7 +656,7 @@
     {#if back.message}
       <p class="problem" role="alert">
         {back.message}
-        {#if movable}It is under Use a different app.{/if}
+        {#if movable && !locked}It is under Use a different app.{/if}
       </p>
     {/if}
     {@render oldSignIn()}
@@ -668,8 +672,9 @@
       <p class="problem" role="alert">
         An app is saved here, but this server can't open it. Its encryption key
         is missing, or is not the one it was saved with. Set the key it was
-        saved with, or remove the saved app. Until then the board has no GitHub
-        App.
+        saved with, or {locked
+          ? "press Choose another way below"
+          : "remove the saved app"}. Until then the board has no GitHub App.
       </p>
     {/if}
 
@@ -766,7 +771,9 @@
       {#if !embedded}
         <GitHubAppInstallations installations={view.app.installations} />
       {/if}
-      {#if hookNotice}
+      <!-- Signing in sets the webhook of an app entered before the board had
+           an owner, so there is nothing to report or retry until then. -->
+      {#if hookNotice && !(locked && view.app.webhook === "not_set" && view.publicAddress)}
         {#if view.app.webhook === "not_set"}
           <div id="github-app-webhook">
             <WarningNote title="Webhook not set">
@@ -861,6 +868,12 @@
           />
         </ConnectionActions>
       </div>
+    {:else if locked}
+      {#if view.app && !view.unreadable}
+        <p class="note">
+          You can change this app in Settings once the board is yours.
+        </p>
+      {/if}
     {:else if removable || (movable && !moving)}
       <ConnectionActions>
         {#if movable && !moving}

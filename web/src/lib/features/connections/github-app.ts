@@ -678,9 +678,11 @@ function saveFailure(status: number | undefined, body: unknown): SaveResult {
 export function savedNotice(
   name: string,
   result: { signInRemoved: boolean; revoked: Revocation },
+  held = false,
 ): string {
   return [
-    `Saved ${name}. It is in effect now.`,
+    // A held app is saved only when the sign-in that claims the board ends.
+    held ? `Saved ${name}.` : `Saved ${name}. It is in effect now.`,
     signInSentence(result),
     "GitHub can't check the client secret, so a wrong one only shows when you sign in.",
   ]

@@ -397,6 +397,7 @@ checks it).
   [sign in with a passkey](docs/sign-in-with-a-passkey.md),
   [when sign-in says to wait](docs/when-sign-in-says-to-wait.md),
   [set up your board](docs/set-up-your-board.md),
+  [set up with GitHub](docs/set-up-with-github.md),
   [set up with Forgejo](docs/set-up-with-forgejo.md),
   [connect GitHub](docs/connect-github.md),
   [connect Forgejo](docs/connect-forgejo.md),

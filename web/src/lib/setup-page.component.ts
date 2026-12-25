@@ -54,6 +54,7 @@ const linked = {
   },
 };
 type Facts = typeof linked & { holding?: boolean };
+type Forge = 'github' | 'forgejo';
 
 const base: Facts = {
   ...linked,
@@ -93,7 +94,19 @@ const holdingAfterReset: Facts = {
     registered: true,
   },
 };
+// The holder of a GitHub setup, with an App entered or saved before.
+const holdingWithApp: Facts = {
+  ...holding,
+  github: { ...holding.github, configured: true },
+};
+// Which forge the board's setup is held for, as registration-status names it.
+const heldFor: Record<string, Forge> = {
+  'holding GitHub setup': 'github',
+  'holding GitHub setup, app saved': 'github',
+};
 const states: Record<string, Facts> = {
+  'holding GitHub setup': holding,
+  'holding GitHub setup, app saved': holdingWithApp,
   'holding setup': holding,
   'holding setup after a reset': holdingAfterReset,
   'no app yet': noApp,
@@ -145,6 +158,16 @@ let unstubbed: string[] = [];
 let session: { signedInWith?: string } = {};
 let released = 0;
 let releaseStatus = 204;
+let held: Forge = 'forgejo';
+let statusAnswer: () => Response = () =>
+  json({
+    open: true,
+    reset: false,
+    setupCodeRequired: false,
+    holding: held,
+  });
+let githubStarts = 0;
+let githubAnswer: () => Response = () => json({ error: 'not stubbed' }, 404);
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -153,11 +176,21 @@ const json = (body: unknown, status = 200) =>
   });
 
 function stubAuth(path: string, init?: RequestInit) {
+  if (path === '/api/v1/auth/registration-status') return statusAnswer();
   if (path === '/api/v1/auth/session')
     return json({ username: 'owner', ...session });
   if (path !== '/api/v1/auth/setup-hold' || init?.method !== 'DELETE') return;
   released++;
   return new Response(null, { status: releaseStatus });
+}
+
+// Starting a sign-in at a forge.
+function stubLink(path: string, init?: RequestInit) {
+  if (init?.method !== 'POST') return;
+  if (path === '/api/v1/connections/forgejo') return forgejoAnswer();
+  if (path !== '/api/v1/connections/github') return;
+  githubStarts++;
+  return githubAnswer();
 }
 
 function stub(input: RequestInfo | URL, init?: RequestInit) {
@@ -182,8 +215,8 @@ function stub(input: RequestInfo | URL, init?: RequestInit) {
     });
     return Promise.resolve(manifestAnswer());
   }
-  if (path === '/api/v1/connections/forgejo' && init?.method === 'POST')
-    return Promise.resolve(forgejoAnswer());
+  const link = stubLink(path, init);
+  if (link) return Promise.resolve(link);
   unstubbed.push(`${init?.method ?? 'GET'} ${path}`);
   return Promise.resolve(json({ error: 'not stubbed' }, 404));
 }
@@ -202,11 +235,15 @@ async function open(
   query = '',
   width = 1280,
   app?: object | null,
+  appOver: object = {},
 ) {
   if (facts) answer = () => json(facts);
   const configured = (facts ?? ((await (await answer()).json()) as Facts))
     .github.configured;
-  appBody = appStatus(app === undefined ? (configured ? savedApp : null) : app);
+  appBody = appStatus(
+    app === undefined ? (configured ? savedApp : null) : app,
+    appOver,
+  );
   await page.viewport(width, 900);
   window.fetch = stub as typeof fetch;
   history.replaceState(
@@ -228,6 +265,16 @@ afterEach(async () => {
   session = {};
   released = 0;
   releaseStatus = 204;
+  held = 'forgejo';
+  statusAnswer = () =>
+    json({
+      open: true,
+      reset: false,
+      setupCodeRequired: false,
+      holding: held,
+    });
+  githubStarts = 0;
+  githubAnswer = () => json({ error: 'not stubbed' }, 404);
   vi.mocked(leaveSignIn).mockClear();
   appWrites = [];
   manifestAnswer = () => json({ error: 'not stubbed' }, 500);
@@ -293,6 +340,7 @@ for (const [name, facts] of Object.entries(states)) {
     for (const colour of SCHEMES) {
       test(`${name} at ${width}px, ${colour}`, async () => {
         await scheme(colour);
+        held = heldFor[name] ?? 'forgejo';
         await open(facts, '', width);
         await expect
           .element(
@@ -783,6 +831,125 @@ test('holding setup: a release that fails is said, and nothing moves', async () 
     .element(alert())
     .toHaveTextContent('That did not work. Try again.');
   expect(leaveSignIn).not.toHaveBeenCalled();
+});
+
+const heading2 = (name: string) =>
+  page.getByRole('heading', { level: 2, name });
+const changeButtons =
+  /Use a different app|Replace secret or key|Remove saved app/;
+
+test('holding a GitHub setup: only GitHub, and the later steps wait', async () => {
+  held = 'github';
+  await open(holding);
+  await expect.element(heading2('GitHub')).toBeVisible();
+  expect(heading2('Forgejo').elements()).toHaveLength(0);
+  await expect
+    .element(
+      text(
+        "Sign in with GitHub in step 2 and this board is yours. You'll sign in with that account from now on.",
+      ),
+    )
+    .toBeVisible();
+  await expect
+    .element(page.getByRole('heading', { name: 'Sign in with GitHub' }))
+    .toBeVisible();
+  await expect.element(text('Do this after step 1.')).toBeVisible();
+  await expect.element(text('Do this after step 2.')).toBeVisible();
+  await expect
+    .element(text('Repositories show up here once the steps above are done'))
+    .toBeVisible();
+  await expect.element(button('Create a GitHub App')).toBeVisible();
+  await expect.element(button('Enter an existing app instead')).toBeVisible();
+  await expect.element(button('Choose another way')).toBeVisible();
+  expect(button('Sign out').elements()).toHaveLength(0);
+  expect(
+    page.getByRole('link', { name: /Skip for now|Continue/ }).elements(),
+  ).toHaveLength(0);
+});
+
+test('holding a GitHub setup with an app: sign in, and no way to change the app', async () => {
+  held = 'github';
+  await open(holdingWithApp);
+  await expect
+    .element(text('App saved. Now sign in with GitHub.'))
+    .toBeVisible();
+  await expect
+    .element(
+      text(
+        'This makes you the owner. The board also uses this account to find where you install the app.',
+      ),
+    )
+    .toBeVisible();
+  await expect.element(button('Sign in with GitHub')).toBeVisible();
+  await expect
+    .element(
+      text('You can change this app in Settings once the board is yours.'),
+    )
+    .toBeVisible();
+  expect(button(changeButtons).elements()).toHaveLength(0);
+  expect(document.body.textContent).not.toContain('Linked');
+  expect(document.body.textContent).not.toContain('allow it in Account');
+});
+
+test('holding a GitHub setup: a webhook that signing in sets is not reported missing', async () => {
+  held = 'github';
+  await open(holdingWithApp, '', 1280, { ...savedApp, webhook: 'not_set' });
+  await expect.element(button('Sign in with GitHub')).toBeVisible();
+  expect(document.body.textContent).not.toContain('webhook');
+  expect(button('Try the webhook again').elements()).toHaveLength(0);
+});
+
+test('holding a GitHub setup: a saved app that cannot be opened points to Choose another way', async () => {
+  held = 'github';
+  await open(holding, '', 1280, null, { savedUnreadable: true });
+  await expect
+    .element(
+      text(
+        'Set the key it was saved with, or press Choose another way below. Until then the board has no GitHub App.',
+      ),
+    )
+    .toBeVisible();
+  expect(button(changeButtons).elements()).toHaveLength(0);
+});
+
+test('holding a GitHub setup: the sign-in starts, and a refusal is said', async () => {
+  held = 'github';
+  githubAnswer = () => json({ error: 'nope' }, 429);
+  await open(holdingWithApp);
+  await button('Sign in with GitHub').click();
+  await expect.element(alert()).toBeVisible();
+  expect(githubStarts).toBe(1);
+});
+
+test('holding a GitHub setup: a cancelled sign-in says the board has no owner yet', async () => {
+  held = 'github';
+  await open(holding, '?error=access_denied');
+  await expect
+    .element(alert())
+    .toHaveTextContent(
+      "Signing in with GitHub was cancelled or denied, so this board has no owner yet. Try step 2 again when you're ready.",
+    );
+});
+
+test('holding setup: an unknown forge is a failed load, not both cards', async () => {
+  statusAnswer = () => json({ error: 'down' }, 500);
+  await open(holding);
+  await expect
+    .element(alert().first())
+    .toHaveTextContent('The setup details could not be loaded.');
+  expect(heading2('GitHub').elements()).toHaveLength(0);
+  expect(heading2('Forgejo').elements()).toHaveLength(0);
+});
+
+test('signed in with GitHub: the page says who owns the board', async () => {
+  session = { signedInWith: 'GitHub' };
+  await open(installApp);
+  await expect
+    .element(text('Signed in as octo-demo. You own this board.'))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole('link', { name: 'Skip for now' }))
+    .toBeVisible();
 });
 
 test('signed in with Forgejo: the page says who owns the board', async () => {

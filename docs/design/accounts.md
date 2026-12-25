@@ -39,7 +39,8 @@ after the last one, so the note clears on its own once nothing is skipped. A
 restart clears it too. It's in `forgejoSkippedAvatarHosts` on
 `GET /api/v1/settings`.
 
-The first visit registers a passkey, or signs in with Forgejo, and becomes the
+The first visit registers a passkey, or signs in with GitHub or Forgejo, and
+becomes the
 instance's only user — no password anywhere, and no separate account system.
 Neither registering nor
 signing in asks for a username: the server names the account, and the sign-in
@@ -119,8 +120,7 @@ forge's `code` nor its `state` is put in the address.
   during the hold stays in memory, at most as long as the hold, and is saved
   only when the sign-in with it finishes; its webhook is set then too. A board
   that already has a usable App uses that one, and the hold can't change it.
-  One that can't be read is replaced. The pages offer Forgejo only, so far;
-  GitHub is in the API. After a reset, the setup code comes first.
+  One that can't be read is replaced. After a reset, the setup code comes first.
 - **`RP_ID`** / **`RP_ORIGIN`** configure the WebAuthn relying party. They
   default to `localhost` / `http://localhost:8080` for a local run; a real
   deployment **must** set both to its real domain, or every passkey registered
