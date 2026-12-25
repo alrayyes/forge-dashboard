@@ -10,7 +10,11 @@ import type { createHeaderParts } from '#lib/ui/drawn-parts.js';
 import { releaseVersion } from '#lib/ui/release-version.js';
 import { armedDetails, type autoMergeChip } from '#lib/wait-chip.js';
 import type { createRowChips } from './row-chips.js';
-import { conflictShown, stoppedCiReason } from './row-values.js';
+import {
+  conflictShown,
+  stoppedCiReason,
+  withoutAutoUpdateChip,
+} from './row-values.js';
 
 type RowChips = ReturnType<typeof createRowChips>;
 
@@ -62,9 +66,11 @@ export function createDialogHeader<Related>(page: DialogHeaderPage<Related>) {
     const said =
       page.hasAutoMergeSwitch(item) ||
       (!page.isSettled(item) && page.armedChipOf(item) !== null);
-    const chips = page
-      .attributeChips(item)
-      .filter((chip) => !(said && chip.name === 'auto-merge'));
+    // The Automation card's switch says the Auto-update choice too.
+    const chips = withoutAutoUpdateChip(
+      page.attributeChips(item),
+      !page.isSettled(item) && Boolean(item.autoUpdate),
+    ).filter((chip) => !(said && chip.name === 'auto-merge'));
     if (item.kind === 'release') {
       const version = releaseVersion(item.title);
       if (version) chips.push({ name: 'mono', label: `v${version}` });

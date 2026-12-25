@@ -354,6 +354,19 @@ func TestGitHubAppManifest_Created_ReturnsToTheSettingsPageItStartedFrom(t *test
 	assert.Equal(t, "/settings.html#connections", resp.Header.Get("Location"))
 }
 
+// App creation belongs to Settings, so a start that names the Account page
+// ends there.
+func TestGitHubAppManifest_Created_StartedForAccountEndsOnSettings(t *testing.T) {
+	t.Parallel()
+
+	f := newManifestFixture(t, boardOrigin)
+	state := stateOf(t, f.start(t, `{"webhook":false,"returnTo":"account"}`).PostURL)
+
+	resp := f.created(t, f.cookie, "code=c&state="+state) //nolint:bodyclose // the helper closes the body in t.Cleanup
+
+	assert.Equal(t, "/settings.html#connections", resp.Header.Get("Location"))
+}
+
 func TestGitHubAppManifest_Created_NeverPutsASecretInTheRedirect(t *testing.T) {
 	t.Parallel()
 

@@ -24,10 +24,7 @@ func orSignInAgain(store *auth.Store, returnTo func(*http.Request) oauth.ReturnT
 			return
 		}
 
-		next := setupPath
-		if returnTo(r) == oauth.ReturnSettings {
-			next = settingsPath + "#" + settingsSection
-		}
+		next := returnPage(returnTo(r))
 
 		w.Header().Set("Cache-Control", "no-store")
 		http.Redirect(w, r, "/login.html?"+url.Values{"expired": {"connect"}, "next": {next}}.Encode(), http.StatusSeeOther)

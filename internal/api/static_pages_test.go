@@ -19,7 +19,7 @@ import (
 
 var (
 	publicPages   = []string{"login.html", "disclaimer.html", "licence.html", "privacy.html", "help.html", "help/connect-github.html"}
-	signedInPages = []string{"index.html", "pull-requests.html", "issues.html", "insights.html", "milestones.html", "audit-log.html", "settings.html", "setup.html", "changelog.html"}
+	signedInPages = []string{"index.html", "pull-requests.html", "issues.html", "insights.html", "milestones.html", "audit-log.html", "settings.html", "account.html", "setup.html", "changelog.html"}
 
 	metaDescription = regexp.MustCompile(`<meta name="description" content="([^"]*)"`)
 	fontPreload     = regexp.MustCompile(`<link[^>]*rel="preload"[^>]*as="font"[^>]*>`)

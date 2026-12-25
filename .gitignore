@@ -44,6 +44,7 @@ CHANGELOG.md
 # internal/api/static, which //go:embed reads at compile time; not committed,
 # same as any other build output.
 /internal/api/static/settings.html
+/internal/api/static/account.html
 /internal/api/static/setup.html
 /internal/api/static/privacy.html
 /internal/api/static/disclaimer.html

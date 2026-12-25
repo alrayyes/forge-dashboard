@@ -11,15 +11,15 @@ browser offers the passkey it saved for the site.
 
 Once the board has an owner, the setup screen is gone and the server refuses a
 second registration. If someone else finishes while your page is open, it says
-**This board already has an owner**. Add more passkeys from Settings while
-signed in.
+**This board already has an owner**. Add more passkeys on the Account page
+while signed in.
 
 ## Add, rename and remove passkeys
 
-Settings lists each passkey by name. Give each one a name you will recognise,
-such as "laptop" or "YubiKey", with 1 to 64 characters. **Rename** and
-**Remove** sit beside each name. A passkey that never had a name shows the date
-it was added.
+The Account page (`/account.html`) lists each passkey by name. Give each one a
+name you will recognise, such as "laptop" or "YubiKey", with 1 to 64 characters.
+**Rename** and **Remove** sit beside each name. A passkey that never had a name
+shows the date it was added.
 
 You can remove your last passkey, from a passkey session, while a [forge
 account is allowed to sign in](sign-in-with-a-forge-account.md).
@@ -28,7 +28,7 @@ account is allowed to sign in](sign-in-with-a-forge-account.md).
 
 An old key, such as a YubiKey registered when sign-in asked for a username, may
 hold a passkey the browser can't offer on its own. Sign in with a saved passkey,
-then add the key again from Settings.
+then add the key again on the Account page.
 
 The login page points here after two failed prompts. If that key was your only
 passkey, see the next section.

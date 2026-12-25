@@ -2378,8 +2378,18 @@ select.group-select,
 .pick-image:not(.has-picture) {
   border-color: var(--control-border);
 }
+/* An author is an avatar like any other: the small size, ringed (#6856). */
 .pick-avatar {
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
+  font-size: 0.6875rem;
+  line-height: 22px;
+}
+/* Room between one author's ring and the next, where a row is only as tall as
+   the picture in it. */
+.label-filter-option:has(.pick-avatar) {
+  padding-block: 2px;
 }
 .pick-logo {
   border-radius: 4px;
@@ -2393,6 +2403,20 @@ select.group-select,
   height: 16px;
   border-radius: inherit;
   object-fit: cover;
+}
+/* The picture brings its own ring and backing, so dark or transparent artwork
+   reads, and covers the initial under it (#6856). */
+.pick-avatar img {
+  width: 24px;
+  height: 24px;
+  box-sizing: border-box;
+  border: 1px solid var(--control-border);
+  background: var(--avatar-backing);
+}
+@media (forced-colors: active) {
+  .pick-avatar img {
+    border-color: CanvasText;
+  }
 }
 /* The "bot" after an author's name. */
 .pick-tag {
@@ -3402,15 +3426,28 @@ select.group-select,
   opacity: 0.5;
   cursor: not-allowed;
 }
+/* The page you're on is state, not something to press, so it takes the tint
+   of a selected filter and leaves the solid accent to a row's action (#6851). */
 .pagination-page.active {
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--accent-tint);
+  color: var(--accent-text);
   border-color: var(--accent);
 }
 .pagination-nav:focus-visible,
 .pagination-page:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
+}
+/* Forced colours drops the tint, so the current page takes a system-colour
+   ring, thicker while focused. */
+@media (forced-colors: active) {
+  .pagination-page.active {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .pagination-page.active:focus-visible {
+    outline-width: 4px;
+  }
 }
 
 /* The phone stepper's "Page N of M" (#3450): hidden until the pager is a
@@ -7017,8 +7054,9 @@ footer a[aria-current="page"] {
   padding: 0 6px;
   font-size: 0.75rem;
   text-align: center;
-  color: var(--accent-ink);
-  background: var(--accent);
+  color: var(--accent-text);
+  background: var(--accent-tint);
+  border: 1px solid var(--accent);
   border-radius: 999px;
 }
 .filter-pills {

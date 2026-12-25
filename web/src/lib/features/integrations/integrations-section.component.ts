@@ -3,7 +3,7 @@ import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import IntegrationsSection from './IntegrationsSection.svelte';
 
-// The Integrations section reads its own passkeys and API tokens and says
+// The Integrations section reads its own API tokens and says
 // what happened beside the card it happened in (#6997).
 const realFetch = window.fetch;
 
@@ -14,26 +14,6 @@ afterEach(() => {
 
 const json = (body: unknown, status = 200) =>
   Promise.resolve(new Response(JSON.stringify(body), { status }));
-
-// Whether another way in remains is the server's to say (#8446).
-test('removing the only passkey shows why the server refused', async () => {
-  window.fetch = ((input: string, init?: RequestInit) => {
-    if (init?.method === 'DELETE')
-      return json(
-        { error: 'add a passkey or allow another account first' },
-        409,
-      );
-    return String(input).endsWith('/credentials')
-      ? json([{ id: 'k1', label: 'Laptop', createdAt: '2026-01-01T00:00:00Z' }])
-      : json([]);
-  }) as unknown as typeof fetch;
-  await render(IntegrationsSection);
-  await userEvent.click(page.getByRole('button', { name: 'Remove' }));
-  await expect
-    .element(page.getByText('add a passkey or allow another account first'))
-    .toBeVisible();
-  await expect.element(page.getByText('No API tokens yet.')).toBeVisible();
-});
 
 test('a generated token is shown in full, once', async () => {
   window.fetch = ((_: string, init?: RequestInit) =>
@@ -52,9 +32,6 @@ test('a generated token is shown in full, once', async () => {
 test('a list that cannot be read says so', async () => {
   window.fetch = (() => json({}, 500)) as unknown as typeof fetch;
   await render(IntegrationsSection);
-  await expect
-    .element(page.getByText('could not load passkeys (500)'))
-    .toBeVisible();
   await expect
     .element(page.getByText('could not load api tokens (500)'))
     .toBeVisible();

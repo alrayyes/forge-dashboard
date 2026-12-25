@@ -21,6 +21,8 @@ var signedInPages = []string{
 	"/milestones.html",
 	"/audit-log.html",
 	settingsPath,
+	accountPath,
+	"/account",
 	"/changelog.html",
 	setupPath,
 	"/setup.html",

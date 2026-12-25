@@ -26,8 +26,8 @@ const GROUPS = [
   },
   {
     id: 'integrations',
-    label: 'Integrations and security',
-    cards: ['Passkeys', 'API tokens'],
+    label: 'Integrations',
+    cards: ['API tokens'],
     absent: ['Issues', 'Appearance'],
   },
   {
@@ -116,9 +116,7 @@ test.describe('settings groups', { tag: '@smoke' }, () => {
       await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     });
 
-    test('Integrations and security: generating an API token works', async ({
-      page,
-    }) => {
+    test('Integrations: generating an API token works', async ({ page }) => {
       await page.goto('/settings.html#api-tokens');
       await page.locator('#token-label').fill('groups-token');
       await page.getByRole('button', { name: /generate|create/i }).click();

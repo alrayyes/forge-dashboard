@@ -5,7 +5,7 @@ personal API token, then send it as a Bearer credential.
 
 ## Create one
 
-Open **Settings**, then **Integrations and security**, and find the "API tokens"
+Open **Settings**, then **Integrations**, and find the "API tokens"
 card. Give the token a label and generate it.
 
 The card shows the token once. Only its hash is stored, so if you lose it,

@@ -12,6 +12,8 @@ const (
 	ReturnSetup ReturnTo = "setup"
 	// ReturnSettings is the Settings page.
 	ReturnSettings ReturnTo = "settings"
+	// ReturnAccount is the Account page.
+	ReturnAccount ReturnTo = "account"
 )
 
 // ReturnFor says where the pending attempt for state goes back to, and leaves

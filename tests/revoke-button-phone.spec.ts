@@ -105,7 +105,7 @@ test.describe('Revoke button layout (#3188)', { tag: '@smoke' }, () => {
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/settings.html#integrations');
+    await page.goto('/account.html');
     await page.fill('#passkey-label', LONG_LABEL);
     await page.click('#passkey-form button[type="submit"]');
     await expect(page.locator('#passkey-list li')).toHaveCount(2);
