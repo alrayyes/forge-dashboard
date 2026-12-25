@@ -535,7 +535,8 @@ test.describe('pull request update-branch button', () => {
     await button.focus();
     await expect(button).toBeFocused();
     // Axe scans this state (a locked Update branch, rate limited) in
-    // pull-request-action-refusals.spec.ts, for every action (#1381, #1380).
+    // web/src/lib/dashboard-action-refusals.component.ts, for every action
+    // (#1381, #1380).
   });
 
   test.describe('proactive locking, before any click', () => {

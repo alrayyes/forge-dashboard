@@ -93,7 +93,6 @@ const singleUserSpecs = [
   '**/hide-pull-request.spec.ts',
   '**/hidden-list-rows.spec.ts',
   '**/refresh-on-show.spec.ts',
-  '**/pull-request-action-refusals.spec.ts',
   '**/stacked-auto-merge-lock.spec.ts',
   '**/pull-request-dependabot-action.spec.ts',
   '**/rate-limit-actions.spec.ts',
