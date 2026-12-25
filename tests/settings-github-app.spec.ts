@@ -19,6 +19,7 @@ const saved = {
   name: 'demo-forge-board',
   owner: 'octo-demo',
   settingsUrl: 'https://github.com/apps/demo-forge-board',
+  permissionsUrl: '',
   missingPermissions: null,
   installations: [],
   webhook: 'unmanaged',
@@ -284,9 +285,15 @@ for (const [width, scheme] of [
         {
           id: 1,
           accountLogin: 'an-organization-with-a-very-long-demo-name',
+          settingsUrl: '',
           missingPermissions,
         },
-        { id: 2, accountLogin: 'globex-demo', missingPermissions: null },
+        {
+          id: 2,
+          accountLogin: 'globex-demo',
+          settingsUrl: '',
+          missingPermissions: null,
+        },
       ],
     };
     const put: string[] = [];
@@ -426,4 +433,67 @@ for (const [width, scheme] of [
     await expect(box).toHaveAccessibleDescription(/GitHub can't reach/);
     await expectNoViolations(page);
   });
+}
+
+for (const width of [390, 1280]) {
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`the optional-permissions notes link to GitHub, ${width}px ${scheme}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ colorScheme: scheme });
+      const lacking = [
+        {
+          name: 'deployments',
+          required: 'read',
+          granted: 'none',
+          optional: true,
+        },
+      ];
+      const appPage =
+        'https://github.com/settings/apps/demo-forge-board/permissions';
+      const installationPage =
+        'https://github.com/organizations/an-organization-with-a-very-long-demo-name/settings/installations/1';
+      await answerApp(
+        page,
+        status({
+          app: {
+            ...saved,
+            permissionsUrl: appPage,
+            missingPermissions: lacking,
+            installations: [
+              {
+                id: 1,
+                accountLogin: 'acme-demo',
+                settingsUrl: installationPage,
+                // The app lacks deployments itself, so this is one it has.
+                missingPermissions: [
+                  { ...lacking[0], name: 'security_events' },
+                ],
+              },
+            ],
+          },
+        }),
+      );
+      await page.goto('/settings.html#connections');
+
+      const section = page.locator('.github-app');
+      await expect(
+        section.getByRole('link', {
+          name: 'App permissions on GitHub (opens in a new tab)',
+        }),
+      ).toHaveAttribute('href', appPage);
+      await expect(
+        section.getByRole('link', {
+          name: 'acme-demo installation settings on GitHub (opens in a new tab)',
+        }),
+      ).toHaveAttribute('href', installationPage);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      ).toBe(true);
+      await expectNoViolations(page);
+    });
+  }
 }

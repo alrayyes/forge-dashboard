@@ -1,3 +1,4 @@
+import axe from 'axe-core';
 import { mount, tick, unmount } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { afterEach, expect, test } from 'vitest';
@@ -205,21 +206,60 @@ test('a plain pill draws its glyph and word, or a dot when it has none', () => {
   expect(one(bare, '.ci-label').textContent).toBe('No checks');
 });
 
-test('a live pill draws the running glyphs inside its label, hidden from a screen reader', () => {
-  const live = one(
-    draw({ model: failing() }),
-    '.ci-label:not(.ci-label-over) .ci-live',
-  );
+const icons = (pill: Element) =>
+  [...pill.querySelectorAll('.ci-label')].map(glyphNames);
 
-  expect(
-    glyphNames(live).sort((a, b) => (a ?? '').localeCompare(b ?? '')),
-  ).toEqual(['arc', 'clock']);
-  expect(one(live, 'svg').getAttribute('aria-hidden')).toBe('true');
+test('a failing pill draws one icon, hidden from a screen reader, with no second spinner', () => {
+  const pill = draw({ model: failing() });
+
+  expect(icons(pill)).toEqual([['failing'], ['failing']]);
+  expect(one(pill, '.ci-label svg').getAttribute('aria-hidden')).toBe('true');
 });
 
-test('a pill that is not live draws no marker', () => {
-  expect(draw({ model: failed() }).querySelector('.ci-live')).toBeNull();
+test('a finished failure draws the still cross', () => {
+  expect(icons(draw({ model: failed() }))).toEqual([['cross'], ['cross']]);
 });
+
+test('a failing pill that finishes changes its icon without being redrawn', async () => {
+  const screen = await render(CiPill, { model: failing(), onopen: () => {} });
+  const pill = one(screen.container, '.ci-pill');
+  const label = one(pill, '.ci-label');
+
+  await screen.rerender({ model: failed() });
+
+  expect(one(screen.container, '.ci-pill')).toBe(pill);
+  expect(one(pill, '.ci-label')).toBe(label);
+  expect(icons(pill)).toEqual([['cross'], ['cross']]);
+});
+
+const media = (name: string, value: string) =>
+  cdp().send('Emulation.setEmulatedMedia', { features: [{ name, value }] });
+
+test.each([
+  ['light', 'none'],
+  ['dark', 'none'],
+  ['light', 'active'],
+])(
+  'axe finds nothing on the failing pill, %s, forced colours %s',
+  async (theme, forced) => {
+    document.documentElement.setAttribute('data-theme', theme);
+    await media('forced-colors', forced);
+    try {
+      const host = document.createElement('main');
+      document.body.appendChild(host);
+      parts.drawCi(host, { model: failing(), onopen: () => {} });
+
+      const results = await axe.run(host, {
+        runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
+      });
+
+      expect(results.violations).toEqual([]);
+    } finally {
+      document.documentElement.removeAttribute('data-theme');
+      await media('forced-colors', 'none');
+    }
+  },
+);
 
 test('an unknown check does not break the pill', () => {
   const pill = draw({

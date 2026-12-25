@@ -769,6 +769,22 @@ lists none of them, so it has no quick filter for bots. A saved quick filter
 for bots, from before this page existed, is ignored. With no bot pull requests
 open the page says there is nothing to review.
 
+## Keeping a page up to date
+
+The Pull requests page and the Bots page each have a setting, saved on the
+server, that keeps every pull request on the page up to date. It has no control
+in the browser yet: `PUT /api/v1/pull-requests/auto-update/pages` and the
+`set_page_auto_update` MCP tool set it, and the dashboard reports both as
+`pageAutoUpdate`.
+
+While it is on, it overrides repositories whose auto-update is off and each pull
+request's own choice, and the pull request says `page` in `autoUpdate.source`.
+It writes to neither choice, so turning it off brings both back. Drafts,
+release-please pull requests, ignored repositories and Dependabot pull requests
+that only a refused command could rebase are left alone. It goes by the page a
+pull request belongs to, never by the filters. Turning it on runs the pass on the
+board as it stands. Who turned it on or off is kept in the server events.
+
 ## Hiding one pull request
 
 A pull request you can't or won't act on yet can be hidden. The **More actions**

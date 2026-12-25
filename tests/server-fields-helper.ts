@@ -103,6 +103,7 @@ export function fullDashboard(
     }),
     repos: [],
     repoDefaults: { autoUpdateBranch: false, rebaseBots: false },
+    pageAutoUpdate: { pullRequests: false, bots: false },
     hiddenDrafts: 0,
     ...draftFields({ pullRequests: 0, releases: 0, bots: 0 }),
     autoMerged: [],

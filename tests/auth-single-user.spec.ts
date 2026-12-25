@@ -28,7 +28,8 @@ test.describe('passkey login, one owner', () => {
     await page.click('.theme-segmented label:has-text("Dark")');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
-    await page.click('#logout-button');
+    await page.click('#account-button');
+    await page.getByRole('button', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/\/login\.html$/);
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   });
@@ -68,7 +69,8 @@ test.describe('passkey login, one owner', () => {
     await page.goto('/');
     await expect(page.locator('#footer-version')).toContainText('· dev build');
 
-    await page.click('#logout-button');
+    await page.click('#account-button');
+    await page.getByRole('button', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/\/login\.html$/);
 
     // A fresh page load after logout should redirect straight back to
@@ -305,7 +307,8 @@ test.describe('the first visit', () => {
     await expect(page).toHaveURL(`${freshServer.baseURL}/`);
     await expect(page.locator('#footer-version')).toContainText('· dev build');
 
-    await page.click('#logout-button');
+    await page.click('#account-button');
+    await page.getByRole('button', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/\/login\.html$/);
     await page.goto(`${freshServer.baseURL}/login.html`);
     await expect(page.locator('h1')).toHaveText('Sign in to Forge Board');

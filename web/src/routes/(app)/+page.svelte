@@ -44,7 +44,7 @@
   import {
     branchesAwaitingFlag,
     branchesLoading,
-    firstRefreshJustFinished,
+    firstRefreshCallsForRead,
     firstRefreshPending,
   } from "#lib/first-refresh.js";
   import { wireClearBox } from "#lib/clear-box.js";
@@ -883,6 +883,9 @@
     return `Could not refresh: ${err instanceof Error ? err.message : String(err)}`;
   }
 
+  // Set by a read that was sent before the flag said done and found nothing.
+  let emptyReadBeforeDone = $state(false);
+
   // The one read of GET /api/v1/main-branches: the first draw, and the fallback
   // when the stream is down. Every update after that comes from the stream.
   async function load(initial = false, asked = false) {
@@ -890,12 +893,15 @@
       refreshing = true;
       refreshError = null;
     }
+    const askedBeforeDone = firstRefresh.done !== true;
     try {
       const res = await fetch("/api/v1/main-branches", {
         headers: { Accept: "application/json" },
       });
       if (!res.ok) throw new BackendStatusError(res.status);
-      apply((await res.json()) as MainBranches, asked);
+      const list = (await res.json()) as MainBranches;
+      apply(list, asked);
+      emptyReadBeforeDone = askedBeforeDone && list.branches.length === 0;
     } catch (err) {
       noteLoadFailure(err, asked, initial);
       redrawOpenControl();
@@ -1306,11 +1312,14 @@
   }
 
   // Read again when the first refresh finishes, instead of showing the empty
-  // list until the next poll (#1729). A failed read keeps the rows on screen.
+  // list (#1729, #8619). A failed read keeps the rows on screen.
   let lastDone: boolean | undefined;
   $effect(() => {
     const done = firstRefresh.done;
-    if (firstRefreshJustFinished(lastDone, done)) untrack(() => load());
+    if (firstRefreshCallsForRead(lastDone, done, emptyReadBeforeDone)) {
+      emptyReadBeforeDone = false;
+      untrack(() => load());
+    }
     lastDone = done;
   });
 

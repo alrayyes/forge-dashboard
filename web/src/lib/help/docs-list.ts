@@ -80,6 +80,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'merge',
   },
   {
+    slug: 'keep-a-page-up-to-date',
+    title: 'Keep a whole page up to date',
+    description: 'One setting for every pull request on a page.',
+    group: 'merge',
+  },
+  {
     slug: 'act-on-many-pull-requests',
     title: 'Act on many pull requests',
     description: 'Update, rebase or rerun every pull request a page lists.',

@@ -5,6 +5,7 @@
 // never from an earlier answer, so a snapshot that catches up, or a row that
 // is let go of, can't count a pull request twice. No DOM here.
 
+import { stillGoing } from './check-counts';
 import type { Retyped } from './data/api.js';
 import { type EffectiveCi, effectiveCi, standingFold } from './effective-ci';
 import type { NavCount, NavCounts } from './nav-counts.svelte';
@@ -71,6 +72,18 @@ function pageOf(kind: string | undefined): Page {
   return 'pullRequests';
 }
 
+// Whether a failed pipeline still has a check going, the fact the server adds
+// up as failedRunning (#8599).
+function failedAndGoing(read: EffectiveCi): boolean {
+  return stateOf(read) === 'failed' && stillGoing(read.counts);
+}
+
+function addRunning(count: NavCount, n: number): void {
+  const sum = (count.failedRunning ?? 0) + n;
+  if (sum > 0) count.failedRunning = sum;
+  else delete count.failedRunning;
+}
+
 // Moves one pull request from the number its snapshot state counted it in to
 // the one its row shows.
 function move(
@@ -105,14 +118,19 @@ export function applyLiveCi(
     const fold = standingFold(pr, null, live.get(pullRequestKey(pr)));
     if (!fold) continue;
 
-    const from = stateOf(effectiveCi(pr, null));
-    const to = stateOf(effectiveCi(pr, fold));
-    if (from === to) continue;
+    const before = effectiveCi(pr, null);
+    const after = effectiveCi(pr, fold);
+    const from = stateOf(before);
+    const to = stateOf(after);
+    const going =
+      Number(failedAndGoing(after)) - Number(failedAndGoing(before));
+    if (from === to && going === 0) continue;
 
     const page = pageOf(pr.kind);
     const count = moved[page] ?? { ...counts[page] };
     moved[page] = count;
-    move(count, pr, from, to);
+    if (from !== to) move(count, pr, from, to);
+    addRunning(count, going);
   }
 
   return Object.keys(moved).length === 0 ? counts : { ...counts, ...moved };

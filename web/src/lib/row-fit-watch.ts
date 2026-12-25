@@ -1,7 +1,7 @@
 // A render fits its own rows before it returns. This fits them again whenever
 // they change in place (a live CI pill), the list does (the window, the text
 // size) or a font arrives, once per frame. Returns what stops it.
-function watchRowFits(
+export function watchRowFits(
   list: HTMLElement,
   ...fits: ((list: HTMLElement) => void)[]
 ): () => void {

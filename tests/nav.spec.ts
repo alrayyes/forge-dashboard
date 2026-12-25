@@ -187,6 +187,7 @@ test.describe('persistent top nav', () => {
       .locator('dialog.more-sheet a')
       .evaluateAll((els) => els.map((e) => e.getAttribute('href')));
     expect(sheet).toEqual([
+      '/account.html',
       '/issues.html',
       '/milestones.html',
       '/insights.html',

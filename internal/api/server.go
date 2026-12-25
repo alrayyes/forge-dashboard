@@ -479,6 +479,7 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("POST /api/v1/repos/auto-update-branch/disable", auth.RequireAuth(deps.AuthStore)(handleAutoUpdateBranchDisable(deps)))
 	mux.Handle("POST /api/v1/repos/rebase-bots/enable", auth.RequireAuth(deps.AuthStore)(handleRebaseBotsEnable(deps)))
 	mux.Handle("POST /api/v1/repos/rebase-bots/disable", auth.RequireAuth(deps.AuthStore)(handleRebaseBotsDisable(deps)))
+	mux.Handle("PUT /api/v1/pull-requests/auto-update/pages", auth.RequireAuth(deps.AuthStore)(handlePageAutoUpdate(deps)))
 	mux.Handle("PUT /api/v1/repos/defaults", auth.RequireAuth(deps.AuthStore)(handleRepoDefault(deps)))
 	mux.Handle("POST /api/v1/pull-requests/merge", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handlePullRequestMerge(deps))))
 	mux.Handle("POST /api/v1/pull-requests/auto-merge", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handlePullRequestAutoMerge(deps))))

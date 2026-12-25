@@ -50,6 +50,17 @@ func TestAppVerifier_ReadsTheGrantedPermissions(t *testing.T) {
 	assert.Equal(t, map[string]string{"metadata": "read", "contents": "write"}, got.Permissions)
 }
 
+func TestAppVerifier_ReadsWhetherTheOwnerIsAnOrganization(t *testing.T) {
+	t.Parallel()
+
+	srv := appServer(t, http.StatusOK, `{"id":222,"owner":{"login":"acme","type":"Organization"}}`)
+
+	got, err := github.NewAppVerifier(srv.URL).Verify(t.Context(), 222, string(testAppPrivateKeyPEM))
+
+	require.NoError(t, err)
+	assert.Equal(t, "Organization", got.OwnerType)
+}
+
 func TestAppVerifier_Errors(t *testing.T) {
 	t.Parallel()
 
@@ -94,14 +105,15 @@ func TestAppVerifier_InstallationPermissions_ReadsWhatTheInstallationAccepted(t 
 
 			return
 		}
-		_, _ = w.Write([]byte(`{"id":77,"account":{"login":"acme"},"permissions":{"metadata":"read","contents":"read"}}`))
+		_, _ = w.Write([]byte(`{"id":77,"account":{"login":"acme"},"html_url":"https://github.com/organizations/acme/settings/installations/77","permissions":{"metadata":"read","contents":"read"}}`))
 	}))
 	t.Cleanup(srv.Close)
 
 	got, err := github.NewAppVerifier(srv.URL).InstallationPermissions(t.Context(), 222, string(testAppPrivateKeyPEM), 77)
 
 	require.NoError(t, err)
-	assert.Equal(t, map[string]string{"metadata": "read", "contents": "read"}, got)
+	assert.Equal(t, map[string]string{"metadata": "read", "contents": "read"}, got.Permissions)
+	assert.Equal(t, "https://github.com/organizations/acme/settings/installations/77", got.SettingsURL)
 }
 
 func TestAppVerifier_InstallationPermissions_AnUnknownInstallationIsUnreachableNotEmpty(t *testing.T) {

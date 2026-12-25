@@ -104,6 +104,9 @@ type dashboardResponse struct {
 	Repos        []repoStatus `json:"repos"`
 	// RepoDefaults is what a repo with no choice of its own follows.
 	RepoDefaults repoDefaults `json:"repoDefaults"`
+	// PageAutoUpdate is the two page settings, which override Repos and each
+	// pull request's own choice while on.
+	PageAutoUpdate pageAutoUpdateState `json:"pageAutoUpdate"`
 	// WebhookOriginProblem is why no hook can be created while the public
 	// origin stays as it is (#4682), stated once instead of on every repo.
 	WebhookOriginProblem string `json:"webhookOriginProblem,omitempty"`
@@ -676,6 +679,7 @@ func buildDashboardResponse(ctx context.Context, deps Deps, snap dashboard.Snaps
 		MainBranches:             mainBranches,
 		Repos:                    repos,
 		RepoDefaults:             repoDefaults{AutoUpdateBranch: board.autoUpdateBranch.Default, RebaseBots: board.rebaseBots.Default},
+		PageAutoUpdate:           pageAutoUpdateState{PullRequests: board.pages.PullRequests, Bots: board.pages.Bots},
 		WebhookOriginProblem:     webhookOriginProblem(repos, deps.PublicOrigin),
 		HiddenDrafts:             hiddenDrafts.total(),
 		HiddenDraftsByPage:       hiddenDrafts.byPage(),
@@ -740,6 +744,8 @@ type boardSettings struct {
 	logins        map[dashboard.Forge]string
 	// renovateAuthors are the logins the user says are Renovate (#1062).
 	renovateAuthors []string
+	// pages are the two page settings.
+	pages dashboard.PageAutoUpdate
 }
 
 // loadBoardSettings reads boardSettings. Each store failure degrades that one
@@ -801,7 +807,19 @@ func loadBoardSettings(ctx context.Context, deps Deps) boardSettings {
 
 	logins, renovateAuthors := ownLogins(ctx, deps)
 
-	return boardSettings{needsYouHides: hides, deliveries: deliveries, ignored: ignored, autoUpdateBranch: autoUpdateBranch, rebaseBots: rebaseBots, autoUpdateChoices: autoUpdateChoices, autoMerge: autoMerge, queued: queued, hidden: hidden, logins: logins, renovateAuthors: renovateAuthors, shipped: deps.Service.Shipped()}
+	return boardSettings{needsYouHides: hides, deliveries: deliveries, ignored: ignored, autoUpdateBranch: autoUpdateBranch, rebaseBots: rebaseBots, autoUpdateChoices: autoUpdateChoices, autoMerge: autoMerge, queued: queued, hidden: hidden, logins: logins, renovateAuthors: renovateAuthors, pages: loadPageAutoUpdate(ctx, deps), shipped: deps.Service.Shipped()}
+}
+
+// loadPageAutoUpdate reads the two page settings, both off when the store fails.
+func loadPageAutoUpdate(ctx context.Context, deps Deps) dashboard.PageAutoUpdate {
+	pages, err := deps.SettingsStore.PageAutoUpdate(ctx)
+	if err != nil {
+		deps.degrade(ctx, "could not load page auto-update settings for dashboard response", degradedPageAutoUpdate, err)
+
+		return dashboard.PageAutoUpdate{}
+	}
+
+	return pages
 }
 
 // repoStatuses is the tracked-repo list with each repo's webhook coverage and
@@ -1137,8 +1155,8 @@ func (b boardSettings) hostsOf(pr dashboard.PullRequest) []dashboard.ForgeHealth
 	return hosts
 }
 
-// autoUpdate is pr's automatic-update state: its own choice when it has one,
-// else its repo's setting.
+// autoUpdate is pr's automatic-update state: its page's setting when that is
+// on, else its own choice when it has one, else its repo's setting.
 func (b boardSettings) autoUpdate(pr dashboard.PullRequest) dashboard.AutoUpdate {
 	repoAuto := b.autoUpdateBranch.Enabled(settings.WebhookDeliveryKey(string(pr.Forge), pr.Repo))
 	var own *bool
@@ -1146,7 +1164,7 @@ func (b boardSettings) autoUpdate(pr dashboard.PullRequest) dashboard.AutoUpdate
 		own = &choice
 	}
 
-	return dashboard.PullRequestAutoUpdate(pr, repoAuto, own)
+	return b.pages.AutoUpdate(pr, b.renovateAuthors, b.forges, repoAuto, own)
 }
 
 // explainBehind rewrites the next step on Merge's "behind" reason.

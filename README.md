@@ -374,6 +374,7 @@ checks it).
   [follow a pipeline live](docs/follow-a-pipeline-live.md).
 - Filters:
   [which choices a page offers](docs/which-filter-choices-a-page-offers.md),
+  [what a filter shows with nothing picked](docs/what-a-filter-shows-with-nothing-picked.md),
   [the label, repo and author filters](docs/use-the-label-repo-and-author-filters.md),
   [remember your filters](docs/remember-your-filters.md),
   [link to a filtered page](docs/link-to-a-filtered-page.md) and
@@ -389,6 +390,8 @@ checks it).
   and
   [the reserve for your own actions](docs/the-reserve-for-your-own-actions.md).
 - Insights: [read the age charts](docs/read-the-age-charts.md).
+- [Keep a whole page up to date](docs/keep-a-page-up-to-date.md): one setting
+  for every pull request on the Pull requests or Bots page.
 - Accounts and sign-in:
   [sign in with a passkey](docs/sign-in-with-a-passkey.md),
   [when sign-in says to wait](docs/when-sign-in-says-to-wait.md),

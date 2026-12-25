@@ -1068,6 +1068,13 @@ func (s *Service) Republish() {
 	}
 }
 
+// WriteSoon delegates to the Aggregator — see Aggregator.WriteSoon.
+func (s *Service) WriteSoon(ctx context.Context) {
+	if agg := s.aggregator(); agg != nil {
+		agg.WriteSoon(ctx)
+	}
+}
+
 // RefreshRepo delegates to the Aggregator — see Aggregator.RefreshRepo.
 // Reports false if none is running, the same as RefreshNow, and also false
 // wherever Aggregator.RefreshRepo itself would — a caller should fall back to

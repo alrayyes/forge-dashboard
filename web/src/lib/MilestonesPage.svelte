@@ -28,12 +28,17 @@
     isDefault,
     pageOf,
     progressNote,
+    searchRanges,
     sortMilestones,
   } from "./milestones-view";
   import { type MilestonesRead, readMilestones } from "./milestones-read";
   import { dayKey, effectiveZone, tickingNow } from "./time.svelte";
   import AttrChip from "./ui/AttrChip.svelte";
   import { domSafeId } from "./data/pull-key";
+  import { fitMarkedCuts } from "./fit-marked-cuts";
+  import { createMarkFlash } from "./mark-flash";
+  import { watchRowFits } from "./row-fit-watch";
+  import Marked from "./ui/Marked.svelte";
   import { openMilestone } from "./milestone-dialog";
 
   // The Milestones page (#8259): every milestone of every tracked repository,
@@ -113,6 +118,11 @@
     { value: "soon", label: "Next 14 days" },
     { value: "none", label: "No due date" },
   ];
+
+  const flashMarks = createMarkFlash();
+  // A description cut before its match shows whole (#8469).
+  const fitCuts = (list: HTMLElement) => watchRowFits(list, fitMarkedCuts);
+  const marksOf = (text: string) => searchRanges(text, filters.search);
 
   function pick(change: Partial<MilestoneFilters>) {
     filters = { ...filters, ...change };
@@ -331,7 +341,10 @@
                 placeholder="Milestones, repos, descriptions"
                 autocomplete="off"
                 value={filters.search}
-                oninput={(event) => pick({ search: event.currentTarget.value })}
+                oninput={(event) => {
+                  pick({ search: event.currentTarget.value });
+                  flashMarks();
+                }}
               />
               <button
                 type="button"
@@ -398,7 +411,7 @@
       {:else}
         <EmptyResults empty={shown.length === 0} view={emptyView} />
         {#if shown.length > 0}
-          <ul class="mile-list">
+          <ul class="mile-list" {@attach fitCuts}>
             {#each paged.rows as m (key(m))}
               {@const due =
                 m.state === "closed" ? null : dueChip(m.dueOn, now, zone)}
@@ -423,7 +436,7 @@
                     aria-describedby={countsId}
                     onclick={(event) => openTitle(m, event.currentTarget)}
                   >
-                    {m.title}
+                    <Marked text={m.title} ranges={marksOf(m.title)} />
                   </button>
                   <div class="mile-line">
                     <span class="mile-repo">
@@ -431,7 +444,9 @@
                         forge={m.forge}
                         label={forgeLabelOf(m.forge)}
                       />
-                      <a href={m.url} class="repo-link">{m.repo}</a>
+                      <a href={m.url} class="repo-link">
+                        <Marked text={m.repo} ranges={marksOf(m.repo)} />
+                      </a>
                     </span>
                     {#if due}
                       <AttrChip
@@ -444,7 +459,12 @@
                     {/if}
                   </div>
                   {#if m.description}
-                    <p class="mile-desc">{m.description}</p>
+                    <p class="mile-desc">
+                      <Marked
+                        text={m.description}
+                        ranges={marksOf(m.description)}
+                      />
+                    </p>
                   {/if}
                 </div>
                 <div class="mile-progress">
@@ -596,6 +616,13 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .mile-desc:global([data-open-cut]) {
+    display: block;
+    overflow: visible;
+    white-space: normal;
+    -webkit-line-clamp: none;
+    line-clamp: none;
   }
   @media (width <= 760px) {
     .milestones {

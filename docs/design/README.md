@@ -317,7 +317,9 @@ there. It holds for every search box.
   past the cut shows whole, and so does a repository name a phone cuts short. A
   linked issue behind "+N", or a failed job behind "+N more", moves in among the
   shown ones. A Help result's snippet adds a short piece for a search word its
-  first one misses.
+  first one misses. A milestone's description shows whole, and a stacked pull
+  request's lines open when another of the stack matches and the row itself
+  doesn't.
 - On a filled milestone chip the mark sits above the fill.
 - The marks stay until the search is cleared. Focus stays in the box, and the
   result count is the only announcement.

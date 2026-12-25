@@ -969,8 +969,9 @@ Insights, Settings and the page you are on, and the tab bar only Branches and
 More, and the other links come in as their counts arrive. On a phone (760px and
 below) the bar is Branches, PRs, Bots, Releases (Issues when nothing is waiting,
 unless you are on Releases) and More; Bots comes and goes with its count. More
-opens a sheet with Releases or Issues (whichever is off the bar), Insights,
-Help, Settings and Sign out, last. From 820px wide the header has a help icon
+opens a sheet with an account row, Releases or Issues (whichever is off the
+bar), Insights, Help, Settings and Sign out, last. In the header Sign out sits
+in the account button's panel. From 820px wide the header has a help icon
 beside Settings; on narrower screens the footer link covers it, and on a phone
 the More sheet's Help row. Every page's footer links to Help beside Disclaimer
 and Privacy. On Help or one of its docs no control on the phone's bar is

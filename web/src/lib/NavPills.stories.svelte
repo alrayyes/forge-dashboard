@@ -56,6 +56,26 @@
   {@render inLink({ total: 15, failed: 2, passed: 10, running: 3 })}
 </Story>
 
+<!-- A failure with a check still going (#8599): the cross stays still inside
+     a turning arc, open and still with reduced motion. -->
+<Story
+  asChild
+  name="Failing while running"
+  play={async ({ canvasElement }) => {
+    const failed = canvasElement.querySelector(".nav-failed") as HTMLElement;
+    await expect(failed.querySelector(".nav-failed-arc")).not.toBeNull();
+    await expect(failed.querySelector("circle")).toBeNull();
+  }}
+>
+  {@render inLink({
+    total: 15,
+    failed: 2,
+    failedRunning: 1,
+    passed: 10,
+    running: 3,
+  })}
+</Story>
+
 <!-- Nothing failing: a zero is never drawn. -->
 <Story
   asChild

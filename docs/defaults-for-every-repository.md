@@ -37,6 +37,9 @@ nothing when no repository follows.
 You can also use `PUT /api/v1/repos/defaults` or the `set_repo_default` MCP
 tool.
 
+A page's setting overrides both defaults and every repository's own choice while
+it is on: [Keep a whole page up to date](keep-a-page-up-to-date.md).
+
 ## Find the repositories with their own choice
 
 A repository with its own choice says so under its name, for example

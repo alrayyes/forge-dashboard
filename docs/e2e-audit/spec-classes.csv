@@ -1,5 +1,7 @@
 spec,duration_s,tests,browser_only_tests,cls,lower,est_movable_s
-account.spec.ts,,17,4,C,web/src/lib/features/connections/account.test.ts,0.0
+account-menu.spec.ts,,2,2,A,web/src/lib/account.test.ts;web/src/lib/features/connections/account.test.ts,0.0
+account-picture.spec.ts,,1,1,A,web/src/lib/account.test.ts;web/src/lib/features/connections/account.test.ts,0.0
+account.spec.ts,,17,4,C,web/src/lib/account.test.ts;web/src/lib/features/connections/account.test.ts,0.0
 actions-dialog-helper.spec.ts,3.922,4,3,A,,1.0
 actions-menu-narrow.spec.ts,4.27,2,2,A,web/src/lib/features/details/actions-menu.test.ts,0.0
 activity-cell.spec.ts,3.339,2,1,A,web/src/lib/features/rows/activity.test.ts;web/src/lib/features/rows/activity-cell.component.ts (proven),1.7
@@ -155,7 +157,7 @@ issue-settings-effect.spec.ts,10.461,16,2,C,web/src/lib/issue-settings.test.ts,9
 issues-dialog-close-focus.spec.ts,14.473,11,9,A,,2.6
 issues-group-milestone.spec.ts,9.33,2,1,A,,4.7
 issues-milestone-filter.spec.ts,8.689,7,5,A,,2.5
-issues-number-filter.spec.ts,5.607,8,2,C,,4.2
+issues-number-filter.spec.ts,5.607,9,3,C,,3.7
 issues-page.spec.ts,15.025,8,2,C,,11.3
 issues-steady.spec.ts,9.798,18,7,C,,6.0
 label-chip-one-line.spec.ts,23.969,1,1,A,,0.0
@@ -278,7 +280,6 @@ pull-request-merge-refusal.spec.ts,17.739,10,4,C,,10.6
 pull-request-merge-states.spec.ts,8.009,8,3,C,,5.0
 pull-request-merge.spec.ts,16.258,24,5,C,,12.9
 pull-request-number-filter.spec.ts,7.722,11,2,C,,6.3
-pull-request-renovate-rebase.spec.ts,5.003,9,1,C,,4.4
 pull-request-reopen.spec.ts,8.375,9,4,C,,4.7
 pull-request-rows-live.spec.ts,21.157,15,10,A,,7.1
 pull-request-status-area.spec.ts,6.363,6,1,C,,5.3
@@ -339,7 +340,7 @@ settings-control-border.spec.ts,3.074,2,2,A,,0.0
 settings-counts-after-save.spec.ts,13.395,6,2,C,,8.9
 settings-field-errors.spec.ts,1.171,3,2,B,,0.4
 settings-github-app-create.spec.ts,5.841,3,3,A,,0.0
-settings-github-app.spec.ts,29.389,9,7,A,,6.5
+settings-github-app.spec.ts,29.389,10,8,A,,5.9
 settings-groups.spec.ts,41.229,9,7,A,web/src/lib/settings-groups.test.ts,9.2
 settings-ignore-counts.spec.ts,4.144,8,2,C,,3.1
 settings-ignore-issues.spec.ts,15.653,19,5,C,,11.5
@@ -350,7 +351,6 @@ settings-repositories-failing.spec.ts,8.475,4,1,C,,6.4
 settings-repositories-ignore.spec.ts,24.959,6,3,A,,12.5
 settings-repositories-offered-filters.spec.ts,3.303,3,2,A,web/src/lib/RepositoriesSection.component.ts (proven),1.1
 settings-repositories-one-line.spec.ts,18.658,11,8,A,,5.1
-settings-repositories-status-line.spec.ts,1.772,3,0,C,,1.8
 settings-repositories-toggle-filters.spec.ts,20.738,3,2,A,,6.9
 settings-repositories.spec.ts,9.139,16,6,C,,5.7
 settings-sign-in-opt-in.spec.ts,3.815,1,1,A,,0.0

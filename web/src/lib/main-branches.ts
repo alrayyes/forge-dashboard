@@ -2,7 +2,7 @@
 // the row shape, the local filter, and the small formatters. No DOM here, so
 // the page component stays the one place that touches elements.
 
-import type { CheckCounts } from './check-counts';
+import { type CheckCounts, stillGoing } from './check-counts';
 import { STREAM_SUBJECT_CAP, type Subject } from './check-feed';
 import { foldNewestRuns } from './check-fold';
 import type { Retyped, Schema } from './data/api.js';
@@ -94,7 +94,11 @@ export type MainBranchCounts = Record<
   | 'queued'
   | 'total',
   number
->;
+> & {
+  // Of the failed rows, how many still have a check going (#8599). Absent
+  // for none.
+  failedRunning?: number;
+};
 
 // The status a row is filed under by the filter and the chips: running, except
 // that a row the server says only waits for a runner is queued. The page holds
@@ -118,7 +122,8 @@ export function pillReportsQueued(
 // the chips and the nav pill both read this one function. A status the page
 // does not know counts as having no pipeline.
 export function countMainBranches(
-  rows: readonly Pick<MainBranch, 'status' | 'queuedOnly'>[],
+  rows: readonly (Pick<MainBranch, 'status' | 'queuedOnly'> &
+    Partial<Pick<MainBranch, 'checks'>>)[],
 ): MainBranchCounts {
   const counts: MainBranchCounts = {
     failed: 0,
@@ -133,6 +138,9 @@ export function countMainBranches(
   };
   for (const row of rows) {
     const status = filedStatus(row);
+    if (status === 'failed' && stillGoing(row.checks)) {
+      counts.failedRunning = (counts.failedRunning ?? 0) + 1;
+    }
     switch (status) {
       case 'failed':
       case 'passed':
@@ -165,6 +173,7 @@ export function branchNavCount(counts: MainBranchCounts): NavCount {
   return {
     total: counts.total,
     failed: counts.failed,
+    ...(counts.failedRunning && { failedRunning: counts.failedRunning }),
     running: counts.running,
     queued: counts.queued,
     passed: counts.passed,

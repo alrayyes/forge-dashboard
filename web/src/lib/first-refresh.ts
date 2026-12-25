@@ -88,15 +88,17 @@ export function branchesLoading(
   return firstRefreshLoading(state);
 }
 
-// The Branches page reads its list on its own timer, so a first refresh that
-// finishes between two reads leaves it showing the empty list until the next
-// one. It reads again when the flag turns from false to true. A flag first
-// seen as true (a warm load) is not a flip: the list was read after it.
-export function firstRefreshJustFinished(
+// The Branches page reads its list once, so a list answered before the first
+// refresh finished stays empty unless it is read again. It is read again when
+// the flag turns from false to true. A flag first seen as true is no flip, yet
+// an empty answer to a read sent before it may still be older than the first
+// refresh: the two reads go out separately (#8619).
+export function firstRefreshCallsForRead(
   previous: boolean | null | undefined,
   next: boolean | null | undefined,
+  emptyReadBeforeDone: boolean,
 ): boolean {
-  return previous === false && next === true;
+  return next === true && (previous === false || emptyReadBeforeDone);
 }
 
 // What Insights and Webhooks may say about the dashboard read (#3367). Three

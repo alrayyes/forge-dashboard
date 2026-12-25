@@ -11,20 +11,28 @@
   let { installations }: { installations: InstallationView[] } = $props();
 
   const lacking = $derived(
-    installations.flatMap(({ id, name, missing }) =>
+    installations.flatMap(({ id, name, settingsUrl, missing }) =>
       missing?.length
-        ? [{ id, name, lines: missingPermissionLines({ missing }) }]
+        ? [
+            {
+              id,
+              name,
+              settingsUrl,
+              lines: missingPermissionLines({ missing }),
+            },
+          ]
         : [],
     ),
   );
   // Said apart and quietly: the board works without these.
   const unaccepted = $derived(
-    installations.flatMap(({ id, name, optional }) =>
+    installations.flatMap(({ id, name, settingsUrl, optional }) =>
       optional.length
         ? [
             {
               id,
               name,
+              settingsUrl,
               lines: optionalPermissionLines({ optionalMissing: optional }),
             },
           ]
@@ -44,6 +52,15 @@
             <li>{line}</li>
           {/each}
         </ul>
+        {#if installation.settingsUrl}
+          <a
+            href={installation.settingsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {installation.name} installation settings on GitHub (opens in a new tab)
+          </a>
+        {/if}
       </li>
     {/each}
   </ul>
@@ -85,5 +102,17 @@
   }
   .note {
     overflow-wrap: anywhere;
+  }
+  /* A link on a line of its own is a target of its own: at least 24px. */
+  a {
+    display: inline-block;
+    padding-block: 3px;
+  }
+  @media (max-width: 760px) {
+    a {
+      display: inline-flex;
+      align-items: center;
+      min-height: var(--tap);
+    }
   }
 </style>

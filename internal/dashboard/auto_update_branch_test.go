@@ -57,6 +57,13 @@ type fakeAutoUpdateBranchLister struct {
 	// The two defaults, off unless a test sets one.
 	enabledDefault    bool
 	rebaseBotsDefault bool
+	page              dashboard.PageAutoUpdate // the two page settings
+	pageErr           error
+}
+
+// PageAutoUpdate makes the fake a dashboard.PageAutoUpdateLister too.
+func (f *fakeAutoUpdateBranchLister) PageAutoUpdate(_ context.Context) (dashboard.PageAutoUpdate, error) {
+	return f.page, f.pageErr
 }
 
 // RebaseBotsSetting makes the fake a dashboard.RebaseBotsLister too.
@@ -866,6 +873,40 @@ func TestAggregator_Refresh_DependabotRebaseThenOnlyCancelled_WaitsThenRecreates
 		{Forge: dashboard.ForgeGitHub, Repo: "alrayyes/a", Number: 1, Author: "dependabot", CI: dashboard.CIFailure},
 	}
 	agg.Refresh(t.Context())
+	assert.Equal(t, []string{
+		"alrayyes/a#1: " + dashboard.DependabotRebaseComment,
+		"alrayyes/a#1: " + dashboard.DependabotRecreateComment,
+	}, src.comments())
+}
+
+// Checks that had already failed say nothing about a rebase Dependabot hasn't
+// pushed yet, so only the checks of a new head can ask for a recreate (#8610).
+func TestAggregator_Refresh_DependabotChecksAlreadyFailing_WaitsForTheRebasedHead(t *testing.T) {
+	t.Parallel()
+
+	src := &fakeCommenterAndUpdaterSource{fakeBranchUpdaterSource: fakeBranchUpdaterSource{fakeSource: fakeSource{result: dashboard.Result{ //nolint:modernize // see the neighbouring tests: the wrapper carries more fields than the embedded one
+		Health: dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: true},
+		PullRequests: []dashboard.PullRequest{
+			{Forge: dashboard.ForgeGitHub, Repo: "alrayyes/a", Number: 1, Behind: true, Author: "dependabot", CI: dashboard.CIFailure, HeadSHA: "before"},
+		},
+	}}}}
+	lister := &fakeAutoUpdateBranchLister{
+		enabled: map[string]struct{}{"github/alrayyes/a": {}},
+	}
+
+	agg := dashboard.NewAggregator([]dashboard.Source{src})
+	agg.EnableAutoUpdateBranch(lister)
+	agg.Refresh(t.Context())
+	agg.Refresh(t.Context())
+
+	assert.Equal(t, []string{"alrayyes/a#1: " + dashboard.DependabotRebaseComment}, src.comments(),
+		"the old head's failure is not the rebase's")
+
+	src.result.PullRequests = []dashboard.PullRequest{
+		{Forge: dashboard.ForgeGitHub, Repo: "alrayyes/a", Number: 1, Author: "dependabot", CI: dashboard.CIFailure, HeadSHA: "after"},
+	}
+	agg.Refresh(t.Context())
+
 	assert.Equal(t, []string{
 		"alrayyes/a#1: " + dashboard.DependabotRebaseComment,
 		"alrayyes/a#1: " + dashboard.DependabotRecreateComment,

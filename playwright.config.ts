@@ -114,7 +114,6 @@ const singleUserSpecs = [
   '**/bottom-nav-tap.spec.ts',
   '**/polling-only.spec.ts',
   '**/settings-repositories.spec.ts',
-  '**/settings-repositories-status-line.spec.ts',
   '**/settings-repositories-failing.spec.ts',
   '**/settings-repositories-one-line.spec.ts',
   '**/settings-repositories-ignore.spec.ts',
@@ -206,7 +205,6 @@ const singleUserSpecs = [
   '**/pull-request-merge-refusal.spec.ts',
   '**/pull-request-merge.spec.ts',
   '**/pull-request-merge-states.spec.ts',
-  '**/pull-request-renovate-rebase.spec.ts',
   '**/pull-request-status-area.spec.ts',
   '**/merge-wait-chip.spec.ts',
   '**/pull-request-update-branch.spec.ts',
@@ -403,6 +401,8 @@ const singleUserSpecs = [
   'tracked-links-in-dialogs.spec.ts',
   'tracked-links-in-popups.spec.ts',
   'tracked-links-in-related-band.spec.ts',
+  '**/account-menu.spec.ts',
+  '**/account-picture.spec.ts',
 ];
 
 // A spec missing from the list would be skipped without a word, so fail the

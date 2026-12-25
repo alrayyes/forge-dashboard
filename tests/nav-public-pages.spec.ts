@@ -137,7 +137,7 @@ test.describe('signed out', () => {
         ).toBeVisible();
         await expect(page.locator('header .brand')).toBeVisible();
         await expect(page.locator('header nav')).toHaveCount(0);
-        await expect(page.locator('#logout-button')).toHaveCount(0);
+        await expect(page.locator('#account-button')).toHaveCount(0);
         await expect(page.locator('nav.bottom-nav')).toHaveCount(0);
         await expect(page.getByRole('link', { name: 'Settings' })).toHaveCount(
           0,
