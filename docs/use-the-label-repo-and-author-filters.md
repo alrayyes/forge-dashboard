@@ -34,8 +34,9 @@ partial login saved by hand, such as `ren` for `renovate[bot]`, isn't offered.
 It's named under the filter bar with a **Clear** button, and it's dropped once
 you change the author control.
 
-Each repo shows its logo and each author their avatar. When there's no image,
-or it doesn't load, the first letter stands in. Images show only over HTTPS,
+Each repo shows its logo and each author their avatar, the same size and in
+the same ring as on a row. When there's no image, or it doesn't load, the first
+letter stands in. Images show only over HTTPS,
 and the server fetches them.
 
 ## The choices narrow each other
