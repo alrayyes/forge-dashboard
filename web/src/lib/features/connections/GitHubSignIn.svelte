@@ -2,29 +2,18 @@
   import ConnectionButton from "./ConnectionButton.svelte";
   import { startSignIn } from "./start.js";
 
-  // The one GitHub sign-in button, on the setup page and in Settings.
+  // The one GitHub sign-in button, on the setup page and the Account page.
   let {
     label,
     busyLabel,
-    variant = "primary",
-    name,
     returnTo,
-    blocked = false,
-    confirm,
     onstart,
     onfail,
   }: {
     label: string;
     busyLabel: string;
-    variant?: "primary" | "secondary";
-    // The accessible name, where it differs from the label.
-    name?: string;
     // Omitted means the setup page, as the API reads it.
-    returnTo?: "settings" | "account";
-    // Nothing may start now: leaving the page would lose what it has to say.
-    blocked?: boolean;
-    // Asked first; false starts nothing.
-    confirm?: () => Promise<boolean>;
+    returnTo?: "account";
     onstart: () => void;
     onfail: (message: string) => void;
   } = $props();
@@ -32,7 +21,6 @@
   let starting = $state(false);
 
   async function authorize() {
-    if (confirm && !(await confirm())) return;
     starting = true;
     onstart();
     const failed = await startSignIn("github", returnTo ? { returnTo } : {});
@@ -52,11 +40,9 @@
 />
 
 <ConnectionButton
-  {variant}
+  variant="primary"
   {label}
   {busyLabel}
-  {name}
   busy={starting}
-  disabled={blocked}
   onclick={authorize}
 />

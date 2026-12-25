@@ -20,8 +20,8 @@ or key on GitHub once the board works.
 **Remove saved app** forgets the App you saved in the board. Open **Settings,
 Connections**, find the GitHub App part of the GitHub card and choose it. The
 board asks first, then forgets the App, its secrets and every saved
-installation, and leaves the App installed on GitHub. It applies at once, and the
-board has no GitHub App until you add one.
+installation, and leaves the App installed on GitHub. It applies at once, and
+the board has no GitHub App until you add one.
 
 The card then says whether a linked GitHub sign-in was removed with the App and
 whether GitHub confirmed it revoked the access. If it didn't, revoke it in your
@@ -36,7 +36,8 @@ sign-in is the only way in. Add a passkey or allow another account first (see
 
 ## Disconnect
 
-**Disconnect** removes the link to your account and its token pair. It asks GitHub
-to revoke the App's grant for your account first. The App stays saved and
-installed, and the board keeps reading through its installations. To link again,
-connect. See [Disconnect a forge](disconnect-a-forge.md).
+**Disconnect**, on the Account page, removes the link to your account and its
+token pair. It asks GitHub to revoke the App's grant for your account first. The
+App stays saved and installed, and the board keeps reading through its
+installations. To link again, connect. See
+[Disconnect a forge](disconnect-a-forge.md).

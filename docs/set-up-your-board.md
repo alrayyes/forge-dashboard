@@ -5,13 +5,13 @@ A new board starts at **Set up Forge Board**, where you
 [set up with Forgejo](set-up-with-forgejo.md). "Set up your board" opens once,
 right after that. It has one block per forge. Connect one, both or neither.
 **Continue** shows once a forge has repositories, or is still counting them.
-Until then, **Skip for now** takes you to the board, and you connect later in
-**Settings, Connections**. **Sign out** is always there.
+Until then, **Skip for now** takes you to the board. Link GitHub later on
+**Account**, Forgejo in **Settings, Connections**. **Sign out** is always there.
 
 ## GitHub
 
-GitHub needs a GitHub App, so the block starts there. Step 1 shows the App
-card from Settings: [create the App](create-a-github-app-from-settings.md) or
+GitHub needs a GitHub App, so the block starts there. Step 1 shows the App card
+from Settings: [create the App](create-a-github-app-from-settings.md) or
 [enter one you already have](use-a-github-app-you-already-have.md). Both need
 the dashboard on HTTPS. You come back here with step 1 done and the App saved.
 If the server already has an App, step 1 is done and offers **Use a different
@@ -26,8 +26,8 @@ Until step 1 is done, the later steps say to do it first. Forgejo isn't
 affected. If creating the App fails, step 1 says why, in the same words as
 Settings.
 
-Linking saves installations you already have. [Signing in with
-it](sign-in-with-a-forge-account.md) is off until allowed.
+Linking saves installations you already have.
+[Signing in with it](sign-in-with-a-forge-account.md) is off until allowed.
 
 If an organization owner has to approve the installation, GitHub sends you back
 without naming the account. The page says one is waiting. Press **Check again**
@@ -47,9 +47,8 @@ again**.
 4. Paste the instance address and the app's Client ID here, then press **Link
    Forgejo**.
 
-The board reads Forgejo with this account.
-
-The Client ID is public. This page takes no token.
+The board reads Forgejo with this account. The Client ID is public. This page
+takes no token.
 
 ## When it fails
 
@@ -69,5 +68,5 @@ restart, sign in again instead.
 - Installing the App or changing its repositories on GitHub takes you to
   Settings, unless you started the install on this page.
 
-To connect one later, see [Connect GitHub](connect-github.md) and
+To connect later, see [Connect GitHub](connect-github.md) and
 [Connect Forgejo](connect-forgejo.md).

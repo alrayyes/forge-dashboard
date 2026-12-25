@@ -189,16 +189,18 @@ test('nothing is sent while the first read has not landed', async () => {
   expect(sent).toEqual([]);
 });
 
-test('nothing is sent while a disconnect runs', async () => {
+test('nothing is sent while the GitHub App is being changed', async () => {
   const sent: string[] = [];
   const { form } = open([
     { match: /^\/api\/v1\/settings/, onCall: (b) => sent.push(b) },
   ]);
   await show(form);
-  form.disconnecting = 'github';
+  form.appBusy = true;
   await form.save(new SubmitEvent('submit'));
   expect(sent).toEqual([]);
-  expect(form.status).toBe('Wait for the disconnect to finish, then save.');
+  expect(form.status).toBe(
+    'Wait for the GitHub App change to finish, then save.',
+  );
   expect(form.statusKind).toBe('error');
 });
 
@@ -210,29 +212,4 @@ test('a read that failed turns saving off and says why', async () => {
     .element(page.getByText('Settings could not be loaded.'))
     .toBeVisible();
   expect(form.statusKind).toBe('error');
-});
-
-test('a refusal held for the hidden address is gone when a disconnect brings the field back', async () => {
-  const { form } = open([], {
-    saved: {
-      ...settings,
-      forgejoOAuthConnected: true,
-    } as Schema<'SettingsResponse'>,
-  });
-  // The server refused the address, and the field was hidden when it did.
-  form.fieldErrors = { forgejoUrl: 'Instance URL must be a URL' };
-  await show(form);
-  await expect
-    .element(page.getByLabelText('Instance URL'))
-    .not.toBeInTheDocument();
-  await form.afterDisconnect('forgejo', {
-    kind: 'removed',
-    settings: settings as never,
-    revokeUnconfirmed: false,
-  });
-  await expect.element(byId('forgejo-url')).toBeVisible();
-  expect(form.fieldErrors.forgejoUrl).toBeUndefined();
-  await expect
-    .element(page.getByText('Instance URL must be a URL'))
-    .not.toBeInTheDocument();
 });

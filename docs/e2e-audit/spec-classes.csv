@@ -249,7 +249,6 @@ popup-focus-fallback-sites.spec.ts,4.289,7,0,C,,4.3
 pr-author-avatar.spec.ts,5.956,13,7,A,,2.7
 pr-auto-update.spec.ts,20.546,13,5,C,,12.6
 pr-details-cache.spec.ts,32.246,13,12,A,,2.5
-pr-details-dependabot-description.spec.ts,6.584,2,2,A,,0.0
 pr-details-description-scroll.spec.ts,21.686,5,5,A,,0.0
 pr-details-dialog.spec.ts,42.13,38,26,A,,13.3
 pr-details-images.spec.ts,22.962,11,11,A,,0.0
@@ -335,12 +334,12 @@ search-single-row.spec.ts,29.579,8,4,A,web/src/lib/help/search.test.ts,14.8
 section-header.spec.ts,16.201,4,3,A,,4.1
 segment-single-choice.spec.ts,27.173,16,12,A,,6.8
 service-status.spec.ts,16.647,9,7,A,web/src/lib/service-status.test.ts,3.7
-settings-connect.spec.ts,26.269,24,12,A,,13.1
+settings-connect.spec.ts,26.269,14,7,A,,13.1
 settings-control-border.spec.ts,3.074,2,2,A,,0.0
 settings-counts-after-save.spec.ts,13.395,6,2,C,,8.9
 settings-field-errors.spec.ts,1.171,3,2,B,,0.4
 settings-github-app-create.spec.ts,5.841,3,3,A,,0.0
-settings-github-app.spec.ts,29.389,9,7,A,,6.5
+settings-github-app.spec.ts,29.389,10,8,A,,5.9
 settings-groups.spec.ts,41.229,9,7,A,web/src/lib/settings-groups.test.ts,9.2
 settings-ignore-counts.spec.ts,4.144,8,2,C,,3.1
 settings-ignore-issues.spec.ts,15.653,19,5,C,,11.5
@@ -351,7 +350,6 @@ settings-repositories-failing.spec.ts,8.475,4,1,C,,6.4
 settings-repositories-ignore.spec.ts,24.959,6,3,A,,12.5
 settings-repositories-offered-filters.spec.ts,3.303,3,2,A,web/src/lib/RepositoriesSection.component.ts (proven),1.1
 settings-repositories-one-line.spec.ts,18.658,11,8,A,,5.1
-settings-repositories-status-line.spec.ts,1.772,3,0,C,,1.8
 settings-repositories-toggle-filters.spec.ts,20.738,3,2,A,,6.9
 settings-repositories.spec.ts,9.139,16,6,C,,5.7
 settings-sign-in-opt-in.spec.ts,3.815,1,1,A,,0.0

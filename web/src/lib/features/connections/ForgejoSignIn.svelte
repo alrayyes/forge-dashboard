@@ -1,5 +1,4 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
   import { startSignIn } from "./start.js";
 
   // The address, Client ID and button of a Forgejo sign-in. The setup page
@@ -15,7 +14,6 @@
     label,
     busyLabel,
     onstart,
-    actions,
     blocked = false,
     confirm,
   }: {
@@ -27,8 +25,6 @@
     label: string;
     busyLabel: string;
     onstart?: () => void;
-    // Puts the button in a row with others.
-    actions?: Snippet<[Snippet]>;
     // Nothing may start now, not even by Enter in a field.
     blocked?: boolean;
     // Asked first; false starts nothing.
@@ -116,11 +112,7 @@
       {problem}
     </p>
   {/if}
-  {#if actions}
-    {@render actions(button)}
-  {:else}
-    {@render button()}
-  {/if}
+  {@render button()}
 {/snippet}
 
 {#snippet button()}

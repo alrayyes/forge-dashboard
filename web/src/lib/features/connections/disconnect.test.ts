@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { disconnect, follow, recheck, savedFields } from './disconnect';
+import { disconnect, follow } from './disconnect';
 
 const linked = {
   githubOAuthConnected: true,
@@ -154,240 +154,26 @@ describe('disconnect', () => {
   });
 });
 
-// Before the Save that follows a failed disconnect.
-describe('recheck', () => {
-  const read = (settings: unknown) => server(noContent(), settings).fetcher;
-  const both = ['github', 'forgejo'] as const;
-
-  test('nothing to trust: not read', async () => {
-    expect(await recheck(['forgejo'], linked, read('lost'))).toEqual({
-      kind: 'unread',
-    });
-    const broken = async () => status(500);
-    expect(await recheck(['forgejo'], linked, broken)).toEqual({
-      kind: 'unread',
-    });
-  });
-
-  // A Save waits on this read, with every other write held off.
-  test('a read that never answers is given up on', async () => {
-    const hangs = (_: string, init?: RequestInit) =>
-      new Promise<Response>((_, reject) => {
-        init?.signal?.addEventListener('abort', () => reject(new Error()));
-      });
-    const gaveUp = new AbortController();
-    const answer = recheck(['forgejo'], linked, hangs, gaveUp.signal);
-    gaveUp.abort();
-    expect(await answer).toEqual({ kind: 'unread' });
-  });
-
-  test('and it sets a time limit of its own', async () => {
-    const { calls, fetcher } = server(noContent(), linked);
-    await recheck(['forgejo'], linked, fetcher);
-    expect(calls[0]?.init?.signal).toBeInstanceOf(AbortSignal);
-  });
-
-  test('401 is a session that ended', async () => {
-    const ended = async () => status(401);
-    expect(await recheck(['forgejo'], linked, ended)).toEqual({
-      kind: 'signed-out',
-    });
-  });
-
-  test('the doubted forges are as they were, whatever else changed', async () => {
-    const now = { ...linked, githubAppInstalled: false };
-    expect(await recheck(['forgejo'], linked, read(now))).toEqual({
-      kind: 'unchanged',
-    });
-  });
-
-  test('names each doubted forge that changed, partly or wholly', async () => {
-    const now = { ...githubGone, forgejoUrl: '' };
-    expect(await recheck(both, linked, read(now))).toEqual({
-      kind: 'changed',
-      settings: now,
-      forges: ['github', 'forgejo'],
-    });
-  });
-});
-
 describe('follow', () => {
-  // One answer can carry news of both: all of it lands on the form at once.
-  test('every forge the server changed has its fields follow', () => {
-    const neither = {
-      ...githubGone,
-      forgejoOAuthConnected: false,
-      forgejoUrl: 'https://other.example.com',
-    };
-    expect(follow(linked, neither, [], 'github').fields).toEqual({
-      forgejoUrl: 'https://other.example.com',
-    });
-  });
-
-  test('an answer that changed nothing touches no field', () => {
-    expect(follow(linked, linked, ['github', 'forgejo'])).toEqual({
-      fields: {},
-      gone: [],
-      revokeUnconfirmed: false,
-    });
-  });
-
-  test('a doubted forge found gone is settled, GitHub unconfirmed', () => {
-    expect(follow(linked, githubGone, ['github'])).toMatchObject({
-      gone: ['github'],
-      revokeUnconfirmed: true,
-    });
-    expect(follow(linked, forgejoGone, ['forgejo'])).toMatchObject({
-      gone: ['forgejo'],
-      revokeUnconfirmed: false,
-    });
-    const token = { ...linked, githubOAuthConnected: false };
-    expect(follow(token, githubGone, ['github']).revokeUnconfirmed).toBe(false);
-  });
-});
-
-// Save never sends an address other than the one the server holds, whatever
-// order two disconnects, their late finishes and the Saves come in.
-describe('two forges', () => {
-  type Name = 'github' | 'forgejo';
-  type Answer = 'done' | 'lost' | 'refused';
-  const gone = { github: githubGone, forgejo: forgejoGone };
-
-  // The server's copy, the form, and what the page last knew, with the
-  // disconnects that finish late.
-  function world() {
-    const w = {
-      held: { ...linked } as typeof linked,
-      known: { ...linked },
-      doubted: new Set<Name>(),
-      late: [] as [number, Name][],
-      form: {
-        forgejoUrl: linked.forgejoUrl,
-      } as Record<string, unknown>,
-    };
-    const remove = (forge: Name) => {
-      const empty = Object.fromEntries(
-        Object.entries(gone[forge]).filter(([key]) => key.startsWith(forge)),
-      );
-      w.held = { ...w.held, ...empty };
-    };
-    const take = (after: typeof linked, removed?: Name) => {
-      const taken = follow(w.known, after, w.doubted, removed);
-      w.known = after;
-      Object.assign(w.form, taken.fields);
-      for (const forge of taken.gone) w.doubted.delete(forge);
-    };
-    const finish = (at: number) => {
-      for (const [when, forge] of w.late) if (when === at) remove(forge);
-    };
-    const answerDelete = (answer: Answer, url: string) => {
-      if (answer === 'refused') return status(500);
-      if (answer === 'lost') throw new TypeError('network');
-      remove(url.endsWith('github') ? 'github' : 'forgejo');
-      return noContent();
-    };
-    const fetcher = (answer: Answer) => async (url: string, i?: RequestInit) =>
-      i?.method === 'DELETE'
-        ? answerDelete(answer, url)
-        : Response.json(w.held);
-    return { w, take, finish, fetcher };
-  }
-
-  async function disconnectAll(
-    ctx: ReturnType<typeof world>,
-    order: Name[],
-    answers: Answer[],
-    finishes: number[],
-  ) {
-    const { w, take, finish, fetcher } = ctx;
-    for (const [turn, forge] of order.entries()) {
-      if (turn === 1) finish(0);
-      const answer = answers[turn] as Answer;
-      if (answer === 'lost') w.late.push([finishes[turn] as number, forge]);
-      const result = await disconnect(forge, w.known, fetcher(answer));
-      settle(ctx, forge, result);
-    }
-  }
-
-  function settle(
-    ctx: ReturnType<typeof world>,
-    forge: Name,
-    result: Awaited<ReturnType<typeof disconnect>>,
-  ) {
-    if (result.kind === 'signed-out') throw new Error('signed out');
-    const removed = result.kind === 'removed';
-    if (removed) ctx.w.doubted.delete(forge);
-    else ctx.w.doubted.add(forge);
-    if (result.settings) ctx.take(result.settings, removed ? forge : undefined);
-  }
-
-  function expectTheServersAddress(ctx: ReturnType<typeof world>) {
-    expect(ctx.w.form.forgejoUrl).toBe(ctx.w.held.forgejoUrl);
-  }
-
-  async function play(
-    order: Name[],
-    answers: Answer[],
-    // When each lost one finishes: before the second disconnect, before the
-    // first Save, or before the second.
-    finishes: number[],
-  ) {
-    const ctx = world();
-    await disconnectAll(ctx, order, answers, finishes);
-
-    let sent = 0;
-    for (const at of [1, 2, 3]) {
-      ctx.finish(at);
-      const now = await recheck(
-        ctx.w.doubted,
-        ctx.w.known,
-        ctx.fetcher('done'),
-      );
-      if (now.kind === 'changed') {
-        ctx.take(now.settings as typeof linked);
-        continue;
-      }
-      sent += 1;
-      expectTheServersAddress(ctx);
-    }
-    expect(sent).toBeGreaterThan(0);
-  }
-
-  const answers: Answer[] = ['done', 'lost', 'refused'];
-  const times = (answer: Answer) => (answer === 'lost' ? [0, 1, 2] : [0]);
-  const cases = (
-    [
-      ['github', 'forgejo'],
-      ['forgejo', 'github'],
-    ] as Name[][]
-  ).flatMap((order) =>
-    answers.flatMap((a) =>
-      answers.flatMap((b) =>
-        times(a).flatMap((at) =>
-          times(b).map((bt) => ({ order, given: [a, b], when: [at, bt] })),
-        ),
-      ),
-    ),
-  );
-
-  test.each(cases)('$order, answered $given, finishing $when', async (c) => {
-    await play(c.order, c.given, c.when);
-  });
-});
-
-describe('savedFields', () => {
-  test('removed: every field of that forge takes what the server holds', () => {
-    expect(savedFields('github', true, linked, githubGone)).toEqual({});
-    expect(savedFields('forgejo', true, linked, forgejoGone)).toEqual({
-      forgejoUrl: 'https://git.example.com',
-    });
-  });
-
-  test('not removed: only what the server changed, so edits stay', () => {
-    expect(savedFields('forgejo', false, linked, linked)).toEqual({});
-    const after = { ...linked, forgejoUrl: '' };
-    expect(savedFields('forgejo', false, linked, after)).toEqual({
+  test('a forge disconnected since overwrites its fields', () => {
+    const token = { ...linked, forgejoOAuthConnected: true };
+    const gone = { ...token, forgejoOAuthConnected: false, forgejoUrl: '' };
+    expect(follow(token, gone)).toEqual({ forgejoUrl: '' });
+    // The address can outlive the sign-in.
+    expect(follow(linked, { ...forgejoGone, forgejoUrl: '' })).toEqual({
       forgejoUrl: '',
     });
+  });
+
+  test('an address the server changed follows', () => {
+    const after = { ...linked, forgejoUrl: 'https://other.example.com' };
+    expect(follow(linked, after)).toEqual({
+      forgejoUrl: 'https://other.example.com',
+    });
+  });
+
+  test('an answer that changed no address touches no field', () => {
+    expect(follow(linked, linked)).toEqual({});
+    expect(follow(linked, githubGone)).toEqual({});
   });
 });

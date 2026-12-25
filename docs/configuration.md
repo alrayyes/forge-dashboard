@@ -1,9 +1,8 @@
 # Configuration
 
-Everything the process itself needs is environment variables — no
-config file, and nothing forge-related, since that's set from Settings now (see
-[Connect GitHub](connect-github.md) and
-[Connect Forgejo](connect-forgejo.md)):
+Everything the process itself needs is environment variables — no config file,
+and nothing forge-related, since that's set from Settings now (see
+[Connect GitHub](connect-github.md) and [Connect Forgejo](connect-forgejo.md)):
 
 | Variable                  | Required | Default                    | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | ------------------------- | -------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -27,49 +26,46 @@ config file, and nothing forge-related, since that's set from Settings now (see
 | `FEDERATED_AVATARS`       | no       | `on`                       | Whether the server fetches avatars from Gravatar and Libravatar when a forge links or redirects there. Those services receive the avatar hash, the server's IP address and its `User-Agent`. Set `off` (or `false`, `0`) and no request goes to them; the author shows an initial. A saved instance on one of those hosts still serves its own images. A value that isn't understood also turns it off, and the log says so. See [Privacy](../README.md#privacy).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `LOG_LEVEL`               | no       | `info`                     | `debug`, `info`, `warn`, or `error`. `debug` logs every outbound request to GitHub, Forgejo and OSV (method, URL) — turn it on to diagnose a request-volume spike from the process's own logs instead of reasoning about the code from the outside.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
-Repository discovery is automatic. With a linked account, the dashboard
-lists every repository you have push access to — on GitHub, one GraphQL
-query returns that whole list along with every repo's open pull requests,
-open issues, and CI status in a single request (drawing from GraphQL's
-own separate rate-limit pool, not the REST budget everything else on the
-account shares); on Forgejo, `GET /user/repos`. A GitHub App installation
-discovers its repos differently, because GraphQL's `viewer` field means "the
-authenticated user," which an installation access token has none of, so
-this path lists the installation's own granted repos via REST
-`GET /installation/repositories` instead, then still fetches each one's
-open pull requests/issues/CI status via GraphQL (`repository(owner:,
-name:)`, which has no such restriction). Either way
-there's no per-repo allowlist to maintain — archived and forked
-repositories are excluded automatically, on both forges, in every mode.
-On Forgejo, a mirrored repository is excluded too — a pull mirror has no
-pull requests or issues of its own to poll, and its canonical home is
-whichever forge it's mirrored from.
+Repository discovery is automatic. With a linked account, the dashboard lists
+every repository you have push access to — on GitHub, one GraphQL query returns
+that whole list along with every repo's open pull requests, open issues, and CI
+status in a single request (drawing from GraphQL's own separate rate-limit pool,
+not the REST budget everything else on the account shares); on Forgejo,
+`GET /user/repos`. A GitHub App installation discovers its repos differently,
+because GraphQL's `viewer` field means "the authenticated user," which an
+installation access token has none of, so this path lists the installation's own
+granted repos via REST `GET /installation/repositories` instead, then still
+fetches each one's open pull requests/issues/CI status via GraphQL
+(`repository(owner:, name:)`, which has no such restriction). Either way there's
+no per-repo allowlist to maintain — archived and forked repositories are
+excluded automatically, on both forges, in every mode. On Forgejo, a mirrored
+repository is excluded too — a pull mirror has no pull requests or issues of its
+own to poll, and its canonical home is whichever forge it's mirrored from.
 
 Each pull request also carries its review state (`review` in
 `/api/v1/dashboard`: decision, approvals, requested reviewers). The **Ready**
-and **Needs review** pills read the server's own answers,
-`readyToMerge` and `needsReview` on each pull request, so the page holds no
-definition of either. On GitHub that rides on fields of the same GraphQL query,
-so it costs no extra requests. On Forgejo the requested reviewers come with the
-pull request list, but approvals take one `GET
-/repos/{owner}/{repo}/pulls/{index}/reviews` call per open, non-draft pull
-request. Those results are cached until the pull request's `updated_at` changes,
-so after the first refresh a quiet dashboard spends none of them. A pull request
-that closed or merged drops out of that cache on the next refresh of its repo. A
-pull request whose review state couldn't be read has no `review` and never
-matches the filter. Needs review means a review is outstanding: the forge
-requires one, or a reviewer was asked and hasn't answered. A pull request nobody
-was asked to review doesn't count.
+and **Needs review** pills read the server's own answers, `readyToMerge` and
+`needsReview` on each pull request, so the page holds no definition of either.
+On GitHub that rides on fields of the same GraphQL query, so it costs no extra
+requests. On Forgejo the requested reviewers come with the pull request list,
+but approvals take one `GET /repos/{owner}/{repo}/pulls/{index}/reviews` call
+per open, non-draft pull request. Those results are cached until the pull
+request's `updated_at` changes, so after the first refresh a quiet dashboard
+spends none of them. A pull request that closed or merged drops out of that
+cache on the next refresh of its repo. A pull request whose review state
+couldn't be read has no `review` and never matches the filter. Needs review
+means a review is outstanding: the forge requires one, or a reviewer was asked
+and hasn't answered. A pull request nobody was asked to review doesn't count.
 
-The **Review requested** pill keeps the pull requests that ask
-you in particular: `reviewRequestedFromMe` on each pull request, which the
-server matches, ignoring case, against your login on that forge. With a GitHub
-account connected that's the account's own login, and on Forgejo the linked
-account's name. With no account linked on a forge, none of that forge's pull
-requests match. The board never waits for GitHub to say who you are, so just
-after a restart the mark can take one more update to appear. It adds no
-requests to each refresh, since the requested reviewers' names come with the
-data already fetched.
+The **Review requested** pill keeps the pull requests that ask you in
+particular: `reviewRequestedFromMe` on each pull request, which the server
+matches, ignoring case, against your login on that forge. With a GitHub account
+connected that's the account's own login, and on Forgejo the linked account's
+name. With no account linked on a forge, none of that forge's pull requests
+match. The board never waits for GitHub to say who you are, so just after a
+restart the mark can take one more update to appear. It adds no requests to each
+refresh, since the requested reviewers' names come with the data already
+fetched.
 
 Each pull request also counts its review comments, `reviewComments` in
 `/api/v1/dashboard`, and the review threads still open, `unresolvedThreads`.
@@ -77,10 +73,10 @@ Ordinary conversation comments are counted apart, as `conversationComments`, and
 the row's comment pill shows the sum of the two. GitHub reads the review numbers
 from the review threads in the pull request query, so it costs no request. It
 reads the first 30 threads, so a pull request with more reports fewer than it
-has. Forgejo's count is the sum of each review's
-comments from the reviews call that already feeds `review`, so a draft
-reports 0. Forgejo gives no resolved state without a request per review, so its
-`unresolvedThreads` is `null`: unknown, not zero.
+has. Forgejo's count is the sum of each review's comments from the reviews call
+that already feeds `review`, so a draft reports 0. Forgejo gives no resolved
+state without a request per review, so its `unresolvedThreads` is `null`:
+unknown, not zero.
 
 `lastCommentAt` says when the newest comment, conversation or review, was
 written: its creation time, so an edit doesn't move it. GitHub reads it from the
@@ -89,52 +85,51 @@ the first 30 review threads, so it costs no request. Forgejo's pull request
 payload has only a count, so the newest conversation comment is read with one
 request per pull request, at most 10 a refresh across a repository's pull
 requests and issues, and kept until the pull request changes. A pull request
-with line comments, or a draft, leaves the field out there.
-GitHub returns the oldest 30 review threads, so on a pull request with more than
-30 a newer comment in a later thread is missed and the time can read older than
-the truth.
+with line comments, or a draft, leaves the field out there. GitHub returns the
+oldest 30 review threads, so on a pull request with more than 30 a newer comment
+in a later thread is missed and the time can read older than the truth.
 
 Each row shows that as a pill under the title, after the labels, the linked
-issues and the shipped pill, at the same size as those chips. While threads
-are still unresolved it is outlined, with an amber dot and `2 open`: only the
-open count, since that's the part to act on. The total stays in the pill's
-accessible name, in its tip and in the pull request's pop-up. Otherwise, when
-every thread is resolved, the server sent no open count or the forge can't say
-(Forgejo, where `unresolvedThreads` is `null`), the pill has no fill or outline,
-only an icon and the number of comments, review and conversation together.
-A pull request with no comments shows nothing. The pill is a link to the pull
-request's files-and-review view on the forge, or to the pull request itself when
-it has only conversation comments, opened in a new tab. Its accessible name is
-the full sentence, such as "7 review comments, 2 unresolved threads", or "3
-comments" once a conversation comment is in the count.
-Hovering the pill, or focusing it by keyboard, shows a tip with the same
-sentence and, where the server sent `lastCommentAt`, when the newest comment
-was written: "3 comments, 1 open thread. Last comment 2 hours ago." The tip
-holds no comment text. Escape hides it and focus stays on the pill. Where the
-time is unknown, the tip leaves that sentence out.
+issues and the shipped pill, at the same size as those chips. While threads are
+still unresolved it is outlined, with an amber dot and `2 open`: only the open
+count, since that's the part to act on. The total stays in the pill's accessible
+name, in its tip and in the pull request's pop-up. Otherwise, when every thread
+is resolved, the server sent no open count or the forge can't say (Forgejo,
+where `unresolvedThreads` is `null`), the pill has no fill or outline, only an
+icon and the number of comments, review and conversation together. A pull
+request with no comments shows nothing. The pill is a link to the pull request's
+files-and-review view on the forge, or to the pull request itself when it has
+only conversation comments, opened in a new tab. Its accessible name is the full
+sentence, such as "7 review comments, 2 unresolved threads", or "3 comments"
+once a conversation comment is in the count. Hovering the pill, or focusing it
+by keyboard, shows a tip with the same sentence and, where the server sent
+`lastCommentAt`, when the newest comment was written: "3 comments, 1 open
+thread. Last comment 2 hours ago." The tip holds no comment text. Escape hides
+it and focus stays on the pill. Where the time is unknown, the tip leaves that
+sentence out.
 
 `awaitingWorkflowApproval` is true when GitHub is holding a workflow run on the
 head commit until someone approves it (a check run counted as `ACTION_REQUIRED`
 in the checks summary). It adds no request, and it is false when that summary
-belongs to an earlier commit. Runs a first-time contributor's pull request
-holds create no check runs, so when a required check hasn't reported the
-dashboard asks the repository's Actions runs for the head commit once, and a
-held run sets it too, with `ci` failing instead of pending. It can be true
-while `ci` is pending or failing for another reason. A third-party check that
-concludes `action_required` counts too. Forgejo
-always reports false. The page reads `runAwaitingApproval` (`waiting`,
-`not_waiting` or `unknown`) instead, which says `unknown` where this field can
-only say false; `awaitingWorkflowApproval` stays on the API for now.
+belongs to an earlier commit. Runs a first-time contributor's pull request holds
+create no check runs, so when a required check hasn't reported the dashboard
+asks the repository's Actions runs for the head commit once, and a held run sets
+it too, with `ci` failing instead of pending. It can be true while `ci` is
+pending or failing for another reason. A third-party check that concludes
+`action_required` counts too. Forgejo always reports false. The page reads
+`runAwaitingApproval` (`waiting`, `not_waiting` or `unknown`) instead, which
+says `unknown` where this field can only say false; `awaitingWorkflowApproval`
+stays on the API for now.
 
-The **Conflicting** pill keeps the pull requests with a merge conflict, so
-they can be fixed in one pass. It reads the `mergeStatus` of each pull request,
+The **Conflicting** pill keeps the pull requests with a merge conflict, so they
+can be fixed in one pass. It reads the `mergeStatus` of each pull request,
 `conflicting`, the same field behind the row's conflict warning, so the page
 holds no rule of its own. A draft that conflicts is listed too.
 
-The **Out of date** pill keeps the pull requests whose base branch has
-moved on, so they can be updated in one pass. It reads the `behind` and `empty`
-fields of each pull request, and leaves out an empty pull request,
-which has nothing to update.
+The **Out of date** pill keeps the pull requests whose base branch has moved on,
+so they can be updated in one pass. It reads the `behind` and `empty` fields of
+each pull request, and leaves out an empty pull request, which has nothing to
+update.
 
 Draft pull requests are left out of `/api/v1/dashboard` by default, since
 nothing can be merged or updated on one. The response says how many it left out
@@ -159,55 +154,53 @@ When a refresh against a forge fails (a rate limit, a timeout, an error from its
 API), the dashboard keeps showing that forge's last good pull requests, issues
 and repos instead of none, and the forge's health carries `staleSince`, the time
 that data was fetched, next to `reachable: false`. The next good refresh
-replaces it. After a restart the saved rows come back the same way, aged from the
-forge's last full read (see
+replaces it. After a restart the saved rows come back the same way, aged from
+the forge's last full read (see
 [When a forge is slow](when-a-forge-is-slow-or-cant-be-reached.md)), but the
 forge carries `starting: true` and no `errorKind`: it has not been heard from,
 so it is not an outage until a fetch fails or three passes in a row go
-unanswered. A forge that has never fetched successfully has nothing to
-show. For what the dashboard does while a forge is limited, see
+unanswered. A forge that has never fetched successfully has nothing to show. For
+what the dashboard does while a forge is limited, see
 [Read the rate limit gauges](read-the-rate-limit-gauges.md).
 
 ## Reserve for your own actions
 
 On GitHub the dashboard holds back 10% of each of the REST and GraphQL budgets
-(never less than 50 points) for the things you click (Merge, Update branch,
-the bot rebases, Close, and Enable auto-merge). Scheduled refreshes, polls,
-webhook refreshes, and webhook maintenance wait for the reset instead of
-spending it; your actions and Refresh now don't. The size is fixed and has no
-environment variable. To spend less in
-the background, raise `REFRESH_INTERVAL` or `CI_POLL_INTERVAL`. Forgejo reports
-no budget, so nothing is held back there. See
-[The reserve for your own actions](the-reserve-for-your-own-actions.md).
+(never less than 50 points) for the things you click (Merge, Update branch, the
+bot rebases, Close, and Enable auto-merge). Scheduled refreshes, polls, webhook
+refreshes, and webhook maintenance wait for the reset instead of spending it;
+your actions and Refresh now don't. The size is fixed and has no environment
+variable. To spend less in the background, raise `REFRESH_INTERVAL` or
+`CI_POLL_INTERVAL`. Forgejo reports no budget, so nothing is held back there.
+See [The reserve for your own actions](the-reserve-for-your-own-actions.md).
 
 ## Forgejo OAuth
 
-You link your Forgejo account
-[from Settings](connect-forgejo.md). The
-dashboard then holds a short-lived access token and a refresh token, encrypted
-with the same key as the other saved credentials, and renews the pair itself.
-You link it from the [setup page](set-up-your-board.md) or Settings, with the
-Client ID of an OAuth app you register on your own Forgejo (**Confidential
-client** turned off). The Client ID is public and is kept so refreshes can name
-it. There is nothing to set on the server: `FORGEJO_OAUTH_CLIENT_ID` and
+You link your Forgejo account [from Settings](connect-forgejo.md). The dashboard
+then holds a short-lived access token and a refresh token, encrypted with the
+same key as the other saved credentials, and renews the pair itself. You link it
+from the [setup page](set-up-your-board.md) or Settings, with the Client ID of
+an OAuth app you register on your own Forgejo (**Confidential client** turned
+off). The Client ID is public and is kept so refreshes can name it. There is
+nothing to set on the server: `FORGEJO_OAUTH_CLIENT_ID` and
 `FORGEJO_OAUTH_CLIENT_SECRET` are no longer read, and the server logs one
 warning at start while either is set. A link made with that client is removed at
 start, so link your account again. Passkey sign-in is unaffected.
 
-[Disconnecting](disconnect-a-forge.md) removes the link and its tokens, and keeps
-the instance address and Client ID.
+[Disconnecting](disconnect-a-forge.md) removes the link and its tokens, and
+keeps the instance address and Client ID.
 
 To turn it on:
 
-1. On your Forgejo, open **Settings, Applications, Manage OAuth 2.0
-   apps** and create an app. Turn **Confidential client** off.
+1. On your Forgejo, open **Settings, Applications, Manage OAuth 2.0 apps** and
+   create an app. Turn **Confidential client** off.
 2. Set its redirect URI to your `RP_ORIGIN` followed by
    `/api/v1/connections/forgejo/callback`, for example
    `https://dash.example.com/api/v1/connections/forgejo/callback`. The match is
-   exact, so a different scheme, host or port is refused.
-   When the link is made or fails, the browser goes back to the page the sign-in
-   started on: the [first-login setup page](set-up-your-board.md) (`/setup`) or
-   Settings, with `?error=<code>` after a failure.
+   exact, so a different scheme, host or port is refused. When the link is made
+   or fails, the browser goes back to the page the sign-in started on: the
+   [first-login setup page](set-up-your-board.md) (`/setup`) or Settings, with
+   `?error=<code>` after a failure.
 3. Enter your instance address and the app's Client ID on the setup page or
    Settings.
 
@@ -219,50 +212,46 @@ else. The dashboard doesn't follow redirects when it asks for a token, and an
 error from the instance is reduced to its status and error code before it is
 logged.
 
-Forgejo rotates the refresh token on every refresh. If the process stops after
-a refresh but before the new pair is saved, the old refresh token no longer
-works and the link is lost. Sign in again. The dashboard notices when the
-instance refuses a refresh token and reports it as `forgejoOAuthNeedsSignIn`
-(see [Connect Forgejo](connect-forgejo.md)); a refresh that fails because the
+Forgejo rotates the refresh token on every refresh. If the process stops after a
+refresh but before the new pair is saved, the old refresh token no longer works
+and the link is lost. Sign in again. The dashboard notices when the instance
+refuses a refresh token and reports it as `forgejoOAuthNeedsSignIn` (see
+[Connect Forgejo](connect-forgejo.md)); a refresh that fails because the
 instance is down or busy doesn't count, and neither does a refusal of the
-dashboard's own client id (`invalid_client`), which signing in
-again doesn't fix. A failed renewal is logged with a redacted reason and kept
-as a
+dashboard's own client id (`invalid_client`), which signing in again doesn't
+fix. A failed renewal is logged with a redacted reason and kept as a
 `token_refresh` server event, on GitHub and Forgejo alike. A repeat of the same
 failure within five minutes is left out of both.
 
 **Signing in again** replaces the link without disconnecting first: start the
-same flow while an account is linked. The old link stays saved until the new
-one is. Leave the Client ID out and the same
-instance gets the saved one. By default, Forgejo also retires a client's old
-refresh token as soon as it issues a new one. So if a sign-in fails after you
-approved it on the consent page, the old link may work only until its access
-token expires. Sign in again.
+same flow while an account is linked. The old link stays saved until the new one
+is. Leave the Client ID out and the same instance gets the saved one. By
+default, Forgejo also retires a client's old refresh token as soon as it issues
+a new one. So if a sign-in fails after you approved it on the consent page, the
+old link may work only until its access token expires. Sign in again.
 
-Signing in to the dashboard with Forgejo exchanges a code too, so it retires
-the link's refresh token in the same way. So when the account and instance are
-the connected ones, the dashboard stores the new pair as the connection's, and
+Signing in to the dashboard with Forgejo exchanges a code too, so it retires the
+link's refresh token in the same way. So when the account and instance are the
+connected ones, the dashboard stores the new pair as the connection's, and
 `forgejoOAuthNeedsSignIn` is cleared. Any other account leaves the connection as
 it was. If the dashboard can't read whose pair it got, or can't save it, the old
 refresh token is already retired: once the access token expires, the link
 reports `forgejoOAuthNeedsSignIn`. Signing in again fixes it.
 
 While an account is linked, saving settings can't change the Forgejo instance
-URL: the token belongs to that instance and is never sent anywhere else. To
-move to another instance, disconnect on
-[Settings, Connections](connect-forgejo.md), then connect to
-the new one. The [API](api.md) can also sign in to the new instance directly
-(`POST /api/v1/connections/forgejo`), which Settings doesn't offer. Either way,
-the [choices made on the old instance are
-deleted](move-to-another-forgejo-instance.md).
+URL: the token belongs to that instance and is never sent anywhere else. To move
+to another instance, disconnect on the [Account page](disconnect-a-forge.md),
+then [connect to the new one](connect-forgejo.md). The [API](api.md) can also
+sign in to the new instance directly (`POST /api/v1/connections/forgejo`), which
+Settings doesn't offer. Either way, the
+[choices made on the old instance are deleted](move-to-another-forgejo-instance.md).
 
 ## GitHub account sign-in
 
-You can link your GitHub account
-[from Settings](connect-github.md), through the same GitHub
-App as [GitHub App support](#github-app-support).
-The dashboard holds a user token and a refresh token, encrypted with the same
-key as the other saved credentials, and renews the pair itself.
+You can link your GitHub account [from Settings](connect-github.md), through the
+same GitHub App as [GitHub App support](#github-app-support). The dashboard
+holds a user token and a refresh token, encrypted with the same key as the other
+saved credentials, and renews the pair itself.
 
 To turn it on, on the App's settings page:
 
@@ -270,8 +259,8 @@ To turn it on, on the App's settings page:
 2. Set **Callback URL** to your `RP_ORIGIN` followed by
    `/api/v1/connections/github/callback`, for example
    `https://dash.example.com/api/v1/connections/github/callback`. The match is
-   exact, so a different scheme, host or port is refused.
-   After the sign-in the browser goes back to the page it started on, the
+   exact, so a different scheme, host or port is refused. After the sign-in the
+   browser goes back to the page it started on, the
    [setup page](set-up-your-board.md) or Settings, with `?error=<code>` after a
    failure.
 3. Leave **Expire user authorization tokens** on. GitHub then issues a token
@@ -282,10 +271,10 @@ To turn it on, on the App's settings page:
    `GET /api/v1/settings` is `false`.
 
 **What the token can do.** The dashboard asks for no scope. A GitHub App user
-token can reach only what both the App's permissions and your own access
-allow, so it is narrower than a classic personal access token. Reads keep
-using the installation token where one exists, because a user token shares your
-account's 5,000 requests an hour.
+token can reach only what both the App's permissions and your own access allow,
+so it is narrower than a classic personal access token. Reads keep using the
+installation token where one exists, because a user token shares your account's
+5,000 requests an hour.
 
 GitHub voids the old refresh token each time it issues a new pair. If the
 process stops after a refresh but before the new pair is saved, the link is
@@ -298,57 +287,55 @@ the new one is. [Disconnecting](disconnect-a-forge.md) removes the link and its
 tokens, and keeps the installations.
 
 **Installations.** Set the App's **Setup URL** to your `RP_ORIGIN` followed by
-`/api/v1/connections/github/installed` and turn on **Redirect on update**.
-After someone installs the App, GitHub sends the browser there with the new
+`/api/v1/connections/github/installed` and turn on **Redirect on update**. After
+someone installs the App, GitHub sends the browser there with the new
 installation's ID. The dashboard sends it on to Settings, Connections, or to
 `/setup` for an install started on the setup page, whose install link adds
 `state=setup`. The dashboard doesn't trust that ID: it stores it, with the
 account it belongs to, only when it appears in the linked account's own
-installations (`GET /user/installations`). With no linked account, or an ID
-that isn't listed, nothing is stored.
+installations (`GET /user/installations`). With no linked account, or an ID that
+isn't listed, nothing is stored.
 
 Signing in saves every installation on that list too, so you don't install an
-App again if it was installed beforehand. A suspended one is saved as
-suspended. One stored already keeps whether it is enabled, except that a
-suspended one GitHub no longer lists as suspended is enabled again. If the list
-can't be read or saved, the sign-in still succeeds, and the next setup read
-that can list it (**Check again**) saves it. A restart forgets that, so sign in
-again then.
+App again if it was installed beforehand. A suspended one is saved as suspended.
+One stored already keeps whether it is enabled, except that a suspended one
+GitHub no longer lists as suspended is enabled again. If the list can't be read
+or saved, the sign-in still succeeds, and the next setup read that can list it
+(**Check again**) saves it. A restart forgets that, so sign in again then.
 
 A setup read, which both **Check again** and opening Settings or the setup page
 make, also saves an installation that appears on the list later, such as one an
 organization owner approved after you asked. It needs no webhook. The dashboard
 saves every installation GitHub lists, except one you removed here: that stays
-removed until you sign in again or add it through the Setup URL.
-An installation an earlier release had already listed stays unsaved after an
-upgrade, since nothing says whether you removed it; sign in again or use the
-Setup URL to add it. Disconnecting GitHub forgets what was removed only when no
-installation is saved.
+removed until you sign in again or add it through the Setup URL. An installation
+an earlier release had already listed stays unsaved after an upgrade, since
+nothing says whether you removed it; sign in again or use the Setup URL to add
+it. Disconnecting GitHub forgets what was removed only when no installation is
+saved.
 
-Each installation is one row. Reads use every enabled
-installation, each with its own installation token, and the results are merged
-into one GitHub board. If one installation fails to read, the others still
-load, its last rows stay on the board, and the health response names it under
-`failedInstallations`. All the installations share the App's one private key,
-so a key that can't be read fails them all together: the dashboard then reads
-with your linked account, and without one it reports GitHub
-as unreachable. A repo
-is read through one installation: if two see the same repo, the first one added
-keeps it. An action on a repo no installation has reported yet is refused with
-a 404. Right after you ask an organization owner to approve the App, `/setup`,
-or Settings if you started there, says an installation is waiting and asks you to
-press **Check again** after they approve it. A reload drops that notice.
+Each installation is one row. Reads use every enabled installation, each with
+its own installation token, and the results are merged into one GitHub board. If
+one installation fails to read, the others still load, its last rows stay on the
+board, and the health response names it under `failedInstallations`. All the
+installations share the App's one private key, so a key that can't be read fails
+them all together: the dashboard then reads with your linked account, and
+without one it reports GitHub as unreachable. A repo is read through one
+installation: if two see the same repo, the first one added keeps it. An action
+on a repo no installation has reported yet is refused with a 404. Right after
+you ask an organization owner to approve the App, `/setup`, or Settings if you
+started there, says an installation is waiting and asks you to press **Check
+again** after they approve it. A reload drops that notice.
 
-**Keeping the list current.** An App you register by hand needs its webhook
-off. Pointing it at the dashboard takes the dashboard's webhook URL and secret,
-and the dashboard doesn't show you them. So it isn't told when an installation
-is removed or suspended on GitHub: that installation stays in the list and fails
-to read. One that was already suspended when sign-in saved it is skipped
-instead. After you lift the suspension on GitHub, reload **Settings,
-Connections** or open the setup page, and the dashboard reads it (signing in
-again works too). An App you create or save from Settings with **Set up instant
-updates** ticked gets its webhook set by the dashboard, with the right secret,
-so it is told at once. See [GitHub App webhooks and addresses](github-app-webhooks.md).
+**Keeping the list current.** An App you register by hand needs its webhook off.
+Pointing it at the dashboard takes the dashboard's webhook URL and secret, and
+the dashboard doesn't show you them. So it isn't told when an installation is
+removed or suspended on GitHub: that installation stays in the list and fails to
+read. One that was already suspended when sign-in saved it is skipped instead.
+After you lift the suspension on GitHub, reload **Settings, Connections** or
+open the setup page, and the dashboard reads it (signing in again works too). An
+App you create or save from Settings with **Set up instant updates** ticked gets
+its webhook set by the dashboard, with the right secret, so it is told at once.
+See [GitHub App webhooks and addresses](github-app-webhooks.md).
 
 To drop one that was removed on GitHub,
 [forget the saved App](replace-or-reset-a-github-app.md#forget-the-saved-app),
@@ -362,139 +349,132 @@ every App with an active webhook, so there is nothing to subscribe to. A signed
 
 - `created` adds the row only for an installation the owner made or allowed:
   GitHub has to list it for the linked account, the same check the Setup URL
-  makes. The App's webhook fires for every installation of the App, so any
-  other `created` is ignored and nothing is stored. With no linked account
-  nothing is stored either; the Setup URL or signing in adds it later. A
-  `created` for an installation already stored changes nothing, and a replay
-  after a `deleted` is ignored because GitHub no longer lists it.
+  makes. The App's webhook fires for every installation of the App, so any other
+  `created` is ignored and nothing is stored. With no linked account nothing is
+  stored either; the Setup URL or signing in adds it later. A `created` for an
+  installation already stored changes nothing, and a replay after a `deleted` is
+  ignored because GitHub no longer lists it.
 - `deleted` removes the row. `suspend` marks it suspended and stops reads from
   using it. `unsuspend` lifts that.
 
-After a change the dashboard rebuilds its sources, so removing or suspending
-the last installation stops it being read. A delivery of
-`installation_repositories` for a stored installation refreshes the board
-once, across all sources, so the new repositories show up. It is not limited
-to that installation, so many such deliveries spend rate-limit budget.
-Deliveries for an installation the dashboard doesn't know, malformed ones and
-other actions are acknowledged and ignored. If the dashboard can't read or
-write its settings it answers 500, so GitHub's redeliver button reruns it.
+After a change the dashboard rebuilds its sources, so removing or suspending the
+last installation stops it being read. A delivery of `installation_repositories`
+for a stored installation refreshes the board once, across all sources, so the
+new repositories show up. It is not limited to that installation, so many such
+deliveries spend rate-limit budget. Deliveries for an installation the dashboard
+doesn't know, malformed ones and other actions are acknowledged and ignored. If
+the dashboard can't read or write its settings it answers 500, so GitHub's
+redeliver button reruns it.
 
 **What the linked account is used for.**
 
 - **Who you are.** `GET /api/v1/settings` reports the account's `githubLogin`,
   never a token. It is empty when nothing is linked or GitHub can't be asked.
-- **Which repos you can read.** For each installation, the dashboard asks
-  GitHub which repos your account can read
+- **Which repos you can read.** For each installation, the dashboard asks GitHub
+  which repos your account can read
   (`GET /user/installations/{id}/repositories`) and leaves out the rest of what
   the installation sees. The answer is kept for a minute. If GitHub can't
   answer, that installation's read fails and shows as an error, rather than
   listing repos you may not be allowed to see.
 - **Reading with no installation.** With no installation, the dashboard reads
-  with your user token. The
-  token is renewed when it expires, and the new pair is saved before it is used.
-  It shares your account's 5,000 requests an hour. With an installation, reads
-  keep using the installation's token. A GitHub App's user token reaches only
-  the repos where the App is installed, so with no installation the dashboard
-  may find few or none.
+  with your user token. The token is renewed when it expires, and the new pair
+  is saved before it is used. It shares your account's 5,000 requests an hour.
+  With an installation, reads keep using the installation's token. A GitHub
+  App's user token reaches only the repos where the App is installed, so with no
+  installation the dashboard may find few or none.
 - **Dependabot commands beside an installation.** Dependabot ignores a GitHub
-  App, the dashboard posts `@dependabot` comments with your user token, and
-  they show up as you. Every other comment goes out as the App.
+  App, the dashboard posts `@dependabot` comments with your user token, and they
+  show up as you. Every other comment goes out as the App.
 
 Who posts a comment on GitHub:
 
 - **An installation and a linked account:** you for `@dependabot` commands, the
   App for every other comment.
-- **An installation and no linked account:** the App. The Dependabot buttons
-  are locked, and the reason says to connect your GitHub account.
+- **An installation and no linked account:** the App. The Dependabot buttons are
+  locked, and the reason says to connect your GitHub account.
 - **No installation:** the linked account. Without one, nothing can be posted.
 
 ## GitHub App support
 
-For the steps, start with [Create a GitHub App from
-Settings](create-a-github-app-from-settings.md) or [by
-hand](create-a-github-app-by-hand.md). This section is the reference.
+For the steps, start with
+[Create a GitHub App from Settings](create-a-github-app-from-settings.md) or
+[by hand](create-a-github-app-by-hand.md). This section is the reference.
 
 The only App is the one saved in the board; see
 [Which app is used](design/github-app.md#which-app-is-used).
 
-A linked account's polling shares the account's rate-limit budget with
-anything else acting as that account. A GitHub App installation token draws from
-that installation's own independent budget instead, so this is worth setting up
-once your account's own usage is bumping into the shared limit. See
-[Why a forge limits your requests](why-the-forge-limits-your-requests.md)
-for how the budgets work.
+A linked account's polling shares the account's rate-limit budget with anything
+else acting as that account. A GitHub App installation token draws from that
+installation's own independent budget instead, so this is worth setting up once
+your account's own usage is bumping into the shared limit. See
+[Why a forge limits your requests](why-the-forge-limits-your-requests.md) for
+how the budgets work.
 
 To use it:
 
-1. [Register a GitHub App](https://github.com/settings/apps/new) with any
-   name. Under **Webhook**, clear **Active**: the App needs no webhook of its
-   own, and by hand you can't point one at the dashboard
-   ([why](#github-account-sign-in)). For sign-in, set **Callback URL**,
-   **Setup URL**, and the other options as
+1. [Register a GitHub App](https://github.com/settings/apps/new) with any name.
+   Under **Webhook**, clear **Active**: the App needs no webhook of its own, and
+   by hand you can't point one at the dashboard
+   ([why](#github-account-sign-in)). For sign-in, set **Callback URL**, **Setup
+   URL**, and the other options as
    [Create a GitHub App by hand](create-a-github-app-by-hand.md) lists them.
    Under **Repository permissions**, grant Contents, Issues, and Pull requests
    (read and write) for repo discovery, and for closing an issue or commenting
-   on one from its pop-up (the Issues write permission), plus
-   **Webhooks (Read and write)** so the dashboard can create webhooks, plus
-   **Dependabot alerts (Read-only)** for the advisories on the Branches
-   page (optional, see
-   [When advisories can't be read](fix-advisories-that-cant-be-read.md)),
-   plus **Secret scanning alerts (Read-only)** for the leaked secrets under
-   **Needs you** (optional),
-   plus **Repository security advisories (Read-only)** for vulnerability
-   reports under **Needs you** (optional),
-   plus **Code scanning alerts (Read-only)** for code scanning findings
-   (optional), plus **Deployments (Read-only)** for the **Deployed** line
-   (optional),
-   plus **Actions (Read and write)** for "Rerun failed
-   checks", "Cancel run" and for listing workflow runs held for approval;
-   plus **Checks (Read-only)** and **Commit statuses (Read-only)** for CI
-   results; plus **Administration (Read-only)** for the events that report a
-   branch rule changing; plus **Workflows (Read and write)**, optional, for
-   **Update branch** on a pull request that changes files under
-   `.github/workflows/`; Metadata (read) comes along automatically. (GitHub
-   also has an _organization_ Webhooks permission; that is not the one.) An
-   installation has no role on a repo, so the dashboard tries a repo
-   wherever listing its webhooks works. That proves read access only; write
-   is confirmed when it creates one. If you add or change
-   a permission on an App that is already installed, GitHub holds the change
-   until the owner accepts it on the installation's page, and the App has
-   the old permissions until then. A refused action reads "Resource not
-   accessible by integration" until you accept it.
-   The dashboard puts these events on each repository's webhook itself:
-   `check_run`, `status`, `push`, `pull_request`, `pull_request_review`,
-   `pull_request_review_comment`, `pull_request_review_thread`, `issues`,
-   `issue_comment`, `milestone`, `release`, `repository`, `dependabot_alert`,
-   `secret_scanning_alert`, `repository_advisory`, `branch_protection_rule`, `repository_ruleset`,
+   on one from its pop-up (the Issues write permission), plus **Webhooks (Read
+   and write)** so the dashboard can create webhooks, plus **Dependabot alerts
+   (Read-only)** for the advisories on the Branches page (optional, see
+   [When advisories can't be read](fix-advisories-that-cant-be-read.md)), plus
+   **Secret scanning alerts (Read-only)** for the leaked secrets under **Needs
+   you** (optional), plus **Repository security advisories (Read-only)** for
+   vulnerability reports under **Needs you** (optional), plus **Code scanning
+   alerts (Read-only)** for code scanning findings (optional), plus
+   **Deployments (Read-only)** for the **Deployed** line (optional), plus
+   **Actions (Read and write)** for "Rerun failed checks", "Cancel run" and for
+   listing workflow runs held for approval; plus **Checks (Read-only)** and
+   **Commit statuses (Read-only)** for CI results; plus **Administration
+   (Read-only)** for the events that report a branch rule changing; plus
+   **Workflows (Read and write)**, optional, for **Update branch** on a pull
+   request that changes files under `.github/workflows/`; Metadata (read) comes
+   along automatically. (GitHub also has an _organization_ Webhooks permission;
+   that is not the one.) An installation has no role on a repo, so the dashboard
+   tries a repo wherever listing its webhooks works. That proves read access
+   only; write is confirmed when it creates one. If you add or change a
+   permission on an App that is already installed, GitHub holds the change until
+   the owner accepts it on the installation's page, and the App has the old
+   permissions until then. A refused action reads "Resource not accessible by
+   integration" until you accept it. The dashboard puts these events on each
+   repository's webhook itself: `check_run`, `status`, `push`, `pull_request`,
+   `pull_request_review`, `pull_request_review_comment`,
+   `pull_request_review_thread`, `issues`, `issue_comment`, `milestone`,
+   `release`, `repository`, `dependabot_alert`, `secret_scanning_alert`,
+   `repository_advisory`, `branch_protection_rule`, `repository_ruleset`,
    `workflow_run`, `star`, `fork`, `sub_issues` and `issue_dependencies`. Don't
    subscribe the App's own webhook to them, or each change is delivered twice.
    GitHub documents a
-   [permission for each
-event](https://docs.github.com/en/webhooks/webhook-events-and-payloads).
-   That is Issues for `milestone`, `sub_issues` and `issue_dependencies`,
-   Checks for `check_run`, Commit statuses for `status`, Contents for
-   `push`, `release` and `fork`, Metadata for `repository` and `star`,
-   Dependabot alerts for `dependabot_alert`, Secret scanning alerts for
-   `secret_scanning_alert`, Repository security advisories for
-   `repository_advisory`, Code scanning alerts for
-   `code_scanning_alert`, Administration for
-   `branch_protection_rule` and `repository_ruleset`, and Actions for
-   `workflow_run`. An installation made without one of these, Administration
-   say, has to add and approve it, as in step 1.
+   [permission for each event](https://docs.github.com/en/webhooks/webhook-events-and-payloads).
+   That is Issues for `milestone`, `sub_issues` and `issue_dependencies`, Checks
+   for `check_run`, Commit statuses for `status`, Contents for `push`, `release`
+   and `fork`, Metadata for `repository` and `star`, Dependabot alerts for
+   `dependabot_alert`, Secret scanning alerts for `secret_scanning_alert`,
+   Repository security advisories for `repository_advisory`, Code scanning
+   alerts for `code_scanning_alert`, Administration for `branch_protection_rule`
+   and `repository_ruleset`, and Actions for `workflow_run`. An installation
+   made without one of these, Administration say, has to add and approve it, as
+   in step 1.
 2. Generate a client secret and a private key on the App's own settings page.
 3. Save the App in Settings with its App ID, client ID, client secret and
    private key. It applies at once.
-4. Install the App. It needs
-   [GitHub account sign-in](#github-account-sign-in): set the **Setup URL** with
-   **Redirect on update** on, as it describes under **Installations**. Then
-   choose **Connect GitHub** under **Settings, Connections**, sign in, and
-   choose **Install the app on GitHub**. GitHub sends your browser back and the
-   dashboard saves the installation, so there is no ID to paste. If the App was
-   installed before you signed in, signing in saves the installation, and the
-   card offers **Add or change repositories on GitHub** instead.
+4. Install the App. It needs [GitHub account sign-in](#github-account-sign-in):
+   set the **Setup URL** with **Redirect on update** on, as it describes under
+   **Installations**. Then choose **Link GitHub** on the **Account** page, sign
+   in, and choose **Install the app on GitHub** under **Settings, Connections**.
+   GitHub sends your browser back and the dashboard saves the installation, so
+   there is no ID to paste. If the App was installed before you signed in,
+   signing in saves the installation, and the card offers **Add or change
+   repositories on GitHub** instead.
 
 An installation always wins for reading and for every action except comments.
 Who posts a comment is in [who posts a comment](#github-account-sign-in): the
 linked account for `@dependabot` commands, since Dependabot refuses commands
-from a GitHub App, and the App for the rest. With no App saved,
-no installation is used.
+from a GitHub App, and the App for the rest. With no App saved, no installation
+is used.

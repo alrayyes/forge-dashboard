@@ -630,7 +630,7 @@ test.describe('pull request Dependabot rebase/recreate buttons', () => {
     page,
   }) => {
     const reason =
-      'Dependabot ignores commands from GitHub Apps. Connect your GitHub account in Settings to send them as you.';
+      'Dependabot ignores commands from GitHub Apps. Connect your GitHub account on the Account page to send them as you.';
     // The server sends the block on the actions themselves (#5241).
     const blocked = { code: 'dependabot_unavailable', message: reason };
     await page.route('**/api/v1/dashboard*', (route: Route) =>

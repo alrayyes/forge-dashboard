@@ -291,9 +291,18 @@ test('names the zone and offset in the header line', async () => {
 });
 
 test('a day group is headed Today with its date', async () => {
-  serve({ events: [event(99)], cut: false });
-  render(AuditLog);
-  await expect.element(page.getByText('Today', { exact: true })).toBeVisible();
+  // Early afternoon in Auckland. On the real clock, the event a minute old is
+  // yesterday's for the first minute after midnight there (#8620).
+  vi.setSystemTime(new Date('2026-12-25T00:00:00Z'));
+  try {
+    serve({ events: [event(99)], cut: false });
+    render(AuditLog);
+    await expect
+      .element(page.getByText('Today', { exact: true }))
+      .toBeVisible();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test('an API request row shows its method and duration', async () => {

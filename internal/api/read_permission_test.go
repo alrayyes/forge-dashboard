@@ -82,8 +82,10 @@ func (installationVerifier) Verify(context.Context, int64, string) (api.GitHubAp
 	return api.GitHubAppIdentity{Permissions: map[string]string{}}, nil
 }
 
-func (v installationVerifier) InstallationPermissions(ctx context.Context, appID int64, key string, id int64) (map[string]string, error) {
-	return v.real.InstallationPermissions(ctx, appID, key, id) //nolint:wrapcheck // a test adapter
+func (v installationVerifier) InstallationPermissions(ctx context.Context, appID int64, key string, id int64) (api.InstallationGrant, error) {
+	got, err := v.real.InstallationPermissions(ctx, appID, key, id)
+
+	return api.InstallationGrant{Permissions: got.Permissions, SettingsURL: got.SettingsURL}, err //nolint:wrapcheck // a test adapter
 }
 
 func testAppKey(t *testing.T) string {

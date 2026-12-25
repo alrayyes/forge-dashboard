@@ -15,6 +15,13 @@ const cpuMs = () => {
   return (user + system) / 1000;
 };
 
+// CPU time in milliseconds of one run.
+async function timed(run: () => Promise<unknown> | unknown): Promise<number> {
+  const start = cpuMs();
+  await run();
+  return cpuMs() - start;
+}
+
 /** The fastest of `samples` timed runs of `run`, of CPU time in milliseconds. */
 export async function fastest(
   run: () => Promise<unknown> | unknown,
@@ -22,9 +29,7 @@ export async function fastest(
 ): Promise<number> {
   let best = Number.POSITIVE_INFINITY;
   for (let i = 0; i < samples; i++) {
-    const start = cpuMs();
-    await run();
-    best = Math.min(best, cpuMs() - start);
+    best = Math.min(best, await timed(run));
   }
   return best;
 }
@@ -32,6 +37,10 @@ export async function fastest(
 /**
  * How much longer `run(large)` takes than `run(small)`. Linear work gives about
  * large / small and quadratic work about its square.
+ *
+ * The two sizes take turns, so both are timed on the same code. Hot code gets
+ * compiled while it runs, on a busy machine sometimes late: timing every small
+ * run first left them all on the slow code and hid a quadratic render.
  */
 export async function growth(
   run: (n: number) => Promise<unknown> | unknown,
@@ -41,7 +50,11 @@ export async function growth(
 ): Promise<number> {
   const { samples = SAMPLES, floorMs = FLOOR_MS } = options;
   await run(Math.max(1, Math.floor(small / 50))); // warm up
-  const base = await fastest(() => run(small), samples);
-  const big = await fastest(() => run(large), samples);
+  let base = Number.POSITIVE_INFINITY;
+  let big = Number.POSITIVE_INFINITY;
+  for (let i = 0; i < samples; i++) {
+    base = Math.min(base, await timed(() => run(small)));
+    big = Math.min(big, await timed(() => run(large)));
+  }
   return big / Math.max(base, floorMs);
 }

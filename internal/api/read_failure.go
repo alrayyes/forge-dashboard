@@ -140,7 +140,7 @@ func grantedToInstallation(ctx context.Context, deps Deps, id int64) (map[string
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), permissionCheckBound(deps.PermissionCheckTimeout))
 		defer cancel()
 
-		granted, err := reader.InstallationPermissions(ctx, appID, key, id)
+		grant, err := reader.InstallationPermissions(ctx, appID, key, id)
 		if err != nil {
 			if deps.appPermissionOutage.failed() {
 				slog.Warn("github app: could not read an installation's permissions", "installation", id, "error", err)
@@ -149,7 +149,7 @@ func grantedToInstallation(ctx context.Context, deps Deps, id int64) (map[string
 			return nil, false
 		}
 
-		return granted, true
+		return grant.Permissions, true
 	})
 }
 

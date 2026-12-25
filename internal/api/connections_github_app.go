@@ -43,6 +43,9 @@ type GitHubApp struct {
 	Name        string `json:"name"`
 	Owner       string `json:"owner"`
 	SettingsURL string `json:"settingsUrl"`
+	// PermissionsURL is where the App's owner changes its permissions; empty
+	// when the slug or the kind of owner is unknown.
+	PermissionsURL string `json:"permissionsUrl"`
 	// MissingPermissions is null until permissions are checked.
 	MissingPermissions []GitHubAppPermission `json:"missingPermissions"`
 	// Installations is each saved installation with what it has not accepted.
@@ -54,6 +57,8 @@ type GitHubApp struct {
 type GitHubAppInstallation struct {
 	ID           int64  `json:"id"`
 	AccountLogin string `json:"accountLogin"`
+	// SettingsURL is empty when the installation could not be read.
+	SettingsURL string `json:"settingsUrl"`
 	// MissingPermissions is null until the installation's permissions are read.
 	MissingPermissions []GitHubAppPermission `json:"missingPermissions"`
 }
@@ -109,7 +114,10 @@ func githubAppStatus(r *http.Request, deps Deps) (GitHubAppStatus, error) {
 	if found {
 		app := savedApp(saved)
 		app.Active = deps.githubAppInUse().ID == saved.ID
-		app.MissingPermissions = checkSavedAppPermissions(r.Context(), deps, saved.ID, saved.PrivateKeyPEM)
+		if identity, ok := readSavedApp(r.Context(), deps, saved.ID, saved.PrivateKeyPEM); ok {
+			app.MissingPermissions = missingAppPermissions(identity.Permissions)
+			app.PermissionsURL = githubPermissionsPage(saved.Slug, identity)
+		}
 
 		app.Installations = checkInstallationPermissions(r.Context(), deps, saved.ID, saved.PrivateKeyPEM)
 
@@ -147,6 +155,25 @@ func githubAppPage(slug string) string {
 	}
 
 	return "https://github.com/apps/" + slug
+}
+
+// githubPermissionsPage is where the App's permissions are changed, which
+// for an organization's App sits under the organization. Empty when unknown.
+func githubPermissionsPage(slug string, identity GitHubAppIdentity) string {
+	if slug == "" {
+		return ""
+	}
+
+	page := "/settings/apps/" + url.PathEscape(slug) + "/permissions"
+
+	switch {
+	case identity.OwnerType == "User":
+		return "https://github.com" + page
+	case identity.OwnerType == "Organization" && identity.Owner != "":
+		return "https://github.com/organizations/" + url.PathEscape(identity.Owner) + page
+	default:
+		return ""
+	}
 }
 
 // publicAddress says whether GitHub can be expected to reach origin: not

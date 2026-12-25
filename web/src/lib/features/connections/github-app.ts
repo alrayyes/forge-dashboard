@@ -24,6 +24,8 @@ export type InstallationView = {
   // The optional permissions the app has and this installation has not
   // accepted, by name.
   optional: string[];
+  // Its settings page on GitHub; '' when unknown, or not an https link.
+  settingsUrl: string;
 };
 
 export type AppView = {
@@ -33,6 +35,8 @@ export type AppView = {
   named: boolean;
   // '' when unknown, or when it is not an https link.
   settingsUrl: string;
+  // Where the app's permissions are changed; '' likewise.
+  permissionsUrl: string;
   // Whether the board set the app's webhook: '' when it was never asked, or
   // the server said something this page does not know.
   webhook: 'set' | 'not_set' | '';
@@ -130,7 +134,8 @@ function installationsOf(
     const optional = optionalNamesOf(read).filter((n) => !appLacks.includes(n));
     if (missing?.length === 0 && optional.length === 0) continue;
     const name = text(i.accountLogin) || `Installation ${i.id}`;
-    out.push({ id: i.id, name, missing, optional });
+    const settingsUrl = httpsOnly(i.settingsUrl);
+    out.push({ id: i.id, name, missing, optional, settingsUrl });
   }
   return out;
 }
@@ -141,6 +146,7 @@ function appOf(raw: unknown): AppView | null {
     name: nameOf(raw.name, raw.slug, raw.appId),
     named: text(raw.name) !== '' || text(raw.slug) !== '',
     settingsUrl: httpsOnly(raw.settingsUrl),
+    permissionsUrl: httpsOnly(raw.permissionsUrl),
     webhook:
       raw.webhook === 'set' || raw.webhook === 'not_set' ? raw.webhook : '',
     missing: missingOf(raw.missingPermissions),

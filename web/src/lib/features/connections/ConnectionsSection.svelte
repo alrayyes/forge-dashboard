@@ -41,14 +41,12 @@
   skippedAvatarHostList={form.skippedAvatarHostList}
   fieldErrors={form.fieldErrors}
   saving={form.saving}
-  disconnecting={form.disconnecting}
-  revokeFoundLater={form.revokeFoundLater}
+  appBusy={form.appBusy}
   {unsavedGroups}
   typedForgejo={form.typedForgejo}
   onretry={() => form.loadSetupFacts()}
   onpending={(pending) => (form.typedForgejo = pending)}
-  ondisconnecting={(forge) => (form.disconnecting = forge)}
-  ondisconnected={(forge, result) => form.afterDisconnect(forge, result)}
+  onappbusy={(busy) => (form.appBusy = busy)}
 />
 <div class="actions" bind:offsetHeight={actionsHeight}>
   {#if form.changed.length}
