@@ -22,9 +22,39 @@ const oauthTokensSchema = `
 		forge TEXT PRIMARY KEY,
 		token TEXT NOT NULL,
 		updated_at TIMESTAMP NOT NULL,
-		needs_sign_in INTEGER NOT NULL DEFAULT 0
+		needs_sign_in INTEGER NOT NULL DEFAULT 0,
+		sign_in_revoked INTEGER NOT NULL DEFAULT 0
 	);
 `
+
+// keepSignInRevoked adds the revocation column to a database made before it
+// existed. No link in one has been revoked.
+func (s *Store) keepSignInRevoked(ctx context.Context) error {
+	var has int
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info('oauth_tokens') WHERE name = 'sign_in_revoked'`).Scan(&has)
+	if err != nil {
+		return fmt.Errorf("settings: look for the sign-in revocation: %w", err)
+	}
+	if has > 0 {
+		return nil
+	}
+	if _, err := s.db.ExecContext(ctx, `ALTER TABLE oauth_tokens ADD COLUMN sign_in_revoked INTEGER NOT NULL DEFAULT 0`); err != nil {
+		return fmt.Errorf("settings: add the sign-in revocation: %w", err)
+	}
+
+	return nil
+}
+
+// RevokeSignIns turns forge sign-in off for every link inside tx, keeping the
+// links and their tokens. It is for a passkey reset, which has no cipher to
+// reseal the links with. Only turning sign-in on again lifts it.
+func (s *Store) RevokeSignIns(ctx context.Context, tx *sql.Tx) error {
+	if _, err := tx.ExecContext(ctx, `UPDATE oauth_tokens SET sign_in_revoked = 1`); err != nil {
+		return fmt.Errorf("settings: revoke forge sign-in: %w", err)
+	}
+
+	return nil
+}
 
 // MarkOAuthNeedsSignIn records that the forge rejected the link's refresh
 // token, so only a new sign-in can revive it. It never creates a link, and
@@ -121,8 +151,9 @@ func (s *Store) writeOAuthBlob(ctx context.Context, q queryer, forge string, blo
 
 	_, err = q.ExecContext(ctx, `
 		INSERT INTO oauth_tokens (forge, token, updated_at, needs_sign_in) VALUES (?, ?, CURRENT_TIMESTAMP, 0)
-		ON CONFLICT (forge) DO UPDATE SET token = excluded.token, updated_at = excluded.updated_at, needs_sign_in = 0`,
-		forge, sealed,
+		ON CONFLICT (forge) DO UPDATE SET token = excluded.token, updated_at = excluded.updated_at, needs_sign_in = 0,
+			sign_in_revoked = CASE WHEN ? THEN 0 ELSE sign_in_revoked END`,
+		forge, sealed, blob.SignIn,
 	)
 	if err != nil {
 		return fmt.Errorf("settings: save oauth token: %w", err)
@@ -134,8 +165,9 @@ func (s *Store) writeOAuthBlob(ctx context.Context, q queryer, forge string, blo
 // readOAuthBlob opens forge's sealed row: ErrNotFound when never linked.
 func (s *Store) readOAuthBlob(ctx context.Context, q queryer, forge string) (sealedToken, error) {
 	var sealed string
+	var revoked bool
 
-	err := q.QueryRowContext(ctx, `SELECT token FROM oauth_tokens WHERE forge = ?`, forge).Scan(&sealed)
+	err := q.QueryRowContext(ctx, `SELECT token, sign_in_revoked FROM oauth_tokens WHERE forge = ?`, forge).Scan(&sealed, &revoked)
 	if errors.Is(err, sql.ErrNoRows) {
 		return sealedToken{}, ErrNotFound
 	}
@@ -152,6 +184,9 @@ func (s *Store) readOAuthBlob(ctx context.Context, q queryer, forge string) (sea
 	var blob sealedToken
 	if err := json.Unmarshal([]byte(raw), &blob); err != nil || blob.Token == nil {
 		return sealedToken{}, fmt.Errorf("settings: decode oauth token: %w", errBadOAuthBlob)
+	}
+	if revoked {
+		blob.SignIn = false
 	}
 
 	return blob, nil
@@ -249,7 +284,9 @@ func (s *Store) rewriteOAuthBlob(ctx context.Context, q queryer, forge string, b
 		return err
 	}
 
-	if _, err := q.ExecContext(ctx, `UPDATE oauth_tokens SET token = ? WHERE forge = ?`, sealed, forge); err != nil {
+	if _, err := q.ExecContext(ctx,
+		`UPDATE oauth_tokens SET token = ?, sign_in_revoked = CASE WHEN ? THEN 0 ELSE sign_in_revoked END WHERE forge = ?`,
+		sealed, blob.SignIn, forge); err != nil {
 		return fmt.Errorf("settings: rewrite oauth token: %w", err)
 	}
 

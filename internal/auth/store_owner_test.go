@@ -36,7 +36,7 @@ func passkeylessOwner(t *testing.T) (*auth.Store, *sql.DB, *auth.User) {
 	store, db := newTestStoreAndDB(t)
 	u, err := store.ClaimUnregisteredUser(t.Context(), "owner", "Owner", time.Time{})
 	require.NoError(t, err)
-	require.NoError(t, store.AddFirstCredential(t.Context(), u.ID, testCredential("first")))
+	require.NoError(t, store.AddFirstCredential(t.Context(), u.ID, testCredential("first"), ""))
 	removeAllPasskeys(t, db)
 
 	return store, db, u
@@ -126,7 +126,7 @@ func TestStore_AddFirstCredential_RefusedForAnOwnerWithoutAPasskey(t *testing.T)
 	require.NoError(t, err)
 
 	for _, id := range [][]byte{pending.ID, owner.ID} {
-		err := store.AddFirstCredential(t.Context(), id, testCredential("intruder"))
+		err := store.AddFirstCredential(t.Context(), id, testCredential("intruder"), "")
 		require.ErrorIs(t, err, auth.ErrRegistrationClosed)
 	}
 

@@ -16,10 +16,12 @@
   } from "#lib/data/sign-in.js";
   import {
     ApiError,
-    checkRegistrationOpen,
+    checkRegistration,
     failedRequest,
     loginFailureTracker,
     registrationFailure,
+    setupCodeFailure,
+    type Registration,
   } from "#lib/login-flow.js";
   import {
     beginForgeSignIn,
@@ -34,13 +36,20 @@
   const PASSKEY_ICON =
     "M120-160v-94q0-38 19-65t49-41q67-30 128.5-45T440-420q26 0 50.5 2.5T541-410q-5 58 21.5 109.5T640-220v60H120ZM760-13l-60-60v-186q-44-13-72-49.5T600-393q0-58 41-99t99-41q58 0 99 41t41 99q0 45-25.5 80T790-263l50 50-60 60 60 60-80 80ZM440-500q-63 0-106.5-43.5T290-650q0-63 43.5-106.5T440-800q63 0 106.5 43.5T590-650q0 63-43.5 106.5T440-500Zm328.5 115.5Q780-396 780-413t-11.5-28.5Q757-453 740-453t-28.5 11.5Q700-430 700-413t11.5 28.5Q723-373 740-373t28.5-11.5Z";
 
-  // "setup" is a board nobody owns yet, "taken" one that somebody else set up
-  // while this page was open. The prerendered page can't know, so it starts on
-  // the sign-in screen and changes once the server has answered.
-  let mode = $state<"login" | "setup" | "taken">("login");
+  // "setup" is a board nobody owns yet, "code" a reset one that asks this
+  // browser for its setup code, "taken" one that somebody else set up while
+  // this page was open. The prerendered page can't know, so it starts on the
+  // sign-in screen and changes once the server has answered.
+  let mode = $state<"login" | "code" | "setup" | "taken">("login");
 
   // Self-registration is only ever open on a board with no owner.
   let registrationOpen = false;
+  let wasReset = $state(false);
+
+  let code = $state("");
+  let codeProblem = $state("");
+  let codePending = $state(false);
+  let codeField = $state<HTMLInputElement>();
 
   // Where signing in leads, and what the card calls it. Read after mount: the
   // prerendered page has no address to read.
@@ -65,9 +74,8 @@
     notice = expiredNotice(query.get("expired"));
     returningTo = returnPageName(destination);
     const failed = query.get("error");
-    void checkRegistrationOpen().then((open) => {
-      registrationOpen = open;
-      if (open) showSetup();
+    void askRegistration().then((now) => {
+      if (now.open) showFirstVisit(now);
     });
     const list = await fetchSignInForges();
     forges = list;
@@ -100,6 +108,60 @@
       forgeProblem = forgeSignInProblem(err, forge.label);
       forgePending = null;
       await focusAfterUpdate(() => forgeAlert);
+    }
+  }
+
+  async function askRegistration() {
+    const now = await checkRegistration();
+    registrationOpen = now.open;
+    wasReset = now.reset;
+    return now;
+  }
+
+  function showFirstVisit(now: Registration) {
+    if (now.codeRequired) void showCode();
+    else showSetup();
+  }
+
+  async function showCode(problem = "") {
+    mode = "code";
+    wasReset = true;
+    code = "";
+    codeProblem = problem;
+    status = "";
+    statusKind = "";
+    await focusAfterUpdate(() => codeField);
+  }
+
+  async function submitCode(e: SubmitEvent) {
+    e.preventDefault();
+
+    if (codePending) return;
+    // Asking the server would use up one of the few tries.
+    if (!code.trim()) {
+      await showCode("Enter the code first.");
+      return;
+    }
+    codePending = true;
+    codeProblem = "";
+
+    try {
+      const res = await fetch("/api/v1/auth/setup-code", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ code }),
+      });
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        throw failedRequest(res, "could not check the code", errBody);
+      }
+      showSetup();
+      await focusAfterUpdate(() => registerButton ?? heading);
+    } catch (err) {
+      await showCode(setupCodeFailure(err));
+    } finally {
+      codePending = false;
     }
   }
 
@@ -170,11 +232,14 @@
     } catch (err) {
       // The first check may still be in flight or have failed, so ask again
       // before deciding there is nowhere to go.
+      let now: Registration | undefined;
       if (err instanceof ApiError && err.status === 404) {
-        registrationOpen = await checkRegistrationOpen();
+        now = await askRegistration();
       }
       const failure = nextLoginFailure(err, registrationOpen);
-      if (failure.action === "register") {
+      if (failure.action === "register" && now?.codeRequired) {
+        await showCode();
+      } else if (failure.action === "register") {
         showSetup();
         status = failure.message;
         statusKind = "";
@@ -224,8 +289,13 @@
       // has just become the owner: the one time the setup page opens itself.
       leaveSignIn("/setup");
     } catch (err) {
-      // The server answers 403 once the board has an owner.
-      if (err instanceof ApiError && err.status === 403) {
+      // The server answers 403 once the board has an owner, and on a reset
+      // board to a browser whose accepted code ran out.
+      if (err instanceof ApiError && err.code === "setup_code_required") {
+        await showCode(
+          "This browser needs a new code. Run the reset command again to get one.",
+        );
+      } else if (err instanceof ApiError && err.status === 403) {
         mode = "taken";
         await focusAfterUpdate(() => heading);
       } else {
@@ -262,7 +332,9 @@
 <svelte:window onpageshow={restored} />
 
 <svelte:head>
-  <title>{mode === "setup" ? "Set up" : "Sign in"} — Forge Board</title>
+  <title
+    >{mode === "setup" || mode === "code" ? "Set up" : "Sign in"} — Forge Board</title
+  >
   <meta
     name="description"
     content="Sign in to Forge Board with a passkey, or register the first one on a new instance."
@@ -355,6 +427,45 @@
     .btn[aria-disabled="true"] {
       cursor: progress;
     }
+    .code-label {
+      display: block;
+      font-size: 0.8125rem;
+      font-weight: 500;
+    }
+    .code-hint {
+      margin: 2px 0 8px;
+      font-size: 0.78125rem;
+      color: var(--ink-3);
+    }
+    .code-problem {
+      margin: 0 0 8px;
+      font-size: 0.78125rem;
+      color: var(--critical);
+    }
+    /* Takes no room while empty. Not display: none, as for .status. */
+    .code-problem:empty {
+      margin: 0;
+    }
+    .code-input {
+      box-sizing: border-box;
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 12px;
+      font-family: var(--mono, ui-monospace, monospace);
+      /* 16px: iOS zooms the page into anything smaller. */
+      font-size: 1rem;
+      color: var(--ink);
+      background: var(--surface-sunken);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+    }
+    .code-input[aria-invalid="true"] {
+      border-color: var(--critical);
+    }
+    .code-input[aria-invalid="true"]:focus-visible {
+      outline: 2px solid var(--critical);
+      outline-offset: 2px;
+    }
     .auth-note {
       margin: 14px 0 0;
       text-align: center;
@@ -407,6 +518,8 @@
     <h1 bind:this={heading} tabindex="-1">
       {#if mode === "setup"}
         Set up Forge Board
+      {:else if mode === "code"}
+        Enter your setup code
       {:else if mode === "taken"}
         This board already has an owner
       {:else}
@@ -414,8 +527,13 @@
       {/if}
     </h1>
     <p class="sub">
-      {#if mode === "setup"}
+      {#if mode === "setup" && wasReset}
+        Your settings are still here. Choose how you'll sign in from now on.
+      {:else if mode === "setup"}
         Choose how you'll sign in. Whoever finishes this step owns the board.
+      {:else if mode === "code"}
+        This board was reset. The reset command printed a code on the server
+        when it ran.
       {:else if mode === "taken"}
         Someone finished setting it up while this page was open. Sign in if that
         was you.
@@ -457,6 +575,38 @@
         disabled={loginSubmitting}
         onpick={signInWithForge}
       />
+    {:else if mode === "code"}
+      <form id="setup-code-form" onsubmit={submitCode}>
+        <label class="code-label" for="setup-code">Setup code</label>
+        <p class="code-hint" id="setup-code-hint">It works once</p>
+        <p class="code-problem" id="setup-code-problem" role="alert">
+          {codeProblem}
+        </p>
+        <input
+          class="code-input"
+          id="setup-code"
+          type="text"
+          maxlength="64"
+          autocomplete="off"
+          autocapitalize="characters"
+          spellcheck="false"
+          bind:value={code}
+          bind:this={codeField}
+          aria-invalid={codeProblem ? "true" : undefined}
+          aria-describedby={codeProblem
+            ? "setup-code-hint setup-code-problem"
+            : "setup-code-hint"}
+        />
+        <div class="auth-actions">
+          <button
+            type="submit"
+            class="btn btn-primary"
+            aria-disabled={codePending || undefined}
+          >
+            Continue
+          </button>
+        </div>
+      </form>
     {:else if mode === "setup"}
       <form id="register-form" onsubmit={submitRegister}>
         <div class="auth-actions">

@@ -53,6 +53,9 @@ func handleCredentialsAddBegin(svc *auth.Service) http.HandlerFunc {
 		}
 
 		creation, err := svc.BeginAddCredential(r.Context(), u)
+		if writeSetupRequired(w, err) {
+			return
+		}
 		if err != nil {
 			serverError(w, r, err, "could not start passkey registration")
 
@@ -88,6 +91,9 @@ func handleCredentialsAddFinish(deps Deps) http.HandlerFunc {
 		if errors.Is(err, auth.ErrPasskeyRegistered) {
 			auth.WritePasskeyRequired(w)
 
+			return
+		}
+		if writeSetupRequired(w, err) {
 			return
 		}
 		if err != nil {

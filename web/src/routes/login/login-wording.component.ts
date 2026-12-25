@@ -18,7 +18,10 @@ beforeEach(() => history.replaceState(null, '', '/'));
 
 function serve(oauth: typeof both | [] = []) {
   restore = mockFetch([
-    { match: /registration-status/, body: { open: false } },
+    {
+      match: /registration-status/,
+      body: { open: false, reset: false, setupCodeRequired: false },
+    },
     {
       match: /auth\/methods/,
       body: { passkey: true, registrationOpen: false, oauth },

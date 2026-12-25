@@ -12,11 +12,12 @@ import (
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/auth"
+	"github.com/alrayyes/forge-dashboard/internal/settings"
 )
 
 // errResetNeedsYes is returned when the dashboard has an owner and the
-// operator did not pass --yes. The reset signs the owner out everywhere and
-// lets the next visitor register, so it is never a default.
+// operator did not pass --yes. The reset signs the owner out everywhere, so it
+// is never a default.
 var errResetNeedsYes = errors.New("the dashboard has an owner: re-run with --yes to reset their sign-in")
 
 // resetOptions are the flags of `forge-dashboard reset-passkeys`.
@@ -62,25 +63,32 @@ func runResetPasskeys(args []string) error {
 	return resetPasskeys(context.Background(), db, envOr("DB_PATH", "/data/forge-dashboard.db"), opts, os.Stdout, slog.Default())
 }
 
-// resetPasskeys clears the owner's passkeys so the first-visit registration is
-// open again, and attaches the next passkey to the same user row, so every
-// saved setting and the webhook token survive. The database is copied aside
-// first. Nothing happens, and nothing is backed up, when nobody owns the
-// dashboard.
+// resetPasskeys clears the owner's passkeys, turns forge sign-in off and prints
+// the one-time setup code the next owner has to enter. The next passkey attaches
+// to the same user row, so every saved setting and the webhook token survive.
+// The database is copied aside first. Run again while the board still waits, it
+// prints a new code. Nothing happens on a board that never had an owner.
+//
+// The code goes to out, never to the log.
 func resetPasskeys(ctx context.Context, db *sql.DB, dbPath string, opts resetOptions, out io.Writer, log *slog.Logger) error {
 	store := auth.NewStore(db)
 	if err := store.Init(ctx); err != nil {
 		return fmt.Errorf("init auth store: %w", err)
 	}
 
+	// No key: revoking sign-in seals nothing, and recovery mustn't need one.
+	links := settings.NewStore(db, nil)
+	if err := links.Init(ctx); err != nil {
+		return fmt.Errorf("init settings store: %w", err)
+	}
+	store.SetOnReset(links.RevokeSignIns)
+
 	owned, err := store.HasOwner(ctx)
 	if err != nil {
 		return fmt.Errorf("reset-passkeys: look for the owner: %w", err)
 	}
 	if !owned {
-		_, _ = fmt.Fprintln(out, "Nothing to reset: the dashboard has no owner, so registration is already open.")
-
-		return nil
+		return newSetupCode(ctx, store, out, log)
 	}
 	owner, err := store.Owner(ctx)
 	if err != nil {
@@ -88,7 +96,7 @@ func resetPasskeys(ctx context.Context, db *sql.DB, dbPath string, opts resetOpt
 	}
 
 	if !opts.Yes {
-		_, _ = fmt.Fprintf(out, "User %q has %d passkey(s). Resetting signs the owner out everywhere and opens registration.\nRe-run with --yes to go ahead.\n",
+		_, _ = fmt.Fprintf(out, "User %q has %d passkey(s). Resetting signs the owner out everywhere, turns forge sign-in off and prints a setup code for the next sign-in.\nRe-run with --yes to go ahead.\n",
 			owner.Username, len(owner.Credentials))
 
 		return errResetNeedsYes
@@ -112,10 +120,38 @@ func resetPasskeys(ctx context.Context, db *sql.DB, dbPath string, opts resetOpt
 		slog.String("backup", backup))
 
 	_, _ = fmt.Fprintf(out, "Cleared %d passkey(s) and %d session(s) for %q; %d API token(s) revoked. Backup: %s\n"+
-		"Settings are kept. Registration is open until the owner finishes a passkey: open the site now.\n",
+		"Settings are kept. Forge sign-in is off until you turn it on again.\n",
 		res.Passkeys, res.Sessions, res.Username, res.Tokens, backup)
+	printSetupCode(out, res.SetupCode)
 
 	return nil
+}
+
+// newSetupCode replaces the code of a reset board nobody has taken yet. It needs
+// no --yes: there is no sign-in left to lose.
+func newSetupCode(ctx context.Context, store *auth.Store, out io.Writer, log *slog.Logger) error {
+	waiting, err := store.AwaitingSetup(ctx)
+	if err != nil {
+		return fmt.Errorf("reset-passkeys: look for a waiting setup: %w", err)
+	}
+	if !waiting {
+		_, _ = fmt.Fprintln(out, "Nothing to reset: the dashboard has no owner, so registration is already open.")
+
+		return nil
+	}
+	code, err := store.NewSetupCode(ctx)
+	if err != nil {
+		return fmt.Errorf("reset-passkeys: %w", err)
+	}
+	log.Warn("reset-passkeys: issued a new setup code")
+	_, _ = fmt.Fprintln(out, "This board was already reset. The earlier code no longer works.")
+	printSetupCode(out, code)
+
+	return nil
+}
+
+func printSetupCode(out io.Writer, code string) {
+	_, _ = fmt.Fprintf(out, "\nSetup code: %s\n\nOpen the site and enter it. It works once.\n", code)
 }
 
 // backUpBeforeReset copies the database next to the original. The copy holds

@@ -138,7 +138,10 @@ paths:
         no owner. The first registration makes its user the
         owner, and registration stays closed from then on, also while they
         hold no passkey, until the host runs `reset-passkeys`. More passkeys
-        are added from Settings.
+        are added from Settings. `reset` is true while a reset board waits for
+        its new owner, and `setupCodeRequired` while this browser still has to
+        enter the setup code (`POST /api/v1/auth/setup-code`). A board that
+        never had an owner asks for no code.
       tags: [auth]
       responses:
         "200":
@@ -147,6 +150,71 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RegistrationStatus"
+
+  /api/v1/auth/setup-code:
+    post:
+      operationId: enterSetupCode
+      x-sdk-excluded: "Pre-login: the owner types the code from the host into a browser."
+      x-mcp-excluded: "Pre-login: binds the reset board's setup to the browser that types the code."
+      summary: Enter the setup code of a reset board
+      description: |
+        Unauthenticated. After `reset-passkeys` the board has no owner and
+        registration needs the setup code the command printed. A right code
+        answers 204 and sets an HttpOnly cookie: only the browser holding it
+        can finish setup, for 15 minutes. The code works once. A wrong code,
+        a used one and a board that asks for none all answer the same 403.
+        Each client address gets 5 tries, then one more every 5 minutes;
+        while it waits the right code is refused too.
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetupCodeRequest"
+      responses:
+        "204":
+          description: The code was accepted and is now used up.
+          headers:
+            Set-Cookie:
+              description: The cookie that lets this browser finish setup.
+              schema:
+                type: string
+        "400":
+          description: The body is not JSON with a `code` string.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: |
+            The code didn't work (`code` is `setup_code_refused`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: |
+            Too many tries from this address. Wait `Retry-After` seconds; a
+            right code is refused until then too.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Retry-After:
+              description: Seconds until this address may try a code again.
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The server could not read its own state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/v1/auth/methods:
     get:
@@ -200,7 +268,8 @@ paths:
         user and the server names it, so the request carries no body. The
         options require a resident key, so the passkey can be found at
         sign-in without being named. Once the instance has an owner, this
-        answers 403.
+        answers 403, as it does on a reset board until this browser has
+        entered the setup code.
       tags: [auth]
       responses:
         "200":
@@ -213,7 +282,9 @@ paths:
                 $ref: "#/components/schemas/WebAuthnCeremonyOptions"
         "403":
           description: |
-            Registration is closed: the instance already has an owner.
+            Registration is closed: the instance already has an owner. Or the
+            board was reset and this browser hasn't entered the setup code, or
+            its time ran out (`code` is `setup_code_required`).
           content:
             application/json:
               schema:
@@ -254,7 +325,9 @@ paths:
           description: |
             Registration is closed: another registration on this empty
             instance finished first and holds the instance's only passkey.
-            The pending account of this ceremony is removed.
+            The pending account of this ceremony is removed. Or the board was
+            reset and this browser may not finish setup (`code` is
+            `setup_code_required`).
           content:
             application/json:
               schema:
@@ -504,7 +577,9 @@ paths:
           description: |
             The session began with a forge sign-in and a passkey is registered,
             so it can't add another. The error's `code` is `passkey_required`:
-            sign in with a passkey first.
+            sign in with a passkey first. While a reset board waits for its new
+            owner the `code` is `setup_code_required`: finish setup with the
+            code instead.
           content:
             application/json:
               schema:
@@ -564,7 +639,9 @@ paths:
           description: |
             The session began with a forge sign-in and a passkey is registered,
             so it can't add another. The error's `code` is `passkey_required`:
-            sign in with a passkey first.
+            sign in with a passkey first. While a reset board waits for its new
+            owner the `code` is `setup_code_required`: finish setup with the
+            code instead.
           content:
             application/json:
               schema:
@@ -7602,6 +7679,7 @@ paths:
         An `auth` event is one step of signing in or setting the server up, with
         the step as its `subject`: `register`, `sign_in`, `sign_out`,
         `forge_sign_in_begin`, `forge_sign_in`, `sign_in_guard`, `passkey_add`,
+        `setup_code`,
         `passkey_remove`, `token_create`, `token_revoke`, `connect`,
         `installations`, `app_save`, `app_remove` or `app_manifest`. Its `code`
         is `done`, `refused`, `rate_limited`, `error`, `requested`,
@@ -8435,11 +8513,28 @@ components:
             page never needs to.
     RegistrationStatus:
       type: object
-      required: [open]
+      required: [open, reset, setupCodeRequired]
       properties:
         open:
           type: boolean
           description: True only when the instance has no owner.
+        reset:
+          type: boolean
+          description: True while a board reset on the host waits for its new owner.
+        setupCodeRequired:
+          type: boolean
+          description: True while this browser still has to enter the setup code.
+
+    SetupCodeRequest:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+          maxLength: 64
+          description: |
+            The code `reset-passkeys` printed. Case, dashes and spaces don't
+            matter.
 
     AuthOAuthBeginRequest:
       type: object

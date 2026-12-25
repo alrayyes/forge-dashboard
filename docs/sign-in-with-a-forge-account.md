@@ -20,6 +20,8 @@ you press it, apart from **Save**.
 
 ## Turn it off
 
+Resetting the passkeys on the server turns it off for every forge.
+
 ## The last way in
 
 Each passkey and each allowed forge account is a way in. The board refuses any

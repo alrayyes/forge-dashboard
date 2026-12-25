@@ -41,7 +41,10 @@ function serve(
   } = {},
 ) {
   restore = mockFetch([
-    { match: /registration-status/, body: { open: false } },
+    {
+      match: /registration-status/,
+      body: { open: false, reset: false, setupCodeRequired: false },
+    },
     { match: /auth\/methods/, body: methods(oauth) },
     {
       match: /oauth\/.+\/begin/,
@@ -153,7 +156,7 @@ test('an error from the callback is announced once, already naming the forge', a
   restore = mockFetch([
     {
       match: /registration-status/,
-      body: { open: false },
+      body: { open: false, reset: false, setupCodeRequired: false },
       onCall: () => registrationAsked.resolve(),
     },
     { match: /auth\/methods/, body: methods(both), until: release.promise },
@@ -188,7 +191,10 @@ test('an error from the callback is announced once, already naming the forge', a
 test('an error with no forge list falls back to the general wording', async () => {
   history.replaceState(null, '', `/?error=access_denied&forge=${first.forge}`);
   restore = mockFetch([
-    { match: /registration-status/, body: { open: false } },
+    {
+      match: /registration-status/,
+      body: { open: false, reset: false, setupCodeRequired: false },
+    },
     { match: /auth\/methods/, status: 500, body: { error: 'internal' } },
   ]);
   await render(LoginPage);
