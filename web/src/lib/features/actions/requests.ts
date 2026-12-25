@@ -42,14 +42,20 @@ export function postAutoUpdate(
     .catch(() => false);
 }
 
+// Sends a failed automatic update again. 202: the server tries it in the
+// background, and the answer arrives with the board.
+export const postAutoUpdateRetry = (item: PullRequestItem) =>
+  postPullAction('/api/v1/pull-requests/auto-update/retry', item, 202);
+
 export const retryRefresh = () =>
   document.getElementById('force-refresh-button')?.click();
 
-// One action on a pull request. Resolves to the 204 itself; anything else
-// rejects with what the server said.
+// One action on a pull request. Resolves to the 204 itself (or `ok`); anything
+// else rejects with what the server said.
 export function postPullAction(
   url: string,
   item: PullRequestItem,
+  ok = 204,
 ): Promise<Response> {
   return fetch(url, {
     method: 'POST',
@@ -67,7 +73,7 @@ export function postPullAction(
       goToSignIn();
       throw new Error('session expired');
     }
-    if (res.status === 204) return res;
+    if (res.status === ok) return res;
     return readActionFailure(res).then((err) => {
       throw err;
     });

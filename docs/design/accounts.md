@@ -109,14 +109,18 @@ forge's `code` nor its `state` is put in the address.
   is stored too. Each address gets 5 tries, then one every 5 minutes. A reset
   also turns every forge sign-in off, so a linked account can't go round the
   code. A board nobody has owned asks for no code.
-- **A board with no owner can be claimed with a Forgejo account.** Choosing it
+- **A board with no owner can be claimed with a forge account.** Choosing one
   holds setup for that browser for an hour. The hold stands in for a session on
   the few routes setup needs, and every other browser is refused setup, passkey
   registration included, until it ends. It ends after the hour, on **Choose
   another way** or on a restart, and takes what was entered with it. Signing in
-  at the forge makes that account the owner and turns its sign-in on. The
-  instance has to have a public address. After a reset, the setup code comes
-  first.
+  at the forge makes that account the owner and turns its sign-in on. A Forgejo
+  instance has to have a public address. For GitHub, the App entered or created
+  during the hold stays in memory, at most as long as the hold, and is saved
+  only when the sign-in with it finishes; its webhook is set then too. A board
+  that already has a usable App uses that one, and the hold can't change it.
+  One that can't be read is replaced. The pages offer Forgejo only, so far;
+  GitHub is in the API. After a reset, the setup code comes first.
 - **`RP_ID`** / **`RP_ORIGIN`** configure the WebAuthn relying party. They
   default to `localhost` / `http://localhost:8080` for a local run; a real
   deployment **must** set both to its real domain, or every passkey registered
@@ -270,13 +274,14 @@ The endpoint offers these tools:
 | `get_server_event_facets`         | How many events each filter of the list would keep, with the others applied. |
 | `get_settings`                    | Your settings. The webhook token and secret stay out.                        |
 | `set_pull_request_auto_update`    | Turns automatic branch update on or off for one pull request.                |
+| `retry_pull_request_auto_update`  | Retries a failed automatic branch update.                                    |
 | `request_pull_request_bot_rebase` | Asks Dependabot or Renovate to rebase, or Dependabot to recreate.            |
 | `cancel_pull_request_bot_rebase`  | Takes back a rebase asked of Renovate.                                       |
 
-Three tools write. `set_pull_request_auto_update` changes only this app's own
-setting. The two bot rebase tools write to the forge, and take the same checks
-and refusal codes as the buttons do. Several of the reads spend forge request
-budget.
+Four tools write. `set_pull_request_auto_update` changes only this app's own
+setting. The retry tool and the two bot rebase tools write to the forge, and take
+the same checks and refusal codes as the buttons do. Several of the reads spend
+forge request budget.
 
 ## First-login setup
 

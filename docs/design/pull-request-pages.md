@@ -796,6 +796,20 @@ that only a refused command could rebase are left alone. It goes by the page a
 pull request belongs to, never by the filters. Turning it on runs the pass on the
 board as it stands. Who turned it on or off is kept in the server events.
 
+## A failed automatic update
+
+A row whose last automatic branch update failed says so on a full-width line:
+"The last automatic update failed." and the reason from
+`autoUpdate.failure.reason`, with **Retry**. It shows wherever
+`autoUpdate.enabled` is true and a `failure` is sent, whether or not the row
+draws the switch. There is no **Dismiss**: the line stands for as long as the
+server records the failure.
+
+**Retry** posts `/api/v1/pull-requests/auto-update/retry`, which ends the wait
+and tries again. It reads **Retrying…** until a new `failedAt` arrives, the
+failure goes, or a minute passes. A rebase asked of Dependabot or Renovate
+records no failure, so it has no line.
+
 ## Hiding one pull request
 
 A pull request you can't or won't act on yet can be hidden. The **More actions**

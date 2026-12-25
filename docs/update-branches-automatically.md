@@ -57,7 +57,10 @@ Auto-update off for that pull request still wins.
 
 ## When an update fails
 
-A refused update is named under the switch with its reason. A conflict or a
-missing permission waits an hour before another try, and anything else waits
-five minutes. A push to the pull request tries again at once. Pressing
-**Update branch** tries again too.
+A refused update is named on the pull request's row, and under the switch in the
+details pop-up, with its reason. A conflict or a missing permission waits an hour
+before another try, and anything else waits five minutes. **Retry** on the row,
+**Update branch** or a push to the pull request tries again at once.
+
+The line goes when an attempt is accepted. A rebase asked of Dependabot or
+Renovate never shows one.

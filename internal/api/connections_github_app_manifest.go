@@ -145,6 +145,21 @@ func readManifestRequest(w http.ResponseWriter, r *http.Request) (GitHubAppManif
 // handleGitHubAppManifestStart answers POST /api/v1/connections/github/app/manifest.
 func handleGitHubAppManifestStart(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		session, _ := auth.SessionToken(r)
+		handleManifestStart(deps, func(to oauth.ReturnTo, webhook bool) manifestOwner {
+			return manifestOwner{secret: session, to: to, webhook: webhook}
+		}).ServeHTTP(w, r)
+	}
+}
+
+// heldWebhookToken stands where the board's webhook token goes in the manifest
+// of an App created during a setup hold. No delivery is accepted on it.
+const heldWebhookToken = "pending"
+
+// handleManifestStart builds the manifest and a state that belongs to whoever
+// owner says.
+func handleManifestStart(deps Deps, owner func(oauth.ReturnTo, bool) manifestOwner) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 
 		req, to, ok := readManifestRequest(w, r)
@@ -169,22 +184,28 @@ func handleGitHubAppManifestStart(deps Deps) http.HandlerFunc {
 			return
 		}
 
-		// Better refused here than after the App exists on GitHub.
-		if writeWayInRefusal(r.Context(), w, deps, githubForge, checkAppChange(r.Context(), deps, 0)) {
-			return
-		}
-
-		token, _, err := deps.SettingsStore.EnsureWebhookCredentials(r.Context())
-		if err != nil {
-			slog.Error("github app: could not read the webhook address", "error", err)
-			serverError(w, r, err, messageManifestStart)
-
-			return
-		}
-
-		session, _ := auth.SessionToken(r)
 		hook := *req.Webhook && publicAddress(origin)
-		state, expires := deps.manifests.begin(session, to, hook)
+		mine := owner(to, hook)
+
+		// A holder's App changes nothing until the claim, and its webhook gets
+		// an address then.
+		token := heldWebhookToken
+		if !mine.held {
+			// Better refused here than after the App exists on GitHub.
+			if writeWayInRefusal(r.Context(), w, deps, githubForge, checkAppChange(r.Context(), deps, 0)) {
+				return
+			}
+
+			var err error
+			if token, _, err = deps.SettingsStore.EnsureWebhookCredentials(r.Context()); err != nil {
+				slog.Error("github app: could not read the webhook address", "error", err)
+				serverError(w, r, err, messageManifestStart)
+
+				return
+			}
+		}
+
+		state, expires := deps.manifests.begin(mine)
 
 		writeJSON(w, http.StatusOK, GitHubAppManifestStart{
 			PostURL:   manifestPostURL(req.Owner, state),

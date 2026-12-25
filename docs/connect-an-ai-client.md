@@ -66,12 +66,13 @@ Connectors. See the
 | `get_forge_api_stats`, `get_webhook_fact_stats`, `get_server_events`, `get_server_event_facets` | Request counters, webhook agreement and the server's events. |
 | `get_version`, `get_settings`                                                                   | The release tag, and your settings.                          |
 | `set_pull_request_auto_update`                                                                  | Turns branch update on or off for one pull request.          |
+| `retry_pull_request_auto_update`                                                                | Retries a failed automatic branch update.                    |
 | `set_repo_default`                                                                              | Sets the Auto-update or Rebase bots default.                 |
 | `set_page_auto_update`                                                                          | Keeps every pull request on a page up to date.               |
 | `request_pull_request_bot_rebase`, `cancel_pull_request_bot_rebase`                             | Asks Dependabot or Renovate to rebase, or takes it back.     |
 
-Five tools write. The first two change only this app's own settings.
+Six tools write. The first two change only this app's own settings.
 `set_page_auto_update` changes a setting too, and turning it on writes to the
-forge for every pull request it covers. The two bot rebase tools write to the
-forge and take the same checks as the buttons. Several of the reads spend forge
-request budget.
+forge for every pull request it covers. The retry tool and the two bot rebase
+tools write to the forge and take the same checks as the buttons. Several of the
+reads spend forge request budget.

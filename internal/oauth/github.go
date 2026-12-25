@@ -120,15 +120,43 @@ func (g *GitHub) Begin(to ReturnTo) string {
 	return g.flow.Begin(to)
 }
 
+// BeginHeld is Begin for a board with no owner, started by the browser that
+// holds setup. Only FinishHeld completes it, so no signed-in request can, and it
+// drops the one started before it. clientID and clientSecret name an App that
+// isn't the board's yet; both blank uses the configured one.
+func (g *GitHub) BeginHeld(clientID, clientSecret string, to ReturnTo) (authURL, state string) {
+	return g.flow.beginHeld("", to, func(c *oauth2.Config) {
+		if clientID != "" {
+			c.ClientID, c.ClientSecret = clientID, clientSecret
+		}
+	})
+}
+
 // Finish completes the sign-in the browser returns from. It checks the state
 // and PKCE verifier, exchanges the code, reads the account's login, and only
 // then stores the pair over any earlier one. On any error an earlier link is
 // still the one in use.
 func (g *GitHub) Finish(ctx context.Context, state, code string) (login string, err error) {
+	return g.finish(ctx, state, code, false, func(ctx context.Context, _ string, save func(context.Context) error) error {
+		return save(ctx)
+	})
+}
+
+// HeldKeep decides what becomes of a held sign-in by login. save stores the
+// pair, and does nothing until called.
+type HeldKeep func(ctx context.Context, login string, save func(context.Context) error) error
+
+// FinishHeld is Finish for an attempt started with BeginHeld: keep does what
+// has to be done around storing the pair.
+func (g *GitHub) FinishHeld(ctx context.Context, state, code string, keep HeldKeep) (login string, err error) {
+	return g.finish(ctx, state, code, true, keep)
+}
+
+func (g *GitHub) finish(ctx context.Context, state, code string, held bool, keep HeldKeep) (login string, err error) {
 	// Read before the state is used up: a disconnect from here on wins.
 	epoch := g.flow.Epoch()
 
-	token, err := g.flow.Complete(ctx, state, code)
+	token, _, _, err := g.flow.complete(ctx, state, code, held)
 	if err != nil {
 		return "", err
 	}
@@ -138,25 +166,33 @@ func (g *GitHub) Finish(ctx context.Context, state, code string) (login string, 
 		return "", err
 	}
 
-	login = who.Login
+	save := func(ctx context.Context) error {
+		g.mu.Lock()
+		defer g.mu.Unlock()
 
-	g.mu.Lock()
-	defer g.mu.Unlock()
+		// A held sign-in has nobody to disconnect it, and keep itself moves the
+		// epoch on by switching to the App it saves.
+		if !held && g.flow.Epoch() != epoch {
+			return fmt.Errorf("%w: disconnected during the sign-in", ErrInvalidState)
+		}
 
-	if g.flow.Epoch() != epoch {
-		return "", fmt.Errorf("%w: disconnected during the sign-in", ErrInvalidState)
+		if err := g.store.SaveOAuthAccount(ctx, githubForge, g.urls.Web, who.ID, who.AvatarURL, token); err != nil {
+			return fmt.Errorf("oauth: store token: %w", err)
+		}
+
+		// Only now is an earlier link gone. After a failed save a refresh of its
+		// pair, already under way, still has to be stored: it has spent the old one.
+		g.gen++
+		g.source, g.login = nil, who.Login
+
+		return nil
 	}
 
-	if err := g.store.SaveOAuthAccount(ctx, githubForge, g.urls.Web, who.ID, who.AvatarURL, token); err != nil {
-		return "", fmt.Errorf("oauth: store token: %w", err)
+	if err := keep(ctx, who.Login, save); err != nil {
+		return "", err
 	}
 
-	// Only now is an earlier link gone. After a failed save a refresh of its
-	// pair, already under way, still has to be stored: it has spent the old one.
-	g.gen++
-	g.source, g.login = nil, login
-
-	return login, nil
+	return who.Login, nil
 }
 
 // ErrNotRevoked is what Disconnect returns when it deleted the local pair but

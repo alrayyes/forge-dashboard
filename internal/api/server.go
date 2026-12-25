@@ -133,6 +133,8 @@ type Deps struct {
 	jobLogs *jobLogCache
 	// manifests holds the App creations waiting for GitHub's redirect, set by NewMux.
 	manifests *manifestStates
+	// heldApp is the GitHub App of the current setup hold, set by NewMux.
+	heldApp *heldAppStore
 	// appPermissionOutage thins the warning for a failed permission read, set by NewMux.
 	appPermissionOutage *permissionOutage
 	// installationGrants keeps what installations accepted, set by NewMux.
@@ -370,6 +372,7 @@ func NewMux(deps Deps) http.Handler {
 	deps.leaked = &leakedSecrets{}
 	deps.authEvents = newAuthEvents(deps.ServerEvents, deps.AuthEventsNow)
 	deps.manifests = newManifestStates(deps.ManifestNow)
+	deps.heldApp = &heldAppStore{}
 	deps.appPermissionOutage = newPermissionOutage(deps.ManifestNow)
 	deps.installationGrants = newInstallationGrants(deps.ManifestNow)
 	deps.acceptance = newInstallationGrants(deps.ManifestNow)
@@ -384,7 +387,7 @@ func NewMux(deps Deps) http.Handler {
 
 	mux.HandleFunc("GET /api/v1/auth/registration-status", handleRegistrationStatus(deps.AuthService, deps.AuthStore))
 	mux.Handle("POST /api/v1/auth/setup-hold", handleSetupHoldStart(deps))
-	mux.Handle("DELETE /api/v1/auth/setup-hold", handleSetupHoldEnd(deps.AuthStore))
+	mux.Handle("DELETE /api/v1/auth/setup-hold", handleSetupHoldEnd(deps))
 	mux.Handle("POST /api/v1/auth/setup-code", deps.authStep(stepSetupCode, fixedProvider(providerPasskey), recordSuccess, limitSetupCodes(deps, handleSetupCode(deps.AuthStore))))
 	mux.HandleFunc("GET /api/v1/auth/methods", handleAuthMethods(deps))
 	mux.Handle("POST /api/v1/auth/register/begin", deps.authStep(stepRegister, fixedProvider(providerPasskey), quietSuccess, limitAuthAttempts(deps, handleRegisterBegin(deps.AuthService))))
@@ -450,16 +453,16 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("POST /api/v1/connections/forgejo", orHeld(deps, heldForgejoStart(deps), auth.RequireAuth(deps.AuthStore)(handleForgejoConnectionStart(deps))))
 	mux.Handle("DELETE /api/v1/connections/forgejo", auth.RequirePasskeySessionOnceRegistered(deps.AuthStore)(handleForgejoConnectionDelete(deps)))
 	mux.Handle("GET /api/v1/connections/forgejo/callback", loginOrConnect(deps, forgejoForge, heldForgejoCallback(deps, orSignInAgain(deps.AuthStore, forgejoReturn(deps), auth.RequireAuth(deps.AuthStore)(deps.authStep(stepConnect, fixedProvider(forgejoForge), recordSuccess, handleForgejoConnectionCallback(deps)))))))
-	mux.Handle("POST /api/v1/connections/github", auth.RequireAuth(deps.AuthStore)(handleGitHubConnectionStart(deps)))
+	mux.Handle("POST /api/v1/connections/github", orHeldForGitHub(deps, heldGitHubStart(deps), auth.RequireAuth(deps.AuthStore)(handleGitHubConnectionStart(deps))))
 	mux.Handle("DELETE /api/v1/connections/github", auth.RequirePasskeySessionOnceRegistered(deps.AuthStore)(handleGitHubConnectionDelete(deps)))
-	mux.Handle("GET /api/v1/connections/github/callback", loginOrConnect(deps, githubForge, orSignInAgain(deps.AuthStore, githubReturn(deps), auth.RequireAuth(deps.AuthStore)(deps.authStep(stepConnect, fixedProvider(githubForge), recordSuccess, handleGitHubConnectionCallback(deps))))))
+	mux.Handle("GET /api/v1/connections/github/callback", loginOrConnect(deps, githubForge, heldGitHubCallback(deps, orSignInAgain(deps.AuthStore, githubReturn(deps), auth.RequireAuth(deps.AuthStore)(deps.authStep(stepConnect, fixedProvider(githubForge), recordSuccess, handleGitHubConnectionCallback(deps)))))))
 	mux.Handle("PUT /api/v1/connections/{forge}/sign-in", auth.RequireSession(deps.AuthStore)(handleConnectionSignIn(deps)))
-	mux.Handle("GET /api/v1/connections/github/app", auth.RequireSession(deps.AuthStore)(handleGitHubAppGet(deps)))
+	mux.Handle("GET /api/v1/connections/github/app", orHeldForGitHub(deps, heldAppGet(deps), auth.RequireSession(deps.AuthStore)(handleGitHubAppGet(deps))))
 	mux.Handle("GET /api/v1/connections/github/app/unaccepted", auth.RequireSession(deps.AuthStore)(handleGitHubAppUnaccepted(deps)))
-	mux.Handle("PUT /api/v1/connections/github/app", auth.RequireSession(deps.AuthStore)(deps.authStep(stepAppSave, fixedProvider(githubForge), recordSuccess, handleGitHubAppSave(deps))))
+	mux.Handle("PUT /api/v1/connections/github/app", orHeldForGitHub(deps, heldAppSave(deps), auth.RequireSession(deps.AuthStore)(deps.authStep(stepAppSave, fixedProvider(githubForge), recordSuccess, handleGitHubAppSave(deps)))))
 	mux.Handle("DELETE /api/v1/connections/github/app", auth.RequireSession(deps.AuthStore)(deps.authStep(stepAppRemove, fixedProvider(githubForge), recordSuccess, handleGitHubAppDelete(deps))))
-	mux.Handle("POST /api/v1/connections/github/app/manifest", auth.RequireSession(deps.AuthStore)(handleGitHubAppManifestStart(deps)))
-	mux.Handle("GET /api/v1/connections/github/app/created", orSignInAgain(deps.AuthStore, deps.manifests.returnFor, auth.RequireSession(deps.AuthStore)(deps.authStep(stepAppManifest, fixedProvider(githubForge), recordSuccess, handleGitHubAppCreated(deps)))))
+	mux.Handle("POST /api/v1/connections/github/app/manifest", orHeldForGitHub(deps, heldManifestStart(deps), auth.RequireSession(deps.AuthStore)(handleGitHubAppManifestStart(deps))))
+	mux.Handle("GET /api/v1/connections/github/app/created", orHeldForGitHub(deps, heldAppCreated(deps), orSignInAgain(deps.AuthStore, deps.manifests.returnFor, auth.RequireSession(deps.AuthStore)(deps.authStep(stepAppManifest, fixedProvider(githubForge), recordSuccess, handleGitHubAppCreated(deps))))))
 	mux.Handle("GET /api/v1/connections/github/installed", orSignInAgain(deps.AuthStore, installReturn, auth.RequireAuth(deps.AuthStore)(deps.authStep(stepInstallations, fixedProvider(githubForge), recordSuccess, handleGitHubInstalled(deps)))))
 	mux.Handle("GET /api/v1/setup", orHeld(deps, heldSetupView(deps), auth.RequireAuth(deps.AuthStore)(handleSetupGet(deps))))
 	mux.Handle("POST /api/v1/setup/forgejo-instance", orHeld(deps, heldInstanceCheck(deps), auth.RequireAuth(deps.AuthStore)(handleSetupVerifyInstance())))
@@ -498,6 +501,7 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("POST /api/v1/pull-requests/hide", auth.RequireAuth(deps.AuthStore)(handlePullRequestHide(deps)))
 	mux.Handle("POST /api/v1/pull-requests/unhide", auth.RequireAuth(deps.AuthStore)(handlePullRequestUnhide(deps)))
 	mux.Handle("POST /api/v1/pull-requests/auto-update", auth.RequireAuth(deps.AuthStore)(handlePullRequestAutoUpdate(deps)))
+	mux.Handle("POST /api/v1/pull-requests/auto-update/retry", auth.RequireAuth(deps.AuthStore)(handlePullRequestAutoUpdateRetry(deps)))
 	mux.Handle("POST /api/v1/pull-requests/auto-merge/cancel", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handlePullRequestAutoMergeCancel(deps))))
 	mux.Handle("POST /api/v1/pull-requests/close", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handlePullRequestClose(deps))))
 	mux.Handle("POST /api/v1/pull-requests/reopen", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handlePullRequestReopen(deps))))
