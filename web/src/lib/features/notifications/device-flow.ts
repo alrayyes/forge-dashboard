@@ -19,10 +19,7 @@ export interface Deps {
   permission(): Permission;
   requestPermission(): Promise<Permission>;
   /** Registers the service worker and makes the push subscription. */
-  subscribe(applicationServerKey: string): Promise<{
-    endpoint: string;
-    keys: { p256dh: string; auth: string };
-  }>;
+  subscribe(applicationServerKey: string): Promise<Schema<'PushSubscription'>>;
   currentEndpoint(): Promise<string | null>;
   unsubscribe(): Promise<void>;
   /** Rejects when the server cannot be reached. */
@@ -84,7 +81,7 @@ export async function turnOff(d: Deps): Promise<'off' | 'failed'> {
     if (endpoint) {
       const gone = await d.request('DELETE', BASE + '/subscription', {
         endpoint,
-      });
+      } satisfies Schema<'PushDevice'>);
       if (!gone.ok) return 'failed';
     }
     await d.unsubscribe();
@@ -129,7 +126,9 @@ export async function sendTest(d: Deps): Promise<'sent' | 'failed'> {
   try {
     const endpoint = await d.currentEndpoint();
     if (!endpoint) return 'failed';
-    const sent = await d.request('POST', BASE + '/test', { endpoint });
+    const sent = await d.request('POST', BASE + '/test', {
+      endpoint,
+    } satisfies Schema<'PushDevice'>);
     return sent.ok ? 'sent' : 'failed';
   } catch {
     return 'failed';
