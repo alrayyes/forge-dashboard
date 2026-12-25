@@ -3,7 +3,7 @@ import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { mainBranchesBody } from './main-branches-body-helper';
-import { test } from './server-fixture';
+import { filtersInSheet, test } from './server-fixture';
 
 // The count inside a Main branches filter pill is 12px text, so it needs 4.5:1
 // (WCAG 1.4.3) against the pill fill once its own opacity is blended in. It was
@@ -77,7 +77,7 @@ async function openSheet(page: Page) {
   // are would find no button and leave the sheet shut.
   await expect(page.getByTestId('main-branch-row').first()).toBeVisible();
   const button = page.getByRole('button', { name: /^Filters/ });
-  if (!(await button.isVisible())) return;
+  if (!(await filtersInSheet(page))) return;
   const sheet = page.locator('#filter-sheet');
   await expect(async () => {
     if (!(await sheet.isVisible())) await button.click();

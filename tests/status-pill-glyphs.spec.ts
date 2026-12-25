@@ -4,7 +4,7 @@ import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { mainBranchesBody } from './main-branches-body-helper';
 import { laidOutWidths, widthJumpsWhile } from './pill-width-helper';
-import { test } from './server-fixture';
+import { filtersInSheet, test } from './server-fixture';
 
 // The status filter on the Main branches page draws the same glyphs and colours
 // as the CI pills in its rows, so the filter reads as the key to them and a
@@ -100,7 +100,7 @@ async function open(
   // button is drawn with them, and a check made before would find none.
   await expect(page.getByTestId('main-branch-row').first()).toBeVisible();
   const button = page.getByRole('button', { name: /^Filters/ });
-  if (await button.isVisible()) {
+  if (await filtersInSheet(page)) {
     const sheet = page.locator('#filter-sheet');
     await expect(async () => {
       if (!(await sheet.isVisible())) await button.click();

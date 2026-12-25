@@ -7,7 +7,8 @@ import { fullDashboard } from './server-fields-helper';
 import { test } from './server-fixture';
 
 // #5896: each overview page is one panel, read top down: the header, then the
-// search row (Search, Sort, Group), then the rows. Main branches has no Group.
+// search row (Search, Sort, Group, Filters, Clear filters), then the rows.
+// Main branches has no Group.
 // https://github.com/alrayyes/forge-dashboard/issues/5896
 
 const now = () => new Date().toISOString();
@@ -108,13 +109,19 @@ async function serve(page: Page, kind?: string, milestone = false) {
   );
 }
 
-const LIST = ['#title-filter', '#pr-sort-select', '#shared-group-select'];
+const ACTIONS = ['#filters-button', '#clear-filters-button'];
+const LIST = [
+  '#title-filter',
+  '#pr-sort-select',
+  '#shared-group-select',
+  ...ACTIONS,
+];
 const PAGES = [
   { path: '/pull-requests.html', parts: LIST },
   { path: '/issues.html', parts: LIST },
   { path: '/releases.html', kind: 'release', parts: LIST },
   { path: '/bots.html', kind: 'dependency', parts: LIST },
-  { path: '/', parts: ['#mb-search', '#mb-sort-select'] },
+  { path: '/', parts: ['#mb-search', '#mb-sort-select', ...ACTIONS] },
 ];
 
 for (const p of PAGES) {
@@ -166,9 +173,91 @@ for (const p of PAGES) {
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
         .analyze();
       expect(results.violations).toEqual([]);
+
+      // The same scan with the filters the other way: shut in place above
+      // phone width, open in the sheet on a phone.
+      await page.locator('#filters-button').click();
+      await expect(page.locator('#filters-button')).toHaveAttribute(
+        'aria-expanded',
+        String(width === 390),
+      );
+      const other = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .analyze();
+      expect(other.violations).toEqual([]);
     });
   }
 }
+
+// Whether the filters are open when <body> appears, before any of the app's
+// own script has run: what the first paint shows.
+async function watchFirstPaint(page: Page) {
+  await page.addInitScript(() => {
+    new MutationObserver((_, observer) => {
+      if (!document.body) return;
+      observer.disconnect();
+      document.documentElement.dataset.firstPaint = String(
+        document.documentElement.hasAttribute('data-filters-open'),
+      );
+    }).observe(document, { childList: true, subtree: true });
+  });
+}
+
+test.describe('on a first visit', () => {
+  test.use({ filtersLeftOpen: false });
+
+  // Only a browser can tell: the stylesheet folds the rows, and the setting has
+  // to be read before the first paint of the next document.
+  test('the filters are shut, open in place, and stay open over a reload and on every page', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await serve(page);
+    await watchFirstPaint(page);
+    await page.goto('/pull-requests.html');
+    const button = page.getByRole('button', { name: /^Filters/ });
+    const pills = page.locator('.filter-bar .quick-pill:visible');
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+    await expect(pills).toHaveCount(0);
+
+    await button.press('Enter');
+
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    await expect(pills.first()).toBeVisible();
+    await expect(page.locator('#filter-sheet')).toBeHidden();
+
+    await page.reload();
+
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('html')).toHaveAttribute(
+      'data-first-paint',
+      'true',
+    );
+
+    await page.goto('/');
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    await button.click();
+    await expect(pills).toHaveCount(0);
+    await page.goto('/issues.html');
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('a phone opens the sheet, and it is shut again after a reload', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await serve(page);
+    await page.goto('/pull-requests.html');
+    const button = page.locator('#filters-button');
+
+    await button.click();
+    await expect(page.locator('#filter-sheet')).toBeVisible();
+    await page.reload();
+
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('#filter-sheet')).toBeHidden();
+  });
+});
 
 // Criterion 8: a phone's search row is three lines, so Sort and Group share
 // one, and the choice picked in each isn't cut off. Without milestones the
@@ -212,5 +301,32 @@ for (const p of PAGES.filter((q) => q.parts === LIST)) {
         expect(await spareWidth(group)).toBeGreaterThanOrEqual(0);
       });
     }
+  }
+}
+
+// Criterion 8's tablet: line two ends with Filters and Clear filters, at the
+// row's right edge, on all five pages.
+for (const p of PAGES) {
+  for (const width of [761, 768, 999]) {
+    test(`${p.path} at ${width}px: Filters and Clear filters end line two`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await serve(page, p.kind);
+      await page.goto(p.path);
+      const clear = page.locator('#clear-filters-button');
+      await expect(clear).toBeVisible();
+      const [search, filters, end] = [
+        await page.locator(p.parts[0] as string).boundingBox(),
+        await page.locator('#filters-button').boundingBox(),
+        await clear.boundingBox(),
+      ] as { x: number; y: number; width: number; height: number }[];
+
+      expect(end.y).toBeGreaterThan(search.y);
+      expect(Math.abs(end.y - filters.y)).toBeLessThan(end.height / 2);
+      expect(
+        Math.abs(end.x + end.width - (search.x + search.width)),
+      ).toBeLessThanOrEqual(1);
+    });
   }
 }

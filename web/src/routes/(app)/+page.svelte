@@ -68,7 +68,7 @@
   import { drawnFallback } from "#lib/ui/dom.js";
   import FilterGroup from "#lib/FilterGroup.svelte";
   import {
-    ClearFiltersButton,
+    SearchActions,
     createFilterSheet,
     DateFilters,
     EmptyResults,
@@ -1089,8 +1089,8 @@
     save(["query"], true);
     flashMarks();
   }
-  // Where a reset leaves focus (#6126): the pill, or on a phone with the sheet
-  // shut, where no pill is drawn, the Filters button (#6820).
+  // Where a reset leaves focus (#6126): the pill, or where no pill is drawn (the
+  // filters shut, #5896, or the phone's sheet, #6820) the Filters button.
   const drawn = (el: HTMLElement | null) =>
     el && el.getClientRects().length > 0
       ? el
@@ -2092,7 +2092,7 @@
         onpress={() => (onlyPolling = !onlyPolling)}
       />
 
-      <div class="filter-bar mb-bar" {@attach wireFilterSheet}>
+      <div class="filter-bar mb-bar folds" {@attach wireFilterSheet}>
         {@render header(true)}
         <!-- The search leads the bar, as on the list pages (#5870). -->
         <div class="filter-bar-top">
@@ -2144,6 +2144,12 @@
               onchange={setSort}
             />
           </div>
+          <SearchActions
+            clear={{
+              disabled: !isFiltered(filter) && !onlyPolling,
+              onclick: clearFilters,
+            }}
+          />
         </div>
         <!-- On a phone these move into the Filters sheet while it is open. -->
         <div class="filter-controls" id="filter-controls">
@@ -2271,23 +2277,6 @@
             value={filter.committed || groups.committed}
             offered={ages}
             onchange={setCommitted}
-          />
-        </div>
-        <div class="result-bar" id="result-bar">
-          <button
-            type="button"
-            class="filters-trigger"
-            id="filters-button"
-            aria-haspopup="dialog"
-            aria-expanded="false"
-            aria-controls="filter-sheet"
-          >
-            Filters
-          </button>
-          <ClearFiltersButton
-            id="clear-filters-button"
-            disabled={!isFiltered(filter) && !onlyPolling}
-            onclick={clearFilters}
           />
         </div>
         <span

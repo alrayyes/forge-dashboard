@@ -16,17 +16,18 @@ export function focusFilterBar(from: Element | null = null) {
         `${root} .quick-pill[data-pill="all"], ${root} .quick-pill[aria-checked="true"]`,
       ),
     ].find((el) => el.getClientRects().length > 0);
-  // On a phone, the Filters button, never the title box (#6127).
-  const phone = document.getElementById('filters-button');
-  if (!from?.closest('#filter-sheet') && phone?.getClientRects().length)
-    return phone.focus();
+  // With the filters shut, and on a phone, no pill is drawn: the Filters
+  // button takes it, never the title box (#6127, #5896).
   const target = from?.closest('#filter-sheet')
     ? (visibleAll('#filter-sheet') ??
       document.getElementById('filter-sheet-close'))
     : (visibleAll('.filter-bar .quick-pills') ??
-      document.querySelector<HTMLElement>(
-        '.filter-bar .col-filter[data-col="title"]',
-      ));
+      [
+        document.getElementById('filters-button'),
+        document.querySelector<HTMLElement>(
+          '.filter-bar .col-filter[data-col="title"]',
+        ),
+      ].find((el) => !!el?.getClientRects().length));
   if (target && target.getClientRects().length > 0) {
     target.focus();
     return;

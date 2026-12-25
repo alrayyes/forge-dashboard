@@ -3,7 +3,7 @@ import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { mainBranchesBody } from './main-branches-body-helper';
-import { test } from './server-fixture';
+import { filtersInSheet, test } from './server-fixture';
 
 // The Branches filter bar is laid out like the pull request page's: each group
 // on a row of its own, then a controls row with the search box and a "Clear
@@ -85,7 +85,7 @@ async function open(
 // the sheet and close it. Wider, the pill is in the bar.
 async function pickFailing(page: Page) {
   const button = page.getByRole('button', { name: /^Filters/ });
-  if (await button.isVisible()) {
+  if (await filtersInSheet(page)) {
     const sheet = page.locator('#filter-sheet');
     await expect(async () => {
       if (!(await sheet.isVisible())) await button.click();
@@ -187,7 +187,7 @@ test('the empty state names the search and leaves Clear filters to the bar', asy
   await expect(page.getByTestId('main-branch-row')).toHaveCount(3);
 });
 
-test('the bar is laid out like the pull request page: search, a row per group, then the button', async ({
+test('the bar is laid out like the pull request page: the search row, then a row per group', async ({
   page,
 }) => {
   await open(page);
@@ -207,10 +207,10 @@ test('the bar is laid out like the pull request page: search, a row per group, t
   });
   expect(rows.padding).toBe('12px 18px');
   expect(rows.shadow).toBe(true);
-  // Search leads and the button closes the bar, in the result bar.
+  // Search leads and Clear filters ends its row (#5896).
   expect(rows.search).toBeLessThan(rows.status);
   expect(rows.forge).toBeGreaterThan(rows.status + 30);
-  expect(rows.clearTop).toBeGreaterThan(rows.forge + 30);
+  expect(rows.clearTop).toBeLessThan(rows.status);
 });
 
 for (const width of [390, 320]) {

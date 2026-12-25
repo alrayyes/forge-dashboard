@@ -190,7 +190,7 @@ test.describe('Main branches Filters sheet (#6820)', () => {
     // The phone layout is 760px and under, as on the list pages, so 768 is
     // the tablet that keeps the pills in the page.
     for (const width of [768, 1280]) {
-      test(`${width}px ${theme}: no Filters button, the pills stay in the page`, async ({
+      test(`${width}px ${theme}: no Filters sheet, the pills stay in the page`, async ({
         page,
       }) => {
         await page.setViewportSize({ width, height: 800 });
@@ -199,9 +199,10 @@ test.describe('Main branches Filters sheet (#6820)', () => {
         await expect(
           page.getByRole('radio', { name: /^Failing/ }),
         ).toBeVisible();
+        // The button only shows and hides them here (#5896).
         await expect(
           page.getByRole('button', { name: /^Filters/ }),
-        ).toBeHidden();
+        ).not.toHaveAttribute('aria-haspopup');
         expect(
           (await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze())
             .violations,
@@ -209,9 +210,9 @@ test.describe('Main branches Filters sheet (#6820)', () => {
       });
     }
   }
-  // The button and the pills answer to one condition: wherever the Filters
-  // button is drawn the inline pills are not, and the other way round. The
-  // phone query also covers a short window held sideways, wider than 760px.
+  // The sheet and the pills answer to one condition: wherever the Filters
+  // button opens a sheet the inline pills are not drawn, and elsewhere they
+  // stay in the page (#5896). The phone query also covers a short window held sideways, wider than 760px.
   for (const [label, width, height] of [
     ['321px', 321, 800],
     ['421px', 421, 800],
@@ -221,7 +222,7 @@ test.describe('Main branches Filters sheet (#6820)', () => {
     ['761px', 761, 800],
     ['short landscape 900x400', 900, 400],
   ] as const) {
-    test(`${label}: the Filters button and the inline pills are never drawn together`, async ({
+    test(`${label}: a Filters sheet and inline pills are never offered together`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height });
@@ -234,11 +235,12 @@ test.describe('Main branches Filters sheet (#6820)', () => {
       );
       const button = page.getByRole('button', { name: /^Filters/ });
       const pill = page.locator('.mb-bar .filter-pill').first();
+      await expect(button).toBeVisible();
       if (phone) {
-        await expect(button).toBeVisible();
+        await expect(button).toHaveAttribute('aria-haspopup', 'dialog');
         await expect(pill).toBeHidden();
       } else {
-        await expect(button).toBeHidden();
+        await expect(button).not.toHaveAttribute('aria-haspopup');
         await expect(pill).toBeVisible();
       }
     });

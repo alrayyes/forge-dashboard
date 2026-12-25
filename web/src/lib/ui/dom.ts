@@ -45,10 +45,14 @@ export function isPending(button: HTMLButtonElement): boolean {
 
 // The first of a candidate list that is drawn and enabled (#3844): the
 // title box hides over one row (#3823), and a disabled select takes no
-// focus (#3886).
+// focus (#3886). The Filters button counts only where it opens a sheet: on a
+// phone it stands in for the title box, and wider screens draw it too (#5896)
+// but keep the box.
 export function drawnFallback(candidates: readonly string[]) {
   return focusFallback(candidates, (id) => {
     const el = document.getElementById(id);
+    if (id === 'filters-button' && !el?.hasAttribute('aria-haspopup'))
+      return false;
     return (
       (el?.getClientRects().length ?? 0) > 0 &&
       !(el as HTMLButtonElement).disabled

@@ -74,7 +74,6 @@
   } from "#lib/features/bulk-actions/index.js";
   import {
     ActiveFilters,
-    ClearFiltersButton,
     createEmptyBoard,
     EmptyResults,
     FilterSheet,
@@ -963,7 +962,7 @@
   <ErrorBanner error={banners.error} />
   {#snippet filterBar()}
     <div
-      class="filter-bar"
+      class="filter-bar folds"
       hidden
       role="search"
       aria-label={view === "issues" ? "Filter issues" : "Filter pull requests"}
@@ -1002,29 +1001,14 @@
       </div>
       <!-- Last: pills appearing above it move only this segment. -->
       {@render refsSegment(false)}
-      <!-- The result bar (#4288): Clear filters and the phone's Filters button.
-         The region says "N of M" (#5896): the header's line is redrawn. -->
-      <div class="result-bar" id="result-bar">
-        <!-- Phone only: the Filters button leads the line, as in the draft. -->
-        <button
-          type="button"
-          class="filters-trigger"
-          id="filters-button"
-          aria-haspopup="dialog"
-          aria-expanded="false"
-          aria-controls="filter-sheet"
-        >
-          Filters
-        </button>
-        <ClearFiltersButton id="clear-filters-button" disabled />
-        <span
-          class="sr-only"
-          id="result-live"
-          role="status"
-          aria-live="polite"
-          aria-atomic="true"
-        ></span>
-      </div>
+      <!-- The region says "N of M" (#5896): the header's line is redrawn. -->
+      <span
+        class="sr-only"
+        id="result-live"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+      ></span>
     </div>
 
     <!-- Saved picks not offered here (#1620); always drawn, so lines are heard. -->

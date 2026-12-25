@@ -279,7 +279,7 @@ for (const width of [1280, 390]) {
       await closeAndSettle(page);
 
       expect(await focusedControl(page)).toEqual({
-        id: width === 390 ? 'filters-button' : 'shared-author-filter-button',
+        id: 'filters-button',
         body: false,
         inBar: true,
         drawn: true,
@@ -426,7 +426,7 @@ for (const width of [1280, 390]) {
       await closeAndSettle(page);
 
       expect(await focusedControl(page)).toEqual({
-        id: width === 390 ? 'filters-button' : 'shared-author-filter-button',
+        id: 'filters-button',
         body: false,
         inBar: true,
         drawn: true,
