@@ -12,8 +12,8 @@ group, repo, author, each label, created, updated and Show drafts.
 
 **Filters** opens a bottom sheet with everything else: the pill groups (Forge,
 CI, Merge, Review), **Show drafts**, and the repo, author, label, created and
-updated controls. **Sort** and **Group** stay out of the sheet, in the list's
-header.
+updated controls. **Sort** and **Group** stay out of the sheet, on their own line
+under the search field.
 
 - Filters apply as you change them.
 - **Show N results** closes the sheet and says what you'd see, so a refresh

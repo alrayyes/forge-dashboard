@@ -84,7 +84,7 @@
     DateFilters,
     type FilterChip,
     HeldPicks,
-    TitleSearch,
+    SearchRow,
     forgePillList,
     CI_PILL_STATUS,
   } from "#lib/features/filters/index.js";
@@ -969,9 +969,7 @@
       aria-label={view === "issues" ? "Filter issues" : "Filter pull requests"}
     >
       <!-- Search leads (#5870), and stays on phones (#828). -->
-      <div class="filter-bar-top">
-        <TitleSearch {view} />
-      </div>
+      <SearchRow {view} noun={pullsView ? "pull requests" : "issues"} />
       {@render pillGroups(false)}
       {#if pullsView}
         <AutoMergeSegment />
@@ -1048,7 +1046,7 @@
     <section class="board" aria-label="Open pull requests">
       <SectionHeader heading={sectionHeading(view)}>
         {#snippet controls()}
-          <ListHeaderControls noun="pull requests">
+          <ListHeaderControls>
             <HiddenToggle hidden={hiddenPulls} {view} />
           </ListHeaderControls>
           <BulkButtons
@@ -1105,7 +1103,7 @@
     <section class="board" aria-label="Open issues">
       <SectionHeader heading={sectionHeading(view)}>
         {#snippet controls()}
-          <ListHeaderControls noun="issues">
+          <ListHeaderControls>
             {#if dashboard.issueSettingsKnown}
               <IssueHiddenCount count={dashboard.settingsHiddenIssues} />
             {/if}

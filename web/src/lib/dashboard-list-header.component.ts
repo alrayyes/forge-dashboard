@@ -8,8 +8,8 @@ import Dashboard from './Dashboard.svelte';
 import { resetForgeCapabilities } from './forges';
 import { teachShippedForges } from './forges-fixture';
 
-// The list's count, Sort and Group sit in the section header, above the rows
-// they describe, and not in the filter bar (#5896, #5870). The real Dashboard
+// The list's count sits in the section header, and Sort and Group on the search
+// row under it, beside the search box (#5896). The real Dashboard
 // is mounted over a stand-in answer from /api/v1/dashboard.
 
 const table = generated as { forges: Record<string, object> };
@@ -120,13 +120,14 @@ const PULLS = [
 
 const find = (selector: string) =>
   document.querySelector(selector) as HTMLElement;
-const inHeader = () =>
-  [
-    ...document.querySelectorAll<HTMLElement>(
-      '.board-head :is(#result-count, #pr-sort-select, #shared-group-select, .live-control)',
-    ),
-  ].map((el) => el.id || 'live');
-const ORDER = ['result-count', 'pr-sort-select', 'shared-group-select', 'live'];
+const WANTED =
+  '#result-count, #issue-hidden-count, #title-filter, #pr-sort-select, #shared-group-select, .live-control';
+// DOM order, which is the Tab and reading order.
+const order = (within: string) =>
+  [...document.querySelectorAll<HTMLElement>(`${within} :is(${WANTED})`)].map(
+    (el) => el.id || 'live',
+  );
+const SEARCH_ROW = ['title-filter', 'pr-sort-select', 'shared-group-select'];
 
 async function mount(
   view: 'pulls' | 'issues',
@@ -148,26 +149,38 @@ async function mount(
 
 for (const view of ['pulls', 'issues'] as const) {
   for (const width of [1280, 390]) {
-    test(`${view} at ${width}px: the header holds the count, Sort and Group`, async () => {
+    test(`${view} at ${width}px: Sort and Group follow the search box, under the header`, async () => {
       await mount(view, width);
 
-      expect(inHeader()).toEqual(ORDER);
-      expect(
-        document.querySelector(
-          '.filter-bar :is(#result-count, #pr-sort-select, #shared-group-select)',
-        ),
-      ).toBeNull();
+      expect(order('.board-head')).toEqual(
+        view === 'issues'
+          ? ['result-count', 'issue-hidden-count', 'live']
+          : ['result-count', 'live'],
+      );
+      expect(order('.filter-bar-top')).toEqual(SEARCH_ROW);
       // One count only.
       expect(document.querySelector('#issue-count')).toBeNull();
       await expect.element(find('#pr-sort-select')).toBeVisible();
       await expect.element(find('#shared-group-select')).toBeVisible();
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
-      expect(
-        (await axe.run(find('section.board .board-head'))).violations,
-      ).toEqual([]);
+      expect((await axe.run(find('section.board'))).violations).toEqual([]);
     });
   }
 }
+
+test('on a desktop the search box, Sort and Group share one line', async () => {
+  await mount('pulls', 1280);
+  const [search, sort, group] = SEARCH_ROW.map((id) =>
+    find(`#${id}`).getBoundingClientRect(),
+  );
+  const middle = (r: DOMRect) => r.top + r.height / 2;
+  expect(Math.abs(middle(sort) - middle(search))).toBeLessThan(2);
+  expect(Math.abs(middle(group) - middle(search))).toBeLessThan(2);
+  expect(sort.left).toBeGreaterThan(search.right);
+  expect(group.left).toBeGreaterThan(sort.right);
+  // The box takes the room the selects leave.
+  expect(search.width).toBeGreaterThan(sort.width * 2);
+});
 
 // The header, then the search and filters, then the rows, all in one panel
 // (#5896, criterion 1). The panel is the card, so the bar draws none of its own.
@@ -219,11 +232,14 @@ test('a filter list opened on a short board is not clipped by the panel', async 
     .toBe('visible');
 });
 
-test('on a phone Sort and Group share a row and are 44px targets', async () => {
+test('on a phone Sort and Group share a row under the search box, as 44px targets', async () => {
   await mount('pulls', 390);
+  const search = find('#title-filter').getBoundingClientRect();
   const sort = find('#pr-sort-select').getBoundingClientRect();
   const group = find('#shared-group-select').getBoundingClientRect();
   expect(sort.top).toBe(group.top);
+  expect(sort.top).toBeGreaterThanOrEqual(search.bottom);
+  expect(search.width).toBeGreaterThan(sort.width + group.width);
   expect(sort.height).toBeGreaterThanOrEqual(44);
   expect(group.height).toBeGreaterThanOrEqual(44);
 });
@@ -236,7 +252,7 @@ test('on a desktop an unfiltered bar draws its row, holding a disabled Clear fil
   expect(clear.getClientRects()).toHaveLength(1);
 });
 
-// "N hidden" is always in the header, before Sort and Group: plain text at 0, a link to
+// "N hidden" is always in the header, after the count: plain text at 0, a link to
 // Settings above it, since the settings are what hide an issue (#5896).
 for (const [count, link] of [
   [0, false],
@@ -262,17 +278,10 @@ for (const [count, link] of [
       expect(name).toBe(`${count} hidden by your settings, open Settings`);
       expect(name).toContain(anchor.textContent?.trim());
     }
-    // After the count, before Sort and Group.
-    const order = [
-      ...document.querySelectorAll<HTMLElement>(
-        '.board-head :is(#result-count, #issue-hidden-count, #pr-sort-select, #shared-group-select, .live-control)',
-      ),
-    ].map((e) => e.id || 'live');
-    expect(order).toEqual([
+    // After the count.
+    expect(order('.board-head')).toEqual([
       'result-count',
       'issue-hidden-count',
-      'pr-sort-select',
-      'shared-group-select',
       'live',
     ]);
     // The old note under the header is gone.

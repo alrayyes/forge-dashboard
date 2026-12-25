@@ -5576,6 +5576,24 @@ button.pipeline-check-link:disabled {
   .filter-bar-top .search-wrap {
     max-width: 32rem;
   }
+  /* A list's search row: the label in its column, the box taking what's left,
+     then Sort and Group (#5896). */
+  .filter-bar-top:has(.board-sorting) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .filter-bar-top:has(.board-sorting) > .bar-label {
+    flex: 0 0 var(--filter-label-column, 7.5rem);
+  }
+  .filter-bar-top:has(.board-sorting) .search-wrap {
+    flex: 1 1 14rem;
+    max-width: none;
+  }
+  .filter-bar .board-sorting .group-select {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
   .filter-bar .filter-controls {
     flex: 1 1 100%;
     display: flex;
@@ -5592,6 +5610,15 @@ button.pipeline-check-link:disabled {
 }
 .bar-label {
   display: none;
+}
+/* On a tablet the search box has its line to itself, and Sort and Group go
+   under it (#5896). */
+@media (761px <= width < 1000px) and (
+    not ((max-height: 440px) and (orientation: landscape))
+  ) {
+  .filter-bar-top:has(.board-sorting) .search-wrap {
+    flex-basis: calc(100% - 7.5rem - 10px);
+  }
 }
 .sheet-field {
   display: contents;
@@ -5633,11 +5660,15 @@ button.pipeline-check-link:disabled {
   }
   .filter-bar-top {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     order: 0;
+    /* The bar wraps, so without a set width its height is measured at
+       another one, with Sort and Group stacked (#5896). */
+    width: 100%;
   }
   .filter-bar-top .search-wrap {
-    flex: 1 1 auto;
+    flex: 1 1 100%;
     min-width: 0;
   }
   /* Straight in the bar (Insights), the wrap would keep its 260px basis as a
@@ -5842,6 +5873,13 @@ button.pipeline-check-link:disabled {
   .filter-bar-top {
     flex: 1 1 180px;
     min-width: 0;
+  }
+  /* The search box, Sort and Group share a line where they fit. */
+  .filter-bar-top:has(.board-sorting) {
+    flex-basis: 22rem;
+  }
+  .filter-bar-top:has(.board-sorting) .search-wrap {
+    flex: 1 1 12rem;
   }
   .board-head {
     padding: 6px 18px 4px;
@@ -6870,7 +6908,7 @@ footer a[aria-current="page"] {
     margin-top: 12px;
   }
 }
-/* A phone or small screen (760px and narrower): Sort and Group take a row of
+/* A phone or small screen (760px and narrower): Sort and Group take a line of
    their own, and each action is a full-width 44px button, one per line. */
 @media (width <= 760px) {
   /* With the stacked buttons showing, the header is far taller than 64px. */
@@ -6894,7 +6932,9 @@ footer a[aria-current="page"] {
   .board-sorting:not(:has(select:not([hidden]))) {
     display: none;
   }
-  .board-head-controls .board-sorting select.group-select {
+  :is(.board-head-controls, .filter-bar-top)
+    .board-sorting
+    select.group-select {
     flex: 1 1 auto;
     min-height: 44px;
     /* The longest label, "Sorted by Last activity", no longer fits two to a row
@@ -6905,14 +6945,25 @@ footer a[aria-current="page"] {
      390px; a little less padding keeps them side by side. Narrower screens
      stack them, and forced colors keep the native arrow's padding. */
   @media (width >= 380px) and (not (forced-colors: active)) {
-    .board-head-controls .board-sorting select.group-select {
+    :is(.board-head-controls, .filter-bar-top)
+      .board-sorting
+      select.group-select {
       padding-inline: 6px 20px;
+    }
+    /* A list's search row keeps them side by side whatever their widest
+       option measures (#5896). The basis is in rem, so under enlarged text
+       they stack instead of running a label under its arrow (#4849). */
+    .filter-bar-top .board-sorting select.group-select {
+      flex: 1 1 9rem;
+      min-width: 0;
     }
   }
   /* At 320px with enlarged text the 13px label ran 8px under its arrow, so
      the header's selects and the clear button step down 8% there (#4849). */
   @media (width < 380px) {
-    .board-head-controls .board-sorting select.group-select {
+    :is(.board-head-controls, .filter-bar-top)
+      .board-sorting
+      select.group-select {
       font-size: calc(var(--filter-font) * 0.92);
     }
     .clear-filters {
@@ -6937,7 +6988,7 @@ footer a[aria-current="page"] {
 @media (width <= 760px) and (max-height: 440px) and (orientation: landscape) {
   /* The heading, the count, the controls and Live wrap as one run, so none
      of them takes a line of its own and a row still shows. */
-  .board-head-controls:has(.board-sorting) {
+  .board-head-controls:has(.result-count) {
     display: contents;
   }
   /* Narrow enough for two buttons to share the selects' line. */
@@ -6946,6 +6997,23 @@ footer a[aria-current="page"] {
   }
   .board-head-controls .board-sorting select.group-select {
     flex: 1 1 8rem;
+  }
+  /* On a list the box, Sort and Group share one line, so each gives way
+     (#5896). */
+  .filter-bar-top:has(.board-sorting) .search-wrap {
+    flex: 1 1 8rem;
+  }
+  .filter-bar-top .board-sorting {
+    flex: 2 1 17rem;
+    flex-wrap: nowrap;
+  }
+  /* The longest sort label needs more of the line than "Flat list". */
+  .filter-bar-top .board-sorting select.group-select {
+    min-width: 0;
+    flex: 1 1 6rem;
+  }
+  .filter-bar-top .board-sorting select#pr-sort-select {
+    flex-basis: 11rem;
   }
   /* The title box gives way, so it shares a line with Live. */
   .board-head-controls .text-filter {
@@ -6968,9 +7036,8 @@ footer a[aria-current="page"] {
     min-width: 6rem;
   }
   /* "N hidden" joins the heading's line, and Live goes up beside it, ahead of
-     Sort, Group and the buttons, so Live doesn't take a line of its own and
-     push the first row under the bottom nav. */
-  .board-head:has([id^="hidden-prs-"]) .board-sorting,
+     the buttons, so Live doesn't take a line of its own and push the first row
+     under the bottom nav. */
   .board-head:has([id^="hidden-prs-"]) .bulk-actions {
     order: 1;
   }
