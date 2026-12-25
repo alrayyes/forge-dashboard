@@ -7,9 +7,9 @@
   // reader never hears the label flip (W3C APG button pattern). Off is a dark
   // outlined icon in a square with a 2px border; On is an accent tint (the solid
   // accent is a row's primary action, #6851) and a check badge fully inside
-  // the button, so the state is not the colour alone. A request in flight shows a spinner and `aria-busy`, with the
-  // name unchanged; a lock disables the button and `describedby` points at the
-  // note that says why.
+  // the button, so the state is not the colour alone. A request in flight shows
+  // a spinner and `aria-busy`, with the name unchanged; a lock disables the
+  // button and `describedby` points at the note that says why.
   let {
     kind,
     name,
