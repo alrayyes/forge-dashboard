@@ -43,6 +43,10 @@ import {
   navCountsFor,
 } from '../tests/nav-counts-helper';
 import { fullIssue, fullPullRequest } from '../tests/server-fields-helper';
+import {
+  settingsBody,
+  settingsSummaryBody,
+} from '../tests/settings-body-helper';
 import { addVirtualAuthenticator } from '../tests/webauthn-helper';
 import type { ListedMilestone } from '../web/src/lib/milestones-view';
 import type { SetupFacts } from '../web/src/lib/setup';
@@ -797,6 +801,57 @@ async function mockChecks(page: Page) {
   });
 }
 
+// What the Account page reads: one owner with two passkeys and both forges
+// linked. It is routed for that shot alone and taken away again, so the
+// Settings shots keep showing what the server itself answers.
+const ACCOUNT_LINKS = {
+  githubAppConfigured: true,
+  githubAppInstalled: true,
+  githubOAuthConfigured: true,
+  githubOAuthConnected: true,
+  githubSignInEnabled: true,
+  githubLogin: 'demo-user',
+  githubAvatarUrl: avatarUrl('demo-user'),
+  forgejoUrl: 'https://git.example.com',
+  forgejoOAuthConnected: true,
+  forgejoLogin: 'demo-user',
+};
+
+const PASSKEYS = [
+  { id: 'demo-laptop', label: 'Laptop', createdAt: daysAgo(90) },
+  { id: 'demo-phone', label: 'Phone', createdAt: daysAgo(30) },
+];
+
+async function mockAccount(page: Page, theme: Theme) {
+  const settings = { ...ACCOUNT_LINKS, theme };
+  const answers: Record<string, (route: Route) => Promise<void>> = {
+    '**/api/v1/auth/session': (route) =>
+      json(route, {
+        username: 'demo-user',
+        displayName: 'Demo User',
+        kind: 'passkey',
+      }),
+    '**/api/v1/auth/credentials': (route) => json(route, PASSKEYS),
+    '**/api/v1/settings': (route) => json(route, settingsBody(settings)),
+    '**/api/v1/settings/summary': (route) =>
+      json(route, settingsSummaryBody(settings)),
+    // The page asks the server's image proxy for a picture.
+    '**/api/v1/images*': (route) =>
+      route.fulfill({
+        contentType: 'image/svg+xml',
+        body: AVATARS['demo-user'],
+      }),
+  };
+  for (const [url, answer] of Object.entries(answers)) {
+    await page.route(url, answer);
+  }
+  return async () => {
+    for (const [url, answer] of Object.entries(answers)) {
+      await page.unroute(url, answer);
+    }
+  };
+}
+
 const failures: string[] = [];
 
 // Runs one shot. A failure is kept and reported at the end, so one stale
@@ -859,6 +914,8 @@ const PAGES: {
   ready: Ready;
   phone?: boolean;
   full?: boolean;
+  // Answers only this page needs. It returns what takes them away again.
+  mock?: (page: Page, theme: Theme) => Promise<() => Promise<void>>;
 }[] = [
   {
     name: 'branches',
@@ -907,6 +964,25 @@ const PAGES: {
     url: '/settings.html#repositories',
     ready: rows('#repositories-rows tr'),
     phone: true,
+  },
+  {
+    name: 'account',
+    url: '/account.html',
+    mock: mockAccount,
+    full: true,
+    ready: async (page) => {
+      await heading('Account')(page);
+      await page.locator('#passkey-list li').nth(1).waitFor();
+      await page.getByText('demo-user on git.example.com').waitFor();
+      // Pictures are plain <img>s: wait until each has decoded.
+      await page.waitForFunction(() => {
+        const images = [...document.querySelectorAll('main img')];
+        return (
+          images.length > 0 &&
+          images.every((i) => (i as HTMLImageElement).naturalWidth > 0)
+        );
+      });
+    },
   },
 ];
 
@@ -979,12 +1055,17 @@ async function main() {
 
   for (const theme of THEMES) {
     await setTheme(page, theme);
-    for (const { name, url, ready, phone, full } of PAGES) {
+    for (const { name, url, ready, phone, full, mock } of PAGES) {
       await shot(`${name}-${theme}`, async () => {
         await page.setViewportSize(DESKTOP);
-        await openPage(page, url, theme);
-        await ready(page);
-        await save(page, `${name}-${theme}`, full);
+        const unmock = await mock?.(page, theme);
+        try {
+          await openPage(page, url, theme);
+          await ready(page);
+          await save(page, `${name}-${theme}`, full);
+        } finally {
+          await unmock?.();
+        }
       });
       if (name === 'pull-requests') {
         await shot(`pipeline-checks-${theme}`, () =>
