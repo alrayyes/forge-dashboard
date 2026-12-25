@@ -60,9 +60,6 @@ export type CiPillModel = {
   count: string;
   // What a screen reader hears after the word ("12 of 44 checks done").
   detail: string;
-  // A failed pill whose pipeline has checks running or queued: the failure
-  // stands, but the run can still change, so the pill says Failing.
-  live: boolean;
   // Whether the pill carries the quiet "rechecking" cue.
   rechecking: boolean;
   // The hidden line after the word: the detail and the rechecking note.
@@ -142,7 +139,6 @@ type Shape = Pick<
   CiPillModel,
   'word' | 'glyph' | 'fill' | 'count' | 'detail'
 > & {
-  live: boolean;
   queued: boolean;
 };
 
@@ -181,7 +177,6 @@ function plainShape(input: CiPillInput): Shape {
     fill: undefined,
     count: '',
     detail: '',
-    live: false,
     queued: false,
   };
 }
@@ -199,7 +194,7 @@ function unknownShape(input: CiPillInput): Shape {
 }
 
 // The list is not final, so there is no fill and no count. A failure with
-// checks still going is still Failing, with its live marker, as it is when the
+// checks still going is still Failing, with its turning glyph, as it is when the
 // list is complete.
 function incompleteShape(input: CiPillInput): Shape {
   const said = asideAlone(input);
@@ -211,7 +206,7 @@ function incompleteShape(input: CiPillInput): Shape {
   return {
     ...plainShape(input),
     word: going ? 'Failing' : input.word,
-    live: going,
+    glyph: going ? 'failing' : input.glyph,
     detail: said ? `${COUNTING_NOTE} ${said}.` : COUNTING_NOTE,
   };
 }
@@ -258,7 +253,7 @@ function failedShape(
     fill: fill.fraction,
     count: `${fill.done}/${fill.total}`,
     detail: `${summary}${aside(counts)}`,
-    live: true,
+    glyph: 'failing',
   };
 }
 
@@ -356,7 +351,6 @@ export function ciPillModel(input: CiPillInput): CiPillModel {
     fill: s.fill,
     count: s.count,
     detail: s.detail,
-    live: s.live,
     rechecking,
     hidden: parts.slice(1).join(' '),
     name,

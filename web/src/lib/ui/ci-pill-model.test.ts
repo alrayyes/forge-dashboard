@@ -136,13 +136,13 @@ describe('ciPillModel', () => {
     });
 
     expect(m.word).toBe('Failed');
-    expect(m.live).toBe(false);
+    expect(m.glyph).toBe('failure');
     expect(m.fill).toBe(1);
     expect(m.count).toBe('');
     expect(m.detail).toBe('4 of 44 checks failed');
   });
 
-  test('a failure with checks still going says Failing, keeps its marker and counts', () => {
+  test('a failure with checks still going says Failing, draws the failing glyph and counts', () => {
     const m = ciPillModel({
       cls: 'failure',
       glyph: 'failure',
@@ -151,7 +151,7 @@ describe('ciPillModel', () => {
     });
 
     expect(m.word).toBe('Failing');
-    expect(m.live).toBe(true);
+    expect(m.glyph).toBe('failing');
     expect(m.fill).toBeCloseTo(13 / 44);
     expect(m.count).toBe('13/44');
     expect(m.detail).toBe('13 of 44 checks done, 3 failed');
@@ -225,7 +225,7 @@ describe('ciPillModel', () => {
     );
   });
 
-  test('an incomplete failure with checks still going says Failing and keeps its marker', () => {
+  test('an incomplete failure with checks still going says Failing and draws the failing glyph', () => {
     const m = ciPillModel({
       cls: 'failure',
       glyph: 'failure',
@@ -235,7 +235,7 @@ describe('ciPillModel', () => {
     });
 
     expect(m.word).toBe('Failing');
-    expect(m.live).toBe(true);
+    expect(m.glyph).toBe('failing');
     expect(m.fill).toBeUndefined();
     expect(m.count).toBe('');
     expect(m.name).toBe('Failing. The list of checks is not complete yet.');
@@ -247,7 +247,7 @@ describe('ciPillModel', () => {
       incomplete: true,
     });
     expect(done.word).toBe('Failed');
-    expect(done.live).toBe(false);
+    expect(done.glyph).toBe('failure');
   });
 
   test('a fully skipped pass is Skipped and draws no fill', () => {

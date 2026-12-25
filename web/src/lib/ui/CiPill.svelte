@@ -74,8 +74,6 @@ its tooltip.
       data-word={model.word}
     ></span>{:else}<span class="ci-word">
       {model.word}
-    </span>{/if}{#if model.live}<span class="ci-live">
-      <CheckGlyphs state="running" />
     </span>{/if}{#if over}<span class="ci-count" data-count={model.count}
     ></span>{:else}<span
       class="ci-count"
@@ -384,12 +382,6 @@ its tooltip.
   :global(.ci-pill.awaiting) {
     --ci-bg: var(--warning-bg);
     --ci-ink: var(--warning);
-  }
-  /* A failed pill whose pipeline is still going keeps its running marker, so a
-     red row is not read as the final answer (#2968). */
-  :global(.ci-live) {
-    display: inline-flex;
-    align-items: center;
   }
   :global(.ci-pill .check-glyph) {
     width: 12px;
