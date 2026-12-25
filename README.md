@@ -76,10 +76,12 @@ The pages:
 - **Insights**. Three tabs. **Issues** charts the open backlog with what opened
   and closed each day, how long issues take to close, their age and the busiest
   repos. **Pull requests** charts its own open backlog, how long pull requests
-  take to merge, their age, CI state and busiest repos. The **API limits** tab
-  shows each forge's rate limits. A link such as `/insights.html#pull-requests`
-  opens a tab. All charts but the rate limits grow their bars and count their
-  numbers up, unless your device asks for reduced motion.
+  take to merge, their age, CI state and busiest repos. Both tabs share one set
+  of filters, and the forge counts and dropdown choices follow the tab you're
+  on. The **API limits** tab shows each forge's rate limits. A link such as
+  `/insights.html#pull-requests` opens a tab. All charts but the rate limits grow
+  their bars and count their numbers up, unless your device asks for reduced
+  motion.
 - **Audit log**. What the server did, newest first: the merges, closes, re-runs
   and other actions it took on your forges, and the API requests it served, with
   who asked for each. Filter by action, outcome, target, who asked and time;

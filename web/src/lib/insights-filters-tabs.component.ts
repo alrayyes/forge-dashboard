@@ -1,0 +1,204 @@
+import { afterEach, beforeEach, expect, test } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+import { render } from 'vitest-browser-svelte';
+import Insights from '../routes/(app)/insights/+page.svelte';
+import {
+  resetDashboardRead,
+  settleDashboardRead,
+} from './dashboard-read.svelte.js';
+import { resetForgeCapabilities } from './forges';
+import { teachShippedForges } from './forges-fixture';
+
+// Insights' filters answer for the tab being read (#8418): the Forge counts,
+// and what the repo, author and label dropdowns list.
+
+const realFetch = window.fetch;
+
+const item = (
+  forge: string,
+  repo: string,
+  author: string,
+  label: string,
+  number: number,
+) => ({
+  forge,
+  repo,
+  number,
+  title: `Item ${number}`,
+  url: `https://example.test/${number}`,
+  author,
+  labels: [{ name: label, color: 'ededed' }],
+  createdAt: new Date().toISOString(),
+  updatedAt: new Date().toISOString(),
+  ci: 'success',
+});
+
+const closed = (repo: string, author: string, label: string) => ({
+  ...item('github', repo, author, label, 90),
+  authorAvatarUrl: '',
+  closedAt: new Date().toISOString(),
+  closeReason: 'completed',
+});
+
+const reply = (items: object[]) =>
+  Response.json({ windowDays: 90, filling: false, items });
+
+// Issues: two on GitHub and one on Forgejo open, one more author closed.
+// Pull requests: two on GitHub open, one more author closed.
+function serve(held?: Promise<void>) {
+  window.fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (!url.includes('/closed')) return new Response('{}', { status: 404 });
+    await held;
+    return url.endsWith('/issues/closed')
+      ? reply([closed('acme/archive', 'ida', 'wontfix')])
+      : reply([closed('acme/legacy', 'pia', 'chore')]);
+  }) as typeof fetch;
+}
+
+async function open() {
+  await page.viewport(1280, 900);
+  history.replaceState(history.state, '', '#issues');
+  settleDashboardRead({
+    generatedAt: new Date().toISOString(),
+    forges: [],
+    issues: [
+      item('github', 'acme/tracker', 'iris', 'triage', 1),
+      item('github', 'acme/tracker', 'iris', 'triage', 2),
+      item('forgejo', 'acme/notes', 'ivan', 'question', 3),
+    ],
+    pullRequests: [
+      item('github', 'acme/widgets', 'paul', 'bug', 4),
+      item('github', 'acme/gadgets', 'petra', 'docs', 5),
+    ],
+    repos: [],
+    firstRefreshDone: true,
+  } as never);
+  await render(Insights);
+}
+
+beforeEach(() => {
+  // The page saves as it unmounts, which is after the last test ended.
+  for (const cookie of document.cookie.split(';')) {
+    const name = cookie.split('=')[0].trim();
+    // biome-ignore lint/suspicious/noDocumentCookie: clearing test state
+    if (name) document.cookie = `${name}=; max-age=0; path=/`;
+  }
+  localStorage.clear();
+  teachShippedForges();
+  serve();
+});
+
+afterEach(() => {
+  window.fetch = realFetch;
+  resetDashboardRead();
+  resetForgeCapabilities();
+  history.replaceState(history.state, '', location.pathname + location.search);
+});
+
+const toTab = (name: string) => page.getByRole('tab', { name }).click();
+const pill = (id: string) =>
+  document.querySelector<HTMLElement>(
+    `.filter-pill[data-forge-pill="${id}"]`,
+  ) as HTMLElement;
+const count = (id: string) =>
+  pill(id)?.querySelector('.filter-pill-count')?.textContent?.trim();
+const noMatch = (id: string) => pill(id).dataset.noMatch === 'true';
+
+// What a dropdown lists, read from its checkboxes, open or not.
+const listed = (key: 'repo' | 'author' | 'label') =>
+  [
+    ...document.querySelectorAll<HTMLInputElement>(
+      `#shared-${key}-filter input[type="checkbox"]`,
+    ),
+  ]
+    // A repo or an author is valued by its forge too.
+    .map((box) => box.value.replace(/^\w+:/, ''))
+    .sort();
+const picker = (name: string) =>
+  page.getByRole('button', { name: new RegExp(`^Filter by ${name}`) });
+const tick = async (name: 'repo' | 'author' | 'label', value: string) => {
+  await picker(name).click();
+  await userEvent.click(
+    document.querySelector(
+      `#shared-${name}-filter input[value$="${value}"]`,
+    ) as HTMLElement,
+  );
+  await userEvent.keyboard('{Escape}');
+};
+
+test('each Forge pill counts the open items of the tab', async () => {
+  await open();
+  await expect.poll(() => count('github')).toBe('2');
+  expect(count('forgejo')).toBe('1');
+  expect(noMatch('forgejo')).toBe(false);
+
+  await toTab('Pull requests');
+  await expect.poll(() => count('forgejo')).toBe('0');
+  expect(count('github')).toBe('2');
+  expect(noMatch('forgejo')).toBe(true);
+  expect(noMatch('github')).toBe(false);
+});
+
+test('a Forge count follows the other filters, not the Forge pick', async () => {
+  await open();
+  await expect.poll(() => count('github')).toBe('2');
+  await userEvent.click(pill('forgejo'));
+  await expect.poll(() => pill('forgejo').ariaChecked).toBe('true');
+  expect(count('github')).toBe('2');
+
+  await page.getByLabelText('Filter by title').fill('Item 1');
+  await expect.poll(() => count('github')).toBe('1');
+  expect(count('forgejo')).toBe('0');
+  // The picked pill is never dimmed, so it can be taken off.
+  expect(noMatch('forgejo')).toBe(false);
+});
+
+test('the dropdowns list what the tab has, open and closed', async () => {
+  await open();
+  await expect.poll(() => listed('author')).toEqual(['ida', 'iris', 'ivan']);
+  expect(listed('repo')).toEqual([
+    'acme/archive',
+    'acme/notes',
+    'acme/tracker',
+  ]);
+  expect(listed('label')).toEqual(['question', 'triage', 'wontfix']);
+
+  await toTab('Pull requests');
+  await expect.poll(() => listed('author')).toEqual(['paul', 'petra', 'pia']);
+  expect(listed('label')).toEqual(['bug', 'chore', 'docs']);
+});
+
+test('a pick stays, listed and clearable, on a tab without it', async () => {
+  await open();
+  await expect.poll(() => listed('author')).toContain('iris');
+  await tick('author', 'iris');
+
+  await toTab('Pull requests');
+  await expect.poll(() => listed('author')).toContain('iris');
+  await expect.element(picker('author')).toHaveTextContent('iris (GitHub)');
+  await toTab('Issues');
+  await expect.element(picker('author')).toHaveTextContent('iris (GitHub)');
+
+  await toTab('Pull requests');
+  await tick('author', 'iris');
+  await expect.poll(() => listed('author')).toEqual(['paul', 'petra', 'pia']);
+});
+
+test('a saved pick on closed items alone waits for them', async () => {
+  let release = () => {};
+  serve(new Promise<void>((resolve) => (release = resolve)));
+  document.cookie = `forge-board-filters=${encodeURIComponent(
+    JSON.stringify({
+      shared: { author: 'github:ida' },
+      pr: {},
+      issue: {},
+      view: {},
+    }),
+  )}; path=/`;
+  await open();
+  await expect.element(picker('author')).toBeInTheDocument();
+  release();
+  await expect.poll(() => listed('author')).toContain('ida');
+  await expect.element(picker('author')).toHaveTextContent('ida (GitHub)');
+});

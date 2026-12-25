@@ -560,6 +560,7 @@ test('the Filters button counts the picks the sheet holds', async () => {
       }),
     ],
     width: 390,
+    tab: 'pull-requests',
   });
   await page.getByRole('button', { name: 'Filters', exact: true }).click();
   for (const [filter, choice] of [
