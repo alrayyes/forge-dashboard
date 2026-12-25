@@ -68,6 +68,11 @@ export function createFilterBar(page: FilterBarPage) {
     const offered = searchOffered(page.titlePool('title').length, input.value);
     const hadFocus = document.activeElement === input;
     wrap.hidden = !offered;
+    // The word beside the box on a wide screen goes with it (#5896).
+    const label = wrap.previousElementSibling;
+    if (label?.matches('.bar-label')) {
+      (label as HTMLElement).hidden = !offered;
+    }
     if (hadFocus && !offered) {
       focusFilterBar();
     }
