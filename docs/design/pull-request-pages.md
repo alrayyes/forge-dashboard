@@ -303,9 +303,11 @@ requests" with no **Filtered** tag, and **Clear filters** is drawn but disabled,
 so the bar keeps its height. With a filter on it reads "12 of 42 pull requests"
 and draws the **Filtered** tag (text, so the state is never colour alone, and
 over 4.5:1 in light and dark) and enables the button, which resets every
-group. The sort select is 32px high, and 44px on a phone, where **Sort** and
-**Group** take a row of their own. Its options read "Sorted by Last activity",
-"Sorted by Created" and "Sorted by Repository". Pressing **Clear filters** from
+group. Grouping and sorting hide nothing, so on their own they draw no tag and
+leave the button disabled. The sort select is 32px high, and 44px on a phone,
+where **Sort** and **Group** take a row of their own. Its options read "Sorted
+by Last activity", "Sorted by Created" and "Sorted by Repository". Pressing
+**Clear filters** from
 the keyboard moves focus to the filter bar, since the button turns off. A polite
 live region says the same "N of M" when a filter or a refresh changes the count;
 it says nothing on first load. The menu pill is not part of this: it keeps the
