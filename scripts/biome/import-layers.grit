@@ -1,6 +1,6 @@
 // Which way imports may go between the web app's layers
 // (routes -> lib/features -> lib/data | lib/ui), and the ways round that it bans.
-// The reasoning is in openspec/changes/split-frontend-by-feature/design.md. Every
+// The reasoning is in openspec/changes/archive/2026-12-25-split-frontend-by-feature/design.md. Every
 // rule has a case in scripts/import-layers.test.ts, which runs this over a
 // throwaway copy of the layout.
 //
