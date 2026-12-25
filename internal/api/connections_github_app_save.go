@@ -30,6 +30,8 @@ type GitHubAppIdentity struct {
 	Slug     string
 	Name     string
 	Owner    string
+	// OwnerType is GitHub's "User" or "Organization"; empty when unsaid.
+	OwnerType string
 	// Permissions are the levels GitHub says the App has, by its own names.
 	Permissions map[string]string
 }
@@ -39,11 +41,19 @@ type GitHubAppVerifier interface {
 	Verify(ctx context.Context, appID int64, privateKeyPEM string) (GitHubAppIdentity, error)
 }
 
+// InstallationGrant is what GitHub says about one installation of the App.
+type InstallationGrant struct {
+	// Permissions are the levels the installation has accepted.
+	Permissions map[string]string
+	// SettingsURL is the installation's own settings page; empty when unsaid.
+	SettingsURL string
+}
+
 // InstallationPermissionReader is what a GitHubAppVerifier may also do: read
 // what one installation of the App has accepted, which can be less than the
 // App was granted. A verifier without it leaves installations unchecked.
 type InstallationPermissionReader interface {
-	InstallationPermissions(ctx context.Context, appID int64, privateKeyPEM string, installationID int64) (map[string]string, error)
+	InstallationPermissions(ctx context.Context, appID int64, privateKeyPEM string, installationID int64) (InstallationGrant, error)
 }
 
 // GitHubAppInput matches components.schemas.GitHubAppInput.

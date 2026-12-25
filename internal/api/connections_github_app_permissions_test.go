@@ -232,6 +232,57 @@ func TestGitHubApp_NamesWhatEachInstallationHasNotAccepted(t *testing.T) {
 	}, got.App.Installations[1].MissingPermissions)
 }
 
+func TestGitHubApp_LinksToThePermissionsPageOfTheAppsOwner(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name, ownerType, want string
+	}{
+		{"a person", "User", "https://github.com/settings/apps/demo-app/permissions"},
+		{"an organization", "Organization", "https://github.com/organizations/acme/settings/apps/demo-app/permissions"},
+		{"an owner GitHub did not describe", "", ""},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			verifier := &fakeAppVerifier{identity: api.GitHubAppIdentity{Owner: "acme", OwnerType: tc.ownerType}}
+			srv, _, _, store := newTestServerWithSettingsStore(t, noSources, false, 0, func(d *api.Deps) { d.GitHubAppVerifier = verifier })
+			cookie, _, _ := registerViaRealCeremony(t, srv)
+			app := savedApp()
+			app.Slug = "demo-app"
+			require.NoError(t, store.SaveGitHubApp(t.Context(), app))
+
+			got, _ := getApp(t, srv.URL, cookie)
+
+			require.NotNil(t, got.App)
+			assert.Equal(t, tc.want, got.App.PermissionsURL)
+		})
+	}
+}
+
+func TestGitHubApp_LinksToEachInstallationsSettingsPage(t *testing.T) {
+	t.Parallel()
+
+	const page = "https://github.com/organizations/acme/settings/installations/2"
+	verifier := &fakeAppVerifier{
+		identity: api.GitHubAppIdentity{Permissions: map[string]string{}},
+		accepted: map[int64]map[string]string{2: {}},
+		pages:    map[int64]string{2: page},
+	}
+	srv, _, _, store := newTestServerWithSettingsStore(t, noSources, false, 0, func(d *api.Deps) { d.GitHubAppVerifier = verifier })
+	cookie, _, _ := registerViaRealCeremony(t, srv)
+	require.NoError(t, store.SaveGitHubApp(t.Context(), savedApp()))
+	require.NoError(t, store.SaveInstallation(t.Context(), settings.Installation{ID: 2, AccountLogin: "acme", Enabled: true}))
+
+	got, _ := getApp(t, srv.URL, cookie)
+
+	require.NotNil(t, got.App)
+	require.Len(t, got.App.Installations, 1)
+	assert.Equal(t, page, got.App.Installations[0].SettingsURL)
+}
+
 func TestGitHubApp_InstallationIsUnknownWhenItCannotBeRead(t *testing.T) {
 	t.Parallel()
 

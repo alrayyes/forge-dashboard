@@ -160,7 +160,9 @@ func (g appGrants) appLacks(ctx context.Context) (map[string]bool, bool) {
 // when GitHub could not be asked.
 func (g appGrants) unaccepted(ctx context.Context, installation int64, appLacks map[string]bool) []GitHubAppUnacceptedPermission {
 	granted, known := g.read(installation, func() (map[string]string, error) {
-		return g.reader.InstallationPermissions(ctx, g.app.ID, g.app.PrivateKeyPEM, installation)
+		grant, err := g.reader.InstallationPermissions(ctx, g.app.ID, g.app.PrivateKeyPEM, installation)
+
+		return grant.Permissions, err //nolint:wrapcheck // only logged
 	})
 	if !known {
 		return nil

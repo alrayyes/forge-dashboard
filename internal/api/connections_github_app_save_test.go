@@ -26,6 +26,8 @@ type fakeAppVerifier struct {
 	// missing from it answers instErr.
 	accepted map[int64]map[string]string
 	instErr  error
+	// pages is each installation's settings page, by installation ID.
+	pages map[int64]string
 	// instCalls counts the reads of installations.
 	instCalls int
 }
@@ -37,17 +39,17 @@ func (f *fakeAppVerifier) installationCallCount() int {
 	return f.instCalls
 }
 
-func (f *fakeAppVerifier) InstallationPermissions(_ context.Context, _ int64, _ string, id int64) (map[string]string, error) {
+func (f *fakeAppVerifier) InstallationPermissions(_ context.Context, _ int64, _ string, id int64) (api.InstallationGrant, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.instCalls++
 
 	got, ok := f.accepted[id]
 	if !ok {
-		return nil, f.instErr
+		return api.InstallationGrant{}, f.instErr
 	}
 
-	return got, nil
+	return api.InstallationGrant{Permissions: got, SettingsURL: f.pages[id]}, nil
 }
 
 func (f *fakeAppVerifier) Verify(_ context.Context, appID int64, _ string) (api.GitHubAppIdentity, error) {

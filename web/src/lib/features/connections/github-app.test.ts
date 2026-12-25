@@ -601,6 +601,7 @@ describe('installations', () => {
         name: 'acme-demo',
         missing: [{ name: 'contents', need: 'read', have: 'none' }],
         optional: [],
+        settingsUrl: '',
       },
     ]);
   });
@@ -610,7 +611,15 @@ describe('installations', () => {
       installations([
         { id: 3, accountLogin: 'acme-demo', missingPermissions: null },
       ]),
-    ).toEqual([{ id: 3, name: 'acme-demo', missing: null, optional: [] }]);
+    ).toEqual([
+      {
+        id: 3,
+        name: 'acme-demo',
+        missing: null,
+        optional: [],
+        settingsUrl: '',
+      },
+    ]);
   });
 
   test('an account never recorded is named by the installation ID', () => {
@@ -633,7 +642,13 @@ describe('installations', () => {
         },
       ]),
     ).toEqual([
-      { id: 5, name: 'acme-demo', missing: [], optional: ['deployments'] },
+      {
+        id: 5,
+        name: 'acme-demo',
+        missing: [],
+        optional: ['deployments'],
+        settingsUrl: '',
+      },
     ]);
   });
 
@@ -884,4 +899,53 @@ describe('savedNotice', () => {
       savedNotice('a', { signInRemoved: true, revoked: 'not-revoked' }),
     ).toContain('did not confirm');
   });
+});
+
+describe('where permissions are changed', () => {
+  const app = (over: Record<string, unknown>) =>
+    viewOf(status({ app: { ...savedApp, ...over } })).app;
+  const lacking = {
+    name: 'deployments',
+    required: 'read',
+    granted: 'none',
+    optional: true,
+  };
+  const page = 'https://github.com/organizations/acme-demo/settings';
+
+  test("keeps the app's permissions page and each installation's page", () => {
+    const got = app({
+      permissionsUrl: `${page}/apps/demo-forge-board/permissions`,
+      installations: [
+        {
+          id: 7,
+          accountLogin: 'acme-demo',
+          settingsUrl: `${page}/installations/7`,
+          missingPermissions: [lacking],
+        },
+      ],
+    });
+    expect(got?.permissionsUrl).toBe(
+      `${page}/apps/demo-forge-board/permissions`,
+    );
+    expect(got?.installations[0]?.settingsUrl).toBe(`${page}/installations/7`);
+  });
+
+  test.each([undefined, '', 'javascript:alert(1)', 'http://github.com/x', 7])(
+    'offers no link for %p',
+    (bad) => {
+      const got = app({
+        permissionsUrl: bad,
+        installations: [
+          {
+            id: 7,
+            accountLogin: 'acme-demo',
+            settingsUrl: bad,
+            missingPermissions: [lacking],
+          },
+        ],
+      });
+      expect(got?.permissionsUrl).toBe('');
+      expect(got?.installations[0]?.settingsUrl).toBe('');
+    },
+  );
 });
