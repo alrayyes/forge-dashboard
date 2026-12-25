@@ -375,7 +375,6 @@ const singleUserSpecs = [
   '**/repositories-table-reflow.spec.ts',
   '**/avatar-sizes.spec.ts',
   '**/avatar-placeholder-edge.spec.ts',
-  '**/comment-pill-newest.spec.ts',
   '**/forge-cause.spec.ts',
   '**/settings-connect.spec.ts',
   '**/settings-github-app.spec.ts',
