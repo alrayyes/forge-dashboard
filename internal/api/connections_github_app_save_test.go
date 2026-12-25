@@ -26,11 +26,21 @@ type fakeAppVerifier struct {
 	// missing from it answers instErr.
 	accepted map[int64]map[string]string
 	instErr  error
+	// instCalls counts the reads of installations.
+	instCalls int
+}
+
+func (f *fakeAppVerifier) installationCallCount() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return f.instCalls
 }
 
 func (f *fakeAppVerifier) InstallationPermissions(_ context.Context, _ int64, _ string, id int64) (map[string]string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.instCalls++
 
 	got, ok := f.accepted[id]
 	if !ok {

@@ -127,6 +127,8 @@ type Deps struct {
 	appPermissionOutage *permissionOutage
 	// installationGrants keeps what installations accepted, set by NewMux.
 	installationGrants *installationGrants
+	// acceptance keeps the same for longer, for the page's notice.
+	acceptance *installationGrants
 	// installationsPending says a sign-in could not list or save the account's
 	// installations, so a setup read still has to. Set by NewMux.
 	installationsPending *atomic.Bool
@@ -354,6 +356,8 @@ func NewMux(deps Deps) http.Handler {
 	deps.manifests = newManifestStates(deps.ManifestNow)
 	deps.appPermissionOutage = newPermissionOutage(deps.ManifestNow)
 	deps.installationGrants = newInstallationGrants(deps.ManifestNow)
+	deps.acceptance = newInstallationGrants(deps.ManifestNow)
+	deps.acceptance.keep = acceptanceWindow
 	wireWaysIn(deps)
 	mux := http.NewServeMux()
 
@@ -432,6 +436,7 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("GET /api/v1/connections/github/callback", loginOrConnect(deps, githubForge, orSignInAgain(deps.AuthStore, githubReturn(deps), auth.RequireAuth(deps.AuthStore)(deps.authStep(stepConnect, fixedProvider(githubForge), recordSuccess, handleGitHubConnectionCallback(deps))))))
 	mux.Handle("PUT /api/v1/connections/{forge}/sign-in", auth.RequireSession(deps.AuthStore)(handleConnectionSignIn(deps)))
 	mux.Handle("GET /api/v1/connections/github/app", auth.RequireSession(deps.AuthStore)(handleGitHubAppGet(deps)))
+	mux.Handle("GET /api/v1/connections/github/app/unaccepted", auth.RequireSession(deps.AuthStore)(handleGitHubAppUnaccepted(deps)))
 	mux.Handle("PUT /api/v1/connections/github/app", auth.RequireSession(deps.AuthStore)(deps.authStep(stepAppSave, fixedProvider(githubForge), recordSuccess, handleGitHubAppSave(deps))))
 	mux.Handle("DELETE /api/v1/connections/github/app", auth.RequireSession(deps.AuthStore)(deps.authStep(stepAppRemove, fixedProvider(githubForge), recordSuccess, handleGitHubAppDelete(deps))))
 	mux.Handle("POST /api/v1/connections/github/app/manifest", auth.RequireSession(deps.AuthStore)(handleGitHubAppManifestStart(deps)))

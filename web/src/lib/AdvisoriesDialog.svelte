@@ -35,6 +35,12 @@
   // close button and a click on the backdrop close it, and focus goes back to
   // the control that opened it.
   import { tick } from "svelte";
+  import {
+    acceptHref,
+    accountFor,
+    dialogNote,
+    type UnacceptedAccount,
+  } from "#lib/features/connections/index.js";
   import FilterGroup from "#lib/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
   import ForgeMark from "#lib/ForgeMark.svelte";
@@ -85,6 +91,10 @@
     showCounts,
   } from "#lib/advisories-dialog.js";
 
+  // What accounts have not accepted, which is why a kind of alert may be
+  // missing from the list.
+  let { unaccepted = [] }: { unaccepted?: UnacceptedAccount[] } = $props();
+
   let dialog: HTMLDialogElement;
   let body: HTMLDivElement | undefined = $state();
   let target = $state<AdvisoriesTarget | null>(null);
@@ -115,6 +125,10 @@
   // The row moved while a read was out that must not be dropped.
   let moved = false;
 
+  const account = $derived(
+    target ? accountFor(unaccepted, target.forge, target.fullName) : undefined,
+  );
+  const unacceptedNote = $derived(dialogNote(account));
   const secrets = $derived(target?.secrets ?? []);
   // A repository with a leaked secret and no advisories to show: the dialog
   // holds only the secrets the page already has, so it reads nothing.
@@ -528,6 +542,20 @@
             {partialNote}
           </p>
         {/if}
+      {/if}
+      {#if account && unacceptedNote}
+        <p class="adv-status" data-testid="advisories-unaccepted">
+          {unacceptedNote}
+          <a
+            href={acceptHref(account)}
+            target={account.url ? "_blank" : undefined}
+            rel={account.url ? "noopener noreferrer" : undefined}
+          >
+            How to accept them{#if account.url}<span class="sr-only">
+                (opens in a new tab)
+              </span>{/if}
+          </a>
+        </p>
       {/if}
       {#if rows.length > 0}
         {@render alerts()}

@@ -93,6 +93,9 @@ func githubAppStatus(r *http.Request, deps Deps) (GitHubAppStatus, error) {
 		},
 	}
 
+	// Someone is looking at the App, so the page's notice reads GitHub afresh.
+	deps.acceptance.forget()
+
 	saved, found, err := deps.SettingsStore.GitHubApp(r.Context())
 	if errors.Is(err, settings.ErrGitHubAppUnreadable) {
 		status.SavedUnreadable = true

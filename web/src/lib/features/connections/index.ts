@@ -40,4 +40,15 @@ export {
 export { signInIconPath } from './sign-in-icons.js';
 export { startSignIn } from './start.js';
 export { FORGE_NAMES, type Forge, warnForgejoChoices } from './state.js';
+export {
+  acceptHref,
+  accountFor,
+  dialogNote,
+  dismissedNotices,
+  dismissNotice,
+  noticeKey,
+  permissionsIntro,
+  readUnaccepted,
+  type UnacceptedAccount,
+} from './unaccepted-permissions.js';
 export { default as WarningNote } from './WarningNote.svelte';

@@ -78,6 +78,9 @@ export class DashboardStore<F extends ForgeFacts, P extends PullFacts, I> {
   }
 
   forges = $state.raw<F[]>([]);
+  // The offline self-hosted runners. Never in a snapshot: the pull request
+  // pages ask for them once a row's checks are queued (#8058).
+  offlineRunners = $state.raw<Schema<'OfflineRunner'>[]>([]);
   // The server's word that it restarted in the last few minutes.
   recentlyStarted = $state.raw(false);
   // What every forge failing together says about where the fault is; absent

@@ -22,8 +22,9 @@
     failureUrl?: () => string | undefined;
     forgeName?: string;
     // A line under the header's pill, read as the row stands: why a run that
-    // is not going yet is not (no runner is online to take it).
-    notice?: () => string | undefined;
+    // is not going yet is not (no runner is online to take it). Handed the
+    // header's pill, which follows the jobs the dialog lists.
+    notice?: (pill: CiPillModel | null) => string | undefined;
     // The branch a main-branch dialog follows, named in a failed load's copy.
     branch?: string;
     // Live updates are paused: a new list waits until they are back.
@@ -1124,8 +1125,8 @@
         {/if}
       </p>
     {/if}
-    {#if target?.notice?.()}
-      <p class="pipeline-dialog-notice">{target.notice()}</p>
+    {#if target?.notice?.(headerPill)}
+      <p class="pipeline-dialog-notice">{target.notice(headerPill)}</p>
     {/if}
   </DialogHeader>
   <p class="pipeline-paused-note" aria-live="polite" hidden={!staleNote}>

@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import type { OfflineRunner } from './offline-runners.js';
 import {
   isWaitingForRunner,
+  pullRunnerWait,
   runnerHolding,
   waitingRunCount,
   waitingSince,
@@ -113,4 +114,35 @@ test('the runner offline longest is the earlier instant, whatever the offsets sa
 
   expect(runnerHolding(row(), [later, earlier])?.name).toBe('earlier');
   expect(runnerHolding(row(), [earlier, later])?.name).toBe('earlier');
+});
+
+const pull = {
+  forge: 'github',
+  repo: 'o/r',
+  updatedAt: '2026-12-21T04:00:00Z',
+};
+const at = Date.parse('2026-12-21T09:00:00Z');
+
+test('a queued pull request says how long it has waited for a runner', () => {
+  expect(pullRunnerWait(pull, true, [runner()], at)).toBe(
+    'No runner is online to take this run. Waiting for 3 h.',
+  );
+});
+
+test('a pull request changed after the runner went offline has waited since then', () => {
+  const changed = { ...pull, updatedAt: '2026-12-21T08:00:00Z' };
+
+  expect(pullRunnerWait(changed, true, [runner()], at)).toBe(
+    'No runner is online to take this run. Waiting for 1 h.',
+  );
+});
+
+test('a pull request whose checks are not queued waits for no runner', () => {
+  expect(pullRunnerWait(pull, false, [runner()], at)).toBeUndefined();
+});
+
+test('a pull request with a runner online is not said to wait', () => {
+  const online = runner({ noRunnerOnline: false });
+
+  expect(pullRunnerWait(pull, true, [online], at)).toBeUndefined();
 });

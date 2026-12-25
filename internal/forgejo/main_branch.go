@@ -54,13 +54,15 @@ func (c *Client) readBranchRuns(ctx context.Context, repo dashboard.RepoRef) (da
 		return row, nil
 	}
 
-	runs, err := c.branchRuns(ctx, repo)
+	listed, err := c.listBranchRuns(ctx, repo, false)
 	if err != nil {
 		return row, err
 	}
-	if len(runs) == 0 {
+	if len(listed) == 0 {
 		return row, nil
 	}
+	row.RunCommits = runCommits(listed)
+	runs := newestCommitRuns(listed)
 
 	jobs, cut := c.runJobs(ctx, repo, runs)
 	runs = shownBranchRuns(runs, jobs, cut)
@@ -191,6 +193,38 @@ func (c *Client) branchRuns(ctx context.Context, repo dashboard.RepoRef) ([]*bra
 // runs". A rerun is strict: "no failed job" would be false when the list could
 // not be read.
 func (c *Client) branchRunsList(ctx context.Context, repo dashboard.RepoRef, strict bool) ([]*branchRun, error) {
+	runs, err := c.listBranchRuns(ctx, repo, strict)
+
+	return newestCommitRuns(runs), err
+}
+
+// newestCommitRuns is runs, newest first, cut to those on the first one's
+// commit.
+func newestCommitRuns(runs []*branchRun) []*branchRun {
+	if len(runs) == 0 {
+		return nil
+	}
+
+	sha := runs[0].CommitSHA
+
+	return slices.DeleteFunc(slices.Clone(runs), func(r *branchRun) bool { return r.CommitSHA != sha })
+}
+
+// runCommits is each commit runs are on, once, in order.
+func runCommits(runs []*branchRun) []string {
+	var out []string
+	for _, r := range runs {
+		if !slices.Contains(out, r.CommitSHA) {
+			out = append(out, r.CommitSHA)
+		}
+	}
+
+	return out
+}
+
+// listBranchRuns is every Actions run the runs list names on repo's default
+// branch, of any commit, newest run first.
+func (c *Client) listBranchRuns(ctx context.Context, repo dashboard.RepoRef, strict bool) ([]*branchRun, error) {
 	path := fmt.Sprintf("/repos/%s/%s/actions/runs", repo.Owner, repo.Name)
 	slog.Debug("forgejo request", "method", http.MethodGet, "url", path)
 	body, resp, err := c.rawRequest(ctx, http.MethodGet, fmt.Sprintf("%s?page=1&limit=%d&branch=%s", path, pageLimit, url.QueryEscape(repo.DefaultBranch)), nil)
@@ -219,13 +253,8 @@ func (c *Client) branchRunsList(ctx context.Context, repo dashboard.RepoRef, str
 		}
 	}
 	slices.SortFunc(runs, func(a, b *branchRun) int { return int(b.ID - a.ID) })
-	if len(runs) == 0 {
-		return nil, nil
-	}
 
-	sha := runs[0].CommitSHA
-
-	return slices.DeleteFunc(runs, func(r *branchRun) bool { return r.CommitSHA != sha }), nil
+	return runs, nil
 }
 
 // mainBranchStatus folds the runs of one commit into one status. A real failure

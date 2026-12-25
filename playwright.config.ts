@@ -37,7 +37,6 @@ const singleUserSpecs = [
   '**/live-control.spec.ts',
   '**/root-font-size.spec.ts',
   '**/pager-stepper.spec.ts',
-  '**/rerun-count.spec.ts',
   '**/landscape-first-row.spec.ts',
   '**/forced-colors-pressed-pills.spec.ts',
   '**/forced-colors-pressed-toggles.spec.ts',
