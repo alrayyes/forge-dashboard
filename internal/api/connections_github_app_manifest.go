@@ -145,6 +145,17 @@ func readManifestRequest(w http.ResponseWriter, r *http.Request) (GitHubAppManif
 // handleGitHubAppManifestStart answers POST /api/v1/connections/github/app/manifest.
 func handleGitHubAppManifestStart(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		session, _ := auth.SessionToken(r)
+		handleManifestStart(deps, func(to oauth.ReturnTo, webhook bool) manifestOwner {
+			return manifestOwner{secret: session, to: to, webhook: webhook}
+		}).ServeHTTP(w, r)
+	}
+}
+
+// handleManifestStart builds the manifest and a state that belongs to whoever
+// owner says.
+func handleManifestStart(deps Deps, owner func(oauth.ReturnTo, bool) manifestOwner) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 
 		req, to, ok := readManifestRequest(w, r)
@@ -182,9 +193,8 @@ func handleGitHubAppManifestStart(deps Deps) http.HandlerFunc {
 			return
 		}
 
-		session, _ := auth.SessionToken(r)
 		hook := *req.Webhook && publicAddress(origin)
-		state, expires := deps.manifests.begin(session, to, hook)
+		state, expires := deps.manifests.begin(owner(to, hook))
 
 		writeJSON(w, http.StatusOK, GitHubAppManifestStart{
 			PostURL:   manifestPostURL(req.Owner, state),

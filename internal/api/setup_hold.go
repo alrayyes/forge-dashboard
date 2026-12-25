@@ -90,13 +90,19 @@ func readSetupHoldRequest(w http.ResponseWriter, r *http.Request, deps Deps) (se
 
 		return req, false
 	}
-	if req.Forge != forgejoForge {
-		writeJSON(w, http.StatusBadRequest, fieldErrorBody("forge", `forge must be "forgejo"`))
+	var usable bool
+	switch req.Forge {
+	case forgejoForge:
+		usable = deps.ForgejoOAuth != nil
+	case githubForge:
+		usable = deps.GitHubOAuth != nil
+	default:
+		writeJSON(w, http.StatusBadRequest, fieldErrorBody("forge", `forge must be "forgejo" or "github"`))
 
 		return req, false
 	}
-	if deps.ForgejoOAuth == nil || !deps.SettingsStore.CanSealSecrets() {
-		writeJSON(w, http.StatusBadRequest, errorBody("this server cannot set up with a Forgejo account"))
+	if !usable || !deps.SettingsStore.CanSealSecrets() {
+		writeJSON(w, http.StatusBadRequest, errorBody("this server cannot set up with an account on that forge"))
 
 		return req, false
 	}
@@ -154,14 +160,15 @@ func startSetupHold(deps Deps, forge string) http.HandlerFunc {
 
 // handleSetupHoldEnd answers DELETE /api/v1/auth/setup-hold. It ends only the
 // caller's own hold.
-func handleSetupHoldEnd(store *auth.Store) http.HandlerFunc {
+func handleSetupHoldEnd(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if secret := auth.HoldSecret(r); secret != "" {
-			if err := store.ReleaseSetupHold(r.Context(), secret); err != nil {
+			if err := deps.AuthStore.ReleaseSetupHold(r.Context(), secret); err != nil {
 				serverError(w, r, err, "could not end the hold")
 
 				return
 			}
+			deps.heldApp.drop(secret)
 			auth.ClearHoldCookie(w, auth.IsHTTPS(r))
 		}
 		w.WriteHeader(http.StatusNoContent)
@@ -243,7 +250,7 @@ func heldForgejoStart(deps Deps) heldHandler {
 // heldSetupView is GET /api/v1/setup for the holder: what the Forgejo step
 // needs, and nothing about an account that was linked before a reset.
 func heldSetupView(deps Deps) heldHandler {
-	return func(w http.ResponseWriter, r *http.Request, _ string, hold auth.SetupHold) {
+	return func(w http.ResponseWriter, r *http.Request, secret string, hold auth.SetupHold) {
 		w.Header().Set("Cache-Control", "no-store")
 
 		fj := SetupForgejo{
@@ -270,8 +277,13 @@ func heldSetupView(deps Deps) heldHandler {
 			fj.InstanceURL, fj.ClientID = publicForgejoURL(creds.ForgejoURL), saved
 		}
 
+		_, entered := deps.heldApp.get(secret)
+
 		writeJSON(w, http.StatusOK, SetupResponse{
-			GitHub:  SetupGitHub{Installations: []SetupInstallation{}},
+			GitHub: SetupGitHub{
+				Configured:    hold.Forge == githubForge && (entered || deps.GitHubOAuth.Configured()),
+				Installations: []SetupInstallation{},
+			},
 			Forgejo: fj,
 			Holding: true,
 		})
@@ -320,25 +332,36 @@ func handleHeldForgejoCallback(deps Deps, secret string) http.HandlerFunc {
 			return
 		}
 
-		// The board is owned: what follows must not depend on the browser staying.
 		ctx := context.WithoutCancel(r.Context())
-		if err := deps.AuthStore.FinishForgeClaim(ctx); err != nil {
-			slog.Warn("setup: the hold outlived the claim", "error", errorChain(err))
-		}
-		auth.ClearHoldCookie(w, auth.IsHTTPS(r))
-		if auth.SetupPass(r) != "" {
-			auth.ClearSetupCookie(w, auth.IsHTTPS(r))
-		}
-		token, err := deps.AuthService.CreateForgeSession(ctx, forgejoForge)
-		if err != nil {
-			serverError(w, r, err, "could not start session")
-
+		if !signInClaimedOwner(ctx, w, r, deps, forgejoForge) {
 			return
 		}
-		auth.SetSessionCookie(w, token, auth.IsHTTPS(r))
 		_ = rebuildSources(ctx, deps)
 		redirectSignedIn(w, r, oauth.ReturnSetup)
 	}
+}
+
+// signInClaimedOwner retires the hold of a board that was just claimed and
+// signs its new owner in. ctx must outlive the request: the board is owned, so
+// what follows must not depend on the browser staying. It reports whether the
+// caller may go on.
+func signInClaimedOwner(ctx context.Context, w http.ResponseWriter, r *http.Request, deps Deps, forge string) bool {
+	if err := deps.AuthStore.FinishForgeClaim(ctx); err != nil {
+		slog.Warn("setup: the hold outlived the claim", "error", errorChain(err))
+	}
+	auth.ClearHoldCookie(w, auth.IsHTTPS(r))
+	if auth.SetupPass(r) != "" {
+		auth.ClearSetupCookie(w, auth.IsHTTPS(r))
+	}
+	token, err := deps.AuthService.CreateForgeSession(ctx, forge)
+	if err != nil {
+		serverError(w, r, err, "could not start session")
+
+		return false
+	}
+	auth.SetSessionCookie(w, token, auth.IsHTTPS(r))
+
+	return true
 }
 
 // claimBoard makes the holder's account the owner, with its link saved and
