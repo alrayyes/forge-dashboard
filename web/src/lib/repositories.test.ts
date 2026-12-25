@@ -26,9 +26,9 @@ import {
   repoChoiceGroups,
   repoCountText,
   repoKey,
+  repoPickCount,
   repoScope,
   searchShown,
-  settingNoMatch,
   settingOffered,
   sortRepos,
   toggleTip,
@@ -479,14 +479,38 @@ describe('the Setting filter', () => {
     expect(settingOffered(followers, none)).toBe(false);
     expect(settingOffered(followers, { ...none, setting: 'own' })).toBe(true);
   });
+});
 
-  test('a choice matches nothing by what the other filters leave', () => {
-    expect(settingNoMatch(list, none, 'own')).toBe(false);
-    expect(settingNoMatch(list, { ...none, search: 'c' }, 'own')).toBe(true);
-    expect(settingNoMatch(list, { ...none, search: 'a' }, 'default')).toBe(
-      true,
-    );
-    expect(settingNoMatch(list, { ...none, search: 'a' }, 'all')).toBe(false);
+// The number on a pill: what the list would hold if it were picked (#8673).
+describe('the count on a filter pill', () => {
+  const list = [
+    repo('github', 'demo/a', { autoUpdateBranchOwn: true, hasWebhook: true }),
+    repo('github', 'demo/b', { hasWebhook: false }),
+    repo('forgejo', 'demo/c', { ignored: true, hasWebhook: true }),
+    repo('forgejo', 'demo/d', { hasWebhook: true }),
+  ];
+  const none = { forge: '', search: '' };
+
+  test('counts a choice in place of the one picked in its group', () => {
+    const picked = { ...none, forge: 'github' };
+    expect(repoPickCount(list, picked, { forge: 'forgejo' })).toBe(1);
+    expect(repoPickCount(list, none, { ignored: 'only' })).toBe(1);
+    expect(repoPickCount(list, none, { ignored: 'active' })).toBe(3);
+  });
+
+  test('counts against the other filters, the search and polling only', () => {
+    expect(
+      repoPickCount(list, { ...none, forge: 'github' }, { setting: 'default' }),
+    ).toBe(1);
+    expect(
+      repoPickCount(list, { ...none, ignored: 'all' }, { forge: 'forgejo' }),
+    ).toBe(2);
+    expect(
+      repoPickCount(list, { ...none, search: 'c' }, { ignored: 'active' }),
+    ).toBe(0);
+    expect(
+      repoPickCount(list, { ...none, pollingOnly: true }, { forge: 'github' }),
+    ).toBe(1);
   });
 });
 

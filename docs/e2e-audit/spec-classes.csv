@@ -58,7 +58,6 @@ closing-issues.spec.ts,13.807,12,6,A,web/src/lib/closing-issues.test.ts,6.9
 comment-pill-newest.spec.ts,30.609,24,21,A,,3.8
 comments-column-reserved.spec.ts,11.192,2,1,A,web/src/lib/features/details/comments.test.ts,5.6
 conflict-not-confirmed-reason.spec.ts,4.931,4,1,C,,3.7
-conflict-not-confirmed.spec.ts,18.355,4,1,C,,13.8
 conflict-row-warning-only.spec.ts,15.929,9,5,A,,7.1
 conflicts-filter.spec.ts,5.131,5,1,C,,4.1
 copy-failure.spec.ts,17.694,18,5,C,CopyDetails.stories.svelte (proven),12.8
@@ -138,7 +137,7 @@ insights-webhooks-read-failure.spec.ts,1.356,4,1,C,web/src/lib/insights.test.ts;
 insights.spec.ts,28.096,26,9,C,web/src/lib/insights.test.ts;web/src/lib/insights-filters.test.ts;web/src/lib/insights-motion.test.ts,18.4
 install-app.spec.ts,1.605,3,1,C,,1.1
 issue-author-avatar.spec.ts,5.621,10,6,A,,2.2
-issue-close.spec.ts,25.376,22,12,A,,11.5
+issue-close.spec.ts,25.376,3,3,A,,0.0
 issue-dialog-closing-pr.spec.ts,9.742,11,8,A,,2.7
 issue-dialog-live.spec.ts,23.7,24,12,A,,11.8
 issue-dialog-refresh-subject.spec.ts,12.972,3,3,A,,0.0
@@ -243,7 +242,6 @@ polling-only.spec.ts,11.125,14,5,C,web/src/lib/polling-only.test.ts,7.2
 popup-focus-fallback-sites.spec.ts,4.289,7,0,C,,4.3
 pr-author-avatar.spec.ts,5.956,13,7,A,,2.7
 pr-auto-update.spec.ts,20.546,13,5,C,,12.6
-pr-details-cache.spec.ts,32.246,13,12,A,,2.5
 pr-details-description-scroll.spec.ts,21.686,5,5,A,,0.0
 pr-details-dialog.spec.ts,42.13,38,26,A,,13.3
 pr-details-images.spec.ts,22.962,11,11,A,,0.0

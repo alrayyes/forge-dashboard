@@ -16,8 +16,8 @@ import (
 
 // Forgejo's issue and pull request lists carry how many comments an item has and
 // nothing about the newest one, which is what "no reply for N days" needs (#8177).
-// So the newest is read from the comments themselves, as one item of the last
-// page, and only when it can have changed:
+// So the newest is read from the comments themselves, and only when it can have
+// changed:
 //
 //   - an item with no comments is read for nothing (the count says so);
 //   - an answer is kept against the item's update time, which Forgejo moves on
@@ -117,7 +117,7 @@ func (c *Client) lastCommentTail(ctx context.Context, kind, owner, name string, 
 		return commentTail{}
 	}
 	*budget--
-	read, ok := c.readLastComment(ctx, owner, name, index, count)
+	read, ok := c.readLastComment(ctx, owner, name, index)
 	if !ok {
 		return commentTail{}
 	}
@@ -135,36 +135,31 @@ func (l lastComment) tail() commentTail {
 	return commentTail{count: &n, at: &at, by: l.by}
 }
 
-// readLastComment reads the comment on page count of a list one to a page, which
-// is the newest. A list that has grown since the count was read answers with a
-// next page, and then the last page is the newest.
-func (c *Client) readLastComment(ctx context.Context, owner, name string, index int64, count int) (lastComment, bool) {
+// readLastComment reads an item's comments and takes the newest. Forgejo lists
+// them all, the oldest first, and takes no page: its endpoint has no page or
+// limit (routers/api/v1/repo/issue_comment.go ListIssueComments).
+func (c *Client) readLastComment(ctx context.Context, owner, name string, index int64) (lastComment, bool) {
 	c = c.withContext(ctx)
 	path := fmt.Sprintf("/repos/%s/%s/issues/%d/comments", owner, name, index)
-	var opt gitea.ListIssueCommentOptions
-	opt.Page, opt.PageSize = count, 1
-	for range 2 {
-		slog.Debug("forgejo request", "method", http.MethodGet, "url", path)
-		batch, resp, err := c.sdk.ListIssueComments(owner, name, index, opt)
-		if err != nil {
-			slog.Debug("forgejo comments unavailable", "repo", owner+"/"+name, "item", index, "err", c.forgejoError(ctx, http.MethodGet, path, resp, err))
+	slog.Debug("forgejo request", "method", http.MethodGet, "url", path)
+	batch, resp, err := c.sdk.ListIssueComments(owner, name, index, gitea.ListIssueCommentOptions{})
+	if err != nil {
+		slog.Debug("forgejo comments unavailable", "repo", owner+"/"+name, "item", index, "err", c.forgejoError(ctx, http.MethodGet, path, resp, err))
 
-			return lastComment{}, false
+		return lastComment{}, false
+	}
+	c.recordRequest(ctx, http.MethodGet, path, resp.StatusCode, requestlog.OutcomeSuccess)
+	var newest *gitea.Comment
+	for _, comment := range batch {
+		if comment != nil && (newest == nil || !comment.Created.Before(newest.Created)) {
+			newest = comment
 		}
-		c.recordRequest(ctx, http.MethodGet, path, resp.StatusCode, requestlog.OutcomeSuccess)
-		if resp.LastPage > opt.Page {
-			opt.Page = resp.LastPage
-
-			continue
-		}
-		if len(batch) == 0 || batch[0] == nil {
-			return lastComment{}, false
-		}
-
-		return lastComment{at: batch[0].Created.UTC(), by: posterLogin(batch[0].Poster)}, true
+	}
+	if newest == nil {
+		return lastComment{}, false
 	}
 
-	return lastComment{}, false
+	return lastComment{at: newest.Created.UTC(), by: posterLogin(newest.Poster)}, true
 }
 
 // pruneLastComments drops the answers for owner/name's items of a kind that are

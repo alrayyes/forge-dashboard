@@ -306,7 +306,7 @@ test('the Setting filter goes by the stored choice', async () => {
   const pill = (name: string) =>
     page
       .getByRole('radiogroup', { name: 'Setting', exact: true })
-      .getByRole('radio', { name, exact: true });
+      .getByRole('radio', { name: new RegExp(`^${name}( \\d+)?$`) });
   await pill('Own').click();
   await expect.poll(names).toEqual(['owner/kept']);
   await pill('Default').click();
