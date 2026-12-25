@@ -26,11 +26,14 @@
     offered,
     counts,
     status,
+    shared,
     onselect,
   }: {
     offered: ReadonlySet<StatusPill>;
     counts: MainBranchCounts;
     status: StatusPill;
+    // The status every row has, drawn in place of All while none is picked.
+    shared?: StatusPill;
     onselect: (key: StatusPill) => void;
   } = $props();
 </script>
@@ -39,10 +42,13 @@
   {#each STATUS_PILLS as { key, label } (key)}
     <FilterPill
       status={key === "all" ? undefined : key}
-      pressed={status === key}
+      hidden={key === "all" && shared !== undefined}
+      pressed={key === (shared ?? status)}
       noMatch={!offered.has(key)}
       count={key === "all" ? undefined : statusCount(counts, key)}
-      onclick={() => onselect(key)}
+      onclick={() => {
+        if (key !== shared) onselect(key);
+      }}
     >
       {label}
     </FilterPill>

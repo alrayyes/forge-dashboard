@@ -210,7 +210,7 @@ test.describe('forge buttons on Insights (#1427)', () => {
     await expect(forgePill(page, 'forgejo')).toBeHidden();
   });
 
-  test('picking a repo that leaves one forge hides the forge buttons', async ({
+  test('picking a repo that leaves one forge shows that forge for All', async ({
     page,
   }) => {
     await open(page, '/insights.html', [
@@ -218,12 +218,18 @@ test.describe('forge buttons on Insights (#1427)', () => {
       pr(2, { forge: 'forgejo', repo: 'ryan/infra' }),
     ]);
     await expect(forgePill(page, 'forgejo')).toBeVisible();
+    // The fixture's items are pull requests, and the shown forge is the open
+    // tab's.
+    await page.getByRole('tab', { name: 'Pull requests', exact: true }).click();
 
     await pickOnly(page, 'repo', 'github:alrayyes/app');
 
-    // One forge is left, so the Forge filter goes whole (#4273).
-    await expect(forgeGroup(page)).toBeHidden();
-    await expect(forgePill(page, 'github')).toBeHidden();
+    // One forge is left in the list: it is shown in place of All (#8585).
+    await expect(forgePill(page, 'github')).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await expect(forgePill(page, '')).toBeHidden();
     await expect(forgePill(page, 'forgejo')).toBeHidden();
   });
 

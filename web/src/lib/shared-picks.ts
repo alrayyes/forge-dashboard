@@ -1,6 +1,7 @@
 import {
   MILESTONE_CONFIG,
   milestoneChoices,
+  sharedChoice,
 } from './features/filters/index.js';
 import {
   authorChoices,
@@ -15,6 +16,7 @@ import {
 import { labelChipColors } from './label-color';
 import {
   AUTHOR_CONFIG,
+  carriesAny,
   joinLabels,
   type LabelFilterControl,
   labelKey,
@@ -198,7 +200,13 @@ export class SharedPicks {
       text: name,
       chip: { color: this.labelColors.get(labelKey(name)) },
     }));
-    this.draw('label', this.labelChoices, state, labelPool.length);
+    this.draw(
+      'label',
+      this.labelChoices,
+      state,
+      labelPool.length,
+      sharedLabel(labels, labelPool),
+    );
     let staleMilestone = false;
     if (this.milestone && !milestones) {
       const host = this.hosts.milestone;
@@ -229,9 +237,10 @@ export class SharedPicks {
     choices: PickChoice[],
     state: SharedFilterState,
     rows: number,
+    shared = '',
   ) {
     const picked = parsePick(state.shared[key]);
-    const signature = JSON.stringify([choices, picked, rows > 1]);
+    const signature = JSON.stringify([choices, picked, rows > 1, shared]);
     if (this.drawn[key] === signature) return;
     this.drawn[key] = signature;
     const host = this.hosts[key];
@@ -241,6 +250,7 @@ export class SharedPicks {
         choices.map((c) => c.value),
         picked,
         this.labelColors,
+        shared,
       );
     else this[key]?.render(choices, picked);
     setVisible(
@@ -250,6 +260,24 @@ export class SharedPicks {
       this.focusBar,
     );
   }
+}
+
+// The one label every row carries. Only a row's labels can be shared while
+// there are other choices: a repo, author or milestone every row has is the
+// only one offered, and that control is not drawn (#3496).
+function sharedLabel(
+  labels: string[],
+  pool: FilterableItem[],
+): string | undefined {
+  return sharedChoice(
+    Object.fromEntries(
+      labels.map((name) => [
+        labelKey(name),
+        pool.filter((item) => carriesAny(item.labels, name)).length,
+      ]),
+    ),
+    pool.length,
+  );
 }
 
 // Takes a new pick for one control into the state, as every pick is saved:

@@ -39,6 +39,16 @@ describe('offeredForges', () => {
     );
   });
 
+  // The one forge is then shown in place of All (#8585).
+  test('offers the one forge the rows are on when the board has two', () => {
+    const rows = [row('github'), row('forgejo', 'failed')];
+    const offered = offeredForges(rows, {
+      ...DEFAULT_FILTER,
+      status: 'failed',
+    });
+    expect([...offered]).toEqual(['all', 'forgejo']);
+  });
+
   test('keeps the picked forge, so it can be cleared', () => {
     const rows = [row('github')];
     const offered = offeredForges(rows, { ...DEFAULT_FILTER, forge: 'github' });

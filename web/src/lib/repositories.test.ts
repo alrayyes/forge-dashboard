@@ -23,6 +23,7 @@ import {
   type RepoRow,
   type RepositoriesFilter,
   rebaseBotsName,
+  repoChoiceGroups,
   repoCountText,
   repoKey,
   repoScope,
@@ -108,9 +109,15 @@ describe('the forge choices', () => {
     ]).toEqual(['github', 'forgejo']);
   });
 
-  test('are not drawn over fewer than two forges with none picked', () => {
-    expect(forgeChoices(rows, { forge: '', search: 'infra' })).toEqual([]);
+  test('offer the one forge the list is narrowed to (#8585)', () => {
+    expect(forgeChoices(rows, { forge: '', search: 'infra' })).toHaveLength(1);
+  });
+
+  test('are not drawn without results, or on a one-forge board', () => {
     expect(forgeChoices(rows, { forge: '', search: 'zzz' })).toEqual([]);
+    expect(
+      forgeChoices([repo('github', 'demo/a')], { forge: '', search: '' }),
+    ).toEqual([]);
   });
 
   test('count only the repos the polling-only filter leaves', () => {
@@ -119,7 +126,29 @@ describe('the forge choices', () => {
       repo('forgejo', 'demo/b', { hasWebhook: true }),
     ];
     const filter = { forge: '', search: '', pollingOnly: true };
-    expect(forgeChoices(list, filter)).toEqual([]);
+    expect(forgeChoices(list, filter)).toEqual(['github']);
+  });
+});
+
+describe('the value every listed repo shares (#8585)', () => {
+  const list = [
+    repo('github', 'demo/api', { autoUpdateBranchOwn: true }),
+    repo('forgejo', 'demo/infra'),
+  ];
+  const none = { forge: '', search: '' };
+
+  test('stands in for All in Forge and Setting', () => {
+    const groups = repoChoiceGroups(list, { ...none, search: 'infra' });
+    expect(groups.forge.shared).toBe('forgejo');
+    expect(groups.setting.shared).toBe('default');
+  });
+
+  test('is not there when the repos differ or a choice is picked', () => {
+    expect(repoChoiceGroups(list, none).forge.shared).toBeUndefined();
+    expect(repoChoiceGroups(list, none).setting.shared).toBeUndefined();
+    const picked = repoChoiceGroups(list, { ...none, forge: 'github' });
+    expect(picked.forge.shared).toBeUndefined();
+    expect(picked.forge.pressed('github')).toBe(true);
   });
 });
 
@@ -478,7 +507,8 @@ describe('the forge choices under the Setting filter', () => {
   ];
   test('offer only forges with a row the filter keeps', () => {
     const none = { forge: '', search: '' };
-    expect(forgeChoices(list, { ...none, setting: 'own' })).toEqual([]);
+    // One forge left of two tracked: it is drawn in place of All (#8585).
+    expect(forgeChoices(list, { ...none, setting: 'own' })).toEqual(['github']);
     expect(
       forgeChoices(list, { ...none, forge: 'forgejo', setting: 'own' }),
     ).toEqual(['github', 'forgejo']);

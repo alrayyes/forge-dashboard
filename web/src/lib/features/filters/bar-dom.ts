@@ -73,6 +73,15 @@ export function populateEvery(
   return stale;
 }
 
+// A date filter with nothing picked shows the range every row is in (#8585).
+// Only the control says so: `data-shared` tells the page it is no pick.
+export function showSharedAge(selector: string, shared = ''): void {
+  for (const select of document.querySelectorAll<HTMLSelectElement>(selector)) {
+    if (shared) select.value = shared;
+    select.toggleAttribute('data-shared', shared !== '');
+  }
+}
+
 // The shared controls, wherever they currently are: in the bar, or in
 // the Filters sheet while it's open (#828).
 export const FILTER_CONTROLS =

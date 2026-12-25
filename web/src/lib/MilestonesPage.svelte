@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import {
+    choiceGroup,
     ClearFiltersButton,
     createFilterSheet,
     EmptyResults,
@@ -86,6 +87,10 @@
   );
   const paged = $derived(pageOf(shown, page));
   const forgeIds = $derived(Object.keys(counts.forge).filter((id) => id));
+  // A group with nothing picked shows the value all its results share. State
+  // starts on Open and has no such choice.
+  const due = $derived(choiceGroup(filters.due, "any", counts.due));
+  const forge = $derived(choiceGroup(filters.forge, "", counts.forge));
   const unreadable = $derived(
     (data?.forges ?? []).filter((f) => !f.readable).map((f) => f.forge),
   );
@@ -276,10 +281,11 @@
           <FilterGroup label="Due" id="milestones-due">
             {#each DUES as option (option.value)}
               {@const n = counts.due[option.value]}
-              {@const pressed = filters.due === option.value}
+              {@const pressed = due.pressed(option.value)}
               <FilterPill
                 {pressed}
-                onclick={() => pick({ due: option.value })}
+                hidden={option.value === "any" && due.shared !== undefined}
+                onclick={() => due.press(option.value, (v) => pick({ due: v }))}
                 {...tally(n, pressed, option.value === "any")}
               >
                 {option.label}
@@ -292,18 +298,19 @@
           {#if forgeIds.length > 1}
             <FilterGroup label="Forge" id="milestones-forge">
               <FilterPill
-                pressed={filters.forge === ""}
+                pressed={forge.pressed("")}
+                hidden={forge.shared !== undefined}
                 onclick={() => pick({ forge: "" })}
               >
                 All
               </FilterPill>
               {#each forgeIds as id (id)}
                 {@const n = counts.forge[id]}
-                {@const pressed = filters.forge === id}
+                {@const pressed = forge.pressed(id)}
                 <FilterPill
                   forge={id}
                   {pressed}
-                  onclick={() => pick({ forge: id })}
+                  onclick={() => forge.press(id, (v) => pick({ forge: v }))}
                   {...tally(n, pressed)}
                 >
                   {forgeLabelOf(id)}

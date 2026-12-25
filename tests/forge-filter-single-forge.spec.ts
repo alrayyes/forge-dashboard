@@ -122,7 +122,7 @@ test.describe('the Forge filter follows the repos in scope (#4273)', () => {
     );
   });
 
-  test('the Insights page hides the Forge filter by the same rule', async ({
+  test('the Insights page names the one forge its list is left with', async ({
     page,
   }) => {
     await open(page, '/insights.html');
@@ -130,8 +130,15 @@ test.describe('the Forge filter follows the repos in scope (#4273)', () => {
     await expect(forge).toBeVisible();
     expect((await axe(page)).violations).toEqual([]);
 
+    // The group stays, with GitHub shown in place of All (#8585). The fixture's
+    // items are pull requests, and the shown forge is the open tab's.
+    await page.getByRole('tab', { name: 'Pull requests', exact: true }).click();
     await pickOnly(page, 'repo', 'github:alrayyes/app');
-    await expect(forge).toBeHidden();
+    await expect(forge.getByRole('radio', { name: /^GitHub/ })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await expect(forge.getByRole('radio', { name: /^All/ })).toBeHidden();
     expect((await axe(page)).violations).toEqual([]);
 
     await pickOnly(page, 'repo', '');

@@ -215,7 +215,9 @@ export interface PickFilterConfig {
 }
 
 export interface PickFilterControl {
-  render(offered: PickChoice[], picked: string[]): void;
+  // `shared` is the value every row has: with nothing picked, the button
+  // names it in place of "All" (#8585). Nothing is ticked for it.
+  render(offered: PickChoice[], picked: string[], shared?: string): void;
   announce(text: string): void;
   destroy(): void;
 }
@@ -229,6 +231,7 @@ export interface LabelFilterControl {
     offered: string[],
     picked: string[],
     colors?: ReadonlyMap<string, string>,
+    shared?: string,
   ): void;
   // Says a line to a screen reader, politely, once.
   announce(text: string): void;
@@ -643,7 +646,7 @@ export function mountPickFilter(
     }
   }
 
-  function render(offered: PickChoice[], picked: string[]) {
+  function render(offered: PickChoice[], picked: string[], shared?: string) {
     offeredNow = dedupeChoices(offered);
     pickedNow = picked;
 
@@ -677,7 +680,13 @@ export function mountPickFilter(
     clear.disabled = picked.length === 0;
     const full = hintFor(cfg.hint, picked, options);
     if (hint.textContent !== full) hint.textContent = full;
-    const summary = pickSummary(picked, offeredNow, cfg.words, cfg.unoffered);
+    nameButton(picked, shared);
+  }
+
+  // What the closed control says, to the eye and to a screen reader.
+  function nameButton(picked: string[], shared?: string) {
+    const named = picked.length === 0 && shared ? [labelKey(shared)] : picked;
+    const summary = pickSummary(named, offeredNow, cfg.words, cfg.unoffered);
     if (button.textContent !== summary) button.textContent = summary;
     button.setAttribute('aria-label', `${cfg.ariaName}: ${summary}`);
   }
@@ -709,7 +718,7 @@ export function mountLabelFilter(
   const control = mountPickFilter(host, LABEL_CONFIG, onChange);
   return {
     ...control,
-    render: (offered, picked, colors) =>
+    render: (offered, picked, colors, shared) =>
       control.render(
         offered.map((name) => ({
           value: name,
@@ -717,6 +726,7 @@ export function mountLabelFilter(
           chip: { color: colors?.get(labelKey(name)) },
         })),
         picked,
+        shared,
       ),
   };
 }

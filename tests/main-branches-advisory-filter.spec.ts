@@ -186,13 +186,15 @@ test.describe('Branches advisories filter (#2588)', () => {
     );
   });
 
-  test('dims leaked, has and no alerts when no row has an answer', async ({
-    page,
-  }) => {
+  test('shows Unknown for Any when no row has an answer', async ({ page }) => {
     await open(page, [row('acme/a', UNKNOWN), row('acme/b')]);
 
+    // Every row is Unknown, so it is shown in place of Any (#8585).
+    await expect(choice(page, /^Unknown/)).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
     await expect(group(page).getByRole('radio')).toHaveText([
-      /^Any\s*$/,
       /^Leaked secret\s+0$/,
       /^Has alerts\s+0$/,
       /^No alerts\s+0$/,

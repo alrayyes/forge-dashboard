@@ -2,7 +2,7 @@
 // (#6977).
 import { type PickKey, savePick } from '#lib/shared-picks.js';
 import { keptRows } from '../../kept-snapshot.js';
-import { keepFocusInBar, populateEvery } from './bar-dom.js';
+import { keepFocusInBar, populateEvery, showSharedAge } from './bar-dom.js';
 import {
   ageRanges,
   distinctValues,
@@ -14,6 +14,7 @@ import {
   pickGroup,
   populateDatalist,
   refsKey,
+  sharedAge,
 } from './offers.js';
 import type { createOptionPools } from './option-pools.js';
 import {
@@ -82,11 +83,15 @@ export function createSharedOptions(page: OptionsPage) {
   // The age ranges something falls in (#1427). A pick left on one that
   // nothing does is held or cleared.
   function offerAges(key: 'created' | 'updated', holdPicks: boolean) {
+    const pool = sharedPoolExcluding(key);
+    const picked = sharedState.shared[key];
+    const selector = `select[data-col="${key}"]`;
     const stale = populateEvery(
-      `select[data-col="${key}"]`,
-      ageRanges(sharedPoolExcluding(key), `${key}At`, sharedState.shared[key]),
-      sharedState.shared[key],
+      selector,
+      ageRanges(pool, `${key}At`, picked),
+      picked,
     );
+    showSharedAge(selector, sharedAge(pool, `${key}At`, picked));
     return () => {
       if (!stale || waitsForRows(sharedState, 'shared', key)) return false;
       if (holdPicks) holdStale(sharedState, 'shared', key);

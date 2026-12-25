@@ -158,6 +158,8 @@ test('an active Unknown stays enabled when the search leaves it nothing', async 
   settle([clean, unsure]);
   await render(Branches);
   await expect.poll(() => rows().length).toBe(2);
+  // Until the alert lists are read every row is Unknown, which is no pick.
+  await expect.poll(() => label('Unknown')).toBe('Unknown 1');
   pill('Unknown')?.click();
   await expect.poll(() => rows()).toEqual(['acme/unsure']);
 

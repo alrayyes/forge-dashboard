@@ -11,8 +11,10 @@ import {
 } from '../../data/row-matching.js';
 import { forgeLabelOf } from '../../forges.js';
 import { type PickChoice, parsePick } from '../../label-filter.js';
+import { setPicked } from '../../pill-radio.js';
 import { minutesAgo, optionPool } from './matching.js';
 import { effectiveForge, type PillGroup, pillGroupOf } from './pill-groups.js';
+import { choiceGroup, sharedChoice } from './shared-choice.js';
 import type { SharedFilterState } from './shared-filter-state.js';
 
 // What a filter key is called on the page.
@@ -108,6 +110,37 @@ export function populateSelect(
   );
 }
 
+// The one range every item is in, for a date filter with nothing picked. The
+// ranges hold one another, so it is shown only where the items are all in just
+// one of them.
+export function sharedAge(
+  items: FilterableItem[],
+  field: 'createdAt' | 'updatedAt',
+  picked: string,
+): string | undefined {
+  return sharedRange(items, picked, (item, minutes) => {
+    return minutesAgo(item[field]) <= Number(minutes);
+  });
+}
+
+// The same, for rows that judge a range their own way.
+export function sharedRange<T>(
+  items: T[],
+  picked: string,
+  within: (item: T, minutes: string) => boolean,
+): string | undefined {
+  if (picked) return;
+  return sharedChoice(
+    Object.fromEntries(
+      AGE_RANGES.map((r) => [
+        r.value,
+        items.filter((item) => within(item, r.value)).length,
+      ]),
+    ),
+    items.length,
+  );
+}
+
 export const AGE_RANGES: Choice[] = [
   { value: '60', label: '< 1 hour' },
   { value: '1440', label: '< 24 hours' },
@@ -191,11 +224,14 @@ export function staleForgePick(
 export function offerForges(
   present: Set<string>,
   saved: string,
+  tracked: Set<string> = present,
 ): { hidden: boolean; forges: Set<string> } {
   const picked = effectiveForge(saved);
   const forges = new Set(present);
   if (picked) forges.add(picked);
-  return { hidden: present.size < 2 && !picked, forges };
+  // Two forges tracked and one left: it is drawn in place of All (#8585).
+  const narrowed = present.size === 1 && tracked.size > 1;
+  return { hidden: present.size < 2 && !picked && !narrowed, forges };
 }
 
 // What a choice that matches nothing says for itself (#6171).
@@ -246,6 +282,37 @@ function setOffered(
   }
 }
 
+// Draws a group of choices over `total` rows. With nothing picked and one choice
+// holding every row, that choice is shown as selected and "All" gives way to it
+// (#8585). The holder remembers it, so whatever redraws the pick later shows
+// the same (see shownPick).
+function showPicked(
+  holder: HTMLElement,
+  buttons: [value: string, button: HTMLElement][],
+  all: string,
+  picked: string,
+  counts: Record<string, number>,
+  total: number,
+): void {
+  const group = choiceGroup(picked, all, { ...counts, [all]: total });
+  if (group.shared === undefined) delete holder.dataset.shared;
+  else holder.dataset.shared = group.shared;
+  for (const [value, button] of buttons) {
+    if (value === all) button.hidden = group.shared !== undefined;
+    setPicked(button, group.pressed(value));
+  }
+}
+
+// What a drawn group shows as selected: the pick, or with nothing picked the
+// value every row shares, where the group was drawn with one.
+export function shownPick(
+  holder: HTMLElement | null | undefined,
+  picked: string,
+  all: string,
+): string {
+  return picked === all ? (holder?.dataset.shared ?? all) : picked;
+}
+
 // Every pill is drawn, and every group but Forge: only configuration hides a
 // control, so Forge goes when the server has fewer than two forges set up
 // (#6171). A forge pill matches the items on that forge, any other pill its own
@@ -264,18 +331,22 @@ export function offerPills(
   active: Record<PillGroup, string>,
   counts: Record<PillGroup, FilterableItem[]> = pools,
 ): void {
-  const groups = new Map<HTMLElement, { group: PillGroup; choices: number }>();
+  type Drawn = { group: PillGroup; buttons: [string, HTMLElement][] };
+  const groups = new Map<HTMLElement, Drawn>();
   for (const button of pills) {
     const pill = button.dataset.pill ?? '';
     if (!pill) continue;
     const group = groupOfPill(button, pill);
     writePillCount(button, counts[group], pill);
     const holder = holderOfPills(button);
-    const entry = (holder && groups.get(holder)) || { group, choices: 0 };
+    const entry: Drawn = (holder && groups.get(holder)) || {
+      group,
+      buttons: [],
+    };
     if (holder) groups.set(holder, entry);
+    entry.buttons.push([pill, button]);
     if (pill === 'all') continue;
     entry.group = group;
-    entry.choices++;
     setOffered(
       button,
       pill === active[group] ||
@@ -283,8 +354,21 @@ export function offerPills(
       group === 'forge',
     );
   }
-  for (const [holder, { group, choices }] of groups)
-    holder.hidden = group === 'forge' && choices < 2;
+  for (const [holder, { group, buttons }] of groups) {
+    const choices = buttons.filter(([pill]) => pill !== 'all');
+    holder.hidden = group === 'forge' && choices.length < 2;
+    const pool = counts[group];
+    showPicked(
+      holder,
+      buttons,
+      'all',
+      active[group],
+      Object.fromEntries(
+        choices.map(([pill]) => [pill, pillCount(pool, pill)]),
+      ),
+      pool.length,
+    );
+  }
 }
 
 // The group is the labelled element that holds the pills, so hiding it takes
@@ -346,15 +430,21 @@ function offerSegment(
   groups: Iterable<HTMLElement>,
   attr: string,
   counts: Record<string, number>,
+  total: number,
   picked: string,
 ): void {
   for (const group of groups) {
-    for (const [value, count] of Object.entries(counts)) {
+    const drawn: [string, HTMLElement][] = [];
+    for (const value of ['any', ...Object.keys(counts)]) {
       const button = group.querySelector<HTMLElement>(
         `[data-${attr}="${value}"]`,
       );
-      if (button) setOffered(button, picked === value || count > 0);
+      if (!button) continue;
+      drawn.push([value, button]);
+      if (value !== 'any')
+        setOffered(button, picked === value || counts[value] > 0);
     }
+    showPicked(group, drawn, 'any', picked || 'any', counts, total);
     group.hidden = false;
   }
 }
@@ -372,6 +462,7 @@ export function offerAutoMerge(
       on: pool.filter((i) => i.autoMergeEnabled === true).length,
       off: pool.filter((i) => i.autoMergeEnabled === false).length,
     },
+    pool.length,
     picked,
   );
 }
@@ -501,7 +592,7 @@ export function offerRefs(
     no: count('no'),
   };
   const drawn = [...groups];
-  offerSegment(drawn, 'ref', counts, picked);
+  offerSegment(drawn, 'ref', counts, pool.length, picked);
   for (const group of drawn) {
     for (const [value, n] of Object.entries({ any: pool.length, ...counts })) {
       const shown = group
@@ -525,6 +616,7 @@ export function offerBlocked(
       'can-start': pool.filter((i) => matchesBlocked(i, 'can-start')).length,
       blocked: pool.filter((i) => matchesBlocked(i, 'blocked')).length,
     },
+    pool.length,
     picked,
   );
 }
@@ -539,6 +631,7 @@ export function offerFrom(
     groups,
     'from',
     { outside: pool.filter((i) => matchesFrom(i, 'outside')).length },
+    pool.length,
     picked,
   );
 }

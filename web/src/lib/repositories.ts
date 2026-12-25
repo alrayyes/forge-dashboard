@@ -4,6 +4,11 @@
 // here, so the section stays the one place that touches elements.
 
 import type { Retyped } from './data/api.js';
+import {
+  type ChoiceGroup,
+  choiceGroup,
+  forgeChoice,
+} from './features/filters/index.js';
 import { filterBarOffered, offerForges, searchOffered } from './filters';
 import { forgeIds } from './forges';
 import { textMarks } from './search-marks.js';
@@ -123,7 +128,7 @@ export function filterRepos<T extends RepoRow>(
 
 // The Forge pills, by the other pages' rule: the forges of the repos every
 // other filter leaves, plus the picked one so it can be cleared. Empty when
-// the group is not drawn.
+// the group is not drawn: no results, or only one forge tracked at all.
 export function forgeChoices(
   repos: RepoRow[],
   filter: RepositoriesFilter,
@@ -131,7 +136,8 @@ export function forgeChoices(
   const present = new Set(
     filterRepos(repos, { ...filter, forge: '' }).map((r) => r.forge),
   );
-  const { hidden, forges } = offerForges(present, filter.forge);
+  const tracked = new Set(repos.map((r) => r.forge));
+  const { hidden, forges } = offerForges(present, filter.forge, tracked);
   if (hidden) return [];
   // Registry order, then any forge the registry doesn't know.
   const known = forgeIds().filter((f) => forges.has(f));
@@ -188,6 +194,24 @@ export function settingNoMatch(
   view: SettingView,
 ): boolean {
   return filterRepos(repos, { ...filter, setting: view }).length === 0;
+}
+
+// What Forge and Setting draw as pressed. Ignored starts on Active, not All,
+// so it has nothing to stand in for.
+export function repoChoiceGroups(
+  repos: RepoRow[],
+  filter: RepositoriesFilter,
+): { forge: ChoiceGroup<string>; setting: ChoiceGroup<SettingView> } {
+  const count = (over: Partial<RepositoriesFilter>) =>
+    filterRepos(repos, { ...filter, ...over }).length;
+  return {
+    forge: forgeChoice(filter.forge, filterRepos(repos, filter)),
+    setting: choiceGroup<SettingView>(filter.setting ?? 'all', 'all', {
+      all: count({ setting: 'all' }),
+      default: count({ setting: 'default' }),
+      own: count({ setting: 'own' }),
+    }),
+  };
 }
 
 // A row kept after a toggle is still on screen, so it counts too.

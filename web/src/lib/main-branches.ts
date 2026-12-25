@@ -9,7 +9,9 @@ import type { Retyped, Schema } from './data/api.js';
 import {
   AGE_RANGES,
   authorChoices,
+  choiceGroup,
   minutesAgo,
+  sharedRange,
 } from './features/filters/index.js';
 import { authorParts } from './features/rows/index.js';
 import type { ForgeHealthEntry } from './forge-lock';
@@ -789,9 +791,10 @@ export function offeredForges(
   const seen = new Set<ForgeFilter>();
   for (const b of applyFilter(branches, { ...filter, forge: 'all' }))
     seen.add(b.forge as ForgeFilter);
-  // One forge's pill only repeats All with the same count, so it waits for a
-  // second forge among the rows.
-  if (seen.size > 1) for (const f of seen) offered.add(f);
+  // A board on one forge has no forge to choose between. On any other, the one
+  // forge the rows are all on is offered too: it takes All's place (#8585).
+  const boardForges = new Set(branches.map((b) => b.forge));
+  if (boardForges.size > 1) for (const f of seen) offered.add(f);
   return offered;
 }
 
@@ -826,6 +829,58 @@ export function chipCounts(branches: MainBranch[], filter: MainBranchFilter) {
       failed: forRelease.filter(hasFailedDeployment).length,
     },
     package: packageCounts(without({ package: 'all' })),
+  };
+}
+
+const STATUS_KEYS: StatusPill[] = [
+  'all',
+  'failed',
+  'passed',
+  'running',
+  'queued',
+  'cancelled',
+  'awaiting_approval',
+  'unknown',
+  'none',
+];
+
+// Each filter group of the page as drawn: what every row left by the other
+// filters shares takes the place of "All" (#8585).
+export function branchChoiceGroups(
+  branches: MainBranch[],
+  filter: MainBranchFilter,
+  chips: ReturnType<typeof chipCounts>,
+) {
+  const offered = offeredForges(branches, filter);
+  const status = Object.fromEntries(
+    STATUS_KEYS.map((key) => [key, statusCount(chips.status, key)]),
+  );
+  // Only a forge with a pill can stand in for All.
+  const forge = Object.fromEntries(
+    Object.entries(chips.forge).filter(([key]) =>
+      offered.has(key as ForgeFilter),
+    ),
+  );
+  const { types, ...packages } = chips.package;
+  return {
+    status: choiceGroup<StatusPill>(filter.status, 'all', status),
+    forge: choiceGroup<ForgeFilter>(filter.forge, 'all', forge),
+    advisories: choiceGroup<AdvisoryFilter>(
+      filter.advisories,
+      'all',
+      chips.advisories,
+    ),
+    release: choiceGroup<ReleaseFilter>(filter.release, 'all', chips.release),
+    package: choiceGroup<string>(filter.package, 'all', {
+      ...types,
+      ...packages,
+    }),
+    committed:
+      sharedRange(
+        applyFilter(branches, { ...filter, committed: '' }),
+        filter.committed,
+        committedWithin,
+      ) ?? '',
   };
 }
 

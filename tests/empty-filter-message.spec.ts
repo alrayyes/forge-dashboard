@@ -178,10 +178,11 @@ for (const width of [1280, 390]) {
       await expect(page.getByTestId('main-branch-row')).toHaveCount(2);
       await expect(page.getByTestId('no-match')).toBeHidden();
       // Focus lands on the first pill wide, and on the Filters button on a
-      // phone, where no pill is drawn.
+      // phone, where no pill is drawn. Both branches pass, so that first pill is
+      // Passing, shown in place of All (#8585).
       await expect(
         width > 760
-          ? page.locator('.mb-bar').getByRole('radio', { name: /^All/ }).first()
+          ? page.locator('.mb-bar').getByRole('radio', { name: /^Passing/ })
           : page.getByRole('button', { name: /^Filters/ }),
       ).toBeFocused();
     });

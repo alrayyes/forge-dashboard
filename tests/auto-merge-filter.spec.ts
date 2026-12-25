@@ -183,7 +183,9 @@ test.describe('CI pills and the auto-merge filter (#1455)', () => {
     await expect(titles(page)).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Clear filters' }).click();
-    await expect(am(page, 'any')).toHaveAttribute('aria-checked', 'true');
+    // The one row is off, so Off is shown in place of Any (#8585).
+    await expect(am(page, 'off')).toHaveAttribute('aria-checked', 'true');
+    await expect(am(page, 'any')).toBeHidden();
     await expect(titles(page)).toHaveCount(1);
   });
 
