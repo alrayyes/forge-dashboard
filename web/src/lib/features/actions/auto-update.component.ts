@@ -177,6 +177,23 @@ test('a choice of its own keeps the reset, which hands it back to the repo', asy
   expect(forge.sent).toEqual([null]);
 });
 
+// #6851: handing the setting back to the repo finishes no job, so it is not
+// drawn as the Automation card's primary action beside Merge.
+test('the reset is outlined, not solid accent', () => {
+  const { item, update } = setUp(
+    pull({ enabled: true, source: 'pullRequest', unavailable: null }),
+  );
+  const option = update.option(item) as HTMLElement;
+  draw(option);
+  const probe = document.body.appendChild(document.createElement('span'));
+  probe.style.backgroundColor = 'var(--accent)';
+  const reset = option.querySelector('.auto-update-reset') as HTMLElement;
+
+  expect(getComputedStyle(reset).backgroundColor).not.toBe(
+    getComputedStyle(probe).backgroundColor,
+  );
+});
+
 test('where it cannot apply it is aria-disabled, still focusable, with the reason linked', () => {
   const forge = server();
   const { item, update } = setUp(

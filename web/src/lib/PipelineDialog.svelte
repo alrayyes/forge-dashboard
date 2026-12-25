@@ -1041,7 +1041,7 @@
         </button>
         <button
           type="button"
-          class="row-action"
+          class="row-action row-action-outlined"
           onclick={() => keepRunning(run)}
         >
           Keep running
@@ -1057,7 +1057,7 @@
       </p>
       <button
         type="button"
-        class="row-action"
+        class="row-action row-action-outlined"
         data-cancel-run={run.runId}
         onclick={() => startCancel(run)}
       >
@@ -1078,7 +1078,7 @@
     {:else}
       <button
         type="button"
-        class="row-action"
+        class="row-action row-action-outlined"
         data-cancel-run={run.runId}
         onclick={() => startCancel(run)}
       >

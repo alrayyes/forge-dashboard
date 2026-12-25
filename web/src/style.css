@@ -3646,7 +3646,7 @@ select.group-select,
   min-height: 44px;
   background: var(--surface);
   color: var(--ink);
-  border-color: var(--border-strong);
+  border-color: var(--control-border);
 }
 /* #6851: one solid per row. Update branch beside a live Merge or bot rebase
    is outlined: the same size and slot, with the row's surface and the
@@ -4059,7 +4059,9 @@ select.group-select,
   border-style: dashed;
   cursor: default;
 }
-.details-actions .row-action-locked .row-action:not([aria-disabled]) {
+.details-actions
+  .row-action-locked
+  .row-action:not(.row-action-outlined):not([aria-disabled]) {
   background: var(--row-action-fill, var(--accent));
   color: var(--accent-ink);
   border-style: solid;

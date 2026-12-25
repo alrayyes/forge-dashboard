@@ -203,7 +203,7 @@ export function createAutoUpdate(page: {
     wrap.appendChild(noteElement(control, Boolean(saving), id));
     if (control.canReset && !saving) {
       const reset = buttonEl(
-        'row-action auto-update-reset',
+        'row-action row-action-outlined auto-update-reset',
         "Use the repo's setting",
       );
       reset.type = 'button';
