@@ -11,7 +11,8 @@ import {
 } from './hidden-pull-requests';
 
 // The wording around hiding a pull request lives in one module, so it is
-// checked here without a browser. The page wiring is hide-pull-request.spec.ts.
+// checked here without a browser. The page wiring is
+// dashboard-hide-pull-request.component.ts.
 // https://github.com/alrayyes/forge-dashboard/issues/841
 
 const NOW = Date.parse('2026-10-12T12:00:00Z');

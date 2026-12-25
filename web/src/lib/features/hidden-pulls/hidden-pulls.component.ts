@@ -11,8 +11,8 @@ import {
 } from './index.js';
 
 // Hide one pull request (#841): the link to the hidden ones, the status line
-// and the list, drawn from one state. The whole journey stays in
-// tests/hide-pull-request.spec.ts.
+// and the list, drawn from one state. The page around it is in
+// web/src/lib/dashboard-hide-pull-request.component.ts.
 
 const mounted: ReturnType<typeof mount>[] = [];
 const drawn: HiddenPulls[] = [];

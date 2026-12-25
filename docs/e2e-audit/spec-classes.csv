@@ -123,7 +123,6 @@ header-widths.spec.ts,11.872,15,4,C,,8.7
 help.spec.ts,62.187,15,11,A,,16.6
 hidden-attribute-phone.spec.ts,4.44,1,1,A,,0.0
 hidden-list-rows.spec.ts,20.68,5,3,A,,8.3
-hide-pull-request.spec.ts,23.575,25,8,C,,16.0
 hit-areas.spec.ts,32.423,21,21,A,,0.0
 in-place-dialogs.spec.ts,20.775,21,11,A,,9.9
 inline-feedback.spec.ts,14.636,12,7,A,web/src/lib/feedback-toasts.component.ts (proven),6.1
