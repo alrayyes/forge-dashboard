@@ -63,6 +63,39 @@ test('the button is named for the person and shows their initial', () => {
   expect(panel()).toBeNull();
 });
 
+// Dummy picture; each test its own address, since a failed one is skipped for
+// a while.
+const pictured = (name: string) => ({
+  name: 'Demo Owner',
+  login: 'demo-owner',
+  kind: 'forge' as const,
+  picture: {
+    forge: 'github' as const,
+    url: `https://avatars.example.test/${name}.png`,
+  },
+});
+const images = (el: Element | null) => [...(el?.querySelectorAll('img') ?? [])];
+
+test('the button and the panel show the forge picture through the image proxy', () => {
+  show({ identity: pictured('shown') });
+  button().click();
+  flushSync();
+  const shown = [...images(button()), ...images(panel())];
+  const src =
+    '/api/v1/images?forge=github&url=https%3A%2F%2Favatars.example.test%2Fshown.png&kind=avatar';
+  expect(shown.map((img) => img.getAttribute('src'))).toEqual([src, src]);
+  expect(shown.map((img) => img.alt)).toEqual(['', '']);
+  expect(text(button())).toBe('');
+});
+
+test('a picture that fails to load leaves the initial', async () => {
+  show({ identity: pictured('broken') });
+  images(button())[0]?.dispatchEvent(new Event('error'));
+  flushSync();
+  expect(images(button())).toEqual([]);
+  expect(text(button())).toBe('D');
+});
+
 test('it opens a panel with who is signed in, Account and Sign out', async () => {
   show();
   await openPanel();

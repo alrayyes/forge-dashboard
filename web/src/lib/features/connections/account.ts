@@ -6,10 +6,10 @@ import { FORGE_NAMES, type Forge } from './state.js';
 
 type Settings = Partial<Schema<'SettingsResponse'>>;
 
+export type Picture = { forge: Forge; url: string };
+
 // The picture to show: GitHub's, else Forgejo's, else the initial.
-export function pictureOf(
-  settings: Settings | null,
-): { forge: Forge; url: string } | null {
+export function pictureOf(settings: Settings | null): Picture | null {
   if (!settings) return null;
   if (settings.githubOAuthConnected && settings.githubAvatarUrl)
     return { forge: 'github', url: settings.githubAvatarUrl };

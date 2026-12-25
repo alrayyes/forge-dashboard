@@ -336,7 +336,11 @@
         aria-busy={isOpening("/account") || undefined}
         onclick={follow}
       >
-        <AccountAvatar name={identity?.name ?? ""} size={32} />
+        <AccountAvatar
+          name={identity?.name ?? ""}
+          picture={identity?.picture}
+          size={32}
+        />
         {#if identity}
           <span class="more-account-words">
             <span class="more-word">{identity.name}</span>

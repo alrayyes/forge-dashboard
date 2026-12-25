@@ -4,6 +4,7 @@
 export {
   onlyWayIn,
   onlyWayReason,
+  type Picture,
   pictureOf,
   signedInLine,
   type WayIn,

@@ -55,7 +55,10 @@
   import { service, watchServiceStatus } from "#lib/service-status.svelte.js";
   import { releasedRange, reloadMessage } from "#lib/service-status.js";
   import WhatChanged from "#lib/WhatChanged.svelte";
-  import { session as sessionState } from "#lib/session-state.svelte.js";
+  import {
+    readPicture,
+    session as sessionState,
+  } from "#lib/session-state.svelte.js";
 
   let { children } = $props();
 
@@ -122,6 +125,7 @@
           name: sessionState.name,
           login: sessionState.login,
           kind: sessionState.kind,
+          picture: sessionState.picture,
         }
       : null,
   );
@@ -391,6 +395,7 @@
             // No session, so no count is this visitor's to see.
             endNavCountsSession();
             sessionState.signedIn = false;
+            sessionState.picture = null;
             if (!isPublicRoute()) {
               goToSignIn();
             }
@@ -410,6 +415,7 @@
           sessionState.name = session.displayName;
           sessionState.login = session.username;
           sessionState.signedInWith = session.signedInWith ?? "";
+          void readPicture();
           // A session exists, so the last page's counts are this visitor's.
           seedNavCounts();
           keptSnapshot.resume();

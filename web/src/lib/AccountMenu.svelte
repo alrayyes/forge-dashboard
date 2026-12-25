@@ -55,7 +55,7 @@
     aria-controls={open ? id : undefined}
     onclick={() => (open = !open)}
   >
-    <AccountAvatar name={identity?.name ?? ""} />
+    <AccountAvatar name={identity?.name ?? ""} picture={identity?.picture} />
   </button>
   {#if open}
     <!-- Focusable so that a press on its text keeps focus inside, also in
@@ -63,7 +63,11 @@
     <div class="account-panel" {id} tabindex="-1">
       {#if identity}
         <div class="account-who">
-          <AccountAvatar name={identity.name} size={36} />
+          <AccountAvatar
+            name={identity.name}
+            picture={identity.picture}
+            size={36}
+          />
           <div class="account-words">
             <span class="account-name">{identity.name}</span>
             <span>{identity.login}</span>

@@ -1,5 +1,6 @@
 spec,duration_s,tests,browser_only_tests,cls,lower,est_movable_s
 account-menu.spec.ts,,2,2,A,web/src/lib/account.test.ts;web/src/lib/features/connections/account.test.ts,0.0
+account-picture.spec.ts,,1,1,A,web/src/lib/account.test.ts;web/src/lib/features/connections/account.test.ts,0.0
 account.spec.ts,,17,4,C,web/src/lib/account.test.ts;web/src/lib/features/connections/account.test.ts,0.0
 actions-dialog-helper.spec.ts,3.922,4,3,A,,1.0
 actions-menu-narrow.spec.ts,4.27,2,2,A,web/src/lib/features/details/actions-menu.test.ts,0.0

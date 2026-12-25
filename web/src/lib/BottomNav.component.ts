@@ -85,6 +85,28 @@ test('Bots joins the bar between PRs and the fourth slot, with Issues there when
   expect(tabs()).toEqual(['Branches', 'PRs', 'Bots', 'Issues', 'More']);
 });
 
+test('the account row shows the forge picture, the initial if it fails', () => {
+  show({
+    identity: {
+      name: 'Demo Owner',
+      login: 'demo-owner',
+      kind: 'forge',
+      picture: {
+        forge: 'forgejo',
+        url: 'https://forgejo.example.test/avatar.png',
+      },
+    },
+  });
+  const avatar = () =>
+    sheet().querySelector('.more-account .account-avatar') as HTMLElement;
+  const img = avatar().querySelector('img');
+  expect(img?.getAttribute('src')).toContain('/api/v1/images?forge=forgejo&');
+  img?.dispatchEvent(new Event('error'));
+  flushSync();
+  expect(avatar().querySelector('img')).toBeNull();
+  expect(avatar().textContent?.trim()).toBe('D');
+});
+
 test('with releases, Releases takes the Issues slot on the bar (#7380)', () => {
   show({
     showBots: true,
