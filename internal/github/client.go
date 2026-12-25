@@ -109,6 +109,9 @@ type Client struct {
 	// deployments keeps each repository's last deployment read, so the
 	// refresh asks again only after deploymentsTTL (#8052).
 	deployments sync.Map
+	// manifestNames keeps the package name each release's manifest declares
+	// (registry_manifests.go).
+	manifestNames sync.Map
 	// deployedBehind keeps the last count of commits an environment is behind
 	// the default branch, so a refresh asks only when either commit moved.
 	deployedBehind sync.Map
