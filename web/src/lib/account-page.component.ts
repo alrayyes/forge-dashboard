@@ -201,6 +201,19 @@ test('a forge session may not disconnect while a passkey exists', async () => {
   );
 });
 
+test('a forge session may disconnect while there is no passkey', async () => {
+  await open({ settings: GITHUB, kind: 'forge', passkeys: [] });
+  const disconnect = () => button('Disconnect from GitHub');
+  // Locked until the list of passkeys has been read.
+  await expect
+    .poll(() => disconnect()?.getAttribute('aria-disabled'))
+    .toBeNull();
+  disconnect().click();
+  await expect
+    .poll(() => document.body.textContent)
+    .toContain('Confirm disconnect');
+});
+
 test('a forge session with no passkey is told how it signs in', async () => {
   await open({
     settings: { ...GITHUB, githubSignInEnabled: true },
