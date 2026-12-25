@@ -367,7 +367,6 @@ const singleUserSpecs = [
   '**/title-filter-clear.spec.ts',
   '**/search-box-clear.spec.ts',
   '**/forge-filter-single-forge.spec.ts',
-  '**/dialog-chain-close-focus.spec.ts',
   '**/issue-dialog-refresh-subject.spec.ts',
   '**/issues-dialog-close-focus.spec.ts',
   '**/pulls-dialog-close-fallback.spec.ts',
