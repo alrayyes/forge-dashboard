@@ -1,5 +1,20 @@
 # Changelog
 
+## [24.5.0](https://github.com/alrayyes/forge-dashboard/compare/v24.4.0...v24.5.0) (2026-12-25)
+
+
+### Features
+
+* **dashboard:** disprove a Forgejo default branch push from its runs ([#8581](https://github.com/alrayyes/forge-dashboard/issues/8581)) ([d8299aa](https://github.com/alrayyes/forge-dashboard/commit/d8299aa43fadca989aecc0ef94bb0ce4f50e6e31))
+* say on the Branches page what an account has not accepted ([#8579](https://github.com/alrayyes/forge-dashboard/issues/8579)) ([3e11683](https://github.com/alrayyes/forge-dashboard/commit/3e11683ffe42024f62d0fab9b380ef3f4420c33c))
+* **web:** say how many commits a deployed environment is behind ([#8577](https://github.com/alrayyes/forge-dashboard/issues/8577)) ([5410f6d](https://github.com/alrayyes/forge-dashboard/commit/5410f6d3bd8e6db84a5a4d9ceac6cbb308b8720e))
+* **web:** say on a pull request row that no runner is online ([#8582](https://github.com/alrayyes/forge-dashboard/issues/8582)) ([f18c41a](https://github.com/alrayyes/forge-dashboard/commit/f18c41a4213c27ccf54d69f961f2787b9796360b))
+
+
+### Bug Fixes
+
+* **web:** show a new release package pill without a refresh ([#8583](https://github.com/alrayyes/forge-dashboard/issues/8583)) ([86cbda1](https://github.com/alrayyes/forge-dashboard/commit/86cbda180e5ae6c715b11d215936a3385f59069f))
+
 ## [24.4.0](https://github.com/alrayyes/forge-dashboard/compare/v24.3.0...v24.4.0) (2026-12-24)
 
 
