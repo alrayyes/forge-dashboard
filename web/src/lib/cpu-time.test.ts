@@ -35,6 +35,21 @@ describe('growth', () => {
     );
   }, 30_000);
 
+  // The engine compiles hot code in the background, and on a busy machine that
+  // can land only after every small run is over. The large runs then use the
+  // faster code, the ratio shrinks and a quadratic render reads as linear.
+  test('goes past the limit when the work speeds up part way', async () => {
+    let compiled = false;
+    const quadratic = async (n: number) => {
+      const cost = compiled ? 8 : 48;
+      for (let i = 0; i < n; i++) burn(n * cost);
+      if (n === LARGE) compiled = true;
+    };
+    expect(await growth(quadratic, SMALL, LARGE, OPTIONS)).toBeGreaterThan(
+      LIMIT,
+    );
+  }, 30_000);
+
   test('does not count time spent waiting for a core', async () => {
     const stalls = new Set([2, 4, 7, 9]);
     let calls = 0;
