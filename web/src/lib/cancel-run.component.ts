@@ -228,6 +228,24 @@ test('three runs each get a button of their own name, at phone width, with no sc
     .toBeVisible();
 });
 
+// Rerun failed is the dialog's finishing action, so nothing on the way through
+// a cancel is solid accent: the two buttons are outlined and the confirm keeps
+// the warning tone (#6851).
+test('no control of a cancel is solid accent', async () => {
+  await open({ checks: RUNNING, posted: [], reads: 0 });
+  const probe = document.body.appendChild(document.createElement('span'));
+  probe.style.backgroundColor = 'var(--accent)';
+  const accent = getComputedStyle(probe).backgroundColor;
+  probe.remove();
+  const solid = (name: RegExp) =>
+    buttons(name).map((b) => getComputedStyle(b).backgroundColor === accent);
+
+  expect(solid(/^Cancel run/)).toEqual([false]);
+  await click('Cancel run: ci');
+  expect(solid(/^Keep running/)).toEqual([false]);
+  expect(solid(/^Yes, cancel run/)).toEqual([false]);
+});
+
 test('a confirm keeps its run name when a sibling run finishes under it', async () => {
   const run = (n: number) =>
     check({

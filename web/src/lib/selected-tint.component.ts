@@ -1,9 +1,10 @@
 import axe from 'axe-core';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, test } from 'vitest';
-import { cdp, userEvent } from 'vitest/browser';
+import { cdp, page, userEvent } from 'vitest/browser';
 import DisplaySection from './DisplaySection.svelte';
 import { AutoMergeSegment } from './features/filters/index.js';
+import RepoToggle from './RepoToggle.svelte';
 
 // A selected filter pill, the Auto-merge "Any" segment, the current nav item
 // (header and phone bar) and a switch that is on are a tint: accent text and
@@ -16,7 +17,8 @@ import { AutoMergeSegment } from './features/filters/index.js';
 
 const parts: ReturnType<typeof mount>[] = [];
 
-afterEach(() => {
+afterEach(async () => {
+  await page.viewport(1280, 800);
   for (const part of parts.splice(0)) void unmount(part);
   document.body.replaceChildren();
   document.documentElement.removeAttribute('data-theme');
@@ -47,6 +49,25 @@ const controls: [string, () => HTMLElement][] = [
       parts.push(mount(AutoMergeSegment, { target: el }));
       flushSync();
       return el.querySelector('[data-am="any"]') as HTMLElement;
+    },
+  ],
+  [
+    'repository toggle',
+    () => {
+      const el = document.body.appendChild(document.createElement('div'));
+      parts.push(
+        mount(RepoToggle, {
+          target: el,
+          props: {
+            kind: 'auto-update',
+            name: 'Auto-update on acme/app',
+            pressed: true,
+            onclick: () => {},
+          },
+        }),
+      );
+      flushSync();
+      return el.querySelector('button') as HTMLElement;
     },
   ],
   [
@@ -92,6 +113,17 @@ function ratio(a: number[], b: number[]): number {
 const over = (top: number[], under: number[]) =>
   top.slice(0, 3).map((v, i) => v * top[3] + under[i] * (1 - top[3]));
 
+const token = (name: string) => {
+  const probe = document.body.appendChild(document.createElement('span'));
+  probe.style.color = `var(${name})`;
+  const value = rgb(getComputedStyle(probe).color);
+  probe.remove();
+  return value;
+};
+
+// The two surfaces the app really draws on: the card and the page.
+const surfaces = () => [token('--surface'), token('--bg')];
+
 for (const scheme of SCHEMES) {
   for (const [name, make] of controls) {
     test(`${name} selected is a tint, not solid accent, ${scheme}`, () => {
@@ -108,22 +140,32 @@ for (const scheme of SCHEMES) {
       expect(ratio(bg, accent)).toBeGreaterThan(3);
     });
 
-    test(`${name} selected keeps text at 4.5:1 and its edge at 3:1, ${scheme}`, () => {
+    test(`${name} selected keeps text at 4.5:1 and its edge at 3:1, at rest, hovered and focused, ${scheme}`, async () => {
       document.documentElement.setAttribute('data-theme', scheme);
+      // The header nav only draws wide, the bottom bar only narrow.
+      await page.viewport(name === 'header nav item' ? 1280 : 390, 800);
       const el = make();
-      const style = getComputedStyle(el);
-      const surface = rgb(
-        getComputedStyle(document.body).backgroundColor === 'rgba(0, 0, 0, 0)'
-          ? `rgb(${scheme === 'light' ? '255 255 255' : '18 24 33'})`
-          : getComputedStyle(document.body).backgroundColor,
-      );
-      const fill = over(rgb(style.backgroundColor), surface);
-      expect(ratio(rgb(style.color), fill)).toBeGreaterThanOrEqual(4.5);
-      // The edge: the border, or for the nav item the underline, against the page.
-      const edge = rgb(style.borderTopColor);
-      if (edge[3] > 0 && parseFloat(style.borderTopWidth) > 0) {
-        expect(ratio(over(edge, surface), surface)).toBeGreaterThanOrEqual(3);
-      }
+      const holds = () => {
+        const style = getComputedStyle(el);
+        for (const surface of surfaces()) {
+          const fill = over(rgb(style.backgroundColor), surface);
+          expect(ratio(rgb(style.color), fill)).toBeGreaterThanOrEqual(4.5);
+          // The edge: the border. The nav items draw an underline instead.
+          const edge = rgb(style.borderTopColor);
+          if (edge[3] > 0 && parseFloat(style.borderTopWidth) > 0) {
+            expect(ratio(over(edge, surface), surface)).toBeGreaterThanOrEqual(
+              3,
+            );
+          }
+        }
+      };
+      holds();
+      await userEvent.hover(el);
+      holds();
+      await userEvent.unhover(el);
+      el.focus({ focusVisible: true } as FocusOptions);
+      expect(el.matches(':focus-visible')).toBe(true);
+      holds();
     });
   }
 
@@ -143,15 +185,14 @@ for (const scheme of SCHEMES) {
     expect(bg.slice(0, 3)).not.toEqual(accent.slice(0, 3));
     expect(ratio(bg, accent)).toBeGreaterThan(3);
     // Its edge and thumb still hold 3:1 on the row (1.4.11).
-    const surface = rgb(
-      `rgb(${scheme === 'light' ? '255 255 255' : '18 24 33'})`,
-    );
-    const edge = rgb(getComputedStyle(track).borderTopColor);
-    expect(ratio(over(edge, surface), surface)).toBeGreaterThanOrEqual(3);
-    const thumb = rgb(
-      getComputedStyle(track.firstElementChild as Element).borderTopColor,
-    );
-    expect(ratio(thumb, over(bg, surface))).toBeGreaterThanOrEqual(3);
+    for (const surface of surfaces()) {
+      const edge = rgb(getComputedStyle(track).borderTopColor);
+      expect(ratio(over(edge, surface), surface)).toBeGreaterThanOrEqual(3);
+      const thumb = rgb(
+        getComputedStyle(track.firstElementChild as Element).borderTopColor,
+      );
+      expect(ratio(thumb, over(bg, surface))).toBeGreaterThanOrEqual(3);
+    }
   });
 
   // A switch that is off keeps its track edge and thumb at 3:1 (criterion 7,
@@ -162,18 +203,17 @@ for (const scheme of SCHEMES) {
       '<div class="row"><button type="button" role="switch" aria-checked="false" class="row-action row-action-secondary row-action-toggle">Auto-merge<span class="row-action-switch" aria-hidden="true"><span class="row-action-thumb"></span></span></button></div>',
     );
     const track = el.querySelector('.row-action-switch') as HTMLElement;
-    const surface = rgb(
-      `rgb(${scheme === 'light' ? '255 255 255' : '18 24 33'})`,
-    );
-    const edge = rgb(getComputedStyle(track).borderTopColor);
     expect(parseFloat(getComputedStyle(track).borderTopWidth)).toBeGreaterThan(
       0,
     );
-    expect(ratio(over(edge, surface), surface)).toBeGreaterThanOrEqual(3);
-    const thumb = rgb(
-      getComputedStyle(track.firstElementChild as Element).borderTopColor,
-    );
-    expect(ratio(over(thumb, surface), surface)).toBeGreaterThanOrEqual(3);
+    for (const surface of surfaces()) {
+      const edge = rgb(getComputedStyle(track).borderTopColor);
+      expect(ratio(over(edge, surface), surface)).toBeGreaterThanOrEqual(3);
+      const thumb = rgb(
+        getComputedStyle(track.firstElementChild as Element).borderTopColor,
+      );
+      expect(ratio(over(thumb, surface), surface)).toBeGreaterThanOrEqual(3);
+    }
   });
 
   test(`the selected controls pass axe, ${scheme}`, async () => {
@@ -214,14 +254,6 @@ const chosen: [string, () => [HTMLElement, HTMLElement]][] = [
   ],
 ];
 
-const token = (name: string) => {
-  const probe = document.body.appendChild(document.createElement('span'));
-  probe.style.color = `var(${name})`;
-  const value = rgb(getComputedStyle(probe).color);
-  probe.remove();
-  return value;
-};
-
 // The edge a chosen control draws: its border, or else its outline.
 function edgeOf(el: Element): number[] {
   const style = getComputedStyle(el);
@@ -236,8 +268,7 @@ function edgeOf(el: Element): number[] {
 function expectTint(el: Element) {
   const style = getComputedStyle(el);
   const accent = token('--accent');
-  // Against the two surfaces the app really draws on: the card and the page.
-  for (const surface of [token('--surface'), token('--bg')]) {
+  for (const surface of surfaces()) {
     const fill = over(rgb(style.backgroundColor), surface);
     expect(fill).not.toEqual(accent.slice(0, 3));
     expect(ratio(rgb(style.color), fill)).toBeGreaterThanOrEqual(4.5);

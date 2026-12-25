@@ -130,6 +130,28 @@ const clean = async () =>
     })
   ).violations.map((v) => `${v.id}: ${v.help}`);
 
+// An ignored row's Ignore icon is a tint, not the solid accent a row's primary
+// action has (#6851); the badge still says which scope, so colour is not alone.
+for (const theme of ['light', 'dark'] as const) {
+  test(`${theme}: an ignored repo's Ignore control is tinted, not solid accent`, async () => {
+    await open(1280, four({ ignored: true, ignoredPRs: true }), 800, theme);
+    // Ignored repos are hidden until asked for.
+    await pill('Ignored', 'All').click();
+    const select = ignoreMenu('a').element();
+    const probe = document.body.appendChild(document.createElement('span'));
+    probe.style.backgroundColor = 'var(--accent)';
+    const accent = getComputedStyle(probe).backgroundColor;
+    probe.style.backgroundColor = 'var(--accent-tint)';
+    const tint = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    expect(getComputedStyle(select).backgroundColor).not.toBe(accent);
+    expect(getComputedStyle(select).backgroundColor).toBe(tint);
+    expect(
+      select.closest('.ignore-control')?.querySelector('.repo-check'),
+    ).not.toBeNull();
+  });
+}
+
 const press = async (control: { element(): Element }) => {
   (control.element() as HTMLElement).focus();
   await userEvent.keyboard('{Enter}');

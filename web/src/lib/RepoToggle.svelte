@@ -5,11 +5,11 @@
   // An icon toggle for one per-repo setting. The accessible name is fixed
   // ("Auto-update on <repo>") and `aria-pressed` carries the state, so a screen
   // reader never hears the label flip (W3C APG button pattern). Off is a dark
-  // outlined icon in a square with a 2px border; On is a teal fill, a white
-  // icon and a check badge fully inside the button, so the state is not the
-  // colour alone. A request in flight shows a spinner and `aria-busy`, with the
-  // name unchanged; a lock disables the button and `describedby` points at the
-  // note that says why.
+  // outlined icon in a square with a 2px border; On is an accent tint (the solid
+  // accent is a row's primary action, #6851) and a check badge fully inside
+  // the button, so the state is not the colour alone. A request in flight shows
+  // a spinner and `aria-busy`, with the name unchanged; a lock disables the
+  // button and `describedby` points at the note that says why.
   let {
     kind,
     name,
@@ -106,9 +106,9 @@
     outline-offset: 2px;
   }
   .repo-toggle.on {
-    border-color: var(--pill-active);
-    background: var(--pill-active);
-    color: var(--accent-ink);
+    border-color: var(--accent);
+    background: var(--accent-tint);
+    color: var(--accent-text);
   }
   .repo-toggle:disabled {
     cursor: default;
@@ -121,8 +121,8 @@
     position: absolute;
     right: 1px;
     bottom: 1px;
-    fill: var(--accent-ink);
-    stroke: var(--pill-active);
+    fill: var(--accent-text);
+    stroke: var(--surface);
   }
   .repo-spinner {
     animation: repo-spin 0.9s linear infinite;
