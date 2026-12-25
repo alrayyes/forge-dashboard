@@ -268,13 +268,26 @@
     color: var(--ink-2);
     cursor: pointer;
   }
+  /* The chosen theme is state, so it takes the tint of a selected filter
+     (#6851). The edge is an outline: a border would move the segments. */
   .theme-segmented input:checked + span {
-    background: var(--accent);
-    color: var(--accent-ink);
+    background: var(--accent-tint);
+    color: var(--accent-text);
+    outline: 1px solid var(--accent);
+    outline-offset: -1px;
   }
   .theme-segmented input:focus-visible + span {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
+  }
+  @media (forced-colors: active) {
+    .theme-segmented input:checked + span {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+    .theme-segmented input:checked:focus-visible + span {
+      outline-width: 4px;
+    }
   }
   .timezone-row {
     display: flex;

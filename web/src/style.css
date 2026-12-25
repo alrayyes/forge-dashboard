@@ -3498,15 +3498,28 @@ select.group-select,
   opacity: 0.5;
   cursor: not-allowed;
 }
+/* The page you're on is state, not something to press, so it takes the tint
+   of a selected filter and leaves the solid accent to a row's action (#6851). */
 .pagination-page.active {
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--accent-tint);
+  color: var(--accent-text);
   border-color: var(--accent);
 }
 .pagination-nav:focus-visible,
 .pagination-page:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
+}
+/* Forced colours drops the tint, so the current page takes a system-colour
+   ring, thicker while focused. */
+@media (forced-colors: active) {
+  .pagination-page.active {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .pagination-page.active:focus-visible {
+    outline-width: 4px;
+  }
 }
 
 /* The phone stepper's "Page N of M" (#3450): hidden until the pager is a
@@ -7113,8 +7126,9 @@ footer a[aria-current="page"] {
   padding: 0 6px;
   font-size: 0.75rem;
   text-align: center;
-  color: var(--accent-ink);
-  background: var(--accent);
+  color: var(--accent-text);
+  background: var(--accent-tint);
+  border: 1px solid var(--accent);
   border-radius: 999px;
 }
 .filter-pills {

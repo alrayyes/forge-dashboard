@@ -1,6 +1,8 @@
 import axe from 'axe-core';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, test } from 'vitest';
+import { cdp, userEvent } from 'vitest/browser';
+import DisplaySection from './DisplaySection.svelte';
 import { AutoMergeSegment } from './features/filters/index.js';
 
 // A selected filter pill, the Auto-merge "Any" segment, the current nav item
@@ -184,6 +186,129 @@ for (const scheme of SCHEMES) {
     expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
   });
 }
+
+// The rest of the "you are here" and "this one is chosen" states: the page
+// number, the theme picker and the count beside a multi-choice filter. Each
+// entry gives the element that is drawn and the one that takes focus.
+const chosen: [string, () => [HTMLElement, HTMLElement]][] = [
+  [
+    'current page number',
+    () => {
+      const el = html(
+        '<div class="pagination"><button type="button" class="pagination-page active" aria-current="page">2</button></div>',
+      ).querySelector('button') as HTMLElement;
+      return [el, el];
+    },
+  ],
+  [
+    'chosen theme',
+    () => {
+      const el = document.body.appendChild(document.createElement('div'));
+      parts.push(
+        mount(DisplaySection, { target: el, props: { theme: 'light' } }),
+      );
+      flushSync();
+      const input = el.querySelector('input:checked') as HTMLElement;
+      return [input.nextElementSibling as HTMLElement, input];
+    },
+  ],
+];
+
+const token = (name: string) => {
+  const probe = document.body.appendChild(document.createElement('span'));
+  probe.style.color = `var(${name})`;
+  const value = rgb(getComputedStyle(probe).color);
+  probe.remove();
+  return value;
+};
+
+// The edge a chosen control draws: its border, or else its outline.
+function edgeOf(el: Element): number[] {
+  const style = getComputedStyle(el);
+  if (parseFloat(style.borderTopWidth) > 0) {
+    const border = rgb(style.borderTopColor);
+    if (border[3] > 0) return border;
+  }
+  expect(style.outlineStyle, 'a chosen control has an edge').toBe('solid');
+  return rgb(style.outlineColor);
+}
+
+function expectTint(el: Element) {
+  const style = getComputedStyle(el);
+  const accent = token('--accent');
+  // Against the two surfaces the app really draws on: the card and the page.
+  for (const surface of [token('--surface'), token('--bg')]) {
+    const fill = over(rgb(style.backgroundColor), surface);
+    expect(fill).not.toEqual(accent.slice(0, 3));
+    expect(ratio(rgb(style.color), fill)).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(over(edgeOf(el), surface), surface)).toBeGreaterThanOrEqual(3);
+  }
+}
+
+for (const scheme of SCHEMES) {
+  for (const [name, make] of chosen) {
+    test(`${name} is a tint, at rest, hovered and focused, ${scheme}`, async () => {
+      document.documentElement.setAttribute('data-theme', scheme);
+      const [el, focusable] = make();
+      expectTint(el);
+      // The theme's radio lies over its label, so it is what takes the pointer.
+      await userEvent.hover(focusable);
+      expectTint(el);
+      await userEvent.unhover(focusable);
+      focusable.focus({ focusVisible: true } as FocusOptions);
+      expect(focusable.matches(':focus-visible')).toBe(true);
+      expectTint(el);
+    });
+  }
+
+  test(`a multi-choice filter's count is a tint, ${scheme}`, () => {
+    document.documentElement.setAttribute('data-theme', scheme);
+    const badge = html('<span class="filter-group-badge">2</span>')
+      .firstElementChild as Element;
+    expectTint(badge);
+  });
+
+  test(`the chosen controls pass axe, ${scheme}`, async () => {
+    document.documentElement.setAttribute('data-theme', scheme);
+    for (const [, make] of chosen) make();
+    const { violations } = await axe.run(document.body, {
+      runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
+      rules: { region: { enabled: false } },
+    });
+    expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+  });
+}
+
+// In forced colours each of them is ringed in a system colour, and its
+// neighbour is not, so it reads as chosen without colour alone.
+test.each(chosen)(
+  'forced colours rings %s and only the chosen one',
+  async (_, make) => {
+    await cdp().send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'forced-colors', value: 'active' }],
+    });
+    try {
+      const [el, focusable] = make();
+      const ring = () => {
+        const style = getComputedStyle(el);
+        return [style.outlineStyle, style.outlineWidth];
+      };
+      expect(ring()).toEqual(['solid', '2px']);
+      // Focused, it is still told apart from a focused unchosen control.
+      focusable.focus({ focusVisible: true } as FocusOptions);
+      expect(ring()).toEqual(['solid', '4px']);
+      const others = [
+        ...document.querySelectorAll(
+          '.theme-segmented input:not(:checked) + span',
+        ),
+      ];
+      for (const other of others)
+        expect(getComputedStyle(other).outlineStyle).toBe('none');
+    } finally {
+      await cdp().send('Emulation.setEmulatedMedia', { features: [] });
+    }
+  },
+);
 
 // Forced colours drops every fill, so a selected control needs a mark that is
 // not colour. matchMedia can't be forced from a page, so the stylesheet's own

@@ -236,10 +236,16 @@
       font-size: 0.8125rem;
       font-weight: 600;
     }
+    /* A tint: the step you are on is state, not something to press (#6851). */
     .step[data-state="current"] .step-num {
-      background: var(--accent);
+      background: var(--accent-tint);
       border-color: var(--accent);
-      color: var(--accent-ink);
+      color: var(--accent-text);
+    }
+    @media (forced-colors: active) {
+      .step[data-state="current"] .step-num {
+        outline: 2px solid Highlight;
+      }
     }
     .step[data-state="done"] .step-num {
       border-color: var(--good);

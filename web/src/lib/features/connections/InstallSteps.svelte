@@ -109,10 +109,16 @@
     color: var(--ink);
     font-weight: 600;
   }
+  /* A tint: the step you are on is state, not something to press (#6851). */
   .current .marker {
     border-color: var(--accent);
-    background: var(--accent);
-    color: var(--accent-ink);
+    background: var(--accent-tint);
+    color: var(--accent-text);
+  }
+  @media (forced-colors: active) {
+    .current .marker {
+      outline: 2px solid Highlight;
+    }
   }
   .todo {
     color: var(--ink-2);
