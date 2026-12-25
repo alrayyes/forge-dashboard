@@ -104,7 +104,9 @@ Three jobs, so a pull request doesn't wait for pictures it didn't ask for.
   runs `bun run storybook:screenshots --axe-only`. Every story, at all three
   sizes, goes through the same axe rules. No PNGs.
 - **`component-tests`** (CI, every pull request and push): `bun run test:components`
-  on its own, with no catalogue build in front of it.
+  on its own, with no catalogue build in front of it, split into three shards that
+  run side by side. To run one the way CI does:
+  `cd web && bun run test:components --shard=1/3`.
 - **`storybook-screenshots`** (CI, pushes to `main` only): the full
   `bun run storybook:screenshots`, with the pictures.
 
