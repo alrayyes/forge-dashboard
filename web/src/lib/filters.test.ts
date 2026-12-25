@@ -905,8 +905,18 @@ describe('matchesRefs', () => {
 // segment-single-choice.spec.ts.
 type FakeButton = FakeChoice;
 function fakeSegment(attr: string, names: string[]) {
+  const counts: Record<string, { textContent: string }> = Object.fromEntries(
+    names.map((name) => [name, { textContent: '' }]),
+  );
   const buttons: Record<string, FakeButton> = Object.fromEntries(
-    names.map((name) => [name, fakeChoice()]),
+    names.map((name) => [
+      name,
+      // Only Refs draws a count on Any.
+      Object.assign(fakeChoice(), {
+        querySelector: () =>
+          name === 'any' && attr !== 'ref' ? null : counts[name],
+      }),
+    ]),
   );
   const group = {
     hidden: true,
@@ -918,7 +928,13 @@ function fakeSegment(attr: string, names: string[]) {
       return value ? (buttons[value] ?? null) : null;
     },
   };
-  return { group: group as unknown as HTMLElement, buttons, state: group };
+  const shown = () => names.map((name) => counts[name].textContent);
+  return {
+    group: group as unknown as HTMLElement,
+    buttons,
+    state: group,
+    shown,
+  };
 }
 
 type Offer = (
@@ -1347,5 +1363,41 @@ describe('the Blocked filter', () => {
     expect(dimmed(buttons['can-start'])).toBe(true);
     offerBlocked([group], [free], 'blocked');
     expect(dimmed(buttons.blocked)).toBe(false);
+  });
+});
+
+// Every choice beside Any or Anyone says how many it would list; those two say
+// nothing, as All does in the other groups (#8337, #8662).
+describe('the counts on the Auto-merge, From and Blocked choices', () => {
+  test('On and Off count the pool, and follow it', () => {
+    const { group, shown } = fakeSegment('am', ['any', 'on', 'off']);
+    const on = choiceItem({ autoMergeEnabled: true });
+    offerAutoMerge(
+      [group],
+      [on, on, choiceItem({ autoMergeEnabled: false })],
+      '',
+    );
+    expect(shown()).toEqual(['', '2', '1']);
+    offerAutoMerge([group], [on], 'off');
+    expect(shown()).toEqual(['', '1', '0']);
+  });
+
+  test('Outside contributors counts the pool', () => {
+    const { group, shown } = fakeSegment('from', ['any', 'outside']);
+    offerFrom([group], [choiceItem({ authorIsMe: false }), choiceItem()], '');
+    expect(shown()).toEqual(['', '1']);
+  });
+
+  test('Can start and Blocked count the pool', () => {
+    const { group, shown } = fakeSegment('blocked', [
+      'any',
+      'can-start',
+      'blocked',
+    ]);
+    const blocked = choiceItem({
+      blockedBy: { open: 1, blockers: [{ repo: 'a/app', number: 46 }] },
+    });
+    offerBlocked([group], [blocked, choiceItem(), choiceItem()], '');
+    expect(shown()).toEqual(['', '2', '1']);
   });
 });
