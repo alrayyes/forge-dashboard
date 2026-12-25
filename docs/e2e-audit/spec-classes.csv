@@ -60,7 +60,6 @@ comments-column-reserved.spec.ts,11.192,2,1,A,web/src/lib/features/details/comme
 conflict-not-confirmed-reason.spec.ts,4.931,4,1,C,,3.7
 conflict-not-confirmed.spec.ts,18.355,4,1,C,,13.8
 conflict-row-warning-only.spec.ts,15.929,9,5,A,,7.1
-conflicting-bot-row.spec.ts,21.22,4,1,C,,15.9
 conflicts-filter.spec.ts,5.131,5,1,C,,4.1
 copy-failure.spec.ts,17.694,18,5,C,CopyDetails.stories.svelte (proven),12.8
 copy-while-toast-open.spec.ts,16.1,7,4,A,,6.9
