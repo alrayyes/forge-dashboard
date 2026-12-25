@@ -144,21 +144,32 @@ func refuseNonPublic(_, address string, _ syscall.RawConn) error {
 	if err != nil {
 		return errBlockedAddress
 	}
-	ip := addr.Addr().Unmap()
-	if !ip.IsGlobalUnicast() || ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() {
-		return errBlockedAddress
-	}
-	for _, p := range specialPurpose {
-		if p.Contains(ip) {
-			return errBlockedAddress
-		}
-	}
-
-	if ietfProtocolAssignments.Contains(ip) && !reachableIETF(ip) {
+	if !public(addr.Addr().Unmap()) {
 		return errBlockedAddress
 	}
 
 	return nil
+}
+
+// PublicAddress reports whether ip is on the public internet, by the same rule
+// a Proxy that may not reach local addresses dials by.
+func PublicAddress(ip net.IP) bool {
+	addr, ok := netip.AddrFromSlice(ip)
+
+	return ok && public(addr.Unmap())
+}
+
+func public(ip netip.Addr) bool {
+	if !ip.IsGlobalUnicast() || ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() {
+		return false
+	}
+	for _, p := range specialPurpose {
+		if p.Contains(ip) {
+			return false
+		}
+	}
+
+	return !ietfProtocolAssignments.Contains(ip) || reachableIETF(ip)
 }
 
 // specialPurpose are the ranges net/netip counts as global unicast but that

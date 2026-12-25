@@ -6,8 +6,8 @@ manager, phone or security key keeps.
 ## The first visit
 
 A board with no owner shows **Set up Forge Board**. Press **Create a passkey**,
-and you're its only user. Neither this nor signing in asks for a username; the
-browser offers the passkey it saved for the site.
+and you're its only user, or [set up with Forgejo](set-up-with-forgejo.md).
+Passkeys need no username; the browser offers the one it saved for the site.
 
 Once the board has an owner, the setup screen is gone and the server refuses a
 second registration. If someone else finishes while your page is open, it says

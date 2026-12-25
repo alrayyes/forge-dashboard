@@ -389,6 +389,10 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("auth setup failed: %w", err)
 	}
+	// A hold on setup doesn't outlive the server it was taken on.
+	if err := authStore.ClearSetupHold(ctx); err != nil {
+		return fmt.Errorf("auth setup failed: %w", err)
+	}
 
 	settingsStore, err := buildStores(ctx, db)
 	if err != nil {

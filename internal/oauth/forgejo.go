@@ -155,6 +155,15 @@ func (f *Forgejo) BeginPublic(instance, clientID string, to ReturnTo) string {
 	return f.flow.BeginAs(endpoint(instance), instance, clientID, ForgejoScopes(), to)
 }
 
+// BeginHeld is BeginPublic for a board with no owner, started by the browser
+// that holds setup. Only FinishHeld completes it, so no signed-in request can.
+// It drops the one started before it.
+func (f *Forgejo) BeginHeld(instance, clientID string, to ReturnTo) (authURL, state string) {
+	instance = strings.TrimSuffix(instance, "/")
+
+	return f.flow.beginHeld(endpoint(instance), instance, clientID, ForgejoScopes(), to)
+}
+
 // endpoint is Forgejo's own OAuth routes on instance. Credentials go in the
 // form body: an authorization code is single use, so a first attempt in the
 // wrong style that the instance answers with a failure would burn it.
@@ -171,13 +180,22 @@ func endpoint(instance string) oauth2.Endpoint {
 // hands the link to save. It returns the instance the attempt named and the
 // account's login. On any error an earlier link is still the one in use.
 func (f *Forgejo) FinishWith(ctx context.Context, state, code string, save SaveLink) (instance, account string, err error) {
+	return f.finish(ctx, state, code, false, save)
+}
+
+// FinishHeld is FinishWith for an attempt started with BeginHeld.
+func (f *Forgejo) FinishHeld(ctx context.Context, state, code string, save SaveLink) (instance, account string, err error) {
+	return f.finish(ctx, state, code, true, save)
+}
+
+func (f *Forgejo) finish(ctx context.Context, state, code string, held bool, save SaveLink) (instance, account string, err error) {
 	// Read before the state is used up: a disconnect from here on wins.
 	epoch := f.flow.Epoch()
 
 	// From the exchange until the new pair is stored, the old one is refused.
 	defer f.signInStarted()()
 
-	token, instance, clientID, err := f.flow.complete(ctx, state, code)
+	token, instance, clientID, err := f.flow.complete(ctx, state, code, held)
 	if err != nil {
 		return "", "", err
 	}
@@ -552,7 +570,7 @@ func readAccount(ctx context.Context, instance, accessToken string) (Account, er
 	req.Header.Set("Authorization", "Bearer "+accessToken)
 	req.Header.Set("Accept", "application/json")
 
-	resp, err := client.Do(req)
+	resp, err := clientFor(ctx).Do(req)
 	if err != nil {
 		return Account{}, fmt.Errorf("%w: %w: request failed", ErrAccount, ErrUnreachable)
 	}

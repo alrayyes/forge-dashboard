@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"net"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -74,6 +75,12 @@ type Deps struct {
 	// SetupCodeLimiter is the allowance per client address for setup codes. Nil
 	// gets SetupCodeTries when the mux is built: it is never unlimited.
 	SetupCodeLimiter *ratelimit.Limiter
+	// SetupHoldLimiter is the allowance per client address for new holds on
+	// setup. Nil gets SetupHoldTries when the mux is built.
+	SetupHoldLimiter *ratelimit.Limiter
+	// SetupDialAllow says which addresses a forge may be at while the board has
+	// no owner. Nil allows public ones only; only tests set it.
+	SetupDialAllow func(net.IP) bool
 
 	SettingsStore *settings.Store
 
@@ -345,6 +352,9 @@ func NewMux(deps Deps) http.Handler {
 	if deps.SetupCodeLimiter == nil {
 		deps.SetupCodeLimiter = ratelimit.New(SetupCodeTries, SetupCodeWait, time.Now)
 	}
+	if deps.SetupHoldLimiter == nil {
+		deps.SetupHoldLimiter = ratelimit.New(SetupHoldTries, SetupHoldWait, time.Now)
+	}
 	if deps.RunnerWatch == nil {
 		deps.RunnerWatch = &dashboard.RunnerWatch{}
 	}
@@ -373,6 +383,8 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("GET /api/version", auth.RequireAuth(deps.AuthStore)(handleVersion(deps.Version)))
 
 	mux.HandleFunc("GET /api/v1/auth/registration-status", handleRegistrationStatus(deps.AuthService, deps.AuthStore))
+	mux.Handle("POST /api/v1/auth/setup-hold", handleSetupHoldStart(deps))
+	mux.Handle("DELETE /api/v1/auth/setup-hold", handleSetupHoldEnd(deps.AuthStore))
 	mux.Handle("POST /api/v1/auth/setup-code", deps.authStep(stepSetupCode, fixedProvider(providerPasskey), recordSuccess, limitSetupCodes(deps, handleSetupCode(deps.AuthStore))))
 	mux.HandleFunc("GET /api/v1/auth/methods", handleAuthMethods(deps))
 	mux.Handle("POST /api/v1/auth/register/begin", deps.authStep(stepRegister, fixedProvider(providerPasskey), quietSuccess, limitAuthAttempts(deps, handleRegisterBegin(deps.AuthService))))
@@ -435,9 +447,9 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("POST /api/v1/mcp", mcpHandler)
 	mux.Handle("DELETE /api/v1/mcp", mcpHandler)
 	mux.Handle("GET /api/v1/settings", auth.RequireAuth(deps.AuthStore)(handleSettingsGet(deps)))
-	mux.Handle("POST /api/v1/connections/forgejo", auth.RequireAuth(deps.AuthStore)(handleForgejoConnectionStart(deps)))
+	mux.Handle("POST /api/v1/connections/forgejo", orHeld(deps, heldForgejoStart(deps), auth.RequireAuth(deps.AuthStore)(handleForgejoConnectionStart(deps))))
 	mux.Handle("DELETE /api/v1/connections/forgejo", auth.RequirePasskeySessionOnceRegistered(deps.AuthStore)(handleForgejoConnectionDelete(deps)))
-	mux.Handle("GET /api/v1/connections/forgejo/callback", loginOrConnect(deps, forgejoForge, orSignInAgain(deps.AuthStore, forgejoReturn(deps), auth.RequireAuth(deps.AuthStore)(deps.authStep(stepConnect, fixedProvider(forgejoForge), recordSuccess, handleForgejoConnectionCallback(deps))))))
+	mux.Handle("GET /api/v1/connections/forgejo/callback", loginOrConnect(deps, forgejoForge, heldForgejoCallback(deps, orSignInAgain(deps.AuthStore, forgejoReturn(deps), auth.RequireAuth(deps.AuthStore)(deps.authStep(stepConnect, fixedProvider(forgejoForge), recordSuccess, handleForgejoConnectionCallback(deps)))))))
 	mux.Handle("POST /api/v1/connections/github", auth.RequireAuth(deps.AuthStore)(handleGitHubConnectionStart(deps)))
 	mux.Handle("DELETE /api/v1/connections/github", auth.RequirePasskeySessionOnceRegistered(deps.AuthStore)(handleGitHubConnectionDelete(deps)))
 	mux.Handle("GET /api/v1/connections/github/callback", loginOrConnect(deps, githubForge, orSignInAgain(deps.AuthStore, githubReturn(deps), auth.RequireAuth(deps.AuthStore)(deps.authStep(stepConnect, fixedProvider(githubForge), recordSuccess, handleGitHubConnectionCallback(deps))))))
@@ -449,8 +461,8 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("POST /api/v1/connections/github/app/manifest", auth.RequireSession(deps.AuthStore)(handleGitHubAppManifestStart(deps)))
 	mux.Handle("GET /api/v1/connections/github/app/created", orSignInAgain(deps.AuthStore, deps.manifests.returnFor, auth.RequireSession(deps.AuthStore)(deps.authStep(stepAppManifest, fixedProvider(githubForge), recordSuccess, handleGitHubAppCreated(deps)))))
 	mux.Handle("GET /api/v1/connections/github/installed", orSignInAgain(deps.AuthStore, installReturn, auth.RequireAuth(deps.AuthStore)(deps.authStep(stepInstallations, fixedProvider(githubForge), recordSuccess, handleGitHubInstalled(deps)))))
-	mux.Handle("GET /api/v1/setup", auth.RequireAuth(deps.AuthStore)(handleSetupGet(deps)))
-	mux.Handle("POST /api/v1/setup/forgejo-instance", auth.RequireAuth(deps.AuthStore)(handleSetupVerifyInstance()))
+	mux.Handle("GET /api/v1/setup", orHeld(deps, heldSetupView(deps), auth.RequireAuth(deps.AuthStore)(handleSetupGet(deps))))
+	mux.Handle("POST /api/v1/setup/forgejo-instance", orHeld(deps, heldInstanceCheck(deps), auth.RequireAuth(deps.AuthStore)(handleSetupVerifyInstance())))
 	mux.Handle("GET /api/v1/settings/summary", auth.RequireAuth(deps.AuthStore)(handleSettingsSummaryGet(deps)))
 	mux.Handle("PUT /api/v1/settings/installations/{id}", auth.RequireAuth(deps.AuthStore)(handleInstallationShowPut(deps)))
 	mux.Handle("PUT /api/v1/settings", auth.RequireAuth(deps.AuthStore)(handleSettingsPut(deps)))
@@ -542,8 +554,8 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("GET /settings.html", requireAuthPage(deps.AuthStore, privateFiles))
 	// The first-login setup page. The connect callbacks send the browser to
 	// the bare /setup (#4026); the build writes setup.html.
-	mux.Handle("GET /setup", requireAuthPage(deps.AuthStore, servePage("/setup.html", privateFiles)))
-	mux.Handle("GET /setup.html", requireAuthPage(deps.AuthStore, privateFiles))
+	mux.Handle("GET /setup", setupPage(deps, servePage("/setup.html", privateFiles)))
+	mux.Handle("GET /setup.html", setupPage(deps, privateFiles))
 	mux.Handle("GET /issues.html", requireAuthPage(deps.AuthStore, privateFiles))
 	mux.Handle("GET /insights.html", requireAuthPage(deps.AuthStore, privateFiles))
 	// Every repository's milestones, open and closed (#8259).
@@ -655,6 +667,13 @@ func requireAuthPage(store *auth.Store, next http.Handler) http.Handler {
 		// reports this on some runs and not others, hence nolintlint too.
 		http.Redirect(w, r, signInLocation(r), http.StatusFound) //nolint:gosec,nolintlint // cannot leave this origin
 	})
+}
+
+// setupPage is the setup page, which the browser holding setup gets too.
+func setupPage(deps Deps, page http.Handler) http.Handler {
+	held := func(w http.ResponseWriter, r *http.Request, _ string, _ auth.SetupHold) { page.ServeHTTP(w, r) }
+
+	return orHeld(deps, held, requireAuthPage(deps.AuthStore, page))
 }
 
 // signInLocation is the login page, told where the visitor was going. The login

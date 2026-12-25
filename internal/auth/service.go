@@ -69,6 +69,9 @@ func (s *Service) BeginRegistration(ctx context.Context, setupPass string) (*pro
 	if owned {
 		return nil, ErrRegistrationClosed
 	}
+	if err := requireNoHold(ctx, s.store.db, time.Now()); err != nil {
+		return nil, err
+	}
 	if err := requireSetupPass(ctx, s.store.db, setupPass, time.Now()); err != nil {
 		return nil, err
 	}
@@ -282,6 +285,11 @@ func (s *Service) CreateSession(ctx context.Context) (token string, err error) {
 // registered (RequirePasskeySessionOnceRegistered), or remove the last one.
 func (s *Service) CreateForgeSession(ctx context.Context, forge string) (token string, err error) {
 	return s.store.CreateForgeSession(ctx, SessionTTL, forge)
+}
+
+// ClaimByForge is Store.ClaimByForge with the names a board's owner gets.
+func (s *Service) ClaimByForge(ctx context.Context, secret string) (userID string, err error) {
+	return s.store.ClaimByForge(ctx, secret, newOwnerUsername, newOwnerDisplayName, time.Now())
 }
 
 // HasOwner is Store.HasOwner, for the endpoints that open or close

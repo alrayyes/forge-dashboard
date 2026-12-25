@@ -2,7 +2,14 @@ import axe from 'axe-core';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import { leaveSignIn } from '#lib/data/sign-in.js';
 import LoginPage from './+page.svelte';
+
+// The real one would take the test frame away.
+vi.mock('#lib/data/sign-in.js', async (original) => ({
+  ...(await original<typeof import('#lib/data/sign-in.js')>()),
+  leaveSignIn: vi.fn(),
+}));
 
 // A board with no owner asks to be set up, not signed in to (#8477).
 // https://web.dev/articles/passkey-registration
@@ -21,6 +28,11 @@ let passed = false;
 let codeAnswer: { status: number; body: unknown; retryAfter?: string };
 let beginBody: unknown;
 let codes: string[] = [];
+// Setup held, by this browser or another, and what starting a hold answers.
+let holding: string | undefined;
+let heldUntil: string | undefined;
+let holdStatus = 200;
+let holds: unknown[] = [];
 
 const reply = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status });
@@ -39,6 +51,26 @@ function answerCode(init?: RequestInit) {
   });
 }
 
+function answerStatus() {
+  return reply({
+    open,
+    reset,
+    setupCodeRequired: reset && !passed,
+    holding,
+    heldUntil,
+  });
+}
+
+function answerHold(init?: RequestInit) {
+  holds.push(JSON.parse(String(init?.body)));
+  if (holdStatus === 409) {
+    heldUntil = '2026-01-02T14:32:00Z';
+    return reply({ error: 'held', code: 'setup_held', heldUntil }, 409);
+  }
+  if (holdStatus !== 200) return reply({ error: 'no can do' }, holdStatus);
+  return reply({ forge: 'forgejo', expiresAt: '2026-01-02T14:32:00Z' });
+}
+
 beforeEach(() => {
   history.replaceState(null, '', '/');
   open = true;
@@ -47,12 +79,17 @@ beforeEach(() => {
   reset = false;
   passed = false;
   codes = [];
+  vi.mocked(leaveSignIn).mockClear();
+  holding = undefined;
+  heldUntil = undefined;
+  holdStatus = 200;
+  holds = [];
   codeAnswer = { status: 204, body: null };
   beginBody = { error: 'registration is closed' };
   window.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
-    if (url.includes('registration-status'))
-      return reply({ open, reset, setupCodeRequired: reset && !passed });
+    if (url.includes('registration-status')) return answerStatus();
+    if (url.includes('auth/setup-hold')) return answerHold(init);
     if (url.includes('auth/setup-code')) return answerCode(init);
     if (url.includes('auth/methods'))
       return reply({ passkey: !open, registrationOpen: open, oauth: [] });
@@ -98,7 +135,9 @@ async function expectAccessible() {
   expect(results.violations).toEqual([]);
 }
 
-test('a board with no owner offers only a passkey', async () => {
+const forgejo = () => page.getByRole('button', { name: 'Set up with Forgejo' });
+
+test('a board with no owner offers a passkey or Forgejo', async () => {
   await render(LoginPage);
 
   await expect.element(heading()).toHaveTextContent('Set up Forge Board');
@@ -110,7 +149,15 @@ test('a board with no owner offers only a passkey', async () => {
     )
     .toBeVisible();
   await expect.element(create()).toBeEnabled();
-  expect(document.querySelectorAll('.auth-card button')).toHaveLength(1);
+  await expect.element(forgejo()).toBeEnabled();
+  await expect
+    .element(
+      page.getByText(
+        'One is enough. You can add the others later in Settings.',
+      ),
+    )
+    .toBeVisible();
+  expect(document.querySelectorAll('.auth-card button')).toHaveLength(2);
   expect(document.querySelectorAll('.auth-card input')).toHaveLength(0);
   expect(document.title).toBe('Set up — Forge Board');
   await expectAccessible();
@@ -148,7 +195,9 @@ test('the button waits for the prompt, then says it was cancelled', async () => 
 
   await expect
     .element(line())
-    .toHaveTextContent('No passkey was created. Try again.');
+    .toHaveTextContent(
+      'No passkey was created. Try again, or choose another way.',
+    );
   await expect.element(create()).toHaveFocus();
   await expect.element(create()).not.toHaveAttribute('aria-disabled');
   expect(begins).toBe(1);
@@ -166,10 +215,10 @@ test('a browser with no passkey support is told so', async () => {
   await expect.element(create()).toBeDisabled();
   await expect
     .element(create())
-    .toHaveAccessibleDescription("This browser doesn't support passkeys.");
-  await expect
-    .element(page.getByText("This browser doesn't support passkeys."))
-    .toBeVisible();
+    .toHaveAccessibleDescription(
+      "This browser doesn't support passkeys. Use Forgejo instead.",
+    );
+  await expect.element(forgejo()).toBeEnabled();
   await expectAccessible();
 });
 
@@ -196,6 +245,69 @@ test('somebody else finishing first leads to sign in', async () => {
   await expect
     .element(page.getByRole('button', { name: 'Sign in with a passkey' }))
     .toHaveFocus();
+});
+
+test('choosing Forgejo takes the hold', async () => {
+  holdStatus = 500;
+  await render(LoginPage);
+  await forgejo().click();
+
+  await expect.poll(() => holds).toEqual([{ forge: 'forgejo' }]);
+  await expect.element(line()).toHaveTextContent('no can do');
+  await expect.element(forgejo()).toBeEnabled();
+});
+
+test('the hold leads to the setup page', async () => {
+  await render(LoginPage);
+  await forgejo().click();
+
+  await expect
+    .poll(() => vi.mocked(leaveSignIn).mock.calls)
+    .toEqual([['/setup']]);
+});
+
+test('the browser that holds setup goes back to it', async () => {
+  holding = 'forgejo';
+  await render(LoginPage);
+
+  await expect
+    .poll(() => vi.mocked(leaveSignIn).mock.calls)
+    .toEqual([['/setup']]);
+});
+
+test('a browser that was beaten to it is told until when', async () => {
+  holdStatus = 409;
+  await render(LoginPage);
+  await forgejo().click();
+
+  await expect
+    .element(heading())
+    .toHaveTextContent('Setup is open in another browser');
+  await expect.element(heading()).toHaveFocus();
+});
+
+test('setup held elsewhere offers only to check again', async () => {
+  heldUntil = '2026-01-02T14:32:00Z';
+  await render(LoginPage);
+
+  const time = new Date(heldUntil).toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  await expect
+    .element(
+      page.getByText(
+        `If that's you, carry on there. Otherwise you can start here after ${time}.`,
+      ),
+    )
+    .toBeVisible();
+  expect(create().elements()).toHaveLength(0);
+  expect(forgejo().elements()).toHaveLength(0);
+  await expectAccessible();
+
+  heldUntil = undefined;
+  await page.getByRole('button', { name: 'Check again' }).click();
+  await expect.element(heading()).toHaveTextContent('Set up Forge Board');
 });
 
 const codeField = () => page.getByRole('textbox', { name: 'Setup code' });

@@ -41,7 +41,8 @@ and forgets it about ten minutes after the last one, so the note clears on its
 own once nothing is skipped. A restart clears it too. It's in
 `forgejoSkippedAvatarHosts` on `GET /api/v1/settings`.
 
-The first visit registers a passkey and becomes the instance's only user —
+The first visit registers a passkey, or signs in with Forgejo, and becomes the
+instance's only user —
 no password anywhere, and no separate account system. Neither registering nor
 signing in asks for a username: the server names the account, and the sign-in
 button starts the passkey prompt straight away. The sign-in names no passkey,
@@ -111,6 +112,14 @@ forge's `code` nor its `state` is put in the address.
   is stored too. Each address gets 5 tries, then one every 5 minutes. A reset
   also turns every forge sign-in off, so a linked account can't go round the
   code. A board nobody has owned asks for no code.
+- **A board with no owner can be claimed with a Forgejo account.** Choosing it
+  holds setup for that browser for an hour. The hold stands in for a session on
+  the few routes setup needs, and every other browser is refused setup,
+  passkey registration included, until it ends. It ends after the hour, on
+  **Choose another way** or on a restart, and takes what was entered with it.
+  Signing in at the forge makes that account the owner and turns its sign-in
+  on. The instance has to have a public address. After a reset, the setup code
+  comes first.
 - **`RP_ID`** / **`RP_ORIGIN`** configure the WebAuthn relying party.
   They default to `localhost` / `http://localhost:8080` for a local run;
   a real deployment **must** set both to its real domain, or every

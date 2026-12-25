@@ -1,7 +1,8 @@
 # Set up your board
 
 A new board starts at **Set up Forge Board**, where you
-[create a passkey](sign-in-with-a-passkey.md). "Set up your board" opens once,
+[create a passkey](sign-in-with-a-passkey.md) or
+[set up with Forgejo](set-up-with-forgejo.md). "Set up your board" opens once,
 right after that. It has one block per forge. Connect one, both or neither.
 **Continue** shows once a forge has repositories, or is still counting them.
 Until then, **Skip for now** takes you to the board, and you connect later in

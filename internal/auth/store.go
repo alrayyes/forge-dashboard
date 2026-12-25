@@ -154,6 +154,16 @@ const schema = `
 		browser_expires_at TIMESTAMP
 	);
 
+	CREATE TABLE IF NOT EXISTS setup_hold (
+		id INTEGER PRIMARY KEY CHECK (id = 1),
+		secret_hash TEXT NOT NULL,
+		forge TEXT NOT NULL,
+		expires_at TIMESTAMP NOT NULL,
+		attempt_hash TEXT NOT NULL DEFAULT '',
+		instance_url TEXT NOT NULL DEFAULT '',
+		client_id TEXT NOT NULL DEFAULT ''
+	);
+
 	CREATE TABLE IF NOT EXISTS request_log (
 		id INTEGER PRIMARY KEY AUTOINCREMENT,
 		logged_at TIMESTAMP NOT NULL,
@@ -587,6 +597,9 @@ func (s *Store) AddFirstCredential(ctx context.Context, userID []byte, cred weba
 	defer func() { _ = tx.Rollback() }()
 
 	if err := requireSetupPass(ctx, tx, setupPass, time.Now()); err != nil {
+		return err
+	}
+	if err := requireNoHold(ctx, tx, time.Now()); err != nil {
 		return err
 	}
 

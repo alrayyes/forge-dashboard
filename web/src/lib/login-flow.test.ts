@@ -146,6 +146,21 @@ describe('checkRegistration', () => {
     expect(got).toEqual({ open: true, reset: true, codeRequired: true });
   });
 
+  test('says which forge this browser holds setup for', async () => {
+    const got = await checkRegistration(
+      answer({ open: true, holding: 'forgejo' }),
+    );
+    expect(got.holding).toBe('forgejo');
+    expect(got.heldUntil).toBeUndefined();
+  });
+
+  test('says until when another browser holds setup', async () => {
+    const got = await checkRegistration(
+      answer({ open: true, heldUntil: '2026-01-02T14:32:00Z' }),
+    );
+    expect(got.heldUntil).toBe('2026-01-02T14:32:00Z');
+  });
+
   test('reads a failed response as closed', async () => {
     expect(await checkRegistration(answer({}, false))).toEqual(closed);
   });
@@ -268,7 +283,9 @@ describe('registrationFailure', () => {
   test('a cancelled prompt says no passkey was created', () => {
     const err = new Error('The operation is not allowed.');
     err.name = 'NotAllowedError';
-    expect(registrationFailure(err)).toBe('No passkey was created. Try again.');
+    expect(registrationFailure(err)).toBe(
+      'No passkey was created. Try again, or choose another way.',
+    );
   });
 
   test('says to wait on a 429', () => {

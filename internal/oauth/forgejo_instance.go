@@ -36,7 +36,7 @@ func CheckForgejoInstance(ctx context.Context, instance string) (string, error) 
 
 	req.Header.Set("Accept", "application/json")
 
-	resp, err := client.Do(req)
+	resp, err := clientFor(ctx).Do(req)
 	if err != nil {
 		return "", fmt.Errorf("%w: no answer", ErrNotForgejo)
 	}

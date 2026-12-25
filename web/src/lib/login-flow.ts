@@ -80,7 +80,7 @@ export function setupCodeFailure(err: unknown): string {
 export function registrationFailure(err: unknown): string {
   if (rateLimited(err)) return waitMessage(err);
   if (err instanceof Error && err.name === 'NotAllowedError') {
-    return 'No passkey was created. Try again.';
+    return 'No passkey was created. Try again, or choose another way.';
   }
   return (err instanceof Error && err.message) || 'Registration failed.';
 }
@@ -96,7 +96,19 @@ export type Registration = {
   reset: boolean;
   /** This browser still has to enter the setup code. */
   codeRequired: boolean;
+  /** The forge this browser holds the board's setup for. */
+  holding?: string;
+  /** When another browser's hold on setup ends. */
+  heldUntil?: string;
 };
+
+// The hold fields are absent unless a hold is running.
+function heldFields({ holding, heldUntil }: Unchecked<'RegistrationStatus'>) {
+  return {
+    ...(typeof holding === 'string' ? { holding } : {}),
+    ...(typeof heldUntil === 'string' ? { heldUntil } : {}),
+  };
+}
 
 /**
  * Whether self-registration is open, as the server says it right now. A failed
@@ -117,6 +129,7 @@ export async function checkRegistration(
       open: data.open === true,
       reset: data.reset === true,
       codeRequired: data.setupCodeRequired === true,
+      ...heldFields(data),
     };
   } catch {
     return closed;

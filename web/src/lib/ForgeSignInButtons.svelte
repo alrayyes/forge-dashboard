@@ -8,11 +8,14 @@
     forges,
     pending = null,
     disabled = false,
+    verb = "Sign in with",
     onpick,
   }: {
     forges: SignInForge[];
     pending?: string | null;
     disabled?: boolean;
+    // What the button says before the forge's name.
+    verb?: string;
     onpick: (forge: SignInForge) => void;
   } = $props();
 </script>
@@ -40,7 +43,8 @@
           >
             <path d={signInIconPath(forge.icon)} />
           </svg>
-          Sign in with {forge.label}
+          {verb}
+          {forge.label}
         </button>
       {/each}
     </div>
