@@ -1,5 +1,17 @@
 # Changelog
 
+## [24.19.0](https://github.com/alrayyes/forge-dashboard/compare/v24.18.1...v24.19.0) (2026-12-25)
+
+
+### Features
+
+* **web:** keep the list pages' filters behind a Filters button ([#8668](https://github.com/alrayyes/forge-dashboard/issues/8668)) ([6ca5744](https://github.com/alrayyes/forge-dashboard/commit/6ca57440d6aea9e97a1ab8ae0612f895f6062e52))
+
+
+### Bug Fixes
+
+* **web:** show the Conflict chip in the pull request pop-up ([#8646](https://github.com/alrayyes/forge-dashboard/issues/8646)) ([d9a1729](https://github.com/alrayyes/forge-dashboard/commit/d9a1729690e836404e5bc2356631deb3eca1b4ab))
+
 ## [24.18.1](https://github.com/alrayyes/forge-dashboard/compare/v24.18.0...v24.18.1) (2026-12-25)
 
 
