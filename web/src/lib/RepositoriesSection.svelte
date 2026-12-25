@@ -1572,23 +1572,23 @@
     pointer-events: none;
   }
   .ignore-select[data-ignored="true"] {
-    border-color: var(--pill-active);
-    background: var(--pill-active);
+    border-color: var(--accent);
+    background: var(--accent-tint);
   }
   .ignore-select[data-ignored="true"] + .ignore-glyph {
-    color: var(--accent-ink);
+    color: var(--accent-text);
   }
   .repo-check {
     position: absolute;
     right: 1px;
     bottom: 1px;
-    fill: var(--accent-ink);
-    stroke: var(--pill-active);
+    fill: var(--accent-text);
+    stroke: var(--surface);
     pointer-events: none;
   }
   /* Bold 11px in the disc's own ink pair, as legible as the tick. */
   .repo-check .repo-check-letter {
-    fill: var(--pill-active);
+    fill: var(--surface);
     stroke: none;
     font:
       700 11px/1 system-ui,

@@ -6,7 +6,7 @@
 
   // The icon toggle the Repositories settings draw for Auto-update and Rebase
   // bots (#4028): a fixed name, `aria-pressed` for the state, a 2px outlined
-  // square when off, a teal fill with a check badge when on, a spinner while
+  // square when off, an accent tint with a check badge when on, a spinner while
   // busy. The 40px phone size needs a real viewport; the phone story is its
   // screenshot.
   const { Story } = defineMeta({
