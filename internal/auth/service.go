@@ -59,14 +59,18 @@ func NewService(wa *webauthn.WebAuthn, store *Store) *Service {
 // BeginRegistration starts a registration ceremony for the owner of an
 // instance nobody owns yet. An instance has one owner, so once there is one,
 // with or without a passkey, this returns ErrRegistrationClosed. A row from a
-// registration never finished doesn't count: it is reused here.
-func (s *Service) BeginRegistration(ctx context.Context) (*protocol.CredentialCreation, error) {
+// registration never finished doesn't count: it is reused here. On a reset
+// board setupPass must be the one the setup code bought.
+func (s *Service) BeginRegistration(ctx context.Context, setupPass string) (*protocol.CredentialCreation, error) {
 	owned, err := s.store.HasOwner(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if owned {
 		return nil, ErrRegistrationClosed
+	}
+	if err := requireSetupPass(ctx, s.store.db, setupPass, time.Now()); err != nil {
+		return nil, err
 	}
 
 	// A row with no passkey here is a registration begun and never finished, or
@@ -93,7 +97,7 @@ func (s *Service) BeginRegistration(ctx context.Context) (*protocol.CredentialCr
 // FinishRegistration completes the registration ceremony BeginRegistration
 // began, attaching the new passkey to the account BeginRegistration
 // already created.
-func (s *Service) FinishRegistration(ctx context.Context, r *http.Request) (*User, error) {
+func (s *Service) FinishRegistration(ctx context.Context, r *http.Request, setupPass string) (*User, error) {
 	parsed, err := parseCreation(r)
 	if err != nil {
 		return nil, err
@@ -121,7 +125,7 @@ func (s *Service) FinishRegistration(ctx context.Context, r *http.Request) (*Use
 	}
 	// The first passkey on an instance is first-wins: two ceremonies that
 	// finish together can't both register an owner.
-	if err := s.store.AddFirstCredential(ctx, u.ID, *cred); err != nil {
+	if err := s.store.AddFirstCredential(ctx, u.ID, *cred, setupPass); err != nil {
 		return nil, err
 	}
 	if err := s.store.SetCredentialLabel(ctx, cred.ID, InitialCredentialLabel); err != nil {
@@ -141,6 +145,10 @@ func (s *Service) FinishRegistration(ctx context.Context, r *http.Request) (*Use
 // someone re-register the same authenticator as a second, redundant
 // entry.
 func (s *Service) BeginAddCredential(ctx context.Context, u *User) (*protocol.CredentialCreation, error) {
+	// An API token outlives a reset. It can't add a passkey around the code.
+	if err := requireSetupPass(ctx, s.store.db, "", time.Now()); err != nil {
+		return nil, err
+	}
 	creation, session, err := s.webauthn.BeginRegistration(u, residentKey)
 	if err != nil {
 		return nil, fmt.Errorf("auth: begin add credential: %w", err)

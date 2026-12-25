@@ -199,7 +199,9 @@ test.describe('passkey login, one owner', () => {
     // closed: the passkeys go while the page is open.
     let asked = 0;
     await page.route('**/api/v1/auth/registration-status', (route) =>
-      route.fulfill({ json: { open: asked++ > 0 } }),
+      route.fulfill({
+        json: { open: asked++ > 0, reset: false, setupCodeRequired: false },
+      }),
     );
     await page.route('**/api/v1/auth/login/begin', (route) =>
       route.fulfill({
@@ -226,7 +228,11 @@ test.describe('passkey login, one owner', () => {
     // answers 404 gets through.
     let asked = 0;
     await page.route('**/api/v1/auth/registration-status', (route) =>
-      asked++ === 0 ? route.abort() : route.fulfill({ json: { open: true } }),
+      asked++ === 0
+        ? route.abort()
+        : route.fulfill({
+            json: { open: true, reset: false, setupCodeRequired: false },
+          }),
     );
     await page.route('**/api/v1/auth/login/begin', (route) =>
       route.fulfill({

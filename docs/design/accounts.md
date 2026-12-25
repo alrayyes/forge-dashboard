@@ -101,8 +101,16 @@ forge's `code` nor its `state` is put in the address.
 - **Losing every passkey is fixed from the host, not the browser.** There's
   no email or SMS channel here to build a self-service recovery flow on, so
   the operator runs `forge-dashboard reset-passkeys`, which clears the
-  owner's passkeys and reopens registration. Settings and the webhook token
-  are kept.
+  owner's passkeys and reopens registration behind a setup code. Settings and
+  the webhook token are kept.
+- **A reset board asks for a setup code.** Registration is open after a reset,
+  and the settings behind it are worth taking, so the command prints a code and
+  the server refuses both registration steps without it. Only a hash of the code
+  is stored. It works once, survives a restart, and entering it binds the rest
+  of the registration to that browser for 15 minutes, with a cookie whose hash
+  is stored too. Each address gets 5 tries, then one every 5 minutes. A reset
+  also turns every forge sign-in off, so a linked account can't go round the
+  code. A board nobody has owned asks for no code.
 - **`RP_ID`** / **`RP_ORIGIN`** configure the WebAuthn relying party.
   They default to `localhost` / `http://localhost:8080` for a local run;
   a real deployment **must** set both to its real domain, or every

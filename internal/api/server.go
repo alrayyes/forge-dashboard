@@ -71,6 +71,9 @@ type Deps struct {
 	// reports from the page (#8174). Nil gets a small default when the mux is
 	// built, since a page stuck in an error loop is the case it is for.
 	ClientReportLimiter *ratelimit.Limiter
+	// SetupCodeLimiter is the allowance per client address for setup codes. Nil
+	// gets SetupCodeTries when the mux is built: it is never unlimited.
+	SetupCodeLimiter *ratelimit.Limiter
 
 	SettingsStore *settings.Store
 
@@ -339,6 +342,9 @@ func NewMux(deps Deps) http.Handler {
 	if deps.ClientReportLimiter == nil {
 		deps.ClientReportLimiter = ratelimit.New(clientReportBurst, clientReportEvery, time.Now)
 	}
+	if deps.SetupCodeLimiter == nil {
+		deps.SetupCodeLimiter = ratelimit.New(SetupCodeTries, SetupCodeWait, time.Now)
+	}
 	if deps.RunnerWatch == nil {
 		deps.RunnerWatch = &dashboard.RunnerWatch{}
 	}
@@ -366,7 +372,8 @@ func NewMux(deps Deps) http.Handler {
 	mux.HandleFunc("GET /api/v1/status", handleStatus(deps))
 	mux.Handle("GET /api/version", auth.RequireAuth(deps.AuthStore)(handleVersion(deps.Version)))
 
-	mux.HandleFunc("GET /api/v1/auth/registration-status", handleRegistrationStatus(deps.AuthService))
+	mux.HandleFunc("GET /api/v1/auth/registration-status", handleRegistrationStatus(deps.AuthService, deps.AuthStore))
+	mux.Handle("POST /api/v1/auth/setup-code", deps.authStep(stepSetupCode, fixedProvider(providerPasskey), recordSuccess, limitSetupCodes(deps, handleSetupCode(deps.AuthStore))))
 	mux.HandleFunc("GET /api/v1/auth/methods", handleAuthMethods(deps))
 	mux.Handle("POST /api/v1/auth/register/begin", deps.authStep(stepRegister, fixedProvider(providerPasskey), quietSuccess, limitAuthAttempts(deps, handleRegisterBegin(deps.AuthService))))
 	mux.Handle("POST /api/v1/auth/register/finish", deps.authStep(stepRegister, fixedProvider(providerPasskey), recordSuccess, limitAuthAttempts(deps, handleRegisterFinish(deps))))

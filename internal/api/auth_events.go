@@ -13,6 +13,7 @@ import (
 
 // The steps of signing in and setting up, the subject of an auth event.
 const (
+	stepSetupCode        = "setup_code"
 	stepRegister         = "register"
 	stepSignIn           = "sign_in"
 	stepSignOut          = "sign_out"

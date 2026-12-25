@@ -5,11 +5,19 @@ export class ApiError extends Error {
   readonly status: number;
   /** Seconds the server asked the client to wait, from Retry-After. */
   readonly retryAfter?: number;
+  /** The server's machine-readable reason, when it sends one. */
+  readonly code?: string;
 
-  constructor(message: string, status: number, retryAfter?: number) {
+  constructor(
+    message: string,
+    status: number,
+    retryAfter?: number,
+    code?: string,
+  ) {
     super(message);
     this.status = status;
     this.retryAfter = retryAfter;
+    this.code = code;
   }
 }
 
@@ -25,7 +33,7 @@ export function failedRequest(
 ): ApiError {
   const header = res.headers.get('Retry-After') ?? '';
   const seconds = /^\d+$/.test(header) ? Number(header) : undefined;
-  return new ApiError(body.error || fallback, res.status, seconds);
+  return new ApiError(body.error || fallback, res.status, seconds, body.code);
 }
 
 function rateLimited(err: unknown): err is ApiError {
@@ -36,17 +44,33 @@ function plural(n: number, unit: string): string {
   return `${n} ${unit}${n === 1 ? '' : 's'}`;
 }
 
+function waitTime(seconds: number): string {
+  return seconds >= 120
+    ? plural(Math.ceil(seconds / 60), 'minute')
+    : plural(seconds, 'second');
+}
+
 /** What to tell a visitor whose address the server has limited. */
 export function waitMessage(err: ApiError): string {
   const seconds = err.retryAfter;
   if (seconds === undefined || seconds < 1) {
     return 'Too many sign-in attempts. Wait a moment, then try again.';
   }
-  const wait =
-    seconds >= 120
-      ? plural(Math.ceil(seconds / 60), 'minute')
-      : plural(seconds, 'second');
-  return `Too many sign-in attempts. Try again in ${wait}.`;
+  return `Too many sign-in attempts. Try again in ${waitTime(seconds)}.`;
+}
+
+/** What to tell the new owner of a reset board whose setup code failed. */
+export function setupCodeFailure(err: unknown): string {
+  if (rateLimited(err)) {
+    const seconds = err.retryAfter;
+    return seconds === undefined || seconds < 1
+      ? 'Too many tries. Wait a moment, then try again.'
+      : `Too many tries. Try again in ${waitTime(seconds)}.`;
+  }
+  if (err instanceof ApiError && err.code === 'setup_code_refused') {
+    return "That code didn't work. Check it, or run the reset command again for a new one.";
+  }
+  return "Couldn't check the code. Try again.";
 }
 
 /**
@@ -64,23 +88,38 @@ export function registrationFailure(err: unknown): string {
 /** What the login page does when sign-in cannot start. */
 export type LoginFailure = { action: 'register' | 'show'; message: string };
 
+/** Where the first visit stands, as the server says it. */
+export type Registration = {
+  /** Nobody owns the board. */
+  open: boolean;
+  /** The board was reset and waits for its new owner. */
+  reset: boolean;
+  /** This browser still has to enter the setup code. */
+  codeRequired: boolean;
+};
+
 /**
  * Whether self-registration is open, as the server says it right now. A failed
  * request counts as closed: the answer could not be confirmed, so nothing is
  * offered on it.
  */
-export async function checkRegistrationOpen(
+export async function checkRegistration(
   fetchFn: typeof fetch = fetch,
-): Promise<boolean> {
+): Promise<Registration> {
+  const closed = { open: false, reset: false, codeRequired: false };
   try {
     const res = await fetchFn('/api/v1/auth/registration-status', {
       headers: { Accept: 'application/json' },
     });
-    if (!res.ok) return false;
+    if (!res.ok) return closed;
     const data = (await res.json()) as Unchecked<'RegistrationStatus'>;
-    return data.open === true;
+    return {
+      open: data.open === true,
+      reset: data.reset === true,
+      codeRequired: data.setupCodeRequired === true,
+    };
   } catch {
-    return false;
+    return closed;
   }
 }
 
