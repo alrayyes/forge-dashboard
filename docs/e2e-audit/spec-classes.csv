@@ -52,7 +52,6 @@ ci-counts.spec.ts,22.917,9,9,A,web/src/lib/ui/ci-tally.component.ts (proven),0.0
 ci-pill-actions.spec.ts,2.923,4,4,A,web/src/lib/ui/ci-pill-model.test.ts,0.0
 ci-pill-fill.spec.ts,23.685,14,6,C,web/src/lib/ui/ci-pill-model.test.ts,13.5
 ci-pill-tap-opens.spec.ts,7.783,4,3,A,web/src/lib/ui/ci-pill-model.test.ts,1.9
-ci-status-pulldown-gone.spec.ts,1.987,3,0,C,,2.0
 client-side-navigation.spec.ts,17.333,12,7,A,,7.2
 close-neutral.spec.ts,4.579,6,5,A,,0.8
 closing-issues.spec.ts,13.807,12,6,A,web/src/lib/closing-issues.test.ts,6.9
