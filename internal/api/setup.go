@@ -22,6 +22,9 @@ type SetupResponse struct {
 	GitHub    SetupGitHub  `json:"github"`
 	Forgejo   SetupForgejo `json:"forgejo"`
 	Refreshed bool         `json:"refreshed"`
+	// Holding is true for a board with no owner, seen by the browser that
+	// holds its setup.
+	Holding bool `json:"holding,omitempty"`
 }
 
 // SetupGitHub matches components.schemas.SetupGitHub.
@@ -55,6 +58,9 @@ type SetupForgejo struct {
 	Account         string   `json:"account"`
 	RepositoryCount int      `json:"repositoryCount"`
 	Reachable       bool     `json:"reachable"`
+	// Registered is true for the holder of a reset board's setup whose OAuth
+	// app is already saved.
+	Registered bool `json:"registered,omitempty"`
 	// Choices is null when no per-repository choices are stored.
 	Choices *SetupForgejoChoices `json:"choices"`
 }

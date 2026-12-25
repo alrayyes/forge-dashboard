@@ -30,17 +30,28 @@
     signInErrorMessage,
     type SignInForge,
   } from "#lib/login-oauth.js";
+  import { SETUP_FORGES, SETUP_LABELS } from "#lib/setup.js";
 
   // The passkey mark: Material Symbols "passkey", outlined (Apache-2.0),
   // vendored so nothing is fetched. Drawn on a 960px grid.
   const PASSKEY_ICON =
     "M120-160v-94q0-38 19-65t49-41q67-30 128.5-45T440-420q26 0 50.5 2.5T541-410q-5 58 21.5 109.5T640-220v60H120ZM760-13l-60-60v-186q-44-13-72-49.5T600-393q0-58 41-99t99-41q58 0 99 41t41 99q0 45-25.5 80T790-263l50 50-60 60 60 60-80 80ZM440-500q-63 0-106.5-43.5T290-650q0-63 43.5-106.5T440-800q63 0 106.5 43.5T590-650q0 63-43.5 106.5T440-500Zm328.5 115.5Q780-396 780-413t-11.5-28.5Q757-453 740-453t-28.5 11.5Q700-430 700-413t11.5 28.5Q723-373 740-373t28.5-11.5Z";
 
-  // "setup" is a board nobody owns yet, "code" a reset one that asks this
+  // "setup" is a board nobody owns yet, "held" one that another browser is
+  // setting up, "code" a reset one that asks this
   // browser for its setup code, "taken" one that somebody else set up while
   // this page was open. The prerendered page can't know, so it starts on the
   // sign-in screen and changes once the server has answered.
-  let mode = $state<"login" | "code" | "setup" | "taken">("login");
+  let mode = $state<"login" | "code" | "setup" | "held" | "taken">("login");
+  let heldUntil = $state("");
+  const heldUntilTime = $derived(
+    heldUntil
+      ? new Date(heldUntil).toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+        })
+      : "",
+  );
 
   // Self-registration is only ever open on a board with no owner.
   let registrationOpen = false;
@@ -119,8 +130,46 @@
   }
 
   function showFirstVisit(now: Registration) {
-    if (now.codeRequired) void showCode();
+    if (now.holding) leaveSignIn("/setup");
+    else if (now.heldUntil) void showHeld(now.heldUntil);
+    else if (now.codeRequired) void showCode();
     else showSetup();
+  }
+
+  async function showHeld(until: string) {
+    mode = "held";
+    heldUntil = until;
+    status = "";
+    statusKind = "";
+    await focusAfterUpdate(() => heading);
+  }
+
+  async function checkAgain() {
+    const now = await askRegistration();
+    if (now.open) showFirstVisit(now);
+    else await showLogin();
+  }
+
+  async function setUpWith(forge: SignInForge) {
+    forgePending = forge.forge;
+    status = "";
+    statusKind = "";
+    try {
+      await postJSON("/api/v1/auth/setup-hold", { forge: forge.forge });
+      leaveSignIn("/setup");
+    } catch (err) {
+      forgePending = null;
+      if (err instanceof ApiError && err.code === "setup_held") {
+        showFirstVisit(await askRegistration());
+      } else if (err instanceof ApiError && err.status === 403) {
+        mode = "taken";
+        await focusAfterUpdate(() => heading);
+      } else {
+        status = registrationFailure(err);
+        statusKind = "error";
+        await focusAfterUpdate(() => statusLine);
+      }
+    }
   }
 
   async function showCode(problem = "") {
@@ -237,8 +286,11 @@
         now = await askRegistration();
       }
       const failure = nextLoginFailure(err, registrationOpen);
-      if (failure.action === "register" && now?.codeRequired) {
-        await showCode();
+      if (
+        failure.action === "register" &&
+        (now?.codeRequired || now?.holding || now?.heldUntil)
+      ) {
+        showFirstVisit(now);
       } else if (failure.action === "register") {
         showSetup();
         status = failure.message;
@@ -295,6 +347,8 @@
         await showCode(
           "This browser needs a new code. Run the reset command again to get one.",
         );
+      } else if (err instanceof ApiError && err.code === "setup_held") {
+        showFirstVisit(await askRegistration());
       } else if (err instanceof ApiError && err.status === 403) {
         mode = "taken";
         await focusAfterUpdate(() => heading);
@@ -333,7 +387,7 @@
 
 <svelte:head>
   <title
-    >{mode === "setup" || mode === "code" ? "Set up" : "Sign in"} — Forge Board</title
+    >{mode === "login" || mode === "taken" ? "Sign in" : "Set up"} — Forge Board</title
   >
   <meta
     name="description"
@@ -518,6 +572,8 @@
     <h1 bind:this={heading} tabindex="-1">
       {#if mode === "setup"}
         Set up Forge Board
+      {:else if mode === "held"}
+        Setup is open in another browser
       {:else if mode === "code"}
         Enter your setup code
       {:else if mode === "taken"}
@@ -531,6 +587,8 @@
         Your settings are still here. Choose how you'll sign in from now on.
       {:else if mode === "setup"}
         Choose how you'll sign in. Whoever finishes this step owns the board.
+      {:else if mode === "held"}
+        If that's you, carry on there. Otherwise you can start here after {heldUntilTime}.
       {:else if mode === "code"}
         This board was reset. The reset command printed a code on the server
         when it ran.
@@ -615,7 +673,7 @@
             class="btn btn-primary"
             id="register-submit"
             bind:this={registerButton}
-            disabled={!passkeysSupported}
+            disabled={!passkeysSupported || forgePending !== null}
             aria-disabled={creating || undefined}
             aria-describedby={passkeysSupported ? undefined : "no-passkeys"}
           >
@@ -625,10 +683,26 @@
         </div>
         {#if !passkeysSupported}
           <p class="auth-note" id="no-passkeys">
-            This browser doesn't support passkeys.
+            This browser doesn't support passkeys. Use {SETUP_LABELS} instead.
           </p>
         {/if}
       </form>
+      <ForgeSignInButtons
+        forges={SETUP_FORGES}
+        verb="Set up with"
+        pending={forgePending}
+        disabled={creating}
+        onpick={setUpWith}
+      />
+      <p class="auth-note">
+        One is enough. You can add the others later in Account.
+      </p>
+    {:else if mode === "held"}
+      <div class="auth-actions">
+        <button type="button" class="btn btn-secondary" onclick={checkAgain}>
+          Check again
+        </button>
+      </div>
     {:else}
       <div class="auth-actions">
         <button type="button" class="btn btn-primary" onclick={showLogin}>

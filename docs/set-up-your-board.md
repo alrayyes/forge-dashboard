@@ -1,7 +1,8 @@
 # Set up your board
 
 A new board starts at **Set up Forge Board**, where you
-[create a passkey](sign-in-with-a-passkey.md). "Set up your board" opens once,
+[create a passkey](sign-in-with-a-passkey.md) or
+[set up with Forgejo](set-up-with-forgejo.md). "Set up your board" opens once,
 right after that. It has one block per forge. Connect one, both or neither.
 **Continue** shows once a forge has repositories, or is still counting them.
 Until then, **Skip for now** takes you to the board. Link GitHub later on
@@ -12,9 +13,9 @@ Until then, **Skip for now** takes you to the board. Link GitHub later on
 GitHub needs a GitHub App, so the block starts there. Step 1 shows the App card
 from Settings: [create the App](create-a-github-app-from-settings.md) or
 [enter one you already have](use-a-github-app-you-already-have.md). Both need
-the dashboard on HTTPS. You land back on this page with step 1 done, and the
-page says the App is saved. If the server already has an App, step 1 is done and
-offers **Use a different app**.
+the dashboard on HTTPS. You come back here with step 1 done and the App saved.
+If the server already has an App, step 1 is done and offers **Use a different
+app**.
 
 1. Set up the GitHub App.
 2. Link your GitHub account.

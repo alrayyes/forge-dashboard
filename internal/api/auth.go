@@ -56,6 +56,11 @@ func handleRegisterBegin(svc *auth.Service) http.HandlerFunc {
 			if writeSetupRequired(w, err) {
 				return
 			}
+			if errors.Is(err, auth.ErrSetupHeld) {
+				writeSetupHeld(w, time.Time{})
+
+				return
+			}
 			if errors.Is(err, auth.ErrRegistrationClosed) {
 				writeJSON(w, http.StatusForbidden, errorBody("registration is closed"))
 
@@ -79,6 +84,10 @@ type registrationStatusResponse struct {
 	Reset bool `json:"reset"`
 	// SetupCodeRequired is true while this browser still has to enter the code.
 	SetupCodeRequired bool `json:"setupCodeRequired"`
+	// HeldUntil is when another browser's hold on setup ends.
+	HeldUntil *time.Time `json:"heldUntil,omitempty"`
+	// Holding is the forge this browser holds setup for.
+	Holding string `json:"holding,omitempty"`
 }
 
 // handleRegistrationStatus is unauthenticated — a visitor deciding
@@ -104,7 +113,13 @@ func handleRegistrationStatus(svc *auth.Service, store *auth.Store) http.Handler
 
 			return
 		}
-		writeJSON(w, http.StatusOK, registrationStatusResponse{Open: !owned, Reset: reset, SetupCodeRequired: reset && !passed})
+		resp := registrationStatusResponse{Open: !owned, Reset: reset, SetupCodeRequired: reset && !passed}
+		if err := heldStatus(r, store, &resp); err != nil {
+			serverError(w, r, err, "could not check registration status")
+
+			return
+		}
+		writeJSON(w, http.StatusOK, resp)
 	}
 }
 
@@ -113,6 +128,11 @@ func handleRegisterFinish(deps Deps) http.HandlerFunc {
 		u, err := deps.AuthService.FinishRegistration(r.Context(), r, auth.SetupPass(r))
 		if err != nil {
 			if writeSetupRequired(w, err) {
+				return
+			}
+			if errors.Is(err, auth.ErrSetupHeld) {
+				writeSetupHeld(w, time.Time{})
+
 				return
 			}
 			if errors.Is(err, auth.ErrRegistrationClosed) {

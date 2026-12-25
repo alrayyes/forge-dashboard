@@ -31,7 +31,7 @@
     suspendedLabel,
     type SetupFacts,
   } from "#lib/setup.js";
-  import { goToSignIn, signOut } from "#lib/data/sign-in.js";
+  import { goToSignIn, leaveSignIn, signOut } from "#lib/data/sign-in.js";
 
   // Outside the (app) group: this is where a board with nothing linked lands,
   // so none of the dashboard chrome (nav, counts, polling) applies. The server
@@ -40,6 +40,13 @@
   let loadFailed = $state(false);
   let checking = $state(false);
   let failure = $state("");
+  // The callback's code, kept because its wording depends on the facts: for
+  // the holder of an unowned board's setup, a cancelled sign-in means there
+  // is still no owner (#8479).
+  let failedCode = $state("");
+  // The account a forge session owns the board with, or "".
+  let owner = $state("");
+  let releasing = $state(false);
   let installRequested = $state(false);
   let listedBefore = $state.raw<readonly number[] | null>(null);
 
@@ -67,6 +74,52 @@
     return (await check?.ask()) ?? true;
   }
   const appsUrl = $derived(forgejoAppsUrl(instanceUrl));
+  // True for a board with no owner, seen by the browser holding its setup:
+  // one forge, and signing in there is what makes the owner.
+  const holding = $derived(facts?.holding === true);
+  const banner = $derived.by(() => {
+    if (!failure || failedCode !== "access_denied") return failure;
+    if (holding && failure === setupErrorMessage(failedCode)) {
+      return "Signing in with Forgejo was cancelled or denied, so this board has no owner yet. Try step 2 again when you're ready.";
+    }
+    // Not said until the facts tell which sentence it is.
+    return facts || loadFailed ? failure : "";
+  });
+  const forgejoSteps = $derived.by(() => {
+    if (!holding || !fj) return fj?.steps ?? [];
+    return facts?.forgejo.registered
+      ? (["done", "current", "upcoming"] as const)
+      : (["current", "upcoming", "upcoming"] as const);
+  });
+
+  async function readOwner(account: string) {
+    try {
+      const res = await fetch("/api/v1/auth/session", {
+        headers: { Accept: "application/json" },
+      });
+      if (!res.ok) return;
+      const session = (await res.json()) as { signedInWith?: string };
+      owner = session.signedInWith === "Forgejo" ? account : "";
+    } catch {
+      // The line is a nicety; the page works without it.
+    }
+  }
+
+  async function chooseAnotherWay() {
+    releasing = true;
+    failure = "";
+    try {
+      const res = await fetch("/api/v1/auth/setup-hold", { method: "DELETE" });
+      if (res.ok) {
+        leaveSignIn("/login.html");
+        return;
+      }
+      failure = "That did not work. Try again.";
+    } catch {
+      failure = "That did not work. Try again.";
+    }
+    releasing = false;
+  }
 
   const gh = $derived(facts ? githubView(facts) : null);
   const fj = $derived(facts ? forgejoView(facts) : null);
@@ -101,6 +154,17 @@
     clientId ||= saved.clientId;
   }
 
+  function apply(read: SetupFacts) {
+    facts = read;
+    listedBefore = listedInstallations(listedBefore, read.github);
+    loadFailed = false;
+    // That one failure is over once a read lists them, all saved.
+    if (installationsFailureOver(read.github, failure)) failure = "";
+    prefill(read.forgejo);
+    const { linked, account } = read.forgejo;
+    if (!read.holding && linked && account) void readOwner(account);
+  }
+
   async function load() {
     checking = true;
     const waited = awaiting;
@@ -114,12 +178,7 @@
       }
       const read = res.ok ? readSetupFacts(await res.json()) : null;
       if (read) {
-        facts = read;
-        listedBefore = listedInstallations(listedBefore, read.github);
-        loadFailed = false;
-        // That one failure is over once a read lists them, all saved.
-        if (installationsFailureOver(read.github, failure)) failure = "";
-        prefill(read.forgejo);
+        apply(read);
       } else {
         loadFailed = true;
       }
@@ -148,6 +207,7 @@
     // words it. The page's banner says every other code.
     if (query.error && !APP_CREATION_ERRORS.includes(query.error))
       failure = setupErrorMessage(query.error);
+    failedCode = query.error ?? "";
     created = takeAppCreation();
     installRequested = query.installRequested;
     // Read once, then dropped: the notice is not kept anywhere.
@@ -471,12 +531,21 @@
   <main class="setup-main">
     <h1>Set up your board</h1>
     <p class="lede">
-      Connect GitHub, Forgejo, both or neither. The board shows the repositories
-      of whatever you connect.
+      {#if holding}
+        Sign in with Forgejo in step 2 and this board is yours. You'll sign in
+        with that account from now on.
+      {:else}
+        Connect GitHub, Forgejo, both or neither. The board shows the
+        repositories of whatever you connect.
+      {/if}
     </p>
 
-    {#if failure}
-      <p class="failure" role="alert">{failure}</p>
+    {#if owner}
+      <p class="hint">Signed in as {owner}. You own this board.</p>
+    {/if}
+
+    {#if banner}
+      <p class="failure" role="alert">{banner}</p>
     {/if}
 
     {#if loadFailed}
@@ -494,193 +563,199 @@
     {/if}
 
     {#if facts && gh && fj && next}
-      <section class="setup-card" aria-labelledby="github-heading">
-        <h2 id="github-heading">GitHub</h2>
-        <ol class="steps">
-          <li
-            class="step wide"
-            data-state={gh.steps[0]}
-            aria-current={gh.steps[0] === "current" ? "step" : undefined}
-          >
-            <span class="step-num" aria-hidden="true">1</span>
-            <h3 tabindex="-1" bind:this={appHeading}>Set up the GitHub App</h3>
-            <div class="step-body app-card">
-              <p class="saved-line" aria-live="polite">
-                {appSaved ? "App saved. Now link your GitHub account." : ""}
-              </p>
-              <GitHubAppCard
-                embedded
-                onheading={() => appHeading?.focus()}
-                onapp={(view) => (appView = view)}
-                onchange={load}
-              />
-            </div>
-          </li>
-          <li
-            class="step"
-            data-state={gh.steps[1]}
-            aria-current={gh.steps[1] === "current" ? "step" : undefined}
-          >
-            <span class="step-num" aria-hidden="true">2</span>
-            <div>
-              <h3>Link your GitHub account</h3>
-              {#if gh.steps[1] === "done"}
-                <p>
-                  Linked{#if facts.github.account}{" "}as
-                    <strong>{facts.github.account}</strong>{/if}.
+      {#if !holding}
+        <section class="setup-card" aria-labelledby="github-heading">
+          <h2 id="github-heading">GitHub</h2>
+          <ol class="steps">
+            <li
+              class="step wide"
+              data-state={gh.steps[0]}
+              aria-current={gh.steps[0] === "current" ? "step" : undefined}
+            >
+              <span class="step-num" aria-hidden="true">1</span>
+              <h3 tabindex="-1" bind:this={appHeading}>
+                Set up the GitHub App
+              </h3>
+              <div class="step-body app-card">
+                <p class="saved-line" aria-live="polite">
+                  {appSaved ? "App saved. Now link your GitHub account." : ""}
                 </p>
-              {:else if gh.steps[0] === "done"}
-                <p>
-                  The board uses it to find where you install the app. Signing
-                  in to the board with GitHub is optional: it stays off until
-                  you allow it in Account.
-                </p>
-                <GitHubSignIn
-                  label="Link GitHub"
-                  busyLabel="Linking…"
-                  onstart={() => (failure = "")}
-                  onfail={(message) => (failure = message)}
+                <GitHubAppCard
+                  embedded
+                  onheading={() => appHeading?.focus()}
+                  onapp={(view) => (appView = view)}
+                  onchange={load}
                 />
-              {:else}
-                <p>Do this after step 1.</p>
-              {/if}
-            </div>
-          </li>
-          <li
-            class="step"
-            data-state={gh.steps[2]}
-            aria-current={gh.steps[2] === "current" ? "step" : undefined}
-          >
-            <span class="step-num" aria-hidden="true">3</span>
-            <div>
-              <h3 tabindex="-1" bind:this={installHeading}>Install the app</h3>
-              {#if rows.length > 0}
-                <ul>
-                  {#each rows as row (row.key)}
-                    <li class="install-row">
-                      <strong>{row.account}</strong>
-                      {#if row.state === "connected"}
-                        <span class="badge connected">Connected</span>
-                      {:else if row.state === "suspended"}
-                        <span class="badge suspended">
-                          {suspendedLabel(
-                            facts.github.installationsUnavailable,
-                          )}
-                        </span>
-                      {:else if row.state === "waiting"}
-                        <span class="badge">Waiting for owner approval</span>
-                        <button
-                          type="button"
-                          class="btn btn-secondary"
-                          disabled={checking}
-                          onclick={load}
-                          aria-label={`Check again for ${row.account}`}
-                        >
-                          Check again
-                        </button>
-                      {:else}
-                        <span class="badge">Not installed</span>
-                      {/if}
-                    </li>
-                  {/each}
-                </ul>
-              {/if}
-              {#if awaiting}
-                <p>After an owner approves it, press Check again.</p>
-              {/if}
-              {#if rows.some((r) => r.state === "suspended")}
-                <p>
-                  The board does not read a suspended installation. Unsuspend it
-                  on GitHub.
-                </p>
-              {/if}
-              {#if facts.github.installationsUnavailable}
-                <p>
-                  Your installations could not be read from GitHub just now.
-                </p>
-              {/if}
-              {#if nothingToRead}
-                <WarningNote title="The board has nothing to read yet">
+              </div>
+            </li>
+            <li
+              class="step"
+              data-state={gh.steps[1]}
+              aria-current={gh.steps[1] === "current" ? "step" : undefined}
+            >
+              <span class="step-num" aria-hidden="true">2</span>
+              <div>
+                <h3>Link your GitHub account</h3>
+                {#if gh.steps[1] === "done"}
                   <p>
-                    Install the app on the account or organization whose
-                    repositories you want on the board.
+                    Linked{#if facts.github.account}{" "}as
+                      <strong>{facts.github.account}</strong>{/if}.
                   </p>
-                </WarningNote>
-              {/if}
-              {#if gh.steps[2] !== "done" && gh.steps[1] === "done"}
-                <div class="actions">
-                  <a
-                    class="btn btn-primary"
-                    href={setupInstallUrl(facts.github.installUrl)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Install on GitHub (opens in a new tab)
-                  </a>
-                  <button
-                    type="button"
-                    class="btn btn-secondary"
-                    disabled={checking}
-                    onclick={load}
-                  >
-                    Check again
-                  </button>
-                </div>
-              {:else if gh.steps[2] !== "done"}
-                <p>Do this after step 2.</p>
-              {/if}
-            </div>
-          </li>
-          <li
-            class="step"
-            data-state={gh.steps[3]}
-            aria-current={gh.steps[3] === "current" ? "step" : undefined}
-          >
-            <span class="step-num" aria-hidden="true">4</span>
-            <div>
-              <h3>Repositories</h3>
-              <p>{repoLine(facts.github.repositoryCount, gh.repos)}</p>
-              {#if gh.repos === "none"}
-                <p role="alert">
-                  The app can see none of them yet. Give it access to some on
-                  GitHub, then check again.
-                </p>
-                <div class="actions">
-                  <a
-                    class="btn btn-secondary"
-                    href={setupInstallUrl(facts.github.installUrl)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Manage access on GitHub (opens in a new tab)
-                  </a>
-                  <button
-                    type="button"
-                    class="btn btn-secondary"
-                    disabled={checking}
-                    onclick={load}
-                  >
-                    Check again
-                  </button>
-                </div>
-              {/if}
-            </div>
-          </li>
-        </ol>
-      </section>
+                {:else if gh.steps[0] === "done"}
+                  <p>
+                    The board uses it to find where you install the app. Signing
+                    in to the board with GitHub is optional: it stays off until
+                    you allow it in Account.
+                  </p>
+                  <GitHubSignIn
+                    label="Link GitHub"
+                    busyLabel="Linking…"
+                    onstart={() => (failure = "")}
+                    onfail={(message) => (failure = message)}
+                  />
+                {:else}
+                  <p>Do this after step 1.</p>
+                {/if}
+              </div>
+            </li>
+            <li
+              class="step"
+              data-state={gh.steps[2]}
+              aria-current={gh.steps[2] === "current" ? "step" : undefined}
+            >
+              <span class="step-num" aria-hidden="true">3</span>
+              <div>
+                <h3 tabindex="-1" bind:this={installHeading}>
+                  Install the app
+                </h3>
+                {#if rows.length > 0}
+                  <ul>
+                    {#each rows as row (row.key)}
+                      <li class="install-row">
+                        <strong>{row.account}</strong>
+                        {#if row.state === "connected"}
+                          <span class="badge connected">Connected</span>
+                        {:else if row.state === "suspended"}
+                          <span class="badge suspended">
+                            {suspendedLabel(
+                              facts.github.installationsUnavailable,
+                            )}
+                          </span>
+                        {:else if row.state === "waiting"}
+                          <span class="badge">Waiting for owner approval</span>
+                          <button
+                            type="button"
+                            class="btn btn-secondary"
+                            disabled={checking}
+                            onclick={load}
+                            aria-label={`Check again for ${row.account}`}
+                          >
+                            Check again
+                          </button>
+                        {:else}
+                          <span class="badge">Not installed</span>
+                        {/if}
+                      </li>
+                    {/each}
+                  </ul>
+                {/if}
+                {#if awaiting}
+                  <p>After an owner approves it, press Check again.</p>
+                {/if}
+                {#if rows.some((r) => r.state === "suspended")}
+                  <p>
+                    The board does not read a suspended installation. Unsuspend
+                    it on GitHub.
+                  </p>
+                {/if}
+                {#if facts.github.installationsUnavailable}
+                  <p>
+                    Your installations could not be read from GitHub just now.
+                  </p>
+                {/if}
+                {#if nothingToRead}
+                  <WarningNote title="The board has nothing to read yet">
+                    <p>
+                      Install the app on the account or organization whose
+                      repositories you want on the board.
+                    </p>
+                  </WarningNote>
+                {/if}
+                {#if gh.steps[2] !== "done" && gh.steps[1] === "done"}
+                  <div class="actions">
+                    <a
+                      class="btn btn-primary"
+                      href={setupInstallUrl(facts.github.installUrl)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Install on GitHub (opens in a new tab)
+                    </a>
+                    <button
+                      type="button"
+                      class="btn btn-secondary"
+                      disabled={checking}
+                      onclick={load}
+                    >
+                      Check again
+                    </button>
+                  </div>
+                {:else if gh.steps[2] !== "done"}
+                  <p>Do this after step 2.</p>
+                {/if}
+              </div>
+            </li>
+            <li
+              class="step"
+              data-state={gh.steps[3]}
+              aria-current={gh.steps[3] === "current" ? "step" : undefined}
+            >
+              <span class="step-num" aria-hidden="true">4</span>
+              <div>
+                <h3>Repositories</h3>
+                <p>{repoLine(facts.github.repositoryCount, gh.repos)}</p>
+                {#if gh.repos === "none"}
+                  <p role="alert">
+                    The app can see none of them yet. Give it access to some on
+                    GitHub, then check again.
+                  </p>
+                  <div class="actions">
+                    <a
+                      class="btn btn-secondary"
+                      href={setupInstallUrl(facts.github.installUrl)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Manage access on GitHub (opens in a new tab)
+                    </a>
+                    <button
+                      type="button"
+                      class="btn btn-secondary"
+                      disabled={checking}
+                      onclick={load}
+                    >
+                      Check again
+                    </button>
+                  </div>
+                {/if}
+              </div>
+            </li>
+          </ol>
+        </section>
+      {/if}
 
       <section class="setup-card" aria-labelledby="forgejo-heading">
         <h2 id="forgejo-heading">Forgejo</h2>
         <ol class="steps">
           <li
             class="step"
-            data-state={fj.steps[0]}
-            aria-current={fj.steps[0] === "current" ? "step" : undefined}
+            data-state={forgejoSteps[0]}
+            aria-current={forgejoSteps[0] === "current" ? "step" : undefined}
           >
             <span class="step-num" aria-hidden="true">1</span>
             <div>
               <h3>Register an OAuth app on your Forgejo</h3>
-              {#if fj.steps[0] === "done"}
+              {#if forgejoSteps[0] === "done"}
                 <p>Registered.</p>
               {:else}
                 <ForgejoAppGuide
@@ -694,30 +769,40 @@
           </li>
           <li
             class="step"
-            data-state={fj.steps[1]}
-            aria-current={fj.steps[1] === "current" ? "step" : undefined}
+            data-state={forgejoSteps[1]}
+            aria-current={forgejoSteps[1] === "current" ? "step" : undefined}
           >
             <span class="step-num" aria-hidden="true">2</span>
             <div>
-              <h3>Link your Forgejo account</h3>
-              {#if fj.steps[1] === "done"}
+              <h3>
+                {holding ? "Sign in with Forgejo" : "Link your Forgejo account"}
+              </h3>
+              {#if holding}
+                <p>
+                  This makes you the owner. The board also reads your Forgejo
+                  repositories with this account.
+                </p>
+              {/if}
+              {#if forgejoSteps[1] === "done"}
                 <p>
                   Linked{#if facts.forgejo.account}{" "}as
                     <strong>{facts.forgejo.account}</strong>{/if}. The board
                   reads your Forgejo repositories with this account.
                 </p>
               {:else}
-                <p>
-                  Forgejo has no App, so the board reads your repositories with
-                  this account. Signing in to the board with it is optional: it
-                  stays off until you allow it in Account.
-                </p>
+                {#if !holding}
+                  <p>
+                    Forgejo has no App, so the board reads your repositories
+                    with this account. Signing in to the board with it is
+                    optional: it stays off until you allow it in Account.
+                  </p>
+                {/if}
                 <ForgejoSignIn
                   asForm
                   bind:instanceUrl
                   bind:clientId
-                  label="Link Forgejo"
-                  busyLabel="Linking…"
+                  label={holding ? "Sign in with Forgejo" : "Link Forgejo"}
+                  busyLabel={holding ? "Signing in…" : "Linking…"}
                   confirm={mayAuthorize}
                   onstart={() => (failure = "")}
                 />
@@ -731,8 +816,8 @@
           </li>
           <li
             class="step"
-            data-state={fj.steps[2]}
-            aria-current={fj.steps[2] === "current" ? "step" : undefined}
+            data-state={forgejoSteps[2]}
+            aria-current={forgejoSteps[2] === "current" ? "step" : undefined}
           >
             <span class="step-num" aria-hidden="true">3</span>
             <div>
@@ -759,21 +844,36 @@
     <!-- One row whatever the details say, so nobody waits for them to get to
          the board, and focus stays put when they arrive. -->
     <div class="setup-foot">
-      <a
-        class={["btn", next?.enabled ? "btn-primary" : "btn-secondary"]}
-        href="/"
-        aria-describedby={next && !next.enabled ? "skip-hint" : undefined}
-      >
-        {next?.enabled ? "Continue" : "Skip for now"}
-      </a>
-      {#if next}
-        <p class="hint" id="skip-hint">{next.hint}</p>
+      {#if holding}
+        <button
+          type="button"
+          class="btn btn-secondary"
+          disabled={releasing}
+          onclick={chooseAnotherWay}
+        >
+          Choose another way
+        </button>
+        <p class="hint">
+          While you're here, nobody else can set up this board. That lasts an
+          hour, then what you entered is deleted.
+        </p>
       {:else}
-        <span class="spacer"></span>
+        <a
+          class={["btn", next?.enabled ? "btn-primary" : "btn-secondary"]}
+          href="/"
+          aria-describedby={next && !next.enabled ? "skip-hint" : undefined}
+        >
+          {next?.enabled ? "Continue" : "Skip for now"}
+        </a>
+        {#if next}
+          <p class="hint" id="skip-hint">{next.hint}</p>
+        {:else}
+          <span class="spacer"></span>
+        {/if}
+        <button type="button" class="btn btn-secondary" onclick={signOut}>
+          Sign out
+        </button>
       {/if}
-      <button type="button" class="btn btn-secondary" onclick={signOut}>
-        Sign out
-      </button>
     </div>
   </main>
 

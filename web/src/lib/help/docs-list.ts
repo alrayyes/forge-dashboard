@@ -224,6 +224,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'connect',
   },
   {
+    slug: 'set-up-with-forgejo',
+    title: 'Set up with Forgejo',
+    description: 'Own a new board with your Forgejo account, no passkey.',
+    group: 'connect',
+  },
+  {
     slug: 'connect-github',
     title: 'Connect GitHub',
     description: 'Link an account or an App installation.',

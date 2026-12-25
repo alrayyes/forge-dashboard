@@ -141,7 +141,9 @@ paths:
         are added from Settings. `reset` is true while a reset board waits for
         its new owner, and `setupCodeRequired` while this browser still has to
         enter the setup code (`POST /api/v1/auth/setup-code`). A board that
-        never had an owner asks for no code.
+        never had an owner asks for no code. While setup is held
+        (`POST /api/v1/auth/setup-hold`), `holding` names the forge for the
+        browser that holds it, and other browsers get `heldUntil`.
       tags: [auth]
       responses:
         "200":
@@ -150,6 +152,113 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RegistrationStatus"
+
+  /api/v1/auth/setup-hold:
+    post:
+      operationId: startSetupHold
+      x-sdk-excluded: "Pre-login: ties first-time setup to one browser."
+      x-mcp-excluded: "Pre-login: ties first-time setup to one browser."
+      summary: Start setting up the board with a forge
+      description: |
+        Unauthenticated, and only while the board has no owner. Holds setup
+        for this browser for one hour and sets an HttpOnly cookie. Meanwhile
+        this browser may call `GET /api/v1/setup`,
+        `POST /api/v1/setup/forgejo-instance` and
+        `POST /api/v1/connections/forgejo` without a session, and finishing
+        that sign-in makes its Forgejo account the owner, with sign-in by
+        Forgejo on. Without a session the instance has to be reachable from
+        the public internet. Other browsers can't register a passkey or start
+        their own setup until the hold ends. Asking again from the same
+        browser answers the same hold. It ends after an hour, on `DELETE`,
+        or when the server restarts, and what was entered during it goes with
+        it. A reset board asks for the setup code first
+        (`POST /api/v1/auth/setup-code`).
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetupHoldRequest"
+      responses:
+        "200":
+          description: This browser holds setup.
+          headers:
+            Cache-Control:
+              description: Always `no-store`.
+              schema:
+                type: string
+                enum: [no-store]
+            Set-Cookie:
+              description: The cookie that holds setup for this browser.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupHold"
+        "400":
+          description: "The body is not JSON naming a supported forge, or this server can't set up with one."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: "The board already has an owner, or it was reset and needs the setup code (`code` is `setup_code_required`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "Another browser holds setup (`code` is `setup_held`, `heldUntil` says when it ends)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: "The body was not sent as `application/json`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Too many tries from this address. Wait `Retry-After` seconds.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Retry-After:
+              description: Seconds until this address may try again.
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The server could not read its own state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: endSetupHold
+      x-sdk-excluded: "Pre-login: releases this browser's own hold."
+      x-mcp-excluded: "Pre-login: releases this browser's own hold."
+      summary: Stop setting up with a forge
+      description: |
+        Unauthenticated. Ends this browser's hold and deletes what was entered
+        during it. A browser holding nothing gets the same answer.
+      tags: [auth]
+      responses:
+        "204":
+          description: This browser holds nothing now.
+        "500":
+          description: The server could not end the hold.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/v1/auth/setup-code:
     post:
@@ -2307,6 +2416,10 @@ paths:
         `refreshed` says whether one has finished since this process started,
         so zero before that means "not known yet", not "none". It is also
         false while a forge's first read is still running.
+
+        The browser holding setup (`POST /api/v1/auth/setup-hold`) gets this
+        without a session. It holds only what the Forgejo step needs: nothing
+        is read from a forge, and nothing names a linked account.
       tags: [settings]
       security: [{ bearerAuth: [] }]
       responses:
@@ -2332,7 +2445,9 @@ paths:
         sign-in, with a short timeout. The same address rules as
         `POST /api/v1/connections/forgejo` apply. Stores nothing. Private and
         loopback addresses are allowed on purpose: a Forgejo on a home or office
-        network is the normal case, so the address is not filtered.
+        network is the normal case, so the address is not filtered. During
+        setup without a session (`POST /api/v1/auth/setup-hold`), the instance
+        has to be reachable from the public internet instead.
       tags: [settings]
       security: [{ bearerAuth: [] }]
       requestBody:
@@ -8360,6 +8475,12 @@ components:
             board needs, or its permissions could not be read. `error` names
             the account and, where known, each permission with what it needs
             and has.
+            `setup_held` means another browser is setting the board up, and
+            `setup_code_required` that a reset board wants its setup code.
+        heldUntil:
+          type: string
+          format: date-time
+          description: With `setup_held`, when known, the time the other browser's hold ends.
 
     RateLimitedError:
       description: >-
@@ -8579,6 +8700,34 @@ components:
         setupCodeRequired:
           type: boolean
           description: True while this browser still has to enter the setup code.
+        heldUntil:
+          type: string
+          format: date-time
+          description: When another browser's hold on setup ends. Absent otherwise.
+        holding:
+          type: string
+          enum: [forgejo]
+          description: The forge this browser holds setup for. Absent otherwise.
+
+    SetupHoldRequest:
+      type: object
+      required: [forge]
+      properties:
+        forge:
+          type: string
+          enum: [forgejo]
+          maxLength: 16
+
+    SetupHold:
+      type: object
+      required: [forge, expiresAt]
+      properties:
+        forge:
+          type: string
+          enum: [forgejo]
+        expiresAt:
+          type: string
+          format: date-time
 
     SetupCodeRequest:
       type: object
@@ -9560,6 +9709,11 @@ components:
           type: integer
           minimum: 0
           description: Repositories the board sees on Forgejo as of its last refresh.
+        registered:
+          type: boolean
+          description: |
+            True for the browser holding the setup of a board that already
+            has a Forgejo OAuth app saved, as after a reset. Absent otherwise.
         reachable:
           type: boolean
           description: Whether the last refresh reached the instance. True while there has been none.
@@ -9615,6 +9769,11 @@ components:
             Whether the board has finished a refresh since the process started.
             False while a forge's first read is still running, since its
             repositories can't be counted yet.
+        holding:
+          type: boolean
+          description: |
+            True on a board with no owner, for the browser that holds its
+            setup. Absent otherwise.
     InstallationShowRequest:
       type: object
       required: [showOnBoard]

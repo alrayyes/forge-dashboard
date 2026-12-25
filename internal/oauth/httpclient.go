@@ -43,9 +43,48 @@ func ownTransport() http.RoundTripper {
 	return http.DefaultTransport
 }
 
-// withClient makes oauth2's token calls on ctx use client.
+type addressRuleKey struct{}
+
+var errAddressRefused = errors.New("oauth: address refused")
+
+// WithAddressRule limits the addresses the calls made on ctx may reach. allow
+// is asked about the address actually dialled, after the name is resolved.
+func WithAddressRule(ctx context.Context, allow func(net.IP) bool) context.Context {
+	return context.WithValue(ctx, addressRuleKey{}, allow)
+}
+
+// clientFor is client, or one that keeps to ctx's address rule.
+func clientFor(ctx context.Context) *http.Client {
+	allow, ok := ctx.Value(addressRuleKey{}).(func(net.IP) bool)
+	if !ok {
+		return client
+	}
+
+	dialer := &net.Dialer{
+		Timeout: httpTimeout,
+		Control: func(_, address string, _ syscall.RawConn) error {
+			host, _, err := net.SplitHostPort(address)
+			if ip := net.ParseIP(host); err != nil || ip == nil || !allow(ip) {
+				return errAddressRefused
+			}
+
+			return nil
+		},
+	}
+	// No proxy from the environment, since the rule has to see the real peer,
+	// and no kept connection for a later call to reuse unchecked.
+	transport := &http.Transport{Proxy: nil, DialContext: dialer.DialContext, DisableKeepAlives: true}
+
+	return &http.Client{
+		Timeout:       client.Timeout,
+		Transport:     forgereply.DrainingTransport(transport),
+		CheckRedirect: client.CheckRedirect,
+	}
+}
+
+// withClient makes oauth2's token calls on ctx use clientFor(ctx).
 func withClient(ctx context.Context) context.Context {
-	return context.WithValue(ctx, oauth2.HTTPClient, client)
+	return context.WithValue(ctx, oauth2.HTTPClient, clientFor(ctx))
 }
 
 // decode reads a forge's answer to a GET, up to limit bytes, and warns about

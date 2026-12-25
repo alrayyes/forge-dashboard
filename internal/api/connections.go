@@ -79,37 +79,53 @@ func handleForgejoConnectionStart(deps Deps) http.HandlerFunc {
 			return
 		}
 
-		var req startForgejoConnectionRequest
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			writeJSON(w, http.StatusBadRequest, errorBody("request body must be JSON with an instanceUrl"))
-
-			return
-		}
-
-		to, ok := returnTarget(req.ReturnTo)
+		start, ok := readForgejoStart(w, r, deps)
 		if !ok {
-			writeJSON(w, http.StatusBadRequest, fieldErrorBody("returnTo", returnToProblem))
-
 			return
 		}
 
-		raw := strings.TrimSpace(req.InstanceURL)
-
-		clientID, err := forgejoClientID(r.Context(), deps, strings.TrimSpace(req.ClientID), raw)
-		if err != nil {
-			serverError(w, r, err, "could not read the connection")
-
-			return
-		}
-
-		if field, msg := forgejoStartProblem(clientID, raw); msg != "" {
-			writeJSON(w, http.StatusBadRequest, fieldErrorBody(field, msg))
-
-			return
-		}
-
-		writeJSON(w, http.StatusOK, connectionAuthorizeResponse{AuthorizeURL: deps.ForgejoOAuth.BeginPublic(raw, clientID, to)})
+		writeJSON(w, http.StatusOK, connectionAuthorizeResponse{AuthorizeURL: deps.ForgejoOAuth.BeginPublic(start.instance, start.clientID, start.to)})
 	}
+}
+
+type forgejoStart struct {
+	instance, clientID string
+	to                 oauth.ReturnTo
+}
+
+// readForgejoStart reads and checks a start request. It answers the request
+// itself and returns false when that is no good.
+func readForgejoStart(w http.ResponseWriter, r *http.Request, deps Deps) (forgejoStart, bool) {
+	var req startForgejoConnectionRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, errorBody("request body must be JSON with an instanceUrl"))
+
+		return forgejoStart{}, false
+	}
+
+	to, ok := returnTarget(req.ReturnTo)
+	if !ok {
+		writeJSON(w, http.StatusBadRequest, fieldErrorBody("returnTo", returnToProblem))
+
+		return forgejoStart{}, false
+	}
+
+	raw := strings.TrimSpace(req.InstanceURL)
+
+	clientID, err := forgejoClientID(r.Context(), deps, strings.TrimSpace(req.ClientID), raw)
+	if err != nil {
+		serverError(w, r, err, "could not read the connection")
+
+		return forgejoStart{}, false
+	}
+
+	if field, msg := forgejoStartProblem(clientID, raw); msg != "" {
+		writeJSON(w, http.StatusBadRequest, fieldErrorBody(field, msg))
+
+		return forgejoStart{}, false
+	}
+
+	return forgejoStart{instance: raw, clientID: clientID, to: to}, true
 }
 
 // handleForgejoConnectionCallback answers GET /api/v1/connections/forgejo/callback.

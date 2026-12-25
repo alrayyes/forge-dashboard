@@ -5,6 +5,13 @@
 // what a failure says. The facts are never turned into a verdict on the
 // server, so a client that wants other wording has everything it needs.
 import type { Schema } from './data/api.js';
+import type { SignInForge } from './login-oauth.js';
+
+// What a board with no owner can be set up with instead of a passkey.
+export const SETUP_FORGES: SignInForge[] = [
+  { forge: 'forgejo', label: 'Forgejo', icon: 'forgejo' },
+];
+export const SETUP_LABELS = SETUP_FORGES.map((f) => f.label).join(' or ');
 
 export type SetupInstallation = Schema<'SetupInstallation'>;
 export type SetupGitHub = Schema<'SetupGitHub'>;
@@ -329,6 +336,7 @@ export function readSetupFacts(body: unknown): SetupFacts | null {
     github: b.github,
     forgejo: b.forgejo,
     refreshed: b.refreshed === true,
+    ...(b.holding === true ? { holding: true } : {}),
   };
 }
 

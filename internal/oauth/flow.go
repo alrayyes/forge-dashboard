@@ -7,6 +7,7 @@ import (
 	"crypto/subtle"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"sync"
@@ -53,6 +54,8 @@ type attempt struct {
 	// connects an account. Each kind completes only through its own method, so
 	// a connect callback can never be fed a login state or the other way round.
 	login bool
+	// held marks a connect attempt made on a board with no owner.
+	held bool
 	// client is the address key a login was begun from.
 	client string
 	// next is the page a finished login sends the browser to, already checked
@@ -130,16 +133,16 @@ func (f *Flow) Complete(ctx context.Context, state, code string) (*oauth2.Token,
 // CompleteWith is Complete for an attempt started with BeginWith. It also
 // returns the instance that attempt named.
 func (f *Flow) CompleteWith(ctx context.Context, state, code string) (*oauth2.Token, string, error) {
-	token, instance, _, err := f.complete(ctx, state, code)
+	token, instance, _, err := f.complete(ctx, state, code, false)
 
 	return token, instance, err
 }
 
 // complete is CompleteWith that also returns the client id the attempt used
 // when it was a public one (no secret), and "" otherwise.
-func (f *Flow) complete(ctx context.Context, state, code string) (*oauth2.Token, string, string, error) {
+func (f *Flow) complete(ctx context.Context, state, code string, held bool) (*oauth2.Token, string, string, error) {
 	a, ok := f.take(state)
-	if !ok || a.login {
+	if !ok || a.login || a.held != held {
 		return nil, "", "", ErrInvalidState
 	}
 
@@ -176,6 +179,25 @@ func (f *Flow) BeginAs(endpoint oauth2.Endpoint, instance, clientID string, scop
 	f.pending[state] = attempt{cfg: cfg, instance: instance, verifier: verifier, returnTo: to, expires: f.now().Add(f.ttl)}
 
 	return cfg.AuthCodeURL(state, oauth2.S256ChallengeOption(verifier))
+}
+
+// beginHeld is BeginAs for the browser that holds setup. There is one such
+// browser, so there is one such attempt.
+func (f *Flow) beginHeld(endpoint oauth2.Endpoint, instance, clientID string, scopes []string, to ReturnTo) (string, string) {
+	state := rand.Text()
+	verifier := oauth2.GenerateVerifier()
+
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	cfg := f.cfg
+	cfg.Endpoint, cfg.ClientID, cfg.ClientSecret, cfg.Scopes = endpoint, clientID, "", scopes
+
+	f.dropExpired()
+	maps.DeleteFunc(f.pending, func(_ string, a attempt) bool { return a.held })
+	f.pending[state] = attempt{cfg: cfg, instance: instance, verifier: verifier, returnTo: to, expires: f.now().Add(f.ttl), held: true}
+
+	return cfg.AuthCodeURL(state, oauth2.S256ChallengeOption(verifier)), state
 }
 
 // BeginLogin starts an attempt to sign in to the dashboard with the forge's

@@ -2,11 +2,18 @@ import axe from 'axe-core';
 import { afterEach, expect, test, vi } from 'vitest';
 import { cdp, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import { leaveSignIn } from '#lib/data/sign-in.js';
 import {
   rememberAppCreation,
   takeAppCreation,
 } from '#lib/features/connections/index.js';
 import Setup from '../routes/setup/+page.svelte';
+
+// The real one would take the test frame away.
+vi.mock('#lib/data/sign-in.js', async (original) => ({
+  ...(await original<typeof import('#lib/data/sign-in.js')>()),
+  leaveSignIn: vi.fn(),
+}));
 
 // The first-login "Set up your board" page (#4026) over stand-in answers from
 // GET /api/v1/setup, with the app's styles: each state's words and controls,
@@ -42,10 +49,11 @@ const linked = {
     account: '',
     repositoryCount: 0,
     reachable: true,
+    registered: false as boolean,
     choices: null as { instanceUrl: string } | null,
   },
 };
-type Facts = typeof linked;
+type Facts = typeof linked & { holding?: boolean };
 
 const base: Facts = {
   ...linked,
@@ -69,7 +77,25 @@ const noApp: Facts = {
   ...base,
   github: { ...base.github, configured: false },
 };
+// A board with no owner, seen by the browser holding its setup (#8479).
+const holding: Facts = {
+  ...base,
+  holding: true,
+  refreshed: false,
+  github: { ...noApp.github },
+};
+const holdingAfterReset: Facts = {
+  ...holding,
+  forgejo: {
+    ...holding.forgejo,
+    instanceUrl: 'https://git.example.com',
+    clientId: 'demo-client',
+    registered: true,
+  },
+};
 const states: Record<string, Facts> = {
+  'holding setup': holding,
+  'holding setup after a reset': holdingAfterReset,
   'no app yet': noApp,
   'nothing linked': base,
   'install the app': installApp,
@@ -116,6 +142,9 @@ let forgejoAnswer: () => Response | Promise<Response> = () =>
   json({ error: 'not stubbed' }, 404);
 let reads = 0;
 let unstubbed: string[] = [];
+let session: { signedInWith?: string } = {};
+let released = 0;
+let releaseStatus = 204;
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -123,9 +152,19 @@ const json = (body: unknown, status = 200) =>
     headers: { 'Content-Type': 'application/json' },
   });
 
+function stubAuth(path: string, init?: RequestInit) {
+  if (path === '/api/v1/auth/session')
+    return json({ username: 'owner', ...session });
+  if (path !== '/api/v1/auth/setup-hold' || init?.method !== 'DELETE') return;
+  released++;
+  return new Response(null, { status: releaseStatus });
+}
+
 function stub(input: RequestInfo | URL, init?: RequestInit) {
   const path = new URL(String(input), window.location.origin).pathname;
   if (path === '/api/version') return Promise.resolve(json({ version: 'dev' }));
+  const auth = stubAuth(path, init);
+  if (auth) return Promise.resolve(auth);
   if (path === '/api/v1/setup') {
     reads++;
     return Promise.resolve(answer());
@@ -186,6 +225,10 @@ afterEach(async () => {
   expect(unstubbed, 'requests with no stubbed answer').toEqual([]);
   unstubbed = [];
   reads = 0;
+  session = {};
+  released = 0;
+  releaseStatus = 204;
+  vi.mocked(leaveSignIn).mockClear();
   appWrites = [];
   manifestAnswer = () => json({ error: 'not stubbed' }, 500);
   appPut = () =>
@@ -211,7 +254,9 @@ const escapeRe = (words: string) =>
 // Substring match, like the e2e's getByText.
 const text = (words: string | RegExp) =>
   page.getByText(
-    typeof words === 'string' ? new RegExp(escapeRe(words)) : words,
+    typeof words === 'string'
+      ? new RegExp(escapeRe(words).replaceAll(' ', '\\s+'))
+      : words,
   );
 const attr = (locator: { element(): Element }, name: string) =>
   locator.element().getAttribute(name);
@@ -670,6 +715,86 @@ test('reflow: at 320px wide and 175% text nothing scrolls sideways', async () =>
     screen.unmount();
     style.remove();
   }
+});
+
+test('holding setup: only Forgejo, and signing in makes the owner', async () => {
+  await open(holding);
+  await expect
+    .element(
+      text(
+        "Sign in with Forgejo in step 2 and this board is yours. You'll sign in with that account from now on.",
+      ),
+    )
+    .toBeVisible();
+  await expect.element(text('This makes you the owner.')).toBeVisible();
+  await expect.element(button('Sign in with Forgejo')).toBeVisible();
+  await expect
+    .element(
+      text(
+        "While you're here, nobody else can set up this board. That lasts an hour, then what you entered is deleted.",
+      ),
+    )
+    .toBeVisible();
+  expect(page.getByRole('heading', { name: 'GitHub' }).elements()).toHaveLength(
+    0,
+  );
+  expect(button('Sign out').elements()).toHaveLength(0);
+  expect(
+    page.getByRole('link', { name: /Skip for now|Continue/ }).elements(),
+  ).toHaveLength(0);
+});
+
+test('holding setup after a reset: the app is registered and filled in', async () => {
+  await open(holdingAfterReset);
+  await expect.element(text('Registered.')).toBeVisible();
+  await expect
+    .element(page.getByLabelText('Instance address'))
+    .toHaveValue('https://git.example.com');
+  await expect
+    .element(page.getByLabelText('Client ID'))
+    .toHaveValue('demo-client');
+});
+
+test('holding setup: a cancelled sign-in says the board has no owner yet', async () => {
+  await open(holding, '?error=access_denied');
+  await expect
+    .element(alert())
+    .toHaveTextContent(
+      "Signing in with Forgejo was cancelled or denied, so this board has no owner yet. Try step 2 again when you're ready.",
+    );
+});
+
+test('holding setup: Choose another way releases it and goes back', async () => {
+  await open(holding);
+  await button('Choose another way').click();
+
+  await expect
+    .poll(() => vi.mocked(leaveSignIn).mock.calls)
+    .toEqual([['/login.html']]);
+  expect(released).toBe(1);
+});
+
+test('holding setup: a release that fails is said, and nothing moves', async () => {
+  releaseStatus = 500;
+  await open(holding);
+  await button('Choose another way').click();
+
+  await expect
+    .element(alert())
+    .toHaveTextContent('That did not work. Try again.');
+  expect(leaveSignIn).not.toHaveBeenCalled();
+});
+
+test('signed in with Forgejo: the page says who owns the board', async () => {
+  session = { signedInWith: 'Forgejo' };
+  const owner = {
+    ...linked,
+    forgejo: { ...linked.forgejo, linked: true, account: 'demo-owner' },
+  };
+  await open(owner);
+  await expect
+    .element(text('Signed in as demo-owner. You own this board.'))
+    .toBeVisible();
 });
 
 test('Sign out is on the page', async () => {
