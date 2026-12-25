@@ -1,9 +1,11 @@
 package forgejo_test
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -20,8 +22,8 @@ import (
 // than a few per refresh, and never for an item without comments.
 
 // commentForge serves repo alrayyes/a with the issues and pull requests the test
-// gives, and a comment list that answers by page, one comment to a page, so the
-// last comment is the page numbered like the count. It counts the comment reads.
+// gives, and a comment list that answers as Forgejo's does: every comment, the
+// oldest first, whatever page is asked for. It counts the comment reads.
 type commentForge struct {
 	mu    sync.Mutex
 	reads []string
@@ -33,6 +35,27 @@ type commentForge struct {
 	issues  []map[string]any
 	pulls   []map[string]any
 	reviews []map[string]any
+}
+
+// comments is the whole list of item number: comment n of it is by "newest-n",
+// written n hours into the day and edited a day later.
+func (f *commentForge) comments(number int) []map[string]any {
+	count := f.grown
+	for _, item := range append(append([]map[string]any(nil), f.issues...), f.pulls...) {
+		if item["number"] == number {
+			count = max(count, item["comments"].(int))
+		}
+	}
+	out := []map[string]any{}
+	for n := 1; n <= count && !f.empty; n++ {
+		out = append(out, map[string]any{
+			"id": n, "user": map[string]any{"login": "newest-" + strconv.Itoa(n)},
+			"created_at": fmt.Sprintf("2026-12-20T%02d:00:00Z", n),
+			"updated_at": fmt.Sprintf("2026-12-21T%02d:00:00Z", n),
+		})
+	}
+
+	return out
 }
 
 func (f *commentForge) readPaths() []string {
@@ -74,19 +97,13 @@ func (f *commentForge) serve(t *testing.T) *forgejo.Client {
 
 			return
 		}
-		if f.empty {
-			writeJSON(t, w, []map[string]any{})
-
-			return
+		var number int
+		for part := range strings.SplitSeq(r.URL.Path, "/") {
+			if n, err := strconv.Atoi(part); err == nil {
+				number = n
+			}
 		}
-		page, _ := strconv.Atoi(r.URL.Query().Get("page"))
-		if f.grown > page {
-			w.Header().Set("Link", "<http://"+r.Host+r.URL.Path+"?limit=1&page="+strconv.Itoa(f.grown)+">; rel=\"last\"")
-		}
-		writeJSON(t, w, []map[string]any{{
-			"id": page, "user": map[string]any{"login": "newest-" + strconv.Itoa(page)},
-			"created_at": "2026-12-20T10:00:00Z", "updated_at": "2026-12-21T10:00:00Z",
-		}})
+		writeJSON(t, w, f.comments(number))
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
@@ -111,9 +128,9 @@ func TestListOpenIssues_SaysWhoWroteTheNewestComment(t *testing.T) {
 	require.Len(t, issues, 1)
 	require.NotNil(t, issues[0].CommentCount)
 	assert.Equal(t, 3, *issues[0].CommentCount)
-	assert.Equal(t, "newest-3", issues[0].LastCommentBy, "the page numbered like the count holds the newest")
+	assert.Equal(t, "newest-3", issues[0].LastCommentBy, "the list is oldest first, so the last holds the newest")
 	require.NotNil(t, issues[0].LastCommentAt)
-	assert.Equal(t, "2026-12-20T10:00:00Z", issues[0].LastCommentAt.Format("2006-01-02T15:04:05Z07:00"), "its creation, not its edit")
+	assert.Equal(t, "2026-12-20T03:00:00Z", issues[0].LastCommentAt.Format("2006-01-02T15:04:05Z07:00"), "its creation, not its edit")
 	assert.Len(t, f.readPaths(), 1)
 }
 
@@ -268,7 +285,7 @@ func TestListOpenPullRequests_ReadsTheCommentsAgainOnlyWhenThePullRequestChanged
 	assert.Len(t, f.readPaths(), 1)
 }
 
-func TestListOpenIssues_TakesTheLastPageWhenCommentsArrivedAfterTheCount(t *testing.T) {
+func TestListOpenIssues_TakesTheNewestWhenCommentsArrivedAfterTheCount(t *testing.T) {
 	t.Parallel()
 	f := &commentForge{grown: 4, issues: []map[string]any{issueWith(1, 3, "2026-12-21T10:00:00Z")}}
 
@@ -276,10 +293,10 @@ func TestListOpenIssues_TakesTheLastPageWhenCommentsArrivedAfterTheCount(t *test
 
 	require.NoError(t, err)
 	assert.Equal(t, "newest-4", issues[0].LastCommentBy)
-	assert.Len(t, f.readPaths(), 2)
+	assert.Len(t, f.readPaths(), 1)
 }
 
-func TestListOpenIssues_AnEmptyPageLeavesTheCommentsUnknown(t *testing.T) {
+func TestListOpenIssues_AnEmptyListLeavesTheCommentsUnknown(t *testing.T) {
 	t.Parallel()
 	f := &commentForge{empty: true, issues: []map[string]any{issueWith(1, 2, "2026-12-21T10:00:00Z")}}
 
