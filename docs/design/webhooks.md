@@ -411,6 +411,38 @@ Asking Forgejo for the branch would answer every push, and was turned down. It
 sends no ETag, so that read can't be cached or made conditional, and each one is
 a full request. The runs list is read anyway, so this check costs none.
 
+### The push differences that are left
+
+The record read on 2026-12-25 covered pushes compared since 2026-12-20:
+
+| Forge   | Agreed | Differed | Counted under               | Cause                            |
+| ------- | ------ | -------- | --------------------------- | -------------------------------- |
+| GitHub  | 2321   | 1        | `main commit behind`        | the read trailed the delivery    |
+| Forgejo | 832    | 12       | `main commit behind`        | the runs list trailed the branch |
+| Forgejo | -      | 53       | `commit`, the earlier label | unknown, and can't be recovered  |
+
+- **GitHub, behind.** The read still held the commit the branch was at before
+  the push. A newer push doesn't look like that, so this isn't one that landed
+  between the delivery and the read. Either GitHub answered the read with the
+  old tip, or the branch was force pushed back and that push's delivery had not
+  arrived. The record can't say which.
+- **Forgejo, behind.** The default branch's commit comes from the Actions runs,
+  and either the pushed commit's run didn't exist yet, or the branch was force
+  pushed back to a commit that ran earlier. Such a read now counts as nothing, as
+  described above, so this class no longer grows.
+- **Forgejo, `commit`.** Counted before a difference named its row and whether
+  the read was behind. The logs that named the commits are gone.
+
+A newer push that lands between a delivery and its read, and whose own delivery
+arrives later, is taken back and so appears in no count. How often that happened
+is not recorded.
+
+Both forges' push counts hold a difference, and proof allows none, so no push
+tip is proven: a push sets no commit on any row, and its rows are still read.
+The counts last as long as the connection, so more agreements don't change that.
+Marking a pull request rests on its own head and base counts, described under
+[The rechecking cue](#the-rechecking-cue).
+
 ## Pull requests and issues that change state
 
 A delivery that closes, merges or reopens a pull request is also remembered and,
