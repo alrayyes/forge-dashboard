@@ -270,13 +270,14 @@ The endpoint offers these tools:
 | `get_server_event_facets`         | How many events each filter of the list would keep, with the others applied. |
 | `get_settings`                    | Your settings. The webhook token and secret stay out.                        |
 | `set_pull_request_auto_update`    | Turns automatic branch update on or off for one pull request.                |
+| `retry_pull_request_auto_update`  | Retries a failed automatic branch update.                                    |
 | `request_pull_request_bot_rebase` | Asks Dependabot or Renovate to rebase, or Dependabot to recreate.            |
 | `cancel_pull_request_bot_rebase`  | Takes back a rebase asked of Renovate.                                       |
 
-Three tools write. `set_pull_request_auto_update` changes only this app's own
-setting. The two bot rebase tools write to the forge, and take the same checks
-and refusal codes as the buttons do. Several of the reads spend forge request
-budget.
+Four tools write. `set_pull_request_auto_update` changes only this app's own
+setting. The retry tool and the two bot rebase tools write to the forge, and take
+the same checks and refusal codes as the buttons do. Several of the reads spend
+forge request budget.
 
 ## First-login setup
 

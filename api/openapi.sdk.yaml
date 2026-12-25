@@ -2280,6 +2280,56 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/v1/pull-requests/auto-update/retry:
+    post:
+      operationId: retryPullRequestAutoUpdate
+      summary: Retry a failed automatic branch update
+      description: |
+        Ends the wait that follows a failed automatic branch update and runs
+        the automatic update again at once. The 202 comes back before the forge
+        has answered. The outcome arrives on the dashboard stream:
+        `autoUpdate.failure` goes when the update is accepted, and carries the
+        new `reason` and `failedAt` when it isn't. Nothing is sent if automatic
+        updates have been turned off for the pull request meanwhile. A rebase
+        asked of Dependabot or Renovate records no failure, so there is nothing
+        to retry for it (409).
+      tags: [pull-requests]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PullRequestActionRequest"
+      responses:
+        "202":
+          description: The update is being tried again.
+        "400":
+          description: |
+            The request body wasn't valid JSON, `forge` wasn't a known forge,
+            `fullName` wasn't "owner/repo", or `number` wasn't positive.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: The dashboard doesn't hold that pull request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
+        "409":
+          description: The pull request has no failed automatic update to retry.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
   /api/v1/pull-requests/auto-update:
     post:
       operationId: setPullRequestAutoUpdate

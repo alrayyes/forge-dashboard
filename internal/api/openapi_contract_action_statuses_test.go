@@ -95,6 +95,7 @@ func TestContract_PullRequestActionStatusesMatchTheHandlers(t *testing.T) {
 		"/api/v1/pull-requests/hide":               {"400", "401", "409", "500"},
 		"/api/v1/pull-requests/unhide":             local,
 		"/api/v1/pull-requests/auto-update":        {"400", "401", "404", "500"},
+		"/api/v1/pull-requests/auto-update/retry":  {"400", "401", "404", "409"},
 		"/api/v1/repos/auto-update-branch/enable":  local,
 		"/api/v1/repos/auto-update-branch/disable": local,
 		"/api/v1/repos/rebase-bots/enable":         local,
