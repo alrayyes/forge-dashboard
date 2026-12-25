@@ -29,9 +29,10 @@ var mcpToolOperations = map[string]string{
 	"get_server_events":            "listServerEvents",
 	"get_server_event_facets":      "getServerEventFacets",
 
-	"set_pull_request_auto_update": "setPullRequestAutoUpdate",
-	"set_repo_default":             "setRepoDefault",
-	"set_page_auto_update":         "setPageAutoUpdate",
+	"set_pull_request_auto_update":   "setPullRequestAutoUpdate",
+	"retry_pull_request_auto_update": "retryPullRequestAutoUpdate",
+	"set_repo_default":               "setRepoDefault",
+	"set_page_auto_update":           "setPageAutoUpdate",
 
 	"request_pull_request_bot_rebase": "postPullRequestBotRebase",
 	"cancel_pull_request_bot_rebase":  "cancelPullRequestBotRebase",

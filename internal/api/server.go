@@ -498,6 +498,7 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("POST /api/v1/pull-requests/hide", auth.RequireAuth(deps.AuthStore)(handlePullRequestHide(deps)))
 	mux.Handle("POST /api/v1/pull-requests/unhide", auth.RequireAuth(deps.AuthStore)(handlePullRequestUnhide(deps)))
 	mux.Handle("POST /api/v1/pull-requests/auto-update", auth.RequireAuth(deps.AuthStore)(handlePullRequestAutoUpdate(deps)))
+	mux.Handle("POST /api/v1/pull-requests/auto-update/retry", auth.RequireAuth(deps.AuthStore)(handlePullRequestAutoUpdateRetry(deps)))
 	mux.Handle("POST /api/v1/pull-requests/auto-merge/cancel", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handlePullRequestAutoMergeCancel(deps))))
 	mux.Handle("POST /api/v1/pull-requests/close", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handlePullRequestClose(deps))))
 	mux.Handle("POST /api/v1/pull-requests/reopen", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handlePullRequestReopen(deps))))

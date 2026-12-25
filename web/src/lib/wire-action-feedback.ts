@@ -11,6 +11,8 @@ import type { Forge, IssueItem, PullRequestItem } from '#lib/data/wire.js';
 import {
   createActionFeedback,
   createActionLocks,
+  createFailedUpdate,
+  postAutoUpdateRetry,
   refreshCountdown,
 } from '#lib/features/actions/index.js';
 import { UPDATING_LOCK } from '#lib/features/forge-health/index.js';
@@ -33,6 +35,12 @@ export type ActionFeedbackPage = {
 };
 
 export function wireActionFeedback(page: ActionFeedbackPage) {
+  const failedUpdate = createFailedUpdate({
+    pulls: () => page.dashboard.pulls,
+    post: postAutoUpdateRetry,
+    changed: () => feedbackUI.syncRows(),
+    announce: (message) => feedback.announce(message),
+  });
   // Per-pull-request action feedback (#714): inline row lines and the
   // toast stack. State lives here, outside the DOM, so it
   // outlasts every redraw and snapshot.
@@ -42,7 +50,10 @@ export function wireActionFeedback(page: ActionFeedbackPage) {
     liveTarget: () =>
       page.boardDialog().key() !== null ? page.liveElement() : null,
     countdownText: () => refreshCountdown(page.feed.nextPollAt),
-    rowLines: (key) => page.reruns().rerunLines(key),
+    rowLines: (key) => [
+      ...page.reruns().rerunLines(key),
+      ...failedUpdate.lines(key),
+    ],
     revealRow: (key) => page.revealRow(key),
     // The write may have landed before the connection dropped, so the row
     // is read again from the server before the action is offered anew.
