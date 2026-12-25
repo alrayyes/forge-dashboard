@@ -1,5 +1,12 @@
 # Changelog
 
+## [24.17.0](https://github.com/alrayyes/forge-dashboard/compare/v24.16.0...v24.17.0) (2026-12-25)
+
+
+### Features
+
+* **web:** show counts on the Settings, Repositories filter pills ([#8677](https://github.com/alrayyes/forge-dashboard/issues/8677)) ([9f2e955](https://github.com/alrayyes/forge-dashboard/commit/9f2e955c0280ab5f1885cd9abc65f1601b0aba90))
+
 ## [24.16.0](https://github.com/alrayyes/forge-dashboard/compare/v24.15.0...v24.16.0) (2026-12-25)
 
 

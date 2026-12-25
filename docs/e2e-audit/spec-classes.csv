@@ -241,7 +241,6 @@ polling-only.spec.ts,11.125,14,5,C,web/src/lib/polling-only.test.ts,7.2
 popup-focus-fallback-sites.spec.ts,4.289,7,0,C,,4.3
 pr-author-avatar.spec.ts,5.956,13,7,A,,2.7
 pr-auto-update.spec.ts,20.546,13,5,C,,12.6
-pr-details-cache.spec.ts,32.246,13,12,A,,2.5
 pr-details-description-scroll.spec.ts,21.686,5,5,A,,0.0
 pr-details-dialog.spec.ts,42.13,38,26,A,,13.3
 pr-details-images.spec.ts,22.962,11,11,A,,0.0

@@ -134,6 +134,6 @@ test('a filter change removes a result about the earlier list', async () => {
 
   await autoUpdate().click();
   await saysOff();
-  await page.getByRole('radio', { name: 'Forgejo', checked: false }).click();
+  await page.getByRole('radio', { name: /^Forgejo/, checked: false }).click();
   await expect.poll(text).toBe('');
 });

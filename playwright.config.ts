@@ -182,7 +182,6 @@ const singleUserSpecs = [
   '**/repo-logo.spec.ts',
   '**/repo-author-multi-select.spec.ts',
   '**/author-choices-per-forge.spec.ts',
-  '**/pr-details-cache.spec.ts',
   '**/details-kept-current.spec.ts',
   '**/pr-details-restart-retry.spec.ts',
   '**/pr-details-dialog.spec.ts',

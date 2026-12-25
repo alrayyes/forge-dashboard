@@ -877,12 +877,18 @@ jobs:
           if-no-files-found: error
 
   # The stories' play functions and the *.component.ts files, in Chromium
-  # (#3626). Its own job, with no catalog build before it.
+  # (#3626). Its own job, with no catalog build before it, split into shards
+  # because one job no longer fits the timeout (#8676).
+  # scripts/component-test-shards.test.ts holds the matrix and the total together.
   component-tests:
     needs: changes
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     container:
       image: ghcr.io/alrayyes/ci-playwright:1.66.1@sha256:e3638759da6e23af581a7306fa17afe1055a2558eb6c98d4673b23b31368771e
       options: --ipc=host --init
@@ -892,7 +898,8 @@ jobs:
         run: bash scripts/check-image-bun.sh
       - run: bun install --frozen-lockfile
       - name: run the component tests
-        run: bun run test:components
+        working-directory: web
+        run: bun run test:components --shard=${{ matrix.shard }}/3
 
   # Biome leads for every file type it supports -- linting.md. Same command
   # the pre-push hook runs, so the two can't drift.
