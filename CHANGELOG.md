@@ -1,5 +1,12 @@
 # Changelog
 
+## [24.18.0](https://github.com/alrayyes/forge-dashboard/compare/v24.17.0...v24.18.0) (2026-12-25)
+
+
+### Features
+
+* **web:** put Sort and Group on the search row ([#8653](https://github.com/alrayyes/forge-dashboard/issues/8653)) ([5e691d2](https://github.com/alrayyes/forge-dashboard/commit/5e691d22e04bcc03ff3b93689db4ae8e9857e69a))
+
 ## [24.17.0](https://github.com/alrayyes/forge-dashboard/compare/v24.16.0...v24.17.0) (2026-12-25)
 
 
