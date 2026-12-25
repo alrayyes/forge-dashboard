@@ -192,7 +192,6 @@ const singleUserSpecs = [
   '**/pr-details-restart-retry.spec.ts',
   '**/pr-details-dialog.spec.ts',
   '**/pr-details-description-scroll.spec.ts',
-  '**/pr-details-dependabot-description.spec.ts',
   '**/pr-details-images.spec.ts',
   '**/pr-details-short-viewport.spec.ts',
   '**/pr-details-title-code.spec.ts',
