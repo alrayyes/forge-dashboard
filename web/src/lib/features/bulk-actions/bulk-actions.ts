@@ -4,6 +4,7 @@
 // what only it knows: the rows' state, and the per-row action each run goes
 // through, so a failure shows on its row with that row's retry.
 
+import { pageSwitchLabel } from '../../auto-update';
 import {
   type Bot,
   leftOutLine,
@@ -62,6 +63,22 @@ export type BulkButtonState = {
   // Reads as unavailable, and a press does nothing.
   pending: boolean;
   busy: boolean;
+  // The page keeps itself up to date: the switch that says so stands where the
+  // button was (#8611).
+  kept?: boolean;
+  // Nothing waits on a press, so a phone header holding it can still stick.
+  idle?: boolean;
+};
+
+// The two bulk actions that can be chosen once or kept on.
+export type KeepKind = 'update' | 'rebase';
+
+// What the dialog's "Keep" choice runs.
+export type KeepOffer = {
+  // False where the server didn't take it.
+  save: () => Promise<boolean>;
+  // Called once the dialog has closed on a save that held.
+  done: () => void;
 };
 
 // What Rebase all's button is described by.
@@ -82,6 +99,8 @@ type Buttons = {
     focusElsewhere: () => void,
   ) => void;
   summarise: (summary: RebaseSummary) => void;
+  // Puts focus on whatever stands where the action's button does.
+  focus: (kind: KeepKind) => void;
 };
 
 type Dialogs<Row extends BulkRow> = {
@@ -89,11 +108,15 @@ type Dialogs<Row extends BulkRow> = {
   openRebaseAll: (
     plan: ReturnType<typeof rebaseAllPlan<Row>>,
     onconfirm: () => void,
+    keep: KeepOffer,
   ) => void;
   openUpdateAll: (
     rows: readonly Row[],
     onconfirm: (shown: Row[], unticked: Row[]) => void,
+    keep: KeepOffer,
   ) => void;
+  // Shows or hides the line above the rows that says their switches are locked.
+  keptLine: (kind: KeepKind, on: boolean) => void;
   rerunDialog: () =>
     | {
         isOpen: () => boolean;
@@ -134,6 +157,13 @@ export type BulkPage<Row extends BulkRow> = {
   focusElsewhere: () => void;
   // Redraws the board, keeping focus.
   redraw: () => void;
+  // The page-wide setting behind "Keep updating" and "Keep rebasing".
+  keep: {
+    on: (kind: KeepKind) => boolean;
+    // How many pull requests the page lists, whatever the filters show.
+    listed: () => number;
+    save: (kind: KeepKind, on: boolean) => Promise<boolean>;
+  };
   rebase: {
     requested: (item: Row) => boolean;
     // False when the request was refused.
@@ -226,6 +256,52 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
     page.buttons()?.draw(kind, state, focusElsewhere);
   }
 
+  // ---- Keep updating and keep rebasing (#8611) ----
+
+  // A turn off that is out, and one the server refused.
+  const turning = { update: false, rebase: false };
+  const refusedOff = { update: false, rebase: false };
+  const redrawKept = (kind: KeepKind) =>
+    kind === 'update' ? drawUpdate() : drawRebase();
+
+  async function save(kind: KeepKind, on: boolean) {
+    const ok = await page.keep.save(kind, on);
+    redrawKept(kind);
+    return ok;
+  }
+
+  const keepOffer = (kind: KeepKind): KeepOffer => ({
+    save: () => save(kind, true),
+    done: () => {
+      redrawKept(kind);
+      page.buttons()?.focus(kind);
+    },
+  });
+
+  async function turnOff(kind: KeepKind) {
+    if (turning[kind]) return;
+    if (refusedOff[kind]) page.say(kind, '');
+    turning[kind] = true;
+    redrawKept(kind);
+    const ok = await page.keep.save(kind, false);
+    turning[kind] = false;
+    refusedOff[kind] = !ok;
+    redrawKept(kind);
+    const name = pageSwitchLabel(kind === 'rebase');
+    if (!ok) page.say(kind, `Couldn't turn off ${name}. It's still on.`);
+  }
+
+  // What the header draws of the setting. A run in progress keeps its button,
+  // where the progress is counted.
+  function keptState(kind: KeepKind) {
+    const on = page.keep.on(kind);
+    page.dialogs()?.keptLine(kind, on);
+    return {
+      kept: on && !runs[kind].active(),
+      busy: runs[kind].active() || turning[kind],
+    };
+  }
+
   // ---- Rebase all, on the Bots page (#2859) ----
 
   function rebasePlan() {
@@ -241,14 +317,27 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
     const plan = rebasePlan();
     const asking = plan.eligible.length;
     const run = runs.rebase.current();
+    const { kept, busy } = keptState('rebase');
     button('rebase', {
-      show: showRebaseAll(plan, runs.rebase.active()),
+      show:
+        showRebaseAll(plan, runs.rebase.active()) ||
+        kept ||
+        page.keep.listed() > 0,
       label: run
         ? rebaseProgressLabel(run.done, run.total)
         : rebaseAllLabel(asking),
-      pending: runs.rebase.active() || asking === 0,
-      busy: runs.rebase.active(),
+      pending: busy,
+      busy,
+      kept,
+      idle: !busy && (kept || asking === 0),
     });
+    summariseRebase(plan);
+  }
+
+  // The line under the Rebase all button: how far behind, and why some are
+  // left out.
+  function summariseRebase(plan: ReturnType<typeof rebasePlan>) {
+    const asking = plan.eligible.length;
     const reasons = [...plan.blockedReasons];
     if (plan.behind > 0 && asking === 0 && reasons.length === 0)
       reasons.push('None can be asked to rebase now.');
@@ -276,9 +365,15 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
   }
 
   function openRebase() {
-    const plan = rebasePlan();
-    if (plan.eligible.length === 0) return;
-    page.dialogs()?.openRebaseAll(plan, () => void runRebase());
+    if (runs.rebase.active()) return;
+    if (page.keep.on('rebase')) return void turnOff('rebase');
+    page
+      .dialogs()
+      ?.openRebaseAll(
+        rebasePlan(),
+        () => void runRebase(),
+        keepOffer('rebase'),
+      );
   }
 
   // One after another, so a forge sees a steady trickle and not a burst.
@@ -340,28 +435,35 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
     if (!page.buttons()?.has('update')) return;
     const plan = updatePlan();
     const run = runs.update.current();
+    const { kept, busy } = keptState('update');
     button(
       'update',
       {
-        show: showUpdateAll(plan, runs.update.active()),
+        show:
+          showUpdateAll(plan, runs.update.active()) ||
+          kept ||
+          page.keep.listed() > 0,
         label: run
           ? updateProgressLabel(run.done, run.total)
           : updateAllLabel(plan.eligible.length),
-        pending: runs.update.active(),
-        busy: runs.update.active(),
+        pending: busy,
+        busy,
+        kept,
+        idle: !busy && (kept || plan.eligible.length === 0),
       },
       updateSummed ? () => page.dialogs()?.focusSummary('update') : undefined,
     );
   }
 
   function openUpdate() {
-    const { eligible } = updatePlan();
-    if (runs.update.active() || eligible.length === 0) return;
+    if (runs.update.active()) return;
+    if (page.keep.on('update')) return void turnOff('update');
     page
       .dialogs()
       ?.openUpdateAll(
-        eligible,
+        updatePlan().eligible,
         (shown, unticked) => void runUpdate(shown, unticked),
+        keepOffer('update'),
       );
   }
 

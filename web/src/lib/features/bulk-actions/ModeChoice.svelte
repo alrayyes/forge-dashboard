@@ -1,0 +1,74 @@
+<!--
+@component
+"Once, now" or keeping on, side by side at the top of a bulk action's confirm.
+Once is off where there is nothing to do now. Each label's height is the
+app's tap floor (style.css).
+-->
+<script lang="ts">
+  let {
+    name,
+    keeping,
+    keepLabel,
+    nothing,
+    onpick,
+  }: {
+    name: string;
+    keeping: boolean;
+    keepLabel: string;
+    /** What there is nothing of to do once, or undefined where there is. */
+    nothing?: "update" | "rebase";
+    onpick: (keep: boolean) => void;
+  } = $props();
+</script>
+
+<fieldset class="keep-mode">
+  <legend class="sr-only">How often</legend>
+  <label>
+    <input
+      type="radio"
+      {name}
+      checked={!keeping}
+      disabled={nothing !== undefined}
+      onchange={() => onpick(false)}
+    />
+    {nothing ? `Once, now (nothing to ${nothing})` : "Once, now"}
+  </label>
+  <label>
+    <input
+      type="radio"
+      {name}
+      checked={keeping}
+      onchange={() => onpick(true)}
+    />
+    {keepLabel}
+  </label>
+</fieldset>
+
+<style>
+  :global(.keep-mode):where(*) {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 24px;
+    margin: 0 0 8px;
+    padding: 0;
+    border: 0;
+  }
+  :global(.keep-mode label):where(*) {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.875rem;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  :global(.keep-mode label:has(input:disabled)):where(*) {
+    color: var(--ink-2);
+    cursor: default;
+  }
+  :global(.keep-mode input):where(*) {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--accent);
+  }
+</style>

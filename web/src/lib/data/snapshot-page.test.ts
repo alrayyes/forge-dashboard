@@ -73,10 +73,17 @@ const view = (o: Record<string, unknown> = {}) =>
     botChanged: new Set<string>(),
     reachabilityChanged: false,
     issueSettingsChanged: false,
+    pageKeptChanged: false,
     ...o,
   }) as never;
 
 describe('the snapshot page', () => {
+  test('a page switched to be kept redraws the rows and their button', () => {
+    const { calls, page: p } = page();
+    p.draw(view({ pageKeptChanged: true }));
+    expect(calls).toContain('renderPRBoard');
+  });
+
   test('an accepted snapshot clears the error unless the banner is showing', () => {
     const a = page();
     a.page.accept();

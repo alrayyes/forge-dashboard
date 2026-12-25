@@ -6772,20 +6772,41 @@ footer a[aria-current="page"] {
   border-radius: 6px;
   cursor: pointer;
 }
-/* Running keeps the accent and full contrast. Unavailable (Rebase all with
-   nothing it can ask) goes quiet: grey text and a dashed grey border, both
-   still clear of 4.5:1 and 3:1. */
+/* Kept on (#8611), a switch stands where the button was, in the same box. */
+.bulk-kept-switch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 4px 8px;
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.bulk-kept-switch .row-action-switch {
+  inline-size: 34px;
+  block-size: 20px;
+  border-radius: 10px;
+}
+.bulk-kept-switch .row-action-thumb,
+.bulk-kept-switch .row-action-spinner {
+  inline-size: 12px;
+  block-size: 12px;
+}
+.bulk-kept-switch .row-action-thumb {
+  border-width: 6px;
+}
+/* Running keeps the accent and full contrast. */
 .rebase-all-button[aria-disabled="true"],
 .update-all-button[aria-disabled="true"],
 .rerun-all-button[aria-disabled="true"] {
   cursor: default;
-}
-.rebase-all-button[aria-disabled="true"]:not([data-busy]),
-.update-all-button[aria-disabled="true"]:not([data-busy]),
-.rerun-all-button[aria-disabled="true"]:not([data-busy]) {
-  color: var(--ink-2);
-  border-color: var(--ink-3);
-  border-style: dashed;
 }
 .rebase-all-button[data-busy]::before,
 .update-all-button[data-busy]::before,
@@ -6835,8 +6856,11 @@ footer a[aria-current="page"] {
 /* A phone or small screen (760px and narrower): Sort and Group take a row of
    their own, and each action is a full-width 44px button, one per line. */
 @media (width <= 760px) {
-  /* With the stacked buttons showing, the header is far taller than 64px. */
-  section.board > .board-head:has(.bulk-action:not([hidden])) {
+  /* With the stacked buttons showing, the header is far taller than 64px.
+     One with nothing to do, or the switch in its place, always stands there
+     while the page lists a pull request (#8611), and doesn't release it. */
+  section.board
+    > .board-head:has(.bulk-action:not([hidden]) > button:not([data-idle])) {
     position: static;
   }
   .board-head-controls {
@@ -6902,8 +6926,12 @@ footer a[aria-current="page"] {
   .board-head-controls:has(.board-sorting) {
     display: contents;
   }
+  /* Narrow enough for two buttons to share the selects' line. */
   .board-sorting {
-    flex: 1 1 21.5rem;
+    flex: 1 1 17rem;
+  }
+  .board-head-controls .board-sorting select.group-select {
+    flex: 1 1 8rem;
   }
   /* The title box gives way, so it shares a line with Live. */
   .board-head-controls .text-filter {
@@ -6922,6 +6950,8 @@ footer a[aria-current="page"] {
   }
   .bulk-action > button {
     min-height: 30px;
+    /* So both selects keep their labels beside two buttons. */
+    min-width: 6rem;
   }
   /* "N hidden" joins the heading's line, and Live goes up beside it, ahead of
      Sort, Group and the buttons, so Live doesn't take a line of its own and

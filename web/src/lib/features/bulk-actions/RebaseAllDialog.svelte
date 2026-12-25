@@ -17,8 +17,11 @@ Cancel and Escape ask for nothing.
   import { flushSync } from "svelte";
   import { bulkConfirmTitle } from "#lib/bulk-copy.js";
   import { syncScrollRegion } from "#lib/scroll-region.js";
+  import type { KeepOffer } from "./bulk-actions.js";
   import BulkLine from "./BulkLine.svelte";
   import ConfirmDialog from "./ConfirmDialog.svelte";
+  import { createKeepChoice } from "./keep-choice.svelte.js";
+  import ModeChoice from "./ModeChoice.svelte";
 
   let dialog = $state<HTMLDialogElement>();
   let list: HTMLUListElement;
@@ -27,14 +30,22 @@ Cancel and Escape ask for nothing.
   let confirmed = () => {};
   let stopScroll: (() => void) | null = null;
 
+  const keep = createKeepChoice();
+  const nothing = $derived(plan !== undefined && !plan.eligible.length);
+
   function stopWatching() {
     stopScroll?.();
     stopScroll = null;
   }
 
-  export function open(lines: RebaseAllLines, onconfirm: () => void) {
+  export function open(
+    lines: RebaseAllLines,
+    onconfirm: () => void,
+    keepOffer?: KeepOffer,
+  ) {
     plan = lines;
     confirmed = onconfirm;
+    keep.reset(keepOffer, lines.eligible.length === 0);
     // The lines must be there to be measured.
     flushSync();
     dialog?.showModal();
@@ -43,6 +54,7 @@ Cancel and Escape ask for nothing.
     // A list that scrolls is a named tab stop, for as long as it scrolls
     // (#3402): the viewport and text size can change while this is open.
     stopWatching();
+    if (keep.keeping) return;
     stopScroll = syncScrollRegion(list, {
       label: `Pull requests to rebase (${lines.eligible.length})`,
     });
@@ -56,12 +68,52 @@ Cancel and Escape ask for nothing.
 
 <ConfirmDialog name="rebase-all" bind:element={dialog} onclose={stopWatching}>
   <h2 id="rebase-all-title">
-    {plan
-      ? bulkConfirmTitle("Rebase", plan.eligible.length)
-      : "Rebase pull requests?"}
+    {#if keep.keeping}
+      Keep bot pull requests rebased?
+    {:else}
+      {plan
+        ? bulkConfirmTitle("Rebase", plan.eligible.length)
+        : "Rebase pull requests?"}
+    {/if}
   </h2>
-  <p>Asks Dependabot and Renovate to rebase. Nothing is pushed by you.</p>
-  <ul bind:this={list} class="rebase-all-list" id="rebase-all-list">
+  {#if keep.offered}
+    <ModeChoice
+      name="rebase-all-mode"
+      keeping={keep.keeping}
+      keepLabel="Keep rebasing"
+      nothing={nothing ? "rebase" : undefined}
+      onpick={keep.pick}
+    />
+  {/if}
+  {#if keep.keeping}
+    <div class="keep-text">
+      <p>
+        Asks Dependabot and Renovate to rebase every bot pull request that falls
+        behind, including new ones, whatever the filters show. This includes
+        repositories where Rebase bots is off and pull requests you switched off
+        yourself.
+      </p>
+      <p>
+        If a Dependabot pull request's checks fail after a rebase request,
+        Dependabot is asked to recreate it. A Dependabot branch someone else
+        pushed to is updated by the dashboard. Where Dependabot commands aren't
+        available, those pull requests are left alone.
+      </p>
+      <p>
+        Each merge puts the other branches behind, so this can start many CI
+        runs. Turn it off with the Auto-rebase all switch.
+      </p>
+    </div>
+  {/if}
+  <p hidden={keep.keeping}>
+    Asks Dependabot and Renovate to rebase. Nothing is pushed by you.
+  </p>
+  <ul
+    bind:this={list}
+    class="rebase-all-list"
+    id="rebase-all-list"
+    hidden={keep.keeping}
+  >
     {#each plan?.eligible ?? [] as line (line)}
       <BulkLine item={line.item} />
     {/each}
@@ -69,7 +121,7 @@ Cancel and Escape ask for nothing.
   <div
     class="rebase-all-left-out"
     id="rebase-all-left-out"
-    hidden={!plan?.leftOut.length}
+    hidden={keep.keeping || !plan?.leftOut.length}
   >
     <h3 id="rebase-all-left-out-title">
       {plan ? `Left out (${plan.leftOut.length})` : "Left out"}
@@ -84,6 +136,11 @@ Cancel and Escape ask for nothing.
       {/each}
     </ul>
   </div>
+  {#if keep.failed}
+    <p class="keep-failed" role="alert">
+      Couldn't turn on Auto-rebase all. It's still off.
+    </p>
+  {/if}
   <div class="rebase-all-actions">
     <button
       bind:this={cancel}
@@ -93,8 +150,14 @@ Cancel and Escape ask for nothing.
     >
       Cancel
     </button>
-    <button type="button" id="rebase-all-confirm" onclick={confirm}>
-      Rebase
+    <button
+      type="button"
+      id="rebase-all-confirm"
+      aria-disabled={keep.saving ? "true" : undefined}
+      onclick={() =>
+        keep.keeping ? keep.save(() => dialog?.close()) : confirm()}
+    >
+      {keep.keeping ? "Keep rebasing" : "Rebase"}
     </button>
   </div>
   <p class="rebase-all-hint keyboard-only">Esc closes this.</p>

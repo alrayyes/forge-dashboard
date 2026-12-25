@@ -1,7 +1,6 @@
 # Act on many pull requests
 
-Three buttons in a page header act on every pull request the filters leave.
-A filter that narrows the list narrows the count in the label.
+Three header buttons act on the pull requests your filters leave.
 
 | Button                  | Where                  | What it does                              |
 | ----------------------- | ---------------------- | ----------------------------------------- |
@@ -9,8 +8,19 @@ A filter that narrows the list narrows the count in the label.
 | **Rebase all**          | Bots                   | Asks each out-of-date bot to rebase.      |
 | **Rerun failed checks** | Pull requests and Bots | Restarts the failed jobs of failing ones. |
 
-A button shows only while it has something to do. When none is left, it goes
-away and focus moves to the filter named **All**.
+**Update all** and **Rebase all** stay while the page lists any pull request.
+With nothing to do they show no count. **Rerun failed checks** shows only while
+a failed pull request is listed.
+
+## Once, or keep updating
+
+**Update all** and **Rebase all** first ask how long for:
+
+- **Once, now** acts on the pull requests in the list, and stops there.
+- **Keep updating** (**Keep rebasing** on Bots) saves a setting for the whole
+  page. [What it covers](keep-a-page-up-to-date.md). Updates can start many CI runs.
+
+With nothing to do, **Once, now** reads **nothing to update** and is off.
 
 ## Update all
 
@@ -27,8 +37,7 @@ Escape updates nothing. The button then reads **Updating 2 of 4** as it goes.
 **Rebase all (6)** asks Dependabot and Renovate to rebase, through the same
 actions the rows use. The dashboard pushes nothing itself. The dialog lists
 the pull requests it will rebase, then a **Left out** group with a reason for
-each, such as a rebase already requested. With none to ask, the button is
-greyed out and the dialog won't open. Progress reads **Rebasing 3 of 6**.
+each, such as a rebase already requested. Progress reads **Rebasing 3 of 6**.
 
 ## Rerun failed checks
 
@@ -37,8 +46,8 @@ asking the forge, and that costs requests. So it asks only when you press the
 button. The dialog reads `Checking 2 of 5.` meanwhile, then shows **Will rerun**
 and **Can't rerun**, each with its reason.
 
-A pull request lands in **Can't rerun** when a rerun is already queued, its
-forge is locked, or the job runs on an external CI. If every answer is no, the
+**Can't rerun** covers a rerun already queued, a locked forge
+and an external CI job. If every answer is no, the
 dialog is titled **Nothing to rerun**. Progress reads **Rerunning 2 of 3**.
 When it ends, a notice offers **View details** with each refusal and its
 reason.

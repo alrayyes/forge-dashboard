@@ -772,10 +772,21 @@ open the page says there is nothing to review.
 ## Keeping a page up to date
 
 The Pull requests page and the Bots page each have a setting, saved on the
-server, that keeps every pull request on the page up to date. It has no control
-in the browser yet: `PUT /api/v1/pull-requests/auto-update/pages` and the
-`set_page_auto_update` MCP tool set it, and the dashboard reports both as
-`pageAutoUpdate`.
+server, that keeps every pull request on the page up to date. The browser,
+`PUT /api/v1/pull-requests/auto-update/pages` and the `set_page_auto_update`
+MCP tool set it, and the dashboard reports both as `pageAutoUpdate`.
+
+In the browser, the **Update all** (Bots: **Rebase all**) dialog offers **Once,
+now** or **Keep updating** (**Keep rebasing**), and says what is left alone and
+that many CI runs can start. While the setting is on, an **Auto-update all**
+(**Auto-rebase all**) switch replaces the button. Focus follows from one to the
+other. A run in progress keeps the button, which counts it. Every covered row's
+switch, and the one in its dialog, is on and `aria-disabled`: the rows are
+described by one line above the list, and the dialog carries its own note. A
+refused save is said on the page and the switch shows the saved state.
+
+The button stays while the page lists any pull request. With nothing to do it
+has no count, and **Once, now** is disabled with **Keep updating** chosen.
 
 While it is on, it overrides repositories whose auto-update is off and each pull
 request's own choice, and the pull request says `page` in `autoUpdate.source`.

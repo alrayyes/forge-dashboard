@@ -209,9 +209,9 @@ test('the header counts the run while a request is open', async ({ page }) => {
   await expect(page.locator('#update-all-status')).toHaveText(
     'Update requested for 2.',
   );
-  // The button is gone, so focus is on what it did (#6189).
+  // The button stays, without a count, and keeps focus (#8611).
   await expect(running).toBeHidden();
-  await expect(page.locator('#update-all-status')).toBeFocused();
+  await expect(page.getByRole('button', { name: /^Update all/ })).toBeFocused();
   await expectNoAxeViolations(page);
 });
 
@@ -243,9 +243,9 @@ test('a row a refusal locked is no longer counted', async ({ page }) => {
   await expect(
     page.locator('#pr-rows .row', { hasText: 'Change number 3' }),
   ).toContainText('The pull request has conflicts.');
-  await expect(page.getByRole('button', { name: /^Update all/ })).toHaveCount(
-    0,
-  );
+  await expect(
+    page.getByRole('button', { name: 'Update all', exact: true }),
+  ).toBeVisible();
   await expectNoAxeViolations(page);
 });
 
@@ -258,13 +258,18 @@ test('Escape on the confirm updates nothing', async ({ page }) => {
   expect(posts).toEqual([]);
 });
 
-test('with nothing to update the button and its line are not shown', async ({
+test('with nothing to update the button has no count and Once is off', async ({
   page,
 }) => {
   await open(page, [pr(1, { allowedActions: [] })]);
-  await expect(page.locator('.board-head')).toBeVisible();
-  await expect(page.locator('.update-all')).toBeHidden();
-  await expect(page.getByRole('button', { name: /Update all/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Update all', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(
+    dialog.getByRole('radio', { name: 'Once, now (nothing to update)' }),
+  ).toBeDisabled();
+  await expect(
+    dialog.getByRole('radio', { name: 'Keep updating' }),
+  ).toBeChecked();
 });
 
 test('Update all sits in the header controls, not in a strip under the header', async ({
@@ -408,12 +413,6 @@ test('the strip stays through a run and the button shows its progress', async ({
   );
 });
 
-test('with nothing to update the strip is hidden', async ({ page }) => {
-  await open(page, [pr(1, { allowedActions: [] })]);
-  await expect(page.locator('.board-head')).toBeVisible();
-  await expect(page.locator('.update-all')).toBeHidden();
-});
-
 test(`the strip passes axe in light and dark`, async ({ page }) => {
   for (const scheme of ['light', 'dark'] as const) {
     await test.step(`${scheme}`, async () => {
@@ -474,7 +473,7 @@ test('a rate-limited forge draws no row button and no Update all count', async (
   await expect(row.getByRole('button', { name: 'Update branch' })).toHaveCount(
     0,
   );
-  await expect(page.locator('#update-all-button')).not.toBeVisible();
+  await expect(page.locator('#update-all-button')).toHaveText('Update all');
 });
 
 test('a healthy forge counts the rows that draw Update branch', async ({
@@ -550,7 +549,7 @@ test('a refused update is counted again', async ({ page }) => {
   await expect(all).toHaveText('Update all (2)');
 });
 
-test('taking the last counted row removes the button and keeps focus', async ({
+test('taking the last counted row drops the count and keeps focus', async ({
   page,
 }) => {
   await open(page, [pr(1)]);
@@ -567,8 +566,8 @@ test('taking the last counted row removes the button and keeps focus', async ({
   await rowUpdate(page, 1).evaluate((el) => {
     (el as HTMLElement).click();
   });
-  await expect(all).toBeHidden();
-  await expect(page.locator('body')).not.toBeFocused();
+  await expect(all).toHaveText('Update all');
+  await expect(all).toBeFocused();
   await expectNoAxeViolations(page);
   release();
 });

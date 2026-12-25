@@ -1,5 +1,7 @@
+import axe from 'axe-core';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, test } from 'vitest';
+import { page } from 'vitest/browser';
 import BulkButtons from './BulkButtons.svelte';
 import type { BulkKind } from './bulk-actions';
 
@@ -155,6 +157,17 @@ test('drawing a button shows its block, label and state', () => {
   expect(button?.hasAttribute('data-busy')).toBe(false);
 });
 
+test('an idle button or switch is marked, so a phone header can stay put', () => {
+  const { el, part } = render('pulls');
+  const control = () => el.querySelector('#update-all-button');
+  part.draw('update', { ...shown, idle: true }, () => {});
+  expect(control()?.hasAttribute('data-idle')).toBe(true);
+  part.draw('update', { ...shown, idle: true, kept: true }, () => {});
+  expect(control()?.hasAttribute('data-idle')).toBe(true);
+  part.draw('update', shown, () => {});
+  expect(control()?.hasAttribute('data-idle')).toBe(false);
+});
+
 test('a press is answered unless the button is pending', () => {
   const pressed: BulkKind[] = [];
   const { el, part } = render('bots', (kind) => pressed.push(kind));
@@ -209,6 +222,84 @@ test('the summary fills what Rebase all is described by', () => {
     '1 failing',
   );
 });
+
+// Kept on, a switch stands where the button was (#8611).
+test.each([
+  ['pulls', 'update', 'Auto-update all'],
+  ['bots', 'rebase', 'Auto-rebase all'],
+] as const)('on %s a kept page shows the %s switch', (view, kind, name) => {
+  const pressed: BulkKind[] = [];
+  const { el, part } = render(view, (k) => pressed.push(k));
+  part.draw(kind, { ...shown, kept: true }, () => {});
+
+  const control = el.querySelector<HTMLButtonElement>(`#${kind}-all-button`);
+  expect(control?.getAttribute('role')).toBe('switch');
+  expect(control?.getAttribute('aria-checked')).toBe('true');
+  expect(control?.textContent?.trim()).toBe(name);
+  control?.click();
+  expect(pressed).toEqual([kind]);
+
+  part.draw(
+    kind,
+    { ...shown, kept: true, busy: true, pending: true },
+    () => {},
+  );
+  const busy = el.querySelector<HTMLButtonElement>(`#${kind}-all-button`);
+  expect(busy?.getAttribute('aria-disabled')).toBe('true');
+});
+
+test('focus follows from the button to the switch and back', () => {
+  const { el, part } = render('pulls');
+  const control = () => el.querySelector<HTMLElement>('#update-all-button');
+  const unused = () => {
+    throw new Error('focus left the block');
+  };
+  part.draw('update', shown, unused);
+  control()?.focus();
+
+  part.draw('update', { ...shown, kept: true }, unused);
+  expect(control()?.getAttribute('role')).toBe('switch');
+  expect(document.activeElement).toBe(control());
+
+  part.draw('update', shown, unused);
+  expect(control()?.hasAttribute('role')).toBe(false);
+  expect(document.activeElement).toBe(control());
+});
+
+test('focus can be put on whatever stands there', () => {
+  const { el, part } = render('bots');
+  part.draw('rebase', { ...shown, kept: true }, () => {});
+  part.focus('rebase');
+
+  expect(document.activeElement).toBe(el.querySelector('#rebase-all-button'));
+});
+
+test.each(
+  (['light', 'dark'] as const).flatMap((scheme) =>
+    [320, 390, 768, 1280].map((width) => ({ scheme, width })),
+  ),
+)(
+  'the switch is axe clean and fits, $scheme at $width',
+  async ({ scheme, width }) => {
+    await page.viewport(width, 720);
+    document.documentElement.setAttribute('data-theme', scheme);
+    const { el, part } = render('pulls');
+    el.style.background = 'var(--surface)';
+    part.draw('update', { ...shown, kept: true }, () => {});
+
+    const control = el.querySelector('#update-all-button') as HTMLElement;
+    expect(control.getBoundingClientRect().height).toBeGreaterThanOrEqual(
+      width <= 760 ? 44 : 30,
+    );
+    const { violations } = await axe.run(el, {
+      runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
+    });
+    expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+    expect(el.scrollWidth).toBeLessThanOrEqual(el.clientWidth);
+    document.documentElement.removeAttribute('data-theme');
+    await page.viewport(1280, 720);
+  },
+);
 
 test('each page says which buttons it has', () => {
   const has = (view: 'pulls' | 'bots' | 'releases') => {

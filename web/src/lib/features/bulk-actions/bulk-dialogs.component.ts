@@ -39,6 +39,35 @@ test('the bot page draws the Rebase and Rerun dialogs', () => {
   ]);
 });
 
+test.each([
+  [
+    'pulls',
+    'update',
+    'Auto-update all is on, so Auto-update is on for every pull request here and its switches are locked.',
+  ],
+  [
+    'bots',
+    'rebase',
+    'Auto-rebase all is on, so Auto-update is on for every bot pull request here and its switches are locked.',
+  ],
+] as const)(
+  'on %s one line says why the switches are locked',
+  (view, kind, words) => {
+    const el = document.body.appendChild(document.createElement('div'));
+    const part = mount(BulkDialogs, { target: el, props: { view } });
+    mounted.push(part);
+    flushSync();
+    const line = () => el.querySelector('#page-auto-update-line');
+    expect(line()).toBeNull();
+
+    part.keptLine(kind, true);
+    expect(line()?.textContent?.replace(/\s+/g, ' ').trim()).toBe(words);
+
+    part.keptLine(kind, false);
+    expect(line()).toBeNull();
+  },
+);
+
 test('the other pages draw none', () => {
   const el = draw('releases');
 

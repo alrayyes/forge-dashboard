@@ -60,6 +60,7 @@ const BOARD_KEYS = [
   'queuedActions',
   'readIntervalSeconds',
   'recentlyStarted',
+  'pageAutoUpdate',
 ] as const satisfies readonly (keyof Schema<'BoardFacts'>)[];
 
 const sameSubject = (a: Subject, b: Subject): boolean =>

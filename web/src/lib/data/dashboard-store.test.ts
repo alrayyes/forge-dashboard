@@ -96,6 +96,21 @@ function harness() {
 }
 
 describe('the one handler', () => {
+  test('says when a page is switched to be kept, and only then', () => {
+    const h = harness();
+    const kept = { pullRequests: true, bots: false };
+    h.apply({});
+    h.apply({ generatedAt: T2, pageAutoUpdate: kept });
+    h.apply({ generatedAt: T3, pageAutoUpdate: { ...kept } });
+
+    expect([0, 1, 2].map((i) => h.view(i).pageKeptChanged)).toEqual([
+      false,
+      true,
+      false,
+    ]);
+    expect(h.store.pageAutoUpdate).toEqual(kept);
+  });
+
   test('starts empty', () => {
     const { store } = harness();
     expect(store.generatedAt).toBeNull();
