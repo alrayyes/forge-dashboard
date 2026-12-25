@@ -12,9 +12,9 @@ import { test } from './server-fixture';
 // opening row a poll removed. Each path hands the pop-up a fallback
 // (`drawnFallback(POPUP_CANDIDATES)`) and the pop-up re-checks every candidate at close
 // time, so a stale id costs one skipped candidate and never the page (#4417).
-// Companion to dialog-chain-close-focus.spec.ts, which drives the pull request
-// side. Mocks /api/v1/dashboard and the details endpoints only and writes no
-// saved state.
+// Companion to web/src/lib/dashboard-dialog-chain-focus.component.ts, which
+// drives the pull request side. Mocks /api/v1/dashboard and the details
+// endpoints only and writes no saved state.
 
 const NOW = new Date();
 const ago = (minutes: number) =>

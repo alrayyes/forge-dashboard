@@ -13,8 +13,8 @@ import {
 
 // The merge-wait chip as the row draws it: the words, the tooltip that opens on
 // keyboard focus and describes the chip, and a chip that passes axe in both
-// colour schemes. These were the chip checks in tests/merge-wait-chip.spec.ts;
-// what stays there is where the chip sits in a real row (#5931).
+// colour schemes. Where the chip sits in a real row is in
+// dashboard-wait-row.component.ts (#5931).
 
 afterEach(() => {
   document.body.replaceChildren();

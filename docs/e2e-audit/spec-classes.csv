@@ -10,7 +10,6 @@ advisories-dialog-cached-list.spec.ts,3.413,2,0,C,web/src/lib/advisories-dialog.
 ambiguous-action-outcome.spec.ts,10.916,7,4,A,,4.7
 armed-behind-status.spec.ts,30.945,10,3,C,,21.7
 armed-row-large-text.spec.ts,5.409,3,3,A,,0.0
-armed-update-branch-one-line.spec.ts,25.252,14,10,A,,7.2
 armed-wait-reason.spec.ts,4.019,4,1,C,,3.0
 audit-log.spec.ts,36.977,34,20,A,web/src/lib/audit-log-facets.test.ts;web/src/lib/audit-log-query.test.ts;web/src/lib/audit-log-read.test.ts;web/src/lib/audit-log-view.test.ts,15.2
 auth-single-user.spec.ts,15.687,16,3,C,,12.7
@@ -70,7 +69,6 @@ dependabot-recreate-menu.spec.ts,7.83,11,5,C,web/src/lib/features/actions/depend
 dependabot-stale-actions-layout.spec.ts,4.189,1,1,A,web/src/lib/features/actions/dependabot.test.ts,0.0
 details-kept-current.spec.ts,6.346,2,2,A,,0.0
 details-phone-sheet.spec.ts,6.862,2,2,A,,0.0
-dialog-chain-close-focus.spec.ts,44.363,20,20,A,,0.0
 dialog-patches-in-place.spec.ts,16.147,4,1,C,,12.1
 dialog-scroll-lock.spec.ts,4.233,3,3,A,,0.0
 earlier-data-once.spec.ts,16.877,11,7,A,web/src/lib/earlier-data.test.ts,6.1
@@ -189,7 +187,6 @@ main-branches-page.spec.ts,47.359,37,15,C,,28.2
 main-branches-server-copy.spec.ts,6.505,7,0,B,,6.5
 main-branches-stream.spec.ts,1.633,4,0,C,,1.6
 mentioned-tickets.spec.ts,25.535,20,13,A,,8.9
-merge-wait-chip.spec.ts,30.095,25,12,C,web/src/lib/wait-chip.component.ts (proven),15.6
 merged-pr-pill.spec.ts,15.148,12,7,A,,6.3
 milestones-page.spec.ts,,8,2,C,,0.0
 mobile-filters.spec.ts,17.924,13,9,A,,5.5
@@ -208,7 +205,6 @@ nav-pills.spec.ts,7.926,20,7,C,,5.2
 nav-public-pages.spec.ts,7.248,5,3,A,,2.9
 nav-telemetry-pills.spec.ts,8.205,12,5,C,,4.8
 nav.spec.ts,9.968,10,6,A,web/src/lib/nav-counts-hint.test.ts;web/src/lib/nav-counts-live.test.ts;web/src/lib/nav-counts-live-server.test.ts;web/src/lib/nav-counts-next.test.ts;web/src/lib/nav-labels.test.ts;web/src/lib/nav-link-shown.test.ts;web/src/lib/nav-pill-contrast.test.ts,4.0
-no-label-wait-title.spec.ts,41.975,1,1,A,,0.0
 one-line-wait.spec.ts,11.664,4,2,A,,5.8
 one-solid-per-row.spec.ts,20.978,1,1,A,,0.0
 out-of-date-filter.spec.ts,13.667,8,2,C,,10.3
