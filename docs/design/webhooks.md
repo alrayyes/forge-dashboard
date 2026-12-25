@@ -543,11 +543,14 @@ Forgejo sends no event per check. It sends `action_run_success` or
 rerun or a job moves. The dashboard keeps each as a run fact and, when it next
 reads that commit's checks, sets it against what the read says of the run. A run
 that agrees counts once towards the `check` row of `get_webhook_fact_stats` for
-Forgejo. A run the read finds still going, or ended another way, counts as a
-difference. Nothing is shown from these deliveries, and Forgejo's checks are
+Forgejo. A run the read finds ended another way counts as a difference, and so
+does a first attempt the read finds still going after its delivery. A rerun
+keeps the run's id, so a read that finds the run unfinished with a job past its
+first attempt counts nothing, and the held run is forgotten until a delivery says
+it ended again. Nothing is shown from these deliveries, and Forgejo's checks are
 still read from the forge: they are not applied to the snapshot and CI polling
 is unchanged. The record exists to show whether those deliveries can be
-believed, including after a rerun, before anything relies on them.
+believed, including how a rerun ends, before anything relies on them.
 
 ## Targeted fetches
 

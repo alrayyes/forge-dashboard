@@ -107,7 +107,7 @@ func TestReadDelivery(t *testing.T) {
 		"commit id too long":          {"X-Forgejo-", "status", `{"sha":"` + longest + `a",` + repo + `}`, named("status", "")},
 
 		"action run succeeded":      {"X-Forgejo-", "action_run_success", finished("success"), ran(named("action_run_success", "success"), dashboard.CheckConclusionSuccess)},
-		"action run failed":         {"X-Gitea-", "action_run_failure", finished("failure"), ran(named("action_run_failure", "failure"), dashboard.CheckConclusionFailure)},
+		"action run failed":         {"X-Gitea-", "action_run_failure", strings.Replace(finished("failure"), `"status":"success"`, `"status":"failure"`, 1), ran(named("action_run_failure", "failure"), dashboard.CheckConclusionFailure)},
 		"action run, other header":  {"X-Forgejo-", "push", finished("success"), ran(named("push", "success"), dashboard.CheckConclusionSuccess)},
 		"action run, status header": {"X-Forgejo-", "status", finished("success"), ran(named("status", "success"), dashboard.CheckConclusionSuccess)},
 		"repository beats the run's": {
