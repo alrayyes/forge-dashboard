@@ -79,7 +79,7 @@ const answer = {
   readIntervalSeconds: 30,
 };
 
-// What the server holds of the person's filters.
+// What the page last sent the server of the person's filters.
 let saved: unknown = {};
 
 beforeEach(async () => {
@@ -101,8 +101,10 @@ beforeEach(async () => {
     if (path === '/api/v1/status')
       return Promise.resolve(json({ phase: 'ready', version: 'dev' }));
     if (path === '/api/v1/settings/filter-state') {
-      if (init?.body) saved = JSON.parse(String(init.body));
-      return Promise.resolve(json(saved));
+      // The server's copy is recorded and never given back, so a saved pick
+      // can only come back from the cookie.
+      if (init?.method === 'PUT') saved = JSON.parse(String(init.body));
+      return Promise.resolve(json({}));
     }
     unstubbed.push(`${init?.method ?? 'GET'} ${path}`);
     return Promise.resolve(json({ error: 'not stubbed' }, 404));
