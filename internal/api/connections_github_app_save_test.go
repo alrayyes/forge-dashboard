@@ -65,6 +65,19 @@ func (f *fakeAppVerifier) Verify(_ context.Context, appID int64, _ string) (api.
 	return id, nil
 }
 
+// VerifyClientID answers as GitHub does when the client ID signs: the App ID
+// comes from the answer.
+func (f *fakeAppVerifier) VerifyClientID(_ context.Context, _, _ string) (api.GitHubAppIdentity, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls++
+	if f.err != nil {
+		return api.GitHubAppIdentity{}, f.err
+	}
+
+	return f.identity, nil
+}
+
 func (f *fakeAppVerifier) callCount() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()

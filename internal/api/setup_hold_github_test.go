@@ -265,6 +265,39 @@ func TestSetupHoldGitHub_AResetBoardsUnreadableAppIsReplaced(t *testing.T) {
 	assert.Equal(t, int64(333), app.ID)
 }
 
+func TestSetupHoldGitHub_AnAppIsEnteredWithoutItsAppID(t *testing.T) {
+	t.Parallel()
+	g := newGitHubHoldBoard(t)
+	g.verifier.identity.ID = 222
+	hold := g.take(t)
+
+	resp, body := g.send(t, http.MethodPut, "/api/v1/connections/github/app",
+		`{"clientId":"Iv1.entered","clientSecret":"S","privateKey":"K"}`, hold)
+	require.Equal(t, http.StatusOK, resp.StatusCode, body)
+	g.finish(t, goodCode(g.signIn(t, hold)), hold)
+
+	app, found := g.savedApp(t)
+	require.True(t, found)
+	assert.Equal(t, int64(222), app.ID)
+	// Without an App ID a webhook is wanted unless refused.
+	assert.True(t, app.WebhookRequested)
+	assert.Len(t, g.creator.hookCalls(), 1)
+}
+
+// The holder is here to sign in, which takes the client secret.
+func TestSetupHoldGitHub_AnAppWithoutItsClientSecretIsRefused(t *testing.T) {
+	t.Parallel()
+	g := newGitHubHoldBoard(t)
+	hold := g.take(t)
+
+	resp, body := g.send(t, http.MethodPut, "/api/v1/connections/github/app",
+		`{"clientId":"Iv1.entered","privateKey":"K"}`, hold)
+
+	assert.Equal(t, http.StatusBadRequest, resp.StatusCode, body)
+	assert.Contains(t, body, `"field":"clientSecret"`)
+	assert.Zero(t, g.verifier.callCount())
+}
+
 // An App saved under another key can't be used, so the holder can give one.
 func TestSetupHoldGitHub_AnAppThatCannotBeReadIsReplaced(t *testing.T) {
 	t.Parallel()

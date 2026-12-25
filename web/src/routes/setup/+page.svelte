@@ -31,6 +31,7 @@
     suspendedLabel,
     type SetupFacts,
   } from "#lib/setup.js";
+  import type { Schema } from "#lib/data/api.js";
   import { goToSignIn, leaveSignIn, signOut } from "#lib/data/sign-in.js";
 
   // Outside the (app) group: this is where a board with nothing linked lands,
@@ -98,7 +99,10 @@
         headers: { Accept: "application/json" },
       });
       if (!res.ok) return;
-      const session = (await res.json()) as { signedInWith?: string };
+      const session = (await res.json()) as Pick<
+        Schema<"SessionUser">,
+        "signedInWith"
+      >;
       owner = session.signedInWith === "Forgejo" ? account : "";
     } catch {
       // The line is a nicety; the page works without it.

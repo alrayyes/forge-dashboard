@@ -136,6 +136,11 @@ func handleHeldAppSave(deps Deps, secret string, until time.Time) http.HandlerFu
 		if !ok || !canSaveGitHubApp(w, r, deps) || refuseSecondApp(w, r, deps, secret) {
 			return
 		}
+		if in.ClientSecret == nil {
+			writeJSON(w, http.StatusBadRequest, fieldErrorBody("clientSecret", "clientSecret is needed to sign in with the app"))
+
+			return
+		}
 
 		ctx := context.WithoutCancel(r.Context())
 
@@ -145,8 +150,8 @@ func handleHeldAppSave(deps Deps, secret string, until time.Time) http.HandlerFu
 		}
 
 		app := settings.GitHubApp{
-			ID: in.AppID, ClientID: in.ClientID, Slug: identity.Slug, Name: identity.Name, Owner: identity.Owner,
-			ClientSecret: in.ClientSecret, PrivateKeyPEM: in.PrivateKey, WebhookRequested: in.Webhook,
+			ID: identity.ID, ClientID: in.ClientID, Slug: identity.Slug, Name: identity.Name, Owner: identity.Owner,
+			ClientSecret: *in.ClientSecret, PrivateKeyPEM: in.PrivateKey, WebhookRequested: in.wantsWebhook(),
 		}
 		if !deps.heldApp.add(secret, app, until) {
 			writeJSON(w, http.StatusConflict, errorBody(messageAppAlready))

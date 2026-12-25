@@ -249,7 +249,8 @@ describe('the address, tip and wiring of a pill', () => {
 
 // A pill in a dialog for a pull request in a repository the dashboard does not
 // track links to the forge in a new tab, so a click leaves the dialog open
-// (#4461). The page wiring is foreign-relation-pill.spec.ts.
+// (#4461). The page wiring is
+// dashboard-foreign-relation-pill.component.ts.
 describe('a pill for a pull request in an untracked repository', () => {
   const foreign = (over: Partial<LinkedPullRequest> = {}) =>
     pr({
