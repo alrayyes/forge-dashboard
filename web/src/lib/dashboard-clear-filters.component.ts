@@ -113,7 +113,35 @@ const DEPENDENCY_DASHBOARD_ISSUE = {
   housekeeping: true,
 };
 
-async function mountWith(view: 'issues' | 'pulls', pullRequests: object[]) {
+const OTHER_ISSUE = {
+  ...DEPENDENCY_DASHBOARD_ISSUE,
+  number: 5,
+  title: 'Add a sensor',
+  housekeeping: false,
+};
+const MILESTONE_ISSUE = {
+  ...OTHER_ISSUE,
+  number: 6,
+  title: 'Fix the pump',
+  milestone: {
+    number: 1,
+    title: 'v1',
+    state: 'open',
+    dueOn: null,
+    openCount: 1,
+    closedCount: 0,
+    complete: true,
+    url: 'https://example.com/m/1',
+  },
+};
+
+async function mountWith(
+  view: 'issues' | 'pulls',
+  pullRequests: object[],
+  issues: object[] = [DEPENDENCY_DASHBOARD_ISSUE],
+  // The count line once drawn: the Dependency Dashboard row is hidden.
+  count = '0 of 1 issue',
+) {
   answer = {
     generatedAt: stamp,
     forges: [
@@ -126,7 +154,7 @@ async function mountWith(view: 'issues' | 'pulls', pullRequests: object[]) {
     ],
     repos: [],
     pullRequests,
-    issues: [DEPENDENCY_DASHBOARD_ISSUE],
+    issues,
     openIssueCount: 0,
     readIntervalSeconds: 30,
   };
@@ -135,10 +163,11 @@ async function mountWith(view: 'issues' | 'pulls', pullRequests: object[]) {
   // The first read has landed once the board draws what it answered.
   if (view === 'pulls')
     await expect.poll(prRows, { timeout: 5000 }).toBe(pullRequests.length);
-  else
+  else {
     await expect
       .poll(() => document.querySelector('#result-count')?.textContent?.trim())
-      .toBe('0 of 1 issue');
+      .toBe(count);
+  }
 }
 
 const clearButton = () =>
@@ -184,6 +213,23 @@ test('becomes enabled once a shared filter is active, and stays enabled for a CI
   await page.elementLocator(pill('ci', 'failing')).click();
   await expect.element(clearButton()).toBeVisible();
   await expect.element(clearButton()).toBeEnabled();
+});
+
+test('grouping the issues by milestone alone does not mark the list filtered (#8687)', async () => {
+  await mountWith(
+    'issues',
+    [PR_ONE, PR_TWO],
+    [MILESTONE_ISSUE, OTHER_ISSUE],
+    '2 issues',
+  );
+
+  await page.elementLocator(groupSelect()).selectOptions('milestone');
+
+  await expect
+    .poll(() => document.querySelector('.milestone-heading'))
+    .not.toBeNull();
+  expect(document.querySelector<HTMLElement>('#result-tag')?.hidden).toBe(true);
+  await expect.element(clearButton()).toBeDisabled();
 });
 
 test('clicking resets every shared filter, group-by and the CI pill in one action, re-renders the board, and disables itself again', async () => {
