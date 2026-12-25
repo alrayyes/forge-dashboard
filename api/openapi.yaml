@@ -162,12 +162,22 @@ paths:
       description: |
         Unauthenticated, and only while the board has no owner. Holds setup
         for this browser for one hour and sets an HttpOnly cookie. Meanwhile
-        this browser may call `GET /api/v1/setup`,
-        `POST /api/v1/setup/forgejo-instance` and
-        `POST /api/v1/connections/forgejo` without a session, and finishing
-        that sign-in makes its Forgejo account the owner, with sign-in by
-        Forgejo on. Without a session the instance has to be reachable from
-        the public internet. Other browsers can't register a passkey or start
+        this browser may call `GET /api/v1/setup` without a session, and the
+        routes of the forge it named.
+
+        For `forgejo`: `POST /api/v1/setup/forgejo-instance` and
+        `POST /api/v1/connections/forgejo`. Finishing that sign-in makes its
+        Forgejo account the owner, with sign-in by Forgejo on. Without a
+        session the instance has to be reachable from the public internet.
+
+        For `github`: `GET` and `PUT /api/v1/connections/github/app`,
+        `POST /api/v1/connections/github/app/manifest` and
+        `POST /api/v1/connections/github`. The App entered or created is kept
+        aside, in memory, and becomes the board's App only when the sign-in
+        with it finishes, which makes that GitHub account the owner, with
+        sign-in by GitHub on.
+
+        Other browsers can't register a passkey or start
         their own setup until the hold ends. Asking again from the same
         browser answers the same hold. It ends after an hour, on `DELETE`,
         or when the server restarts, and what was entered during it goes with
@@ -1688,6 +1698,11 @@ paths:
         `SettingsResponse.githubOAuthConfigured`. `returnTo` says which page
         the callback sends the browser back to (`SignInReturnTo`). The body is
         optional.
+
+        The browser holding setup for `github`
+        (`POST /api/v1/auth/setup-hold`) calls this without a session, with the
+        App it entered or one saved before. The sign-in goes back to `setup`
+        whatever `returnTo` says.
       tags: [settings]
       security: [{ bearerAuth: [] }]
       requestBody:
@@ -1711,6 +1726,18 @@ paths:
                 $ref: "#/components/schemas/Error"
         "401":
           description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: The browser holding setup started too many sign-ins. See `Retry-After`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The sign-in could not be started.
           content:
             application/json:
               schema:
@@ -1822,6 +1849,14 @@ paths:
         wins too: nothing is stored, and the browser goes to the page the
         sign-in was started from with `invalid_state`.
 
+        For the browser holding setup for `github`, it finishes the sign-in
+        started in that hold, and no other: the account becomes the owner, the
+        app kept aside is saved and applied, sign-in by GitHub is turned on,
+        a session starts and the hold ends. On an error the board still has no
+        owner and the hold stays. If the app kept aside was asked to have a
+        webhook, it is set then; when that fails the browser goes to
+        `/setup?webhook=not_set`.
+
         The same address finishes a sign-in to the dashboard begun with
         `POST /api/v1/auth/oauth/{forge}/begin`, chosen by the state, and needs
         no session. It checks the browser holds the `__Host-fd_login` cookie of
@@ -1925,7 +1960,10 @@ paths:
         `/api/v1/connections/github/app`, make the next request ask again.
 
         A signed-in browser session only: a personal API token is refused
-        with 403.
+        with 403. The exception is the browser holding setup for `github`
+        (`POST /api/v1/auth/setup-hold`), which needs no session: its `app` is
+        the one it entered or the one saved before, GitHub is not asked about
+        it, `installations` is empty and `missingPermissions` is null.
       tags: [settings]
       security: [{ cookieAuth: [] }]
       responses:
@@ -2143,7 +2181,12 @@ paths:
         already removed the sign-in.
 
         A signed-in browser session only: a personal API token is refused
-        with 403.
+        with 403. The exception is the browser holding setup for `github`,
+        which needs no session. It can enter an app only while the board has
+        none it can use, saved or entered in this hold, else 409. A saved app
+        that can't be read does not count. The app is checked the same way,
+        then kept aside until the sign-in makes its account the owner, or the
+        hold ends. Here `clientSecret` is required, since the sign-in needs it. A webhook asked for is set once the board is claimed.
       tags: [settings]
       security: [{ cookieAuth: [] }]
       requestBody:
@@ -2184,8 +2227,14 @@ paths:
         "409":
           description: |
             The server has no `ENCRYPTION_KEY`, so a secret can't be stored, or
-            another app would end the only way to sign in (`code` `last_way_in`).
-            Nothing was saved.
+            another app would end the only way to sign in (`code` `last_way_in`),
+            or the browser holding setup already has an app. Nothing was saved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: The browser holding setup saved too many times. See `Retry-After`.
           content:
             application/json:
               schema:
@@ -2258,7 +2307,11 @@ paths:
 
         Needs `ENCRYPTION_KEY`, since the app's secrets are stored encrypted.
         A signed-in browser session only: a personal API token is refused
-        with 403.
+        with 403. The exception is the browser holding setup for `github`,
+        which needs no session. Its `state` belongs to the hold instead, its
+        attempt goes back to `setup`, and it is refused with 409 while the
+        board has an app it can use, saved or created in this hold. The
+        manifest's webhook address is a placeholder until the board is claimed.
       tags: [settings]
       security: [{ cookieAuth: [] }]
       requestBody:
@@ -2296,7 +2349,7 @@ paths:
           description: |
             The server has no `ENCRYPTION_KEY`, so the app's secrets could not be
             stored, or a new app would end the only way to sign in (`code`
-            `last_way_in`).
+            `last_way_in`), or the browser holding setup already has an app.
           content:
             application/json:
               schema:
@@ -2323,8 +2376,9 @@ paths:
       description: |
         The manifest's `redirect_url`. GitHub sends the browser here with a
         temporary `code` and the `state` it was given. The state is checked
-        first: it must be one this server issued, to this browser session,
-        unused and under an hour old. It is used up by the check, so a replay
+        first: it must be one this server issued, to this browser session (or
+        to this browser's setup hold, and then the app is kept aside until the
+        sign-in instead of being stored), unused and under an hour old. It is used up by the check, so a replay
         fails. Then the server exchanges the code
         (`POST /app-manifests/{code}/conversions`,
         [docs](https://docs.github.com/en/rest/apps/apps#create-a-github-app-from-a-manifest)),
@@ -2426,8 +2480,10 @@ paths:
         false while a forge's first read is still running.
 
         The browser holding setup (`POST /api/v1/auth/setup-hold`) gets this
-        without a session. It holds only what the Forgejo step needs: nothing
-        is read from a forge, and nothing names a linked account.
+        without a session. It holds only what the setup steps need: nothing
+        is read from a forge, and nothing names a linked account. Its
+        `github.configured` is true once there is an app to sign in with,
+        saved before or entered in this hold.
       tags: [settings]
       security: [{ bearerAuth: [] }]
       responses:
@@ -8765,7 +8821,7 @@ components:
           description: When another browser's hold on setup ends. Absent otherwise.
         holding:
           type: string
-          enum: [forgejo]
+          enum: [forgejo, github]
           description: The forge this browser holds setup for. Absent otherwise.
 
     SetupHoldRequest:
@@ -8774,7 +8830,7 @@ components:
       properties:
         forge:
           type: string
-          enum: [forgejo]
+          enum: [forgejo, github]
           maxLength: 16
 
     SetupHold:
@@ -8783,7 +8839,7 @@ components:
       properties:
         forge:
           type: string
-          enum: [forgejo]
+          enum: [forgejo, github]
         expiresAt:
           type: string
           format: date-time

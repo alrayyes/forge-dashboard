@@ -161,7 +161,9 @@ func (f *Forgejo) BeginPublic(instance, clientID string, to ReturnTo) string {
 func (f *Forgejo) BeginHeld(instance, clientID string, to ReturnTo) (authURL, state string) {
 	instance = strings.TrimSuffix(instance, "/")
 
-	return f.flow.beginHeld(endpoint(instance), instance, clientID, ForgejoScopes(), to)
+	return f.flow.beginHeld(instance, to, func(c *oauth2.Config) {
+		c.Endpoint, c.ClientID, c.ClientSecret, c.Scopes = endpoint(instance), clientID, "", ForgejoScopes()
+	})
 }
 
 // endpoint is Forgejo's own OAuth routes on instance. Credentials go in the
