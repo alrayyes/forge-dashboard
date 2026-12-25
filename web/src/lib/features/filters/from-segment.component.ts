@@ -41,8 +41,13 @@ test('is a pill group of two buttons, Anyone pressed, named by its visible label
   expect(buttons().map((b) => b.dataset.from)).toEqual(['any', 'outside']);
   expect(buttons().map((b) => b.textContent?.trim())).toEqual([
     'Anyone',
-    'Outside contributors',
+    'Outside contributors 0',
   ]);
+  expect(buttons().map((b) => b.getAttribute('aria-label'))).toEqual([
+    null,
+    null,
+  ]);
+  expect(buttons()[1].title).toBe('From outside contributors');
   expect(buttons().map((b) => b.getAttribute('aria-checked'))).toEqual([
     'true',
     'false',

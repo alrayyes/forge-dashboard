@@ -39,8 +39,8 @@ Insights pages keep it for when you come back.
 
 The Blocked choice on the Issues page narrows the list by what holds an issue
 up. Pick Can start for issues with nothing open blocking them, or Blocked for
-those with at least one open blocker. Any shows both. Issues on Forgejo count
-as Can start, since that forge has no blocker links yet.
+those with at least one open blocker, each with its count. Any shows both.
+Issues on Forgejo count as Can start, since that forge has no blocker links yet.
 
 ## Refs PR
 

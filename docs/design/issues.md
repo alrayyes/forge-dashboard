@@ -634,22 +634,23 @@ The issues page filters like the pull request page: forge, repo, title, author,
 label, created and updated, plus Group by. Those filters are shared and saved
 with your other filters, so a filter set on one page is still set on the other.
 A **Refs PR** control adds Any, **Has PR**, **Closes**, **Refs only** and **No
-PR**, each with its count; the full wording is the button's tooltip. **Has PR**
-and **No PR** say whether any pull request references the issue. A close is the
-strong form of a ref, so **Has PR** splits in two: **Closes** keeps the issues
-an open pull request will close, even if another only references them, and
-**Refs only** those that are referenced and that none will close. A mention
-counts for neither. It finds the issues that are nearly done, the ones being
-worked on and the ones nothing is. Only
-this page's list is filtered by it, it is saved and restored like the others,
-and a choice no issue matches is dimmed and says why, but can still be pressed.
-On a phone it is in the Filters sheet. A value other than these in a saved
-pick is dropped on load, and so is a closing choice saved before the two
-controls were merged. The row's pills still tell a close from a ref. The
-pull-request-only controls (the CI quick filters, the quick filters for failing,
-ready, needs-review and conflicting pull requests, Show drafts) are not on the
-issues page. Which choices a page offers, and how filters are remembered, is in
-[Remember your filters](../remember-your-filters.md).
+PR**, each with its count; the full wording is the button's tooltip. **Can
+start**, **Blocked** and **Outside contributors** carry counts in the same way,
+and Any and Anyone carry none. **Has PR** and **No PR** say whether any pull
+request references the issue. A close is the strong form of a ref, so **Has PR**
+splits in two: **Closes** keeps the issues an open pull request will close, even
+if another only references them, and **Refs only** those that are referenced and
+that none will close. A mention counts for neither. It finds the issues that are
+nearly done, the ones being worked on and the ones nothing is. Only this page's
+list is filtered by it, it is saved and restored like the others, and a choice
+no issue matches is dimmed and says why, but can still be pressed. On a phone it
+is in the Filters sheet. A value other than these in a saved pick is dropped on
+load, and so is a closing choice saved before the two controls were merged. The
+row's pills still tell a close from a ref. The pull-request-only controls (the
+CI quick filters, the quick filters for failing, ready, needs-review and
+conflicting pull requests, Show drafts) are not on the issues page. Which
+choices a page offers, and how filters are remembered, is in [Remember your
+filters](../remember-your-filters.md).
 
 The issue list holds still while you read it. A refresh that would add, remove
 or move rows waits while you're scrolled below the top, a control in the list

@@ -71,6 +71,7 @@ const PRS = [
   pr(2, 'bob', 'alrayyes/lib', 'docs', {
     ci: 'success',
     autoMergeEnabled: false,
+    authorIsMe: false,
   }),
 ];
 
@@ -189,4 +190,22 @@ test('clearing the board filter offers everything again', async () => {
   await expect.poll(rows).toBe(2);
 
   expect(choices('author')).toEqual(['alice', 'bob']);
+});
+
+// #8662: the choices beside Any and Anyone carry counts too, in the bar and in
+// the phone sheet's copy, and they follow the other filters.
+const counts = (group: string) =>
+  [...document.querySelectorAll(`.${group} .filter-pill-count`)].map(
+    (n) => n.textContent,
+  );
+
+test('the Auto-merge and From counts follow the other filters', async () => {
+  // On, Off, then the sheet's On, Off.
+  await expect.poll(() => counts('am-group')).toEqual(['1', '1', '1', '1']);
+  expect(counts('from-group')).toEqual(['1', '1']);
+
+  await page.elementLocator(pill('ci', 'failing')).click();
+
+  await expect.poll(() => counts('am-group')).toEqual(['1', '0', '1', '0']);
+  expect(counts('from-group')).toEqual(['0', '0']);
 });

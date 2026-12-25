@@ -21,10 +21,12 @@
   id="from-{sheet ? 'sheet' : 'bar'}"
 >
   <FilterPill data-from="any" pressed={true}>Anyone</FilterPill>
+  <!-- The page writes the number in. -->
   <FilterPill
+    count={0}
     data-from="outside"
-    aria-label="From outside contributors"
     pressed={false}
+    title="From outside contributors"
   >
     Outside contributors
   </FilterPill>
