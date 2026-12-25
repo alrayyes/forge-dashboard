@@ -397,7 +397,7 @@ func newTestServerWithGitHubAppConfigured(t *testing.T) *httptest.Server {
 
 	db, err := sql.Open("sqlite", dbdsn.For(filepath.Join(t.TempDir(), "app.db")))
 	require.NoError(t, err)
-	t.Cleanup(func() { _ = db.Close() })
+	t.Cleanup(func() { closeDatabase(t, db) })
 
 	authStore := authpkg.NewStore(db)
 	require.NoError(t, authStore.Init(t.Context()))

@@ -117,7 +117,7 @@ func newTestServerWithDatabase(tb testing.TB, buildSources func(settingspkg.Cred
 	require.NoError(tb, os.WriteFile(dbPath, migratedDatabaseTemplate(tb), 0o600))
 	db, err := sql.Open("sqlite", dbdsn.For(dbPath))
 	require.NoError(tb, err)
-	tb.Cleanup(func() { _ = db.Close() })
+	tb.Cleanup(func() { closeDatabase(tb, db) })
 
 	authStore := authpkg.NewStore(db)
 

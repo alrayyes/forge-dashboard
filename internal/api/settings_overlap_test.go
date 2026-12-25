@@ -35,7 +35,7 @@ func newOverlapFixture(t *testing.T) *overlapFixture {
 
 	db, gate, err := sqlinterleave.Open(dbdsn.For(filepath.Join(t.TempDir(), "settings.db")))
 	require.NoError(t, err)
-	t.Cleanup(func() { _ = db.Close() })
+	t.Cleanup(func() { closeDatabase(t, db) })
 	cipher, err := settingspkg.NewCipher(testEncryptionKey(t))
 	require.NoError(t, err)
 	store := settingspkg.NewStore(db, cipher)
