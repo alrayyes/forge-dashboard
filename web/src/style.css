@@ -6946,6 +6946,12 @@ footer a[aria-current="page"] {
       select.group-select {
       padding-inline: 6px 20px;
     }
+    /* A list's search row keeps them side by side whatever their widest
+       option measures (#5896). */
+    .filter-bar-top .board-sorting select.group-select {
+      flex: 1 1 0;
+      min-width: 0;
+    }
   }
   /* At 320px with enlarged text the 13px label ran 8px under its arrow, so
      the header's selects and the clear button step down 8% there (#4849). */
