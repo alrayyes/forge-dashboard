@@ -76,7 +76,6 @@ const singleUserSpecs = [
   '**/auth-single-user.spec.ts',
   '**/board-title-width.spec.ts',
   '**/pr-row-centering.spec.ts',
-  '**/pr-row-action-centre.spec.ts',
   '**/pr-list-columns.spec.ts',
   '**/comments-column-reserved.spec.ts',
   '**/list-column-tightness.spec.ts',
