@@ -126,14 +126,26 @@ export function markChanges(
   }
 }
 
+interface Landed {
+  labels?: { name: string }[];
+  autoUpdate?: { source?: string };
+}
+
+// A page-wide switch sets every row's automatic update at once, and the switch
+// already says so: that alone marks no row (#8611).
+function cuedFields(fields: string[], before: Landed, after: Landed): string[] {
+  const pageWide = [before, after].some((r) => r.autoUpdate?.source === 'page');
+  return pageWide ? fields.filter((f) => f !== 'autoUpdate') : fields;
+}
+
 // What the page hands over when changes land: the rows' before and after, from
-// which only the labels the row gained are read.
+// which the labels the row gained and who set its automatic update are read.
 export function markLanded(
   changes: {
     key: string;
     fields: string[];
-    before: { labels?: { name: string }[] };
-    after: { labels?: { name: string }[] };
+    before: Landed;
+    after: Landed;
   }[],
   root: ParentNode = document,
 ) {
@@ -141,7 +153,7 @@ export function markLanded(
     root,
     changes.map((c) => ({
       key: c.key,
-      fields: c.fields,
+      fields: cuedFields(c.fields, c.before, c.after),
       labelsAdded: addedLabels(c.before.labels, c.after.labels),
     })),
   );
