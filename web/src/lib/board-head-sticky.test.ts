@@ -66,7 +66,7 @@ describe('card header stays in view', () => {
 
   test('a phone header with visible bulk buttons is released', () => {
     expect(css).toMatch(
-      /section\.board\s*> \.board-head:has\(\.bulk-action:not\(\[hidden\]\) > button:not\(\[data-idle\]\)\)\s*\{\s*position:\s*static/,
+      /section\.board > \.board-head:has\(\.bulk-action:not\(\[hidden\]\)\)\s*\{\s*position:\s*static/,
     );
   });
 });

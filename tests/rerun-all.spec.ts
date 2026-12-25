@@ -498,9 +498,7 @@ for (const [name, path] of [
 ] as const) {
   // The Bots view has no Hidden toggle: those pull requests can't be hidden.
   for (const hidden of name === 'Bots' ? [0] : [0, 2, 12]) {
-    // Rebase all stays with nothing to do (#8611), and at 820px the Bots
-    // header has no room for two buttons on one line.
-    for (const width of name === 'Bots' ? [1280] : [820, 1280]) {
+    for (const width of [820, 1280]) {
       test(`${name}: the header keeps its height when the button appears at ${width}px${hidden ? ` with the Hidden toggle (${hidden} hidden)` : ''}`, async ({
         page,
       }) => {
@@ -539,6 +537,42 @@ for (const [name, path] of [
     }
   }
 }
+
+// Rebase all stays with nothing to do (#8611), so from 761px to 999px the Bots
+// header lays out on two lines, as #5896 does for Pull requests: the bulk
+// actions share the second with Live. One line more than before, never two.
+test('Bots: at 820px the header wraps to two lines with nothing overlapping', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 820, height: 800 });
+  const rows = [
+    pr(1, { ci: 'failure', author: 'dependabot[bot]' }),
+    pr(2, { ci: 'failure', author: 'dependabot[bot]' }),
+  ];
+  await open(page, '/bots.html', rows, {});
+  await expect(page.locator('#rerun-all-button')).toBeVisible();
+  const box = async (selector: string) => {
+    const b = await page.locator(selector).first().boundingBox();
+    if (!b) throw new Error(`${selector} is not drawn`);
+    return b;
+  };
+  const sort = await box('select.result-sort');
+  const line = [
+    await box('#rebase-all-button'),
+    await box('#rerun-all-button'),
+    await box('.live-control'),
+  ];
+  const head = await box('.board-head');
+  const [rebase, rerun, live] = line;
+  expect(rerun.x).toBeGreaterThanOrEqual(rebase.x + rebase.width);
+  expect(live.x).toBeGreaterThanOrEqual(rerun.x + rerun.width - 1);
+  for (const b of line) {
+    // Below Sort, the controls' own 12px away, and nothing below them.
+    expect(b.y).toBeGreaterThanOrEqual(sort.y + sort.height);
+    expect(b.y - (sort.y + sort.height)).toBeLessThanOrEqual(16);
+    expect(head.y + head.height - (b.y + b.height)).toBeLessThanOrEqual(20);
+  }
+});
 
 // A probe that failed is not remembered: the next press asks again, and the
 // button count is right once the dialog is closed.

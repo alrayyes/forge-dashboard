@@ -336,25 +336,15 @@ describe('keeping a page up to date', () => {
       show: true,
       label: 'Update all',
       pending: false,
-      idle: true,
     });
     expect(t.drawn.rebase).toMatchObject({
       show: true,
       label: 'Rebase all',
       pending: false,
-      idle: true,
     });
     t.bulk.press('update');
     expect(t.offered()).toEqual([]);
     expect(t.keeper()).toBeDefined();
-  });
-
-  test('a button with something to update is not idle', () => {
-    const t = setup(['update']);
-    t.list(1);
-    t.bulk.setRows([row(1)]);
-    t.bulk.draw();
-    expect(t.drawn.update?.idle).toBe(false);
   });
 
   test('a page with no pull requests has no button', () => {

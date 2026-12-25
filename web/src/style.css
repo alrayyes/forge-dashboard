@@ -6789,19 +6789,6 @@ footer a[aria-current="page"] {
   border-radius: 6px;
   cursor: pointer;
 }
-.bulk-kept-switch .row-action-switch {
-  inline-size: 34px;
-  block-size: 20px;
-  border-radius: 10px;
-}
-.bulk-kept-switch .row-action-thumb,
-.bulk-kept-switch .row-action-spinner {
-  inline-size: 12px;
-  block-size: 12px;
-}
-.bulk-kept-switch .row-action-thumb {
-  border-width: 6px;
-}
 /* Running keeps the accent and full contrast. */
 .rebase-all-button[aria-disabled="true"],
 .update-all-button[aria-disabled="true"],
@@ -6829,26 +6816,31 @@ footer a[aria-current="page"] {
   }
 }
 /* Between a phone and a wide desktop the Pull requests header has "N hidden"
-   as well, and the buttons that come and go don't fit on one line with it.
-   The controls sit beside the heading, and the bulk actions and Live always
-   take the second line of them, so a button appearing doesn't change the
-   header's height. */
+   as well, and the Bots header has Rebase all beside the failed checks button
+   that comes and goes; neither fits on one line. The controls sit beside the
+   heading, and the bulk actions and Live always take the second line of them,
+   so a button appearing doesn't change the header's height. */
 @media (761px <= width < 1000px) {
-  .board-head-controls:has(#hidden-prs-toggle) {
+  .board-head-controls:has(#hidden-prs-toggle, .rebase-all:not([hidden])) {
     /* Beside the heading, as in the mockups, and not wrapping under it. The
        break below is a line of its own, so the gap under the first line
        comes from the second line's margin instead. */
     flex: 1 1 0;
     row-gap: 0;
   }
-  .board-head-controls:has(#hidden-prs-toggle)::after {
+  .board-head-controls:has(
+    #hidden-prs-toggle,
+    .rebase-all:not([hidden])
+  )::after {
     content: "";
     order: 1;
     flex: 1 1 100%;
     height: 0;
   }
-  .board-head-controls:has(#hidden-prs-toggle) > .bulk-actions,
-  .board-head-controls:has(#hidden-prs-toggle) > .live-control {
+  .board-head-controls:has(#hidden-prs-toggle, .rebase-all:not([hidden]))
+    > .bulk-actions,
+  .board-head-controls:has(#hidden-prs-toggle, .rebase-all:not([hidden]))
+    > .live-control {
     order: 2;
     margin-top: 12px;
   }
@@ -6856,11 +6848,8 @@ footer a[aria-current="page"] {
 /* A phone or small screen (760px and narrower): Sort and Group take a row of
    their own, and each action is a full-width 44px button, one per line. */
 @media (width <= 760px) {
-  /* With the stacked buttons showing, the header is far taller than 64px.
-     One with nothing to do, or the switch in its place, always stands there
-     while the page lists a pull request (#8611), and doesn't release it. */
-  section.board
-    > .board-head:has(.bulk-action:not([hidden]) > button:not([data-idle])) {
+  /* With the stacked buttons showing, the header is far taller than 64px. */
+  section.board > .board-head:has(.bulk-action:not([hidden])) {
     position: static;
   }
   .board-head-controls {

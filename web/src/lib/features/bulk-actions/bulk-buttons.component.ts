@@ -157,17 +157,6 @@ test('drawing a button shows its block, label and state', () => {
   expect(button?.hasAttribute('data-busy')).toBe(false);
 });
 
-test('an idle button or switch is marked, so a phone header can stay put', () => {
-  const { el, part } = render('pulls');
-  const control = () => el.querySelector('#update-all-button');
-  part.draw('update', { ...shown, idle: true }, () => {});
-  expect(control()?.hasAttribute('data-idle')).toBe(true);
-  part.draw('update', { ...shown, idle: true, kept: true }, () => {});
-  expect(control()?.hasAttribute('data-idle')).toBe(true);
-  part.draw('update', shown, () => {});
-  expect(control()?.hasAttribute('data-idle')).toBe(false);
-});
-
 test('a press is answered unless the button is pending', () => {
   const pressed: BulkKind[] = [];
   const { el, part } = render('bots', (kind) => pressed.push(kind));
@@ -300,6 +289,20 @@ test.each(
     await page.viewport(1280, 720);
   },
 );
+
+test('the Auto-update all switch is drawn as small as the row switches', () => {
+  const { el, part } = render('pulls');
+  part.draw('update', { ...shown, kept: true }, () => {});
+  const box = (selector: string) => {
+    const { width, height } = (
+      el.querySelector(selector) as HTMLElement
+    ).getBoundingClientRect();
+    return [width, height];
+  };
+
+  expect(box('#update-all-button .row-action-switch')).toEqual([22, 14]);
+  expect(box('#update-all-button .row-action-thumb')).toEqual([8, 8]);
+});
 
 test('each page says which buttons it has', () => {
   const has = (view: 'pulls' | 'bots' | 'releases') => {

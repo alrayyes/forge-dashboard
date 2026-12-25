@@ -1,3 +1,4 @@
+import axe from 'axe-core';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, test } from 'vitest';
 import BulkDialogs from './BulkDialogs.svelte';
@@ -65,6 +66,46 @@ test.each([
 
     part.keptLine(kind, false);
     expect(line()).toBeNull();
+  },
+);
+
+test('the line is a full-width band that sits on the first row', () => {
+  const el = draw('pulls');
+  const part = mounted.at(-1) as unknown as {
+    keptLine: (kind: 'update', on: boolean) => void;
+  };
+  part.keptLine('update', true);
+  flushSync();
+  const style = getComputedStyle(
+    el.querySelector('#page-auto-update-line') as HTMLElement,
+  );
+
+  expect(style.margin).toBe('0px');
+  expect(style.borderRadius).toBe('0px');
+  expect(style.borderBottomWidth).toBe('1px');
+  expect(style.paddingLeft).toBe('18px');
+  expect(style.paddingRight).toBe('18px');
+});
+
+test.each(['light', 'dark'] as const)(
+  'the line is axe clean in %s',
+  async (scheme) => {
+    document.documentElement.setAttribute('data-theme', scheme);
+    const el = draw('pulls');
+    el.style.background = 'var(--surface)';
+    el.style.color = 'var(--ink)';
+    const part = mounted.at(-1) as unknown as {
+      keptLine: (kind: 'update', on: boolean) => void;
+    };
+    part.keptLine('update', true);
+    flushSync();
+
+    const { violations } = await axe.run(
+      el.querySelector('#page-auto-update-line') as HTMLElement,
+      { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] },
+    );
+    expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+    document.documentElement.removeAttribute('data-theme');
   },
 );
 

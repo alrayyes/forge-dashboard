@@ -93,12 +93,12 @@
   /* Above the rows while the page is kept up to date (#8611), and only where
      a row has a switch for it to speak of. */
   :global(.page-kept):where(*) {
-    margin: 0 0 12px;
-    padding: 8px 12px;
+    margin: 0;
+    padding: 8px 18px;
+    border-bottom: 1px solid var(--border);
     font-size: 0.8125rem;
     color: var(--ink);
-    background: var(--accent-tint);
-    border-radius: 6px;
+    background: color-mix(in srgb, var(--accent) 7%, var(--surface));
   }
   :global(.board:not(:has(.row-action-auto-update)) .page-kept) {
     display: none;

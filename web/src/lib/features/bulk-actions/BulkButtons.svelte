@@ -84,7 +84,6 @@ answered through `onpress`.
     label={pageSwitchLabel(kind === "rebase")}
     checked
     busy={state.busy}
-    data-idle={state.idle ? "" : undefined}
     onpress={() => press(kind, state)}
     id="{kind}-all-button"
     class="bulk-kept-switch"
@@ -109,7 +108,6 @@ answered through `onpress`.
           aria-haspopup="dialog"
           aria-disabled={update?.pending ? "true" : undefined}
           data-busy={update?.busy ? "" : undefined}
-          data-idle={update?.idle ? "" : undefined}
           onclick={() => press("update", update)}
         >
           {update?.label ?? "Update all"}
@@ -143,7 +141,6 @@ answered through `onpress`.
           aria-describedby="rebase-all-summary"
           aria-disabled={rebase?.pending ? "true" : undefined}
           data-busy={rebase?.busy ? "" : undefined}
-          data-idle={rebase?.idle ? "" : undefined}
           onclick={() => press("rebase", rebase)}
         >
           {rebase?.label ?? "Rebase all"}

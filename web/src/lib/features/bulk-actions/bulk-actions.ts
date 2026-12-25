@@ -66,8 +66,6 @@ export type BulkButtonState = {
   // The page keeps itself up to date: the switch that says so stands where the
   // button was (#8611).
   kept?: boolean;
-  // Nothing waits on a press, so a phone header holding it can still stick.
-  idle?: boolean;
 };
 
 // The two bulk actions that can be chosen once or kept on.
@@ -329,7 +327,6 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
       pending: busy,
       busy,
       kept,
-      idle: !busy && (kept || asking === 0),
     });
     summariseRebase(plan);
   }
@@ -449,7 +446,6 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
         pending: busy,
         busy,
         kept,
-        idle: !busy && (kept || plan.eligible.length === 0),
       },
       updateSummed ? () => page.dialogs()?.focusSummary('update') : undefined,
     );
