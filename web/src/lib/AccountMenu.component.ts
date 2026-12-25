@@ -75,7 +75,7 @@ test('it opens a panel with who is signed in, Account and Sign out', async () =>
   expect(shown).toContain('Signed in with a passkey');
   const link = panel()?.querySelector('a') as HTMLAnchorElement;
   expect(text(link)).toBe('Account');
-  expect(link.getAttribute('href')).toBe('/settings.html#passkeys');
+  expect(link.getAttribute('href')).toBe('/account.html');
   expect(text(panel()?.querySelector('button') ?? null)).toBe('Sign out');
 });
 

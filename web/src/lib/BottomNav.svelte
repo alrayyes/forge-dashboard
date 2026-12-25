@@ -72,7 +72,8 @@
       isCurrent("/milestones") ||
       isCurrent("/insights") ||
       isCurrent("/audit-log") ||
-      isCurrent("/settings"),
+      isCurrent("/settings") ||
+      isCurrent("/account"),
   );
 
   function openSheet() {
@@ -128,7 +129,8 @@
       isOpening("/insights") ||
       isOpening("/audit-log") ||
       isOpening("/help") ||
-      isOpening("/settings"),
+      isOpening("/settings") ||
+      isOpening("/account"),
   );
   // The scrim is the dialog itself: a tap that lands on it, not on a row.
   function scrim(e: MouseEvent) {
@@ -327,7 +329,13 @@
   />
   <ul class="more-list">
     <li>
-      <a class="more-row more-account" href={ACCOUNT_HREF} onclick={follow}>
+      <a
+        class="more-row more-account"
+        href={ACCOUNT_HREF}
+        aria-current={isCurrent("/account") ? "page" : undefined}
+        aria-busy={isOpening("/account") || undefined}
+        onclick={follow}
+      >
         <AccountAvatar name={identity?.name ?? ""} size={32} />
         {#if identity}
           <span class="more-account-words">

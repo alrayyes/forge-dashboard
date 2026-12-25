@@ -6,9 +6,7 @@ export interface Identity {
   kind: 'passkey' | 'forge';
 }
 
-// Passkeys sit in Settings until the Account page exists (#8449), which also
-// takes this address over.
-export const ACCOUNT_HREF = '/settings.html#passkeys';
+export const ACCOUNT_HREF = '/account.html';
 
 // What "Signed in" is followed by.
 export const signedInWith = (kind: Identity['kind']): string =>

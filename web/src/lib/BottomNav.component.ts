@@ -330,12 +330,43 @@ test('the account row is first, with who is signed in (#8450)', () => {
   });
   more().click();
   const row = sheet().querySelector('.more-row') as HTMLAnchorElement;
-  expect(row.getAttribute('href')).toBe('/settings.html#passkeys');
+  expect(row.getAttribute('href')).toBe('/account.html');
   expect(row.querySelector('.account-avatar')?.textContent).toBe('D');
   expect(row.textContent).toContain('Demo Owner');
   expect(row.textContent).toContain('Account · signed in with a passkey');
   expect(rows().at(-1)).toBe('Sign out');
 });
+
+test('on the Account page, More and the account row are current (#8450)', () => {
+  show({ isCurrent: (r: string) => r === '/account' });
+  expect(more().getAttribute('aria-current')).toBe('page');
+  expect(
+    sheet().querySelector('.more-account')?.getAttribute('aria-current'),
+  ).toBe('page');
+});
+
+test('the account row being opened shows busy on it and on More (#8450)', () => {
+  show({ isOpening: (r: string) => r === '/account' });
+  expect(more().getAttribute('aria-busy')).toBe('true');
+  expect(
+    sheet().querySelector('.more-account')?.getAttribute('aria-busy'),
+  ).toBe('true');
+});
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`the current account row passes axe, contrast included, in ${scheme} (#8450)`, async () => {
+    document.documentElement.setAttribute('data-theme', scheme);
+    await page.viewport(390, 800);
+    show({
+      identity: { name: 'Demo Owner', login: 'demo-owner', kind: 'forge' },
+      isCurrent: (r: string) => r === '/account',
+    });
+    more().click();
+    const checker = dialogAxe(() => sheet());
+    expect(await checker.clean()).toEqual([]);
+    expect(await checker.contrastClean()).toEqual([]);
+  });
+}
 
 test('at 740x320 the sheet scrolls to Sign out (#8450)', async () => {
   await page.viewport(740, 320);
