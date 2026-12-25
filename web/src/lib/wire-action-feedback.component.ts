@@ -1,3 +1,4 @@
+import { flushSync } from 'svelte';
 import { afterEach, expect, test, vi } from 'vitest';
 import { UPDATING_LOCK } from '#lib/features/forge-health/index.js';
 import {
@@ -201,12 +202,13 @@ test('a locked button is described by the scope the page has now', () => {
   const { s, wired } = setup();
   s.scope = '';
   const onRow = wired.locks.lockedActionButton('Merge', 'no merge');
-  expect(onRow.querySelector('[role="tooltip"]')).not.toBeNull();
-  // The dialog's footer prints the reason instead of hiding it in a tip.
+  flushSync();
+  expect(onRow.querySelector('.info-button')).not.toBeNull();
+  // The dialog's footer prints the reason instead of hiding it behind one.
   s.scope = 'dlg-';
   const inDialog = wired.locks.lockedActionButton('Merge', 'no merge');
   expect(inDialog.querySelector('.row-action-note')).not.toBeNull();
-  expect(inDialog.querySelector('[role="tooltip"]')).toBeNull();
+  expect(inDialog.querySelector('.info-button')).toBeNull();
 });
 
 test('actions are locked while the dashboard updates, and the forge says so', () => {

@@ -990,22 +990,15 @@ section.board {
    button's reason where it hangs past the last row (#6408). It is lifted only
    while the reason shows; min-width stands in for what the clip gave a flex
    item. */
-section.board:has(
-  .row-action-locked:is(:hover, :focus-within, [data-tip-touch]),
-  .row-action-locked .info-button[aria-expanded="true"]
-) {
+section.board:has(.row-action-locked .info-button[aria-expanded="true"]) {
   overflow: visible;
   min-width: 0;
 }
 /* The last row keeps the card's corners while the clip is off. */
-section.board:has(
-    .row-action-locked:is(:hover, :focus-within, [data-tip-touch])
-  )
+section.board:has(.row-action-locked .info-button[aria-expanded="true"])
   :is(#pr-rows, #issue-rows)
   > :last-child,
-section.board:has(
-    .row-action-locked:is(:hover, :focus-within, [data-tip-touch])
-  )
+section.board:has(.row-action-locked .info-button[aria-expanded="true"])
   #pr-rows
   > .stack-group:last-child
   > .stack-member:last-child
@@ -3233,8 +3226,8 @@ select.group-select,
   }
 }
 /* mergeActionCell's locked Merge (#705): the reason is the content, so it
-   sits beside the button as plain text instead of the hover bubble. Same
-   aria-describedby wiring as .row-action-reason, which this replaces. */
+   sits beside the button as plain text. It is the button's
+   aria-describedby target. */
 .row-action-locked-visible {
   flex-direction: column;
   align-items: flex-end;
@@ -3283,22 +3276,6 @@ select.group-select,
      of them rather than the stretched-link gap between. */
   gap: 8px;
 }
-/* Wired up via aria-describedby, not a native title attribute or a native disabled button —
-   both drop the reason from keyboard/screen-reader reach. That's still
-   true here: .row-action-reason stays a real, permanent DOM node the
-   button's own aria-describedby points at, so a screen reader announces
-   it on focus regardless of what's visually shown. What changed (#565,
-   "the always-on reason text is ugly stacked under every locked button")
-   is only the *sighted, hovering-or-focusing* presentation: it now
-   floats as a tooltip-style bubble instead of permanently pushing the
-   row's own layout around. Revealed on both :hover and :focus-within —
-   never hover alone — since a hover-only reveal is exactly what fails
-   keyboard and touch users WCAG 1.4.13 exists to protect (a title
-   attribute has the same failure mode, which is why this was never one).
-   Hidden with opacity/pointer-events rather than display:none/
-   visibility:hidden, which some screen readers skip over even for an
-   aria-describedby target — this one shouldn't disappear from that
-   relationship just because nobody's pointer or focus is on it yet. */
 /* Merge's slot while the row only waits on the forge (#4528): one line of
    text, as tall as the button it stands in for so the row keeps its height. */
 .merge-wait {
@@ -3318,10 +3295,8 @@ select.group-select,
 /* Every locked control is its own layer, so the reason can't rise above the
    next row's by itself: the control it belongs to rises, with the group
    around it, and stays under the sticky banner (#6408). */
-.row-action-locked:is(:hover, :focus-within, [data-tip-touch]),
-.row-action-group:has(
-  .row-action-locked:is(:hover, :focus-within, [data-tip-touch])
-) {
+.row-action-locked:is(:hover, :focus-within),
+.row-action-group:has(.row-action-locked:is(:hover, :focus-within)) {
   z-index: 4;
 }
 .row-action-locked .row-action {
@@ -3350,83 +3325,12 @@ select.group-select,
   color: var(--ink);
   border-color: var(--control-border);
 }
-/* lockedActionButton's own decorative hint (aria-hidden — the real
-   explanation is aria-describedby, this is sighted-only) — a small badge
-   overlapping the button's own corner, the same "something's attached
-   here" shape a notification dot uses, rather than a word inline that'd
-   change the button's own visual label. pointer-events:none so it never
-   steals the hover/focus that reveals .row-action-reason out from under
-   the button or wrap it's layered on top of. */
-.row-action-locked-hint {
-  position: absolute;
-  top: -5px;
-  right: -5px;
-  z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  color: var(--ink-3);
-  font-size: 0.5625rem;
-  font-weight: 700;
-  font-style: italic;
-  line-height: 1;
-  pointer-events: none;
-}
 /* A locked button's reason behind the shared info button (#5883): it sits
    beside the button, and the words open from it on a tap, never on hover. */
 .row-action-locked:has(> .info) {
   align-items: center;
   gap: 2px;
 }
-.row-action-reason {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  z-index: 10;
-  width: max-content;
-  max-width: 220px;
-  padding: 6px 10px;
-  border-radius: 6px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow);
-  font-size: 0.6875rem;
-  color: var(--ink-2);
-  white-space: normal;
-  opacity: 0;
-  pointer-events: none;
-  transform: translateY(-2px);
-  transition:
-    opacity 0.12s ease,
-    transform 0.12s ease;
-}
-.row-action-locked:focus-within .row-action-reason,
-.row-action-locked[data-tip-touch] .row-action-reason {
-  opacity: 1;
-  transform: translateY(0);
-}
-@media (hover: hover) {
-  .row-action-locked:hover .row-action-reason {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-/* Escape, or a finger's four seconds, with the pointer or focus still there. */
-.row-action-locked[data-tip-dismissed] .row-action-reason {
-  opacity: 0;
-  pointer-events: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .row-action-reason {
-    transition: none;
-  }
-}
-
 .go {
   color: var(--ink-3);
   display: flex;

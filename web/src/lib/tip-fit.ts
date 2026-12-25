@@ -1,6 +1,6 @@
-// Keeps an explanation inside the screen (#6402). The wait chip's tip and a
-// locked button's reason hang from their control's right edge, so beside a
-// control near the left of a phone they ran off it.
+// Keeps an explanation inside the screen (#6402). The wait chip's tip hangs
+// from its control's right edge, so beside a control near the left of a phone
+// it ran off it.
 
 const MARGIN = 8;
 
@@ -29,8 +29,8 @@ function visibleSpan(tip: Element): Span {
   return { left, right };
 }
 
-const HOSTS = '.wait-chip, .row-action-locked';
-const TIPS = ':scope > .wait-chip-tip, :scope > .row-action-reason';
+const HOSTS = '.wait-chip';
+const TIPS = ':scope > .wait-chip-tip';
 
 // `translate` leaves `transform` to the stylesheet, which animates it.
 function place(host: Element): void {

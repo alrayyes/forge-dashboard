@@ -217,7 +217,7 @@ test('a locked Rebase stays reachable and says why on hover', () => {
   const reason = find('.row-action-reason-text');
   expect(button.getAttribute('aria-describedby')).toBe(reason.id);
   expect(reason.textContent).toBe('The token may not write here.');
-  expect(find('.row-action-locked-hint')).toBeNull();
+  expect(find('[role="tooltip"]')).toBeNull();
   expect(find('[role="tooltip"]')).toBeNull();
   const info = find('button.info-button');
   expect(info.getAttribute('aria-label')).toBe(
@@ -245,7 +245,7 @@ test('a locked Rebase beside the menu toggle says why by the info button after i
   const reason = find('.row-action-reason-text');
   expect(button.getAttribute('aria-describedby')).toBe(reason.id);
   expect(reason.textContent).toBe('The token may not write here.');
-  expect(find('.row-action-locked-hint')).toBeNull();
+  expect(find('[role="tooltip"]')).toBeNull();
   expect(find('[role="tooltip"]')).toBeNull();
   const info = find('button.info-button');
   expect(info.getAttribute('aria-label')).toBe(
@@ -287,9 +287,7 @@ test('a locked item in the menu prints its reason with no info button or bubble'
   const wrap = find('.split-button-menu > .row-action-locked');
   expect(wrap.classList).toContain('row-action-locked-visible');
   expect(classes(wrap)).toEqual(['row-action', 'row-action-note']);
-  expect(
-    wrap.querySelector('.info, [role="tooltip"], .row-action-locked-hint'),
-  ).toBeNull();
+  expect(wrap.querySelector('.info, [role="tooltip"]')).toBeNull();
   const button = wrap.querySelector('button') as HTMLButtonElement;
   expect(button.getAttribute('role')).toBe('menuitem');
   expect(button.getAttribute('aria-disabled')).toBe('true');

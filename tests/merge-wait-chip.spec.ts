@@ -248,7 +248,7 @@ test.describe('a row that waits, 1280px', () => {
     await expect(r.locator('[aria-disabled="true"]')).toHaveCount(0);
     await expect(r.getByText('Waiting for CI to finish')).toHaveCount(0);
     await expect(r.locator('.status-area')).toHaveCount(0);
-    await expect(r.locator('.row-action-locked-hint')).toHaveCount(0);
+    await expect(r.locator('.info')).toHaveCount(0);
   });
 
   test('a status the forge has not reported is one status chip, with the Auto-merge switch in the action column and no locked Merge', async ({

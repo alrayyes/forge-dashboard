@@ -1,6 +1,7 @@
 // What keeps a row's actions locked: the button that says why, the state maps
 // a lock lives in (outliving the DOM a snapshot rebuilds), and what frees it.
 
+import { tick } from 'svelte';
 import type { ActionState } from '#lib/data/wire.js';
 import {
   forgeLockReason,
@@ -12,8 +13,8 @@ import { forgeLabelOf } from '#lib/forges.js';
 import type { LockInfo } from '#lib/lock-info.js';
 import { type RateLimit, rateLimitReasonText } from '#lib/rate-limit.js';
 import { clearStaleLocks } from '#lib/stale-locks.js';
-import { cssTouchTip } from '#lib/touch-tip.js';
 import { buttonEl, el } from '#lib/ui/dom.js';
+import { createDrawnParts } from '#lib/ui/drawn-parts.js';
 import { retryFor } from './row-state.js';
 
 export function createActionLocks({
@@ -38,6 +39,7 @@ export function createActionLocks({
   // all walk this one list; a map joins it by being made here.
   const stateMaps: Record<string, ActionState>[] = [];
   let reasonCounter = 0;
+  const drawn = createDrawnParts();
 
   function lockableMap(): Record<string, ActionState> {
     const map: Record<string, ActionState> = {};
@@ -46,7 +48,7 @@ export function createActionLocks({
   }
 
   // An aria-disabled button with a visible, wired-up reason, not a
-  // native disabled attribute or a title-only tooltip — native disabled would drop it from the tab
+  // native disabled attribute or a title — native disabled would drop it from the tab
   // order and hide the reason from keyboard and screen-reader users.
   //
   // onRetry, when given, makes this a real clickable "Retry" instead
@@ -59,13 +61,13 @@ export function createActionLocks({
     requestedRetry: (() => void) | undefined = undefined,
     visibleNote: string | undefined = undefined,
     // The element that already says why, on the row (#1375): the button is
-    // described by it, and prints no note or tooltip of its own.
+    // described by it, and prints no note or info button of its own.
     describedBy: string | undefined = undefined,
   ): HTMLElement {
     const { reason: reasonText, code } =
       typeof lock === 'string' ? { reason: lock, code: undefined } : lock;
-    // In the dialog's footer the reason is printed, not left to a hover
-    // bubble the footer's edge would clip.
+    // In the dialog's footer the reason is printed, not left to a button
+    // whose explanation the footer's edge would clip.
     if (idScope() !== '' && visibleNote === undefined && !describedBy)
       visibleNote = '';
     const onRetry = retryFor(code, requestedRetry);
@@ -81,13 +83,14 @@ export function createActionLocks({
     }
     wrap.appendChild(button);
     if (describedBy) return wrap;
-    if (visibleNote === undefined) appendTooltip(wrap, reasonText, reasonId);
+    if (visibleNote === undefined)
+      appendInfo(wrap, label, reasonText, reasonId);
     else appendNote(wrap, reasonText, reasonId, visibleNote);
     return wrap;
   }
 
   // The reason is the point of this button (Merge waiting on CI, #705), so
-  // it's printed beside it instead of floating as a hover/focus bubble. Still
+  // it's printed beside it instead of waiting behind a button. Still
   // the aria-describedby target, so the accessible description is unchanged.
   // A second line, when given, says what happens next.
   function appendNote(
@@ -104,28 +107,17 @@ export function createActionLocks({
     wrap.appendChild(note);
   }
 
-  function appendTooltip(
+  // With no room for a note the reason is behind the shared info button, as
+  // on the row's own locked buttons (#5883). A row is built before it is put
+  // on the page, so what a redraw dropped is let go of a turn later.
+  function appendInfo(
     wrap: HTMLElement,
-    reasonText: string,
-    reasonId: string,
+    name: string,
+    reason: string,
+    id: string,
   ): void {
-    // Purely decorative -- the real explanation is already reachable via
-    // aria-describedby regardless of whether this renders, so it never
-    // gets its own accessible name (aria-hidden) or duplicates the
-    // reason for a screen reader. Its only job is signaling to a
-    // sighted mouse/keyboard user that hovering or focusing this button
-    // reveals more: nothing about a plain greyed-out button otherwise
-    // suggests that, and the reason bubble itself stays invisible until
-    // that happens (row-action-reason's own opacity:0 default).
-    const hint = el('span', 'row-action-locked-hint', 'i');
-    hint.setAttribute('aria-hidden', 'true');
-    wrap.appendChild(hint);
-    const reason = el('span', 'row-action-reason', reasonText);
-    reason.id = reasonId;
-    reason.setAttribute('role', 'tooltip');
-    wrap.appendChild(reason);
-    // A finger opens the reason too, and it closes by itself (#8308).
-    cssTouchTip(wrap);
+    drawn.drawLockedReason(wrap, { id, name, reason });
+    void tick().then(drawn.prune);
   }
 
   // A permission refusal doesn't come from the snapshot, so a snapshot
