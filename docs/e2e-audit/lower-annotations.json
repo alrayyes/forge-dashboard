@@ -1,4 +1,7 @@
 {
+  "rerun-all.spec.ts": [
+    "web/src/lib/dashboard-rerun-all.component.ts (proven)"
+  ],
   "activity-cell.spec.ts": [
     "web/src/lib/features/rows/activity-cell.component.ts (proven)"
   ],
