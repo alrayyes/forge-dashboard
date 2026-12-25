@@ -1613,10 +1613,6 @@
       font-size: 0.75rem;
       padding: 0 4px;
     }
-    a.mb-advisory,
-    button.mb-advisory {
-      text-decoration: underline;
-    }
     button.mb-advisory {
       border: 0;
       font-family: inherit;

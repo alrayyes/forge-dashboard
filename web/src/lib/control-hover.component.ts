@@ -7,8 +7,9 @@ import CiPill from './ui/CiPill.svelte';
 import { ciPillModel } from './ui/ci-pill-model.js';
 
 // Every filled and outlined control reacts to the pointer (#8251): a filled
-// action moves 18% toward --ink, the bulk buttons take a 22% accent tint
-// and a CI pill button underlines. A selected filter pill keeps its state tint.
+// action moves 18% toward --ink and the bulk buttons take a 22% accent tint.
+// A CI pill button gets the hover ring and no underline (#8613, which reverses
+// #8251's). A selected filter pill keeps its state tint.
 // Each fades over 120ms and, with reduced motion, changes at once. Computed
 // styles on the real stylesheet, in both themes.
 
@@ -146,7 +147,8 @@ describe.each([1280, 768, 390])('at %ipx', (width) => {
       expect([bg(p), fg(p)]).toEqual(rest);
     });
 
-    test('a CI pill button underlines and keeps every colour', async () => {
+    // The ring itself is measured in hover-ring.component.ts.
+    test('a CI pill button keeps every colour and underlines nothing', async () => {
       await go('');
       const model = ciPillModel({
         cls: 'failure',
@@ -169,18 +171,29 @@ describe.each([1280, 768, 390])('at %ipx', (width) => {
       const rest = look();
       expect(getComputedStyle(pill).textDecorationLine).toBe('none');
       await userEvent.hover(pill);
-      expect(getComputedStyle(pill).textDecorationLine).toBe('underline');
+      expect(getComputedStyle(pill).textDecorationLine).toBe('none');
       expect(look()).toEqual(rest);
     });
 
-    test('a disabled, locked, confirm or cancel control does not change on hover', async () => {
+    test('a disabled or locked control does not change on hover, nor the others their colours', async () => {
       await go(INERT);
       for (const b of host.querySelectorAll<HTMLElement>('button')) {
-        const rest = [bg(b), fg(b), edge(b)];
+        const look = () => [
+          bg(b),
+          fg(b),
+          edge(b),
+          getComputedStyle(b).outlineStyle,
+        ];
+        const rest = look();
         await userEvent.hover(b);
         await wait();
         expect(b.matches(':hover'), b.id).toBe(true);
-        expect([bg(b), fg(b), edge(b)], b.id).toEqual(rest);
+        // Confirm, Cancel and the quieter actions keep their fills, but they
+        // act, so they take the hover ring like any button (#8613).
+        const acts = !b.matches(':disabled, [aria-disabled="true"]');
+        expect(look(), b.id).toEqual(
+          acts ? [...rest.slice(0, 3), 'solid'] : rest,
+        );
         await userEvent.unhover(b);
       }
     });

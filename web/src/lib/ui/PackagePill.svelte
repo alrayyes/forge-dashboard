@@ -92,13 +92,9 @@ carries the package's name and version (#8051).
     font-weight: 600;
     white-space: nowrap;
   }
-  /* The link text is underlined like the release tag beside it. */
+  /* A boxed pill reads as one by its box: no underline (#8613). */
   a.pkg-pill {
-    text-decoration: underline;
-  }
-  a.pkg-pill:hover {
-    border-color: var(--border-strong);
-    color: var(--ink);
+    text-decoration: none;
   }
   .pkg-icon {
     width: 11px;

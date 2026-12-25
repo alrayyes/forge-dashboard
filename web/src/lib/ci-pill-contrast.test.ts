@@ -186,26 +186,22 @@ describe('CI pill colours', () => {
   });
 });
 
-// A pill button underlines on hover and changes no colour (#8251), so the
-// hovered pairs are the resting ones, already measured above. A brightness
+// A hovered pill button gets an outline around it and changes no colour (#8613,
+// reversing the underline of #8251), so the hovered pairs are the resting ones,
+// already measured above. A brightness
 // filter would scale the word, the fill and the track alike and take a ratio
 // down (#2004): nothing on hover may set one.
 const dims = (source: string) =>
   /ci-pill[^{]*:hover[^{]*\{[^}]*filter:/.test(source);
 
 describe('CI pill hover', () => {
-  test('underlines a button as it does a link, and sets no filter', () => {
-    expect(css).toMatch(
-      /a\.ci-pill:hover,\s*button\.ci-pill:not\(:disabled\):hover\s*\{[^}]*text-decoration:\s*underline/,
-    );
+  test('underlines nothing, and sets no filter', () => {
+    expect(css).not.toMatch(/ci-pill:hover[^{]*\{[^}]*text-decoration/);
     expect(dims(css)).toBe(false);
   });
 
   test('fails when the hover dims the pill again', () => {
-    const bad = css.replace(
-      /(button\.ci-pill:not\(:disabled\):hover\s*\{)/,
-      '$1 filter: brightness(0.5);',
-    );
+    const bad = `${css}\nbutton.ci-pill:hover { filter: brightness(0.5); }`;
 
     expect(dims(bad)).toBe(true);
   });

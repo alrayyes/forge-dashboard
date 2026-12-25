@@ -65,7 +65,8 @@ test('with a handler the chip is a native button, 24px, that calls it', async ()
   expect(opened).toBe(1);
 });
 
-test('a button chip is underlined, as the package pills beside it are', async () => {
+// #8613 reverses #8252's underline: the chip is boxed, and a ring is its cue.
+test('a button chip is not underlined, like the package pills beside it', async () => {
   const { container } = await render(RefChip, {
     icon: 'tag',
     text: 'v2.4.1',
@@ -75,7 +76,7 @@ test('a button chip is underlined, as the package pills beside it are', async ()
   expect(
     getComputedStyle(container.querySelector('.ref-chip-text') as Element)
       .textDecorationLine,
-  ).toBe('underline');
+  ).toBe('none');
 });
 
 test('a long name is cut to one line inside its box', async () => {

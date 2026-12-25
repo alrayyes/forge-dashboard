@@ -2846,13 +2846,6 @@ select.group-select,
   flex: none;
   white-space: nowrap;
 }
-/* The one hover cue of a pill that opens something: its text underlines. A
-   colour change or a dimming would take coloured text below 4.5:1, and an
-   underline leaves it as it is (the CI link pill does the same, CiPill.svelte).
-   A new interactive pill joins this list. Inert pills are not on it. */
-:is(.linked-pr, .linked-pr-more, .milestone-chip):hover {
-  text-decoration: underline;
-}
 /* A number after its lead word ("Closes #12"): a plain link, not a chip, at
    least 24px tall (44px on a phone) so it is a target of its own. The issue's
    state is struck through, and its word is hidden text. */
@@ -2868,6 +2861,10 @@ select.group-select,
   color: var(--accent-text);
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
+}
+/* A text link underlines on hover; a boxed control gets the ring instead. */
+.linked-pr.linked-ref:hover {
+  text-decoration: underline;
 }
 .linked-ref .linked-pr-closed {
   position: absolute;
@@ -7629,6 +7626,96 @@ footer a[aria-current="page"] {
     transition:
       background-color 120ms ease-out,
       color 120ms ease-out;
+  }
+}
+
+/* The one hover cue of a boxed button or pill that acts: a ring around its whole
+   shape, and nothing inside it underlines. It leaves every colour of the control
+   as it is, so no contrast changes. It is an outline, which forced colours keep
+   and a box-shadow would lose. Focus has its own 2px accent outline, and wins:
+   in forced colours, where the two would share a colour, the hover ring is 1px.
+   A new boxed control joins the list; where the drawn shape is inside the
+   control (the CI capsule, a ref chip), the ring goes on the shape. */
+:where(a, button):is(
+  .row-action,
+  .rebase-all-button,
+  .update-all-button,
+  .rerun-all-button,
+  .milestone-chip,
+  .linked-pr:not(.linked-ref),
+  .linked-pr-more,
+  .pkg-pill,
+  .shipped-pill,
+  .job-chip,
+  .review-pill,
+  .stack-chip,
+  .wait-chip,
+  .mb-advisory,
+  .new-pill,
+  .filter-pill,
+  .filter-chip,
+  .filter-toggle,
+  .filters-trigger,
+  .filter-sheet-show,
+  .clear-filters,
+  .hidden-prs-toggle,
+  .label-filter-button,
+  .state-menu-pill,
+  .actions-menu-button,
+  .pagination-nav,
+  .pagination-page,
+  .btn,
+  .btn-primary,
+  .btn-secondary,
+  .btn-small,
+  .btn-remove,
+  .ae-btn,
+  .adv-ghost,
+  .adv-back,
+  .adv-row,
+  .bl-step,
+  .commit-copy,
+  .details-retry,
+  .dialog-close,
+  .error-banner-retry,
+  .error-primary,
+  .error-secondary,
+  .more-entries,
+  .more-releases,
+  .ms-btn,
+  .needs-you-restore,
+  .open-on-forge,
+  .permissions-action,
+  .pipeline-run-button,
+  .run-icon-btn,
+  .run-wide-btn,
+  .theme-toggle,
+  .token-command-button,
+  .token-copy-button,
+  .repo-toggle
+):hover:not(:focus-visible, :disabled, [aria-disabled="true"], [aria-current]),
+:where(a, button).ci-pill:hover:not(:focus-visible, :disabled) .ci-track,
+.ref-chip-button:hover:not(:focus-visible, :disabled) .ref-chip {
+  outline: var(--hover-ring-width, 2px) solid var(--control-border);
+  outline-offset: 1px;
+}
+/* The advisory and secret pills: a boxed link is not underlined (#8613). */
+a.mb-advisory {
+  text-decoration: none;
+}
+/* The live control's segments touch each other and its edge: inset. */
+.live-control
+  :is(.live-refresh, .live-switch):hover:not(
+    :focus-visible,
+    :disabled,
+    [aria-disabled="true"]
+  ) {
+  outline: var(--hover-ring-width, 2px) solid var(--control-border);
+  outline-offset: -2px;
+}
+@media (forced-colors: active) {
+  :root {
+    --hover-ring-width: 1px;
   }
 }
 

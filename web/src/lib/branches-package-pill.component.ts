@@ -142,11 +142,12 @@ test('a package with no link is a pill that is not a link', async () => {
   expect(document.querySelector('a[data-testid="package-pill"]')).toBeNull();
 });
 
-test('the link text is underlined like the tag link', async () => {
+// #8613 reverses #8180's underline: a boxed pill's cue is the ring.
+test('the link text is not underlined', async () => {
   await draw([row('demo/widgets', {})]);
 
   const pill = page.getByTestId('package-pill').element() as HTMLElement;
-  expect(getComputedStyle(pill).textDecorationLine).toBe('underline');
+  expect(getComputedStyle(pill).textDecorationLine).toBe('none');
 });
 
 test('two types fit a phone without sideways scrolling', async () => {

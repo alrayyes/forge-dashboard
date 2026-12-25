@@ -151,10 +151,6 @@ the chips (#8473).
     background: var(--warning);
   }
 
-  :global(.review-pill:hover) {
-    text-decoration: underline;
-  }
-
   /* In a row it is one of the title's chips, so it takes their height and text
      size (#8473). */
   :global(.title-cell .review-pill) {
