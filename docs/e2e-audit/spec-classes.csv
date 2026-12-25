@@ -96,7 +96,6 @@ filter-control-border.spec.ts,5.256,2,2,A,,0.0
 filter-cookie-trimmed.spec.ts,3.795,3,3,A,,0.0
 filter-dropped-pick-notice.spec.ts,1.297,2,1,A,,0.6
 filter-every-control.spec.ts,13.834,2,0,C,web/src/lib/filters-cookie-roundtrip.test.ts (proven);internal/api/filter_state_test.go (proven),13.8
-filter-forge-pills.spec.ts,1.066,2,0,C,,1.1
 filter-held-pick-note.spec.ts,6.679,7,5,A,,1.9
 filter-hide-dependency-dashboard-restore.spec.ts,3.839,2,0,C,,3.8
 filter-no-match-edge.spec.ts,,4,4,A,,0.0
