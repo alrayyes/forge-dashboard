@@ -8,7 +8,6 @@ activity-cell.spec.ts,3.339,2,1,A,web/src/lib/features/rows/activity.test.ts;web
 address-open-focus.spec.ts,2.206,3,3,A,,0.0
 advisories-dialog-cached-list.spec.ts,3.413,2,0,C,web/src/lib/advisories-dialog.test.ts;web/src/lib/AdvisoriesDialog.component.ts (proven),3.4
 ambiguous-action-outcome.spec.ts,10.916,7,4,A,,4.7
-armed-behind-status.spec.ts,30.945,10,3,C,,21.7
 armed-row-large-text.spec.ts,5.409,3,3,A,,0.0
 armed-wait-reason.spec.ts,4.019,4,1,C,,3.0
 audit-log.spec.ts,36.977,34,20,A,web/src/lib/audit-log-facets.test.ts;web/src/lib/audit-log-query.test.ts;web/src/lib/audit-log-read.test.ts;web/src/lib/audit-log-view.test.ts,15.2
