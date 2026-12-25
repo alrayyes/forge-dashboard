@@ -1,10 +1,12 @@
 <script lang="ts">
   import GroupSelect from "./GroupSelect.svelte";
+  import SearchActions from "./SearchActions.svelte";
   import SortSelect from "./SortSelect.svelte";
   import TitleSearch from "./TitleSearch.svelte";
 
-  // A list's search row: the title search, then Sort and Group (#5896). The
-  // page finds each by id, so both selects start hidden until it fills them.
+  // A list's search row: the title search, Sort and Group, then the two filter
+  // buttons (#5896). The page finds each by id, so both selects start hidden
+  // until it fills them.
   let {
     view,
     noun,
@@ -20,4 +22,5 @@
     <SortSelect {noun} hidden />
     <GroupSelect hidden />
   </div>
+  <SearchActions clear={{ disabled: true }} />
 </div>

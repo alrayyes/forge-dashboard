@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import { test } from './server-fixture';
+import { filtersInSheet, test } from './server-fixture';
 
 // The owner's report on #4093 after #4095: pressing a choice's name, picture
 // or the empty space beside it must tick it, in every pick filter (repo,
@@ -71,8 +71,9 @@ async function open(
   const button = page.locator(`#shared-${which}-filter-button:visible`).first();
   // The bar is not drawn until the list is known (#4276), so wait for either
   // the Filters button (phone) or the pick button itself (desktop).
-  await expect(filters.or(button)).toBeVisible();
-  if (await filters.isVisible()) await filters.click();
+  // Wider screens draw both (#5896).
+  await expect(filters.or(button).first()).toBeVisible();
+  if (await filtersInSheet(page)) await filters.click();
   await button.click();
   return button.locator('xpath=..');
 }

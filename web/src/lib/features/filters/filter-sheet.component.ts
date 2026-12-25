@@ -13,6 +13,9 @@ const closed = () =>
   );
 
 beforeEach(() => {
+  // A first visit, whatever the setup file left (#5896).
+  document.documentElement.removeAttribute('data-filters-open');
+  localStorage.removeItem('forge-board-filters-open');
   phone = Object.assign(new EventTarget(), { matches: true });
   vi.spyOn(window, 'matchMedia').mockReturnValue(
     phone as unknown as MediaQueryList,
@@ -35,7 +38,16 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   document.body.replaceChildren();
+  document.documentElement.removeAttribute('data-filters-open');
+  localStorage.removeItem('forge-board-filters-open');
 });
+
+// A list page's bar, which folds its filters away above phone width (#5896).
+function foldingBar() {
+  el<HTMLElement>('bar').classList.add('folds');
+}
+const root = () => document.documentElement;
+const expanded = () => el('filters-button').getAttribute('aria-expanded');
 
 test('opening moves the controls into the sheet', () => {
   createFilterSheet();
@@ -128,4 +140,86 @@ test('destroy lets go of the window listener, so a redrawn bar leaves none behin
   sheetApi.destroy();
 
   expect(remove).toHaveBeenCalledWith('change', expect.any(Function));
+});
+
+test('in a folding bar a wide window starts closed and opens the filters in place', () => {
+  phone.matches = false;
+  foldingBar();
+  createFilterSheet();
+  expect(expanded()).toBe('false');
+  expect(el('filters-button').getAttribute('aria-controls')).toBe(
+    'filter-controls',
+  );
+  expect(el('filters-button').hasAttribute('aria-haspopup')).toBe(false);
+
+  el('filters-button').click();
+
+  expect(sheet().open).toBe(false);
+  expect(el('filter-controls').parentElement?.id).toBe('bar');
+  expect(expanded()).toBe('true');
+  expect(root().hasAttribute('data-filters-open')).toBe(true);
+
+  el('filters-button').click();
+
+  expect(expanded()).toBe('false');
+  expect(root().hasAttribute('data-filters-open')).toBe(false);
+});
+
+test('the next bar, on this page or another, starts as the last one was left', () => {
+  phone.matches = false;
+  foldingBar();
+  const first = createFilterSheet();
+  el('filters-button').click();
+  first.destroy();
+  root().removeAttribute('data-filters-open');
+  document.body.innerHTML =
+    '<div class="folds"><button id="filters-button">Filters</button></div>';
+
+  createFilterSheet();
+
+  expect(expanded()).toBe('true');
+  expect(root().hasAttribute('data-filters-open')).toBe(true);
+});
+
+test('a phone opens the sheet, shut at first whatever was left open', () => {
+  localStorage.setItem('forge-board-filters-open', 'yes');
+  foldingBar();
+  createFilterSheet();
+  expect(expanded()).toBe('false');
+  expect(el('filters-button').getAttribute('aria-haspopup')).toBe('dialog');
+  expect(el('filters-button').getAttribute('aria-controls')).toBe(
+    'filter-sheet',
+  );
+
+  el('filters-button').click();
+
+  expect(sheet().open).toBe(true);
+});
+
+test('crossing the breakpoint changes what the button says it does', () => {
+  localStorage.setItem('forge-board-filters-open', 'yes');
+  foldingBar();
+  createFilterSheet();
+
+  phone.matches = false;
+  phone.dispatchEvent(new Event('change'));
+
+  expect(expanded()).toBe('true');
+  expect(el('filters-button').hasAttribute('aria-haspopup')).toBe(false);
+});
+
+test('a browser that refuses storage still opens the filters', () => {
+  phone.matches = false;
+  foldingBar();
+  vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+    throw new Error('blocked');
+  });
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new Error('blocked');
+  });
+  createFilterSheet();
+
+  el('filters-button').click();
+
+  expect(expanded()).toBe('true');
 });

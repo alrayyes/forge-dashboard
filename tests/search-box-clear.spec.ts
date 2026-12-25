@@ -3,7 +3,7 @@ import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { mainBranchesBody } from './main-branches-body-helper';
-import { test } from './server-fixture';
+import { filtersInSheet, test } from './server-fixture';
 import { setTheme } from './theme-helper';
 
 // The clear button and Escape from the pull request list's title box, on the
@@ -187,7 +187,7 @@ const BOXES = [
     other: async (page: Page) => {
       // On a phone the pills sit in the Filters sheet (#6820).
       const filters = page.getByRole('button', { name: /^Filters/ });
-      if (await filters.isVisible()) {
+      if (await filtersInSheet(page)) {
         const sheet = page.locator('#filter-sheet');
         await expect(async () => {
           if (!(await sheet.isVisible())) await filters.click();

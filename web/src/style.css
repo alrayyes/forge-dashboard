@@ -1036,7 +1036,7 @@ section.board > .held-picks:not(:empty) {
   border-bottom: 1px solid var(--border);
 }
 /* The clip would cut off a list of choices opened over a short board. */
-section.board:has(> .filter-bar [aria-expanded="true"]) {
+section.board:has(> .filter-bar [aria-expanded="true"]:not(.filters-trigger)) {
   overflow: visible;
 }
 
@@ -2517,9 +2517,9 @@ select.group-select,
   cursor: default;
 }
 
-/* The result bar (#4288): the last row of the filter bar, holding Clear
-   filters and, on a phone, the Filters button. The count and the sort are in
-   the list's header (#5896). */
+/* The result bar (#4288): the last row of the Insights, Milestones and audit
+   log bars, holding Clear filters and, on a phone, the Filters button. The
+   overview pages put both on the search row (#5896). */
 .result-bar {
   display: flex;
   align-items: center;
@@ -5549,6 +5549,59 @@ button.pipeline-check-link:disabled {
 .sheet-only {
   display: none;
 }
+/* The search row ends with Filters and Clear filters (#5896). On the five
+   overview pages (`folds`) the Filters button is drawn at every width. */
+.search-actions {
+  display: flex;
+  flex: none;
+  gap: 10px;
+}
+.search-actions .filters-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: none;
+  padding: 0 14px;
+  font-family: inherit;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+/* Above phone width the button shows and hides the filters in place, and
+   they start shut. <html> carries the setting from before the first paint. */
+@media (width > 760px) and (
+    not ((max-height: 440px) and (orientation: landscape))
+  ) {
+  :root:not([data-filters-open])
+    .filter-bar.folds
+    > :is(
+      .quick-pills,
+      .am-group,
+      .refs-group,
+      .blocked-group,
+      .from-group,
+      .filter-controls
+    ) {
+    display: none;
+  }
+  /* The arrow is drawn, so it is no part of the button's name. A phone's
+     button opens a sheet and has none. */
+  .search-actions .filters-trigger::after {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border: solid currentcolor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: translateY(-2px) rotate(45deg);
+  }
+  .search-actions .filters-trigger[aria-expanded="true"] {
+    border-color: var(--accent);
+  }
+  .search-actions .filters-trigger[aria-expanded="true"]::after {
+    transform: translateY(1px) rotate(225deg);
+  }
+}
 /* One filter to a row, its label in one column and its choices in the next, so
    the eye runs down the labels (#5870). Not on a phone, or a short window held
    sideways: there the groups live in the Filters sheet. */
@@ -5666,6 +5719,13 @@ button.pipeline-check-link:disabled {
   .filter-bar-top .search-wrap {
     flex: 1 1 100%;
     min-width: 0;
+  }
+  /* Filters and Clear filters share a line in equal halves (#5896). */
+  .filter-bar-top .search-actions {
+    flex: 1 1 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
   }
   /* Straight in the bar (Insights), the wrap would keep its 260px basis as a
      height in this column (#4144). */
@@ -5876,6 +5936,12 @@ button.pipeline-check-link:disabled {
   }
   .filter-bar-top:has(.board-sorting) .search-wrap {
     flex: 1 1 12rem;
+  }
+  /* A short screen has no line to spare: the two buttons take their own
+     width, beside Sort and Group where they fit. */
+  .filter-bar-top .search-actions {
+    flex: 0 0 auto;
+    display: flex;
   }
   .board-head {
     padding: 6px 18px 4px;

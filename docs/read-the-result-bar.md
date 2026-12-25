@@ -1,12 +1,17 @@
 # Read the result bar
 
 The count and whether a filter is on sit in the list's header, above the rows.
-The **Sort** and **Group** selects sit beside the search box, under the header.
-The **Clear filters** button sits on a line of its own, under the filters.
+Under the header is the search row: the search box, **Sort**, **Group**,
+**Filters** and **Clear filters**.
 
-- With no filter it reads "42 pull requests", with no **Filtered** tag. The
-  **Clear filters** button is still drawn, dimmed and disabled, so the bar
-  doesn't move when a filter goes on or off.
+## Open the filters
+
+Above 760 pixels wide, **Filters** opens and shuts the filters under the search
+row. They start shut. This browser remembers your choice for all five overview
+pages. The button counts the filters that are on, as in "Filters (2)".
+
+- With no filter it reads "42 pull requests", with no **Filtered** tag, and
+  **Clear filters** is disabled, so nothing moves when a filter goes on.
 - With a filter on it reads "12 of 42 pull requests", draws the **Filtered** tag
   and enables the button, which resets every group. The tag is text, so the
   state is never colour alone.
@@ -17,20 +22,18 @@ The **Clear filters** button sits on a line of its own, under the filters.
 - A polite live region says "N of M" when a filter or a refresh changes the
   count. It says nothing on first load.
 
-The navigation pill keeps the unfiltered totals. The Issues, Releases and Bots
-pages draw the same header and bar with their own noun. That's the one count on
-screen.
+The navigation pill keeps the unfiltered totals. Issues, Releases and Bots draw
+the same header and bar with their own noun.
 
-On a phone the rest of the filters fold into the Filters sheet, whose
-**Filters** button sits under the search field, **Sort** and **Group**. Pressing
-**Clear filters** from the keyboard moves focus to the filter bar, since the
-button turns off.
+On a phone **Filters** opens the Filters sheet instead, and shares a line with
+**Clear filters** under **Sort** and **Group**. Clearing from the keyboard moves
+focus to the filter bar, since the button turns off.
 
 ## Short lists
 
 A page with one row, or none, has nothing to search or sort, so it draws no
-filter bar, no phone **Filters** button and no sort control. Nor is the bar drawn
-before the first snapshot arrives. It appears when the list has two rows.
+filter bar, no **Filters** button and no sort control. Nor is the bar drawn
+before the first snapshot arrives.
 
 - The count is the list before any filter, so a filter that narrows a longer list
   to one row keeps the bar and **Clear filters**.

@@ -361,8 +361,13 @@ for (const width of [768, 1280]) {
     expect(
       top(bar.querySelector('.filter-group .filter-group-label')),
     ).toBeGreaterThan(top(labelOf('Search')));
+    // The From group is deliberately last, under the dropdowns, so it is not
+    // among these.
     expect(top(labelOf('Narrow to'))).toBeGreaterThan(
-      top(bar.querySelector('.filter-group:last-of-type .filter-group-label')),
+      top(
+        [...bar.querySelectorAll('.quick-pills .filter-group-label')].at(-1) ??
+          null,
+      ),
     );
     expect((await axe.run(bar)).violations).toEqual([]);
   });

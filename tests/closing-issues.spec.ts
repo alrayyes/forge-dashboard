@@ -256,10 +256,10 @@ test.describe('the address of an issue', () => {
     await expect(issueDialog(page)).toBeHidden();
     // The cookie's pick leaves one row, so the title box is hidden (#3823):
     // focus lands on the first enabled control still drawn (the sort box is
-    // not drawn over one row, #4680, so the picked Author filter here), not the page.
+    // not drawn over one row, #4680, so the Filters button, #5896), not the page.
     await expect(page.getByLabel('Filter by title')).toBeHidden();
     await expect(page.getByLabel('Sort issues by')).toBeHidden();
-    await expect(page.locator('#shared-author-filter-button')).toBeFocused();
+    await expect(page.locator('#filters-button')).toBeFocused();
     await context.clearCookies({ name: 'forge-board-filters' });
   });
 

@@ -1345,7 +1345,7 @@ test('a chain with no element to return to, its row gone, still keeps focus', as
 
 test('a phone falls back to the Filters button ahead of the title filter', async () => {
   await escapeAfterLosing(
-    '<input id="title-filter"><button id="filters-button">Filters</button>',
+    '<input id="title-filter"><button id="filters-button" aria-haspopup="dialog">Filters</button>',
     (chip) => {
       chip.hidden = true;
     },

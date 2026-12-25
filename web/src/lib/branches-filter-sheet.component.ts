@@ -137,12 +137,12 @@ test('the sheet is axe clean and Clear filters empties the filter', async () => 
   await expect.poll(rows).toBe(3);
 });
 
-test('a desktop window keeps the pills in the page and draws no Filters button', async () => {
+test('a desktop window keeps the pills in the page, and Filters opens no sheet', async () => {
   await page.viewport(1280, 844);
   await render(Branches);
   await expect.poll(rows).toBe(3);
 
-  expect(shown(button())).toBe(false);
+  expect(button()?.hasAttribute('aria-haspopup')).toBe(false);
   expect(shown(failing() ?? null)).toBe(true);
 });
 

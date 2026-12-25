@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import { test } from './server-fixture';
+import { filtersInSheet, test } from './server-fixture';
 
 // A click anywhere on a choice in a multi-select filter ticks its box, not
 // only a click on the box itself (#4093). The row is one <label>, so the
@@ -53,8 +53,9 @@ async function open(page: Page, prs: Record<string, unknown>[]) {
   const filters = page.getByRole('button', { name: /^Filters/ });
   const button = page.locator('#shared-repo-filter-button:visible').first();
   // The bar is not drawn until the list is known (#4276).
-  await expect(filters.or(button)).toBeVisible();
-  if (await filters.isVisible()) await filters.click();
+  // Wider screens draw both (#5896).
+  await expect(filters.or(button).first()).toBeVisible();
+  if (await filtersInSheet(page)) await filters.click();
   await button.click();
   return button.locator('xpath=..');
 }

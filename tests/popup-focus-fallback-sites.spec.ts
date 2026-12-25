@@ -151,19 +151,13 @@ const issueDialog = (page: Page) =>
   page.getByRole('dialog', { name: /^Issue details/ });
 
 // The pop-up is told the Title box, which is hidden here, and the Filters
-// button is hidden at this width. `ADDRESS_CANDIDATES` would name a later
+// button opens no sheet at this width, so it is no candidate. `ADDRESS_CANDIDATES` would name a later
 // control that is drawn, so the id alone tells the lists apart.
 const POPUP_LAST_CANDIDATE = 'title-filter';
-// The first control of the bar that is drawn and enabled once both are hidden.
-// The Pull requests page draws its pill groups whatever the rows hold (#6171),
-// so there it is the CI group's checked pill, the value the one row shows in
-// place of All (#8585); the Issues page has no pills.
-const firstDrawnControl = (page: Page) =>
-  new URL(page.url()).pathname === '/issues.html'
-    ? page.locator('#shared-author-filter-button')
-    : page.locator(
-        '.filter-bar .quick-pills[data-group="ci"] .quick-pill[aria-checked="true"]',
-      );
+// The first control of the bar that is drawn and enabled once both are hidden:
+// the Filters button, which ends the search row at this width (#5896) and so
+// comes before every pill and pick button.
+const firstDrawnControl = (page: Page) => page.locator('#filters-button');
 
 async function expectPopupFallback(dialog: ReturnType<typeof prDialog>) {
   const page = dialog.page();

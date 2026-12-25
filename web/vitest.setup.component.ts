@@ -8,6 +8,14 @@ declare module 'vitest/browser' {
   }
 }
 
+// Above phone width the list pages' filters start shut (#5896). Most tests are
+// about the filters themselves, so each starts as a reader who left them open.
+// A test about the Filters button shuts them again.
+beforeEach(() => {
+  localStorage.setItem('forge-board-filters-open', 'yes');
+  document.documentElement.setAttribute('data-filters-open', '');
+});
+
 // So no test's page is drawn under a pointer that an earlier one left behind:
 // see parkPointer in vitest.config.ts.
 beforeEach(() => commands.parkPointer());

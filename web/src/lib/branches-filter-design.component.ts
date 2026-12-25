@@ -111,8 +111,10 @@ test('at 1280px search leads the bar and the filters share one column', async ()
   expect(box('#mb-author-filter').left).toBeCloseTo(pills.left, 0);
   // A pick holds a short name, as wide as the Committed select at most.
   expect(box('#mb-author-filter').width).toBeLessThanOrEqual(180);
-  expect(box('.result-bar .clear-filters').top).toBeGreaterThan(
-    box('#mb-author-filter').bottom,
+  // Clear filters ends the search row (#5896).
+  expect(box('.search-actions .clear-filters').bottom).toBeLessThan(status.top);
+  expect(box('.search-actions .clear-filters').left).toBeGreaterThan(
+    box('#mb-search').right,
   );
 });
 

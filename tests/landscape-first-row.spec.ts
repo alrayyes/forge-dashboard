@@ -322,7 +322,9 @@ const EXPECTED: Record<
     // title box and the selects were 29 and 30px, over the bar's rows.
     // 41px taller: Sort and Group are on the search row, which at this width
     // wraps them under the box (#5896).
-    filterBar: 473,
+    // Shorter by the result bar: Filters and Clear filters end the search
+    // row (#5896).
+    filterBar: 431,
   },
   '1280x800': {
     // Two pixels taller from 1024px: the nav items are 36px (#6134).
@@ -348,7 +350,9 @@ const EXPECTED: Record<
     // with the dropdowns' "Narrow to" row after the pill groups (#5870).
     // Eight more: every filter control is one 32px size (#8331), where the
     // title box and the selects were 29 and 30px.
-    filterBar: 394,
+    // Shorter by the result bar: Filters and Clear filters end the search
+    // row (#5896).
+    filterBar: 351,
   },
 };
 
