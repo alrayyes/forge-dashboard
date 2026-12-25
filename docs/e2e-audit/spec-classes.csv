@@ -138,7 +138,7 @@ insights-webhooks-read-failure.spec.ts,1.356,4,1,C,web/src/lib/insights.test.ts;
 insights.spec.ts,28.096,26,9,C,web/src/lib/insights.test.ts;web/src/lib/insights-filters.test.ts;web/src/lib/insights-motion.test.ts,18.4
 install-app.spec.ts,1.605,3,1,C,,1.1
 issue-author-avatar.spec.ts,5.621,10,6,A,,2.2
-issue-close.spec.ts,25.376,22,12,A,,11.5
+issue-close.spec.ts,25.376,3,3,A,,0.0
 issue-dialog-closing-pr.spec.ts,9.742,11,8,A,,2.7
 issue-dialog-live.spec.ts,23.7,24,12,A,,11.8
 issue-dialog-refresh-subject.spec.ts,12.972,3,3,A,,0.0
