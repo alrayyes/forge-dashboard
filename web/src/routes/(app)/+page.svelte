@@ -233,6 +233,7 @@
   } from "#lib/features/needs-you/index.js";
   import { checkFeed } from "#lib/check-feed.js";
   import { createWarmer, intentOn } from "#lib/prefetch.js";
+  import type { AdvisoryRead } from "#lib/advisories-dialog.js";
   import {
     advisoriesReadInFlight,
     type WarmedChecks,
@@ -715,6 +716,27 @@
         focusNearList();
     });
   });
+
+  // A row's security alerts. With no control behind it (a tapped
+  // notification), closing puts focus near the list.
+  function openAlerts(
+    b: MainBranch,
+    opener: HTMLElement | null,
+    warm?: Promise<AdvisoryRead>,
+  ) {
+    advisories?.open({
+      forge: b.forge,
+      fullName: b.fullName,
+      branch: b.branch,
+      advisories: b.advisories,
+      warm,
+      secrets: secretsOf(secretAlerts, b.forge, b.fullName),
+      reports: reportsOf(vulnerabilityReports, b.forge, b.fullName),
+      codeAlerts: codeAlertsOf(codeAlerts, b.forge, b.fullName),
+      opener,
+      onClose: () => (opener ? leftList(opener) : focusNearList()),
+    });
+  }
 
   function openPipeline(b: MainBranch, opener: HTMLElement, job?: string) {
     openRow = b;
@@ -2410,19 +2432,7 @@
                     data-testid="main-branch-secrets"
                     aria-haspopup="dialog"
                     aria-label="{pillText} (opens the security alerts)"
-                    onclick={(e) => {
-                      advisories?.open({
-                        forge: b.forge,
-                        fullName: b.fullName,
-                        branch: b.branch,
-                        advisories: b.advisories,
-                        secrets: leaked,
-                        reports: reported,
-                        codeAlerts: scanned,
-                        opener: e.currentTarget,
-                        onClose: leftList.bind(null, e.currentTarget),
-                      });
-                    }}
+                    onclick={(e) => openAlerts(b, e.currentTarget)}
                   >
                     {pillText}
                   </button>
@@ -2446,18 +2456,11 @@
                         ? `. ${adv.hint}`
                         : ''}"
                       onclick={(e) => {
-                        advisories?.open({
-                          forge: b.forge,
-                          fullName: b.fullName,
-                          branch: b.branch,
-                          advisories: b.advisories,
-                          warm: advisoriesReadInFlight(b),
-                          secrets: leaked,
-                          reports: reported,
-                          codeAlerts: scanned,
-                          opener: e.currentTarget,
-                          onClose: leftList.bind(null, e.currentTarget),
-                        });
+                        openAlerts(
+                          b,
+                          e.currentTarget,
+                          advisoriesReadInFlight(b),
+                        );
                         advisoryWarmer.opened(rowKey(b));
                       }}
                     >
