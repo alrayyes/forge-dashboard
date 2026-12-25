@@ -109,6 +109,57 @@ test('the milestone chip marks its name, above the fill', async () => {
   ).toBe(mark);
 });
 
+// A stacked row's lines hide the other titles until opened (#8469).
+const stack = (number: number, others: string, term: string) => ({
+  term,
+  item: { number, stack: { position: 1, size: 2 } },
+  listId: `stack-members-${number}`,
+  members: [
+    { number, title: 'Base change' },
+    { number: number + 1, title: others },
+  ],
+});
+const lines = (el: Element) =>
+  el.querySelector('.stack-members') as HTMLElement;
+
+test('a stack line with a match opens and marks it', async () => {
+  const el = await draw(7, 'needle', {
+    title: 'Base change',
+    stack: stack(7, 'Find the needle', 'needle') as never,
+  });
+  expect(lines(el).hidden).toBe(false);
+  expect(lines(el).querySelector('mark')?.textContent).toBe('needle');
+  expect(el.querySelector('.stack-chip')?.getAttribute('aria-expanded')).toBe(
+    'true',
+  );
+});
+
+test('a stack line number is marked from its start', async () => {
+  const el = await draw(410, '411', {
+    title: 'Base change',
+    stack: stack(410, 'Child change', '411') as never,
+  });
+  expect(lines(el).hidden).toBe(false);
+  expect(lines(el).querySelector('mark')?.textContent).toBe('411');
+});
+
+test('a row that matches itself keeps its stack lines closed', async () => {
+  const el = await draw(7, 'change', {
+    title: 'Base change',
+    stack: stack(7, 'Child change', 'change') as never,
+  });
+  expect(lines(el).hidden).toBe(true);
+});
+
+test('a stack with no match stays closed and unmarked', async () => {
+  const el = await draw(7, '', {
+    title: 'Base change',
+    stack: stack(7, 'Child change', '') as never,
+  });
+  expect(lines(el).hidden).toBe(true);
+  expect(marked(el)).toEqual([]);
+});
+
 const long = `${'word '.repeat(60)}needle`;
 
 const inside = (mark: Element, box: Element) => {

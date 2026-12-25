@@ -34,7 +34,8 @@ A closed milestone has no due chip, whatever its date was.
 - The **Due** group offers Any, Overdue, Next 14 days, or No due date.
   Overdue and Next 14 days only look at open milestones.
 - **Forge** appears when you track more than one forge.
-- The **Search** box matches a milestone's name, repository, and description.
+- The **Search** box matches a milestone's name, repository, and description,
+  and marks what matched.
 - **Sorted by** orders by due date, progress, last update, or repository.
 
 The filters sit in one bar, as on the other pages. A button that narrows the list

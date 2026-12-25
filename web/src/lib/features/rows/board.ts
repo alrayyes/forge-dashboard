@@ -142,6 +142,7 @@ export function createBoardFactory(page: BoardPage) {
                 : dashboard.repos.get(Filters.repoKey(group.forge, group.repo)),
             pulls: isPR,
             fields: page.fields(isPR),
+            term: sharedState.shared.title ?? '',
           },
         },
         ...group.entries,

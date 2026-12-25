@@ -86,6 +86,55 @@ const fill = (r: HTMLElement) => {
 const titleButton = (name: string) =>
   page.getByRole('button', { name, exact: true });
 
+const marks = (scope: string) =>
+  [...document.querySelectorAll(`${scope} mark`)].map((m) => m.textContent);
+const search = () => page.getByRole('searchbox', { name: 'Search milestones' });
+
+test('a search marks the title, the repository and the description (#8469)', async () => {
+  await open([
+    {
+      ...LIST[0],
+      title: 'Gadget, then gadget',
+      repo: 'demo-org/gadget-api',
+      description: 'Ship the Gadget.',
+    },
+  ]);
+  await search().fill('gadget');
+  await expect.poll(() => marks('.mile-title')).toEqual(['Gadget', 'gadget']);
+  expect(marks('.repo-link')).toEqual(['gadget']);
+  expect(marks('.mile-desc')).toEqual(['Gadget']);
+  await expect.element(search()).toHaveFocus();
+  // The marks flash once the typing pauses.
+  await expect
+    .poll(() => document.querySelector('mark[data-flash]'))
+    .not.toBeNull();
+  await search().fill('');
+  await expect.poll(() => marks('.mile-row')).toEqual([]);
+});
+
+// The description is one line on a wide window and two on a phone.
+for (const [width, name] of [
+  [1280, 'wide window'],
+  [390, 'phone'],
+] as const) {
+  test(`a description cut before its match shows whole on a ${name} (#8469)`, async () => {
+    await open([{ ...LIST[0], description: `${'word '.repeat(80)}needle` }]);
+    // A phone holds the box in the Filters sheet, so the word goes in first.
+    await search().fill('needle');
+    await page.viewport(width, 900);
+    await expect.poll(() => marks('.mile-desc')).toEqual(['needle']);
+    const desc = document.querySelector('.mile-desc') as HTMLElement;
+    const hidden = () => {
+      const m = (
+        desc.querySelector('mark') as HTMLElement
+      ).getBoundingClientRect();
+      const b = desc.getBoundingClientRect();
+      return m.right > b.right + 1 || m.bottom > b.bottom + 1;
+    };
+    await expect.poll(hidden).toBe(false);
+  });
+}
+
 test('reads every milestone in one call', async () => {
   await open();
   expect(asked).toEqual(['/api/v1/milestones']);

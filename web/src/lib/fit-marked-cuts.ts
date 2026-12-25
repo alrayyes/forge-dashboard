@@ -1,5 +1,5 @@
-// A search never leaves a match hidden (#8468): a cut title, milestone, branch
-// or author name whose marks all sit past the cut shows whole. It reads the layout, so it runs
+// A search never leaves a match hidden (#8468): a cut title, milestone, branch,
+// author name or milestone description whose marks all sit past the cut shows whole. It reads the layout, so it runs
 // wherever the rows are fitted again.
 
 const OPEN = 'data-open-cut';
@@ -29,7 +29,9 @@ function hides(box: Element) {
 export function fitMarkedCuts(list: HTMLElement) {
   for (const open of list.querySelectorAll(`[${OPEN}]`))
     open.removeAttribute(OPEN);
-  const own = [...list.querySelectorAll('.title-text, .author-name')];
+  const own = [
+    ...list.querySelectorAll('.title-text, .author-name, .mile-desc'),
+  ];
   // A chip is opened, not the name in it: a filled milestone chip draws its name
   // twice.
   const chips = [...list.querySelectorAll('.milestone-chip, .ref-chip')].filter(

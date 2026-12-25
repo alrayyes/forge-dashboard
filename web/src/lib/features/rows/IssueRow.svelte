@@ -128,6 +128,7 @@
           },
         ]}
         {...milestoneOpens}
+        term={title.term}
       />{/if}{#if item.subIssues}<SubIssuesChip
         {...item.subIssues}
         id={onOpenSection && `sub-issues-chip-${domSafeId(rowKey)}`}

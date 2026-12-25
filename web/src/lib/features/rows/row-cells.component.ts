@@ -681,11 +681,7 @@ test('draws the stack chip, note and hidden members, text touching', () => {
     true,
     false,
   ]);
-  expect(
-    [...items[1].childNodes]
-      .filter((n) => n.nodeType !== Node.COMMENT_NODE)
-      .map((n) => n.textContent),
-  ).toEqual(['#839', ' Middle', ' (this one)']);
+  expect(items[1].textContent).toBe('#839 Middle (this one)');
   const chip = el.querySelector('button');
   expect(chip?.getAttribute('type')).toBe('button');
   expect(chip?.getAttribute('aria-expanded')).toBe('false');

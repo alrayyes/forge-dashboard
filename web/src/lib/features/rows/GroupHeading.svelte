@@ -9,6 +9,8 @@ which the stylesheet alone spaces.
   import { appHoldsAutoMerge } from "#lib/auto-merge-adapter.js";
   import { hostFromUrl, type RepoRef, repoSyncStatus } from "#lib/filters.js";
   import { autoMergeGroupNote } from "#lib/forge-copy.js";
+  import { textMarks } from "#lib/search-marks.js";
+  import Marked from "#lib/ui/Marked.svelte";
   import ForgeBadge from "#lib/ui/ForgeBadge.svelte";
   import { ALL_FIELDS, type RowFields } from "./row-fields.js";
   import type { ListGroup } from "./list-layout.js";
@@ -26,9 +28,18 @@ which the stylesheet alone spaces.
     pulls: boolean;
     /** Whether the list leaves the forge pill out (#5857). */
     fields?: Pick<RowFields, "forge">;
+    /** The title search, marked in a milestone's name (#8469). */
+    term?: string;
   }
 
-  let { group, by, info, pulls, fields = ALL_FIELDS }: Props = $props();
+  let {
+    group,
+    by,
+    info,
+    pulls,
+    fields = ALL_FIELDS,
+    term = "",
+  }: Props = $props();
 
   const host = $derived(hostFromUrl(info?.url));
   const sync = $derived(
@@ -40,7 +51,7 @@ which the stylesheet alone spaces.
   {@const facts = group.milestone}
   <div class="group-heading milestone-heading">
     <h2 class="milestone-name">
-      {group.name}
+      <Marked text={group.name} ranges={textMarks(group.name, term)} />
       {#if facts.closedState}<span class="milestone-closed">Closed</span>{/if}
     </h2>
     <p class="milestone-meta">
