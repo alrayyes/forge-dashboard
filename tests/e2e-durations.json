@@ -185,7 +185,6 @@
   "main-branches-server-copy.spec.ts": 6.505,
   "main-branches-stream.spec.ts": 1.633,
   "mentioned-tickets.spec.ts": 25.535,
-  "merge-wait-chip.spec.ts": 30.095,
   "merged-pr-pill.spec.ts": 15.148,
   "mobile-filters.spec.ts": 17.924,
   "mock-spec-guard.spec.ts": 0.599,
