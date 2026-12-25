@@ -1,9 +1,11 @@
 # Set up your board
 
 A new board starts at **Set up Forge Board**, where you
-[create a passkey](sign-in-with-a-passkey.md) or
+[create a passkey](sign-in-with-a-passkey.md),
+[set up with GitHub](set-up-with-github.md) or
 [set up with Forgejo](set-up-with-forgejo.md). "Set up your board" opens once,
-right after that. It has one block per forge. Connect one, both or neither.
+once you have an account, with one block per forge. Connect one, both or
+neither. Setting up with a forge shows its block alone.
 **Continue** shows once a forge has repositories, or is still counting them.
 Until then, **Skip for now** takes you to the board. Link GitHub later on
 **Account**, Forgejo in **Settings, Connections**. **Sign out** is always there.
@@ -22,17 +24,15 @@ app**.
 3. Install the App on your account, or on an organization you belong to.
 4. See the repositories it can reach.
 
-Until step 1 is done, the later steps say to do it first. Forgejo isn't
-affected. If creating the App fails, step 1 says why, in the same words as
-Settings.
+The later steps wait for step 1. Forgejo isn't affected. If creating the App
+fails, step 1 says why, in the same words as Settings.
 
 Linking saves installations you already have.
 [Signing in with it](sign-in-with-a-forge-account.md) is off until allowed.
 
-If an organization owner has to approve the installation, GitHub sends you back
-without naming the account. The page says one is waiting. Press **Check again**
-once they approve. Use **Check again** after any step you did on GitHub, since
-it saves an installation approved since.
+If an organization owner has to approve the installation, the page says one is
+waiting. Press **Check again** once they approve, or after any step you did on
+GitHub, since it saves an installation approved since.
 
 A suspended installation is marked **Suspended**, with a warning note, and
 doesn't count, so step 3 stays open. If all of them are suspended, press

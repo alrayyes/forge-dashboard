@@ -19,7 +19,7 @@
   let {
     failure,
     retry,
-    copyClass = "row-action",
+    copyClass = "row-action row-action-outlined",
   }: {
     failure: Omit<LoadFailure, "version">;
     // The panel's own Retry button, so it keeps its look, its wording and its

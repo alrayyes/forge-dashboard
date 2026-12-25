@@ -1129,7 +1129,11 @@ it would give a different, non-empty list, or it is the active one, and a group
 with nothing to offer is not drawn, label and all. So Auto-update is missing
 while every repo the other filters leave has it the same way. The default
 (**All**, or **Hide** for Ignored) stays beside whatever is offered, so a pick
-can be undone, unless a shared value takes its place (below). Forge needs two
+can be undone, unless a shared value takes its place (below). Each Forge,
+Ignored and Setting pill but **All** carries the count of what picking it
+would list against the other filters and the search, without rows kept after
+a toggle. A drawn pill with a count of nothing is dimmed, unless it is
+picked. Forge needs two
 forges or a picked one. The search box goes while at most one repo is listed,
 counting a row kept after a toggle, and it holds no text. The whole bar goes
 when only one repo is tracked, unless that repo is ignored or a filter is set.

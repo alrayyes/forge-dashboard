@@ -347,6 +347,8 @@ checks it).
   pill, with a comment if you like, and undo it.
 - [Pull request pages: how they work](docs/design/pull-request-pages.md): the
   long reference behind those pages.
+- [What every control is for, and how it looks](docs/design/control-roles.md):
+  which one button in a row is solid accent, and what the rest look like.
 - [Read the Issues page](docs/read-the-issues-page.md),
   [read an issue's pop-up](docs/read-an-issue-pop-up.md),
   [close an issue](docs/close-an-issue.md),
@@ -397,6 +399,7 @@ checks it).
   [sign in with a passkey](docs/sign-in-with-a-passkey.md),
   [when sign-in says to wait](docs/when-sign-in-says-to-wait.md),
   [set up your board](docs/set-up-your-board.md),
+  [set up with GitHub](docs/set-up-with-github.md),
   [set up with Forgejo](docs/set-up-with-forgejo.md),
   [connect GitHub](docs/connect-github.md),
   [connect Forgejo](docs/connect-forgejo.md),

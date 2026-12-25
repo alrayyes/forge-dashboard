@@ -321,6 +321,15 @@ pre-push:
               - "bun.lock"
             run: bun run lint:pkg
 
+          # Solid accent is for a primary action, so a new control needs a row in
+          # the role table; the script's header has the rules.
+          - name: control roles
+            glob:
+              - "web/src/**"
+              - "docs/design/control-roles.md"
+              - "scripts/check-control-roles.ts"
+            run: bun run lint:roles
+
           # A spec naming an unversioned /api/ route stops matching its mock and
           # times out the e2e shards; the script's header has the rules. Its own
           # test runs in the unit job below.

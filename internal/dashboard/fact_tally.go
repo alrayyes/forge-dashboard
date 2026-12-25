@@ -67,6 +67,8 @@ var comparisonRevisions = map[FactKind]int{}
 var forgeComparisonRevisions = map[comparisonKey]int{
 	// A run started again is no longer a difference (#8233).
 	{ForgeForgejo, FactCheck}: 1,
+	// The read's newest comment was the oldest one (#8233).
+	{ForgeForgejo, FactComment}: 1,
 }
 
 type comparisonKey struct {
@@ -107,16 +109,18 @@ func newComparisonLog(started time.Time, store FactCountStore) *comparisonLog {
 }
 
 func (l *comparisonLog) rule(key comparisonKey) int {
-	own := l.revisions[key.kind] + forgeComparisonRevisions[key]
+	of := func(kind FactKind) int {
+		return l.revisions[kind] + forgeComparisonRevisions[comparisonKey{key.forge, kind}]
+	}
 	switch key.kind {
 	case factPushHead, factPushBase:
-		return own + l.revisions[FactPush]
+		return of(key.kind) + of(FactPush)
 	case factReviewVerdict:
-		return own + l.revisions[FactReview]
+		return of(key.kind) + of(FactReview)
 	case factIssueComment:
-		return own + l.revisions[FactComment]
+		return of(key.kind) + of(FactComment)
 	default:
-		return own
+		return of(key.kind)
 	}
 }
 

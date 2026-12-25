@@ -64,12 +64,12 @@
     type RepoSortKey,
     repoChoiceGroups,
     repoCountText,
+    repoPickCount,
     repoScope,
     ownFlag,
     ownSettingText,
     rebaseBotsName,
     searchShown,
-    settingNoMatch,
     settingOffered,
     type SettingView,
     sortRepos,
@@ -848,6 +848,7 @@
               </FilterPill>
               {#each offeredForges as forge (forge)}
                 <FilterPill
+                  count={repoPickCount(repos, filter, { forge })}
                   pressed={groups.forge.pressed(forge)}
                   data-forge={forge}
                   {forge}
@@ -863,8 +864,12 @@
           <div class="forge-scroll">
             <FilterGroup label="Ignored" id="repositories-ignored-filter">
               {#each IGNORED_VIEWS.filter( (v) => offeredIgnored.includes(v.view) ) as { view, label } (view)}
+                {@const picked = (filter.ignored ?? "active") === view}
+                {@const count = repoPickCount(repos, filter, { ignored: view })}
                 <FilterPill
-                  pressed={(filter.ignored ?? "active") === view}
+                  pressed={picked}
+                  count={view === "all" ? undefined : count}
+                  noMatch={!picked && count === 0}
                   data-ignored-view={view}
                   onclick={() => pickIgnored(view)}
                 >
@@ -879,10 +884,12 @@
             <FilterGroup label="Setting" id="repositories-setting-filter">
               {#each SETTING_VIEWS as { view, label } (view)}
                 {@const picked = groups.setting.pressed(view)}
+                {@const count = repoPickCount(repos, filter, { setting: view })}
                 <FilterPill
                   hidden={view === "all" && groups.setting.shared !== undefined}
                   pressed={picked}
-                  noMatch={!picked && settingNoMatch(repos, filter, view)}
+                  count={view === "all" ? undefined : count}
+                  noMatch={!picked && count === 0}
                   data-view={view}
                   onclick={() => groups.setting.press(view, pickSetting)}
                 >
@@ -1572,23 +1579,23 @@
     pointer-events: none;
   }
   .ignore-select[data-ignored="true"] {
-    border-color: var(--pill-active);
-    background: var(--pill-active);
+    border-color: var(--accent);
+    background: var(--accent-tint);
   }
   .ignore-select[data-ignored="true"] + .ignore-glyph {
-    color: var(--accent-ink);
+    color: var(--accent-text);
   }
   .repo-check {
     position: absolute;
     right: 1px;
     bottom: 1px;
-    fill: var(--accent-ink);
-    stroke: var(--pill-active);
+    fill: var(--accent-text);
+    stroke: var(--surface);
     pointer-events: none;
   }
   /* Bold 11px in the disc's own ink pair, as legible as the tick. */
   .repo-check .repo-check-letter {
-    fill: var(--pill-active);
+    fill: var(--surface);
     stroke: none;
     font:
       700 11px/1 system-ui,
