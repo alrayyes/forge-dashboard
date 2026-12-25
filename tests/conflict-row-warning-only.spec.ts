@@ -198,6 +198,9 @@ test('AC4: a conflicting pull request pop-up footer shows a red note and no Merg
   // A conflict has no way to update the branch, so no Update branch at all
   // (#7280), and the red note replaces the footer, so no Merge either.
   await expect(dialog.locator('.details-conflict')).toBeVisible();
+  await expect(dialog.locator('.merge-pill.conflicting')).toHaveText(
+    'Conflict',
+  );
   await expect(
     dialog.getByRole('button', { name: 'Merge', exact: true }),
   ).toHaveCount(0);

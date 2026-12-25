@@ -1164,7 +1164,7 @@ test.describe('pull request details dialog', () => {
     await expect(attributes.locator('.attr-chip.behind')).toHaveCount(0);
     // The words are the row's: Failed and Conflicting, never Failing/Conflicts.
     await expect(status.locator('.ci-pill')).toContainText('Failed');
-    await expect(status.locator('.merge-pill')).toHaveCount(0);
+    await expect(status.locator('.merge-pill')).toHaveText('Conflict');
     await expect(status).not.toContainText('Failing');
   });
 
@@ -1269,7 +1269,7 @@ test.describe('pull request details dialog', () => {
     await expect(dialog(page)).not.toContainText('Mergeable');
   });
 
-  test('a confirmed conflict is a red note in the pop-up, with no pill', async ({
+  test('a confirmed conflict is a chip and a red note in the pop-up', async ({
     page,
   }) => {
     await mockDashboard(page, [
@@ -1278,7 +1278,7 @@ test.describe('pull request details dialog', () => {
     await mockDetails(page, details());
     await page.goto('/pull-requests.html');
     await trigger(page).click();
-    await expect(dialog(page).locator('.merge-pill')).toHaveCount(0);
+    await expect(dialog(page).locator('.merge-pill')).toHaveText('Conflict');
     await expect(dialog(page).locator('.details-conflict')).toBeVisible();
     await expect(dialog(page)).toContainText('Conflict with');
   });

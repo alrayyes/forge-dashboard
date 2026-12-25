@@ -42,7 +42,6 @@ import {
   CI_LABELS,
   CI_SLOT_GLYPHS,
   conflictChipText,
-  conflictShown,
   earlierWhyId,
   holderNote,
   liveUpdateBranch,
@@ -218,7 +217,6 @@ export function createRowChips(page: RowChipsPage) {
       conflict: conflictFacts(item),
       earlier: earlierWords(item, onRow),
       lineSaysChecking: page.checkingLineShown(item),
-      blockSaysConflict: conflictBlockShown(item, onRow),
       stopped: onRow ? stoppedFacts(item) : undefined,
       behind: behindFacts(item),
       conflictText: onRow
@@ -266,16 +264,6 @@ export function createRowChips(page: RowChipsPage) {
     onRow = false,
   ): AttrChipModel {
     return { name, icon: name, label, earlier: earlierWords(item, onRow) };
-  }
-
-  // The status block draws the conflict, so no pill repeats it (#4655).
-  function conflictBlockShown(item: PullRequestItem, withFix: boolean) {
-    return (
-      conflictShown(item) &&
-      item.status?.code === 'conflict' &&
-      !page.isSettled(item) &&
-      statusShown(item, withFix) !== null
-    );
   }
 
   // Silent unless auto-merge is genuinely enabled — autoMergeEnabled
@@ -455,7 +443,6 @@ export function createRowChips(page: RowChipsPage) {
     conflictFacts,
     mergeFacts,
     stoppedFacts,
-    conflictBlockShown,
     autoMergePill,
     attributeChips,
     statusShown,

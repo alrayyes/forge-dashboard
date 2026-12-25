@@ -23,10 +23,11 @@ The header starts with the forge's pill, then the repository name and the
 number as plain text. **Open on GitHub** (or **Forgejo**) sits beside the close
 button, or under the title on a phone.
 
-Below are the CI slot, a **Conflict not confirmed** or **Blocked** pill when the
-row has one, the title, and quiet outlined chips: draft, bot, labels and, on
-Releases, the version. An **Auto-merge on** or **Auto-update** chip joins them
-only when no switch or armed block in the pop-up already says it.
+Below are the CI slot, a **Conflict**, **Conflict not confirmed** or **Blocked**
+pill when the row has one, the title, and quiet outlined chips: draft, bot,
+labels and, on Releases, the version. An **Auto-merge on** or **Auto-update**
+chip joins them only when no switch or armed block in the pop-up already says
+it.
 
 Each comment shows the author's avatar, a relative time and an "edited" mark.
 The avatar and name link to the author. Hover or focus a reaction to see who

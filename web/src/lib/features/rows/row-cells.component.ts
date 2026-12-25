@@ -1134,7 +1134,6 @@ test('draws no merge state where there is nothing to say', () => {
     { status: 'blocked', ci: 'pending' },
     { status: 'blocked', ci: 'failure' },
     { status: 'checking', lineSaysChecking: true },
-    { blockSaysConflict: true },
   ]) {
     expect(drawnMerge({ ...merge, ...facts }), JSON.stringify(facts)).toBe('');
   }
@@ -1146,10 +1145,6 @@ test('names where the conflict is, three files and a count', () => {
 
   expect(drawnMerge({ ...merge, conflict })).toBe(
     `<span class="merge-state"><span class="merge-pill conflicting">${dot}<span class="merge-label">Conflict</span></span>${where}</span>`,
-  );
-  // The block already says the conflict, so only the files stay.
-  expect(drawnMerge({ ...merge, conflict, blockSaysConflict: true })).toBe(
-    where,
   );
 });
 
