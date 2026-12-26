@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.9.0](https://github.com/alrayyes/forge-dashboard/compare/v26.8.0...v26.9.0) (2026-12-26)
+
+
+### Features
+
+* **web:** show required and optional GitHub App permissions apart ([#8794](https://github.com/alrayyes/forge-dashboard/issues/8794)) ([8675d88](https://github.com/alrayyes/forge-dashboard/commit/8675d88e5803acaf8667c14f0030c77988affed6))
+
 ## [26.8.0](https://github.com/alrayyes/forge-dashboard/compare/v26.7.0...v26.8.0) (2026-12-26)
 
 
