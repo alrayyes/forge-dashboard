@@ -10497,7 +10497,10 @@ components:
           description: A new security alert opens.
         runHeld:
           type: boolean
-          description: A workflow run is held until someone approves it.
+          description: |
+            A pull request's run is held until someone approves it, or a
+            deployment starts waiting for the owner's review. Sent once per
+            wait.
         scheduledRunFailed:
           type: boolean
           description: A scheduled workflow starts failing. Sent once, not again until it has passed.
