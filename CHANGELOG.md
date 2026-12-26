@@ -1,5 +1,12 @@
 # Changelog
 
+## [25.5.0](https://github.com/alrayyes/forge-dashboard/compare/v25.4.0...v25.5.0) (2026-12-26)
+
+
+### Features
+
+* recheck forgejo rows on proven run ends ([#8743](https://github.com/alrayyes/forge-dashboard/issues/8743)) ([2730a2a](https://github.com/alrayyes/forge-dashboard/commit/2730a2a22418ef6b7fb8e28ab62032fb7f40bd07))
+
 ## [25.4.0](https://github.com/alrayyes/forge-dashboard/compare/v25.3.1...v25.4.0) (2026-12-26)
 
 
