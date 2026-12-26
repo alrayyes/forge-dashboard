@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.3.0](https://github.com/alrayyes/forge-dashboard/compare/v26.2.0...v26.3.0) (2026-12-26)
+
+
+### Features
+
+* hide failed scheduled runs and say when they change ([#8785](https://github.com/alrayyes/forge-dashboard/issues/8785)) ([1b67c71](https://github.com/alrayyes/forge-dashboard/commit/1b67c71244ded8dcbf5ee119884ae4786c7c9b91))
+
 ## [26.2.0](https://github.com/alrayyes/forge-dashboard/compare/v26.1.1...v26.2.0) (2026-12-26)
 
 
