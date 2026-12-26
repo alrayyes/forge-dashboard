@@ -19,7 +19,7 @@ const member = (number: number, ci = 'success'): Member => {
     mergeAction: { kind: 'open', id: `merge-${number}`, press: () => {} },
   });
   const repo = `demo-owner/repo-${number}`;
-  Object.assign(row.row.item, { repo, ci });
+  Object.assign(row.row.item, { repo, ci, headSha: `sha-${number}` });
   row.row.rowKey = `github/${repo}#${number}`;
   return { ...row, matched: true };
 };
