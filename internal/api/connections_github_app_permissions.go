@@ -80,26 +80,31 @@ type requiredPermission struct {
 	name     string
 	level    string
 	optional bool
+	// upgrade is a level above one asked for earlier in the list, reported
+	// only once the read below it is granted.
+	upgrade bool
 }
 
 // requiredAppPermissions are what the board asks of an app, in the order the
-// manifest lists them. Workflows and the alert, advisory and deployment reads are optional.
+// manifest lists them. Workflows and the alert, advisory and deployment reads are
+// optional, and so is writing deployments, which only approves them.
 var requiredAppPermissions = []requiredPermission{
-	{"contents", "write", false},
-	{"issues", "write", false},
-	{"pull_requests", "write", false},
-	{"repository_hooks", "write", false},
-	{"actions", "write", false},
-	{"workflows", "write", true},
-	{"checks", "read", false},
-	{"statuses", "read", false},
-	{"administration", "read", false},
-	{"vulnerability_alerts", "read", true},
-	{"secret_scanning_alerts", "read", true},
-	{"repository_advisories", "read", true},
-	{"security_events", "read", true},
-	{"deployments", "read", true},
-	{"metadata", "read", false},
+	{"contents", "write", false, false},
+	{"issues", "write", false, false},
+	{"pull_requests", "write", false, false},
+	{"repository_hooks", "write", false, false},
+	{"actions", "write", false, false},
+	{"workflows", "write", true, false},
+	{"checks", "read", false, false},
+	{"statuses", "read", false, false},
+	{"administration", "read", false, false},
+	{"vulnerability_alerts", "read", true, false},
+	{"secret_scanning_alerts", "read", true, false},
+	{"repository_advisories", "read", true, false},
+	{"security_events", "read", true, false},
+	{"deployments", "read", true, false},
+	{"deployments", "write", true, true},
+	{"metadata", "read", false, false},
 }
 
 // missingAppPermissions lists each permission the app has less of than asked,
@@ -109,7 +114,7 @@ func missingAppPermissions(granted map[string]string) []GitHubAppPermission {
 
 	for _, want := range requiredAppPermissions {
 		have := granted[want.name]
-		if permissionRank[have] >= permissionRank[want.level] {
+		if permissionRank[have] >= permissionRank[want.level] || (want.upgrade && permissionRank[have] < permissionRank["read"]) {
 			continue
 		}
 

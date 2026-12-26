@@ -455,6 +455,7 @@ func run() error {
 	drain.OnStart(func() { recordDraining(ctx, serverEvents, version) })
 	deps := api.Deps{
 		Push:               pushService,
+		ScheduledRuns:      newScheduledRunNotify(settingsStore, pushService),
 		Drain:              &drain,
 		Version:            version,
 		AuthService:        authService,
@@ -502,7 +503,7 @@ func run() error {
 	deps.GitHubAppRuntime = appRuntime
 	deps.GitHubAppVerifier = githubAppVerifier{inner: github.NewAppVerifier(githubAPIBaseURL)}
 	deps.GitHubAppCreator = githubAppCreator{inner: github.NewAppManifests(githubAPIBaseURL)}
-	deps.BuildSources = buildSourcesWith(&githubCacheSet{linked: deps.GitHubOAuth, ownBot: appRuntime.ownBot, clientFailures: newAppClientFailures(serverEvents, time.Now)}, authStore, requestLogWriter, appRuntime.app, deps.APIStats, deps.ForgejoOAuth, settingsStore)
+	deps.BuildSources = buildSourcesWith(&githubCacheSet{linked: deps.GitHubOAuth, ownBot: appRuntime.ownBot, clientFailures: newAppClientFailures(serverEvents, time.Now)}, authStore, requestLogWriter, appRuntime.app, deps.APIStats, deps.ForgejoOAuth, deps.ScheduledRuns)
 
 	startDashboardAtBoot(ctx, settingsStore, deps.BuildSources, service)
 	slog.Info("starting", "version", version, "addr", addr, "refreshInterval", refreshInterval, "ciPollInterval", ciPollInterval)

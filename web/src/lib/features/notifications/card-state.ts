@@ -40,7 +40,12 @@ export function cardState(f: DeviceFacts): CardState {
 }
 
 export type EventKey =
-  'branchRed' | 'branchGreen' | 'reviewRequested' | 'securityAlert' | 'runHeld';
+  | 'branchRed'
+  | 'branchGreen'
+  | 'reviewRequested'
+  | 'securityAlert'
+  | 'runHeld'
+  | 'scheduledRunFailed';
 
 export interface EventChoice {
   key: EventKey;
@@ -79,6 +84,12 @@ export const EVENT_CHOICES: readonly EventChoice[] = [
     key: 'runHeld',
     label: 'A run waits for approval',
     hint: 'When a workflow is held until someone approves it.',
+    heard: true,
+  },
+  {
+    key: 'scheduledRunFailed',
+    label: 'A scheduled run fails',
+    hint: 'Once, not again until it has passed.',
     heard: true,
   },
 ];

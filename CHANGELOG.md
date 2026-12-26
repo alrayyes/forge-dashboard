@@ -1,5 +1,53 @@
 # Changelog
 
+## [26.11.1](https://github.com/alrayyes/forge-dashboard/compare/v26.11.0...v26.11.1) (2026-12-26)
+
+
+### Performance Improvements
+
+* **web:** keep Insights under 500 ms a task ([#8807](https://github.com/alrayyes/forge-dashboard/issues/8807)) ([9af7642](https://github.com/alrayyes/forge-dashboard/commit/9af7642a4f20b21e2096520d0176ec80aed379f3))
+
+## [26.11.0](https://github.com/alrayyes/forge-dashboard/compare/v26.10.0...v26.11.0) (2026-12-26)
+
+
+### Features
+
+* offer Deployments write as an optional App permission ([#8795](https://github.com/alrayyes/forge-dashboard/issues/8795)) ([e7312eb](https://github.com/alrayyes/forge-dashboard/commit/e7312eb439f6e44bac7b4ad320ebc641325b8767))
+
+## [26.10.0](https://github.com/alrayyes/forge-dashboard/compare/v26.9.1...v26.10.0) (2026-12-26)
+
+
+### Features
+
+* merge one bot update across repositories ([#8800](https://github.com/alrayyes/forge-dashboard/issues/8800)) ([4eb8aec](https://github.com/alrayyes/forge-dashboard/commit/4eb8aec2ead45be24bbfe97b4cfd168b9519dfa0))
+* **push:** notify when a scheduled workflow starts failing ([#8803](https://github.com/alrayyes/forge-dashboard/issues/8803)) ([79ee3c6](https://github.com/alrayyes/forge-dashboard/commit/79ee3c61fdcda29fa8294c8452f7a5d93d15e4d6))
+
+## [26.9.1](https://github.com/alrayyes/forge-dashboard/compare/v26.9.0...v26.9.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **web:** say Earlier data in a queued action's chip ([#8808](https://github.com/alrayyes/forge-dashboard/issues/8808)) ([d250ab3](https://github.com/alrayyes/forge-dashboard/commit/d250ab3186a83d8812a9f11a4ca95271877104ad))
+
+## [26.9.0](https://github.com/alrayyes/forge-dashboard/compare/v26.8.0...v26.9.0) (2026-12-26)
+
+
+### Features
+
+* **web:** show required and optional GitHub App permissions apart ([#8794](https://github.com/alrayyes/forge-dashboard/issues/8794)) ([8675d88](https://github.com/alrayyes/forge-dashboard/commit/8675d88e5803acaf8667c14f0030c77988affed6))
+
+## [26.8.0](https://github.com/alrayyes/forge-dashboard/compare/v26.7.0...v26.8.0) (2026-12-26)
+
+
+### Features
+
+* approve a held run or deployment ([#8777](https://github.com/alrayyes/forge-dashboard/issues/8777)) ([4b4306c](https://github.com/alrayyes/forge-dashboard/commit/4b4306c99cd3686158ba06505c5047a17733246e))
+
+
+### Bug Fixes
+
+* add to the merge queue when a branch requires one ([#8797](https://github.com/alrayyes/forge-dashboard/issues/8797)) ([b76ac35](https://github.com/alrayyes/forge-dashboard/commit/b76ac3584549adf64825482323adbdd853fc839c))
+
 ## [26.7.0](https://github.com/alrayyes/forge-dashboard/compare/v26.6.0...v26.7.0) (2026-12-26)
 
 

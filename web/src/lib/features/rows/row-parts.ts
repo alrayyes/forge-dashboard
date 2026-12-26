@@ -35,6 +35,7 @@ import {
   type Chip,
   carriedOverChip,
   type MergeWait,
+  sayCarriedOver,
 } from '#lib/wait-chip.js';
 import type { createRowCells } from './index.js';
 import type { IssuePart } from './issue-list.svelte.js';
@@ -234,7 +235,7 @@ export function createRowParts(page: RowPartsPage) {
   // A row carried over from earlier data draws one chip (#6880): the waiting
   // chip takes the marker's words, id and place, and stands in for the row's
   // own wait, which was read from that old data. A queued action keeps its
-  // chip and Cancel, so there the marker stays.
+  // chip and Cancel, so that chip takes the words instead.
   function carriedOf(
     pr: PullRequestItem,
     { armedWait, queued, rowWait }: ReturnType<typeof waitsOf>,
@@ -242,7 +243,12 @@ export function createRowParts(page: RowPartsPage) {
     const chips = attributeChips(pr, page.view() !== 'bots', true);
     const merge = mergeFacts(pr, true);
     const stale = chips.find((chip) => chip.name === 'earlier-data')?.stale;
-    if (!stale || queued) return { chips, merge, armedWait, rowWait };
+    if (!stale) return { chips, merge, armedWait, rowWait };
+    const others = chips.filter((chip) => chip.name !== 'earlier-data');
+    if (queued && rowWait) {
+      sayCarriedOver(rowWait, stale);
+      return { chips: others, merge, armedWait, rowWait };
+    }
     const carried = buildWaitChip(carriedOverChip(stale.message), {
       source: 'auto-merge',
       subject: `${pr.repo}#${pr.number}`,
@@ -251,7 +257,7 @@ export function createRowParts(page: RowPartsPage) {
     // The marker's class, which says which rows are old.
     carried.classList.add('earlier-data');
     return {
-      chips: chips.filter((chip) => chip.name !== 'earlier-data'),
+      chips: others,
       // It no longer says "Checking for conflicts", so the merge state may
       // (#4531).
       merge: { ...merge, lineSaysChecking: false },

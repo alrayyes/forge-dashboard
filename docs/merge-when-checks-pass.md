@@ -35,6 +35,9 @@ Either way the pull request is merged with a method the repository allows. A
 pull request you didn't arm is never merged. A merge you scheduled on Forgejo
 itself also shows as auto-merging.
 
+On a GitHub repository with a merge queue, checks passing adds the pull request
+to the queue, and the queue merges it.
+
 When it merges, the board says
 `Auto-merged example-org/example-repo#12 after checks passed`.
 

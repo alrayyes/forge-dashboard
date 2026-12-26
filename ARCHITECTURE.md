@@ -662,13 +662,13 @@ One Go binary serves all of it. `web/` builds to static files that
 
 `internal/push` tells the owner's devices about what needs them. A browser
 subscribes with the server's VAPID public key and `PUT`s the subscription to
-`/api/v1/settings/notifications/subscription`. The five choices (a main branch
+`/api/v1/settings/notifications/subscription`. The six choices (a main branch
 goes red, it is green again, a review is requested, a security alert opens, a
-run waits for approval) apply to every device alike. `GET` and
-`PUT` on `/api/v1/settings/notifications` read and save them. The routes take
-a browser session only. `internal/settings` keeps the devices, the choices and
-the key pair, with the private key sealed with `ENCRYPTION_KEY`. The pair is
-made on first use.
+run waits for approval, a scheduled run fails) apply to every device alike.
+`GET` and `PUT` on `/api/v1/settings/notifications` read and save them. The
+routes take a browser session only. `internal/settings` keeps the devices, the
+choices and the key pair, with the private key sealed with `ENCRYPTION_KEY`.
+The pair is made on first use.
 
 Triggers hang off the recorder the default-branch tracking already has:
 `cmd/forge-dashboard` records each status change as a server event, then hands
@@ -693,6 +693,13 @@ carries its kind and number and nothing else. The process remembers which it
 has told, so a redelivery or a second hook sends nothing more; after a restart a
 redelivery is told again. A notice never carries a title, a description or any
 text a forge sent: severity is one of four fixed words.
+
+A scheduled run's trigger is its recorder. Webhook deliveries and the Forgejo
+read hand each finished run to `cmd/forge-dashboard`, which records it and then
+claims the workflow's failing streak in `internal/settings`. Only the first
+claim of a streak answers, and it is kept with the streak, so a restart tells
+nothing twice. A hidden streak, or a repository ignored for pull requests, is
+claimed and not sent.
 
 ### Server events
 

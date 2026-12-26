@@ -41,12 +41,14 @@ type Preferences struct {
 	SecurityAlert bool `json:"securityAlert"`
 	// RunHeld is a workflow run held until someone approves it.
 	RunHeld bool `json:"runHeld"`
+	// ScheduledRunFailed is a scheduled workflow run that starts failing.
+	ScheduledRunFailed bool `json:"scheduledRunFailed"`
 }
 
 // DefaultPreferences is what the owner hears about until they choose: all but
 // the green-again message, which is opt-in.
 func DefaultPreferences() Preferences {
-	return Preferences{BranchRed: true, ReviewRequested: true, SecurityAlert: true, RunHeld: true}
+	return Preferences{BranchRed: true, ReviewRequested: true, SecurityAlert: true, RunHeld: true, ScheduledRunFailed: true}
 }
 
 // Subscription is one device's push subscription, as the browser hands it over.

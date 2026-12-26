@@ -666,17 +666,31 @@ export type ChipDrawing = {
   tipId?: string;
 };
 
-// What a carried-over row holds while an action's chip stands in for its
-// waiting chip (#6880): the outlined Earlier data marker, with the reason
-// under the id the title button is described by.
-export function earlierMarker(carried: HTMLElement): HTMLElement {
-  const tip = carried.querySelector('.wait-chip-tip');
-  const marker = span('attr-chip earlier-data', `${EARLIER_DATA_LABEL} `);
-  marker.title = tip?.textContent ?? '';
-  const why = span('sr-only', marker.title);
-  why.id = tip?.id ?? '';
-  marker.appendChild(why);
-  return marker;
+// Why a carried-over row is old: the words its title button is described by,
+// under the id that button names.
+export type CarriedWhy = { id: string; message: string };
+
+// Another chip standing for a carried-over row, a queued action's or one in
+// flight, says the data is old itself, so the row still draws one (#6880). The
+// reason leads its tooltip.
+export function sayCarriedOver(chip: HTMLElement, why: CarriedWhy): void {
+  chip.classList.add('earlier-data');
+  const detail = chip.querySelector('.wait-chip-detail');
+  if (detail?.hasChildNodes()) detail.append(' · ');
+  detail?.append(EARLIER_DATA_LABEL);
+  const reason = span('', why.message);
+  reason.id = why.id;
+  reason.dataset.carriedWhy = '';
+  chip.querySelector('.wait-chip-tip')?.prepend(reason, ' ');
+}
+
+// The reason a chip in a carried-over row holds, for the chip that takes its
+// place. The waiting chip's whole tooltip is the reason.
+export function carriedWhyOf(chip: HTMLElement): CarriedWhy {
+  const reason =
+    chip.querySelector('[data-carried-why]') ??
+    chip.querySelector('.wait-chip-tip');
+  return { id: reason?.id ?? '', message: reason?.textContent ?? '' };
 }
 
 let chipCounter = 0;

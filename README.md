@@ -48,7 +48,9 @@ The pages:
 - **Pull requests**. Open pull requests across both forges, with CI status,
   filters, sorting, and an update-all action. A row someone else wrote is marked
   "Outside contributor" or "First-time contributor", and so is its details
-  pop-up. On GitHub the mark adds how long they have waited for a reply.
+  pop-up. On GitHub the mark adds how long they have waited for a reply. On a
+  GitHub repository that requires a merge queue, Merge adds the pull request to
+  the queue.
 - **Pull request details**. A pull request's description, comments, and thumbs
   reactions.
 - **Phone sheet**. The same details on a 360px screen.
@@ -260,7 +262,8 @@ notifications; it caches nothing. To turn them on, see
   row gets a **Deployed** line with each environment, what it runs and how long
   ago, and a failed deploy shows what is still live, also under **Needs you**
   until the next one succeeds. Without the permission nothing is drawn. An App
-  created from Settings asks for it. See
+  created from Settings asks for read only. **Read and write** is optional, only
+  for approving a waiting deployment through the API, and yours to add. See
   [Read the Branches page](docs/read-the-branches-page.md) and
   [Read the Deployed line](docs/read-the-deployed-line.md).
 - **Optional: advisories.** Read-only access is enough. The GitHub App reads
@@ -348,6 +351,7 @@ checks it).
   [how references and mentions are read](docs/how-references-and-mentions-are-read.md),
   [use the Releases and Bots pages](docs/use-the-releases-and-bots-pages.md),
   [find and open a release](docs/find-and-open-a-release.md),
+  [merge the same update in several repositories](docs/merge-the-same-update-in-several-repositories.md),
   [filter pull requests by status](docs/filter-pull-requests-by-status.md),
   [when no pull request matches](docs/when-no-pull-request-matches.md) and
   [hide a pull request](docs/hide-a-pull-request.md).

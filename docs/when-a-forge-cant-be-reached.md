@@ -7,11 +7,11 @@ answers again. You don't need to reload.
 ## Rows from that forge
 
 Each pull request row from the forge shows one chip, **Waiting for the
-forge**, with **Earlier data**. A row with a queued action shows that action's
-chip and an **Earlier data** marker. A notice above the list says why, for
-example "{forge} isn't answering yet, so rows marked Earlier data may be an
-earlier answer from 10m ago, and no action can run on them until it does." It
-names every forge that's down.
+forge**, with **Earlier data**. A row with a queued action keeps that action's
+chip and **Cancel**, and the chip says **Earlier data**. A notice above the
+list says why, for example "{forge} isn't answering yet, so rows marked
+Earlier data may be an earlier answer from 10m ago, and no action can run on
+them until it does." It names every forge that's down.
 
 Pills on these rows say only "This is an earlier answer" and how long ago.
 Hover or focus the chip for the reason.

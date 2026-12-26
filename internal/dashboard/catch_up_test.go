@@ -162,6 +162,7 @@ func TestAggregator_AfterARestart_ServerOnlyFactsOfASkippedRowSurvive(t *testing
 	first.pr.BaseSHA = "abc"
 	first.pr.RenovateRebaseRequested = true
 	first.pr.FailingOnlyForApproval = true
+	first.pr.MergeQueue = true
 	agg, _ := restartAfter(t, first, time.Minute)
 
 	agg.Refresh(dashboard.BackgroundForTest(t.Context()))
@@ -171,4 +172,5 @@ func TestAggregator_AfterARestart_ServerOnlyFactsOfASkippedRowSurvive(t *testing
 	assert.Equal(t, "abc", prs[0].BaseSHA)
 	assert.True(t, prs[0].RenovateRebaseRequested)
 	assert.True(t, prs[0].FailingOnlyForApproval)
+	assert.True(t, prs[0].MergeQueue)
 }

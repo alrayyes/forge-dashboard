@@ -39,6 +39,18 @@ const pr = (number: number, over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+// A row with a queued action keeps that chip and its Cancel.
+const QUEUED = {
+  id: 'queued-3',
+  action: 'update_branch',
+  forge: 'github',
+  fullName: 'alrayyes/demo',
+  number: 3,
+  status: 'queued',
+  runAt: new Date(Date.now() + 30 * 60_000).toISOString(),
+  createdAt: new Date().toISOString(),
+};
+
 async function open(page: Page, width: number) {
   await page.setViewportSize({ width, height: 900 });
   await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
@@ -57,6 +69,7 @@ async function open(page: Page, width: number) {
             mergeStatus: 'conflicting',
             conflictConfirmed: true,
           }),
+          pr(3, { queued: QUEUED }),
         ]),
         forges: [
           forgeHealth('github', {
@@ -70,7 +83,7 @@ async function open(page: Page, width: number) {
     }),
   );
   await page.goto('/pull-requests.html');
-  await expect(page.locator('#pr-rows > .row')).toHaveCount(2);
+  await expect(page.locator('#pr-rows > .row')).toHaveCount(3);
 }
 
 async function expectCarriedChips(page: Page) {
@@ -88,6 +101,14 @@ async function expectCarriedChips(page: Page) {
     await expect(chip).toHaveAccessibleDescription(WHY);
     await expect(row.locator('button.title')).toHaveAccessibleDescription(WHY);
   }
+  const row = page.locator('#pr-rows > .row', { hasText: 'Pull request 3' });
+  const queued = row.getByRole('group', {
+    name: /^Queued · .+, alrayyes\/demo#3$/,
+  });
+  await expect(queued.getByText('Earlier data')).toBeVisible();
+  await expect(queued.getByRole('button', { name: /^Cancel/ })).toBeVisible();
+  await expect(row.getByText('Earlier data')).toHaveCount(1);
+  await expect(row.locator('button.title')).toHaveAccessibleDescription(WHY);
   const overflow = await page.evaluate(
     () =>
       document.documentElement.scrollWidth -

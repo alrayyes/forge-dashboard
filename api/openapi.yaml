@@ -1097,7 +1097,7 @@ paths:
       summary: The key a browser subscribes with and what to notify about
       description: |
         The public half of the server's push key, made on first use, and the
-        five choices every device shares. A device that has never been asked
+        six choices every device shares. A device that has never been asked
         gets the defaults: everything on but the green-again message.
         A signed-in browser session only.
       tags: [settings]
@@ -1133,7 +1133,7 @@ paths:
       x-mcp-excluded: "Cookie-session only: this device's own browser subscription; a token cannot take part."
       summary: Save what to be notified about
       description: |
-        Replaces the five choices. They count for every device that turned
+        Replaces the six choices. They count for every device that turned
         notifications on. A signed-in browser session only.
       tags: [settings]
       security: [{ cookieAuth: [] }]
@@ -1151,7 +1151,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/NotificationsResponse"
         "400":
-          description: The body was not the five choices.
+          description: The body was not the six choices.
           content:
             application/json:
               schema:
@@ -2098,7 +2098,11 @@ paths:
         than the board asks for, with the level it has (`none` or `read`).
         Optional ones (`workflows`, `vulnerability_alerts`,
         `secret_scanning_alerts`, `repository_advisories`, `security_events`, `deployments`) are listed with
-        `optional: true`, and a client doesn't warn about them. An empty list
+        `optional: true`, and a client doesn't warn about them. `deployments`
+        has two levels: `read` is listed while the app has none of it, and
+        `write`, which only approving a waiting deployment needs (it also lets
+        the app create deployments), only once `read` is granted. Tell them apart
+        by `required`. An empty list
         means nothing is missing. It is `null` when permissions could not be
         checked because GitHub could not be asked.
         `webhook` says whether the board was asked to set the app's webhook, and whether that worked (see `GitHubApp.webhook`).
@@ -3170,6 +3174,13 @@ paths:
         gets 409 `already_up_to_date` from this server, which never asks the
         forge.
 
+        A base branch that requires a merge queue, which only GitHub has,
+        can't be merged directly. The pull request is added to the queue and
+        the answer is 202: nothing has merged yet, so it stays open and its
+        branch is kept, whatever `deleteBranch` says. The queue picks the
+        merge method. When GitHub won't add it, the answer is 409 with
+        GitHub's own reason as `message`.
+
         `deleteBranch: true` also asks for the pull request's source branch
         to be deleted once the merge has landed. The merge never depends on
         it: a branch that can't or shouldn't be deleted leaves the merge
@@ -3192,6 +3203,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PullRequestMergeResult"
+        "202":
+          description: |
+            Added to the base branch's merge queue, not merged. The source
+            branch is kept.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PullRequestMergeQueued"
         "204":
           description: Merged, with `deleteBranch` unset or false.
         "400":
@@ -9045,6 +9064,7 @@ components:
         - rerun_branch_checks
         - run_workflow
         - retarget
+        - enqueue
         - image
         - refresh
         - token_refresh
@@ -10591,7 +10611,12 @@ components:
       type: object
       description: Which events are worth a notification. One set for every device.
       required:
-        [branchRed, branchGreen, reviewRequested, securityAlert, runHeld]
+        - branchRed
+        - branchGreen
+        - reviewRequested
+        - securityAlert
+        - runHeld
+        - scheduledRunFailed
       properties:
         branchRed:
           type: boolean
@@ -10608,6 +10633,9 @@ components:
         runHeld:
           type: boolean
           description: A workflow run is held until someone approves it.
+        scheduledRunFailed:
+          type: boolean
+          description: A scheduled workflow starts failing. Sent once, not again until it has passed.
 
     NotificationsResponse:
       type: object
@@ -10927,6 +10955,14 @@ components:
       properties:
         branchDeletion:
           $ref: "#/components/schemas/BranchDeletion"
+
+    PullRequestMergeQueued:
+      type: object
+      required: [queued]
+      description: The pull request is in the merge queue and hasn't merged yet.
+      properties:
+        queued:
+          type: boolean
 
     BranchDeletion:
       type: object
@@ -15287,12 +15323,15 @@ components:
           description: The pull request numbers, bottom first. Fixed when the job starts.
         merged:
           type: integer
-          description: How many members have merged.
+          description: |
+            How many members have merged. Below the length of `members` on a
+            `done` job whose last member is only in the merge queue.
         status:
           type: string
           enum: [queued, running, done, refused, failed]
           description: |
-            `queued` and `running` are live. `done` merged every member.
+            `queued` and `running` are live. `done` merged every member, or
+            put the last one in its merge queue, which `message` says.
             `refused` changed nothing because the stack isn't one the job
             merges. `failed` stopped at a member for a reason a person has
             to act on; `code` and `message` say which.
@@ -15307,7 +15346,9 @@ components:
             client treats a code it doesn't know like `unknown`.
         message:
           type: string
-          description: Plain words naming the member and the reason.
+          description: |
+            Plain words naming the member and the reason. A `done` job has one
+            only when its last member is in the merge queue.
         retryAt:
           type: string
           format: date-time

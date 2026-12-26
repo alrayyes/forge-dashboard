@@ -16,7 +16,10 @@ export type StackMember<T> = { item: T; matched: boolean };
 
 /** `M` is what the list knows about each member of a stack. */
 export type Entry<T, M extends StackMember<T> = StackMember<T>> =
-  { kind: 'single'; item: T } | { kind: 'stack'; members: M[] };
+  | { kind: 'single'; item: T }
+  | { kind: 'stack'; members: M[] }
+  // One bot's update, titled the same in several repositories (#6208).
+  | { kind: 'same-title'; members: M[] };
 
 const keyOf = (item: StackItem) => `${item.forge}:${item.repo}#${item.number}`;
 

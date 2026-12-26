@@ -15,8 +15,9 @@ The kinds carry `hideId`, `hidden` and `hiddenUntil` in their own lists
 only,
 `POST /api/v1/checks/approve-run` to approve a GitHub Actions run or deployment
 waiting for approval, for a signed-in browser only (a deployment review needs
-Deployments (Read and write), which the GitHub App doesn't ask for by default,
-and a reviewer of the environment; a client offers it on a check marked
+the optional Deployments (Read and write), which the GitHub App doesn't ask for
+by default, and a linked account that is a reviewer of the environment; a
+client offers it on a check marked
 `approvable` and sends that check's `headSha` as `expectedHeadSha`, and
 nothing is approved when the run or the pull request has moved off it),
 `GET /api/v1/forge-notifications` for the followed Forgejo issues and pull
@@ -117,6 +118,12 @@ dashboard doesn't know a 400. `GET
 /api/v1/merge-stack-jobs/{id}` reads the job: how many members merged, the
 step it is at and, once it stops, a `code` and a `message` saying why. See
 [Merging a stack](../ARCHITECTURE.md#merging-a-stack-in-order).
+
+`POST /api/v1/pull-requests/merge` answers 202 `{"queued": true}` when the base
+branch requires a merge queue: the pull request is in the queue and hasn't
+merged, and its branch is kept. A merge stack job stops at a queued member. If
+that member is the last one, the job is `done` with `merged` one short and a
+`message` saying it's in the queue.
 
 `GET/POST/DELETE /api/v1/mcp` sits outside this contract — it's the MCP
 Streamable HTTP transport (JSON-RPC over HTTP, not a REST resource

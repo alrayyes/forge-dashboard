@@ -17,6 +17,23 @@ func runDetached(ctx context.Context, slots chan struct{}, what string, send fun
 
 		return
 	}
+	sendInSlot(ctx, slots, send)
+}
+
+// queueDetached is runDetached for a send that must not be dropped: it waits
+// for a slot, without holding up the caller. Only for callers that hand over
+// each notice once, which bounds how many can wait.
+func queueDetached(ctx context.Context, slots chan struct{}, send func(context.Context)) {
+	ctx = context.WithoutCancel(ctx)
+	go func() {
+		slots <- struct{}{}
+		sendInSlot(ctx, slots, send)
+	}()
+}
+
+// sendInSlot runs send on its own goroutine and frees the slot the caller took.
+// The send's time starts here, so waiting for a slot doesn't use it up.
+func sendInSlot(ctx context.Context, slots chan struct{}, send func(context.Context)) {
 	detached, cancel := context.WithTimeout(context.WithoutCancel(ctx), notifySendTimeout)
 	go func() {
 		defer func() { cancel(); <-slots }()

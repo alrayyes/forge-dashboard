@@ -50,6 +50,12 @@ GitHub**.
 The repository asks for a check or review that isn't there yet. Open the pull
 request on GitHub or Forgejo to see which one.
 
+### A repository with a merge queue
+
+**Merge** adds the pull request to the queue. It stays on the board until the
+queue merges it, and its branch is kept. When GitHub refuses it, the board shows
+GitHub's own reason.
+
 ### Stopped
 
 Auto-merge was on, but GitHub or Forgejo didn't merge it. The reason is beside

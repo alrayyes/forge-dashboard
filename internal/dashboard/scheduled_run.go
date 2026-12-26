@@ -26,6 +26,11 @@ type ScheduledRun struct {
 	FailingSince time.Time
 }
 
+// HideID names the run's streak of failures: what a hide of it is keyed to.
+func (r ScheduledRun) HideID() string {
+	return r.Workflow + "@" + r.FailingSince.UTC().Format(time.RFC3339)
+}
+
 // ScheduledFailure is a scheduled workflow whose newest finished run failed.
 // Matches components.schemas.ScheduledFailure.
 type ScheduledFailure struct {

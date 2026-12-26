@@ -1,5 +1,6 @@
 import { expect, test, vi } from 'vitest';
 import type { IssueItem, PullRequestItem } from '#lib/data/wire.js';
+import { buildWaitChip, queuedChip } from '#lib/wait-chip.js';
 import { createRowParts } from './row-parts.js';
 
 // The "+N" on a row opens the item's dialog at its Related band (#5888): the
@@ -246,12 +247,27 @@ test.each([
   expect(part.row.merge?.lineSaysChecking).toBe(false);
 });
 
-// The queued action keeps its chip and Cancel, so the marker says the rest.
-test('a carried-over row with a queued action keeps the marker', () => {
-  const queued = otherChip();
+// The queued action keeps its chip and Cancel, and that chip says the rest.
+test('a carried-over row with a queued action says Earlier data in its chip', () => {
+  const queued = buildWaitChip(
+    queuedChip({ time: '14:32', at: '14:32 UTC', verb: 'update' }),
+    { source: 'queued', subject: 'a/b#4' },
+  );
   const part = carried({ queuedWaitChip: () => queued });
-  expect(part.built.wait).toBe(queued);
-  expect(chipNames(part)).toEqual(['earlier-data', 'bot']);
+  const chip = part.built.wait as HTMLElement;
+  expect(chip).toBe(queued);
+  expect(chip.querySelector('.wait-chip-label')?.textContent).toBe(
+    'Queued · 14:32',
+  );
+  expect(chip.querySelector('.wait-chip-detail')?.textContent).toBe(
+    'Earlier data',
+  );
+  expect(chip.classList).toContain('earlier-data');
+  expect(chip.querySelector('#why-4')?.textContent).toBe('Why this is old.');
+  expect(chip.querySelector('.wait-chip-tip')?.textContent).toContain(
+    "The forge's rate limit resets at 14:32 UTC.",
+  );
+  expect(chipNames(part)).toEqual(['bot']);
 });
 
 test('a row with current data keeps its own wait chip', () => {
