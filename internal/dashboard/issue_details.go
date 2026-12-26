@@ -134,11 +134,15 @@ type IssueDetails struct {
 	// The API sets it on every answer, from the stored releases.
 	ShippedIn []ShippedRelease `json:"shippedIn"`
 	// PullRequest is set only when Kind is pullRequest.
-	PullRequest       *IssuePullRequest `json:"pullRequest,omitempty"`
-	Description       DetailsBody       `json:"description"`
-	Comments          []DetailsComment  `json:"comments"`
-	CommentCount      int               `json:"commentCount"`
-	CommentsTruncated bool              `json:"commentsTruncated"`
+	PullRequest *IssuePullRequest `json:"pullRequest,omitempty"`
+	// TimeSpentSeconds is the time logged on an issue. Zero, and left out of
+	// the response, where none is logged, the repository has time tracking off,
+	// the read of it failed or the forge has no time tracking.
+	TimeSpentSeconds  int64            `json:"timeSpentSeconds,omitempty"`
+	Description       DetailsBody      `json:"description"`
+	Comments          []DetailsComment `json:"comments"`
+	CommentCount      int              `json:"commentCount"`
+	CommentsTruncated bool             `json:"commentsTruncated"`
 	// References are the items that refer to this one, newest first, then the
 	// ones this one refers to. Never nil once the API has answered.
 	References []ItemReference `json:"references"`

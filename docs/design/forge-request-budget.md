@@ -502,6 +502,15 @@ The skip trusts the last rollup the server saw. A status posted on a commit that
 had none is left out of its list until a poll or a webhook refresh has counted
 it.
 
+## Time spent on a Forgejo issue
+
+An issue's pop-up reads its timeline for what refers to it, and the timeline
+also says whether anyone logged time. Without any, the time costs nothing. With
+some, or with a timeline longer than the 10 pages read, the dashboard reads the
+tracked times, one request for each page and at most 10. A repository with time
+tracking off refuses that read, and the answer then has no time in it. GitHub
+has no time tracking.
+
 ## Conditional requests
 
 Every REST read the dashboard sends to GitHub goes through one cache. The first

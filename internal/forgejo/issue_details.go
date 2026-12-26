@@ -16,7 +16,8 @@ import (
 // what refers to it. The requests are the issue, its reactions, its comments,
 // each shown comment's reactions (up to MaxDetailsComments), and the timeline:
 // one request per page of events, at least two (one page and the empty page
-// that ends the read) and at most maxTimelinePages. A thread with more than
+// that ends the read) and at most maxTimelinePages. An issue whose timeline
+// shows time logged also reads its tracked times (timeSpent). A thread with more than
 // maxTimelinePages pages of events keeps the references on the first ones, the
 // oldest, since the timeline lists oldest first. Then one request for each item
 // its own text names (at most dashboard.MaxOutgoingReferences). A number that
@@ -41,7 +42,8 @@ func (c *Client) GetIssueDetails(ctx context.Context, owner, name string, number
 	// The references are an addition to the thread, so a timeline that fails
 	// leaves the issue with the ones read before it failed instead of failing
 	// the whole read. A caller that gave up still gets the error.
-	details.References, err = c.incomingReferences(ctx, owner, name, number)
+	var mayHaveTime bool
+	details.References, mayHaveTime, err = c.incomingReferences(ctx, owner, name, number)
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return dashboard.IssueDetails{}, fmt.Errorf("forgejo: read timeline: %w", ctxErr)
@@ -62,6 +64,9 @@ func (c *Client) GetIssueDetails(ctx context.Context, owner, name string, number
 			slog.Debug("forgejo dependencies unavailable", "repo", owner+"/"+name, "issue", number, "err", err)
 		}
 		details.Blockers = blockerLinks(blockers)
+		if mayHaveTime {
+			details.TimeSpentSeconds = c.timeSpent(ctx, owner, name, number)
+		}
 	}
 	details.State = dashboard.IssueStateOpen
 	if issue.State == gitea.StateClosed {
@@ -127,36 +132,37 @@ type timelineReference struct {
 // timelineReferences reads the issue's timeline, one request per page of
 // events and an empty page to end on, as the scheduled merge read does. A page
 // that fails returns the events of the pages before it along with the error.
-func (c *Client) timelineReferences(ctx context.Context, owner, name string, number int) ([]timelineReference, error) {
-	var events []timelineReference
+// cutShort says the read stopped at maxTimelinePages with more to come.
+func (c *Client) timelineReferences(ctx context.Context, owner, name string, number int) (events []timelineReference, cutShort bool, err error) {
 	for page := 1; page <= maxTimelinePages; page++ {
 		path := fmt.Sprintf("/repos/%s/%s/issues/%d/timeline?page=%d&limit=%d", owner, name, number, page, pageLimit)
 		slog.Debug("forgejo request", "method", http.MethodGet, "url", path)
 		body, resp, err := c.rawRequest(ctx, http.MethodGet, path, nil)
 		if err != nil {
-			return events, c.forgejoError(ctx, http.MethodGet, path, resp, err)
+			return events, false, c.forgejoError(ctx, http.MethodGet, path, resp, err)
 		}
 		var batch []timelineReference
 		if err := decodeRaw(ctx, path, resp, body, &batch); err != nil {
-			return events, fmt.Errorf("forgejo: unmarshal timeline response: %w", err)
+			return events, false, fmt.Errorf("forgejo: unmarshal timeline response: %w", err)
 		}
 		if len(batch) == 0 {
-			break
+			return events, false, nil
 		}
 		events = append(events, batch...)
 	}
 
-	return events, nil
+	return events, true, nil
 }
 
 // incomingReferences returns the items that refer to the issue, from its
 // timeline. When the read fails part way it returns the ones read so far along
-// with the error.
-func (c *Client) incomingReferences(ctx context.Context, owner, name string, number int) ([]dashboard.ItemReference, error) {
-	events, err := c.timelineReferences(ctx, owner, name, number)
+// with the error. mayHaveTime says the timeline shows time being logged, or was
+// too long to read to its end.
+func (c *Client) incomingReferences(ctx context.Context, owner, name string, number int) (refs []dashboard.ItemReference, mayHaveTime bool, err error) {
+	events, mayHaveTime, err := c.timelineReferences(ctx, owner, name, number)
 
-	var refs []dashboard.ItemReference
 	for _, e := range events {
+		mayHaveTime = mayHaveTime || timeEvents[e.Type]
 		if !referenceEvents[e.Type] || e.RefIssue == nil || e.RefIssue.Repository == nil || e.RefIssue.Number == 0 {
 			continue
 		}
@@ -182,5 +188,5 @@ func (c *Client) incomingReferences(ctx context.Context, owner, name string, num
 		refs = append(refs, ref)
 	}
 
-	return dashboard.ClassifyIncoming(dashboard.NewestFirstReferences(refs), dashboard.ForgeForgejo, owner+"/"+name, number, c.instanceURL), err
+	return dashboard.ClassifyIncoming(dashboard.NewestFirstReferences(refs), dashboard.ForgeForgejo, owner+"/"+name, number, c.instanceURL), mayHaveTime, err
 }
