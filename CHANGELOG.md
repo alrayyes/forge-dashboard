@@ -1,5 +1,12 @@
 # Changelog
 
+## [25.6.1](https://github.com/alrayyes/forge-dashboard/compare/v25.6.0...v25.6.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **web:** keep the Forge filter when every result is from one forge ([#8745](https://github.com/alrayyes/forge-dashboard/issues/8745)) ([a67d5db](https://github.com/alrayyes/forge-dashboard/commit/a67d5dbd583c89badbe8c0d362b649e8d5a2a525))
+
 ## [25.6.0](https://github.com/alrayyes/forge-dashboard/compare/v25.5.1...v25.6.0) (2026-12-26)
 
 
