@@ -428,12 +428,15 @@ To use it:
    you** (optional), plus **Repository security advisories (Read-only)** for
    vulnerability reports under **Needs you** (optional), plus **Code scanning
    alerts (Read-only)** for code scanning findings (optional), plus
-   **Deployments (Read-only)** for the **Deployed** line (optional), plus
+   **Deployments (Read and write)**, optional: read gives the **Deployed**
+   line, write approves waiting deployments (see below), plus
    **Actions (Read and write)** for "Rerun failed checks", "Cancel run" and for
    listing and approving workflow runs held for approval; plus **Checks
-   (Read-only)** and **Commit statuses (Read-only)** for CI results. Reviewing
-   a waiting deployment through the API needs **Deployments (Read and write)**
-   instead of read-only, and a linked user who is a required reviewer. Plus
+   (Read-only)** and **Commit statuses (Read-only)** for CI results. Approving a
+   waiting deployment through the API needs **Deployments (Read and write)** and
+   a linked user who is a required reviewer; that level also lets the App create
+   deployments. Without it, keep read-only: everything else works, and nothing
+   changes an App you already have. Plus
    **Administration (Read-only)** for the events that report a branch rule
    changing; plus **Workflows (Read and write)**, optional, for
    **Update branch** on a pull request that changes files under

@@ -101,6 +101,48 @@ func TestGitHubAppUnaccepted_ListsWhatEachAccountHasNotAccepted(t *testing.T) {
 	}}, getUnaccepted(t, srv, cookie))
 }
 
+// The level matters for deployments: read is one thing to accept, write another.
+func TestGitHubAppUnaccepted_NamesTheDeploymentsLevelTheAppHolds(t *testing.T) {
+	t.Parallel()
+
+	with := func(level string) map[string]string {
+		granted := boardPermissions()
+		if level != "" {
+			granted["deployments"] = level
+		}
+
+		return granted
+	}
+
+	for name, tc := range map[string]struct{ app, installation, want string }{
+		"write, installation has read":    {"write", "read", "write"},
+		"write, installation has nothing": {"write", "", "write"},
+		"read, installation has nothing":  {"read", "", "read"},
+		"read, installation has read":     {"read", "read", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			verifier := &fakeAppVerifier{
+				identity: api.GitHubAppIdentity{Permissions: with(tc.app)},
+				accepted: map[int64]map[string]string{100: with(tc.app), 200: with(tc.installation)},
+			}
+			srv, cookie, _ := unacceptedFixture(t, verifier)
+
+			var got []api.GitHubAppUnacceptedPermission
+			for _, account := range getUnaccepted(t, srv, cookie) {
+				got = append(got, account.Permissions...)
+			}
+
+			var want []api.GitHubAppUnacceptedPermission
+			if tc.want != "" {
+				want = []api.GitHubAppUnacceptedPermission{{Name: "deployments", Required: tc.want}}
+			}
+			assert.Equal(t, want, got)
+		})
+	}
+}
+
 func TestGitHubAppUnaccepted_LeavesOutSuspendedHiddenAndUnreadableInstallations(t *testing.T) {
 	t.Parallel()
 

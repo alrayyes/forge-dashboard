@@ -15,8 +15,8 @@ The six kinds carry `hideId`, `hidden` and `hiddenUntil` in their own lists
 only,
 `POST /api/v1/checks/approve-run` to approve a GitHub Actions run or deployment
 waiting for approval, for a signed-in browser only (a deployment review needs
-Deployments (Read and write), which the GitHub App doesn't ask for by default,
-and a reviewer of the environment; a client offers it on a check marked
+the optional Deployments (Read and write), a linked account that is
+a reviewer of the environment; a client offers it on a check marked
 `approvable` and sends that check's `headSha` as `expectedHeadSha`, and
 nothing is approved when the run or the pull request has moved off it),
 `GET /api/v1/pull-requests/details` for one pull request's description, comments

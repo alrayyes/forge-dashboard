@@ -19,10 +19,12 @@ takes its permissions from the App.
 | Repository, Secret scanning alerts         | Read-only      | Optional. Leaked secrets under **Needs you** on the Branches page.           |
 | Repository, Repository security advisories | Read-only      | Optional. Vulnerability reports under **Needs you** on the Branches page.    |
 | Repository, Code scanning alerts           | Read-only      | Optional. Code scanning findings, for the Security alerts.                   |
-| Repository, Deployments                    | Read-only      | Optional. The **Deployed** line, and new deploy keys under **Needs you**.    |
+| Repository, Deployments                    | Read and write | Optional. **Deployed** line, deploy keys (read); approves deployments.       |
 | Repository, Metadata                       | Read-only      | The repository list. GitHub adds it for you.                                 |
 | Organization, Self-hosted runners          | Read-only      | Optional. Tells a waiting run's row when no runner is online.                |
 | Organization, Members                      | Read-only      | Optional. New collaborators under **Needs you**.                             |
+
+With write, it can also create deployments.
 
 Use the **Repository permissions** list for Webhooks. GitHub also has an
 organization Webhooks permission, and that is not the one.
