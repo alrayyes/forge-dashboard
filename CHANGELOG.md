@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.4.0](https://github.com/alrayyes/forge-dashboard/compare/v26.3.0...v26.4.0) (2026-12-26)
+
+
+### Features
+
+* **web:** list published releases on the Releases page ([#8772](https://github.com/alrayyes/forge-dashboard/issues/8772)) ([b4d71d2](https://github.com/alrayyes/forge-dashboard/commit/b4d71d2322d7d6bdb53b4ae58876d800204907ff))
+
 ## [26.3.0](https://github.com/alrayyes/forge-dashboard/compare/v26.2.0...v26.3.0) (2026-12-26)
 
 
