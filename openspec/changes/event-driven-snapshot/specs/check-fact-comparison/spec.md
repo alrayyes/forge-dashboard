@@ -168,6 +168,13 @@ forge that sends check deliveries SHALL mark nothing.
 - **THEN** the row says it is being rechecked and shows what it showed before,
   until a read replaces it
 
+#### Scenario: Proven run delivery for a main branch
+
+- **WHEN** Forgejo's check facts are trusted and a run delivery names the tip of
+  a repository's main branch row
+- **THEN** the row says it is being rechecked and keeps its status and counts,
+  until a read replaces it
+
 #### Scenario: Unproven run delivery
 
 - **WHEN** the record holds nineteen agreements or any difference
