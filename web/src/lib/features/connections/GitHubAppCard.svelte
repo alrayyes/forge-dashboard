@@ -687,6 +687,15 @@
       <p class="connection-status app-name">
         <strong>{view.app.name}</strong>
       </p>
+      <p>
+        Read from GitHub: App ID {view.app.appId}{view.app.slug
+          ? `, slug ${view.app.slug}`
+          : ""}.{view.app.checked &&
+        missing.length === 0 &&
+        optional.length === 0
+          ? " It has every permission the board needs."
+          : ""}
+      </p>
       {#if view.app.settingsUrl}
         <p>
           <a

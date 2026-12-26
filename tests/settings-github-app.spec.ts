@@ -80,7 +80,9 @@ for (const [width, scheme] of [
     await page.goto('/settings.html#connections');
 
     const section = page.locator('.github-app');
-    await expect(section.getByText('demo-forge-board')).toBeVisible();
+    await expect(
+      section.getByText('demo-forge-board', { exact: true }),
+    ).toBeVisible();
     await expectNoViolations(page);
 
     await section.getByRole('button', { name: 'Remove saved app' }).click();

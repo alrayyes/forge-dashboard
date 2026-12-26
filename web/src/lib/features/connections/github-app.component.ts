@@ -154,6 +154,27 @@ test('an existing app is entered without an App ID (#8409)', async () => {
   await expectNoViolations();
 });
 
+test('a saved app says what was read from GitHub (#8409)', async () => {
+  server(status({ app: { ...app, missingPermissions: [] } }));
+  const screen = await render(GitHubAppCard, {});
+
+  await expect
+    .element(screen.getByText(/Read from GitHub/))
+    .toHaveTextContent(
+      'Read from GitHub: App ID 42, slug demo-forge-board. It has every permission the board needs.',
+    );
+  await expectNoViolations();
+});
+
+test('permissions that could not be checked are not claimed (#8409)', async () => {
+  server(status({ app: { ...app, slug: '', missingPermissions: null } }));
+  const screen = await render(GitHubAppCard, {});
+
+  await expect
+    .element(screen.getByText(/Read from GitHub/))
+    .toHaveTextContent('Read from GitHub: App ID 42.');
+});
+
 test('with no app it explains the two ways to get one', async () => {
   server(status({ app: null }));
   const screen = await render(GitHubAppCard, {});

@@ -30,7 +30,11 @@ export type AppView = {
   // Never empty: the name, else the slug, else the App ID.
   name: string;
   // The server gave a name or slug, so `name` is not just the App ID.
-  named: boolean; // '' when unknown, or when it is not an https link.
+  named: boolean;
+  appId: number;
+  // '' when GitHub gave none.
+  slug: string;
+  // '' when unknown, or when it is not an https link.
   settingsUrl: string;
   // Where the app's permissions are changed; '' likewise.
   permissionsUrl: string;
@@ -141,6 +145,8 @@ function appOf(raw: unknown): AppView | null {
   return {
     name: nameOf(raw.name, raw.slug, raw.appId),
     named: text(raw.name) !== '' || text(raw.slug) !== '',
+    appId: raw.appId,
+    slug: text(raw.slug),
     settingsUrl: httpsOnly(raw.settingsUrl),
     permissionsUrl: httpsOnly(raw.permissionsUrl),
     webhook:
