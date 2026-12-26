@@ -1,5 +1,12 @@
 # Changelog
 
+## [25.7.2](https://github.com/alrayyes/forge-dashboard/compare/v25.7.1...v25.7.2) (2026-12-26)
+
+
+### Performance Improvements
+
+* **web:** read closed lists in the compact form on Insights ([#8754](https://github.com/alrayyes/forge-dashboard/issues/8754)) ([f3ed947](https://github.com/alrayyes/forge-dashboard/commit/f3ed947bd06dff86d6b14c9ca9758c5ed6dc91fd))
+
 ## [25.7.1](https://github.com/alrayyes/forge-dashboard/compare/v25.7.0...v25.7.1) (2026-12-26)
 
 
