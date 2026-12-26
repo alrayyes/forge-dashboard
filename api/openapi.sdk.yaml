@@ -2116,6 +2116,11 @@ paths:
         options an input, and 32 KiB of input text. A longer name or
         description is shortened. A longer input name, option, default or type
         is left out.
+
+        `canRun` is `false` when the GitHub App installation that reads the
+        repository is known to lack Actions write access, and `reason` says so.
+        It reuses what the server already holds about the installation, asking
+        GitHub at most once a minute.
       tags: [pull-requests]
       security: [{ bearerAuth: [] }]
       parameters:
@@ -10802,15 +10807,25 @@ components:
             cancel came from a default branch.
     RunnableWorkflows:
       type: object
-      required: [workflows]
+      required: [workflows, canRun]
       properties:
         workflows:
           type: array
           items:
             $ref: "#/components/schemas/RunnableWorkflow"
+        canRun:
+          type: boolean
+          description: |
+            `false` when the connection is known to lack the permission to start
+            a run. `true` otherwise, and the forge still has the final say.
+        reason:
+          type: string
+          description: |
+            Which permission is missing, when `canRun` is `false`. Left out
+            otherwise.
     RunnableWorkflow:
       type: object
-      required: [file, name, inputs]
+      required: [file, name, url, inputs]
       properties:
         file:
           type: string
@@ -10818,6 +10833,10 @@ components:
         name:
           type: string
           description: The workflow's own name, or its file name when it has none.
+        url:
+          type: string
+          format: uri
+          description: The workflow's page on its forge.
         inputs:
           type: array
           description: What the workflow asks for, in the order the file declares it.

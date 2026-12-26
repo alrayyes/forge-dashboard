@@ -58,8 +58,7 @@ func (c *Client) runnableIn(ctx context.Context, owner, name, dir, ref string, e
 		}
 	}
 
-	//nolint:wrapcheck // the read's error is already the forge's own
-	return c.workflows.Runnable(files, func(file string) ([]byte, error) {
+	workflows, err := c.workflows.Runnable(files, func(file string) ([]byte, error) {
 		var entry contentsEntry
 		if err := c.readContents(ctx, owner, name, dir+"/"+url.PathEscape(file), ref, &entry); err != nil {
 			return nil, err
@@ -71,6 +70,15 @@ func (c *Client) runnableIn(ctx context.Context, owner, name, dir, ref string, e
 
 		return content, nil
 	})
+	if err != nil {
+		//nolint:wrapcheck // the read's error is already the forge's own
+		return nil, err
+	}
+	for i := range workflows {
+		workflows[i].URL = fmt.Sprintf("%s/%s/%s/actions?workflow=%s", c.instanceURL, owner, name, url.QueryEscape(workflows[i].File))
+	}
+
+	return workflows, nil
 }
 
 // readContents decodes one path of a repository into v. It is a raw request

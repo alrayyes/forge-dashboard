@@ -25,6 +25,7 @@ type dispatchServer struct {
 	mu     sync.Mutex
 	gets   []string
 	bodies []map[string]any
+	url    string
 }
 
 func (s *dispatchServer) start(t *testing.T) *forgejo.Client {
@@ -66,6 +67,8 @@ func (s *dispatchServer) start(t *testing.T) *forgejo.Client {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
+	s.url = srv.URL
+
 	return forgejo.NewClient(srv.URL, "test-token")
 }
 
@@ -84,7 +87,7 @@ func TestListRunnableWorkflows(t *testing.T) {
 			got, err := s.start(t).ListRunnableWorkflows(t.Context(), "alrayyes", "a", "")
 
 			require.NoError(t, err)
-			assert.Equal(t, []dashboard.RunnableWorkflow{{File: "deploy.yml", Name: "deploy.yml", Inputs: []dashboard.WorkflowInput{}}}, got)
+			assert.Equal(t, []dashboard.RunnableWorkflow{{File: "deploy.yml", Name: "deploy.yml", URL: s.url + "/alrayyes/a/actions?workflow=deploy.yml", Inputs: []dashboard.WorkflowInput{}}}, got)
 			want := []string{}
 			for _, d := range asked {
 				want = append(want, d+"?")

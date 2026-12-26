@@ -87,7 +87,7 @@ func TestListRunnableWorkflows(t *testing.T) {
 	_, err = client.ListRunnableWorkflows(t.Context(), "alrayyes", "a", "next")
 	require.NoError(t, err)
 
-	assert.Equal(t, []dashboard.RunnableWorkflow{{File: "deploy.yml", Name: "Deploy", Inputs: []dashboard.WorkflowInput{{Name: "tag", Required: true, Type: "string"}}}}, got)
+	assert.Equal(t, []dashboard.RunnableWorkflow{{File: "deploy.yml", Name: "Deploy", URL: "https://github.com/alrayyes/a/actions/workflows/deploy.yml", Inputs: []dashboard.WorkflowInput{{Name: "tag", Required: true, Type: "string"}}}}, got)
 	dir := "/repos/alrayyes/a/contents/.github/workflows"
 	assert.Equal(t, []string{dir + "?ref=next", dir + "/ci.yml?ref=next", dir + "/deploy.yml?ref=next", dir + "?ref=next"}, s.gets,
 		"an unchanged file is read once")
@@ -131,7 +131,7 @@ func TestListRunnableWorkflows_LeavesOutAFileTooBigToBeSent(t *testing.T) {
 	got, err := github.NewClient("test-token", srv.URL).ListRunnableWorkflows(t.Context(), "alrayyes", "a", "")
 
 	require.NoError(t, err)
-	assert.Equal(t, []dashboard.RunnableWorkflow{{File: "deploy.yml", Name: "deploy.yml", Inputs: []dashboard.WorkflowInput{}}}, got)
+	assert.Equal(t, []dashboard.RunnableWorkflow{{File: "deploy.yml", Name: "deploy.yml", URL: "https://github.com/alrayyes/a/actions/workflows/deploy.yml", Inputs: []dashboard.WorkflowInput{}}}, got)
 }
 
 func TestRunWorkflow(t *testing.T) {

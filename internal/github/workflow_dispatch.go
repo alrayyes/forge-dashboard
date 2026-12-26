@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/workflowfile"
@@ -33,8 +34,7 @@ func (c *Client) ListRunnableWorkflows(ctx context.Context, owner, name, ref str
 		}
 	}
 
-	//nolint:wrapcheck // the read's error is already the forge's own
-	return c.workflows.Runnable(files, func(file string) ([]byte, error) {
+	workflows, err := c.workflows.Runnable(files, func(file string) ([]byte, error) {
 		content, _, err := c.contents(ctx, owner, name, workflowDir+"/"+file, ref)
 		if err != nil {
 			return nil, err
@@ -50,6 +50,16 @@ func (c *Client) ListRunnableWorkflows(ctx context.Context, owner, name, ref str
 
 		return []byte(text), nil
 	})
+	if err != nil {
+		//nolint:wrapcheck // the read's error is already the forge's own
+		return nil, err
+	}
+	// GitHub.com only, as a repo's own URL is.
+	for i := range workflows {
+		workflows[i].URL = fmt.Sprintf("https://github.com/%s/%s/actions/workflows/%s", owner, name, url.PathEscape(workflows[i].File))
+	}
+
+	return workflows, nil
 }
 
 // contents reads one path of a repository: a file, or a directory's entries.

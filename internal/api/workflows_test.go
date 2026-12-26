@@ -10,7 +10,9 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/alrayyes/forge-dashboard/internal/api"
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+	"github.com/alrayyes/forge-dashboard/internal/github"
 	settingspkg "github.com/alrayyes/forge-dashboard/internal/settings"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -30,7 +32,7 @@ func (s *workflowSource) ListRunnableWorkflows(_ context.Context, owner, name, r
 	defer s.mu.Unlock()
 	s.listed = append(s.listed, owner+"/"+name+"@"+ref)
 
-	return []dashboard.RunnableWorkflow{{File: "deploy.yml", Name: "Deploy", Inputs: []dashboard.WorkflowInput{{Name: "tag", Required: true, Type: "string"}}}}, s.err
+	return []dashboard.RunnableWorkflow{{File: "deploy.yml", Name: "Deploy", URL: "https://github.com/alrayyes/a/actions/workflows/deploy.yml", Inputs: []dashboard.WorkflowInput{{Name: "tag", Required: true, Type: "string"}}}}, s.err
 }
 
 func (s *workflowSource) RunWorkflow(_ context.Context, _, _ string, d dashboard.WorkflowDispatch) error {
@@ -95,8 +97,85 @@ func TestListRunnableWorkflows_AnswersWhatCanBeRun(t *testing.T) {
 	status, body := workflowCall(t, http.MethodGet, url+listWorkflows+"&ref=next", cookie, "")
 
 	require.Equal(t, http.StatusOK, status, body)
-	assert.JSONEq(t, `{"workflows":[{"file":"deploy.yml","name":"Deploy","inputs":[{"name":"tag","required":true,"type":"string"}]}]}`, body)
+	assert.JSONEq(t, `{"canRun":true,"workflows":[{"file":"deploy.yml","name":"Deploy","url":"https://github.com/alrayyes/a/actions/workflows/deploy.yml","inputs":[{"name":"tag","required":true,"type":"string"}]}]}`, body)
 	assert.Equal(t, []string{"alrayyes/a@next"}, src.listed)
+}
+
+// installedSource is a workflowSource read through installation 7.
+type installedSource struct{ *workflowSource }
+
+func (installedSource) RouteOf(string, string) (int64, string, bool) { return 7, "", true }
+
+// installationWorkflowBoard is workflowBoard read through acme's installation,
+// whose accepted permissions fake answers.
+func installationWorkflowBoard(t *testing.T, fake *refusingGitHub) (string, *http.Cookie) {
+	t.Helper()
+
+	src := &workflowSource{}
+	src.health = dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: true, RepoCount: 1}
+	src.repos = []dashboard.Repo{{Forge: dashboard.ForgeGitHub, FullName: "alrayyes/a"}}
+	verifier := installationVerifier{real: github.NewAppVerifier(fake.url)}
+
+	srv, _, _, store := newTestServerWithSettingsStore(t,
+		func(settingspkg.Credentials) []dashboard.Source { return []dashboard.Source{installedSource{src}} }, false, 0,
+		func(d *api.Deps) {
+			d.GitHubAppVerifier = verifier
+			d.GitHubAppConfigured, d.GitHubAppID = true, 222
+		})
+	cookie, _, _ := registerViaRealCeremony(t, srv)
+	app := savedApp()
+	app.PrivateKeyPEM = testAppKey(t)
+	require.NoError(t, store.SaveGitHubApp(t.Context(), app))
+	require.NoError(t, store.SaveInstallation(t.Context(), settingspkg.Installation{ID: 7, AccountLogin: "acme", Enabled: true}))
+
+	return srv.URL, cookie
+}
+
+// The App's permissions are already known to the server, so a connection that
+// can't start a run says so before anyone tries.
+func TestListRunnableWorkflows_SaysWhetherTheConnectionCanRunThem(t *testing.T) {
+	t.Parallel()
+
+	readActions := strings.Replace(fullyGranted, `"actions":"write"`, `"actions":"read"`, 1)
+	cases := map[string]struct{ granted, want string }{
+		"lacking actions write": {readActions, `{"workflows":[{"file":"deploy.yml","name":"Deploy","url":"https://github.com/alrayyes/a/actions/workflows/deploy.yml","inputs":[{"name":"tag","required":true,"type":"string"}]}],"canRun":false,"reason":"The acme installation is missing Actions: needs write access, has read access. Accept the permissions on GitHub."}`},
+		"fully granted":         {fullyGranted, ""},
+		// The forge has the final say when nothing is known.
+		"permissions unreadable": {"", ""},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			url, cookie := installationWorkflowBoard(t, newRefusingGitHub(t, tc.granted))
+
+			status, body := workflowCall(t, http.MethodGet, url+listWorkflows, cookie, "")
+
+			require.Equal(t, http.StatusOK, status, body)
+			if tc.want == "" {
+				assert.Contains(t, body, `"canRun":true`)
+				assert.NotContains(t, body, `"reason"`)
+
+				return
+			}
+			assert.JSONEq(t, tc.want, body)
+		})
+	}
+}
+
+func TestRunWorkflow_MarksTheForgesOwnSentence(t *testing.T) {
+	t.Parallel()
+
+	url, cookie, _ := workflowBoard(t, &dashboard.ClientError{Kind: dashboard.ForgeErrorUnknown, Err: errors.New("github: POST /repos/a/b/x: No ref found for feature/x")})
+
+	status, body := workflowCall(t, http.MethodPost, url+runWorkflow, cookie, runBody)
+
+	var got map[string]any
+	require.NoError(t, json.Unmarshal([]byte(body), &got), "%d %s", status, body)
+	assert.Equal(t, "forge_refused", got["code"])
+	assert.Equal(t, "No ref found for feature/x", got["message"])
+	// The raw error names an API path, so it goes to the log only.
+	assert.Equal(t, "No ref found for feature/x", got["error"])
 }
 
 func TestRunWorkflow_StartsTheRun_AndAnswers204(t *testing.T) {

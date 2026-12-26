@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
 
@@ -19,6 +20,10 @@ const (
 // runnableWorkflowsResponse matches components.schemas.RunnableWorkflows.
 type runnableWorkflowsResponse struct {
 	Workflows []dashboard.RunnableWorkflow `json:"workflows"`
+	// CanRun is false only when the connection is known to lack the
+	// permission to start a run, and Reason then says which.
+	CanRun bool   `json:"canRun"`
+	Reason string `json:"reason,omitempty"`
 }
 
 // runWorkflowRequest matches components.schemas.RunWorkflowRequest.
@@ -71,7 +76,43 @@ func resolveRunnableWorkflows(ctx context.Context, deps Deps, forge, fullName, r
 		return none, forgeReadErrorFor(ctx, deps, src, owner, name, err)
 	}
 
-	return runnableWorkflowsResponse{Workflows: workflows}, nil
+	canRun, reason := runPermission(ctx, deps, src, owner, name)
+
+	return runnableWorkflowsResponse{Workflows: workflows, CanRun: canRun, Reason: reason}, nil
+}
+
+// runPermission says whether the connection can start a run in owner/name, and
+// why not. It answers no only for a GitHub App installation known to lack the
+// permission: anything unknown is left for the forge to refuse. It shares the
+// kept answer of grantedToInstallation, so it asks GitHub at most once a window.
+// A Forgejo board only holds repositories the token can push to.
+func runPermission(ctx context.Context, deps Deps, src dashboard.Source, owner, name string) (bool, string) {
+	r, ok := src.(routedSource)
+	if !ok {
+		return true, ""
+	}
+	id, account, learned := r.RouteOf(owner, name)
+	if !learned || id == 0 {
+		return true, ""
+	}
+	granted, known := grantedToInstallation(ctx, deps, id)
+	if !known {
+		return true, ""
+	}
+
+	for _, p := range missingAppPermissions(granted) {
+		if p.Name != "actions" {
+			continue
+		}
+		who := "The GitHub App installation"
+		if login := installationAccount(ctx, deps, id, account); login != "" {
+			who = "The " + login + " installation"
+		}
+
+		return false, fmt.Sprintf("%s is missing %s. Accept the permissions on GitHub.", who, permissionSentence(p))
+	}
+
+	return true, ""
 }
 
 func handleRunnableWorkflows(deps Deps) http.HandlerFunc {

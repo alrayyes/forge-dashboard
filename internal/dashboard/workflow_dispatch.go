@@ -20,8 +20,10 @@ type WorkflowInput struct {
 // RunnableWorkflow is a workflow with a workflow_dispatch trigger.
 type RunnableWorkflow struct {
 	// File is the workflow's file name, which is what runs it.
-	File   string          `json:"file"`
-	Name   string          `json:"name"`
+	File string `json:"file"`
+	Name string `json:"name"`
+	// URL is the workflow's page on its forge.
+	URL    string          `json:"url"`
 	Inputs []WorkflowInput `json:"inputs"`
 }
 

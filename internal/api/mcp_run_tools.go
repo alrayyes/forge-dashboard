@@ -47,7 +47,8 @@ func addWorkflowTools(server *mcp.Server, deps Deps) {
 		Description: "List a repository's workflows that can be run by hand, with the inputs " +
 			"each asks for. Read-only, and read from the forge on demand: one request on " +
 			"GitHub and up to three on Forgejo, plus one for each workflow file that is new " +
-			"or changed. A repository the dashboard does not track is refused with a " +
+			"or changed. canRun is false, with a reason, when the connection is known to " +
+			"lack the permission to start a run. A repository the dashboard does not track is refused with a " +
 			"not-found error.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, input listRunnableWorkflowsInput) (*mcp.CallToolResult, runnableWorkflowsResponse, error) {
