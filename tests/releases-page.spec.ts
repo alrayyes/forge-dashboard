@@ -160,7 +160,7 @@ test.describe('Releases page (#1107)', () => {
 
     await expect(page.locator('#pr-empty')).toBeVisible();
     await expect(page.locator('#pr-empty')).toContainText(
-      'Nothing is waiting to ship',
+      'No release pull requests are open.',
     );
     await expect(page.locator('#pr-rows > .row')).toHaveCount(0);
   });

@@ -71,7 +71,8 @@ The pages:
   its progress and due date. Open ones by due date, an amber edge on the overdue
   and a green one on those with everything closed. Filter by state, due date,
   forge and search.
-- **Releases**. Release pull requests waiting to ship.
+- **Releases**. Release pull requests waiting to ship, above the releases
+  already published.
 - **Release details**. The release notes a release pull request publishes.
 - **Bots**. Dependabot and Renovate pull requests, with a rebase-all action.
 - **Bot details**. A bot pull request, its generated text collapsed.
@@ -342,6 +343,7 @@ checks it).
   [see which issues a pull request closes](docs/see-which-issues-a-pull-request-closes.md),
   [how references and mentions are read](docs/how-references-and-mentions-are-read.md),
   [use the Releases and Bots pages](docs/use-the-releases-and-bots-pages.md),
+  [find and open a release](docs/find-and-open-a-release.md),
   [filter pull requests by status](docs/filter-pull-requests-by-status.md),
   [when no pull request matches](docs/when-no-pull-request-matches.md) and
   [hide a pull request](docs/hide-a-pull-request.md).

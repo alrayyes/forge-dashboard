@@ -205,6 +205,13 @@ test('makes the pieces in the inline order and hands back what the page uses lat
   expect(wired.sharedControls.syncPills).toBe('syncPills');
 });
 
+test("the Releases page's address holds its own filters, not a visit's", () => {
+  const { s, page } = setup();
+  s.view = 'releases';
+  wireSharedFilters(page);
+  expect(made.order).toContain('visit:true:');
+});
+
 test('registers nothing of its own to tear down', () => {
   const { page } = setup();
   const wired = wireSharedFilters(page) as Record<string, unknown>;

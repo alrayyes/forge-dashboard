@@ -15,6 +15,7 @@ import {
   setHideTitleRegex,
 } from '#lib/filter-wiring.js';
 import * as Filters from '#lib/filters.js';
+import { releasesState, waitingListed } from '#lib/releases-state.svelte.js';
 import * as Stacks from '#lib/stacks.js';
 import { isOn, setOn } from '#lib/ui/toggle-state.js';
 import type { BoardItem, createBoardDraw, Part } from './board-draw.js';
@@ -116,10 +117,16 @@ export function createBoardFactory(page: BoardPage) {
     // What the board filters by. Pull requests have no rules Settings
     // replaces.
     const ruleState = () => (isPR ? extraState : page.withSettings(extraState));
-    const matching = () =>
-      state.items.filter((item) =>
-        Filters.matchesFilters(item, isPR, sharedState.shared, ruleState()),
-      );
+    // On the Releases page this is its list of open release pull requests
+    // (#8065): that page's filters, no grouping and no pages.
+    const waitingList = () => isPR && page.view() === 'releases';
+    const listed = (item: BoardItem) =>
+      waitingList()
+        ? waitingListed(item)
+        : Filters.matchesFilters(item, isPR, sharedState.shared, ruleState());
+    const matching = () => state.items.filter(listed);
+    const groupingOf = (rows: BoardItem[]) =>
+      waitingList() ? '' : groupByFor(rows, isPR);
 
     // Under a real heading, not a styled div, so a group is announced as
     // structure. Off by default: a chosen mode, not a change to how the flat
@@ -151,7 +158,10 @@ export function createBoardFactory(page: BoardPage) {
 
     // Pages hold whole stacks (#861).
     const pagesFor = (items: BoardItem[]) =>
-      Stacks.pagesOf(listEntries(items, state.items, isPR), state.pageSize);
+      Stacks.pagesOf(
+        listEntries(items, state.items, isPR),
+        waitingList() ? Number.POSITIVE_INFINITY : state.pageSize,
+      );
 
     function setPage(to: number) {
       onUserChange?.();
@@ -227,11 +237,16 @@ export function createBoardFactory(page: BoardPage) {
     function render() {
       const container = document.getElementById(containerId);
       if (!container) return;
-      const visible = orderFor(matching(), isPR);
+      if (waitingList()) releasesState.waiting = state.items;
+      const visible = waitingList() ? matching() : orderFor(matching(), isPR);
       const settle = page.aroundDraw(isPR, container);
 
-      const groupBy = groupByFor(visible, isPR);
-      page.setFields(isPR, rowFields(sharedState.shared, groupBy, isPR));
+      const groupBy = groupingOf(visible);
+      // The waiting list takes no saved pick, so none settles a field there.
+      page.setFields(
+        isPR,
+        rowFields(waitingList() ? {} : sharedState.shared, groupBy, isPR),
+      );
       drawList(visible, groupBy);
       settle();
 
@@ -315,7 +330,7 @@ export function createBoardFactory(page: BoardPage) {
       showPageOf: (key) => {
         // Grouped mode has no pages: every filtered row is on screen.
         const visible = matching();
-        if (groupByFor(visible, isPR)) return null;
+        if (groupingOf(visible)) return null;
         const found = pageHolding(pagesFor(visible), key);
         if (found === 0 || found === state.page) return null;
         state.page = found;

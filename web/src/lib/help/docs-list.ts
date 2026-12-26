@@ -675,6 +675,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'understand',
   },
   {
+    slug: 'find-and-open-a-release',
+    title: 'Find and open a release',
+    description: 'Published releases, their search box and filters.',
+    group: 'understand',
+  },
+  {
     slug: 'filter-pull-requests-by-status',
     title: 'Filter pull requests by status',
     description: 'The CI, merge and review pills, and Auto-merge.',

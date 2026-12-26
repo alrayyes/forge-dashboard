@@ -8,7 +8,7 @@ import { createBoardShown } from './board-shown.js';
 let root: HTMLElement;
 afterEach(() => root?.remove());
 
-function setup(pullsView: boolean) {
+function setup(pullsView: boolean, view = 'pulls') {
   root = document.body.appendChild(document.createElement('div'));
   root.innerHTML = `
     <div id="pr-empty" hidden></div>`;
@@ -16,7 +16,7 @@ function setup(pullsView: boolean) {
   const noResults: boolean[] = [];
   const shown = createBoardShown({
     pullsView: () => pullsView,
-    view: () => 'pulls',
+    view: () => view,
     setVisible: (rows) => calls.push(`visible:${rows.length}`),
     setBulkRows: (rows) => calls.push(`bulk:${rows.length}`),
     refilterHidden: () => calls.push('refilter'),
@@ -64,4 +64,11 @@ test('every row filtered out reads as no results, not an empty list', () => {
   const { shown, noResults, drawn } = setup(true);
   shown(drawn(true, 3, 0), (n) => noResults.push(n), 'pr-empty');
   expect(noResults).toEqual([true]);
+});
+
+test('the Releases page says what no row matching means itself', () => {
+  const { shown, noResults, drawn } = setup(true, 'releases');
+  shown(drawn(true, 3, 0), (n) => noResults.push(n), 'pr-empty');
+  expect(noResults).toEqual([false]);
+  expect(document.getElementById('pr-empty')?.hidden).toBe(true);
 });

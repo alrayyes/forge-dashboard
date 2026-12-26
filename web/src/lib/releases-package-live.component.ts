@@ -6,6 +6,7 @@ import Releases from '../routes/(app)/releases/+page.svelte';
 import { resetForgeCapabilities } from './forges';
 import { teachShippedForges } from './forges-fixture';
 import { releasePackages } from './release-packages.svelte';
+import { body as releasesBody } from './releases-fixture';
 
 // A package published while the Releases page is open shows its pill without a
 // refresh (#8051). The server says so with a `needsYou` notice on the
@@ -99,7 +100,9 @@ beforeEach(() => {
         ? snapshot()
         : path === '/api/v1/packages'
           ? { packages }
-          : {};
+          : path === '/api/v1/releases'
+            ? releasesBody([])
+            : {};
     return Promise.resolve(new Response(JSON.stringify(body)));
   }) as typeof fetch;
 });
