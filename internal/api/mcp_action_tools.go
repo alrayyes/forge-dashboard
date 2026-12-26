@@ -12,7 +12,6 @@ import (
 
 // addActionTools registers them.
 func addActionTools(server *mcp.Server, deps Deps) {
-	addBotRebaseTools(server, deps)
 	addIssueActionTools(server, deps)
 	addRunTools(server, deps)
 	addQueueTools(server, deps)
@@ -25,7 +24,7 @@ func writeTool(name string, destructive bool, description string) *mcp.Tool {
 	return &mcp.Tool{
 		Name:        name,
 		Description: description,
-		Annotations: &mcp.ToolAnnotations{DestructiveHint: &destructive},
+		Annotations: actionAnnotations(destructive, false),
 	}
 }
 

@@ -57,6 +57,16 @@ var mcpToolOperations = map[string]string{
 	"enable_rebase_bots":         "enableRebaseBots",
 	"disable_rebase_bots":        "disableRebaseBots",
 	"refresh_dashboard":          "refreshDashboard",
+
+	"enable_pull_request_auto_merge": "enablePullRequestAutoMerge",
+	"cancel_pull_request_auto_merge": "cancelPullRequestAutoMerge",
+	"merge_pull_request":             "mergePullRequest",
+	"close_pull_request":             "closePullRequest",
+	"reopen_pull_request":            "reopenPullRequest",
+	"update_pull_request_branch":     "updatePullRequestBranch",
+	"rerun_pull_request_checks":      "rerunPullRequestChecks",
+	"hide_pull_request":              "hidePullRequest",
+	"unhide_pull_request":            "unhidePullRequest",
 }
 
 // mcpStreamTools are the tools that read a job list. The list rides the
@@ -70,14 +80,4 @@ var mcpStreamTools = []string{
 // mcpPending are the operations whose tool is still to come, in small pull
 // requests one resource at a time (#1503). A pull request that adds a tool moves
 // its operation from here to mcpToolOperations; the parity test refuses both.
-var mcpPending = []string{
-	"mergePullRequest",
-	"enablePullRequestAutoMerge",
-	"cancelPullRequestAutoMerge",
-	"closePullRequest",
-	"reopenPullRequest",
-	"rerunPullRequestChecks",
-	"hidePullRequest",
-	"unhidePullRequest",
-	"updatePullRequestBranch",
-}
+var mcpPending = []string{}

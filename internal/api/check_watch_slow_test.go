@@ -53,7 +53,7 @@ func slowWatch(t *testing.T, took time.Duration) (*api.CheckWatch, *slowSink) {
 func TestCheckWatch_ASlowListingIsRecordedWithHowLongTheForgeTook(t *testing.T) {
 	t.Parallel()
 
-	w, sink := slowWatch(t, 3*time.Second)
+	w, sink := slowWatch(t, 12*time.Second)
 	// One listing at a time, so the fake clock has a single reader.
 	w.Set([]api.CheckSubject{watchedPR}, false)
 	next(t, w)
@@ -68,7 +68,7 @@ func TestCheckWatch_ASlowListingIsRecordedWithHowLongTheForgeTook(t *testing.T) 
 		assert.Equal(t, serverevent.SeverityWarn, e.Severity)
 		assert.Equal(t, "list_checks", e.Subject)
 		assert.Equal(t, "slow", e.Code)
-		assert.Equal(t, int64(3000), e.DurationMS)
+		assert.Equal(t, int64(12000), e.DurationMS)
 		assert.Equal(t, "github", e.Attrs["forge"])
 		assert.Equal(t, "alrayyes/tempus-fugit", e.Attrs["repo"])
 		byKind[e.Attrs["kind"]] = e
@@ -78,14 +78,30 @@ func TestCheckWatch_ASlowListingIsRecordedWithHowLongTheForgeTook(t *testing.T) 
 	assert.NotContains(t, byKind["main_branch"].Attrs, "number")
 }
 
-func TestCheckWatch_AQuickListingRecordsNothing(t *testing.T) {
+// A listing takes seconds as a matter of course, so only one far past the
+// usual is worth a warning (#8698).
+func TestCheckWatch_OnlyAListingOfTenSecondsOrMoreIsRecorded(t *testing.T) {
 	t.Parallel()
 
-	w, sink := slowWatch(t, 200*time.Millisecond)
-	w.Set([]api.CheckSubject{watchedPR}, false)
-	next(t, w)
+	for _, tt := range []struct {
+		took time.Duration
+		want int
+	}{
+		{took: 200 * time.Millisecond},
+		{took: 7 * time.Second},
+		{took: 10*time.Second - time.Millisecond},
+		{took: 10 * time.Second, want: 1},
+	} {
+		t.Run(tt.took.String(), func(t *testing.T) {
+			t.Parallel()
 
-	assert.Empty(t, sink.got())
+			w, sink := slowWatch(t, tt.took)
+			w.Set([]api.CheckSubject{watchedPR}, false)
+			next(t, w)
+
+			assert.Len(t, sink.got(), tt.want)
+		})
+	}
 }
 
 // droppingSink keeps an event only when its context is still live, as a
@@ -108,7 +124,7 @@ func TestCheckWatch_ASlowListingIsRecordedWhenTheStreamClosesDuringTheRead(t *te
 	sink := &droppingSink{}
 	clock := time.Unix(1000, 0)
 	w := api.NewCheckWatch(ctx, func(api.CheckSubject) ([]dashboard.Check, error) {
-		clock = clock.Add(5 * time.Second)
+		clock = clock.Add(12 * time.Second)
 		cancel()
 
 		return nil, context.Canceled
@@ -120,7 +136,7 @@ func TestCheckWatch_ASlowListingIsRecordedWhenTheStreamClosesDuringTheRead(t *te
 	require.Eventually(t, func() bool { return len(sink.got()) == 1 }, pollBudget, 5*time.Millisecond)
 	e := sink.got()[0]
 	assert.Equal(t, "failed", e.Attrs["outcome"])
-	assert.Equal(t, int64(5000), e.DurationMS)
+	assert.Equal(t, int64(12000), e.DurationMS)
 }
 
 func TestCheckWatch_ASlowListingWithoutARecorderIsFine(t *testing.T) {
@@ -128,7 +144,7 @@ func TestCheckWatch_ASlowListingWithoutARecorderIsFine(t *testing.T) {
 
 	clock := time.Unix(1000, 0)
 	w := api.NewCheckWatch(t.Context(), func(api.CheckSubject) ([]dashboard.Check, error) {
-		clock = clock.Add(5 * time.Second)
+		clock = clock.Add(12 * time.Second)
 
 		return nil, nil
 	}, newLists().snapshot)
@@ -146,7 +162,7 @@ func TestCheckWatch_PagesSharingOneSlowListingRecordItOnce(t *testing.T) {
 		sink := &slowSink{}
 		watches := api.NewCheckWatches()
 		read := func(context.Context, api.CheckSubject) ([]dashboard.Check, error) {
-			time.Sleep(3 * time.Second)
+			time.Sleep(12 * time.Second)
 
 			return nil, nil
 		}
@@ -157,7 +173,7 @@ func TestCheckWatch_PagesSharingOneSlowListingRecordItOnce(t *testing.T) {
 			go func() { _, _ = fetch(t.Context(), watchedPR, "sig", false) }()
 		}
 		synctest.Wait()
-		time.Sleep(4 * time.Second)
+		time.Sleep(13 * time.Second)
 		synctest.Wait()
 
 		assert.Len(t, sink.got(), 1)

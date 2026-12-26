@@ -855,7 +855,6 @@ test.describe('Main branches page (#1224, #1279)', () => {
               leakedSecrets: 0,
             },
             mainBranches: branchPage,
-            mainBranchPage: branchPage,
             autoMerged: [],
             queuedActions: [],
             recentlyStarted: false,

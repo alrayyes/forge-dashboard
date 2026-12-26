@@ -63,14 +63,14 @@ func addBotRebaseTools(server *mcp.Server, deps Deps) {
 // reads "code: message", or just the message where the endpoint gives no code.
 // ctx is the tool call's, which carries the signed-in user.
 func callActionHandler(ctx context.Context, h http.Handler, body any) error {
-	_, err := runActionHandler(ctx, h, body, nil)
+	_, err := runActionHandler(ctx, h, body)
 
 	return err
 }
 
 // runActionHandler is callActionHandler for a tool that needs the answer too.
-// prepare, when set, fills in what a route would, such as a path value.
-func runActionHandler(ctx context.Context, h http.Handler, body any, prepare func(*http.Request)) (*bufferedResponse, error) {
+// prepare fills in what a route would, such as a path value.
+func runActionHandler(ctx context.Context, h http.Handler, body any, prepare ...func(*http.Request)) (*bufferedResponse, error) {
 	raw, err := json.Marshal(body)
 	if err != nil {
 		return nil, fmt.Errorf("encode request: %w", err)
@@ -80,8 +80,8 @@ func runActionHandler(ctx context.Context, h http.Handler, body any, prepare fun
 		return nil, fmt.Errorf("build request: %w", err)
 	}
 
-	if prepare != nil {
-		prepare(req)
+	for _, p := range prepare {
+		p(req)
 	}
 
 	res := &bufferedResponse{header: http.Header{}, status: http.StatusOK}

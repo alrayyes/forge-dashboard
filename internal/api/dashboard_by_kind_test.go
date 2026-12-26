@@ -58,7 +58,8 @@ func TestDashboard_CountsByKind(t *testing.T) {
 	assert.Equal(t, map[string]any{"regular": 1.0, "dependency": 2.0, "release": 0.0}, snap["hiddenDraftsByKind"])
 }
 
-func TestDashboard_CarriesTheMainBranchesUnderTheirOwnName(t *testing.T) {
+// The reply carries the branch list once: the rows are about half of it.
+func TestDashboard_CarriesTheMainBranchesOnce(t *testing.T) {
 	t.Parallel()
 
 	srvURL, cookie := newMainBranchesServer(t, []dashboard.MainBranch{
@@ -70,5 +71,6 @@ func TestDashboard_CarriesTheMainBranchesUnderTheirOwnName(t *testing.T) {
 	}, pollBudget, 10*time.Millisecond)
 
 	snap := fetchDashboard(t, srvURL, cookie)
-	assert.Equal(t, snap["mainBranchPage"], snap["mainBranches"])
+	assert.Contains(t, snap, "mainBranches")
+	assert.NotContains(t, snap, "mainBranchPage")
 }

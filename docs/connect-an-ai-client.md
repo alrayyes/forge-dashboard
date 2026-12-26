@@ -1,7 +1,7 @@
 # Connect an AI client
 
 The same API token works on the dashboard's MCP endpoint, so an AI client can
-read your pull requests. Create the token first (see [Use an API
+read and act on your pull requests. Create the token first (see [Use an API
 token](use-an-api-token.md)) and keep it out of the address. It goes in a header
 only.
 

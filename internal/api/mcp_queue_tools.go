@@ -44,7 +44,7 @@ func queueActionHandler(deps Deps) mcp.ToolHandlerFor[queueActionInput, dashboar
 
 	return func(ctx context.Context, _ *mcp.CallToolRequest, input queueActionInput) (*mcp.CallToolResult, dashboard.QueuedAction, error) {
 		var item dashboard.QueuedAction
-		res, err := runActionHandler(ctx, h, input, nil)
+		res, err := runActionHandler(ctx, h, input)
 		if err != nil {
 			return nil, item, err
 		}

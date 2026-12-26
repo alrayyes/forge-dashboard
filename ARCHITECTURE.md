@@ -1197,14 +1197,14 @@ and the cost are in
   checks guard the rest. The reactions on them, and the review comment count,
   are still not read. A deleted or transferred issue drops its held
   description. Held descriptions live in memory and go with a restart.
-- **An MCP endpoint for agents, `/api/v1/mcp`, mostly reads (the web app
-  itself can do far more to pull requests).**
+- **An MCP endpoint for agents, `/api/v1/mcp`, reads the board and acts on
+  pull requests.**
   Authenticated the same way any other `/api/v1/*` route already
   is — a personal API token (Settings → API tokens),
   `Authorization: Bearer <token>` — not a separate credential system. Its
   tools so far are `get_dashboard`, which mirrors `GET /api/v1/dashboard`
   (it takes no arguments, and the old `owner` argument is refused;
-  it leaves out the main branch runs and the older `mainBranchPage` name),
+  it leaves out the main branch runs),
   and `get_main_branches`, which mirrors
   `GET /api/v1/main-branches` (default-branch CI status and open dependency
   advisories, no forge budget), and
@@ -1266,8 +1266,9 @@ and the cost are in
   `ignoredTitleCounts` too, null per entry until the first refresh ends.
   Over HTTP the same body is `GET /api/v1/settings/summary`, which also
   creates and returns no webhook credentials.
-  Among the tools that write, `set_repo_default` mirrors `PUT /api/v1/repos/defaults`
-  and changes only this app's own setting. `set_pull_request_auto_update` mirrors
+  Among the tools that write, `set_repo_default` mirrors
+  `PUT /api/v1/repos/defaults` and changes only this app's own setting.
+  `set_pull_request_auto_update` mirrors
   `POST /api/v1/pull-requests/auto-update` and turns the automatic branch update
   on or off for one pull request, or hands it back to its repo with `enabled`
   null or omitted. It changes only this app's own setting, sends nothing to a
@@ -1275,7 +1276,11 @@ and the cost are in
   `cancel_pull_request_bot_rebase` mirror
   `POST /api/v1/pull-requests/bot-rebase` and its `/cancel`: they write to the
   forge, by running the endpoint's own handler, so the guards and refusal codes
-  can't drift. A token that can call a route can call its tool. `close_issue`,
+  can't drift. A token that can call a route can call its tool.
+  The tools that merge, close, reopen, update a branch, rerun checks, arm or
+  cancel auto-merge, and hide or show a pull request mirror their
+  `POST /api/v1/pull-requests/…` routes the same way. Merge, close and arming
+  auto-merge are annotated destructive. `close_issue`,
   `reopen_issue` and `comment_on_issue` run the handlers of
   `POST /api/v1/issues/close`, `/reopen` and `/comment` the same way, and so do
   `rerun_main_branch_checks` (`POST /api/v1/main-branches/rerun-checks`) and

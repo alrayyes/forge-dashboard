@@ -217,5 +217,5 @@ export function draftFields<T extends ByPage>(hiddenDraftsByPage: T) {
 }
 
 export function branchFields<T>(rows: T) {
-  return { mainBranchPage: rows, mainBranches: rows };
+  return { mainBranches: rows };
 }

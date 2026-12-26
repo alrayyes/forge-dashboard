@@ -1,5 +1,31 @@
 # Changelog
 
+## [25.0.1](https://github.com/alrayyes/forge-dashboard/compare/v25.0.0...v25.0.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* leave a manual branch update to land ([#8714](https://github.com/alrayyes/forge-dashboard/issues/8714)) ([46e2712](https://github.com/alrayyes/forge-dashboard/commit/46e271237cdeca17cec962b32d44aa0ced7f7910))
+* warn on a checks listing from 10 s up ([#8718](https://github.com/alrayyes/forge-dashboard/issues/8718)) ([39df5bb](https://github.com/alrayyes/forge-dashboard/commit/39df5bb49bf4b4c42837bfce964221a2837398de))
+
+## [25.0.0](https://github.com/alrayyes/forge-dashboard/compare/v24.20.0...v25.0.0) (2026-12-26)
+
+
+### ⚠ BREAKING CHANGES
+
+* **api:** send the branch list once ([#8713](https://github.com/alrayyes/forge-dashboard/issues/8713))
+
+### Performance Improvements
+
+* **api:** send the branch list once ([#8713](https://github.com/alrayyes/forge-dashboard/issues/8713)) ([0c3ef73](https://github.com/alrayyes/forge-dashboard/commit/0c3ef734d4a0295853320cadf08ed13df6e307f8))
+
+## [24.20.0](https://github.com/alrayyes/forge-dashboard/compare/v24.19.0...v24.20.0) (2026-12-26)
+
+
+### Features
+
+* **mcp:** read closed items and milestones ([#8711](https://github.com/alrayyes/forge-dashboard/issues/8711)) ([9f6debb](https://github.com/alrayyes/forge-dashboard/commit/9f6debb5ce6d932b2d2217ab1dc26ee9683926a9))
+
 ## [24.19.0](https://github.com/alrayyes/forge-dashboard/compare/v24.18.1...v24.19.0) (2026-12-25)
 
 

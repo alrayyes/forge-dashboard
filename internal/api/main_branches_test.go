@@ -98,7 +98,7 @@ func TestMainBranches_LeaveOutARepoIgnoredForPullRequests(t *testing.T) {
 
 	require.Len(t, body.Branches, 1)
 	assert.Equal(t, "acme/kept", body.Branches[0].FullName)
-	page, _ := fetchDashboard(t, srvURL, cookie)["mainBranchPage"].(map[string]any)
+	page, _ := fetchDashboard(t, srvURL, cookie)["mainBranches"].(map[string]any)
 	assert.Len(t, page["branches"], 1, "the snapshot's rows, which the nav badge counts, leave the ignored repo out too")
 }
 
@@ -116,7 +116,7 @@ func TestMainBranches_KeepARepoIgnoredOnlyForIssues(t *testing.T) {
 	body := readMainBranchesFrom(t, srvURL, cookie, 1)
 
 	assert.Equal(t, "failed", body.Branches[0].Status)
-	page, _ := fetchDashboard(t, srvURL, cookie)["mainBranchPage"].(map[string]any)
+	page, _ := fetchDashboard(t, srvURL, cookie)["mainBranches"].(map[string]any)
 	assert.Len(t, page["branches"], 1)
 }
 

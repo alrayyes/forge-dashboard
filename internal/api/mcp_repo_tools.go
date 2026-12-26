@@ -93,7 +93,7 @@ func refreshDashboardHandler(deps Deps) mcp.ToolHandlerFor[refreshDashboardInput
 
 	return func(ctx context.Context, _ *mcp.CallToolRequest, input refreshDashboardInput) (*mcp.CallToolResult, refreshDashboardResult, error) {
 		var out refreshDashboardResult
-		res, err := runActionHandler(ctx, h, input, nil)
+		res, err := runActionHandler(ctx, h, input)
 		if err != nil {
 			return nil, out, err
 		}

@@ -23,6 +23,10 @@ The dashboard's MCP endpoint offers these tools. To reach them,
 | `set_repo_default`                                                                                                  | Sets the Auto-update or Rebase bots default.                             |
 | `set_page_auto_update`                                                                                              | Keeps every pull request on a page up to date.                           |
 | `request_pull_request_bot_rebase`, `cancel_pull_request_bot_rebase`                                                 | Asks Dependabot or Renovate to rebase, or takes it back.                 |
+| `merge_pull_request`, `close_pull_request`, `reopen_pull_request`                                                   | Merge, close, reopen.                                                    |
+| `enable_pull_request_auto_merge`, `cancel_pull_request_auto_merge`                                                  | Arms or cancels auto-merge.                                              |
+| `update_pull_request_branch`, `rerun_pull_request_checks`                                                           | Updates the branch, reruns checks.                                       |
+| `hide_pull_request`, `unhide_pull_request`                                                                          | Hides or shows it.                                                       |
 | `close_issue`, `reopen_issue`, `comment_on_issue`                                                                   | Closes, reopens or comments on an issue.                                 |
 | `rerun_main_branch_checks`, `cancel_workflow_run`                                                                   | Reruns failed default branch checks, or cancels a run.                   |
 | `queue_action`, `cancel_queued_action`                                                                              | Queues an action for a rate limited forge, or removes it.                |
@@ -32,10 +36,11 @@ The dashboard's MCP endpoint offers these tools. To reach them,
 | `refresh_dashboard`                                                                                                 | Fetches the board from the forges now.                                   |
 
 `set_pull_request_auto_update` and `set_repo_default` change only this app's
-own settings.
-`set_page_auto_update` changes a setting too, and turning it on writes to the
-forge for every pull request it covers. The retry tool, the two bot rebase tools,
-the issue tools and the run tools write to the forge and take the same checks as
-the buttons. An action `queue_action` stores writes to the forge later, and
-Auto-update and Rebase bots write to it once they are on. Several of the reads
-spend forge request budget, as does `refresh_dashboard`.
+own settings. `set_page_auto_update` changes a setting too, and turning it on
+writes to the forge for every pull request it covers. These write to the forge
+with the same checks as the buttons: the retry, bot rebase, issue, run and pull
+request tools, apart from the two that hide and show a pull request.
+A merge is final, so let your client ask first. An action `queue_action` stores
+writes to the forge later, and Auto-update and Rebase bots write to it once they
+are on. Several of the reads spend forge request budget, as does
+`refresh_dashboard`.

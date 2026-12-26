@@ -38,7 +38,6 @@ async function serve(page: import('@playwright/test').Page) {
           leakedSecrets: 0,
         },
         mainBranches: branches,
-        mainBranchPage: branches,
         hiddenDraftsByPage: { pullRequests: 0, releases: 0, bots: 0 },
         hiddenDraftsByKind: { regular: 0, dependency: 0, release: 0 },
         autoMerged: [],
