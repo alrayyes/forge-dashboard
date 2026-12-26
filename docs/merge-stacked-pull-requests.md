@@ -33,7 +33,8 @@ why there's no button for it. **Auto-merge** is unavailable until then too.
 
 In a repository with a merge queue, Merge adds the bottom step to the queue. The
 rest wait until the queue has merged it, so **Merge stack** stops there and says
-so.
+so. When the queued step is the last one, the job is done: the queue merges it
+without you.
 
 ## Auto-merge on a stack
 

@@ -19,3 +19,17 @@ func TestStackMerger_AQueuedMemberStopsTheJobWithoutRetargeting(t *testing.T) {
 	assert.Equal(t, dashboard.MergeStackFailed, job.Status)
 	assert.Contains(t, job.Message, "#1 was added to the merge queue")
 }
+
+// Nothing is left to merge once the top member is in the queue, but it hasn't
+// merged either.
+func TestStackMerger_AQueuedLastMemberEndsTheJobDone(t *testing.T) {
+	t.Parallel()
+	forge := threeStack()
+	forge.queuedNumber = 3
+
+	job := advanceAll(t, forge, newStackJob())
+
+	assert.Equal(t, dashboard.MergeStackDone, job.Status)
+	assert.Equal(t, 2, job.Merged())
+	assert.Equal(t, "#3 was added to the merge queue and merges when the queue gets to it.", job.Message)
+}
