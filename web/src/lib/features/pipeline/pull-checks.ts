@@ -223,6 +223,8 @@ export function createPullChecks(page: ChecksPage) {
         forge: item.forge,
         fullName: item.repo,
         number: item.number,
+        headBranch: item.headBranch,
+        crossRepository: item.crossRepository,
       }),
       paused: page.paused,
       notice: (pill) => page.notice(pipelineItem ?? item, pill),
