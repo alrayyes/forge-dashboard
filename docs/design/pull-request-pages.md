@@ -719,11 +719,15 @@ named with **Show dependency dashboards**, and a hidden-title pattern with
 page, so its button is **Open Settings**. A rule that hides no issue is not
 named. The other filters stay. When a refresh empties the list, a status region
 says so once and focus does not move. The message goes when a row matches again.
-The **Queued** pill shows the pull requests whose `queuedOnly` is true: every
-unfinished check waits for a runner and none has started. **Running** leaves
-those out, so a pull request with one check running and one queued is under
+The **Queued** pill shows the pull requests whose row reads Queued. Before the
+row's job list is read that is the server's `queuedOnly`: every unfinished check
+waits for a runner and none has started. With the job list, a check nothing has
+reported, or one held where the forge doesn't say the run is waiting, can sit
+beside the queued one and the row still reads Queued. **Running** leaves Queued
+rows out, so a pull request with one check running and one queued is under
 Running only, and a row from a server that sends no `queuedOnly` stays under
-Running. A run held for approval counts as Running, not Failing. The Insights CI
+Running until its job list is read. A run held for approval counts as Running,
+not Failing, unless its row reads Queued. The Insights CI
 status chart draws both pills the same way and has a matching Queued bar, so its
 bars still add up to the number of open pull requests. The **Cancelled** pill
 shows the pull requests whose row reads Cancelled, the ones whose only
