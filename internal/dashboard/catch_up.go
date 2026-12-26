@@ -39,12 +39,14 @@ type savedPull struct {
 	BaseSHA                 string `json:"baseSha,omitempty"`
 	RenovateRebaseRequested bool   `json:"renovateRebaseRequested,omitempty"`
 	FailingOnlyForApproval  bool   `json:"failingOnlyForApproval,omitempty"`
+	MergeQueue              bool   `json:"mergeQueue,omitempty"`
 }
 
 func savedPullOf(pr PullRequest) (savedPull, bool) {
 	s := savedPull{
 		Number: pr.Number, BaseSHA: pr.BaseSHA,
 		RenovateRebaseRequested: pr.RenovateRebaseRequested, FailingOnlyForApproval: pr.FailingOnlyForApproval,
+		MergeQueue: pr.MergeQueue,
 	}
 
 	return s, s != savedPull{Number: pr.Number}
@@ -61,6 +63,7 @@ func restorePulls(prs []PullRequest, saved []savedPull) {
 		prs[i].BaseSHA = s.BaseSHA
 		prs[i].RenovateRebaseRequested = s.RenovateRebaseRequested
 		prs[i].FailingOnlyForApproval = s.FailingOnlyForApproval
+		prs[i].MergeQueue = s.MergeQueue
 	}
 }
 

@@ -98,10 +98,8 @@ func NewMergeStackJob(forge Forge, repo, base string, members []int, now time.Ti
 // Merged is how many members the job has merged: those below Step, and the one
 // at Step once its child is being retargeted.
 func (j MergeStackJob) Merged() int {
-	if j.Status == MergeStackDone {
-		return len(j.Members)
-	}
-
+	// A done job has Step past the last member, or at it when that member is
+	// only in the merge queue.
 	if j.Phase == MergeStackRetargeting {
 		// The member at Step merged; its child is being pointed at the base.
 		return j.Step + 1

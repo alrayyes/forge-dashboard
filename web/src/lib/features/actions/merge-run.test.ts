@@ -79,3 +79,33 @@ test("a refused merge's Retry asks for the confirm step and sends nothing", asyn
   expect(calls).toEqual(['refused 502 unknown', 'dropped', 'rearmed']);
   expect(sent).toHaveLength(1);
 });
+
+test('a queued merge says so and keeps the row on the board', async () => {
+  globalThis.fetch = (() =>
+    Promise.resolve(
+      Response.json({ queued: true }, { status: 202 }),
+    )) as unknown as typeof fetch;
+  const calls: string[] = [];
+  const { promise, resolve } = Promise.withResolvers<void>();
+  const merge = createMergeRun({
+    states: {} as Record<string, ActionState>,
+    feedback: {
+      start: () => {},
+      update: (_key: string, entry: { message: string }) =>
+        calls.push(entry.message),
+    },
+    redraw: () => {},
+    closeDialogOf: () => calls.push('closed'),
+    drop: () => calls.push('dropped'),
+    refreshBoard: () => {
+      calls.push('refreshed');
+      resolve();
+      return Promise.resolve();
+    },
+  } as unknown as Parameters<typeof createMergeRun>[0]);
+
+  merge(item, null);
+  await promise;
+
+  expect(calls).toEqual(['closed', 'Added to the merge queue.', 'refreshed']);
+});

@@ -24,6 +24,7 @@ const every: Record<Subject, true> = {
   sync_push_mirrors: true,
   rerun_branch_checks: true,
   retarget: true,
+  enqueue: true,
   image: true,
   refresh: true,
   token_refresh: true,
@@ -51,6 +52,7 @@ describe('auditSubject', () => {
   test.each([
     ['merge', 'Merging'],
     ['auto_merge', 'Merging'],
+    ['enqueue', 'Merging'],
     ['close', 'Close and reopen'],
     ['reopen', 'Close and reopen'],
     ['update_branch', 'Branch updates'],

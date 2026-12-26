@@ -17,15 +17,19 @@ type savedStamp struct {
 	OpenIssues  int    `json:"openIssues"`
 	NewestPR    string `json:"newestPR"`
 	NewestIssue string `json:"newestIssue"`
+	// MergeQueues are the repo's base branches known to merge through a queue.
+	// A skipped repo is not read again, so this is how a restart keeps them.
+	MergeQueues []string `json:"mergeQueues,omitempty"`
 }
 
-func (c *Client) encodeStamp(e stampEntry) dashboard.RepoStamp {
-	// A struct of strings and ints always encodes.
+func (c *Client) encodeStamp(fullName string, e stampEntry) dashboard.RepoStamp {
+	// A struct of strings, ints and string slices always encodes.
 	token, _ := json.Marshal(savedStamp{
 		Credential: c.CredentialLabel(),
 		PushedAt:   e.stamp.pushedAt, UpdatedAt: e.stamp.updatedAt,
 		OpenPRs: e.stamp.openPRs, OpenIssues: e.stamp.openIssues,
 		NewestPR: e.stamp.newestPR, NewestIssue: e.stamp.newestIssue,
+		MergeQueues: c.mergeQueuesOf(fullName),
 	})
 
 	return dashboard.RepoStamp{Token: string(token), ReadAt: e.readAt}
@@ -40,7 +44,7 @@ func (c *Client) repoRows(tracked []graphqlRepo, probes map[string]hookProbe) []
 		fullName := r.Owner.Login + "/" + r.Name
 		repo := repoFrom(fullName, r, probes[fullName], c.appAuthenticated)
 		if entry, ok := stamps[fullName]; ok && probes[fullName].vouchesForChecks() {
-			repo.ReadStamp = c.encodeStamp(entry)
+			repo.ReadStamp = c.encodeStamp(fullName, entry)
 		}
 		rows = append(rows, repo)
 	}
@@ -57,6 +61,9 @@ func (c *Client) RestoreStamps(stamps map[string]dashboard.RepoStamp) {
 		var saved savedStamp
 		if err := json.Unmarshal([]byte(s.Token), &saved); err != nil || saved.Credential != c.CredentialLabel() {
 			continue
+		}
+		for _, base := range saved.MergeQueues {
+			c.mergeQueues.Store(name+"@"+base, struct{}{})
 		}
 		restored[name] = stampEntry{readAt: s.ReadAt, stamp: repoStamp{
 			pushedAt: saved.PushedAt, updatedAt: saved.UpdatedAt,

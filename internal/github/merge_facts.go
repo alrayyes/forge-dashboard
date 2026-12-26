@@ -47,7 +47,12 @@ func mergeFactsOf(settings graphqlMergeSettings, defaultBranch *graphqlBranchRef
 // annotateMergeFacts sets MergeMethod and MergeDeletesBranch on one pull
 // request, each only where it is known.
 func (c *Client) annotateMergeFacts(ctx context.Context, pr *dashboard.PullRequest, owner, name string, repo mergeFacts, node graphqlPullRequest) {
-	pr.MergeMethod = c.mergeMethodOf(ctx, owner, name, node.BaseRefName, repo.settings)
+	c.rememberMergeQueue(owner, name, node.BaseRefName, node.IsMergeQueueEnabled)
+	pr.MergeQueue = node.IsMergeQueueEnabled
+	// A queue merges by its own method, so none is promised.
+	if !node.IsMergeQueueEnabled {
+		pr.MergeMethod = c.mergeMethodOf(ctx, owner, name, node.BaseRefName, repo.settings)
+	}
 	pr.MergeDeletesBranch = mergeDeletesBranch(repo, node)
 }
 

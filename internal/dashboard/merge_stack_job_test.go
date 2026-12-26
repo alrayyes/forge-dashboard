@@ -36,6 +36,8 @@ type stackForge struct {
 	calls   []string
 	// mergeErr, readErr, retargetErr are returned by every merge, read, retarget.
 	mergeErr, readErr, retargetErr error
+	// queuedNumber is the member whose merge only puts it in the merge queue.
+	queuedNumber int
 	// afterMerge runs when a merge lands, as the forge's own side effects would.
 	afterMerge func(number int)
 }
@@ -52,6 +54,9 @@ func (f *stackForge) MergePullRequest(_ context.Context, _, _ string, number int
 	f.calls = append(f.calls, fmt.Sprintf("merge #%d@%s", number, sha))
 	if f.mergeErr != nil {
 		return f.mergeErr
+	}
+	if number == f.queuedNumber {
+		return dashboard.ErrMergeQueued
 	}
 	f.members[number].Merged = true
 	if f.afterMerge != nil {
@@ -340,7 +345,7 @@ func TestMergeStackJob_MergedCountsTheMemberThatMergedWhileItsChildIsRetargeted(
 func TestMergeStackJob_MergedIsEveryMemberOnceDone(t *testing.T) {
 	t.Parallel()
 	job := newStackJob()
-	job.Status = dashboard.MergeStackDone
+	job.Status, job.Step = dashboard.MergeStackDone, 3
 
 	assert.Equal(t, 3, job.Merged())
 }

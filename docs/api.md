@@ -111,6 +111,12 @@ dashboard doesn't know a 400. `GET
 step it is at and, once it stops, a `code` and a `message` saying why. See
 [Merging a stack](../ARCHITECTURE.md#merging-a-stack-in-order).
 
+`POST /api/v1/pull-requests/merge` answers 202 `{"queued": true}` when the base
+branch requires a merge queue: the pull request is in the queue and hasn't
+merged, and its branch is kept. A merge stack job stops at a queued member. If
+that member is the last one, the job is `done` with `merged` one short and a
+`message` saying it's in the queue.
+
 `GET/POST/DELETE /api/v1/mcp` sits outside this contract — it's the MCP
 Streamable HTTP transport (JSON-RPC over HTTP, not a REST resource
 `redocly`/OpenAPI describes), not a plain request/response endpoint. See
