@@ -114,7 +114,8 @@ func RequireAuth(store *Store) func(http.Handler) http.Handler {
 	}
 }
 
-// RequireSession is RequireAuth for state that belongs to the browser alone:
+// RequireSession is RequireAuth for what belongs to the browser alone, such as
+// its saved filters and changes to the account:
 // only a session cookie gets in, and a personal API token is answered with a
 // 403 rather than being treated as the user at a keyboard (#1000). A request
 // with no credentials at all still gets the same 401 as everywhere else.

@@ -24,13 +24,21 @@ curl -H "Authorization: Bearer fdb_<the-generated-token>" \
   http://localhost:8080/api/v1/dashboard
 ```
 
-The one exception is the saved filters of the web interface. That is the
-browser's own state, so it takes a session cookie only and answers a token with
-403. Each save is logged with its user agent, so a filter that changed by itself
-can be traced to the client that wrote it.
+## What needs a signed-in browser
 
-A token can't change which forge accounts may sign in to the dashboard. Do that
-from a signed-in browser.
+Some things take a session cookie only and answer a token with 403. Do them in
+the app:
+
+- renaming or removing a passkey
+- creating or revoking an API token
+- saving the forge settings (`PUT /api/v1/settings`)
+- choosing which forge accounts may sign in to the dashboard
+- reading or saving the filters of the web interface
+
+A token can still read the passkey list, the token list and the settings, and
+change the theme and the time zone. Each filter save is logged with its user
+agent, so a filter that changed by itself can be traced to the client that
+wrote it.
 
 ## Review and revoke
 
