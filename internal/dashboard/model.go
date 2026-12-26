@@ -429,7 +429,8 @@ type PullRequest struct {
 	AwaitingWorkflowApproval bool `json:"awaitingWorkflowApproval"`
 	// Rechecking is true while the checks, CI state and merge state shown were
 	// read before a delivery the server trusts said they moved, and the pull
-	// request is being read again. A check delivery sets it, and so does a push
+	// request is being read again. A check delivery sets it (on Forgejo, which
+	// sends none per check, an Actions run delivery), and so does a push
 	// to the pull request's head or base branch or a review that states a
 	// verdict, once the forge's comparisons of that kind are proven, and a rerun
 	// or cancel through this app sets it too. Those values are not guessed.

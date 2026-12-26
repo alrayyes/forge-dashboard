@@ -25,13 +25,13 @@ func (f *fjRunFixture) row() dashboard.PullRequest {
 	return f.agg.Get().PullRequests[0]
 }
 
-// read is a fetch of the repository that finds the forge saying ci.
-func (f *fjRunFixture) read(t *testing.T, ci dashboard.CIStatus) {
+// read is a fetch of the repository that finds CI passing.
+func (f *fjRunFixture) read(t *testing.T) {
 	t.Helper()
 
 	f.src.setRepo(fjRepo, []dashboard.PullRequest{{
 		Forge: dashboard.ForgeForgejo, Repo: fjRepo, Number: 1, Title: "one",
-		BaseBranch: "main", HeadBranch: "x", HeadSHA: fjCommit, CI: ci,
+		BaseBranch: "main", HeadBranch: "x", HeadSHA: fjCommit, CI: dashboard.CISuccess,
 	}})
 	require.True(t, f.agg.RefreshRepo(t.Context(), dashboard.ForgeForgejo, "o", "f", fjRepo))
 }
@@ -74,7 +74,7 @@ func TestRecordRun_ADifferenceTakesTheMarkingAway(t *testing.T) {
 	f := trustedFjRunFixture(t)
 	f.delivered(dashboard.ForgeForgejo, 98, dashboard.CheckStatusCompleted, dashboard.CheckConclusionSuccess)
 	f.compare(dashboard.ForgeForgejo, jobOfRun(98, dashboard.CheckStatusCompleted, dashboard.CheckConclusionFailure))
-	f.read(t, dashboard.CISuccess)
+	f.read(t)
 
 	f.delivered(dashboard.ForgeForgejo, 99, dashboard.CheckStatusCompleted, dashboard.CheckConclusionFailure)
 
@@ -106,17 +106,18 @@ func TestRecordRun_AReadAfterTheDeliverySettlesWhatTheRowShows(t *testing.T) {
 		f.delivered(dashboard.ForgeForgejo, 99, dashboard.CheckStatusCompleted, conclusion)
 		require.True(t, f.row().Rechecking)
 
-		f.read(t, dashboard.CISuccess)
+		f.read(t)
 
 		assert.False(t, f.row().Rechecking)
 		assert.Equal(t, dashboard.CISuccess, f.row().CI)
 	}
 }
 
-// GitHub's rows are marked by its check deliveries, never by a run's.
-func TestRecordRun_AGitHubRunMarksNothingEvenWithItsChecksProven(t *testing.T) {
-	t.Parallel()
-	f := newFjRunFixture(t, dashboard.ForgeGitHub)
+// githubChecksProven has twenty GitHub check deliveries, each found the same by
+// a read.
+func (f *fjRunFixture) githubChecksProven(t *testing.T) {
+	t.Helper()
+
 	var facts []dashboard.CheckFact
 	var reads []dashboard.Check
 	for i := range 20 {
@@ -127,6 +128,13 @@ func TestRecordRun_AGitHubRunMarksNothingEvenWithItsChecksProven(t *testing.T) {
 	f.agg.RecordCheckFacts(facts)
 	f.compare(dashboard.ForgeGitHub, reads...)
 	require.Equal(t, 20, f.counted(dashboard.ForgeGitHub).Agreed)
+}
+
+// GitHub's rows are marked by its check deliveries, never by a run's.
+func TestRecordRun_AGitHubRunMarksNothingEvenWithItsChecksProven(t *testing.T) {
+	t.Parallel()
+	f := newFjRunFixture(t, dashboard.ForgeGitHub)
+	f.githubChecksProven(t)
 
 	f.delivered(dashboard.ForgeGitHub, 99, dashboard.CheckStatusCompleted, dashboard.CheckConclusionFailure)
 
