@@ -41,8 +41,8 @@ its look is global.
     <CiPill model={header.ci} />
     <InfoButton label="About this stack" align="end">
       These pull requests build on each other. Each one's branch starts from the
-      one above it, so they merge in order: step 1 first, then 2, then 3. Only
-      the next step can be merged. Once it lands, the one below moves onto
+      one above it, so they merge in number order, step 1 first. Only the next
+      step can be merged. Once it lands, the one below moves onto
       {header.base ?? "the base branch"} and becomes the next step.
     </InfoButton>
   </div>

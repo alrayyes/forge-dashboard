@@ -150,7 +150,7 @@ test('the header says how many merged, and how many the filters hide', () => {
   );
 });
 
-test('the header has one button that explains the stack', async () => {
+test('the header has one button that explains a stack of two without counting to three', async () => {
   const { list, draw } = setup();
   draw(stack(member(1), member(2)));
 
@@ -167,7 +167,7 @@ test('the header has one button that explains the stack', async () => {
 
   await vi.waitFor(() => expect(text()).not.toBe(''));
   expect(text()?.replace(/\s+/g, ' ')).toBe(
-    "These pull requests build on each other. Each one's branch starts from the one above it, so they merge in order: step 1 first, then 2, then 3. Only the next step can be merged. Once it lands, the one below moves onto main and becomes the next step.",
+    "These pull requests build on each other. Each one's branch starts from the one above it, so they merge in number order, step 1 first. Only the next step can be merged. Once it lands, the one below moves onto main and becomes the next step.",
   );
 });
 
