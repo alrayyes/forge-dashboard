@@ -175,6 +175,29 @@ test('permissions that could not be checked are not claimed (#8409)', async () =
     .toHaveTextContent('Read from GitHub: App ID 42.');
 });
 
+for (const [opener, setup] of [
+  ['Replace secret or key', {}],
+  ['Try the webhook again', { webhook: 'not_set' }],
+] as const) {
+  test(`removing the app forgets an open "${opener}" form (#8409)`, async () => {
+    server(status({ app: { ...app, ...setup } }), {
+      body: change(status({ app: null })),
+    });
+    const screen = await render(GitHubAppCard, {});
+    await button(screen, opener).click();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    await button(screen, 'Remove saved app').click();
+    vi.setSystemTime(Date.now() + 500);
+    await button(screen, 'Confirm removal').click();
+    await enter(screen);
+
+    await expect
+      .element(screen.getByRole('heading', { name: 'Enter an existing app' }))
+      .toBeVisible();
+    await expect.element(field(screen, 'App ID')).not.toBeInTheDocument();
+  });
+}
+
 test('with no app it explains the two ways to get one', async () => {
   server(status({ app: null }));
   const screen = await render(GitHubAppCard, {});

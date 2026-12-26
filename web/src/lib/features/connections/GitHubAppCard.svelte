@@ -417,6 +417,8 @@
       return;
     }
     hookFailure = "";
+    // A form left open was about the app that is gone.
+    formFor = "";
     view = result.view;
     onapp?.(result.view);
     done = removedNotice(result);
