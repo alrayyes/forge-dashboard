@@ -176,6 +176,35 @@ func (s *Store) Init(ctx context.Context) error {
 	return nil
 }
 
+// addColumn runs stmts, the first of which adds column to table, on a database
+// made before it had one. They all take or none does. what names the column in
+// an error.
+func (s *Store) addColumn(ctx context.Context, table, column, what string, stmts ...string) error {
+	var has int
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?`, table, column).Scan(&has)
+	if err != nil {
+		return fmt.Errorf("settings: look for %s: %w", what, err)
+	}
+	if has > 0 {
+		return nil
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("settings: add %s: %w", what, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	for _, stmt := range stmts {
+		if _, err := tx.ExecContext(ctx, stmt); err != nil {
+			return fmt.Errorf("settings: add %s: %w", what, err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("settings: add %s: %w", what, err)
+	}
+
+	return nil
+}
+
 // Set replaces the entire credential row. A caller that builds c from the saved
 // row uses Update, or another save can land in between and be undone.
 func (s *Store) Set(ctx context.Context, c Credentials) error {
