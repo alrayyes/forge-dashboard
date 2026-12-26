@@ -150,7 +150,9 @@ const LISTS: List[] = [
 
 async function insights(page: Page, url: string, record: Record_) {
   const closed = ['issues', 'pull-requests'].map((kind) =>
-    page.waitForResponse((r) => r.url().endsWith(`/api/v1/${kind}/closed`)),
+    page.waitForResponse((r) =>
+      r.url().endsWith(`/api/v1/${kind}/closed/compact`),
+    ),
   );
   await page.goto(`${url}/insights`);
   await Promise.all(closed.map(async (r) => (await r).finished()));
@@ -170,9 +172,17 @@ async function insights(page: Page, url: string, record: Record_) {
     await openNow(page, count);
     await record(step, page);
   }
-  await search(page, '#insights-title-filter', '1234', () =>
-    openNow(page, SIZES.openPulls, false),
+  // The first letter asks for the closed titles, so the step isn't over until
+  // they're in.
+  const titled = ['issues', 'pull-requests'].map((kind) =>
+    page.waitForResponse((r) =>
+      r.url().endsWith(`/api/v1/${kind}/closed/compact?titles=true`),
+    ),
   );
+  await search(page, '#insights-title-filter', '1234', async () => {
+    await openNow(page, SIZES.openPulls, false);
+    await Promise.all(titled.map(async (r) => (await r).finished()));
+  });
   await record('insights: search', page);
 }
 

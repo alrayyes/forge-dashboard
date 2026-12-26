@@ -187,8 +187,8 @@ test.describe('insights page', () => {
       // Time to close (#7420) and Time to merge (#8504) count what closed in
       // the last 90 days, which the dashboard payload holds none of (it
       // carries open ones). Their cards declare these two reads of their own.
-      '/api/v1/issues/closed',
-      '/api/v1/pull-requests/closed',
+      '/api/v1/issues/closed/compact',
+      '/api/v1/pull-requests/closed/compact',
     ]);
     expect([...apiPaths].filter((p) => !layout.has(p))).toEqual([]);
   });

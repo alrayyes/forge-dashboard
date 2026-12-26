@@ -48,6 +48,7 @@ import {
   settingsSummaryBody,
 } from '../tests/settings-body-helper';
 import { addVirtualAuthenticator } from '../tests/webauthn-helper';
+import { compactBody } from '../web/src/lib/closed-compact-fixture';
 import type { ListedMilestone } from '../web/src/lib/milestones-view';
 import type { SetupFacts } from '../web/src/lib/setup';
 
@@ -683,8 +684,8 @@ async function mockApi(page: Page) {
   await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
   await page.route('**/api/v1/main-branches', (route) => json(route, BRANCHES));
   await page.route('**/api/v1/dashboard*', (route) => json(route, DASHBOARD));
-  await page.route('**/api/v1/issues/closed*', (route) =>
-    json(route, { items: CLOSED_ISSUES, filling: false, windowDays: 90 }),
+  await page.route('**/api/v1/issues/closed/compact*', (route) =>
+    json(route, compactBody(route.request().url(), CLOSED_ISSUES)),
   );
   await page.route('**/api/v1/server-events*', (route) => {
     const type = new URL(route.request().url()).searchParams.get('type');

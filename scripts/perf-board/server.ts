@@ -34,8 +34,9 @@ export async function serve(answers: Record<string, string>) {
       'http://localhost',
     );
     if (pathname.startsWith('/api/')) {
-      const q = searchParams.get('q');
-      const body = answers[`${pathname}?q=${q}`] ?? answers[pathname];
+      const titles = searchParams.get('titles');
+      const search = titles ? `titles=${titles}` : `q=${searchParams.get('q')}`;
+      const body = answers[`${pathname}?${search}`] ?? answers[pathname];
       // No live stream: the pages fall back to reading on a timer, which is
       // longer than a step.
       const status = body ? 200 : pathname.includes('stream') ? 503 : 404;
