@@ -60,6 +60,7 @@ func addForgeWriteTools(server *mcp.Server, deps Deps) {
 	addBotRebaseTools(server, deps)
 	addRetryAutoUpdateTool(server, deps)
 	addPullRequestActionTools(server, deps)
+	addActionTools(server, deps)
 }
 
 // addPullRequestActionTools registers the tools behind the pull request

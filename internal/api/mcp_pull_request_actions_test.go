@@ -280,14 +280,7 @@ func TestMCP_PullRequestActionTools_AreMarkedDestructiveWhereTheyAre(t *testing.
 	session, _ := actionToolSession(t, humanPR("alice"), nil)
 	list, err := session.ListTools(t.Context(), nil)
 	require.NoError(t, err)
-	got := map[string]bool{}
-	for _, tool := range list.Tools {
-		if tool.Annotations != nil && tool.Annotations.DestructiveHint != nil {
-			got[tool.Name] = *tool.Annotations.DestructiveHint
-		}
-	}
-
-	assert.Equal(t, map[string]bool{
+	want := map[string]bool{
 		"enable_pull_request_auto_merge": true,
 		"cancel_pull_request_auto_merge": false,
 		"merge_pull_request":             true,
@@ -297,5 +290,13 @@ func TestMCP_PullRequestActionTools_AreMarkedDestructiveWhereTheyAre(t *testing.
 		"rerun_pull_request_checks":      false,
 		"hide_pull_request":              false,
 		"unhide_pull_request":            false,
-	}, got)
+	}
+	got := map[string]bool{}
+	for _, tool := range list.Tools {
+		if _, ok := want[tool.Name]; ok && tool.Annotations != nil && tool.Annotations.DestructiveHint != nil {
+			got[tool.Name] = *tool.Annotations.DestructiveHint
+		}
+	}
+
+	assert.Equal(t, want, got)
 }

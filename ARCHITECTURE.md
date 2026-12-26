@@ -1280,7 +1280,17 @@ and the cost are in
   The tools that merge, close, reopen, update a branch, rerun checks, arm or
   cancel auto-merge, and hide or show a pull request mirror their
   `POST /api/v1/pull-requests/…` routes the same way. Merge, close and arming
-  auto-merge are annotated destructive.
+  auto-merge are annotated destructive. `close_issue`,
+  `reopen_issue` and `comment_on_issue` run the handlers of
+  `POST /api/v1/issues/close`, `/reopen` and `/comment` the same way, and so do
+  `rerun_main_branch_checks` (`POST /api/v1/main-branches/rerun-checks`) and
+  `cancel_workflow_run` (`POST /api/v1/checks/cancel-run`). `queue_action` and
+  `cancel_queued_action` mirror `POST /api/v1/queued-actions` and
+  `DELETE /api/v1/queued-actions/{id}`. `ignore_repo`, `unignore_repo` and the
+  enable and disable tools for one repository's Auto-update and Rebase bots run
+  the `POST /api/v1/repos/...` handlers. `refresh_dashboard` runs
+  `POST /api/v1/dashboard/refresh` and answers only whether it fetched, never
+  the board.
   Each tool shares its code with its handler rather than adding a second,
   parallel path to the same data. Built on the official
   [MCP Go SDK](https://github.com/modelcontextprotocol/go-sdk), over the

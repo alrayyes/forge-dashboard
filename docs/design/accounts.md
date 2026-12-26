@@ -277,11 +277,27 @@ The endpoint offers these tools:
 | `retry_pull_request_auto_update`  | Retries a failed automatic branch update.                                    |
 | `request_pull_request_bot_rebase` | Asks Dependabot or Renovate to rebase, or Dependabot to recreate.            |
 | `cancel_pull_request_bot_rebase`  | Takes back a rebase asked of Renovate.                                       |
+| `close_issue`                     | Closes an issue.                                                             |
+| `reopen_issue`                    | Reopens an issue.                                                            |
+| `comment_on_issue`                | Posts a comment on an issue.                                                 |
+| `rerun_main_branch_checks`        | Reruns the failed checks on a default branch.                                |
+| `cancel_workflow_run`             | Cancels a workflow run.                                                      |
+| `queue_action`                    | Queues an action until a rate limited forge has budget again.                |
+| `cancel_queued_action`            | Removes a queued action.                                                     |
+| `ignore_repo`                     | Hides a repository from the board.                                           |
+| `unignore_repo`                   | Shows an ignored repository again.                                           |
+| `enable_auto_update_branch`       | Turns Auto-update on for one repository.                                     |
+| `disable_auto_update_branch`      | Turns Auto-update off for one repository.                                    |
+| `enable_rebase_bots`              | Turns Rebase bots on for one repository.                                     |
+| `disable_rebase_bots`             | Turns Rebase bots off for one repository.                                    |
+| `refresh_dashboard`               | Fetches the board from the forges now.                                       |
 
-Four tools write. `set_pull_request_auto_update` changes only this app's own
-setting. The retry tool and the two bot rebase tools write to the forge, and take
-the same checks and refusal codes as the buttons do. Several of the reads spend
-forge request budget.
+`set_pull_request_auto_update` changes only this app's own setting. The retry
+tool, the two bot rebase tools, the issue tools and the run tools write to the
+forge, and take the same checks and refusal codes as the buttons do. Several of
+the reads spend forge request budget. What `queue_action` stores is written to
+the forge later, and turning Auto-update or Rebase bots on makes the server write
+on its own. `refresh_dashboard` spends budget too.
 
 ## First-login setup
 

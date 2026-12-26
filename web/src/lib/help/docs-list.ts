@@ -280,6 +280,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'connect',
   },
   {
+    slug: 'what-an-ai-client-can-do',
+    title: 'What an AI client can do',
+    description: 'The tools the MCP endpoint offers, and which of them write.',
+    group: 'connect',
+  },
+  {
     slug: 'create-a-github-app-from-settings',
     title: 'Create a GitHub App from Settings',
     description: 'Let the dashboard make its own GitHub App for you.',

@@ -68,9 +68,9 @@ func callActionHandler(ctx context.Context, h http.Handler, body any) error {
 	return err
 }
 
-// runActionHandler is callActionHandler for a tool that also reports what the
-// endpoint answered.
-func runActionHandler(ctx context.Context, h http.Handler, body any) (*bufferedResponse, error) {
+// runActionHandler is callActionHandler for a tool that needs the answer too.
+// prepare fills in what a route would, such as a path value.
+func runActionHandler(ctx context.Context, h http.Handler, body any, prepare ...func(*http.Request)) (*bufferedResponse, error) {
 	raw, err := json.Marshal(body)
 	if err != nil {
 		return nil, fmt.Errorf("encode request: %w", err)
@@ -78,6 +78,10 @@ func runActionHandler(ctx context.Context, h http.Handler, body any) (*bufferedR
 	req, err := http.NewRequestWithContext(apistats.WithKind(ctx, apistats.KindUserAction), http.MethodPost, "/", bytes.NewReader(raw))
 	if err != nil {
 		return nil, fmt.Errorf("build request: %w", err)
+	}
+
+	for _, p := range prepare {
+		p(req)
 	}
 
 	res := &bufferedResponse{header: http.Header{}, status: http.StatusOK}

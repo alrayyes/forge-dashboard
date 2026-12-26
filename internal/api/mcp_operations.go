@@ -40,6 +40,24 @@ var mcpToolOperations = map[string]string{
 	"request_pull_request_bot_rebase": "postPullRequestBotRebase",
 	"cancel_pull_request_bot_rebase":  "cancelPullRequestBotRebase",
 
+	"close_issue":      "closeIssue",
+	"reopen_issue":     "reopenIssue",
+	"comment_on_issue": "commentOnIssue",
+
+	"rerun_main_branch_checks": "rerunMainBranchChecks",
+	"cancel_workflow_run":      "cancelWorkflowRun",
+
+	"queue_action":         "queueAction",
+	"cancel_queued_action": "cancelQueuedAction",
+
+	"ignore_repo":                "ignoreRepo",
+	"unignore_repo":              "unignoreRepo",
+	"enable_auto_update_branch":  "enableAutoUpdateBranch",
+	"disable_auto_update_branch": "disableAutoUpdateBranch",
+	"enable_rebase_bots":         "enableRebaseBots",
+	"disable_rebase_bots":        "disableRebaseBots",
+	"refresh_dashboard":          "refreshDashboard",
+
 	"enable_pull_request_auto_merge": "enablePullRequestAutoMerge",
 	"cancel_pull_request_auto_merge": "cancelPullRequestAutoMerge",
 	"merge_pull_request":             "mergePullRequest",
@@ -62,19 +80,4 @@ var mcpStreamTools = []string{
 // mcpPending are the operations whose tool is still to come, in small pull
 // requests one resource at a time (#1503). A pull request that adds a tool moves
 // its operation from here to mcpToolOperations; the parity test refuses both.
-var mcpPending = []string{
-	"ignoreRepo",
-	"unignoreRepo",
-	"enableAutoUpdateBranch",
-	"disableAutoUpdateBranch",
-	"enableRebaseBots",
-	"disableRebaseBots",
-	"closeIssue",
-	"reopenIssue",
-	"commentOnIssue",
-	"rerunMainBranchChecks",
-	"cancelWorkflowRun",
-	"queueAction",
-	"cancelQueuedAction",
-	"refreshDashboard",
-}
+var mcpPending = []string{}
