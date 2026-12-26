@@ -3943,6 +3943,7 @@ func (c *Client) fetchViaGraphQL(ctx context.Context) dashboard.Result {
 	result.FailedRepos = withFailedPullRequests(result.FailedRepos, append(incompletePulls, refused...))
 	c.withCheckedCommits(ctx, fetched)
 	c.withNewestRuns(ctx, fetched)
+	c.withReviewWaits(ctx, fetched)
 	advisories := <-advisoriesDone
 	c.appendFetched(ctx, &result, fetched, issuesByRepo, advisories)
 	// After the pull requests: a stamp keeps what reading them learned.
@@ -4086,6 +4087,14 @@ func (c *Client) appendFetched(ctx context.Context, res *dashboard.Result, fetch
 	}
 	c.resolveAmbiguousBehind(ctx, res.PullRequests, behindChecks)
 	c.settleUnreportedRequiredChecks(ctx, res.PullRequests, unreported)
+	// After the required checks, which may have found the pull request held.
+	at := len(res.PullRequests) - len(nodes)
+	for _, r := range fetched {
+		for _, p := range r.PullRequests.Nodes {
+			c.settleReviewWait(ctx, &res.PullRequests[at], r.Owner.Login, r.Name, p)
+			at++
+		}
+	}
 	c.annotateUpToDateRule(ctx, res.PullRequests)
 }
 
@@ -5057,6 +5066,9 @@ func (c *Client) mapPullRequestsAcross(ctx context.Context, entries []repoPullRe
 	}
 	c.resolveAmbiguousBehind(ctx, prs, behindChecks)
 	c.settleUnreportedRequiredChecks(ctx, prs, unreported)
+	for i, e := range entries {
+		c.settleReviewWait(ctx, &prs[i], e.owner, e.name, e.node)
+	}
 	c.annotateUpToDateRule(ctx, prs)
 
 	return prs
@@ -5525,6 +5537,12 @@ func (c *Client) ListChecks(ctx context.Context, owner, name string, number int)
 	// The row doesn't count a cancelled job a later run replaced, so the list
 	// doesn't hold it either (#5116).
 	checks = dashboard.WithoutReplacedCancelled(checks)
+	// A waiting deployment of a fork's run is approved from the fork's owner.
+	for i := range checks {
+		if checks[i].Approvable {
+			checks[i].HeadOwner = pr.GetHead().GetRepo().GetOwner().GetLogin()
+		}
+	}
 	// The head's workflow runs are read first so that a pull request with
 	// nothing but held or unstarted workflows (no check run reported) still asks
 	// which checks are required.
@@ -5734,9 +5752,10 @@ func (c *Client) headWorkflowRuns(ctx context.Context, owner, name, sha string, 
 	}
 	c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
 	held, failed := sortWorkflowRuns(runs.WorkflowRuns)
-	c.requiredChecks.storeRuns(sha, held, failed, began)
+	waiting := waitingRuns(runs.WorkflowRuns)
+	c.requiredChecks.storeRuns(sha, held, failed, waiting, began)
 
-	return heldAnswer{held: len(held) > 0, checks: held, failed: failed}
+	return heldAnswer{held: len(held) > 0, checks: held, failed: failed, waiting: waiting}
 }
 
 // sortWorkflowRuns picks the held runs and the runs that failed to start out
@@ -5795,7 +5814,11 @@ func (c *Client) listChecksForSHA(ctx context.Context, owner, name, sha string) 
 	}
 	if len(runs) > 0 {
 		checks := make([]dashboard.Check, 0, len(runs))
+		var waiting []int
 		for _, r := range runs {
+			if r.GetStatus() == waitingStatus {
+				waiting = append(waiting, len(checks))
+			}
 			checks = append(checks, dashboard.Check{
 				Name:  r.GetName(),
 				State: checkStateFromRun(r),
@@ -5810,6 +5833,7 @@ func (c *Client) listChecksForSHA(ctx context.Context, owner, name, sha string) 
 		}
 		c.addFailureDetail(ctx, owner, name, runs, checks)
 		c.attachRuns(ctx, owner, name, sha, checks)
+		c.markReviewWaits(ctx, owner, name, sha, checks, waiting)
 
 		return c.withStatuses(ctx, owner, name, sha, checks), nil
 	}

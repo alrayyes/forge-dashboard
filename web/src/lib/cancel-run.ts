@@ -49,9 +49,7 @@ export function activeRuns(checks: Check[]): ActiveRun[] {
 function collectRuns(checks: Check[]): ActiveRun[] {
   const runs = new Map<number, ActiveRun>();
   for (const check of checks) {
-    if (!check.runId) continue;
-    const state = checkState(check);
-    if (state !== 'running' && state !== 'queued') continue;
+    if (!check.runId || !going(check)) continue;
     const run = runs.get(check.runId) ?? {
       runId: check.runId,
       runName: check.runName ?? '',
@@ -92,10 +90,16 @@ function labelFor(run: ActiveRun, all: ActiveRun[]): string {
     : `${base} (id ${run.runId})`;
 }
 
+// A job waiting for a deployment review still stops with its run. A held run
+// has no job to name yet, and isn't cancelled from here.
 const going = (c: Check) => {
   const state = checkState(c);
 
-  return state === 'running' || state === 'queued';
+  return (
+    state === 'running' ||
+    state === 'queued' ||
+    (c.status === 'waiting' && c.jobId !== undefined)
+  );
 };
 
 // Whether a later read of the checks shows the run's own jobs finished. A run

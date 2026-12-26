@@ -934,6 +934,26 @@ func (s *GenericSource) ApproveRun(ctx context.Context, owner, name string, appr
 	return approver.ApproveRun(ctx, owner, name, approval) //nolint:wrapcheck // see above
 }
 
+// ReviewWait implements ApprovalReader at the Source level.
+func (s *GenericSource) ReviewWait(ctx context.Context, owner, name string, runID int64) (ReviewWait, error) {
+	reader, ok := s.client.(ApprovalReader)
+	if !ok {
+		return ReviewWait{}, fmt.Errorf("dashboard: %s's client can't read reviews: %w", s.forge, errUnsupportedByClient)
+	}
+
+	return reader.ReviewWait(ctx, owner, name, runID) //nolint:wrapcheck // the client's error already says what failed
+}
+
+// PullRequestForHead implements ApprovalReader at the Source level.
+func (s *GenericSource) PullRequestForHead(ctx context.Context, owner, name, headOwner, headBranch, headSHA string) (int, error) {
+	reader, ok := s.client.(ApprovalReader)
+	if !ok {
+		return 0, fmt.Errorf("dashboard: %s's client can't read pull requests: %w", s.forge, errUnsupportedByClient)
+	}
+
+	return reader.PullRequestForHead(ctx, owner, name, headOwner, headBranch, headSHA) //nolint:wrapcheck // see above
+}
+
 // CancelRun implements RunCanceler at the Source level, the same shape as
 // RerunFailedChecks.
 func (s *GenericSource) CancelRun(ctx context.Context, owner, name string, runID int64) error {

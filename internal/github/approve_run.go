@@ -223,6 +223,7 @@ func approvableEnvironments(pending []*ghsdk.PendingDeployment) []int64 {
 // counted held runs, so the next read asks GitHub again.
 func (r *requiredChecks) forgetHeldRun(runID int64) {
 	r.mu.Lock()
+	delete(r.reviews, runID)
 	var shas []string
 	for _, sha := range slices.Collect(maps.Keys(r.held)) {
 		a := r.held[sha]

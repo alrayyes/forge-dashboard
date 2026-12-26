@@ -46,6 +46,8 @@ type requiredChecks struct {
 	// held is each head commit's answer to "has a run awaiting approval", kept
 	// for heldRunsTTL so a pull request that stays blocked isn't asked every poll.
 	held map[string]heldAnswer
+	// reviews is each run's waiting deployments, kept for heldRunsTTL.
+	reviews map[int64]keptReview
 }
 
 // heldRunsTTL is how long a head commit's held-run answer is reused. Short,
@@ -74,6 +76,8 @@ type heldAnswer struct {
 	// workflow-runs read (#3305).
 	checks []dashboard.Check
 	failed []dashboard.Check
+	// waiting are the runs GitHub calls waiting.
+	waiting []waitingRun
 }
 
 func (r *requiredChecks) cachedHeld(sha string) (heldAnswer, bool) {
@@ -88,8 +92,8 @@ func (r *requiredChecks) cachedHeld(sha string) (heldAnswer, bool) {
 }
 
 // storeRuns remembers a read that began at began.
-func (r *requiredChecks) storeRuns(sha string, held, failed []dashboard.Check, began time.Time) {
-	answer := heldAnswer{held: len(held) > 0, checks: held, failed: failed, fetched: time.Now()}
+func (r *requiredChecks) storeRuns(sha string, held, failed []dashboard.Check, waiting []waitingRun, began time.Time) {
+	answer := heldAnswer{held: len(held) > 0, checks: held, failed: failed, waiting: waiting, fetched: time.Now()}
 	if len(held) > 0 {
 		answer.runURL = held[0].URL
 	}

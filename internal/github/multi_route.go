@@ -90,6 +90,20 @@ func readFrom[T, R any](m *Multi, owner, name string, call func(T) (R, error)) (
 	return zero, firstErr
 }
 
+// ReviewWait implements dashboard.ApprovalReader.
+func (m *Multi) ReviewWait(ctx context.Context, owner, name string, runID int64) (dashboard.ReviewWait, error) {
+	return readFrom(m, owner, name, func(r dashboard.ApprovalReader) (dashboard.ReviewWait, error) {
+		return r.ReviewWait(ctx, owner, name, runID)
+	})
+}
+
+// PullRequestForHead implements dashboard.ApprovalReader.
+func (m *Multi) PullRequestForHead(ctx context.Context, owner, name, headOwner, headBranch, headSHA string) (int, error) {
+	return readFrom(m, owner, name, func(r dashboard.ApprovalReader) (int, error) {
+		return r.PullRequestForHead(ctx, owner, name, headOwner, headBranch, headSHA)
+	})
+}
+
 // ApproveRun implements dashboard.RunApprover.
 func (m *Multi) ApproveRun(ctx context.Context, owner, name string, approval dashboard.RunApproval) error {
 	t, err := routeWrite[dashboard.RunApprover](m, owner, name)
