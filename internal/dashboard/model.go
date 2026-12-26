@@ -199,8 +199,17 @@ type Check struct {
 	// JobID: it is what approving it takes. On GitHub the name and
 	// number are best effort: the id comes from the job's address, and a failed
 	// or partial lookup leaves them empty.
-	RunID   int64  `json:"runId,omitempty"`
-	RunName string `json:"runName,omitempty"`
+	RunID int64 `json:"runId,omitempty"`
+	// Approvable says the check is a run waiting for an approval the server
+	// can give, and HeadSHA is the commit its run is for, which the approval is
+	// pinned to. These are left
+	// out otherwise, so a client never asks which forge this is.
+	Approvable bool   `json:"approvable,omitempty"`
+	HeadSHA    string `json:"headSha,omitempty"`
+	// HeadOwner owns the repository that commit is in, a fork's owner for a
+	// fork's run: a comparison needs it, as owner:sha.
+	HeadOwner string `json:"headOwner,omitempty"`
+	RunName   string `json:"runName,omitempty"`
 	// RunNumber is the forge's own number for that run (the one in its page
 	// address), which tells two runs of one workflow apart. 0 and omitted when
 	// the forge didn't say.

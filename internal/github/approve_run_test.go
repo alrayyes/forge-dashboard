@@ -1,6 +1,7 @@
 package github_test
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -25,6 +26,10 @@ type approveServer struct {
 	pending       []map[string]any
 	pendingStatus int
 	reviewStatus  int
+
+	// prHead and prBranch are pull request 4's head, the run's own when empty.
+	prHead   string
+	prBranch string
 
 	mu       sync.Mutex
 	calls    []string
@@ -53,6 +58,17 @@ func (s *approveServer) start(t *testing.T) *github.Client {
 		writeJSON(t, w, map[string]any{"message": message})
 	}
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /repos/alrayyes/a/actions/runs/9", func(w http.ResponseWriter, r *http.Request) {
+		s.record(r)
+		writeJSON(t, w, heldRun(9))
+	})
+	mux.HandleFunc("GET /repos/alrayyes/a/pulls/4", func(w http.ResponseWriter, r *http.Request) {
+		s.record(r)
+		writeJSON(t, w, map[string]any{"number": 4, "head": map[string]any{
+			"sha": cmp.Or(s.prHead, "abc123"), "ref": cmp.Or(s.prBranch, "feature"),
+			"repo": map[string]any{"full_name": "someone/a"},
+		}})
+	})
 	mux.HandleFunc("POST /repos/alrayyes/a/actions/runs/9/approve", func(w http.ResponseWriter, r *http.Request) {
 		s.record(r)
 		if s.approveStatus != 0 {
@@ -90,18 +106,29 @@ func (s *approveServer) start(t *testing.T) *github.Client {
 	return github.NewClient("app-token", srv.URL)
 }
 
+func heldRun(id int64) map[string]any {
+	return map[string]any{"id": id, "head_sha": "abc123", "head_branch": "feature", "head_repository": map[string]any{"full_name": "someone/a"}}
+}
+
+func approval(number int) dashboard.RunApproval {
+	return dashboard.RunApproval{RunID: 9, Number: number, HeadSHA: "abc123"}
+}
+
 func environment(id int64, canApprove bool) map[string]any {
 	return map[string]any{"environment": map[string]any{"id": id, "name": "production"}, "current_user_can_approve": canApprove}
 }
 
-func TestApproveRun_AHeldRun_TakesOneCall(t *testing.T) {
+func TestApproveRun_AHeldRun_IsReadThenApproved(t *testing.T) {
 	t.Parallel()
 	s := &approveServer{}
 	client := s.start(t)
 
-	require.NoError(t, client.ApproveRun(t.Context(), "alrayyes", "a", 9))
+	require.NoError(t, client.ApproveRun(t.Context(), "alrayyes", "a", approval(0)))
 
-	assert.Equal(t, []string{"POST /repos/alrayyes/a/actions/runs/9/approve Bearer app-token"}, s.recorded())
+	assert.Equal(t, []string{
+		"GET /repos/alrayyes/a/actions/runs/9 Bearer app-token",
+		"POST /repos/alrayyes/a/actions/runs/9/approve Bearer app-token",
+	}, s.recorded())
 }
 
 func TestApproveRun_AWaitingDeployment_IsReviewedAsTheLinkedUser(t *testing.T) {
@@ -110,9 +137,10 @@ func TestApproveRun_AWaitingDeployment_IsReviewedAsTheLinkedUser(t *testing.T) {
 	client := s.start(t)
 	client.SetCommandBearer(func() (string, error) { return "user-token", nil })
 
-	require.NoError(t, client.ApproveRun(t.Context(), "alrayyes", "a", 9))
+	require.NoError(t, client.ApproveRun(t.Context(), "alrayyes", "a", approval(0)))
 
 	assert.Equal(t, []string{
+		"GET /repos/alrayyes/a/actions/runs/9 Bearer app-token",
 		"POST /repos/alrayyes/a/actions/runs/9/approve Bearer app-token",
 		"GET /repos/alrayyes/a/actions/runs/9/pending_deployments Bearer user-token",
 		"POST /repos/alrayyes/a/actions/runs/9/pending_deployments Bearer user-token",
@@ -126,18 +154,18 @@ func TestApproveRun_ADeploymentTheUserMayNotReview_SaysWhy(t *testing.T) {
 	t.Parallel()
 	s := &approveServer{approveStatus: http.StatusForbidden, pending: []map[string]any{environment(1, false)}}
 
-	err := s.start(t).ApproveRun(t.Context(), "alrayyes", "a", 9)
+	err := s.start(t).ApproveRun(t.Context(), "alrayyes", "a", approval(0))
 
 	var notAllowed *dashboard.ApprovalNotAllowedError
 	require.ErrorAs(t, err, &notAllowed)
-	assert.Len(t, s.recorded(), 2, "nothing is reviewed")
+	assert.Len(t, s.recorded(), 3, "nothing is reviewed")
 }
 
 func TestApproveRun_ARefusedReview_KeepsGitHubsReason(t *testing.T) {
 	t.Parallel()
 	s := &approveServer{approveStatus: http.StatusForbidden, pending: []map[string]any{environment(1, true)}, reviewStatus: http.StatusUnprocessableEntity}
 
-	err := s.start(t).ApproveRun(t.Context(), "alrayyes", "a", 9)
+	err := s.start(t).ApproveRun(t.Context(), "alrayyes", "a", approval(0))
 
 	require.ErrorContains(t, err, "You may not review this deployment")
 }
@@ -146,7 +174,7 @@ func TestApproveRun_ARefusalWithNothingWaiting_KeepsTheFirstReason(t *testing.T)
 	t.Parallel()
 	s := &approveServer{approveStatus: http.StatusForbidden, pending: []map[string]any{}}
 
-	err := s.start(t).ApproveRun(t.Context(), "alrayyes", "a", 9)
+	err := s.start(t).ApproveRun(t.Context(), "alrayyes", "a", approval(0))
 
 	require.ErrorContains(t, err, "This run is not from a fork pull request")
 }
@@ -157,7 +185,7 @@ func TestApproveRun_DeploymentsTheLinkedUserCantRead_SaysSo(t *testing.T) {
 	client := s.start(t)
 	client.SetCommandBearer(func() (string, error) { return "user-token", nil })
 
-	err := client.ApproveRun(t.Context(), "alrayyes", "a", 9)
+	err := client.ApproveRun(t.Context(), "alrayyes", "a", approval(0))
 
 	var notAllowed *dashboard.ApprovalNotAllowedError
 	require.ErrorAs(t, err, &notAllowed)
@@ -168,7 +196,7 @@ func TestApproveRun_AFailedReadOfDeployments_IsTheAnswer(t *testing.T) {
 	t.Parallel()
 	s := &approveServer{approveStatus: http.StatusForbidden, pendingStatus: http.StatusBadGateway}
 
-	err := s.start(t).ApproveRun(t.Context(), "alrayyes", "a", 9)
+	err := s.start(t).ApproveRun(t.Context(), "alrayyes", "a", approval(0))
 
 	require.ErrorContains(t, err, "pending_deployments")
 }
@@ -177,7 +205,7 @@ func TestApproveRun_DeploymentsTheAppCantRead_KeepsTheFirstReason(t *testing.T) 
 	t.Parallel()
 	s := &approveServer{approveStatus: http.StatusForbidden, pendingStatus: http.StatusForbidden}
 
-	err := s.start(t).ApproveRun(t.Context(), "alrayyes", "a", 9)
+	err := s.start(t).ApproveRun(t.Context(), "alrayyes", "a", approval(0))
 
 	require.ErrorContains(t, err, "This run is not from a fork pull request")
 }
@@ -190,7 +218,7 @@ func TestApproveRun_WithNoUsableLink_SaysToLinkAnAccount(t *testing.T) {
 	client := s.start(t)
 	client.SetCommandBearer(func() (string, error) { return "", errors.New("not linked") })
 
-	err := client.ApproveRun(t.Context(), "alrayyes", "a", 9)
+	err := client.ApproveRun(t.Context(), "alrayyes", "a", approval(0))
 
 	var notAllowed *dashboard.ApprovalNotAllowedError
 	require.ErrorAs(t, err, &notAllowed)
@@ -201,9 +229,43 @@ func TestApproveRun_AServerError_AsksNothingElse(t *testing.T) {
 	t.Parallel()
 	s := &approveServer{approveStatus: http.StatusBadGateway}
 
-	require.Error(t, s.start(t).ApproveRun(t.Context(), "alrayyes", "a", 9))
+	require.Error(t, s.start(t).ApproveRun(t.Context(), "alrayyes", "a", approval(0)))
 
-	assert.Len(t, s.recorded(), 1)
+	assert.Len(t, s.recorded(), 2)
+}
+
+func TestApproveRun_ForThePullRequestItBelongsTo_IsApproved(t *testing.T) {
+	t.Parallel()
+	s := &approveServer{}
+
+	require.NoError(t, s.start(t).ApproveRun(t.Context(), "alrayyes", "a", approval(4)))
+
+	assert.Len(t, s.recorded(), 3)
+}
+
+func TestApproveRun_ForAnotherCommit_ApprovesNothing(t *testing.T) {
+	t.Parallel()
+	cases := map[string]struct {
+		server *approveServer
+		ask    dashboard.RunApproval
+	}{
+		"the run is for another commit":  {&approveServer{}, dashboard.RunApproval{RunID: 9, HeadSHA: "def456"}},
+		"the pull request has moved on":  {&approveServer{prHead: "def456"}, approval(4)},
+		"the run is for another request": {&approveServer{prBranch: "other"}, approval(4)},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			err := tc.server.start(t).ApproveRun(t.Context(), "alrayyes", "a", tc.ask)
+
+			var stale *dashboard.ApprovalStaleError
+			require.ErrorAs(t, err, &stale)
+			for _, call := range tc.server.recorded() {
+				assert.NotContains(t, call, "POST ")
+			}
+		})
+	}
 }
 
 // A held workflow names its run, which is what approving it takes, and the
@@ -219,9 +281,12 @@ func TestApproveRun_TheHeldCheckNamesItsRun_AndIsReadAgainAfterwards(t *testing.
 	mux.HandleFunc("/repos/alrayyes/a/actions/runs", func(w http.ResponseWriter, _ *http.Request) {
 		runs := []map[string]any{}
 		if !approved.Load() {
-			runs = append(runs, map[string]any{"id": 9, "name": "ci", "status": "completed", "conclusion": "action_required"})
+			runs = append(runs, map[string]any{"id": 9, "name": "ci", "head_sha": "abc123", "head_repository": map[string]any{"owner": map[string]any{"login": "someone"}}, "status": "completed", "conclusion": "action_required"})
 		}
 		writeJSON(t, w, map[string]any{"total_count": len(runs), "workflow_runs": runs})
+	})
+	mux.HandleFunc("GET /repos/alrayyes/a/actions/runs/9", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, heldRun(9))
 	})
 	mux.HandleFunc("POST /repos/alrayyes/a/actions/runs/9/approve", func(w http.ResponseWriter, _ *http.Request) {
 		approved.Store(true)
@@ -239,11 +304,14 @@ func TestApproveRun_TheHeldCheckNamesItsRun_AndIsReadAgainAfterwards(t *testing.
 	for _, c := range checks {
 		if c.State == dashboard.CheckAwaitingApproval {
 			runID = c.RunID
+			assert.True(t, c.Approvable)
+			assert.Equal(t, "abc123", c.HeadSHA)
+			assert.Equal(t, "someone", c.HeadOwner)
 		}
 	}
 	require.Equal(t, int64(9), runID)
 
-	require.NoError(t, client.ApproveRun(t.Context(), "alrayyes", "a", runID))
+	require.NoError(t, client.ApproveRun(t.Context(), "alrayyes", "a", dashboard.RunApproval{RunID: runID, HeadSHA: "abc123"}))
 
 	assertNotWaiting(t, client)
 }

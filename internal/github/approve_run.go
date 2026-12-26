@@ -8,6 +8,7 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"strings"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/requestlog"
@@ -23,13 +24,20 @@ const (
 		"With a GitHub App connected, link your GitHub account in Settings."
 	cannotReadDeployments = "Your linked GitHub account can't read this run's waiting deployments. " +
 		"Check that it has access to the repository."
+	runIsStale    = "That run isn't for the commit you looked at, so nothing was approved. Reload and try again."
+	headHasMoved  = "The pull request changed since you looked at it, so nothing was approved. Check the new commits first."
+	runIsAnothers = "That run isn't one of this pull request's, so nothing was approved."
 )
 
 // ApproveRun implements dashboard.RunApprover. A run GitHub holds until a
 // maintainer approves it takes one call. A run waiting on a deployment review
 // is not that: GitHub refuses the call, and only then are the run's waiting
 // deployments read and reviewed.
-func (c *Client) ApproveRun(ctx context.Context, owner, name string, runID int64) error {
+func (c *Client) ApproveRun(ctx context.Context, owner, name string, approval dashboard.RunApproval) error {
+	if err := c.checkApproval(ctx, owner, name, approval); err != nil {
+		return err
+	}
+	runID := approval.RunID
 	err := c.approveHeldRun(ctx, owner, name, runID)
 	if err != nil {
 		reviewed, reviewErr := c.approveDeployments(ctx, owner, name, runID, err)
@@ -42,6 +50,43 @@ func (c *Client) ApproveRun(ctx context.Context, owner, name string, runID int64
 	}
 	// What was remembered says the run still waits.
 	c.requiredChecks.forgetHeldRun(runID)
+
+	return nil
+}
+
+// checkApproval refuses a run that is not for the commit the person looked at
+// or, from a pull request, not for its current head. Both are read now: what is
+// kept can be behind. GitHub names no pull requests on a fork's run, so the run
+// is matched to one by the head's repository and branch.
+func (c *Client) checkApproval(ctx context.Context, owner, name string, approval dashboard.RunApproval) error {
+	path := fmt.Sprintf("/repos/%s/%s/actions/runs/%d", owner, name, approval.RunID)
+	slog.Debug("github request", "method", http.MethodGet, "url", path)
+	run, resp, err := c.restClient.Actions.GetWorkflowRunByID(ctx, owner, name, approval.RunID)
+	if err != nil {
+		return asClientError(c.restError(ctx, http.MethodGet, path, resp, err))
+	}
+	c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
+	if !strings.EqualFold(run.GetHeadSHA(), approval.HeadSHA) {
+		return &dashboard.ApprovalStaleError{Reason: runIsStale}
+	}
+	if approval.Number <= 0 {
+		return nil
+	}
+
+	path = fmt.Sprintf("/repos/%s/%s/pulls/%d", owner, name, approval.Number)
+	slog.Debug("github request", "method", http.MethodGet, "url", path)
+	pr, resp, err := c.restClient.PullRequests.Get(ctx, owner, name, approval.Number)
+	if err != nil {
+		return asClientError(c.restError(ctx, http.MethodGet, path, resp, err))
+	}
+	c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
+	head := pr.GetHead()
+	switch {
+	case !strings.EqualFold(head.GetSHA(), approval.HeadSHA):
+		return &dashboard.ApprovalStaleError{Reason: headHasMoved}
+	case head.GetRef() != run.GetHeadBranch() || !strings.EqualFold(head.GetRepo().GetFullName(), run.GetHeadRepository().GetFullName()):
+		return &dashboard.ApprovalStaleError{Reason: runIsAnothers}
+	}
 
 	return nil
 }

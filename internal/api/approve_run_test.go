@@ -23,10 +23,10 @@ type approveSource struct {
 	approved   []string
 }
 
-func (s *approveSource) ApproveRun(_ context.Context, owner, name string, runID int64) error {
+func (s *approveSource) ApproveRun(_ context.Context, owner, name string, a dashboard.RunApproval) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.approved = append(s.approved, fmt.Sprintf("%s/%s:%d", owner, name, runID))
+	s.approved = append(s.approved, fmt.Sprintf("%s/%s:%d#%d@%s", owner, name, a.RunID, a.Number, a.HeadSHA))
 
 	return s.approveErr
 }
@@ -86,7 +86,7 @@ func postApproveRun(t *testing.T, srvURL string, cookie *http.Cookie, apiToken, 
 	return resp.StatusCode, string(raw)
 }
 
-const approveBody = `{"forge":"github","fullName":"alrayyes/a","runId":77}`
+const approveBody = `{"forge":"github","fullName":"alrayyes/a","runId":77,"expectedHeadSha":"abc123"}`
 
 func TestApproveRun_ApprovesTheRun_AndAnswers204(t *testing.T) {
 	t.Parallel()
@@ -96,7 +96,7 @@ func TestApproveRun_ApprovesTheRun_AndAnswers204(t *testing.T) {
 	status, _ := postApproveRun(t, srv.URL, cookie, "", approveBody)
 
 	require.Equal(t, http.StatusNoContent, status)
-	assert.Equal(t, []string{"alrayyes/a:77"}, src.approvals())
+	assert.Equal(t, []string{"alrayyes/a:77#0@abc123"}, src.approvals())
 }
 
 func TestApproveRun_SaysWhy_WhenItIsRefused(t *testing.T) {
@@ -107,6 +107,7 @@ func TestApproveRun_SaysWhy_WhenItIsRefused(t *testing.T) {
 		want   string
 	}{
 		"not a reviewer": {&dashboard.ApprovalNotAllowedError{Reason: "Only a required reviewer can approve this."}, http.StatusForbidden, "Only a required reviewer can approve this."},
+		"another commit": {&dashboard.ApprovalStaleError{Reason: "That run is for an older commit."}, http.StatusConflict, `"code":"head_moved"`},
 		"the forge":      {&dashboard.ClientError{Kind: dashboard.ForgeErrorUnauthorized, Err: errors.New("Resource not accessible by integration")}, http.StatusForbidden, `"code":"permission"`},
 	}
 	for name, tc := range cases {
@@ -136,9 +137,11 @@ func TestApproveRun_RefusesWithoutAskingTheForge(t *testing.T) {
 		"signed out":     {nil, "", approveBody, http.StatusUnauthorized},
 		"an API token":   {nil, apiToken, approveBody, http.StatusForbidden},
 		"no run":         {cookie, "", `{"forge":"github","fullName":"alrayyes/a"}`, http.StatusBadRequest},
-		"a bad name":     {cookie, "", `{"forge":"github","fullName":"a","runId":77}`, http.StatusBadRequest},
-		"a huge number":  {cookie, "", `{"forge":"github","fullName":"alrayyes/a","runId":77,"number":9999999999}`, http.StatusBadRequest},
-		"untracked repo": {cookie, "", `{"forge":"github","fullName":"alrayyes/elsewhere","runId":77}`, http.StatusNotFound},
+		"a bad name":     {cookie, "", `{"forge":"github","fullName":"a","runId":77,"expectedHeadSha":"abc123"}`, http.StatusBadRequest},
+		"a huge number":  {cookie, "", `{"forge":"github","fullName":"alrayyes/a","runId":77,"expectedHeadSha":"abc123","number":9999999999}`, http.StatusBadRequest},
+		"no head":        {cookie, "", `{"forge":"github","fullName":"alrayyes/a","runId":77}`, http.StatusBadRequest},
+		"a huge head":    {cookie, "", `{"forge":"github","fullName":"alrayyes/a","runId":77,"expectedHeadSha":"` + strings.Repeat("a", 65) + `"}`, http.StatusBadRequest},
+		"untracked repo": {cookie, "", `{"forge":"github","fullName":"alrayyes/elsewhere","runId":77,"expectedHeadSha":"abc123"}`, http.StatusNotFound},
 	} {
 		status, body := postApproveRun(t, srv.URL, tc.cookie, tc.token, tc.body)
 		assert.Equal(t, tc.status, status, "%s: %s", name, body)

@@ -16,7 +16,9 @@ only,
 `POST /api/v1/checks/approve-run` to approve a GitHub Actions run or deployment
 waiting for approval, for a signed-in browser only (a deployment review needs
 Deployments (Read and write), which the GitHub App doesn't ask for by default,
-and a reviewer of the environment),
+and a reviewer of the environment; a client offers it on a check marked
+`approvable` and sends that check's `headSha` as `expectedHeadSha`, and
+nothing is approved when the run or the pull request has moved off it),
 `GET /api/v1/pull-requests/details` for one pull request's description, comments
 and thumbs up and down reactions (on demand, never in the snapshot; Markdown
 as the forge stores it, cut at 20,000 characters, the first 50 comments, a

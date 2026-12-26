@@ -42,6 +42,8 @@ func handleCancelRun(deps Deps) http.HandlerFunc {
 	return handleRunWrite(deps, runWrite[dashboard.RunCanceler]{
 		operation: "cancel_run", action: dashboard.PullRequestActionCancelRun,
 		unsupported: "doesn't support cancelling a run", failed: "run cancel failed",
-		call: dashboard.RunCanceler.CancelRun,
+		call: func(c dashboard.RunCanceler, ctx context.Context, owner, name string, req runRequest) error {
+			return c.CancelRun(ctx, owner, name, req.RunID)
+		},
 	})
 }

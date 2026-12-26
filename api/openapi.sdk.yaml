@@ -7139,6 +7139,24 @@ components:
             named for the run, with a `runId` and no `jobId`. A client treats
             a check with a `runId` and no `jobId` as the run itself, not as a
             job of it, and doesn't list its name among the run's jobs.
+        approvable:
+          type: boolean
+          description: |
+            Present and true when the check is a run waiting for an approval
+            that `POST /api/v1/checks/approve-run` can give. A client decides
+            on this, not on the forge.
+        headSha:
+          type: string
+          description: |
+            The commit an `approvable` check's run is for, which can be older
+            than the row's. Send it back as `expectedHeadSha`. Absent on every
+            other check.
+        headOwner:
+          type: string
+          description: |
+            The owner of the repository that commit is in, a fork's owner for
+            a fork's run, so a client can compare `base...headOwner:headSha`.
+            Absent on every other check.
         runName:
           type: string
           description: |

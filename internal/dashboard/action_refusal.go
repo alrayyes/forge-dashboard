@@ -245,6 +245,12 @@ type ApprovalNotAllowedError struct{ Reason string }
 
 func (e *ApprovalNotAllowedError) Error() string { return e.Reason }
 
+// ApprovalStaleError marks an approval of a run that is not for what the person
+// looked at, so nothing was approved. Reason is the sentence a person reads.
+type ApprovalStaleError struct{ Reason string }
+
+func (e *ApprovalStaleError) Error() string { return e.Reason }
+
 var errApprovalNotAllowed = errors.New("the person may not approve what is waiting")
 
 // Unwrap answers the refusal as the permission refusal it is.
@@ -253,6 +259,9 @@ func (e *ApprovalNotAllowedError) Unwrap() error {
 }
 
 func classifyActionRefusal(action PullRequestAction, actionErr error, state *PullRequestState) ActionRefusal {
+	if stale, ok := errors.AsType[*ApprovalStaleError](actionErr); ok {
+		return ActionRefusal{Code: ActionHeadMoved, Message: stale.Reason}
+	}
 	if notAllowed, ok := errors.AsType[*ApprovalNotAllowedError](actionErr); ok {
 		return ActionRefusal{Code: ActionPermission, Message: notAllowed.Reason}
 	}

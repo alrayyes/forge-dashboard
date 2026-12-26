@@ -4617,7 +4617,7 @@ func TestListChecks_ListsWorkflowRunsHeldForApprovalNextToTheCheckRuns(t *testin
 	require.NoError(t, err)
 	require.Len(t, checks, 2)
 	assert.Equal(t, dashboard.CheckSuccess, checks[0].State)
-	assert.Equal(t, dashboard.Check{Name: "ci", State: dashboard.CheckAwaitingApproval, URL: "https://github.com/alrayyes/a/actions/runs/9", Workflow: "ci"}, checks[1])
+	assert.Equal(t, dashboard.Check{Name: "ci", State: dashboard.CheckAwaitingApproval, URL: "https://github.com/alrayyes/a/actions/runs/9", Workflow: "ci", Approvable: true}, checks[1])
 }
 
 // Most commits hold nothing, so asking Actions on every panel open would be one
@@ -4957,7 +4957,7 @@ func TestListDefaultBranchChecks_NewestCommitHeldForApproval_ListsTheHeldWorkflo
 
 	require.NoError(t, err)
 	assert.Equal(t, []dashboard.Check{
-		{Name: "ci", State: dashboard.CheckAwaitingApproval, URL: "https://github.com/alrayyes/a/actions/runs/1", Workflow: "ci", WorkflowID: 7, RunID: 1},
+		{Name: "ci", State: dashboard.CheckAwaitingApproval, URL: "https://github.com/alrayyes/a/actions/runs/1", Workflow: "ci", WorkflowID: 7, RunID: 1, Approvable: true},
 	}, checks)
 }
 

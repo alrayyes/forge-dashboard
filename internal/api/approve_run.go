@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -12,6 +13,9 @@ func handleApproveRun(deps Deps) http.HandlerFunc {
 	return handleRunWrite(deps, runWrite[dashboard.RunApprover]{
 		operation: "approve_run", action: dashboard.PullRequestActionApproveRun,
 		unsupported: "doesn't support approving a run", failed: "run approval failed",
-		call: dashboard.RunApprover.ApproveRun,
+		pinned: true,
+		call: func(c dashboard.RunApprover, ctx context.Context, owner, name string, req runRequest) error {
+			return c.ApproveRun(ctx, owner, name, dashboard.RunApproval{RunID: req.RunID, Number: req.Number, HeadSHA: req.HeadSHA})
+		},
 	})
 }

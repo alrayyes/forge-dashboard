@@ -91,13 +91,13 @@ func readFrom[T, R any](m *Multi, owner, name string, call func(T) (R, error)) (
 }
 
 // ApproveRun implements dashboard.RunApprover.
-func (m *Multi) ApproveRun(ctx context.Context, owner, name string, runID int64) error {
+func (m *Multi) ApproveRun(ctx context.Context, owner, name string, approval dashboard.RunApproval) error {
 	t, err := routeWrite[dashboard.RunApprover](m, owner, name)
 	if err != nil {
 		return err
 	}
 
-	return t.ApproveRun(ctx, owner, name, runID)
+	return t.ApproveRun(ctx, owner, name, approval)
 }
 
 // CancelRun implements dashboard.RunCanceler.

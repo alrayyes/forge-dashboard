@@ -5727,6 +5727,9 @@ func sortWorkflowRuns(runs []*ghsdk.WorkflowRun) (held, failed []dashboard.Check
 					Workflow:   nameInRun(r),
 					WorkflowID: id,
 					RunID:      r.GetID(),
+					Approvable: true,
+					HeadSHA:    r.GetHeadSHA(),
+					HeadOwner:  r.GetHeadRepository().GetOwner().GetLogin(),
 				})
 			}
 
