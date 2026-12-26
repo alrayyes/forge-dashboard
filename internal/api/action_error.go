@@ -190,7 +190,7 @@ func writeRefusal(w http.ResponseWriter, status int, refusal dashboard.ActionRef
 		body.RequestID = clientErr.RequestID
 		slog.Warn("forge failed on its own side", append(logAttrs, "status", status, "upstream_status", clientErr.UpstreamStatus, "request_id", clientErr.RequestID, "error", errText)...)
 	}
-	if refusal.Code == dashboard.ActionUnknown {
+	if refusal.Code == dashboard.ActionUnknown || refusal.Code == dashboard.ActionForgeRefused {
 		slog.Warn("forge call refused with no reason code", append(logAttrs, "status", status, "error", errText)...)
 		errText = refusal.Message
 	}

@@ -10,7 +10,7 @@ takes its permissions from the App.
 | Repository, Pull requests                  | Read and write | Listing, editing and closing, updating a branch, auto-merge, review threads. |
 | Repository, Issues                         | Read and write | Listing, closing, commenting, labels, comment reactions.                     |
 | Repository, Webhooks                       | Read and write | Adding the instant-update webhook to each repository.                        |
-| Repository, Actions                        | Read and write | Runs, jobs, logs, rerunning and cancelling.                                  |
+| Repository, Actions                        | Read and write | Runs, jobs, logs, running, rerunning, cancelling.                            |
 | Repository, Workflows                      | Read and write | Optional. Updating a branch that changes `.github/workflows/` files.         |
 | Repository, Checks                         | Read-only      | Check runs.                                                                  |
 | Repository, Commit statuses                | Read-only      | Commit status.                                                               |

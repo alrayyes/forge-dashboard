@@ -429,10 +429,11 @@ To use it:
    vulnerability reports under **Needs you** (optional), plus **Code scanning
    alerts (Read-only)** for code scanning findings (optional), plus
    **Deployments (Read-only)** for the **Deployed** line (optional), plus
-   **Actions (Read and write)** for "Rerun failed checks", "Cancel run" and for
-   listing workflow runs held for approval; plus **Checks (Read-only)** and
-   **Commit statuses (Read-only)** for CI results; plus **Administration
-   (Read-only)** for the events that report a branch rule changing; plus
+   **Actions (Read and write)** for "Rerun failed checks", "Cancel run",
+   running a workflow through the API or MCP, and for listing workflow runs
+   held for approval; plus **Checks (Read-only)** and **Commit statuses
+   (Read-only)** for CI results; plus **Administration (Read-only)** for the
+   events that report a branch rule changing; plus
    **Workflows (Read and write)**, optional, for **Update branch** on a pull
    request that changes files under `.github/workflows/`; Metadata (read) comes
    along automatically. (GitHub also has an _organization_ Webhooks permission;

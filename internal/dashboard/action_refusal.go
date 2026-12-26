@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -68,7 +69,10 @@ const (
 	// ActionUnsupported: the dependency bot has no such action (Renovate
 	// has no recreate) or doesn't run on that forge (Dependabot on Forgejo).
 	ActionUnsupported ActionCode = "unsupported"
-	ActionUnknown     ActionCode = "unknown"
+	// ActionForgeRefused: no code fits and the message is the forge's own
+	// sentence, so a client can say the forge said it.
+	ActionForgeRefused ActionCode = "forge_refused"
+	ActionUnknown      ActionCode = "unknown"
 )
 
 // ActionRefusal is the classified outcome of a refused action. Message is
@@ -174,6 +178,9 @@ const (
 	// PullRequestActionRerunBranchChecks is the rerun of a default branch's
 	// failed checks. It has no pull request, but it fails the same ways.
 	PullRequestActionRerunBranchChecks PullRequestAction = "rerun_branch_checks"
+	// PullRequestActionRunWorkflow is running a workflow by hand. It has no
+	// pull request either.
+	PullRequestActionRunWorkflow PullRequestAction = "run_workflow"
 )
 
 // ClassifyActionRefusal classifies a refused Merge; see
@@ -293,7 +300,7 @@ func classifyByAction(action PullRequestAction, actionErr error, forgeText strin
 		if r, ok := rerunNotFound(action, actionErr, forgeText); ok {
 			return r
 		}
-	case PullRequestActionClose, PullRequestActionCancelAutoMerge, PullRequestActionDependabot, PullRequestActionCancelRun, PullRequestActionCancelRenovateRebase:
+	case PullRequestActionClose, PullRequestActionCancelAutoMerge, PullRequestActionDependabot, PullRequestActionCancelRun, PullRequestActionCancelRenovateRebase, PullRequestActionRunWorkflow:
 	}
 
 	return unknownRefusal(actionErr, forgeText)
@@ -367,8 +374,21 @@ func unknownRefusal(actionErr error, forgeText string) ActionRefusal {
 		if clientErr.Kind == ForgeErrorSigninExpired {
 			return ActionRefusal{Code: ActionUnknown, Message: HumanizeForgeError(clientErr.Kind)}
 		}
+		// Forgejo's client says "refused: why"; the why is the forge's.
+		// What is left has to read as a sentence too.
 		if isPlainSentence(forgeText) {
-			return ActionRefusal{Code: ActionUnknown, Message: forgeText}
+			said := forgeText
+			if why := strings.TrimPrefix(forgeText, "refused: "); isPlainSentence(why) {
+				said = why
+			}
+			// A client wraps what a forge answered with the request it made.
+			// Without that wrapper the sentence is one of this server's own.
+			code := ActionUnknown
+			if forgeDiagnosticPrefix.MatchString(actionErr.Error()) {
+				code = ActionForgeRefused
+			}
+
+			return ActionRefusal{Code: code, Message: said}
 		}
 	}
 
@@ -399,7 +419,37 @@ func isPlainSentence(text string) bool {
 		}
 	}
 
-	return !strings.ContainsAny(text, "/{}") && !strings.Contains(text, "://")
+	return !strings.ContainsAny(text, "{}") && !jsonArray.MatchString(text) && !namesAPath(text)
+}
+
+// jsonArray matches the opening of an array of strings or numbers. A bracketed
+// remark, such as "[reason: ...]", is not one.
+var jsonArray = regexp.MustCompile(`\[\s*["\[\d]`)
+
+// namesAPath reports whether text holds an API path, a file path or an address.
+// A slash alone is not one: a branch such as feature/x has it too.
+func namesAPath(text string) bool {
+	// A URL, or a path that follows a colon or an equals sign.
+	if strings.Contains(text, ":/") || strings.Contains(text, "=/") {
+		return true
+	}
+	for word := range strings.FieldsSeq(text) {
+		word = strings.Trim(word, "\"'()[]<>`.,;:")
+		segments := strings.Split(word, "/")
+		if len(segments) == 1 {
+			continue
+		}
+		// "" is a leading slash. A dot or a colon makes it a host.
+		first := segments[0]
+		if first == "" || first == "api" || first == "localhost" || strings.ContainsAny(first, ".:") {
+			return true
+		}
+		if slices.Contains(segments, "repos") || strings.HasSuffix(word, ".git") {
+			return true
+		}
+	}
+
+	return false
 }
 
 // refusalFromWorkflowChange explains a permission refusal of Update branch on

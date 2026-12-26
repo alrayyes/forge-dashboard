@@ -29,6 +29,7 @@ The dashboard's MCP endpoint offers these tools. To reach them,
 | `hide_pull_request`, `unhide_pull_request`                                                                          | Hides or shows it.                                                       |
 | `close_issue`, `reopen_issue`, `comment_on_issue`                                                                   | Closes, reopens or comments on an issue.                                 |
 | `rerun_main_branch_checks`, `cancel_workflow_run`                                                                   | Reruns failed default branch checks, or cancels a run.                   |
+| `list_runnable_workflows`, `run_workflow`                                                                           | The workflows that can be run by hand, and runs one.                     |
 | `queue_action`, `cancel_queued_action`                                                                              | Queues an action for a rate limited forge, or removes it.                |
 | `ignore_repo`, `unignore_repo`                                                                                      | Hides a repository from the board, or shows it again.                    |
 | `enable_auto_update_branch`, `disable_auto_update_branch`                                                           | Turns Auto-update on or off for one repository.                          |
@@ -38,8 +39,8 @@ The dashboard's MCP endpoint offers these tools. To reach them,
 `set_pull_request_auto_update` and `set_repo_default` change only this app's
 own settings. `set_page_auto_update` changes a setting too, and turning it on
 writes to the forge for every pull request it covers. These write to the forge
-with the same checks as the buttons: the retry, bot rebase, issue, run and pull
-request tools, apart from the two that hide and show a pull request.
+with the same checks as the buttons: the retry, bot rebase, issue, run, workflow
+and pull request tools, apart from the two that hide and show a pull request.
 A merge is final, so let your client ask first. An action `queue_action` stores
 writes to the forge later, and Auto-update and Rebase bots write to it once they
 are on. Several of the reads spend forge request budget, as does

@@ -934,6 +934,28 @@ func (s *GenericSource) CancelRun(ctx context.Context, owner, name string, runID
 	return canceler.CancelRun(ctx, owner, name, runID) //nolint:wrapcheck // see above
 }
 
+// ListRunnableWorkflows implements WorkflowRunner at the Source level.
+func (s *GenericSource) ListRunnableWorkflows(ctx context.Context, owner, name, ref string) ([]RunnableWorkflow, error) {
+	runner, ok := s.client.(WorkflowRunner)
+	if !ok {
+		return nil, fmt.Errorf("dashboard: %s's client can't run workflows: %w", s.forge, errUnsupportedByClient)
+	}
+
+	// Not wrapped, for the same reason as RerunFailedChecks.
+	return runner.ListRunnableWorkflows(ctx, owner, name, ref) //nolint:wrapcheck // see above
+}
+
+// RunWorkflow implements WorkflowRunner at the Source level.
+func (s *GenericSource) RunWorkflow(ctx context.Context, owner, name string, dispatch WorkflowDispatch) error {
+	runner, ok := s.client.(WorkflowRunner)
+	if !ok {
+		return fmt.Errorf("dashboard: %s's client can't run workflows: %w", s.forge, errUnsupportedByClient)
+	}
+
+	// Not wrapped, for the same reason as RerunFailedChecks.
+	return runner.RunWorkflow(ctx, owner, name, dispatch) //nolint:wrapcheck // see above
+}
+
 // ReadPushMirrors implements PushMirrorReader at the Source level. A client
 // with no push mirrors to read (GitHub's has none) has nothing to draw, which
 // is ErrMirrorsUnavailable.
