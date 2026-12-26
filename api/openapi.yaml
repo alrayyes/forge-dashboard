@@ -2320,10 +2320,10 @@ paths:
         `GET /api/v1/connections/github/installed` with `setup_on_update`.
         The app is private (`public: false`), asks for no account permission,
         subscribes to no events and does not request OAuth on install. Repository permissions: read and write for
-        `contents`, `issues`, `pull_requests`, `repository_hooks`, `actions`,
-        `workflows` and `deployments`; read for `checks`, `statuses`, `administration`,
+        `contents`, `issues`, `pull_requests`, `repository_hooks`, `actions`
+        and `workflows`; read for `checks`, `statuses`, `administration`,
         `vulnerability_alerts`, `secret_scanning_alerts`,
-        `repository_advisories`, `security_events` and `metadata`. Its organization permissions are
+        `repository_advisories`, `security_events`, `deployments` and `metadata`. Its organization permissions are
         `organization_self_hosted_runners` and `members`, both read. The
         suggested `name` is
         unique and at most 34 characters; the person can change it on GitHub.

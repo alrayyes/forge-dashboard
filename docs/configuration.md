@@ -429,7 +429,7 @@ To use it:
    vulnerability reports under **Needs you** (optional), plus **Code scanning
    alerts (Read-only)** for code scanning findings (optional), plus
    **Deployments (Read and write)**, optional: read gives the **Deployed**
-   line, write approves waiting deployments (see below), plus
+   line. Write is only for approving a waiting deployment (see below), plus
    **Actions (Read and write)** for "Rerun failed checks", "Cancel run" and for
    listing and approving workflow runs held for approval; plus **Checks
    (Read-only)** and **Commit statuses (Read-only)** for CI results. Approving a

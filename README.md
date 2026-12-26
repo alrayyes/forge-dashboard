@@ -253,8 +253,8 @@ notifications; it caches nothing. To turn them on, see
   row gets a **Deployed** line with each environment, what it runs and how long
   ago, and a failed deploy shows what is still live, also under **Needs you**
   until the next one succeeds. Without the permission nothing is drawn. An App
-  created from Settings asks for **Read and write**, which is optional and only
-  adds approving a waiting deployment through the API. See
+  created from Settings asks for read only. **Read and write** is optional, only
+  for approving a waiting deployment through the API, and yours to add. See
   [Read the Branches page](docs/read-the-branches-page.md) and
   [Read the Deployed line](docs/read-the-deployed-line.md).
 - **Optional: advisories.** Read-only access is enough. The GitHub App reads
