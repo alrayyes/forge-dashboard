@@ -175,6 +175,8 @@ const (
 	// PullRequestActionCancelRun is the cancel of one Actions run. It names a
 	// run, not a pull request, but it fails the same ways.
 	PullRequestActionCancelRun PullRequestAction = "cancel_run"
+	// PullRequestActionApproveRun is the approval of one waiting run.
+	PullRequestActionApproveRun PullRequestAction = "approve_run"
 	// PullRequestActionRerunBranchChecks is the rerun of a default branch's
 	// failed checks. It has no pull request, but it fails the same ways.
 	PullRequestActionRerunBranchChecks PullRequestAction = "rerun_branch_checks"
@@ -243,7 +245,33 @@ type RunTooLargeError struct{ Reason string }
 
 func (e *RunTooLargeError) Error() string { return e.Reason }
 
+// ApprovalNotAllowedError marks an approval refused before GitHub was asked to
+// make it, because the person isn't a reviewer of anything waiting or can't
+// read what is. Reason is the sentence a person reads.
+type ApprovalNotAllowedError struct{ Reason string }
+
+func (e *ApprovalNotAllowedError) Error() string { return e.Reason }
+
+// ApprovalStaleError marks an approval of a run that is not for what the person
+// looked at, so nothing was approved. Reason is the sentence a person reads.
+type ApprovalStaleError struct{ Reason string }
+
+func (e *ApprovalStaleError) Error() string { return e.Reason }
+
+var errApprovalNotAllowed = errors.New("the person may not approve what is waiting")
+
+// Unwrap answers the refusal as the permission refusal it is.
+func (e *ApprovalNotAllowedError) Unwrap() error {
+	return &ClientError{Kind: ForgeErrorUnauthorized, Err: errApprovalNotAllowed}
+}
+
 func classifyActionRefusal(action PullRequestAction, actionErr error, state *PullRequestState) ActionRefusal {
+	if stale, ok := errors.AsType[*ApprovalStaleError](actionErr); ok {
+		return ActionRefusal{Code: ActionHeadMoved, Message: stale.Reason}
+	}
+	if notAllowed, ok := errors.AsType[*ApprovalNotAllowedError](actionErr); ok {
+		return ActionRefusal{Code: ActionPermission, Message: notAllowed.Reason}
+	}
 	if tooLarge, ok := errors.AsType[*RunTooLargeError](actionErr); ok {
 		return ActionRefusal{Code: ActionRunTooLarge, Message: tooLarge.Reason}
 	}
@@ -300,7 +328,7 @@ func classifyByAction(action PullRequestAction, actionErr error, forgeText strin
 		if r, ok := rerunNotFound(action, actionErr, forgeText); ok {
 			return r
 		}
-	case PullRequestActionClose, PullRequestActionCancelAutoMerge, PullRequestActionDependabot, PullRequestActionCancelRun, PullRequestActionCancelRenovateRebase, PullRequestActionRunWorkflow:
+	case PullRequestActionClose, PullRequestActionCancelAutoMerge, PullRequestActionDependabot, PullRequestActionCancelRun, PullRequestActionCancelRenovateRebase, PullRequestActionApproveRun, PullRequestActionRunWorkflow:
 	}
 
 	return unknownRefusal(actionErr, forgeText)

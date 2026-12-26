@@ -424,6 +424,7 @@ func NewMux(deps Deps) http.Handler {
 	mirrors := newMirrorReads()
 	mux.Handle("GET /api/v1/push-mirrors", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindAdvisories, handlePushMirrors(deps, mirrors))))
 	mux.Handle("POST /api/v1/push-mirrors/sync", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindUserAction, handleSyncPushMirrors(deps, mirrors))))
+	mux.Handle("POST /api/v1/checks/approve-run", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindUserAction, handleApproveRun(deps))))
 	mux.Handle("POST /api/v1/checks/cancel-run", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handleCancelRun(deps))))
 	mux.Handle("GET /api/v1/workflows", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handleRunnableWorkflows(deps))))
 	mux.Handle("POST /api/v1/workflows/run", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handleRunWorkflow(deps))))

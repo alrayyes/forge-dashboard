@@ -3964,6 +3964,108 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
 
+  /api/v1/checks/approve-run:
+    post:
+      operationId: approveWorkflowRun
+      x-mcp-excluded: "An approval is a person's own decision, made in a signed-in browser session."
+      x-sdk-excluded: "An approval is a person's own decision, made in a signed-in browser session."
+      summary: Approve a GitHub Actions run or deployment that is waiting for approval
+      description: |
+        Lets a waiting GitHub Actions run start. A client offers it on a check
+        marked `approvable`, and sends that check's `runId`, and its `headSha` as
+        `expectedHeadSha`.
+
+        Before approving, the server reads the run, and the pull request named
+        by `number`. It answers 409 `head_moved`, approving nothing, when the
+        run is not for `expectedHeadSha`, the pull request's head is another commit,
+        or the run is not for that pull request.
+
+        The server first approves the run, as for a workflow from a fork that
+        is held until a maintainer approves it. That takes Actions (write) on
+        the connection. Where GitHub refuses and the run has deployments
+        waiting for review, the server approves every waiting environment the
+        reviewer may approve. That review is made as the linked GitHub user,
+        or with the saved token where no App is connected, and takes
+        Deployments (write). GitHub lets only an environment's required
+        reviewers make it.
+
+        It answers once GitHub has accepted the approval. The server then
+        reads again what the repository shows as running or waiting, and the
+        pull request named by `number`.
+
+        It is never queued for a rate-limit reset. A rate limit arrives as a
+        429 and the person decides again.
+
+        A signed-in browser session only: a personal API token is refused
+        with 403. Only GitHub has this: another forge gets 400. Refusals are an
+        `ActionError` (see Merge) with a plain-words `message`.
+      tags: [pull-requests]
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApproveRunRequest"
+      responses:
+        "204":
+          description: GitHub accepted the approval.
+        "400":
+          description: |
+            The request body wasn't valid JSON, `runId` wasn't a positive
+            integer, `expectedHeadSha` was missing, `fullName` wasn't "owner/repo", no
+            credentials are saved for that forge, or that forge has no way to
+            approve a run.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: |
+            A personal API token was presented; or GitHub refused the approval,
+            or the person isn't a reviewer of any waiting environment, both
+            with `code` `permission`.
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: "#/components/schemas/ActionError"
+                  - $ref: "#/components/schemas/Error"
+        "404":
+          description: The dashboard doesn't track that repository (it dropped off the board since the checks were read), so the forge wasn't asked; or the forge reported the repo or run doesn't exist, or the instance has no approval route. `code` is `unknown` for both.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
+        "409":
+          description: |
+            The run isn't waiting any more, or GitHub otherwise can't approve
+            it now. With `code` `head_moved`, the run or the pull request is
+            not at `expectedHeadSha`, or the run is not for that pull request, and
+            nothing was approved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
+        "429":
+          description: The forge rate-limited the request. `code` is `rate_limited`; `resetsAt` carries when the budget comes back, when the forge said.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
+        "502":
+          description: The forge was unreachable, or answered with something this app couldn't classify more specifically.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
+
   /api/v1/pull-requests/hide:
     post:
       operationId: hidePullRequest
@@ -8832,6 +8934,7 @@ components:
         - cancel_renovate_rebase
         - rerun_checks
         - cancel_run
+        - approve_run
         - rerun_branch_checks
         - run_workflow
         - retarget
@@ -11181,12 +11284,32 @@ components:
             `POST /api/v1/checks/cancel-run`. Present on every Actions job,
             finished or not; only a job that is queued or running has
             anything left to cancel, which a client reads from `status`. A
-            third-party check and a legacy commit status have none.
+            third-party check and a legacy commit status have none. A GitHub
+            workflow held for approval has one and no `jobId`, to pass to
+            `POST /api/v1/checks/approve-run`.
 
             A Forgejo run whose jobs couldn't be read is listed as one check
             named for the run, with a `runId` and no `jobId`. A client treats
             a check with a `runId` and no `jobId` as the run itself, not as a
             job of it, and doesn't list its name among the run's jobs.
+        approvable:
+          type: boolean
+          description: |
+            Present and true when the check is a run waiting for an approval
+            that `POST /api/v1/checks/approve-run` can give. A client decides
+            on this, not on the forge.
+        headSha:
+          type: string
+          description: |
+            The commit an `approvable` check's run is for, which can be older
+            than the row's. Send it back as `expectedHeadSha`. Absent on every
+            other check.
+        headOwner:
+          type: string
+          description: |
+            The owner of the repository that commit is in, a fork's owner for
+            a fork's run, so a client can compare `base...headOwner:headSha`.
+            Absent on every other check.
         runName:
           type: string
           description: |
@@ -15295,6 +15418,37 @@ components:
         url:
           type: string
           format: uri
+
+    ApproveRunRequest:
+      type: object
+      required: [forge, fullName, runId, expectedHeadSha]
+      properties:
+        forge:
+          $ref: "#/components/schemas/Forge"
+        fullName:
+          type: string
+          maxLength: 255
+          description: The repository, as "owner/repo".
+        runId:
+          type: integer
+          minimum: 1
+          maximum: 9007199254740991
+          description: The waiting workflow run, from a check's `runId`.
+        expectedHeadSha:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: |
+            The commit the person looked at, in full, from the check's
+            `headSha`.
+        number:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+          description: |
+            The pull request the approval was made from, if it was made from
+            one. The server reads it again. Left out when the approval came
+            from a default branch.
 
     CancelRunRequest:
       type: object

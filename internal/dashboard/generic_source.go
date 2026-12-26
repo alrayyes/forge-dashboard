@@ -922,6 +922,18 @@ func (s *GenericSource) RerunChecksBlockedReason() string {
 	return RerunChecksBlockedReason(s.client)
 }
 
+// ApproveRun implements RunApprover at the Source level, the same shape as
+// RerunFailedChecks.
+func (s *GenericSource) ApproveRun(ctx context.Context, owner, name string, approval RunApproval) error {
+	approver, ok := s.client.(RunApprover)
+	if !ok {
+		return fmt.Errorf("dashboard: %s's client can't approve runs: %w", s.forge, errUnsupportedByClient)
+	}
+
+	// Not wrapped, for the same reason as RerunFailedChecks.
+	return approver.ApproveRun(ctx, owner, name, approval) //nolint:wrapcheck // see above
+}
+
 // CancelRun implements RunCanceler at the Source level, the same shape as
 // RerunFailedChecks.
 func (s *GenericSource) CancelRun(ctx context.Context, owner, name string, runID int64) error {
