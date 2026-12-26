@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -21,12 +22,33 @@ type badMilestoneParam string
 
 func (e badMilestoneParam) Error() string { return string(e) }
 
-// milestoneListParams are the filters of GET /api/v1/milestones and the
-// arguments of the list_milestones tool. A zero field doesn't narrow.
+// milestoneListParams are the filters, sort and page of GET /api/v1/milestones,
+// and the arguments of the list_milestones tool. A zero field doesn't narrow.
+// Page or PerPage asks for one page and the filter counts.
 type milestoneListParams struct {
 	Forge      string `json:"forge,omitempty" jsonschema:"github or forgejo; both when empty"`
 	Repository string `json:"repository,omitempty" jsonschema:"one repository as owner/repo"`
 	State      string `json:"state,omitempty" jsonschema:"open or closed; both when empty"`
+	Due        string `json:"due,omitempty" jsonschema:"overdue, soon (the next 14 days) or none (no due date); any when empty"`
+	Today      string `json:"today,omitempty" jsonschema:"the reader's date as YYYY-MM-DD; needed for due overdue or soon, and with page or perPage"`
+	Search     string `json:"q,omitempty" jsonschema:"text to find in the title, repository or description"`
+	Sort       string `json:"sort,omitempty" jsonschema:"due, progress, updated or repo; with page or perPage it is due when empty"`
+	Page       int    `json:"page,omitempty" jsonschema:"the page, from 1; asks for one page and the filter counts"`
+	PerPage    int    `json:"perPage,omitempty" jsonschema:"milestones per page, 25 by default and 100 at most"`
+}
+
+func (p milestoneListParams) paged() bool { return p.Page != 0 || p.PerPage != 0 }
+
+func (p milestoneListParams) query() dashboard.MilestoneQuery {
+	q := dashboard.MilestoneQuery{
+		Forge: dashboard.Forge(p.Forge), Repo: p.Repository, State: dashboard.MilestoneState(p.State),
+		Due: p.Due, Today: p.Today, Search: p.Search, Sort: p.Sort, Page: p.Page, PerPage: p.PerPage,
+	}
+	if q.Sort == "" && p.paged() {
+		q.Sort = dashboard.MilestoneSortDue
+	}
+
+	return q
 }
 
 func (p milestoneListParams) validate() error {
@@ -35,13 +57,53 @@ func (p milestoneListParams) validate() error {
 		return badMilestoneParam("forge must be github or forgejo")
 	case !slices.Contains([]string{"", string(dashboard.MilestoneOpen), string(dashboard.MilestoneClosed)}, p.State):
 		return badMilestoneParam("state must be open or closed")
+	case !slices.Contains([]string{"", dashboard.MilestoneDueOverdue, dashboard.MilestoneDueSoon, dashboard.MilestoneDueNone}, p.Due):
+		return badMilestoneParam("due must be overdue, soon or none")
+	case !slices.Contains([]string{
+		"", dashboard.MilestoneSortDue, dashboard.MilestoneSortProgress,
+		dashboard.MilestoneSortUpdated, dashboard.MilestoneSortRepo,
+	}, p.Sort):
+		return badMilestoneParam("sort must be due, progress, updated or repo")
+	case p.Page < 0:
+		return badMilestoneParam("page must be 1 or more")
+	case p.PerPage < 0 || p.PerPage > dashboard.MaxMilestonesPerPage:
+		return badMilestoneParam("perPage must be between 1 and 100")
+	}
+
+	return p.validateToday()
+}
+
+func (p milestoneListParams) validateToday() error {
+	if p.Today != "" {
+		if _, err := time.Parse(time.DateOnly, p.Today); err != nil {
+			return badMilestoneParam("today must be a date as YYYY-MM-DD")
+		}
+
+		return nil
+	}
+	if p.paged() || p.Due == dashboard.MilestoneDueOverdue || p.Due == dashboard.MilestoneDueSoon {
+		return badMilestoneParam("today is needed with page, perPage, and due overdue or soon")
 	}
 
 	return nil
 }
 
-func milestoneListParamsFrom(v url.Values) milestoneListParams {
-	return milestoneListParams{Forge: v.Get("forge"), Repository: v.Get("repository"), State: v.Get("state")}
+func milestoneListParamsFrom(v url.Values) (milestoneListParams, error) {
+	p := milestoneListParams{
+		Forge: v.Get("forge"), Repository: v.Get("repository"), State: v.Get("state"),
+		Due: v.Get("due"), Today: v.Get("today"), Search: v.Get("q"), Sort: v.Get("sort"),
+	}
+	for name, into := range map[string]*int{"page": &p.Page, "perPage": &p.PerPage} {
+		if raw := v.Get(name); raw != "" {
+			n, err := strconv.Atoi(raw)
+			if err != nil || n < 1 {
+				return p, badMilestoneParam(name + " must be a positive number")
+			}
+			*into = n
+		}
+	}
+
+	return p, nil
 }
 
 // listedMilestone matches components.schemas.ListedMilestone.
@@ -68,14 +130,23 @@ type milestonesReply struct {
 	Forges     []milestoneForge  `json:"forges"`
 	// Filling says some repository has not been read yet.
 	Filling bool `json:"filling"`
+	// The rest is there only for a page.
+	Total   *int                       `json:"total,omitempty"`
+	All     *int                       `json:"all,omitempty"`
+	Page    *int                       `json:"page,omitempty"`
+	PerPage *int                       `json:"perPage,omitempty"`
+	Counts  *dashboard.MilestoneCounts `json:"counts,omitempty"`
 }
 
 // handleMilestonesList implements GET /api/v1/milestones. It reads this app's
 // own store and the snapshot in memory, never a forge.
 func handleMilestonesList(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		params := milestoneListParamsFrom(r.URL.Query())
-		if err := params.validate(); err != nil {
+		params, err := milestoneListParamsFrom(r.URL.Query())
+		if err == nil {
+			err = params.validate()
+		}
+		if err != nil {
 			writeJSON(w, http.StatusBadRequest, errorBody(err.Error()))
 
 			return
@@ -107,7 +178,8 @@ func readMilestones(ctx context.Context, deps Deps, params milestoneListParams) 
 	// Forgejo sends no event for a milestone closed, edited or deleted, so a
 	// visit reads the lists that have gone a minute or two without one. The
 	// rest is served from the store.
-	if params.Forge != string(dashboard.ForgeGitHub) {
+	// A page's counts cover both forges, whatever is picked.
+	if params.Forge != string(dashboard.ForgeGitHub) || params.paged() {
 		deps.Service.RereadStaleForgejoMilestones(ctx)
 	}
 	stored, err := deps.SettingsStore.Milestones(ctx)
@@ -129,19 +201,21 @@ func readMilestones(ctx context.Context, deps Deps, params milestoneListParams) 
 		Forges:     milestoneForges(snapshot, reads, shown),
 		Filling:    milestonesFilling(snapshot, reads, shown),
 	}
-	for _, m := range stored {
-		if shown(m.Forge, m.Repo) && params.matches(m) {
-			reply.Milestones = append(reply.Milestones, listMilestoneOf(m))
-		}
+	stored = slices.DeleteFunc(stored, func(m dashboard.RepoMilestone) bool { return !shown(m.Forge, m.Repo) })
+	var matched []dashboard.RepoMilestone
+	if params.paged() {
+		page := dashboard.QueryMilestones(stored, params.query())
+		matched = page.Milestones
+		reply.Total, reply.All, reply.Page, reply.PerPage = &page.Total, &page.All, &page.Page, &page.PerPage
+		reply.Counts = &page.Counts
+	} else {
+		matched = dashboard.SelectMilestones(stored, params.query())
+	}
+	for _, m := range matched {
+		reply.Milestones = append(reply.Milestones, listMilestoneOf(m))
 	}
 
 	return reply, nil
-}
-
-func (p milestoneListParams) matches(m dashboard.RepoMilestone) bool {
-	return (p.Forge == "" || p.Forge == string(m.Forge)) &&
-		(p.Repository == "" || p.Repository == m.Repo) &&
-		(p.State == "" || p.State == string(m.State))
 }
 
 func listMilestoneOf(m dashboard.RepoMilestone) listedMilestone {
