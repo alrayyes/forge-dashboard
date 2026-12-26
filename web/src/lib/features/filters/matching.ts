@@ -10,7 +10,7 @@ import {
   matchesRefs,
 } from '../../data/row-matching.js';
 import { carriesAny, labelKey, parsePick } from '../../label-filter.js';
-import { numberMarks, textMarks } from '../../search-marks.js';
+import { hasText, numberTerm } from '../../search-marks.js';
 import { carriesMilestone } from './milestone-pick.js';
 import { effectiveForge } from './pill-groups.js';
 import { titleRuleHides } from './title-rule.js';
@@ -33,15 +33,16 @@ export function minutesAgo(iso: string): number {
 // What a row marks comes from the same two functions (#8468).
 export function matchesTitleTerm(item: FilterableItem, term: string): boolean {
   if (!term) return true;
-  const inText = (text: string) => textMarks(text, term).length > 0;
+  const inText = (text: string) => hasText(text, term);
   if (inText(item.title) || (item.milestone && inText(item.milestone.title)))
     return true;
-  if (item.number === undefined) return false;
+  const digits = numberTerm(term);
+  if (!digits || item.number === undefined) return false;
   const linked = [...(item.closesIssues ?? []), ...(item.refsIssues ?? [])] as {
     number: number;
   }[];
-  return [item.number, ...linked.map((issue) => issue.number)].some(
-    (number) => numberMarks(number as number, term).length > 0,
+  return [item.number, ...linked.map((issue) => issue.number)].some((number) =>
+    String(number).startsWith(digits),
   );
 }
 
@@ -56,7 +57,9 @@ export function matchesFilters(
   shared: Record<string, string>,
   extra: Record<string, string> | undefined,
 ): boolean {
-  return failingFilters(item, isPR, shared, extra).length === 0;
+  // Stops at the first filter that excludes it: every letter typed into the
+  // title box asks this of every row (#8710).
+  return !!failures(item, isPR, shared, extra).next().done;
 }
 
 // Which active filters exclude an item, by the key each is stored under
@@ -68,13 +71,18 @@ export function failingFilters(
   shared: Record<string, string>,
   extra: Record<string, string> | undefined,
 ): string[] {
-  const failing = sharedFailures(item, shared);
-  failing.push(
-    ...(isPR
-      ? pullRequestFailures(item, extra)
-      : issueFailures(item, shared, extra)),
-  );
-  return failing;
+  return [...failures(item, isPR, shared, extra)];
+}
+
+function* failures(
+  item: FilterableItem,
+  isPR: boolean,
+  shared: Record<string, string>,
+  extra: Record<string, string> | undefined,
+): Generator<string, void> {
+  yield* sharedFailures(item, shared);
+  if (isPR) yield* pullRequestFailures(item, extra);
+  else yield* issueFailures(item, shared, extra);
 }
 
 function olderThan(iso: string, minutes: string | undefined): boolean {
@@ -82,59 +90,56 @@ function olderThan(iso: string, minutes: string | undefined): boolean {
 }
 
 // The filters both pages have.
-function sharedFailures(
+function* sharedFailures(
   item: FilterableItem,
   shared: Record<string, string>,
-): string[] {
-  const repoKey = `${item.forge}:${item.repo}`.toLowerCase();
-  const failing: string[] = [];
+): Generator<string, void> {
   const forge = effectiveForge(shared.forge);
-  if (forge && item.forge !== forge) failing.push('forge');
-  if (!pickedHas(shared.repo, repoKey)) failing.push('repo');
-  if (shared.title && !matchesTitleTerm(item, shared.title))
-    failing.push('title');
-  if (!pickedHas(shared.author, `${item.forge}:${item.author || ''}`))
-    failing.push('author');
-  if (olderThan(item.createdAt, shared.created)) failing.push('created');
-  if (olderThan(item.updatedAt, shared.updated)) failing.push('updated');
+  if (forge && item.forge !== forge) yield 'forge';
+  if (
+    shared.repo &&
+    !pickedHas(shared.repo, `${item.forge}:${item.repo}`.toLowerCase())
+  )
+    yield 'repo';
+  if (shared.title && !matchesTitleTerm(item, shared.title)) yield 'title';
+  if (
+    shared.author &&
+    !pickedHas(shared.author, `${item.forge}:${item.author || ''}`)
+  )
+    yield 'author';
+  if (olderThan(item.createdAt, shared.created)) yield 'created';
+  if (olderThan(item.updatedAt, shared.updated)) yield 'updated';
   // Any of the picked labels (shared.label holds one or several).
-  if (!carriesAny(item.labels, shared.label)) failing.push('label');
+  if (!carriesAny(item.labels, shared.label)) yield 'label';
   // Outside contributors only (#8048); both pages have it.
-  if (!matchesFrom(item, shared.from)) failing.push('from');
-  return failing;
+  if (!matchesFrom(item, shared.from)) yield 'from';
 }
 
-function pullRequestFailures(
+function* pullRequestFailures(
   item: FilterableItem,
   extra: Record<string, string> | undefined,
-): string[] {
-  const failing: string[] = ['ci', 'merge', 'review'].filter(
-    (group) => !matchesQuickFilter(item, extra?.[group]),
-  );
-  if (!matchesAutoMerge(item, extra?.autoMerge)) failing.push('autoMerge');
-  if (!matchesRefs(item, true, extra?.refs)) failing.push('refs');
-  return failing;
+): Generator<string, void> {
+  for (const group of ['ci', 'merge', 'review'])
+    if (!matchesQuickFilter(item, extra?.[group])) yield group;
+  if (!matchesAutoMerge(item, extra?.autoMerge)) yield 'autoMerge';
+  if (!matchesRefs(item, true, extra?.refs)) yield 'refs';
 }
 
-function issueFailures(
+function* issueFailures(
   item: FilterableItem,
   shared: Record<string, string>,
   extra: Record<string, string> | undefined,
-): string[] {
-  const failing: string[] = [];
+): Generator<string, void> {
   // Only issues are in a milestone here; a pull request is never held back by it.
-  if (!carriesMilestone(item.milestone, shared.milestone))
-    failing.push('milestone');
-  if (!matchesRefs(item, false, extra?.refBy)) failing.push('refBy');
-  if (!matchesBlocked(item, extra?.blocked)) failing.push('blocked');
+  if (!carriesMilestone(item.milestone, shared.milestone)) yield 'milestone';
+  if (!matchesRefs(item, false, extra?.refBy)) yield 'refBy';
+  if (!matchesBlocked(item, extra?.blocked)) yield 'blocked';
   // A bot's housekeeping issue (Renovate's Dependency Dashboard): the
   // server says which ones those are (#980), so this only reads the flag.
   if (extra?.hideDependencyDashboard && item.housekeeping)
-    failing.push('hideDependencyDashboard');
+    yield 'hideDependencyDashboard';
   // The user's own hide rule on the Issues page (#1593).
-  if (titleRuleHides(extra?.hideTitleRegex, item.title))
-    failing.push('hideTitleRegex');
-  return failing;
+  if (titleRuleHides(extra?.hideTitleRegex, item.title)) yield 'hideTitleRegex';
 }
 
 // The items a filter's own choices are built from (#1427): what the page can

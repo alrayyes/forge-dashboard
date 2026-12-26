@@ -2683,6 +2683,8 @@ test('a filter change takes 300ms, and a live update switches the numbers at onc
     clock.advance(450);
 
     await page.getByLabelText('Filter by title').fill('Keep');
+    // Enter filters without the typing pause (#8710).
+    await userEvent.keyboard('{Enter}');
     await expect.poll(() => drawn().prRank.step).toBe('4');
     clock.advance(290);
     expect(drawn().ci.width).toBeLessThan(100);

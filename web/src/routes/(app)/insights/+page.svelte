@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Schema } from "#lib/data/api.js";
   import { wireClearBox } from "#lib/clear-box.js";
+  import { createSearchPause } from "#lib/search-pause.js";
   import { chartHover, openShareLabel, shareLabel } from "#lib/chart-hover.js";
   import { onDestroy, onMount, untrack } from "svelte";
   import { afterNavigate } from "$app/navigation";
@@ -133,9 +134,27 @@
     return insightsIssueFilters(sharedState.issue);
   }
 
+  // The title the charts are filtered by. sharedState holds it as typed, for
+  // the saved copy and Clear filters; the charts follow after a pause (#8710).
+  let appliedTitle = $state("");
+  const applyTitle = () => {
+    appliedTitle = sharedState.shared.title ?? "";
+  };
+  // As text, so a letter in the title box, which changes nothing here, redraws
+  // nothing.
+  const otherPicks = $derived(
+    JSON.stringify({ ...sharedState.shared, title: "" }),
+  );
+
   function chartFilters(): Record<string, string> {
     // Insights has no Milestone control, so a pick saved on Issues is not applied.
-    return { ...sharedState.shared, created: "", updated: "", milestone: "" };
+    return {
+      ...JSON.parse(otherPicks),
+      title: appliedTitle,
+      created: "",
+      updated: "",
+      milestone: "",
+    };
   }
 
   // Ticks so a gauge turns to "resets within a minute", and past exceeded,
@@ -148,7 +167,9 @@
     return () => clearInterval(timer);
   });
 
-  let lastSnapshot = $state<{
+  // Replaced whole, never changed in place. Raw, or every field a filter reads
+  // of every row goes through a proxy (#8710).
+  let lastSnapshot = $state.raw<{
     pullRequests: FilterableItem[];
     issues: FilterableItem[];
     forges: Forge[];
@@ -178,16 +199,20 @@
     dashboardRead.lastError !== null && !dashboardRead.data,
   );
 
-  const prItems = $derived(
-    lastSnapshot.pullRequests.filter((item) =>
-      Filters.matchesFilters(item, true, chartFilters(), undefined),
-    ),
-  );
-  const issueItems = $derived(
-    lastSnapshot.issues.filter((item) =>
-      Filters.matchesFilters(item, false, chartFilters(), issueFilters()),
-    ),
-  );
+  // The filters are put together once a pass, not once a row (#8710).
+  function matching<T extends FilterableItem>(
+    items: T[],
+    kind: "issues" | "pulls",
+  ): T[] {
+    const pulls = kind === "pulls";
+    const shared = chartFilters();
+    const extra = pulls ? undefined : issueFilters();
+    return items.filter((item) =>
+      Filters.matchesFilters(item, pulls, shared, extra),
+    );
+  }
+  const prItems = $derived(matching(lastSnapshot.pullRequests, "pulls"));
+  const issueItems = $derived(matching(lastSnapshot.issues, "issues"));
 
   // Whether the filters or the forges left a chart empty (#6202). The
   // Dependency Dashboard checkbox is not counted: it is a standing choice.
@@ -224,6 +249,7 @@
     for (const key of ["forge", "repo", "title", "author", "label"])
       setSharedControl(sharedState, key, "");
     if (titleBox) titleBox.value = "";
+    applyTitle();
     updateSharedFilterOptions();
     Filters.saveState(sharedState);
     // The button goes with the note, so focus moves to what it cleared, or on
@@ -322,16 +348,8 @@
     items.map((item) => ({ ...item, updatedAt: item.closedAt }));
   const closedIssueRows = $derived(asRows(closedIssues.current.items));
   const closedPullRows = $derived(asRows(closedPulls.current.items));
-  const closedIssueItems = $derived(
-    closedIssueRows.filter((item) =>
-      Filters.matchesFilters(item, false, chartFilters(), issueFilters()),
-    ),
-  );
-  const closedPullItems = $derived(
-    closedPullRows.filter((item) =>
-      Filters.matchesFilters(item, true, chartFilters(), undefined),
-    ),
-  );
+  const closedIssueItems = $derived(matching(closedIssueRows, "issues"));
+  const closedPullItems = $derived(matching(closedPullRows, "pulls"));
   // The forge every item on the open tab is on, which the Forge group shows in
   // place of All.
   const forgeGroup = $derived(
@@ -522,7 +540,9 @@
             (o) => o.value.toLowerCase() === value,
           );
           if (option) c.value = option.value;
-        } else {
+        } else if (c.value.trim().toLowerCase() !== value) {
+          // Only where it says something else: rewriting what is being typed
+          // would drop a trailing space.
           c.value = value;
         }
       });
@@ -548,6 +568,9 @@
     Filters.saveState(sharedState);
   }
 
+  // The title box filters after a pause in typing (#8710).
+  let titlePause: ReturnType<typeof createSearchPause> | undefined;
+
   function wireFilterBar() {
     picks.mount(
       { label: labelHost, repo: repoHost, author: authorHost },
@@ -568,9 +591,25 @@
             col === "label"
           )
             updateSharedFilterOptions();
-          else if (col === "title") updateSharedFilterOptions(true);
           Filters.saveState(sharedState, col);
         };
+        if ((c as HTMLElement).dataset.col === "title") {
+          const pause = createSearchPause(() => {
+            applyTitle();
+            // Without the suggestions, which would be rebuilt under the typist.
+            updateSharedFilterOptions(true);
+          });
+          titlePause = pause;
+          c.addEventListener("input", () => {
+            const value = c.value.trim().toLowerCase();
+            setSharedControl(sharedState, "title", value);
+            // saveState debounces the server's copy of the title itself.
+            Filters.saveState(sharedState, "title");
+            pause.typed(value);
+          });
+          c.addEventListener("change", pause.flush);
+          return;
+        }
         c.addEventListener("input", apply);
         c.addEventListener("change", apply);
       });
@@ -586,7 +625,7 @@
     repo: parsePick(sharedState.shared.repo),
     author: parsePick(sharedState.shared.author),
     label: parsePick(sharedState.shared.label),
-    title: sharedState.shared.title ?? "",
+    title: appliedTitle,
     showDependencyDashboard: !hideDependencyDashboard,
   });
 
@@ -630,12 +669,14 @@
 
   let page = -1;
   onDestroy(() => {
+    titlePause?.flush();
     Filters.leavePage(page);
     picks.destroy();
   });
 
   onMount(() => {
     sharedState = Filters.loadState();
+    applyTitle();
     Filters.releaseAllHeld();
     hideDependencyDashboard = sharedState.issue.hideDependencyDashboard === "1";
     wireFilterBar();
@@ -647,6 +688,7 @@
     Filters.loadStateFromServer().then((got) => {
       if (page !== Filters.currentPage()) return;
       if (got) Filters.applyServerState(sharedState, got);
+      applyTitle();
       if (got && Filters.hasTouched()) Filters.saveState(sharedState);
       hideDependencyDashboard =
         sharedState.issue.hideDependencyDashboard === "1";
@@ -671,9 +713,11 @@
       if (!data) return;
       settingsHideDependencyDashboard = data.hideDependencyDashboard === true;
       issueSettingsKnown = true;
-      lastSnapshot.pullRequests = (data.pullRequests as FilterableItem[]) || [];
-      lastSnapshot.issues = (data.issues as FilterableItem[]) || [];
-      lastSnapshot.forges = (data.forges as Forge[]) || [];
+      lastSnapshot = {
+        pullRequests: (data.pullRequests as FilterableItem[]) || [],
+        issues: (data.issues as FilterableItem[]) || [],
+        forges: (data.forges as Forge[]) || [],
+      };
       repoLogos = new Map(
         (
           (data.repos as Pick<

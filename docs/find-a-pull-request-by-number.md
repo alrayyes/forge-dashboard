@@ -20,6 +20,10 @@ request only mentions doesn't count. On Pull requests and Bots the box reads
 It's the same box as the title search, so it's remembered with the other filters
 and **Clear filters** empties it.
 
+The list follows a moment after you stop typing. Press Enter, or empty the box,
+and it updates at once. The same goes for the title box on every page that has
+one.
+
 ## Clear the box
 
 Once the box holds text, a **Clear title filter** button appears inside it, where

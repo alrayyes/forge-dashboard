@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { flushSync } from 'svelte';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import Insights from '../routes/(app)/insights/+page.svelte';
@@ -59,6 +60,11 @@ function serve(held?: Promise<void>) {
 async function open() {
   await page.viewport(1280, 900);
   history.replaceState(history.state, '', '#issues');
+  answerDashboard();
+  await render(Insights);
+}
+
+function answerDashboard() {
   settleDashboardRead({
     generatedAt: new Date().toISOString(),
     forges: [],
@@ -74,8 +80,17 @@ async function open() {
     repos: [],
     firstRefreshDone: true,
   } as never);
-  await render(Insights);
 }
+
+const titleBox = () =>
+  document.querySelector('#insights-title-filter') as HTMLInputElement;
+const type = (value: string) => {
+  titleBox().value = value;
+  titleBox().dispatchEvent(new Event('input'));
+  flushSync();
+};
+const clearFiltersButton = () =>
+  document.querySelector('#clear-filters-button') as HTMLButtonElement;
 
 beforeEach(() => {
   // The page saves as it unmounts, which is after the last test ended.
@@ -206,6 +221,112 @@ test('a title only a closed item has still filters by it', async () => {
   // Nothing open matches, and the closed issue's author and repo stay offered.
   await expect.poll(() => listed('author')).toEqual(['ida']);
   expect(listed('repo')).toEqual(['acme/archive']);
+});
+
+// Filtering every row on every letter held the letters up (#8710).
+test('the title box filters after a pause, and on Enter at once', async () => {
+  await open();
+  await expect.poll(() => listed('author')).toEqual(['ida', 'iris', 'ivan']);
+  const box = document.querySelector(
+    '#insights-title-filter',
+  ) as HTMLInputElement;
+  const type = (value: string) => {
+    box.value = value;
+    box.dispatchEvent(new Event('input'));
+    flushSync();
+  };
+  vi.useFakeTimers();
+  try {
+    type('Item 3');
+    expect(listed('author')).toEqual(['ida', 'iris', 'ivan']);
+    vi.runAllTimers();
+    flushSync();
+    expect(listed('author')).toEqual(['ivan']);
+
+    type('Item 1');
+    box.dispatchEvent(new Event('change'));
+    flushSync();
+    expect(listed('author')).toEqual(['iris']);
+
+    type('');
+    expect(listed('author')).toEqual(['ida', 'iris', 'ivan']);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+// A reload inside the pause must not drop what was typed. The server's copy is
+// sent as the page is left, so the box has to save before that send (#8710).
+test('leaving inside the pause still sends the typed title', async () => {
+  await open();
+  await expect.poll(() => listed('author')).toEqual(['ida', 'iris', 'ivan']);
+  const sent: Request[] = [];
+  const served = window.fetch;
+  window.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = new Request(input, init);
+    if (request.method === 'PUT') sent.push(request);
+    return served(input, init);
+  }) as typeof fetch;
+  const box = document.querySelector(
+    '#insights-title-filter',
+  ) as HTMLInputElement;
+  // Fake, so neither the pause nor the save's own delay can run out.
+  vi.useFakeTimers();
+  try {
+    box.value = 'leaving soon';
+    box.dispatchEvent(new Event('input'));
+    window.dispatchEvent(new PageTransitionEvent('pagehide'));
+    await vi.advanceTimersByTimeAsync(0);
+    const bodies = await Promise.all(sent.map((request) => request.text()));
+    expect(bodies.join()).toContain('leaving soon');
+    box.value = '';
+    box.dispatchEvent(new Event('input'));
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+// Only the boards wait for the pause: what is typed counts at once (#8710).
+test('a letter is saved and can be cleared before the pause ends', async () => {
+  await open();
+  await expect.poll(() => listed('author')).toEqual(['ida', 'iris', 'ivan']);
+  const ranked = () =>
+    [...document.querySelectorAll('#repo-issue-ranking [data-repo]')].map(
+      (row) => row.getAttribute('data-repo'),
+    );
+  await expect.poll(ranked).toEqual(['acme/tracker', 'acme/notes']);
+  vi.useFakeTimers();
+  try {
+    type('Item 3');
+    expect(clearFiltersButton().disabled).toBe(false);
+    expect(decodeURIComponent(document.cookie)).toContain('item 3');
+    expect(ranked()).toEqual(['acme/tracker', 'acme/notes']);
+
+    clearFiltersButton().click();
+    vi.runAllTimers();
+    flushSync();
+    expect(titleBox().value).toBe('');
+    expect(listed('author')).toEqual(['ida', 'iris', 'ivan']);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('the first answer landing inside the pause keeps what was typed', async () => {
+  await page.viewport(1280, 900);
+  history.replaceState(history.state, '', '#issues');
+  await render(Insights);
+  vi.useFakeTimers();
+  try {
+    type('It');
+    vi.runAllTimers();
+    type('Item ');
+    answerDashboard();
+    flushSync();
+    expect(titleBox().value).toBe('Item ');
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 // Insights has no Updated control, so a pick saved on a list page hides nothing.

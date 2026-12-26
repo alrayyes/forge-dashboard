@@ -131,21 +131,17 @@ export function createSharedOptions(page: OptionsPage) {
       sharedPoolExcluding('from'),
       sharedState.shared.from ?? '',
     );
+    // Each pool is a pass over every row, so one is worked out once (#8710).
+    const groups = {
+      ci: sharedPoolExcluding('', 'apply', 'ci'),
+      merge: sharedPoolExcluding('', 'apply', 'merge'),
+      review: sharedPoolExcluding('', 'apply', 'review'),
+    };
     offerPills(
       document.querySelectorAll<HTMLElement>('.quick-pill'),
-      {
-        forge,
-        ci: sharedPoolExcluding('', 'apply', 'ci'),
-        merge: sharedPoolExcluding('', 'apply', 'merge'),
-        review: sharedPoolExcluding('', 'apply', 'review'),
-      },
+      { forge, ...groups },
       page.pillPicks(),
-      {
-        forge: sharedPoolExcluding('forge', 'apply', 'forge'),
-        ci: sharedPoolExcluding('', 'apply', 'ci'),
-        merge: sharedPoolExcluding('', 'apply', 'merge'),
-        review: sharedPoolExcluding('', 'apply', 'review'),
-      },
+      { forge: sharedPoolExcluding('forge', 'apply', 'forge'), ...groups },
     );
   }
 

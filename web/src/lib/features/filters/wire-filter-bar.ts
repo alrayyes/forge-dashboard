@@ -54,6 +54,7 @@ export function wireFilterBar(page: FilterBarPage) {
     updateOptions: (typing) => page.updateOptions(typing),
     save: (col) => saveState(sharedState, col),
     render: page.renderBoth,
+    typed: () => chrome.updateClearFiltersButton(),
   });
 
   page.picks.mount(
