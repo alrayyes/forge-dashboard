@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"path/filepath"
 	"testing"
 	"time"
@@ -105,4 +106,38 @@ func TestScheduledRunNotify_AnIgnoredRepositoryIsNotTold(t *testing.T) {
 	record(t, notify, nightly(1, true, 0))
 
 	assert.Zero(t, told(spy))
+}
+
+type heldScheduledSpy struct {
+	release chan struct{}
+	got     chan string
+}
+
+func (s heldScheduledSpy) ScheduledRunFailed(_ context.Context, run dashboard.ScheduledRun) {
+	<-s.release
+	s.got <- run.Workflow
+}
+
+// A streak is claimed before it is sent, so a notice that found no room would
+// be lost for good.
+func TestScheduledRunNotify_MoreFailuresThanSendSlotsAreAllTold(t *testing.T) {
+	t.Parallel()
+	spy := heldScheduledSpy{release: make(chan struct{}), got: make(chan string, 2*maxNotifySends)}
+	notify := newScheduledRunNotify(newScheduledStore(t), spy)
+	want := make([]string, 0, maxNotifySends+3)
+	for i := range maxNotifySends + 3 {
+		run := nightly(1, true, 0)
+		run.Workflow = fmt.Sprintf("nightly-%02d.yml", i)
+		want = append(want, run.Workflow)
+		record(t, notify, run)
+	}
+
+	close(spy.release)
+
+	require.Eventually(t, func() bool { return len(spy.got) == len(want) }, 5*time.Second, 10*time.Millisecond)
+	told := make([]string, 0, len(want))
+	for range want {
+		told = append(told, <-spy.got)
+	}
+	assert.ElementsMatch(t, want, told)
 }

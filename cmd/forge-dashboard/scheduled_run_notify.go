@@ -46,7 +46,8 @@ func (n scheduledRunNotify) RecordScheduledRun(ctx context.Context, run dashboar
 	if !claimed || n.quiet(ctx, streak) {
 		return nil
 	}
-	runDetached(ctx, n.slots, streak.Repo, func(ctx context.Context) { n.notifier.ScheduledRunFailed(ctx, streak) })
+	// Queued, not dropped: the claim above means no later run tells it again.
+	queueDetached(ctx, n.slots, func(ctx context.Context) { n.notifier.ScheduledRunFailed(ctx, streak) })
 
 	return nil
 }
