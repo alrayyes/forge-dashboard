@@ -5,7 +5,7 @@ footer for the dialog's own header. The server says which workflows exist and
 what each asks for, and the forge checks what is sent.
 -->
 <script lang="ts">
-  import { onMount, tick } from "svelte";
+  import { onDestroy, onMount, tick } from "svelte";
   import ExternalLinkIcon from "#lib/ExternalLinkIcon.svelte";
   import {
     inputProblems,
@@ -59,6 +59,7 @@ what each asks for, and the forge checks what is sent.
   let form: HTMLFormElement | undefined;
   let reads = 0;
   let pending: Promise<void> | null = null;
+  let gone = false;
 
   const selected = $derived(workflows.find((w) => w.file === file));
 
@@ -117,6 +118,8 @@ what each asks for, and the forge checks what is sent.
     starting = true;
     try {
       await follow();
+      // Cancelled or closed while the branch was read.
+      if (gone) return;
       // A branch that asks for something else is shown before it is run.
       if (before !== asked() || !selected) return;
       if (ref.trim() && ref.trim() !== listRef) return;
@@ -159,6 +162,8 @@ what each asks for, and the forge checks what is sent.
         .join(" ") || undefined
     );
   }
+
+  onDestroy(() => (gone = true));
 
   // The first field takes the focus the button that opened the form had.
   onMount(() => form?.querySelector<HTMLElement>("select, input")?.focus());

@@ -369,6 +369,37 @@ test('Cancel goes back to the checks', async () => {
   await expect.element(runButton()).toHaveFocus();
 });
 
+// Lets whatever a released answer sets off run.
+const settle = () => new Promise((r) => setTimeout(r, 100));
+
+function held(route: MockRoute) {
+  let release: () => void = () => {};
+  const until = new Promise<void>((r) => {
+    release = r;
+  });
+  return { route: { ...route, until }, release: () => release() };
+}
+
+for (const press of ['Cancel', 'Close']) {
+  test(`${press} while the branch is read starts nothing`, async () => {
+    const sent: string[] = [];
+    const asked: string[] = [];
+    const slow = held({
+      match: /\/api\/v1\/workflows\?.*ref=old/,
+      body: { workflows: [nightly], canRun: true },
+      onCall: () => asked.push('old'),
+    });
+    await openForm([slow.route, list([nightly]), accepted(sent)]);
+    await branch().fill('old');
+    await submit().click();
+    await expect.poll(() => asked).toEqual(['old']);
+    await page.getByRole('button', { name: press, exact: true }).click();
+    slow.release();
+    await settle();
+    expect(sent).toEqual([]);
+  });
+}
+
 for (const width of [390, 768, 1280]) {
   test(`fits ${width} pixels`, async () => {
     await openForm([list([deploy, nightly])], {}, width);
