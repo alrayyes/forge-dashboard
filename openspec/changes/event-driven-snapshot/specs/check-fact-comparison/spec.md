@@ -151,3 +151,24 @@ they did before this requirement.
 
 - **WHEN** a read that began after the fact arrived replaces the row
 - **THEN** the mark is gone
+
+### Requirement: A Forgejo run delivery marks rows only once proven
+
+Forgejo sends no delivery per check, only one when a whole run ends. Each SHALL
+be compared with a later read of that run and counted as a comparison of that
+forge's check facts, under the same trust rule. Once trusted, a run delivery
+SHALL mark the rows at its commit as a trusted check fact does. It SHALL set
+nothing else on a row, and SHALL NOT change what is fetched. A run delivery of a
+forge that sends check deliveries SHALL mark nothing.
+
+#### Scenario: Proven run delivery
+
+- **WHEN** Forgejo's check facts are trusted and a run delivery names the head
+  commit of a stored pull request
+- **THEN** the row says it is being rechecked and shows what it showed before,
+  until a read replaces it
+
+#### Scenario: Unproven run delivery
+
+- **WHEN** the record holds nineteen agreements or any difference
+- **THEN** no row is marked and the repository is fetched as before

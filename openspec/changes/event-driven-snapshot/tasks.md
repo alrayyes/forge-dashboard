@@ -51,10 +51,11 @@ each; their specs are written when the ticket starts.
 - [ ] 3.1d Translate Forgejo deliveries, once real ones confirm what they carry.
       First half done (#8233): `action_run_success` and `action_run_failure` become run
       facts, compared with later reads of the run and counted as `check` comparisons.
-      Nothing is shown from them. A run run again keeps its id and sends nothing
-      as it starts, so a read showing a later job attempt still unfinished is not
-      counted as a difference. Still open: a recorded real delivery through a
-      rerun, and `check` proven before anything is applied.
+      A run run again keeps its id and sends nothing as it starts, so a read
+      showing a later job attempt still unfinished is not counted as a
+      difference. Second half done: once `check` is proven, a run delivery marks
+      the rows of its commit as being rechecked. Still open: a recorded real
+      delivery through a rerun as a test fixture.
 
 ## 4. Show proven check facts (#5245, after #5249, #5235, #5236 and #5248)
 
@@ -64,7 +65,7 @@ each; their specs are written when the ticket starts.
       commit as rechecking and fetches them. Counts, CI and merge state are
       never set from a fact, as a row holds counts, not the checks behind them.
 - [x] 4.1b Show the mark in the web client (#5772). The CI pill shows it.
-      Forgejo waits for 3.1d.
+      Forgejo marks from its run deliveries, once proven (3.1d).
 - [x] 4.1c Mark main branch rows the same way. The server sends the flag; the
       web client does not draw it yet.
 
