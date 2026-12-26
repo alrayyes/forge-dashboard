@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.7.0](https://github.com/alrayyes/forge-dashboard/compare/v26.6.0...v26.7.0) (2026-12-26)
+
+
+### Features
+
+* show who published a release and link [@mentions](https://github.com/mentions) in its notes ([#8802](https://github.com/alrayyes/forge-dashboard/issues/8802)) ([3b478a8](https://github.com/alrayyes/forge-dashboard/commit/3b478a8ad7c512ba79f152e391d1e7972162e4eb))
+
 ## [26.6.0](https://github.com/alrayyes/forge-dashboard/compare/v26.5.0...v26.6.0) (2026-12-26)
 
 
