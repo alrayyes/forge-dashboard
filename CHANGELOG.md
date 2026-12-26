@@ -1,5 +1,19 @@
 # Changelog
 
+## [25.2.0](https://github.com/alrayyes/forge-dashboard/compare/v25.1.2...v25.2.0) (2026-12-26)
+
+
+### Features
+
+* **mcp:** add issue and repo action tools ([#8716](https://github.com/alrayyes/forge-dashboard/issues/8716)) ([0263c28](https://github.com/alrayyes/forge-dashboard/commit/0263c28ba30a045a9494ba6fe82655185631f7a7))
+
+
+### Bug Fixes
+
+* **web:** give a disabled option's reason as text ([#8727](https://github.com/alrayyes/forge-dashboard/issues/8727)) ([a6d06cf](https://github.com/alrayyes/forge-dashboard/commit/a6d06cf10edc70e96989ba56a54bdc268f8dfcdf))
+* **web:** keep the pop-up status note readable beside its Help link ([#8733](https://github.com/alrayyes/forge-dashboard/issues/8733)) ([ecaa287](https://github.com/alrayyes/forge-dashboard/commit/ecaa2873ca6d81317856ce0b5d9d4e4d03a1f4c5))
+* **web:** say draft and failing CI once on a row ([#8729](https://github.com/alrayyes/forge-dashboard/issues/8729)) ([e8d5964](https://github.com/alrayyes/forge-dashboard/commit/e8d5964bf961dcb9c9f2342ed35ac867ade9df35))
+
 ## [25.1.2](https://github.com/alrayyes/forge-dashboard/compare/v25.1.1...v25.1.2) (2026-12-26)
 
 
