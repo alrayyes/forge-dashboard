@@ -94,10 +94,16 @@ export function createRunOffer() {
       }
     },
     cancel: () => void back(),
-    started(forgeName: string, workflowName: string, ref: string) {
-      note = acceptedText(forgeName, workflowName, ref);
-      offBoard = ref !== repo?.ref;
-      void back();
+    // What the form opened now reports to. Once another dialog is open, its
+    // answer is dropped.
+    reporter(forgeName: string) {
+      const mine = visit;
+      return (workflowName: string, ref: string) => {
+        if (mine !== visit) return;
+        note = acceptedText(forgeName, workflowName, ref);
+        offBoard = ref !== repo?.ref;
+        void back();
+      };
     },
   };
 }

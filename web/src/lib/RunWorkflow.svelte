@@ -60,6 +60,9 @@ what each asks for, and the forge checks what is sent.
   let reads = 0;
   let pending: Promise<void> | null = null;
   let gone = false;
+  // Read once: an answer belongs to the opening of the dialog that asked.
+  // svelte-ignore state_referenced_locally
+  const report = onstarted;
 
   const selected = $derived(workflows.find((w) => w.file === file));
 
@@ -142,7 +145,7 @@ what each asks for, and the forge checks what is sent.
       ref: at,
       inputs: requestInputs(workflow.inputs, values),
     });
-    if (result.ok) return onstarted(workflow.name, at);
+    if (result.ok) return report(workflow.name, at);
     if (result.field === "ref" || result.field === "workflow")
       return showProblems({ [result.field]: result.message });
     failure = refusalText(result, forgeName);

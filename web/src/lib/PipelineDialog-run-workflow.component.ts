@@ -400,6 +400,25 @@ for (const press of ['Cancel', 'Close']) {
   });
 }
 
+test('keeps a late answer off the next dialog', async () => {
+  const sent: string[] = [];
+  const slow = held(accepted(sent));
+  const screen = await open([list([nightly]), slow.route]);
+  await runButton().click();
+  await submit().click();
+  await expect.poll(() => sent).toHaveLength(1);
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  screen.component.open({
+    ...target,
+    subtitle: 'example/other · main',
+    repo: { forge: 'alpha', fullName: 'example/other' },
+  });
+  await expect.element(runButton()).toBeVisible();
+  slow.release();
+  await settle();
+  await expect.element(page.getByText(/Asked Alpha/)).not.toBeInTheDocument();
+});
+
 for (const width of [390, 768, 1280]) {
   test(`fits ${width} pixels`, async () => {
     await openForm([list([deploy, nightly])], {}, width);

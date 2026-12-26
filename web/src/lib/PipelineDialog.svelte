@@ -1285,7 +1285,7 @@
       startRef={offer.repo.ref}
       initial={offer.workflows}
       oncancel={offer.cancel}
-      onstarted={(workflow, ref) => offer.started(name, workflow, ref)}
+      onstarted={offer.reporter(name)}
     />
   {/if}
 </dialog>
