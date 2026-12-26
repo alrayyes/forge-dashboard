@@ -1222,8 +1222,11 @@ and the cost are in
   that. A Forgejo repository is also read again after each full catch-up, since
   its Branches row takes the latest release from the same store
   (`internal/dashboard/release_rows.go`). `list_milestones` mirrors
-  `GET /api/v1/milestones` (every milestone, open and closed) the same way:
-  the server keeps the list in SQLite, reads each repository once, applies a
+  `GET /api/v1/milestones` (every milestone, open and closed) the same way. It
+  filters, sorts, searches and counts them in memory when asked to
+  (`internal/dashboard/milestone_query.go`), with the caller's date deciding
+  what is overdue, and answers the whole list without `page` or `perPage`.
+  The server keeps the list in SQLite, reads each repository once, applies a
   GitHub `milestone` delivery with no forge read, and re-reads a repository an
   issue event marked stale within a minute or two. Forgejo sends no milestone
   event, so each of its repositories is also read hourly. A further tool is

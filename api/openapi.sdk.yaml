@@ -3833,8 +3833,8 @@ paths:
       operationId: listMilestones
       summary: List the milestones of every repository, open and closed
       description: |
-        Every milestone of the connected repositories, open and closed, with the
-        facts to show it: title, description, state, due date, how many issues
+        The milestones of the connected repositories, open and closed, with the
+        facts to show them: title, description, state, due date, how many issues
         are open and closed, and when it last changed. A repository ignored for
         pull requests, or no longer tracked, is left out. A milestone with no
         open issues is listed with its closed count. The server states facts
@@ -3856,6 +3856,18 @@ paths:
 
         `openCount` and `closedCount` count issues only, pull requests not
         included, as the milestone's issues list does.
+
+        Without `page` or `perPage` the reply holds every matching milestone.
+        With either, it holds one page, along with `total`, `all`, `page`,
+        `perPage` and `counts`, and needs `today`. Each figure in `counts` is
+        over the milestones the other filters leave, so it says how many
+        choosing that option would list. `repository` and `q` apply to every
+        figure.
+
+        A milestone is overdue when it is open and due before `today`, and in
+        the next 14 days when it is open and due from `today` to 14 days after
+        it. The server takes `today` from the caller, so it follows the
+        reader's time zone.
       tags: [dashboard]
       security: [{ bearerAuth: [] }]
       parameters:
@@ -3877,15 +3889,69 @@ paths:
             type: string
             enum: [open, closed]
           description: Only milestones in this state. Both when absent.
+        - name: due
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [overdue, soon, none]
+          description: |
+            `overdue`, `soon` (the next 14 days) or `none` (no due date).
+            `overdue` and `soon` need `today`.
+        - name: today
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+          description: The reader's calendar date.
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+          description: |
+            Text to find, ignoring case and surrounding space, in the title,
+            repository or description.
+        - name: sort
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [due, progress, updated, repo]
+          description: |
+            `due` lists the soonest due date first and no date last, `progress`
+            the largest share of closed issues first, `updated` the last
+            changed first and `repo` by repository name. A tie goes by
+            repository name, then number. A page is sorted by `due` when this
+            is absent. Without a page, an absent `sort` orders by forge,
+            repository, then number.
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+          description: |
+            The page, from 1. A page past the last gives the last, and `page`
+            in the reply says which it is.
+        - name: perPage
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+          description: Milestones per page, 25 when only `page` is given.
       responses:
         "200":
-          description: Every matching milestone, ordered by repository, then number.
+          description: Every matching milestone, or one page of them.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/MilestoneList"
         "400":
-          description: A parameter isn't one of the values above.
+          description: A parameter isn't one of the values above, or `today` is missing.
           content:
             application/json:
               schema:
@@ -11228,6 +11294,54 @@ components:
             True while a repository's first read has neither finished nor
             failed, so a short list is not mistaken for a repository with no
             milestones.
+        total:
+          type: integer
+          description: Milestones matching every filter. Only with a page.
+        all:
+          type: integer
+          description: Milestones with no filter at all. Only with a page.
+        page:
+          type: integer
+          description: The page given. Only with a page.
+        perPage:
+          type: integer
+          description: Only with a page.
+        counts:
+          $ref: "#/components/schemas/MilestoneCounts"
+    MilestoneCounts:
+      type: object
+      additionalProperties: false
+      description: |
+        How many milestones each filter choice would leave under all the other
+        filters. Only with a page.
+      required: [state, due, forge]
+      properties:
+        state:
+          type: object
+          additionalProperties: false
+          required: [open, closed, all]
+          properties:
+            open: { type: integer }
+            closed: { type: integer }
+            all: { type: integer }
+        due:
+          type: object
+          additionalProperties: false
+          required: [any, overdue, soon, none]
+          properties:
+            any: { type: integer }
+            overdue: { type: integer }
+            soon: { type: integer }
+            none: { type: integer }
+        forge:
+          type: object
+          description: |
+            `all`, and one figure for each forge that has a milestone with no
+            filter at all, which stays at 0 when the filters leave it none.
+          required: [all]
+          additionalProperties: { type: integer }
+          properties:
+            all: { type: integer }
     ListedMilestone:
       type: object
       additionalProperties: false
