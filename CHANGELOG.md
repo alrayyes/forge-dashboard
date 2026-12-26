@@ -1,5 +1,12 @@
 # Changelog
 
+## [25.7.0](https://github.com/alrayyes/forge-dashboard/compare/v25.6.1...v25.7.0) (2026-12-26)
+
+
+### Features
+
+* **web:** show a stack as one group with numbered steps ([#8744](https://github.com/alrayyes/forge-dashboard/issues/8744)) ([372b9f6](https://github.com/alrayyes/forge-dashboard/commit/372b9f66917fd1749773f01402fcc4b735feacde))
+
 ## [25.6.1](https://github.com/alrayyes/forge-dashboard/compare/v25.6.0...v25.6.1) (2026-12-26)
 
 
