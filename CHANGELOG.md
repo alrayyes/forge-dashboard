@@ -1,5 +1,16 @@
 # Changelog
 
+## [26.0.0](https://github.com/alrayyes/forge-dashboard/compare/v25.8.0...v26.0.0) (2026-12-26)
+
+
+### ⚠ BREAKING CHANGES
+
+* **api:** require a session to manage passkeys, tokens and settings ([#8759](https://github.com/alrayyes/forge-dashboard/issues/8759))
+
+### Features
+
+* **api:** require a session to manage passkeys, tokens and settings ([#8759](https://github.com/alrayyes/forge-dashboard/issues/8759)) ([fbafccb](https://github.com/alrayyes/forge-dashboard/commit/fbafccb27489bf723c97df82651176681a17a4f8))
+
 ## [25.8.0](https://github.com/alrayyes/forge-dashboard/compare/v25.7.2...v25.8.0) (2026-12-26)
 
 
