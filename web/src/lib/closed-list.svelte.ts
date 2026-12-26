@@ -12,7 +12,10 @@ export function closedList<Item>(
   after: () => string | null | undefined,
   signedOut: () => void,
 ) {
-  let current = $state<{
+  // Raw, and replaced whole on each answer: a board holds tens of thousands of
+  // closed items, and deep state froze the page wrapping each in a proxy
+  // (#8701).
+  let current = $state.raw<{
     state: 'loading' | 'ready' | 'failed';
     items: Item[];
     filling: boolean;
@@ -26,7 +29,7 @@ export function closedList<Item>(
     if (mine !== asked) return;
     if (answer.kind === 'signed-out') return signedOut();
     if (answer.kind === 'error') {
-      if (current.state !== 'ready') current.state = 'failed';
+      if (current.state !== 'ready') current = { ...current, state: 'failed' };
       return;
     }
     const { items, filling, windowDays } = answer.reply;

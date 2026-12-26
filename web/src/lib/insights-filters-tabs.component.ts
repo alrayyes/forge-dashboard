@@ -115,6 +115,10 @@ const listed = (key: 'repo' | 'author' | 'label') =>
     // A repo or an author is valued by its forge too.
     .map((box) => box.value.replace(/^\w+:/, ''))
     .sort();
+const suggested = () =>
+  [...document.querySelectorAll<HTMLOptionElement>('datalist option')].map(
+    (o) => o.value,
+  );
 const picker = (name: string) =>
   page.getByRole('button', { name: new RegExp(`^Filter by ${name}`) });
 const tick = async (name: 'repo' | 'author' | 'label', value: string) => {
@@ -183,6 +187,39 @@ test('a pick stays, listed and clearable, on a tab without it', async () => {
   await toTab('Pull requests');
   await tick('author', 'iris');
   await expect.poll(() => listed('author')).toEqual(['paul', 'petra', 'pia']);
+});
+
+// Thousands of closed titles froze the page when each became an option (#8701).
+test('the title suggestions are the open titles only', async () => {
+  await open();
+  await expect.poll(() => listed('author')).toContain('ida');
+  expect(suggested()).toEqual(['Item 1', 'Item 2', 'Item 3']);
+
+  await toTab('Pull requests');
+  await expect.poll(suggested).toEqual(['Item 4', 'Item 5']);
+});
+
+test('a title only a closed item has still filters by it', async () => {
+  await open();
+  await expect.poll(() => listed('author')).toContain('ida');
+  await page.getByLabelText('Filter by title').fill('Item 90');
+  // Nothing open matches, and the closed issue's author and repo stay offered.
+  await expect.poll(() => listed('author')).toEqual(['ida']);
+  expect(listed('repo')).toEqual(['acme/archive']);
+});
+
+// Insights has no Updated control, so a pick saved on a list page hides nothing.
+test('a saved Updated pick leaves the closed items in', async () => {
+  document.cookie = `forge-board-filters=${encodeURIComponent(
+    JSON.stringify({
+      shared: { updated: '60' },
+      pr: {},
+      issue: {},
+      view: {},
+    }),
+  )}; path=/`;
+  await open();
+  await expect.poll(() => listed('author')).toEqual(['ida', 'iris', 'ivan']);
 });
 
 test('a saved pick on closed items alone waits for them', async () => {
