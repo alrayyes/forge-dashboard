@@ -1,5 +1,13 @@
 # Changelog
 
+## [25.0.1](https://github.com/alrayyes/forge-dashboard/compare/v25.0.0...v25.0.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* leave a manual branch update to land ([#8714](https://github.com/alrayyes/forge-dashboard/issues/8714)) ([46e2712](https://github.com/alrayyes/forge-dashboard/commit/46e271237cdeca17cec962b32d44aa0ced7f7910))
+* warn on a checks listing from 10 s up ([#8718](https://github.com/alrayyes/forge-dashboard/issues/8718)) ([39df5bb](https://github.com/alrayyes/forge-dashboard/commit/39df5bb49bf4b4c42837bfce964221a2837398de))
+
 ## [25.0.0](https://github.com/alrayyes/forge-dashboard/compare/v24.20.0...v25.0.0) (2026-12-26)
 
 
