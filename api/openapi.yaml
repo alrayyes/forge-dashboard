@@ -1608,7 +1608,8 @@ paths:
         chosen at begin, else `/`. Anything else redirects to `/login.html` with
         `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
         `not_linked`, `not_available`, `no_account`, `exchange_failed`,
-        `account_unreadable`, `forge_unreachable`, `rate_limited` or
+        `account_unreadable`, `forge_unreachable`, `rate_limited`,
+        `grant_exists` (see `SetupErrorCode`; Forgejo only) or
         `internal`. `forge_unreachable` means the forge didn't answer, or
         answered with a server error. When the account is the linked one but
         the forge has rejected the link stored for it (a revoked or expired
@@ -1629,6 +1630,49 @@ paths:
           description: Linked, or not. Redirects to the page the sign-in started from, with an `error` query when something was not stored. With no valid session and no API token, redirects to `/login.html?expired=connect&next=<page>` instead, and nothing is stored.
         "401":
           description: An API token was presented without a session cookie, and it is not valid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/connections/forgejo/notifications:
+    put:
+      operationId: setForgejoNotificationsTurnOn
+      x-mcp-excluded: "Cookie-session only: it widens what the next Forgejo sign-in asks for, and the spec refuses a personal API token with 403."
+      x-sdk-excluded: "Cookie-session only: the spec refuses a personal API token with 403."
+      summary: Record that turning Forgejo notifications on has started
+      description: |
+        Forgejo refuses a sign-in asking for other scopes than the grant it
+        holds, so adding `read:notification` takes two steps: the owner revokes
+        the grant on the instance, then signs in again. Once this is recorded,
+        a sign-in on a link the forge has rejected asks for the new scope too.
+        Nothing changes while the link still works. A refusal of that sign-in
+        (`grant_exists`) on a rejected link drops the record. A browser session
+        only: a personal API token is refused with 403.
+      tags: [settings]
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ForgejoNotificationsRequest"
+      responses:
+        "204":
+          description: Saved.
+        "400":
+          description: The body is not JSON or leaves out `turnOn`, or no Forgejo is connected.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: A personal API token was presented.
           content:
             application/json:
               schema:
@@ -1896,7 +1940,8 @@ paths:
         chosen at begin, else `/`. Anything else redirects to `/login.html` with
         `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
         `not_linked`, `not_available`, `no_account`, `exchange_failed`,
-        `account_unreadable`, `forge_unreachable`, `rate_limited` or
+        `account_unreadable`, `forge_unreachable`, `rate_limited`,
+        `grant_exists` (see `SetupErrorCode`; Forgejo only) or
         `internal`. `forge_unreachable` means the forge didn't answer, or
         answered with a server error. When the account is the linked one but
         the forge has rejected the link stored for it (a revoked or expired
@@ -9564,6 +9609,12 @@ components:
             Never set because the instance was unreachable, rate limited or
             failing: those say nothing about the link. Cleared by a new sign-in
             or a disconnect.
+        forgejoNotifications:
+          type: boolean
+          description: |
+            True when the connected Forgejo link was granted
+            `read:notification`, so the forge's notifications can be read.
+            Absent otherwise.
         githubOAuthConfigured:
           type: boolean
           description: |
@@ -9763,6 +9814,8 @@ components:
           type: boolean
         githubOAuthNeedsSignIn:
           type: boolean
+        forgejoNotifications:
+          type: boolean
         forgejoSignInEnabled:
           type: boolean
         githubSignInEnabled:
@@ -9927,6 +9980,20 @@ components:
             PKCE, no secret) the owner created on their own Forgejo. Required,
             except when signing in again to the connected instance, which reuses the
             stored one. The id is public, and is kept so refreshes can name it.
+        turnOnNotifications:
+          type: boolean
+          description: |-
+            Ask this sign-in for `read:notification` too. Forgejo refuses it
+            while it still holds a grant without that scope, with the error code
+            `grant_exists`: revoke the grant on the instance first. Without this
+            field a sign-in asks for the scopes of the last one.
+    ForgejoNotificationsRequest:
+      type: object
+      required: [turnOn]
+      properties:
+        turnOn:
+          type: boolean
+          description: Whether the owner has started turning notifications on.
     StartGitHubConnectionRequest:
       type: object
       properties:
@@ -10249,7 +10316,9 @@ components:
         may already be in effect. `needs_reconnect` is no failure: a sign-in to
         the dashboard worked and a session started, but the forge had rejected
         the link stored for that account. `last_way_in` means the new link or
-        app would have ended the only way to sign in, so it was refused. A
+        app would have ended the only way to sign in, so it was refused.
+        `grant_exists` means Forgejo holds a grant with other scopes than the
+        sign-in asked for: revoke it on the instance, then sign in again. A
         client treats a
         value it doesn't know as a generic failure.
       x-extensible-enum:
@@ -10267,6 +10336,7 @@ components:
         - apply_failed
         - needs_reconnect
         - last_way_in
+        - grant_exists
     SetupInstallation:
       type: object
       required: [id, accountLogin, saved, suspended]
@@ -10351,7 +10421,9 @@ components:
           type: array
           items:
             type: string
-          description: The permissions the dashboard asks for, as Forgejo names them.
+          description: |-
+            The permissions the next sign-in asks for, as Forgejo names them.
+            `read:notification` is among them only once it was granted.
         instanceUrl:
           type: string
           description: |

@@ -170,13 +170,16 @@ func buildSetup(ctx context.Context, deps Deps) (SetupResponse, error) {
 
 	fj := SetupForgejo{
 		RedirectURI: deps.PublicOrigin + "/api/v1/connections/forgejo/callback",
-		Scopes:      oauth.ForgejoScopes(),
 		InstanceURL: publicForgejoURL(creds.ForgejoURL),
 		ClientID:    clientID,
 		Reachable:   true,
 	}
 	if forgejoLinked {
 		fj.Linked, fj.Account = true, creds.ForgejoAccount
+	}
+
+	if fj.Scopes, err = deps.ForgejoOAuth.ScopesFor(ctx, creds.ForgejoURL); err != nil {
+		return SetupResponse{}, fmt.Errorf("read forgejo scopes: %w", err)
 	}
 
 	if fj.Choices, err = setupForgejoChoices(ctx, deps.SettingsStore); err != nil {

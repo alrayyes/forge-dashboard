@@ -557,7 +557,8 @@ paths:
         chosen at begin, else `/`. Anything else redirects to `/login.html` with
         `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
         `not_linked`, `not_available`, `no_account`, `exchange_failed`,
-        `account_unreadable`, `forge_unreachable`, `rate_limited` or
+        `account_unreadable`, `forge_unreachable`, `rate_limited`,
+        `grant_exists` (see `SetupErrorCode`; Forgejo only) or
         `internal`. `forge_unreachable` means the forge didn't answer, or
         answered with a server error. When the account is the linked one but
         the forge has rejected the link stored for it (a revoked or expired
@@ -6041,6 +6042,12 @@ components:
             Never set because the instance was unreachable, rate limited or
             failing: those say nothing about the link. Cleared by a new sign-in
             or a disconnect.
+        forgejoNotifications:
+          type: boolean
+          description: |
+            True when the connected Forgejo link was granted
+            `read:notification`, so the forge's notifications can be read.
+            Absent otherwise.
         githubOAuthConfigured:
           type: boolean
           description: |
@@ -6238,6 +6245,8 @@ components:
         forgejoOAuthNeedsSignIn:
           type: boolean
         githubOAuthNeedsSignIn:
+          type: boolean
+        forgejoNotifications:
           type: boolean
         forgejoSignInEnabled:
           type: boolean
@@ -6661,7 +6670,9 @@ components:
           type: array
           items:
             type: string
-          description: The permissions the dashboard asks for, as Forgejo names them.
+          description: |-
+            The permissions the next sign-in asks for, as Forgejo names them.
+            `read:notification` is among them only once it was granted.
         instanceUrl:
           type: string
           description: |

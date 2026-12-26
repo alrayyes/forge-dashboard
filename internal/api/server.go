@@ -459,6 +459,7 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("POST /api/v1/connections/github", orHeldForGitHub(deps, heldGitHubStart(deps), auth.RequireAuth(deps.AuthStore)(handleGitHubConnectionStart(deps))))
 	mux.Handle("DELETE /api/v1/connections/github", auth.RequirePasskeySessionOnceRegistered(deps.AuthStore)(handleGitHubConnectionDelete(deps)))
 	mux.Handle("GET /api/v1/connections/github/callback", loginOrConnect(deps, githubForge, heldGitHubCallback(deps, orSignInAgain(deps.AuthStore, githubReturn(deps), auth.RequireAuth(deps.AuthStore)(deps.authStep(stepConnect, fixedProvider(githubForge), recordSuccess, handleGitHubConnectionCallback(deps)))))))
+	mux.Handle("PUT /api/v1/connections/forgejo/notifications", auth.RequireSession(deps.AuthStore)(handleForgejoNotificationsTurnOn(deps)))
 	mux.Handle("PUT /api/v1/connections/{forge}/sign-in", auth.RequireSession(deps.AuthStore)(handleConnectionSignIn(deps)))
 	mux.Handle("GET /api/v1/connections/github/app", orHeldForGitHub(deps, heldAppGet(deps), auth.RequireSession(deps.AuthStore)(handleGitHubAppGet(deps))))
 	mux.Handle("GET /api/v1/connections/github/app/unaccepted", auth.RequireSession(deps.AuthStore)(handleGitHubAppUnaccepted(deps)))

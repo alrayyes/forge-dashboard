@@ -365,7 +365,9 @@ func finish(ctx context.Context, conn *oauth.Forgejo, store oauth.TokenStore, st
 func begun(t *testing.T, conn *oauth.Forgejo, forge *fakeForgejo, instance string) url.Values {
 	t.Helper()
 
-	u, err := url.Parse(conn.BeginPublic(instance, "client-id", oauth.ReturnSetup))
+	raw, err := conn.BeginPublic(t.Context(), instance, "client-id", oauth.ReturnSetup, false)
+	require.NoError(t, err)
+	u, err := url.Parse(raw)
 	require.NoError(t, err)
 	forge.setChallenge(u.Query().Get("code_challenge"))
 
@@ -376,7 +378,9 @@ func TestForgejo_Begin_SendsTheBrowserToTheInstanceWithTheExactRedirectURI(t *te
 	t.Parallel()
 
 	conn := newForgejoConn(t, &memoryTokens{})
-	u, err := url.Parse(conn.BeginPublic("https://git.example.com/", "client-id", oauth.ReturnSetup))
+	raw, err := conn.BeginPublic(t.Context(), "https://git.example.com/", "client-id", oauth.ReturnSetup, false)
+	require.NoError(t, err)
+	u, err := url.Parse(raw)
 	require.NoError(t, err)
 
 	assert.Equal(t, "git.example.com", u.Host)
@@ -679,7 +683,9 @@ func TestForgejo_TokenRequests_NeverFollowARedirect(t *testing.T) {
 		t.Run("the code exchange", func(t *testing.T) {
 			store := &memoryTokens{}
 			conn := newForgejoConn(t, store)
-			consent, err := url.Parse(conn.BeginPublic(redirector.URL, "client-id", oauth.ReturnSetup))
+			rawURL, err := conn.BeginPublic(t.Context(), redirector.URL, "client-id", oauth.ReturnSetup, false)
+			require.NoError(t, err)
+			consent, err := url.Parse(rawURL)
 			require.NoError(t, err)
 			_, _, err = finish(t.Context(), conn, store, consent.Query().Get("state"), goodCode)
 

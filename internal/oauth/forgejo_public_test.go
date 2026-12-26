@@ -22,6 +22,23 @@ const forgejoScopes = "write:repository write:issue read:user"
 type memoryClients struct {
 	mu sync.Mutex
 	id string
+	// wants is what ForgejoWantsNotifications answers.
+	wants bool
+}
+
+func (m *memoryClients) ForgejoWantsNotifications(_ context.Context, _ string) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	return m.wants, nil
+}
+
+func (m *memoryClients) SaveForgejoNotificationGrant(_ context.Context, _ string, granted bool) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.wants = granted
+
+	return nil
 }
 
 func (m *memoryClients) OAuthClientID(_ context.Context, _ string) (string, error) {
@@ -61,7 +78,9 @@ func TestForgejo_BeginPublic_AsksForTheOwnersClientWithNoSecret(t *testing.T) {
 	t.Parallel()
 
 	conn := newPublicConn(t, &memoryTokens{}, &memoryClients{})
-	u, err := url.Parse(conn.BeginPublic("https://git.example.com", "owner-client", oauth.ReturnSetup))
+	raw, err := conn.BeginPublic(t.Context(), "https://git.example.com", "owner-client", oauth.ReturnSetup, false)
+	require.NoError(t, err)
+	u, err := url.Parse(raw)
 	require.NoError(t, err)
 
 	assert.Equal(t, "owner-client", u.Query().Get("client_id"))

@@ -68,6 +68,11 @@ type TokenStore interface {
 type ClientStore interface {
 	OAuthClientID(ctx context.Context, forge string) (string, error)
 	DeleteOAuthClientID(ctx context.Context, forge string) error
+	// ForgejoWantsNotifications says whether a sign-in on instance asks for
+	// the notification scope.
+	ForgejoWantsNotifications(ctx context.Context, instance string) (bool, error)
+	// SaveForgejoNotificationGrant records whether a sign-in asked for it.
+	SaveForgejoNotificationGrant(ctx context.Context, instance string, granted bool) error
 }
 
 // Link is a finished sign-in, ready to be stored.
@@ -80,7 +85,9 @@ type Link struct {
 	AvatarURL string
 	// ClientID is the public client the sign-in used.
 	ClientID string
-	Token    *oauth2.Token
+	// Notifications is true when the sign-in asked for read:notification.
+	Notifications bool
+	Token         *oauth2.Token
 }
 
 // SaveLink stores a finished sign-in over any earlier link, all of it or none
@@ -92,6 +99,39 @@ type SaveLink func(ctx context.Context, link Link) error
 // scope is given all of them, so they are requested explicitly.
 func ForgejoScopes() []string {
 	return []string{"write:repository", "write:issue", "read:user"}
+}
+
+// ForgejoNotificationScope reads the account's notifications. A link has it only
+// once its owner turned that on: Forgejo refuses a sign-in asking for other
+// scopes than the grant it holds, so it can't be added to every link.
+const ForgejoNotificationScope = "read:notification"
+
+// scopes is what a sign-in on instance asks for, in the order the grant has
+// them. turnOn adds the notification scope to a link that lacks it.
+func (f *Forgejo) scopes(ctx context.Context, instance string, turnOn bool) ([]string, error) {
+	want := turnOn
+
+	if !want && f.clients != nil {
+		var err error
+		if want, err = f.clients.ForgejoWantsNotifications(ctx, instance); err != nil {
+			return nil, fmt.Errorf("oauth: read the scopes to ask for: %w", err)
+		}
+	}
+
+	if want {
+		return append(ForgejoScopes(), ForgejoNotificationScope), nil
+	}
+
+	return ForgejoScopes(), nil
+}
+
+// ScopesFor is what a sign-in on instance would ask for now.
+func (f *Forgejo) ScopesFor(ctx context.Context, instance string) ([]string, error) {
+	if f == nil {
+		return ForgejoScopes(), nil
+	}
+
+	return f.scopes(ctx, strings.TrimSuffix(instance, "/"), false)
 }
 
 // Forgejo links one owner's Forgejo account with OAuth (#3951). It starts and
@@ -148,22 +188,35 @@ func (f *Forgejo) UseClientStore(c ClientStore) {
 }
 
 // BeginPublic starts a sign-in with a public client the owner registered on
-// instance, and returns the consent page URL. There is no secret.
-func (f *Forgejo) BeginPublic(instance, clientID string, to ReturnTo) string {
+// instance, and returns the consent page URL. There is no secret. turnOn asks
+// for the notification scope too.
+func (f *Forgejo) BeginPublic(ctx context.Context, instance, clientID string, to ReturnTo, turnOn bool) (string, error) {
 	instance = strings.TrimSuffix(instance, "/")
 
-	return f.flow.BeginAs(endpoint(instance), instance, clientID, ForgejoScopes(), to)
+	scopes, err := f.scopes(ctx, instance, turnOn)
+	if err != nil {
+		return "", err
+	}
+
+	return f.flow.BeginAs(endpoint(instance), instance, clientID, scopes, to), nil
 }
 
 // BeginHeld is BeginPublic for a board with no owner, started by the browser
 // that holds setup. Only FinishHeld completes it, so no signed-in request can.
 // It drops the one started before it.
-func (f *Forgejo) BeginHeld(instance, clientID string, to ReturnTo) (authURL, state string) {
+func (f *Forgejo) BeginHeld(ctx context.Context, instance, clientID string, to ReturnTo) (authURL, state string, err error) {
 	instance = strings.TrimSuffix(instance, "/")
 
-	return f.flow.beginHeld(instance, to, func(c *oauth2.Config) {
-		c.Endpoint, c.ClientID, c.ClientSecret, c.Scopes = endpoint(instance), clientID, "", ForgejoScopes()
+	scopes, err := f.scopes(ctx, instance, false)
+	if err != nil {
+		return "", "", err
+	}
+
+	authURL, state = f.flow.beginHeld(instance, to, func(c *oauth2.Config) {
+		c.Endpoint, c.ClientID, c.ClientSecret, c.Scopes = endpoint(instance), clientID, "", scopes
 	})
+
+	return authURL, state, nil
 }
 
 // endpoint is Forgejo's own OAuth routes on instance. Credentials go in the
@@ -197,7 +250,7 @@ func (f *Forgejo) finish(ctx context.Context, state, code string, held bool, sav
 	// From the exchange until the new pair is stored, the old one is refused.
 	defer f.signInStarted()()
 
-	token, instance, clientID, err := f.flow.complete(ctx, state, code, held)
+	token, instance, clientID, scopes, err := f.flow.complete(ctx, state, code, held)
 	if err != nil {
 		return "", "", err
 	}
@@ -216,7 +269,7 @@ func (f *Forgejo) finish(ctx context.Context, state, code string, held bool, sav
 		return "", "", fmt.Errorf("%w: disconnected during the sign-in", ErrInvalidState)
 	}
 
-	if err := save(ctx, Link{Instance: instance, Account: account, AccountID: who.ID, AvatarURL: who.AvatarURL, ClientID: clientID, Token: token}); err != nil {
+	if err := save(ctx, Link{Instance: instance, Account: account, AccountID: who.ID, AvatarURL: who.AvatarURL, ClientID: clientID, Notifications: slices.Contains(scopes, ForgejoNotificationScope), Token: token}); err != nil {
 		return "", "", fmt.Errorf("oauth: store link: %w", err)
 	}
 

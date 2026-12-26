@@ -37,6 +37,9 @@ type SettingsResponse struct {
 	// token was rejected, so only signing in again revives it. Absent otherwise,
 	// and never set by a forge that was merely unreachable.
 	ForgejoOAuthNeedsSignIn bool `json:"forgejoOAuthNeedsSignIn,omitempty"`
+	// ForgejoNotifications is true when the connected link can read the
+	// account's notifications. Absent otherwise.
+	ForgejoNotifications bool `json:"forgejoNotifications,omitempty"`
 
 	// GitHubOAuthConfigured and GitHubOAuthConnected (#3951) say whether there
 	// is a GitHub App to sign in through, and whether an account is linked.
@@ -723,6 +726,7 @@ type SettingsSummary struct {
 	GitHubOAuthConfigured     bool     `json:"githubOAuthConfigured"`
 	GitHubOAuthConnected      bool     `json:"githubOAuthConnected"`
 	ForgejoOAuthNeedsSignIn   bool     `json:"forgejoOAuthNeedsSignIn,omitempty"`
+	ForgejoNotifications      bool     `json:"forgejoNotifications,omitempty"`
 	GitHubOAuthNeedsSignIn    bool     `json:"githubOAuthNeedsSignIn,omitempty"`
 	ForgejoSignInEnabled      bool     `json:"forgejoSignInEnabled,omitempty"`
 	GitHubSignInEnabled       bool     `json:"githubSignInEnabled,omitempty"`
@@ -809,6 +813,21 @@ func linkedAvatar(ctx context.Context, deps Deps, forge string, fill func()) str
 	return avatar
 }
 
+// linksNeedingSignIn says which links the forge stopped accepting.
+func linksNeedingSignIn(ctx context.Context, deps Deps) (forgejo, github bool, err error) {
+	forgejo, err = deps.SettingsStore.OAuthNeedsSignIn(ctx, forgejoForge)
+	if err != nil {
+		return false, false, fmt.Errorf("reading the Forgejo link: %w", err)
+	}
+
+	github, err = deps.SettingsStore.OAuthNeedsSignIn(ctx, githubForge)
+	if err != nil {
+		return false, false, fmt.Errorf("reading the GitHub link: %w", err)
+	}
+
+	return forgejo, github, nil
+}
+
 // resolveSettingsSummary reads u's saved settings without writing any: no
 // webhook credentials are created, and the ones that exist are reduced to a
 // flag. A user with no saved row gets the zero settings. It is the one builder
@@ -829,17 +848,17 @@ func resolveSettingsSummary(ctx context.Context, deps Deps) (SettingsSummary, er
 		return SettingsSummary{}, couldNotLoadSettings(err)
 	}
 
-	forgejoNeedsSignIn, err := deps.SettingsStore.OAuthNeedsSignIn(ctx, forgejoForge)
-	if err != nil {
-		return SettingsSummary{}, couldNotLoadSettings(err)
-	}
-
-	githubNeedsSignIn, err := deps.SettingsStore.OAuthNeedsSignIn(ctx, githubForge)
+	forgejoNeedsSignIn, githubNeedsSignIn, err := linksNeedingSignIn(ctx, deps)
 	if err != nil {
 		return SettingsSummary{}, couldNotLoadSettings(err)
 	}
 
 	forgejoSignIn, githubSignIn, err := signInOptIns(ctx, deps)
+	if err != nil {
+		return SettingsSummary{}, couldNotLoadSettings(err)
+	}
+
+	forgejoNotifications, err := forgejoNotificationsOn(ctx, deps, full.ForgejoURL, connected)
 	if err != nil {
 		return SettingsSummary{}, couldNotLoadSettings(err)
 	}
@@ -857,6 +876,7 @@ func resolveSettingsSummary(ctx context.Context, deps Deps) (SettingsSummary, er
 		GitHubOAuthConfigured:     deps.GitHubOAuth.Configured(),
 		GitHubOAuthConnected:      githubConnected,
 		ForgejoOAuthNeedsSignIn:   forgejoNeedsSignIn,
+		ForgejoNotifications:      forgejoNotifications,
 		GitHubOAuthNeedsSignIn:    githubNeedsSignIn,
 		ForgejoSignInEnabled:      forgejoSignIn,
 		GitHubSignInEnabled:       githubSignIn,

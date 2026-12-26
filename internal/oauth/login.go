@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
 
 	"github.com/alrayyes/forge-dashboard/internal/settings"
@@ -44,7 +45,12 @@ func (f *Forgejo) BeginLogin(ctx context.Context, instance, client, next string)
 		return "", "", ErrNotConfigured
 	}
 
-	return f.flow.BeginLoginAs(endpoint(instance), instance, clientID, ForgejoScopes(), client, next)
+	scopes, err := f.scopes(ctx, instance, false)
+	if err != nil {
+		return "", "", err
+	}
+
+	return f.flow.BeginLoginAs(endpoint(instance), instance, clientID, scopes, client, next)
 }
 
 // LoginIdentity is who a forge says completed a sign-in, and where to go next.
@@ -200,4 +206,13 @@ func (f *Forgejo) renewLink(ctx context.Context, since int, res LoginResult, acc
 
 	f.signInPairs++
 	f.source = nil
+
+	if f.clients == nil {
+		return
+	}
+
+	granted := slices.Contains(res.Scopes, ForgejoNotificationScope)
+	if err := f.clients.SaveForgejoNotificationGrant(ctx, res.Instance, granted); err != nil {
+		slog.Warn("oauth: could not record the sign-in's scopes", "error", err)
+	}
 }
