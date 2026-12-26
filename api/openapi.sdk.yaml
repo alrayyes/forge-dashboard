@@ -84,9 +84,11 @@ tags:
       token from this tag's own token endpoints (see `bearerAuth` in
       `components.securitySchemes`) — a script can use the same API a
       signed-in browser does, with no WebAuthn ceremony of its own to
-      perform. Their 401 response is identical either way: "no valid
-      session cookie was presented" in an individual endpoint's own
-      description below means neither credential was.
+      perform. An operation that lists only `cookieAuth` takes the session
+      cookie alone and refuses a token with 403. The 401 response is
+      identical either way: "no valid session cookie was presented" in an
+      individual endpoint's own description below means neither credential
+      was.
   - name: settings
     description: The signed-in user's own GitHub/Forgejo credentials.
   - name: pull-requests
@@ -280,86 +282,6 @@ paths:
                 $ref: "#/components/schemas/SettingsResponse"
         "401":
           description: No valid session cookie was presented.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-    put:
-      operationId: putSettings
-      x-mcp-excluded: "Not offered to MCP clients: it saves forge credentials, which only the owner enters."
-      summary: Save the signed-in user's forge configuration
-      description: |
-        Changes only the fields the request sends. An omitted field, or one
-        sent as `null`, keeps what is saved; an empty string, an empty list
-        or `false` clears it. No save takes a token. The dashboard reads a
-        forge through the account linked with OAuth
-        (`/api/v1/connections/{forge}`) or a GitHub App installation, and no
-        save changes those. A GitHub App connection posts Dependabot
-        commands as the linked GitHub account.
-
-        When the save changes `forgejoUrl`, the
-        dashboard rebuilds its forge connections and starts refreshing from
-        them. Any other save keeps the running
-        connections, and open dashboard streams are told the new choices.
-        Two saves rebuild without such a change. One comes after any rebuild
-        that failed, whatever asked for it. The other sends the token or
-        `forgejoUrl` while a GitHub App installation is in use, so a permission accepted on GitHub is
-        read at once.
-
-        The response holds what is saved afterwards, as a following
-        `GET /api/v1/settings` reports it.
-
-        Saving a `forgejoUrl` that names another instance than the one the
-        Forgejo choices were made on deletes those choices: the repositories
-        ignored or set to auto-update, the armed auto-merges, the queued
-        actions, and the hidden pull requests and webhook deliveries kept per
-        repository. They are keyed by `owner/repo`, so they would otherwise
-        act on a same-named repository of the new instance. The delete and
-        the save are one transaction: a save that fails changes neither. The
-        same address in another spelling (case, a default port, a trailing
-        slash) keeps them, and so does a token refresh. GitHub's choices are
-        never touched.
-      tags: [settings]
-      security: [{ bearerAuth: [] }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/SettingsRequest"
-      responses:
-        "200":
-          description: Saved.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SettingsResponse"
-        "400":
-          description: |
-            The request body wasn't valid JSON, or a property in it wasn't
-            acceptable.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "401":
-          description: No valid session cookie was presented.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "500":
-          description: |
-            Two cases share this status; both answer the `Error` body and
-            differ only in `error`.
-
-            - `could not save settings`: nothing was saved.
-            - `settings saved, but the dashboard could not apply them yet; it
-              keeps whatever connection it had`: the settings were saved, but
-              the running sources could not be rebuilt from them, because the
-              saved settings couldn't be read back (a timeout, or a database
-              or decryption failure). The new configuration is not in effect,
-              so a client must not show it as such. Saving again retries.
           content:
             application/json:
               schema:
@@ -5877,7 +5799,7 @@ components:
             How the session began. A `forge` session started with a connected
             forge account and can't disconnect a forge or add a passkey while one
             is registered, or remove the last passkey. A request with a personal API token and no cookie
-            reports `passkey`, since a token can do both.
+            reports `passkey`.
     SettingsResponse:
       type: object
       description: |
@@ -6202,80 +6124,6 @@ components:
           enum: ["", light, dark]
         timezone:
           type: string
-    SettingsRequest:
-      type: object
-      description: |
-        Changes the signed-in user's saved GitHub/Forgejo configuration. A
-        property left out keeps what is saved, and an empty value clears it.
-        The forges are connected with OAuth and the GitHub App, not through
-        this request.
-        Theme isn't settable here at all — see PUT /api/v1/settings/theme.
-      properties:
-        forgejoUrl:
-          type: [string, "null"]
-          maxLength: 2048
-          description: |
-            Must be a plain `http://` or `https://` base URL with a host,
-            optionally with a path prefix. One that carries a username,
-            password, query string or fragment, or has another scheme, is a
-            400 naming `forgejoUrl`, and nothing is saved. The error never
-            repeats the URL.
-        renovateRebaseLabel:
-          type: [string, "null"]
-          maxLength: 100
-        renovateAuthors:
-          type: [array, "null"]
-          maxItems: 20
-          items:
-            type: string
-            maxLength: 64
-            pattern: "^[^,]*$"
-          description: |
-            Replaces the saved list; an empty one clears it, and omitting the
-            property keeps it. Entries are trimmed; blanks and repeats
-            (ignoring case) are dropped.
-        botRebaseLabel:
-          type: [string, "null"]
-          maxLength: 100
-          description: |
-            SettingsResponse.botRebaseLabel. It saves the same value as
-            renovateRebaseLabel, so a client can send back the whole object it
-            read with either one changed: of two different values, the one that
-            differs from what is saved wins. A 400 naming `botRebaseLabel`,
-            with nothing saved, only when both differ from what is saved and
-            from each other.
-        botAuthors:
-          type: [array, "null"]
-          maxItems: 20
-          items:
-            type: string
-            maxLength: 64
-            pattern: "^[^,]*$"
-          description: |
-            SettingsResponse.botAuthors. It replaces the same list as
-            renovateAuthors, with the same trimming. Of two different lists,
-            compared once trimmed, the one that differs from what is saved
-            wins. A 400 naming `botAuthors`, with nothing saved, only when both
-            differ from what is saved and from each other.
-        hideDependencyDashboard:
-          type: [boolean, "null"]
-          description: |
-            Replaces the saved choice; omitting the property keeps it. See
-            SettingsResponse.hideDependencyDashboard.
-        ignoredTitles:
-          type: [array, "null"]
-          maxItems: 20
-          items:
-            type: string
-            maxLength: 200
-          description: |
-            Replaces the saved list; an empty one clears it, and omitting the
-            property keeps it. Entries are trimmed; blanks and repeats (ignoring case) are dropped. Each
-            must compile as a Go RE2 regular expression: one that does not
-            is a 400 naming `ignoredTitles` and the entry, with the reason in
-            plain words ("ignoredTitles entry 2, "(": missing closing )"),
-            and nothing is saved. More than 20 entries, or an entry over 200
-            characters, is a 400 too. See SettingsResponse.ignoredTitles.
     StartGitHubConnectionRequest:
       type: object
       properties:

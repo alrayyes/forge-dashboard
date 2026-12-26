@@ -192,11 +192,15 @@ curl -H "Authorization: Bearer fdb_<the-generated-token>" \
   http://localhost:8080/api/v1/dashboard
 ```
 
-against any endpoint the frontend itself calls, `RequireAuth` accepts either
-credential (session cookie or a live token) the same way. The one exception is
-the saved filters of the web UI (`/api/v1/settings/filter-state`): that is the
-browser's own state, so it takes a session cookie only and answers a token
-with 403. Each save is logged with the user agent, so a filter that changed by
+against the endpoints the frontend calls, `RequireAuth` accepts either
+credential (session cookie or a live token) the same way. The exceptions take a
+session cookie only (`RequireSession`) and answer a token with 403. They are
+what belongs to the browser, and some changes to the account: the saved filters
+of the web UI (`/api/v1/settings/filter-state`), adding a passkey, renaming or
+removing one, creating or revoking a token, and saving the forge settings
+(`PUT /api/v1/settings`). The spec lists those with `cookieAuth` alone. A token
+still reads the passkeys, tokens and settings, and sets the theme and time zone.
+Each filter save is logged with the user agent, so a filter that changed by
 itself can be traced to the client that wrote it. The raw value is shown exactly
 once, right after generating it — only its hash is stored, so losing it means
 generating a new one, same as any other bearer credential. Settings lists every
@@ -686,7 +690,8 @@ in with a passkey to do any of them. With no passkey registered, a forge session
 may add one, since the owner could otherwise never have a passkey again (it
 saves one and no more), and may disconnect a forge if another way in remains.
 
-A personal API token isn't a session and is not affected. Settings reads the
+This rule is about forge sessions. What a personal API token is refused is
+listed under [API tokens](#api-tokens). Settings reads the
 session's `kind` from `GET /api/v1/auth/session` and, once a passkey is
 registered, shows Add passkey and Disconnect locked in a forge session, with the
 reason "sign in with a passkey to do this". With one passkey, its Remove is
