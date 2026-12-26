@@ -88,11 +88,9 @@
     const { all = 0, ...forges } = counts?.forge ?? {};
     return { "": all, ...forges } as Record<string, number>;
   });
-  const forgeIds = $derived(
-    Object.keys(forgeCounts)
-      .filter((id) => id)
-      .sort((a, b) => a.localeCompare(b)),
-  );
+  // Every forge set up, with or without milestones: only configuration hides
+  // the Forge group (#6171).
+  const forgeIds = $derived((data?.forges ?? []).map((f) => f.forge).sort());
   // A group with nothing picked shows the value all its results share. State
   // starts on Open and has no such choice.
   const due = $derived(choiceGroup(filters.due, "any", counts?.due ?? {}));
@@ -326,7 +324,7 @@
                 All
               </FilterPill>
               {#each forgeIds as id (id)}
-                {@const n = forgeCounts[id]}
+                {@const n = forgeCounts[id] ?? 0}
                 {@const pressed = forge.pressed(id)}
                 <FilterPill
                   forge={id}

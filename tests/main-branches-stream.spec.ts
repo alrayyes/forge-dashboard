@@ -157,7 +157,10 @@ test.describe('main branches on the dashboard stream', () => {
       'aria-checked',
       'true',
     );
-    await expect(chip('Forge', /^Forgejo/)).toHaveCount(0);
+    await expect(chip('Forge', /^Forgejo/)).toHaveAttribute(
+      'data-no-match',
+      'true',
+    );
   });
 
   test('with the stream closed the page reads the rows once more', async ({

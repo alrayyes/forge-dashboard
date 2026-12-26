@@ -141,8 +141,7 @@ test('pressing it returns every group to its default and keeps focus in the bar'
   page,
 }) => {
   await open(page);
-  // The forge first: a status that leaves one forge hides that forge's pill
-  // (#7724).
+  // The forge first, while both forges have rows under every status.
   await page
     .getByRole('radiogroup', { name: 'Forge' })
     .getByRole('radio', { name: /^GitHub/ })

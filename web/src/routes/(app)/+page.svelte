@@ -149,7 +149,6 @@
     DEFAULT_FILTER,
     duration,
     chipCounts,
-    offeredForges,
     offeredStatuses,
     authorOptions,
     sharedAuthor,
@@ -544,10 +543,13 @@
       authorHost.contains(document.activeElement)
     );
   });
-  // A forge pill is offered only when clicking it would show
-  // something, and the active one stays (#1427).
+  // An alerts choice no row would show under is dimmed (#1427).
   const statusOffered = $derived(offeredStatuses(scoped, filter));
-  const forgeOffered = $derived(offeredForges(scoped, filter));
+  // Every forge set up, so only configuration hides the group (#6171).
+  const configuredForges = $derived.by(() => {
+    void data;
+    return forgeIds();
+  });
   const advisoryOffered = $derived(offeredAdvisories(scoped, filter));
   // The forges whose advisories can't be read at all, each with the one cause
   // its rows share, so the notices come from the rows, not from a forge's name.
@@ -2161,7 +2163,11 @@
             shared={groups.status.shared}
             onselect={setStatus}
           />
-          <FilterGroup label="Forge" id="mb-forge">
+          <FilterGroup
+            label="Forge"
+            id="mb-forge"
+            hidden={configuredForges.length < 2}
+          >
             <FilterPill
               hidden={groups.forge.shared !== undefined}
               pressed={groups.forge.pressed("all")}
@@ -2169,11 +2175,13 @@
             >
               All
             </FilterPill>
-            {#each forgeIds().filter( (f) => forgeOffered.has(f) ) as forge (forge)}
+            {#each configuredForges as forge (forge)}
               <FilterPill
                 {forge}
                 pressed={groups.forge.pressed(forge)}
                 count={chips.forge[forge]}
+                noMatch={chips.forge[forge] === 0 &&
+                  !groups.forge.pressed(forge)}
                 onclick={() => groups.forge.press(forge, setForge)}
               >
                 {forgeLabelOf(forge)}

@@ -23,15 +23,16 @@ See [what replaces **All**](what-a-filter-shows-with-nothing-picked.md).
 ## Dimmed choices
 
 The quick pills and the **Auto-merge**, **Refs**, **From** and **Blocked**
-groups never change shape, and neither do the groups on the Branches page apart
-from **Forge**: every choice is drawn. One that matches nothing with the other
+groups never change shape, and neither do the groups on the Branches page: every
+choice is drawn. One that matches nothing with the other
 filters is dimmed, and its tooltip and a screen reader say why. The picked one
 is never dimmed, so you can take it off.
 
-You can still press a dimmed choice, except a **Forge** pill, which takes focus
-and shows the reason instead. Each pill keeps a count from the same pool, so it
-moves with every filter. **All**, **Any** and **Anyone** have no count. There's
-no **Forge** group when only one forge is configured.
+You can still press a dimmed choice, except a **Forge** pill on Pull requests,
+Releases, Bots and Issues, which takes focus and shows the reason instead. Each
+pill keeps a count from the same pool, so it moves with every filter. **All**,
+**Any** and **Anyone** have no count. Every configured forge has a pill, and
+there's no **Forge** group when only one is configured.
 
 ## Filters that leave the bar
 

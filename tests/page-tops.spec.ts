@@ -231,8 +231,9 @@ test.describe('the Branches page drops its summary line (#1325)', () => {
     );
     await expect(page.locator('#mb-summary')).toHaveCount(0);
     await expect(page.getByText(/\d+ tracked/)).toHaveCount(0);
-    // Status and Forge each have an All pill with the total.
-    await expect(page.getByRole('radio', { name: /^All$/ })).toHaveCount(2);
+    // Status has an All pill with the total. Only GitHub is set up here, so
+    // there's no Forge group (#6171).
+    await expect(page.getByRole('radio', { name: /^All$/ })).toHaveCount(1);
     await expect(
       page.getByRole('radio', { name: /^Failing 1$/ }),
     ).toBeVisible();

@@ -203,13 +203,20 @@ test.describe('forge buttons on Insights (#1427)', () => {
     }
   });
 
-  test('a forge with nothing to chart is not offered', async ({ page }) => {
-    // One forge is all there is, so the whole Forge filter is left out (#4273).
+  test('a forge with nothing to chart is dimmed, not left out (#6171)', async ({
+    page,
+  }) => {
     await open(page, '/insights.html', [pr(1)]);
-    await expect(page.locator('input[data-col="title"]')).toBeVisible();
-    await expect(forgeGroup(page)).toBeHidden();
-    await expect(forgePill(page, 'github')).toBeHidden();
-    await expect(forgePill(page, 'forgejo')).toBeHidden();
+    await page.getByRole('tab', { name: 'Pull requests', exact: true }).click();
+    await expect(forgePill(page, 'github')).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await expect(forgePill(page, '')).toBeHidden();
+    await expect(forgePill(page, 'forgejo')).toHaveAttribute(
+      'data-no-match',
+      'true',
+    );
   });
 
   test('picking a repo that leaves one forge shows that forge for All', async ({
@@ -232,7 +239,10 @@ test.describe('forge buttons on Insights (#1427)', () => {
       'true',
     );
     await expect(forgePill(page, '')).toBeHidden();
-    await expect(forgePill(page, 'forgejo')).toBeHidden();
+    await expect(forgePill(page, 'forgejo')).toHaveAttribute(
+      'data-no-match',
+      'true',
+    );
   });
 
   test('a forge you picked stays offered after a reload that finds nothing on it', async ({

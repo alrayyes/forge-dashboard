@@ -245,8 +245,8 @@ stay in the page. Wider screens keep them inline and draw no button.
 **Author** is the pull request page's control, filtering on who wrote the newest
 commit: tick one or more, and a row matching any of them stays. Each author
 shows how many rows ticking it would give, and a bot account carries a **bot**
-tag in place of `[bot]`. The control is there when the other filters leave rows
-by at least two authors, or when an author is picked. A picked author with no row
+tag in place of `[bot]`. The control is there while the other filters leave a
+row with an author to list, or an author is picked. A picked author with no row
 left stays at 0, so it can be cleared.
 
 **Committed** keeps rows whose newest commit is under 1 hour, 24 hours, 7 days
@@ -277,8 +277,9 @@ The Branches item in the navigation draws the status counts over every branch,
 whatever the filter, the unknown ones with the question-mark glyph and an
 "unknown" in its spoken name. A status pill that no row would show under, given
 the search and the other pills, is dimmed, says why and can still be pressed;
-the one that is active is never dimmed. A forge pill is offered only when a row
-would show under it, or while it is active. See [Choices with no
+the one that is active is never dimmed. A forge pill that no row would show
+under is dimmed the same way and can still be pressed, and the Forge group is
+left out only when one forge is configured. See [Choices with no
 results](pull-request-pages.md#choices-with-no-results). The forge group and a
 search box narrow the list further; search (**Search repos, commit messages,
 authors, jobs**) matches the repo, branch, commit, author, and failing job

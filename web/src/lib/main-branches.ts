@@ -802,25 +802,6 @@ export function offeredStatuses(
   return offered;
 }
 
-// The forge pills worth offering, the same way: given the status and the
-// search, plus "All forges" and the one that is active.
-export function offeredForges(
-  branches: MainBranch[],
-  filter: MainBranchFilter,
-): Set<ForgeFilter> {
-  const offered = new Set<ForgeFilter>(['all', filter.forge]);
-  // A forge the server reports is registered when the page reads, so
-  // forgeIds() lists it and the page gives it a pill.
-  const seen = new Set<ForgeFilter>();
-  for (const b of applyFilter(branches, { ...filter, forge: 'all' }))
-    seen.add(b.forge as ForgeFilter);
-  // A board on one forge has no forge to choose between. On any other, the one
-  // forge the rows are all on is offered too: it takes All's place (#8585).
-  const boardForges = new Set(branches.map((b) => b.forge));
-  if (boardForges.size > 1) for (const f of seen) offered.add(f);
-  return offered;
-}
-
 // Per-forge counts for the toggle, from the rows themselves: one key for
 // each forge forgeIds() lists, so a forge the server added is counted too.
 export function forgeCounts(branches: MainBranch[]): Record<string, number> {
@@ -874,20 +855,13 @@ export function branchChoiceGroups(
   filter: MainBranchFilter,
   chips: ReturnType<typeof chipCounts>,
 ) {
-  const offered = offeredForges(branches, filter);
   const status = Object.fromEntries(
     STATUS_KEYS.map((key) => [key, statusCount(chips.status, key)]),
-  );
-  // Only a forge with a pill can stand in for All.
-  const forge = Object.fromEntries(
-    Object.entries(chips.forge).filter(([key]) =>
-      offered.has(key as ForgeFilter),
-    ),
   );
   const { types, ...packages } = chips.package;
   return {
     status: choiceGroup<StatusPill>(filter.status, 'all', status),
-    forge: choiceGroup<ForgeFilter>(filter.forge, 'all', forge),
+    forge: choiceGroup<ForgeFilter>(filter.forge, 'all', chips.forge),
     // Unread alert lists make rows Unknown for now, which is no answer to show.
     advisories: choiceGroup<AdvisoryFilter>(
       filter.advisories,

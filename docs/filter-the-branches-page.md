@@ -20,14 +20,15 @@ many rows choosing it would give. A group's own pick never narrows its counts.
 - **Package**: Any, each package type the latest releases published, and None
   for rows with no package.
 - **Author**: tick one or more people. It filters on who wrote the newest
-  commit. A bot shows a **bot** tag. The control appears once the rows have at
-  least two authors.
+  commit. A bot shows a **bot** tag. You see the control if there's an author to
+  list, or one is picked.
 - **Committed**: newest commit under 1 hour, 24 hours, 7 days or 30 days old.
 
-Every **Status**, **Alerts**, **Release** and **Package** pill shows.
+Every **Forge**, **Status**, **Alerts**, **Release** and **Package** pill shows.
 One with no rows is dimmed, and its tooltip and a screen reader say why. You can
-still press it, and your pick is never dimmed. A **Forge** pill is offered only
-when a row would show under it, or while picked.
+still press it, and your pick is never dimmed. There's no **Forge** group when
+only one forge is configured. When every row is on one forge, its pill shows
+picked in place of **All**.
 
 ## Search
 
