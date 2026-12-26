@@ -30,6 +30,7 @@ func ReadDelivery(h http.Header, body []byte) dashboard.Delivery {
 	d.RunStart = readRunStart(body)
 	d.RunCommit = readRunCommit(body)
 	d.Run = readRunFact(d.Action, body)
+	d.Scheduled = readScheduledRun(d.Action, body)
 	handling, declared := webhookHandlings.Find(event, d.Action)
 	if !declared {
 		d.FallBack(event)

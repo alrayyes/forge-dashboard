@@ -16233,6 +16233,24 @@ components:
           format: date-time
           description: When the commit was made, or null when the forge didn't say.
 
+    ScheduledFailure:
+      type: object
+      required: [workflow, url, commit, finishedAt]
+      description: A scheduled workflow whose newest finished run failed.
+      properties:
+        workflow:
+          type: string
+          description: The workflow's file name, such as "nightly.yml".
+        url:
+          type: string
+          description: The failed run's page on the forge.
+        commit:
+          type: string
+          description: The commit the run was on.
+        finishedAt:
+          type: [string, "null"]
+          format: date-time
+          description: When the run finished, or null when the forge didn't say.
     MainBranch:
       type: object
       required:
@@ -16355,6 +16373,19 @@ components:
             it is counted from. Absent when the branch holds nothing more, when
             there is no release, and for a Forgejo row, which isn't compared
             yet. Kept with the row, so reading it costs no forge request.
+        scheduledFailures:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScheduledFailure"
+          description: |
+            Each scheduled workflow of the repository whose newest finished
+            scheduled run failed, ordered by workflow. A later successful
+            scheduled run of the same workflow removes its entry; a cancelled
+            or skipped one changes nothing. The server learns them from
+            workflow run webhooks and, on Forgejo, also from the runs list it
+            already reads for the row, so they cost no forge request of their
+            own. A GitHub repository with no webhook reports none. Absent when
+            there are none.
         deployments:
           type: array
           items:

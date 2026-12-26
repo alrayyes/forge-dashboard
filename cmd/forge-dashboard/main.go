@@ -502,7 +502,7 @@ func run() error {
 	deps.GitHubAppRuntime = appRuntime
 	deps.GitHubAppVerifier = githubAppVerifier{inner: github.NewAppVerifier(githubAPIBaseURL)}
 	deps.GitHubAppCreator = githubAppCreator{inner: github.NewAppManifests(githubAPIBaseURL)}
-	deps.BuildSources = buildSourcesWith(&githubCacheSet{linked: deps.GitHubOAuth, ownBot: appRuntime.ownBot, clientFailures: newAppClientFailures(serverEvents, time.Now)}, authStore, requestLogWriter, appRuntime.app, deps.APIStats, deps.ForgejoOAuth)
+	deps.BuildSources = buildSourcesWith(&githubCacheSet{linked: deps.GitHubOAuth, ownBot: appRuntime.ownBot, clientFailures: newAppClientFailures(serverEvents, time.Now)}, authStore, requestLogWriter, appRuntime.app, deps.APIStats, deps.ForgejoOAuth, settingsStore)
 
 	startDashboardAtBoot(ctx, settingsStore, deps.BuildSources, service)
 	slog.Info("starting", "version", version, "addr", addr, "refreshInterval", refreshInterval, "ciPollInterval", ciPollInterval)
@@ -885,12 +885,12 @@ func (c *githubCacheSet) forApp(appID int64) *githubCaches {
 // a saved or removed App applies to the next one with no restart. The caches
 // start over when the App's ID changes (#5337).
 func buildSourcesFor(authStore *auth.Store, requestLogWriter *requestlog.Writer, app func() (int64, []byte), stats *apistats.Counters, linked *oauth.Forgejo, linkedGitHub *oauth.GitHub) func(c settings.Credentials) []dashboard.Source {
-	return buildSourcesWith(&githubCacheSet{linked: linkedGitHub}, authStore, requestLogWriter, app, stats, linked)
+	return buildSourcesWith(&githubCacheSet{linked: linkedGitHub}, authStore, requestLogWriter, app, stats, linked, nil)
 }
 
 // buildSourcesWith is buildSourcesFor with the cache set it resets given, so a
 // test can watch it.
-func buildSourcesWith(cacheSet *githubCacheSet, authStore *auth.Store, requestLogWriter *requestlog.Writer, app func() (int64, []byte), stats *apistats.Counters, linked *oauth.Forgejo) func(c settings.Credentials) []dashboard.Source {
+func buildSourcesWith(cacheSet *githubCacheSet, authStore *auth.Store, requestLogWriter *requestlog.Writer, app func() (int64, []byte), stats *apistats.Counters, linked *oauth.Forgejo, scheduled dashboard.ScheduledRunRecorder) func(c settings.Credentials) []dashboard.Source {
 	linkedGitHub := cacheSet.linked
 	scanner := newAdvisoryScanner(os.Getenv("OSV_ADVISORIES"), slog.Default())
 	// One cache for every client this closure builds: a login or a settings
@@ -912,7 +912,7 @@ func buildSourcesWith(cacheSet *githubCacheSet, authStore *auth.Store, requestLo
 			sources = append(sources, src)
 		}
 
-		if src := buildForgejoSource(c, forgejoDeps{recorder: recorder, scanner: scanner, cache: advisoryCache, stats: stats, linked: linked}); src != nil {
+		if src := buildForgejoSource(c, forgejoDeps{recorder: recorder, scanner: scanner, cache: advisoryCache, stats: stats, linked: linked, scheduled: scheduled}); src != nil {
 			sources = append(sources, src)
 		}
 
@@ -927,6 +927,8 @@ type forgejoDeps struct {
 	cache    *forgejo.AdvisoryCache
 	stats    *apistats.Counters
 	linked   *oauth.Forgejo
+	// scheduled keeps the scheduled runs a client's reads see.
+	scheduled dashboard.ScheduledRunRecorder
 }
 
 // buildForgejoSource is the Forgejo source c asks for, or nil: it takes a
@@ -953,6 +955,7 @@ func buildForgejoSource(c settings.Credentials, d forgejoDeps) dashboard.Source 
 	}
 
 	client.SetAdvisoryScanner(d.scanner)
+	client.SetScheduledRunRecorder(d.scheduled)
 	client.ShareAdvisoryCache(d.cache)
 	client.SetStats(d.stats, credential)
 	if c.WebhookToken != "" {

@@ -42,7 +42,9 @@ see [Configuration](docs/configuration.md).
 The pages:
 
 - **Branches**. The CI status of every default branch, latest commit first, and
-  the GitHub ones with merged work that isn't released yet.
+  the GitHub ones with merged work that isn't released yet. The API and MCP
+  server also report each scheduled workflow whose last run failed; no page
+  shows that yet.
 - **Pull requests**. Open pull requests across both forges, with CI status,
   filters, sorting, and an update-all action. A row someone else wrote is marked
   "Outside contributor" or "First-time contributor", and so is its details
