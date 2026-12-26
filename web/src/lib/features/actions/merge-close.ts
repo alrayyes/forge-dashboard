@@ -181,6 +181,8 @@ export function wireMergeClose(page: MergeClosePage) {
   });
 
   return {
+    // For a run over several, which says the commit it showed (#6208).
+    mergeShown: doMerge,
     mergeOffer,
     mergeActionCell,
     autoMergeState,
