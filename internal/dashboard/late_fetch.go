@@ -152,7 +152,6 @@ func (a *Aggregator) applyLate(ctx context.Context, f *flight, sr sourceResult) 
 		return
 	}
 	a.sayBranchStatus(ctx, news)
-	a.noteSpendOf(f.i, sr.Result)
 	logRateLimitTransitions(previous.Forges, snap.Forges)
 	a.publish(ctx, snap)
 	a.runWrites(ctx, snap)
@@ -200,6 +199,9 @@ func (a *Aggregator) foldLate(ctx context.Context, f *flight, sr sourceResult) (
 	if !eff.wrote {
 		return Snapshot{}, Snapshot{}, branchStatusNews{}, false
 	}
+	// Before the board shows the rows: a scheduled refresh that sees them has to
+	// see what reading them cost too (#8779).
+	a.noteSpendOf(f.i, sr.Result)
 	a.applyBotRequests(eff.asRead, f.seq, eff.covers)
 	a.annotateUnderLock(next.snap.PullRequests, f.seq, eff.covers, read)
 	// Handed back, not said here: the recorder writes to storage, which mu
