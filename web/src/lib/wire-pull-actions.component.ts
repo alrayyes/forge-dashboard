@@ -447,15 +447,14 @@ test("a same-title group merges with the row's own offer and the shown head", ()
   const same = made.same as Rec;
   expect(same.root).toBe(rowsEl);
   made.mergeApi.mergeOffer = () => 'the offer';
+  made.mergeApi.mergeActionCell = (item: Rec) => item.settled ?? null;
   const sent: unknown[] = [];
   made.mergeApi.mergeShown = (...args: unknown[]) => sent.push(args);
   expect(same.offer({ allowedActions: [{ action: 'merge' }] })).toBe(
     'the offer',
   );
-  // An armed row draws no Merge, so the group leaves it out too.
-  expect(
-    same.offer({ allowedActions: [{ action: 'cancel_auto_merge' }] }),
-  ).toBeNull();
+  // A row found already merged draws a badge in place of Merge.
+  expect(same.offer({ settled: 'a badge' })).toBeNull();
   same.merge('item', 'sha');
   expect(sent).toEqual([['item', null, { head: 'sha' }]]);
 });
