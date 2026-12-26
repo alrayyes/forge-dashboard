@@ -15,8 +15,11 @@ type ReleaseDetails struct {
 	// publish date is answered as not found instead.
 	PublishedAt string `json:"publishedAt"`
 	// Prerelease marks a pre-release, which the dialog labels as one.
-	Prerelease bool        `json:"prerelease"`
-	Notes      DetailsBody `json:"notes"`
+	Prerelease bool `json:"prerelease"`
+	// Author is who published it, null when the forge names nobody. Its URL is
+	// filled by the API from the release's own address.
+	Author *Person     `json:"author"`
+	Notes  DetailsBody `json:"notes"`
 }
 
 // ReleaseDetailer is implemented by a Source that can read one of its own

@@ -38,3 +38,23 @@ func TestWebhookChange_Releases(t *testing.T) {
 		assert.Equal(t, tc.want, *got.Release, name)
 	}
 }
+
+func TestWebhookChange_AReleaseCarriesItsAuthor(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		author string
+		want   *dashboard.Person
+	}{
+		"named":    {`{"login":"demo-a","avatar_url":"https://x/a.png"}`, &dashboard.Person{Login: "demo-a", AvatarURL: "https://x/a.png"}},
+		"username": {`{"username":"demo-b"}`, &dashboard.Person{Login: "demo-b"}},
+		"none":     {`null`, nil},
+	} {
+		got, ok := forgejo.WebhookChange([]byte(`{"action":"published","release":{"tag_name":"v2","published_at":"2026-12-01T10:00:00Z","author":` +
+			tc.author + `},"repository":{"full_name":"o/r","default_branch":"main"}}`))
+
+		require.True(t, ok, name)
+		require.NotNil(t, got.Release, name)
+		assert.Equal(t, tc.want, got.Release.Author, name)
+	}
+}
