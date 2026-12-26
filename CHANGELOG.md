@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.8.0](https://github.com/alrayyes/forge-dashboard/compare/v26.7.0...v26.8.0) (2026-12-26)
+
+
+### Features
+
+* approve a held run or deployment ([#8777](https://github.com/alrayyes/forge-dashboard/issues/8777)) ([4b4306c](https://github.com/alrayyes/forge-dashboard/commit/4b4306c99cd3686158ba06505c5047a17733246e))
+
 ## [26.7.0](https://github.com/alrayyes/forge-dashboard/compare/v26.6.0...v26.7.0) (2026-12-26)
 
 
