@@ -10,11 +10,11 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// mainBranchNames is the repos of the dashboard payload's mainBranchPage rows.
+// mainBranchNames is the repos of the dashboard payload's mainBranches rows.
 func mainBranchNames(t *testing.T, got map[string]any) []string {
 	t.Helper()
-	section, ok := got["mainBranchPage"].(map[string]any)
-	require.True(t, ok, "mainBranchPage is always present")
+	section, ok := got["mainBranches"].(map[string]any)
+	require.True(t, ok, "mainBranches is always present")
 	rows, _ := section["branches"].([]any)
 	names := make([]string, 0, len(rows))
 	for _, row := range rows {
@@ -38,7 +38,7 @@ func TestDashboard_CarriesTheMainBranchRows(t *testing.T) {
 		return len(mainBranchNames(t, fetchDashboard(t, srvURL, cookie))) == 2
 	}, pollBudget, 10*time.Millisecond)
 
-	section := fetchDashboard(t, srvURL, cookie)["mainBranchPage"].(map[string]any)
+	section := fetchDashboard(t, srvURL, cookie)["mainBranches"].(map[string]any)
 	assert.NotContains(t, section, "counts", "the page tallies the rows it holds")
 }
 

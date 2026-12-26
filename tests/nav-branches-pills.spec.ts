@@ -10,7 +10,7 @@ import { test } from './server-fixture';
 
 // #1458: the Branches item shows the total and how many default branches are
 // failing, running and passing, as the pull request items do (#1439). The
-// page counts the rows of `mainBranchPage` (#2886) and draws the tally.
+// page counts the rows of `mainBranches` (#2886) and draws the tally.
 // The pill's own markup (glyphs, order, the approval count, a zero not drawn,
 // no pill when empty) is asserted in the NavPills stories' play functions
 // (#3626). What stays here needs the real bottom nav's layout.

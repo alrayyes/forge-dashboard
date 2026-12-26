@@ -11467,7 +11467,7 @@ components:
         zeros when there is nothing. A client hides a page's whole nav item at
         zero total, and a state's number at zero. Every page except Issues also
         carries `running`, `passed` and `cancelled`. The Branches badge isn't here: a
-        client counts the rows of `mainBranchPage`.
+        client counts the rows of `mainBranches`.
       required: [pullRequests, issues, releases, bots]
       properties:
         pullRequests:
@@ -11514,7 +11514,6 @@ components:
           firstRefreshDone,
           navCounts,
           countsByKind,
-          mainBranchPage,
           mainBranches,
           repos,
           repoDefaults,
@@ -11598,12 +11597,6 @@ components:
           $ref: "#/components/schemas/NavCounts"
         countsByKind:
           $ref: "#/components/schemas/CountsByKind"
-        mainBranchPage:
-          $ref: "#/components/schemas/MainBranches"
-          description: |
-            `mainBranches` under an older name, kept while an open page still
-            reads it. A new client reads `mainBranches`. The MCP
-            `get_dashboard` tool leaves it out.
         mainBranches:
           $ref: "#/components/schemas/MainBranches"
           description: |

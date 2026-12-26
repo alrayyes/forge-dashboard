@@ -479,8 +479,8 @@ what `tests/generated/nav-counts.json` says each pull request contributes,
 including the Bots page's `behind` count: a mocked pull request sets
 `behindBase` (and `empty` when nothing is left to merge) to raise it. The
 Branches badge isn't in it: the page counts the `mainBranches` rows, so a
-mocked dashboard carries those. The API still sends the counts, hidden drafts
-and rows under their older names too. Spread `countFields`,
+mocked dashboard carries those. The API still sends the counts and hidden drafts
+under their older names too. Spread `countFields`,
 `draftFields` and `branchFields` from the same helper into a mock to write both.
 `go test ./internal/api` fails when `buildCountsByKind` or a field name changes
 until `UPDATE_FIXTURES=1 go test ./internal/api -run TestNavCountsFixture`

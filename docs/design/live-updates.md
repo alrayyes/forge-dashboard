@@ -1051,8 +1051,8 @@ ignored repos, drafts and hidden ones (even while Show drafts is on or the
 hidden list is open). They are always present, zero when nothing is there.
 
 The API also still sends `navCounts` and `hiddenDraftsByPage`, the same numbers
-grouped by page, and `mainBranchPage`, the same rows as `mainBranches`. The web
-app reads none of them. They stay for a page opened before a deploy.
+grouped by page. The web app reads neither. They stay for a page opened before a
+deploy.
 
 The Branches badge isn't in `countsByKind`. The page counts the default branches
 in `mainBranches`, the same rows the Main branches page lists, so the badge

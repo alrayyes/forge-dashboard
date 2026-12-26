@@ -348,7 +348,6 @@ func TestMCP_GetDashboard_LeavesOutTheRunFacts(t *testing.T) {
 	}, pollBudget, 10*time.Millisecond)
 
 	assert.NotContains(t, branches[0], "runs")
-	assert.NotContains(t, content, "mainBranchPage", "the rows are sent once")
 }
 
 // The page reads the runs from the dashboard too, so GET /api/v1/dashboard keeps

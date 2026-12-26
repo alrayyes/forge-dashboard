@@ -26,7 +26,7 @@ func TestDashboardStream_ACountAloneSendsTheBranchRowAndAddsNothingThatNeedsYou(
 	var before map[string]any
 	require.Eventually(t, func() bool {
 		before = fetchDashboard(t, srvURL, sessionCookie)
-		page, _ := before["mainBranchPage"].(map[string]any)
+		page, _ := before["mainBranches"].(map[string]any)
 		rows, _ := page["branches"].([]any)
 
 		return len(rows) == 1

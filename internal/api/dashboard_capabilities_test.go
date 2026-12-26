@@ -30,7 +30,7 @@ func TestDashboard_ForgesCarryCapabilities(t *testing.T) {
 		assert.NotContains(t, caps, field)
 	}
 
-	page, _ := body["mainBranchPage"].(map[string]any)
+	page, _ := body["mainBranches"].(map[string]any)
 	pageForges, _ := page["forges"].([]any)
 	require.NotEmpty(t, pageForges)
 	pageForge, _ := pageForges[0].(map[string]any)
