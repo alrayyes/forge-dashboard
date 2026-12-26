@@ -44,6 +44,19 @@ func TestMainBranches_AFailedScheduledRunShowsUntilALaterOnePasses(t *testing.T)
 
 		return got.Branches[0].ScheduledFailures
 	}
+	dashboardFailures := func() []dashboard.ScheduledFailure {
+		status, _, raw := accessCall(t, http.MethodGet, srvURL+"/api/v1/dashboard", cookie, "")
+		require.Equal(t, http.StatusOK, status)
+		var got struct {
+			MainBranches struct {
+				Branches []dashboard.MainBranch `json:"branches"`
+			} `json:"mainBranches"`
+		}
+		require.NoError(t, json.Unmarshal([]byte(raw), &got))
+		require.Len(t, got.MainBranches.Branches, 1)
+
+		return got.MainBranches.Branches[0].ScheduledFailures
+	}
 
 	assert.Empty(t, failures())
 
@@ -55,6 +68,7 @@ func TestMainBranches_AFailedScheduledRunShowsUntilALaterOnePasses(t *testing.T)
 	assert.Equal(t, "https://github.com/demo-lab/portal/actions/runs/41", got[0].URL)
 	assert.Equal(t, "5555555555555555555555555555555555555555", got[0].Commit)
 	require.NotNil(t, got[0].FinishedAt)
+	assert.Equal(t, got, dashboardFailures(), "the dashboard carries the same rows")
 
 	deliver("42", "success")
 

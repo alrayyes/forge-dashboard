@@ -642,6 +642,7 @@ func buildDashboardResponse(ctx context.Context, deps Deps, snap dashboard.Snaps
 	resolveTitles(pullRequests, snap.Issues, snap.PullRequests)
 
 	branches := board.mainBranchRows(snap.MainBranches)
+	addScheduledFailures(ctx, deps.SettingsStore, branches)
 
 	repos := board.repoStatuses(snap.Repos)
 	done := firstRefreshDone(deps.Service)
