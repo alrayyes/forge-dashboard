@@ -21,6 +21,7 @@
   import OutsideContributorChip from "#lib/OutsideContributorChip.svelte";
   import RepositoryCell from "./RepositoryCell.svelte";
   import type { RowFields } from "./row-fields.js";
+  import StateRail from "#lib/ui/StateRail.svelte";
   import StatusCell from "./StatusCell.svelte";
   import TitleAndLabels from "./TitleAndLabels.svelte";
 
@@ -173,7 +174,8 @@
       {open}
       {ci}
       {merge}
-    /></div><div class="go">→</div></div>{/if}
+    /></div><div class="go">→</div><StateRail
+    /></div>{/if}
 
 <style>
   /* A line of its own under the title and its chips. */

@@ -6049,7 +6049,8 @@ button.pipeline-check-link:disabled {
 .row.stack-dim :is(.title, .stack-step, .author-name, .author-link, .go) {
   color: var(--ink-2);
 }
-.row.stack-dim :is(.ci-slot, .repo-logo, .author-avatar, .state-group) {
+.row.stack-dim
+  :is(.ci-slot, .repo-logo, .author-avatar, .state-group, .state-rail) {
   filter: grayscale(1);
 }
 

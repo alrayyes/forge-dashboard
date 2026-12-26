@@ -44,6 +44,7 @@ const singleUserSpecs = [
   '**/forced-colors-current-page.spec.ts',
   '**/filter-pill-count-contrast.spec.ts',
   '**/filter-no-match-edge.spec.ts',
+  '**/state-rail.spec.ts',
   '**/status-pill-glyphs.spec.ts',
   '**/filter-pill-shared.spec.ts',
   '**/main-branches-clear-filters.spec.ts',
