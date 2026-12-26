@@ -261,7 +261,7 @@ test.describe('on a first visit', () => {
 
 // Criterion 8: a phone's search row is three lines, so Sort and Group share
 // one, and the choice picked in each isn't cut off. Without milestones the
-// option reads "Group by milestone (none)", the widest there is.
+// option reads "Group by milestone (no milestones)", the widest there is.
 async function spareWidth(select: Locator) {
   return select.evaluate((el: HTMLSelectElement) => {
     const style = getComputedStyle(el);

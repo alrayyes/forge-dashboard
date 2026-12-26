@@ -207,7 +207,7 @@ test('one repository still draws the Repository sort, disabled with its reason',
   expect(drawn('pr-sort-select')).toEqual(['', 'created', 'repo']);
   const repo = option('pr-sort-select', 'repo');
   expect(repo.disabled).toBe(true);
-  expect(repo.text).toBe('Sorted by Repository (none)');
+  expect(repo.text).toBe('Sorted by Repository (one repo)');
   expect(repo.title).toBe('Only one repository in view');
   expect(option('pr-sort-select', 'created').disabled).toBe(false);
 });
@@ -223,7 +223,10 @@ test('the grouping options stay drawn, and come back enabled with their own labe
     'milestone',
   ]);
   expect(option('shared-group-select', 'forge').text).toBe(
-    'Group by forge (none)',
+    'Group by forge (one forge)',
+  );
+  expect(option('shared-group-select', 'milestone').text).toBe(
+    'Group by milestone (no milestones)',
   );
   expect(option('shared-group-select', 'forge').title).toBe(
     'Only one forge in view',
@@ -268,9 +271,20 @@ test('a select that stays does not move focus', () => {
   expect(focusFilterBar).not.toHaveBeenCalled();
 });
 
+// A title is hover only, so the option's own words give the reason (#6171).
 test('over no rows the reasons claim nothing about what is in view', () => {
   bar();
   draw([]);
+
+  expect(option('pr-sort-select', 'repo').text).toBe(
+    'Sorted by Repository (no rows)',
+  );
+  expect(option('shared-group-select', 'repo').text).toBe(
+    'Group by repository (no rows)',
+  );
+  expect(option('shared-group-select', 'forge').text).toBe(
+    'Group by forge (no rows)',
+  );
 
   expect(option('pr-sort-select', 'repo').title).toBe('No rows in view');
   expect(option('shared-group-select', 'repo').title).toBe('No rows in view');

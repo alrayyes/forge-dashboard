@@ -38,9 +38,10 @@ first snapshot arrives.
 
 - **Sort** and **Group** are always drawn. **Group by repository** needs two
   repositories, **forge** two forges and **milestone** (Issues only) a row in a
-  milestone. A grouping that would change nothing is disabled, marked "(none)",
-  and says why in its tooltip, as is **Sorted by Repository** over one
-  repository. The other sorts stay enabled.
+  milestone. A grouping that would change nothing is disabled and says why in
+  its own words, as in **Group by forge (one forge)**. The same goes for the
+  **Sorted by Repository** choice over one repository. The other sorts stay
+  enabled.
 - A saved sort or grouping that doesn't apply isn't used. It comes back when it
   applies again.
 - The repo, author and **Labels** filters are drawn while they have a value to

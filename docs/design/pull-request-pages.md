@@ -338,7 +338,7 @@ pills do. `web/src/lib/filter-design.test.ts` fails on a disabled pill, a pill
 that marks itself empty by hand, or a "(none)" entry.
 
 Sort and Group by order the list rather than filter it, so their disabled
-"(none)" options stay. The Forge pills on Branches and Insights still leave
+options stay. The Forge pills on Branches and Insights still leave
 when they have no result.
 
 ## Short lists
@@ -350,13 +350,17 @@ instead of showing and then leaving. The same holds for the Issues, Releases,
 and Bots pages.
 
 **Sort** and **Group** are always drawn. **Sorted by Repository** and the
-grouping options are disabled, marked "(none)" and given a reason when they
-would change nothing over the rows in view: **Group by repository** needs rows
-from two repositories, **Group by forge** rows from two forges, **Group by
-milestone** (Issues only) a row in a milestone, and **Sorted by Repository** two
-repositories. The other sorts stay enabled, even over one row. A saved sort or
-grouping that does not apply is not used: the list keeps the server order, or
-stays flat, and the select reads the default. It applies again when it can.
+grouping options are disabled when they would change nothing over the rows in
+view, and each says why in its own words, as in "Group by forge (one forge)".
+A title shows only under a pointer, and a native option can't be pressed, so the
+option's text is the one place a touch reader meets the reason.
+
+**Group by repository** needs rows from two repositories, **Group by forge**
+rows from two forges, **Group by milestone** (Issues only) a row in a milestone,
+and **Sorted by Repository** two repositories. The other sorts stay enabled,
+even over one row. A saved sort or grouping that does not apply is not used: the
+list keeps the server order, or stays flat, and the select reads the default. It
+applies again when it can.
 
 The repo, author and **Labels** filters follow the rule under
 [Choices with no results](#choices-with-no-results): drawn with one entry to

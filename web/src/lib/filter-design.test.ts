@@ -18,7 +18,7 @@ const sources = [...new Glob('**/*.{svelte,ts}').scanSync(SRC)]
     text: readFileSync(join(SRC, path), 'utf8'),
   }));
 
-// Sort and Group by order the list rather than filter it.
+// Where the Sort and Group options are drawn.
 const ORDERING = 'lib/features/filters/list-controls.ts';
 
 describe('every filter', () => {
@@ -29,7 +29,7 @@ describe('every filter', () => {
 
   test('draws no dropdown entry marked "(none)"', () => {
     const offenders = sources
-      .filter((s) => s.path !== ORDERING && /\(none\)[`'"<]/.test(s.text))
+      .filter((s) => /\(none\)[`'"<]/.test(s.text))
       .map((s) => s.path);
 
     expect(offenders).toEqual([]);

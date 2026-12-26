@@ -19,8 +19,11 @@ export function drawListControls(
   const choices = groupChoices(visibleRows);
   const repos = new Set(visibleRows.map((r) => repoKey(r.forge, r.repo))).size;
   const sortOptions = sortChoices(repos);
-  const onlyOne = (what: string) =>
-    visibleRows.length ? `Only one ${what} in view` : 'No rows in view';
+  const noRows = { short: 'no rows', long: 'No rows in view' };
+  const onlyOne = (short: string, what: string) =>
+    visibleRows.length
+      ? { short: `one ${short}`, long: `Only one ${what} in view` }
+      : noRows;
   const showOnly = (select: HTMLSelectElement, offered: boolean) => {
     if (select.hidden === !offered) return;
     const hadFocus = doc.activeElement === select;
@@ -28,13 +31,14 @@ export function drawListControls(
     if (hadFocus && !offered) input.focusFilterBar(select);
   };
   // Every option is drawn (#6171). The Repository sort and a grouping that
-  // would change nothing are disabled, read "(none)" and say why; `absent`
+  // would change nothing are disabled. The option's own words say why, since
+  // a title is hover only and a native option can't be pressed; `absent`
   // options belong to another page and stay out.
   const optionsOf = (
     select: HTMLSelectElement,
     allowed: Record<string, boolean>,
     value: string,
-    reasons: Record<string, string>,
+    reasons: Record<string, { short: string; long: string }>,
     absent: Record<string, boolean> = {},
   ) => {
     for (const option of select.options) {
@@ -48,8 +52,9 @@ export function drawListControls(
       const off = allowed[option.value] === false;
       option.hidden = false;
       option.disabled = off;
-      option.text = off ? `${label} (none)` : label;
-      option.title = off ? (reasons[option.value] ?? '') : '';
+      const reason = off ? reasons[option.value] : undefined;
+      option.text = reason ? `${label} (${reason.short})` : label;
+      option.title = reason?.long ?? '';
     }
     // A saved choice that is not on offer shows as the default.
     select.value = allowed[value] === false ? '' : value;
@@ -59,7 +64,7 @@ export function drawListControls(
   ) as HTMLSelectElement | null;
   if (sortSelect) {
     optionsOf(sortSelect, { repo: sortOptions.repo }, saved.sort, {
-      repo: onlyOne('repository'),
+      repo: onlyOne('repo', 'repository'),
     });
     showOnly(sortSelect, true);
   }
@@ -73,9 +78,9 @@ export function drawListControls(
       { repo: choices.repo, forge: choices.forge, milestone: byMilestone },
       saved.group,
       {
-        repo: onlyOne('repository'),
-        forge: onlyOne('forge'),
-        milestone: 'No row is in a milestone',
+        repo: onlyOne('repo', 'repository'),
+        forge: onlyOne('forge', 'forge'),
+        milestone: { short: 'no milestones', long: 'No row is in a milestone' },
       },
       { milestone: input.pulls },
     );
