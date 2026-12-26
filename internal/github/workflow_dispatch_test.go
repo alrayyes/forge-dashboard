@@ -105,6 +105,35 @@ func TestListRunnableWorkflows_ARepositoryWithoutWorkflowsHasNone(t *testing.T) 
 	assert.Equal(t, []dashboard.RunnableWorkflow{}, got)
 }
 
+// GitHub sends no content for a file over 1 MB.
+func TestListRunnableWorkflows_LeavesOutAFileTooBigToBeSent(t *testing.T) {
+	t.Parallel()
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /repos/alrayyes/a/contents/.github/workflows", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, []map[string]any{
+			{"type": "file", "name": "big.yml", "sha": "b1"},
+			{"type": "file", "name": "deploy.yml", "sha": "d1"},
+		})
+	})
+	mux.HandleFunc("GET /repos/alrayyes/a/contents/.github/workflows/big.yml", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, map[string]any{"type": "file", "name": "big.yml", "encoding": "none", "content": ""})
+	})
+	mux.HandleFunc("GET /repos/alrayyes/a/contents/.github/workflows/deploy.yml", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, map[string]any{
+			"type": "file", "name": "deploy.yml", "encoding": "base64",
+			"content": base64.StdEncoding.EncodeToString([]byte("on: workflow_dispatch")),
+		})
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	got, err := github.NewClient("test-token", srv.URL).ListRunnableWorkflows(t.Context(), "alrayyes", "a", "")
+
+	require.NoError(t, err)
+	assert.Equal(t, []dashboard.RunnableWorkflow{{File: "deploy.yml", Name: "deploy.yml", Inputs: []dashboard.WorkflowInput{}}}, got)
+}
+
 func TestRunWorkflow(t *testing.T) {
 	t.Parallel()
 

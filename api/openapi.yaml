@@ -3710,7 +3710,13 @@ paths:
         exists), plus one for each file that is new or changed since the
         server last read it. A repository with no workflow directory, or a
         `ref` the forge doesn't know, answers an empty list. A file that isn't
-        readable YAML is left out. At most 100 files are read.
+        readable YAML, or is over 512 KiB, is left out. At most 100 files are
+        read.
+
+        What one workflow returns is bounded: at most 100 inputs and 100
+        options an input, and 32 KiB of input text. A longer name or
+        description is shortened. A longer input name, option, default or type
+        is left out.
       tags: [pull-requests]
       security: [{ bearerAuth: [] }]
       parameters:

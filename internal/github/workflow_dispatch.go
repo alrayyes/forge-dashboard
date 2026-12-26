@@ -39,6 +39,10 @@ func (c *Client) ListRunnableWorkflows(ctx context.Context, owner, name, ref str
 		if err != nil {
 			return nil, err
 		}
+		// Past 1 MB GitHub sends no content, far more than a listing reads.
+		if content.GetEncoding() == "none" {
+			return nil, nil
+		}
 		text, err := content.GetContent()
 		if err != nil {
 			return nil, fmt.Errorf("github: read %s: %w", file, err)

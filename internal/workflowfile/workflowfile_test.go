@@ -1,7 +1,10 @@
 package workflowfile_test
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -77,6 +80,71 @@ func TestParse_LeavesOutWhatCannotBeRunByHand(t *testing.T) {
 			assert.False(t, ok)
 		})
 	}
+}
+
+// repeated is a workflow that declares a long value once and repeats it, by
+// YAML alias, into many inputs and options.
+func repeated(inputs int) []byte {
+	var b strings.Builder
+	b.WriteString("x-long: &long " + strings.Repeat("d", 100_000) + "\n")
+	b.WriteString("x-options: &options [" + strings.Repeat("o, ", 5_000) + "o]\n")
+	b.WriteString("name: *long\non:\n  workflow_dispatch:\n    inputs:\n")
+	for i := range inputs {
+		fmt.Fprintf(&b, "      i%d: {description: *long, default: *long, type: *long, options: *options}\n", i)
+	}
+
+	return []byte(b.String())
+}
+
+func TestParse_BoundsWhatOneWorkflowReturns(t *testing.T) {
+	t.Parallel()
+
+	got, ok := workflowfile.Parse("ci.yml", repeated(1_000))
+
+	require.True(t, ok)
+	require.NotEmpty(t, got.Inputs)
+	assert.LessOrEqual(t, len(got.Inputs), 100)
+	assert.LessOrEqual(t, len(got.Name), 255)
+	first := got.Inputs[0]
+	assert.LessOrEqual(t, len(first.Description), 1024)
+	assert.LessOrEqual(t, len(first.Options), 100)
+	assert.Empty(t, first.Default, "a cut default would be a different value")
+	assert.Equal(t, "string", first.Type)
+	encoded, err := json.Marshal(got)
+	require.NoError(t, err)
+	assert.Less(t, len(encoded), 64<<10)
+}
+
+func TestParse_LeavesOutNamesAndOptionsTooLongToSendBack(t *testing.T) {
+	t.Parallel()
+
+	long := strings.Repeat("n", 300)
+
+	got, ok := workflowfile.Parse("ci.yml", []byte("on:\n  workflow_dispatch:\n    inputs:\n      "+long+":\n      tag:\n        options: [a, "+long+", b]\n"))
+
+	require.True(t, ok)
+	assert.Equal(t, []dashboard.WorkflowInput{{Name: "tag", Type: "string", Options: []string{"a", "b"}}}, got.Inputs)
+}
+
+// Forges refuse a repeated key themselves. Checking for one compares every key
+// of a mapping with every other, which a big file makes slow.
+func TestParse_DoesNotCompareEveryKeyWithEveryOther(t *testing.T) {
+	t.Parallel()
+
+	got, ok := workflowfile.Parse("ci.yml", []byte("name: a\nname: b\non:\n  workflow_dispatch:\n    inputs:\n      tag:\n        required: true\n        required: true\n"))
+
+	require.True(t, ok)
+	assert.Equal(t, "a", got.Name)
+	assert.Equal(t, []dashboard.WorkflowInput{{Name: "tag", Required: true, Type: "string"}}, got.Inputs)
+}
+
+func TestParse_FollowsAnAlias(t *testing.T) {
+	t.Parallel()
+
+	got, ok := workflowfile.Parse("ci.yml", []byte("x: &e [staging, production]\ny: &r true\non:\n  workflow_dispatch:\n    inputs:\n      env:\n        required: *r\n        options: *e\n"))
+
+	require.True(t, ok)
+	assert.Equal(t, []dashboard.WorkflowInput{{Name: "env", Required: true, Type: "string", Options: []string{"staging", "production"}}}, got.Inputs)
 }
 
 func TestCache_ReadsAFileOnceForEachVersionOfIt(t *testing.T) {

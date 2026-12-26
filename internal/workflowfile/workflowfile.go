@@ -4,50 +4,97 @@ package workflowfile
 
 import (
 	"slices"
+	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"go.yaml.in/yaml/v3"
 )
 
+// Bounds on what one workflow puts into a listing. YAML lets a file name one
+// long value many times over, so the file's size alone doesn't bound it.
+const (
+	maxInputs      = 100
+	maxOptions     = 100
+	maxValue       = 255
+	maxDescription = 1024
+	// maxInputText is what all of a workflow's inputs may hold together.
+	// Inputs past it are left out.
+	maxInputText = 32 << 10
+)
+
 // Parse reads a workflow file, and reports false for one that
 // can't be run by hand, including one that isn't readable YAML.
+//
+// It reads the node tree by hand. Decoding into Go values compares every key
+// of a mapping with every other to find repeats, which a big file makes slow,
+// and both forges refuse a repeated key anyway.
 func Parse(file string, content []byte) (dashboard.RunnableWorkflow, bool) {
-	var doc struct {
-		Name string    `yaml:"name"`
-		On   yaml.Node `yaml:"on"`
-	}
-	if err := yaml.Unmarshal(content, &doc); err != nil {
+	var doc yaml.Node
+	if err := yaml.Unmarshal(content, &doc); err != nil || len(doc.Content) == 0 {
 		return dashboard.RunnableWorkflow{}, false
 	}
-	trigger, ok := dispatchTrigger(&doc.On)
+	root := resolve(doc.Content[0])
+	trigger, ok := dispatchTrigger(mappingValue(root, "on"))
 	if !ok {
 		return dashboard.RunnableWorkflow{}, false
 	}
-	wf := dashboard.RunnableWorkflow{File: file, Name: doc.Name, Inputs: []dashboard.WorkflowInput{}}
+	wf := dashboard.RunnableWorkflow{File: file, Name: cut(text(mappingValue(root, "name")), maxValue), Inputs: []dashboard.WorkflowInput{}}
 	if wf.Name == "" {
 		wf.Name = file
 	}
-	declared := mappingValue(trigger, "inputs")
-	if declared == nil || declared.Kind != yaml.MappingNode {
-		return wf, true
-	}
-	for i := 0; i+1 < len(declared.Content); i += 2 {
-		wf.Inputs = append(wf.Inputs, workflowInput(declared.Content[i].Value, declared.Content[i+1]))
-	}
+	wf.Inputs = workflowInputs(mappingValue(trigger, "inputs"))
 
 	return wf, true
+}
+
+// workflowInputs reads the declared inputs, in the file's order, up to the
+// bounds above. An input whose name is too long can't be sent back to the
+// forge as it is, so it is left out.
+func workflowInputs(declared *yaml.Node) []dashboard.WorkflowInput {
+	inputs := []dashboard.WorkflowInput{}
+	if declared == nil || declared.Kind != yaml.MappingNode {
+		return inputs
+	}
+	held := 0
+	for i := 0; i+1 < len(declared.Content) && len(inputs) < maxInputs; i += 2 {
+		name := text(declared.Content[i])
+		if len(name) > maxValue {
+			continue
+		}
+		input := workflowInput(name, resolve(declared.Content[i+1]))
+		held += textSize(input)
+		if held > maxInputText {
+			break
+		}
+		inputs = append(inputs, input)
+	}
+
+	return inputs
+}
+
+func textSize(input dashboard.WorkflowInput) int {
+	size := len(input.Name) + len(input.Description) + len(input.Default) + len(input.Type)
+	for _, option := range input.Options {
+		size += len(option)
+	}
+
+	return size
 }
 
 // dispatchTrigger finds workflow_dispatch in any of the three forms of "on",
 // and returns what it is set to, nil when it has no settings.
 func dispatchTrigger(on *yaml.Node) (*yaml.Node, bool) {
 	const event = "workflow_dispatch"
+	if on == nil {
+		return nil, false
+	}
 	switch on.Kind {
 	case yaml.ScalarNode:
 		return nil, on.Value == event
 	case yaml.SequenceNode:
-		return nil, slices.ContainsFunc(on.Content, func(n *yaml.Node) bool { return n.Value == event })
+		return nil, slices.ContainsFunc(on.Content, func(n *yaml.Node) bool { return text(n) == event })
 	case yaml.MappingNode:
 		value := mappingValue(on, event)
 
@@ -58,38 +105,91 @@ func dispatchTrigger(on *yaml.Node) (*yaml.Node, bool) {
 	return nil, false
 }
 
+// resolve is what node stands for: the anchored node when it is an alias.
+func resolve(node *yaml.Node) *yaml.Node {
+	if node != nil && node.Kind == yaml.AliasNode {
+		return node.Alias
+	}
+
+	return node
+}
+
+// text is a scalar as written, "" for anything else, null included.
+func text(node *yaml.Node) string {
+	node = resolve(node)
+	if node == nil || node.Kind != yaml.ScalarNode || node.Tag == "!!null" {
+		return ""
+	}
+
+	return node.Value
+}
+
+// cut shortens s to at most limit bytes, without splitting a character.
+func cut(s string, limit int) string {
+	if len(s) <= limit {
+		return s
+	}
+
+	return strings.ToValidUTF8(s[:limit], "")
+}
+
+// whole is s, or "" when it is too long: shortened, it would be another value.
+func whole(s string) string {
+	if len(s) > maxValue {
+		return ""
+	}
+
+	return s
+}
+
 func mappingValue(node *yaml.Node, key string) *yaml.Node {
 	if node == nil || node.Kind != yaml.MappingNode {
 		return nil
 	}
 	for i := 0; i+1 < len(node.Content); i += 2 {
 		if node.Content[i].Value == key {
-			return node.Content[i+1]
+			return resolve(node.Content[i+1])
 		}
 	}
 
 	return nil
 }
 
+// workflowInput reads one input's settings. A setting of the wrong shape is
+// left out; the forge judges the run.
 func workflowInput(name string, node *yaml.Node) dashboard.WorkflowInput {
-	var declared struct {
-		Description string   `yaml:"description"`
-		Required    bool     `yaml:"required"`
-		Type        string   `yaml:"type"`
-		Options     []string `yaml:"options"`
+	required, _ := strconv.ParseBool(text(mappingValue(node, "required")))
+	input := dashboard.WorkflowInput{
+		Name:        name,
+		Description: cut(text(mappingValue(node, "description")), maxDescription),
+		Required:    required,
+		// The text as written, since a default may be a boolean or a number.
+		Default: whole(text(mappingValue(node, "default"))),
+		Type:    whole(text(mappingValue(node, "type"))),
+		Options: options(mappingValue(node, "options")),
 	}
-	// A setting of the wrong shape is left out; the forge judges the run.
-	_ = node.Decode(&declared)
-	input := dashboard.WorkflowInput{Name: name, Description: declared.Description, Required: declared.Required, Type: declared.Type, Options: declared.Options}
 	if input.Type == "" {
 		input.Type = "string"
 	}
-	// The text as written, since a default may be a boolean or a number.
-	if value := mappingValue(node, "default"); value != nil && value.Kind == yaml.ScalarNode && value.Tag != "!!null" {
-		input.Default = value.Value
-	}
 
 	return input
+}
+
+func options(declared *yaml.Node) []string {
+	if declared == nil || declared.Kind != yaml.SequenceNode {
+		return nil
+	}
+	var out []string
+	for _, n := range declared.Content {
+		if len(out) == maxOptions {
+			break
+		}
+		if option := whole(text(n)); option != "" {
+			out = append(out, option)
+		}
+	}
+
+	return out
 }
 
 // File is one entry of a workflow directory. SHA names its content.
