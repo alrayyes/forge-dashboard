@@ -59,8 +59,18 @@ board builds and puts there. The rest is drawn once, from plain values.
     color: var(--ink);
     font-weight: 500;
   }
+  /* A Help link is as long as the reason it names (#8732): it takes the next
+     line before it squeezes the words, and wraps there if it has to. */
+  :global(.status-area:has(> .status-area-help)) {
+    flex-wrap: wrap;
+  }
+  :global(.status-area:has(> .status-area-help) > .status-area-text) {
+    flex: 1 1 16ch;
+  }
   :global(.status-area-help):where(*) {
-    flex: none;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
     margin-left: auto;
     color: var(--link, inherit);
     text-decoration: underline;
