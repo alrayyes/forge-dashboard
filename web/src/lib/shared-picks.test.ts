@@ -73,6 +73,31 @@ describe('SharedPicks.refresh', () => {
     expect(repo.calls).toHaveLength(3);
   });
 
+  // The other kind's items only say where a saved pick may still be, so with no
+  // pick there is nothing to work out of them. The label colours are voted
+  // over both kinds (#8702).
+  test('reads the other kind only for a control with a pick', () => {
+    const picks = new SharedPicks(() => undefined);
+    const asked: string[] = [];
+    const elsewhere = {
+      pools: (key: string) => {
+        asked.push(key);
+        return pool;
+      },
+      settled: true,
+    };
+    picks.refresh(state(), () => pool, false, false, elsewhere);
+    expect([...new Set(asked)]).toEqual(['label']);
+    asked.length = 0;
+    const s = state({ author: 'github:ann' });
+    picks.refresh(s, () => [pool[1]], false, false, elsewhere);
+    expect([...new Set(asked)]).toEqual(['author', 'label']);
+    expect(picks.authorChoices.map((c) => c.value)).toEqual([
+      'github:bob',
+      'github:ann',
+    ]);
+  });
+
   test('sets aside a saved pick the page does not offer', () => {
     const picks = new SharedPicks(() => undefined);
     const s = state({ author: 'github:ann\ngithub:gone' });

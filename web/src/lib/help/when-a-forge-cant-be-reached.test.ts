@@ -31,10 +31,10 @@ const QUOTES: [string, string, string, string][] = [
     "isn't answering yet, so rows marked Earlier data may be an earlier answer from 10m ago, and no action can run on them until it does.",
   ],
   [
-    'the marker on a row',
+    "the words on a queued row's chip",
     'web/src/lib/earlier-data.ts',
     "EARLIER_DATA_LABEL = 'Earlier data'",
-    '**Earlier data** marker',
+    'the chip says **Earlier data**',
   ],
   [
     'the chip on a row',

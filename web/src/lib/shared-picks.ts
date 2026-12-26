@@ -64,9 +64,12 @@ function withElsewhere(
   elsewhere: PickElsewhere | undefined,
 ) {
   const shown = choicesOf(pools(key));
-  const other = elsewhere ? choicesOf(elsewhere.pools(key)) : [];
-  const have = new Set(shown.map((c) => labelKey(c.value)));
   const picked = parsePick(state.shared[key]);
+  // The other kind's items only say where a pick may still be. Working their
+  // choices out is a pass over every one of them (#8702).
+  const other =
+    elsewhere && picked.length ? choicesOf(elsewhere.pools(key)) : [];
+  const have = new Set(shown.map((c) => labelKey(c.value)));
   const missing = other.filter(
     (c) => !have.has(labelKey(c.value)) && picked.includes(labelKey(c.value)),
   );

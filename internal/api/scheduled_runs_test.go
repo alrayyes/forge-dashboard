@@ -1,11 +1,13 @@
 package api_test
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
 
+	"github.com/alrayyes/forge-dashboard/internal/api"
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -73,4 +75,37 @@ func TestMainBranches_AFailedScheduledRunShowsUntilALaterOnePasses(t *testing.T)
 	deliver("42", "success")
 
 	assert.Empty(t, failures())
+}
+
+type recordedScheduledRuns struct{ got chan dashboard.ScheduledRun }
+
+func (r recordedScheduledRuns) RecordScheduledRun(_ context.Context, run dashboard.ScheduledRun) error {
+	r.got <- run
+
+	return nil
+}
+
+// A delivery's run goes to the recorder the server is given, which is how a
+// failure reaches a notification.
+func TestWebhook_AScheduledRunGoesToTheRecorderGiven(t *testing.T) {
+	t.Parallel()
+
+	recorder := recordedScheduledRuns{got: make(chan dashboard.ScheduledRun, 1)}
+	source := &fakeConfiguredSource{health: dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: true}}
+	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source,
+		func(d *api.Deps) { d.ScheduledRuns = recorder })
+	token, secret := webhookCredentials(t, srvURL, cookie)
+	body := `{"action":"completed","workflow_run":{"id":41,"event":"schedule","path":".github/workflows/nightly.yml",` +
+		`"status":"completed","conclusion":"failure"},` + accessRepoBody + `}`
+	req, err := http.NewRequest(http.MethodPost, srvURL+"/api/webhooks/github/"+token, strings.NewReader(body))
+	require.NoError(t, err)
+	req.Header.Set("X-GitHub-Event", "workflow_run")
+	req.Header.Set("X-Hub-Signature-256", "sha256="+hexHMAC([]byte(body), secret))
+	resp, err := testClient(t).Do(req)
+	require.NoError(t, err)
+	_ = resp.Body.Close()
+	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+
+	require.Len(t, recorder.got, 1)
+	assert.Equal(t, "nightly.yml", (<-recorder.got).Workflow)
 }

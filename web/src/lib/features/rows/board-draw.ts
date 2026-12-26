@@ -38,7 +38,7 @@ export function createBoardDraw(lists: BoardLists) {
         if (p.kind === 'heading') return p;
         if (p.kind === 'single') return { kind: 'row', ...part(p.item) };
         return {
-          kind: 'stack',
+          kind: p.kind,
           members: p.members.map(({ item, matched }) => ({
             ...part(item),
             matched,

@@ -676,6 +676,37 @@ describe('installations', () => {
     ).toEqual([]);
   });
 
+  // Nothing words the level above read yet, so it isn't said as if read
+  // were missing.
+  test('writing over an optional read is not listed as missing', () => {
+    const write = {
+      name: 'deployments',
+      required: 'write',
+      granted: 'read',
+      optional: true,
+    };
+    const nothing = { ...write, required: 'read', granted: 'none' };
+    const app = viewOf(
+      status({
+        app: {
+          ...savedApp,
+          missingPermissions: [write],
+          installations: [
+            {
+              id: 5,
+              accountLogin: 'acme-demo',
+              missingPermissions: [nothing],
+            },
+          ],
+        },
+      }),
+    ).app;
+    expect(app?.optionalMissing).toEqual([]);
+    expect(app?.installations.map((i) => i.optional)).toEqual([
+      [{ name: 'deployments', need: 'read' }],
+    ]);
+  });
+
   test('a required one the app itself lacks is left out of an installation', () => {
     const lacked = { ...perm, name: 'issues', required: 'write' };
     const own = { ...perm };

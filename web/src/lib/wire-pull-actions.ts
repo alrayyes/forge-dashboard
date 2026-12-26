@@ -7,6 +7,7 @@
 // boards, rows, bulk buttons and the choice stores) is read when used. Moved
 // out of startDashboard (#6994).
 
+import { findAction } from '#lib/allowed-actions.js';
 import { fitArmedChips } from '#lib/armed-chip-fit.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
 import { detailsCache, detailsKey } from '#lib/details-cache.js';
@@ -35,6 +36,7 @@ import type { wireBoardReads } from '#lib/wire-board-reads.js';
 import type { wireBoardRows } from '#lib/wire-board-rows.js';
 import type { createBoardState, wireBoards } from '#lib/wire-boards.js';
 import type { wireDetailsDialog } from '#lib/wire-details-dialog.js';
+import { wireMergeSame } from '#lib/wire-merge-same.js';
 import type { wirePullChoices } from '#lib/wire-pull-choices.js';
 import type { wireRowChips } from '#lib/wire-row-chips.js';
 
@@ -211,6 +213,15 @@ export function wirePullActions(page: PullActionsPage) {
     });
     merge.dropWithItsRow(prRowsEl);
   }
+  // A same-title group's "Merge N". A row found already merged or closed draws
+  // a badge in place of Merge, so the run leaves it out too.
+  wireMergeSame({
+    root: prRowsEl,
+    find: (key) => page.prBoard().find(key) as PullRequestItem | undefined,
+    offer: (item) =>
+      merge.mergeActionCell(item) ? null : merge.mergeOffer(item),
+    merge: (item, head) => merge.mergeShown(item, null, { head }),
+  });
   // The issue list has nothing else to fit: a cut that hides a search's match
   // still opens there (#8469).
   const issueRowsEl = document.getElementById('issue-rows');
