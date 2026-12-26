@@ -25,10 +25,11 @@ const (
 )
 
 // slowListingAfter is how long a job-list read from the forge may take before
-// it is recorded as a server event (#7670). The page waits ten seconds for a
-// first list, so two seconds shows a read heading that way well before it gets
-// there.
-const slowListingAfter = 2 * time.Second
+// it is recorded as a server event (#7670). A listing is several reads one
+// after another and takes seconds as a matter of course (a median of about 4 s,
+// 95th percentile about 7 s), so the mark is ten seconds: as long as the page
+// waits for a first list (#8698).
+const slowListingAfter = 10 * time.Second
 
 var streamIDPattern = regexp.MustCompile(`^[A-Za-z0-9-]{8,64}$`)
 
