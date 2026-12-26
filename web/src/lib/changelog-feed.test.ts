@@ -1,6 +1,11 @@
 /// <reference types="bun" />
 import { afterEach, describe, expect, test } from 'bun:test';
-import { changesSince, readReleases, withOlder } from './changelog-feed';
+import {
+  changesSince,
+  readReleases,
+  SignedOut,
+  withOlder,
+} from './changelog-feed';
 
 const release = (version: string) => ({
   version,
@@ -48,6 +53,58 @@ describe('withOlder', () => {
     const held = [release('3.0.0'), release('2.0.0')];
     const all = withOlder(held, [release('2.0.0'), release('1.0.0')]);
     expect(all.map((r) => r.version)).toEqual(['3.0.0', '2.0.0', '1.0.0']);
+  });
+
+  // More than a page of releases deployed since the newest file was read, so
+  // the older file starts with ones newer than any held.
+  test('stays newest first when the older file is a much newer build', () => {
+    const held = [release('3.0.0'), release('2.0.0')];
+    const all = withOlder(held, [
+      release('5.0.0'),
+      release('4.0.0'),
+      release('3.0.0'),
+      release('2.0.0'),
+      release('1.0.0'),
+    ]);
+    expect(all.map((r) => r.version)).toEqual(['3.0.0', '2.0.0', '1.0.0']);
+  });
+});
+
+// The server answers a signed-out read by redirecting it to the sign-in page,
+// which fetch follows.
+describe('a read after the session ended', () => {
+  test.each([
+    ['redirected to sign-in', { redirected: true, url: '/login.html?next=x' }],
+    ['refused', { status: 401, ok: false }],
+  ])('goes to sign-in when %s', async (_, answer) => {
+    const location = {
+      origin: 'https://board.example',
+      pathname: '/changelog.html',
+      search: '',
+      href: '',
+    };
+    const { window } = globalThis;
+    Object.assign(globalThis, { window: { location } });
+    globalThis.fetch = (async () =>
+      Object.defineProperties(
+        new Response('<html>'),
+        Object.fromEntries(
+          Object.entries(answer).map(([key, value]) => [
+            key,
+            {
+              value: key === 'url' ? location.origin + value : value,
+            },
+          ]),
+        ),
+      )) as unknown as typeof fetch;
+    try {
+      await expect(readReleases('/changelog-older.json')).rejects.toThrow(
+        SignedOut,
+      );
+      expect(location.href).toBe('/login.html?next=%2Fchangelog.html');
+    } finally {
+      Object.assign(globalThis, { window });
+    }
   });
 });
 

@@ -2,6 +2,7 @@
 // newest releases and their total are in one file and the rest in another,
 // read only when something needs them (#8706).
 import { changesBetween } from './changelog-range.js';
+import { goToSignIn } from './data/sign-in.js';
 
 // One entry per release in CHANGELOG.md.
 export type Release = {
@@ -13,6 +14,17 @@ export type Release = {
 
 export type ReleaseFile = '/changelog.json' | '/changelog-older.json';
 
+/** The session ended, and the page is already on its way to sign in. */
+export class SignedOut extends Error {
+  override name = 'SignedOut';
+}
+
+// The files are behind the session, so a signed-out read is redirected to the
+// sign-in page, which fetch follows to a 200.
+const signedOut = (res: Response) =>
+  res.status === 401 ||
+  (res.redirected && new URL(res.url).pathname === '/login.html');
+
 export async function readReleases(
   file: ReleaseFile,
   init?: RequestInit,
@@ -21,6 +33,10 @@ export async function readReleases(
     headers: { Accept: 'application/json' },
     ...init,
   });
+  if (signedOut(res)) {
+    goToSignIn();
+    throw new SignedOut('signed out');
+  }
   if (!res.ok) throw new Error(`changelog answered ${res.status}`);
   const answer = (await res.json()) as {
     releases?: Release[];
@@ -30,10 +46,14 @@ export async function readReleases(
   return { releases, total: answer.total ?? releases.length };
 }
 
-// A newer build's older file can repeat releases already held.
+// Adds what follows the oldest release held. A newer build's older file starts
+// with releases already held or, after enough of them, ones newer than all of
+// those; appending these would break the newest-first order. A reload shows
+// them.
 export function withOlder(held: Release[], older: Release[]): Release[] {
-  const known = new Set(held.map((r) => r.version));
-  return [...held, ...older.filter((r) => !known.has(r.version))];
+  const oldest = held.at(-1)?.version;
+  const at = older.findIndex((r) => r.version === oldest);
+  return [...held, ...older.slice(at + 1)];
 }
 
 // The notes from `from` to `to`, or null if the history does not name them.

@@ -26,6 +26,13 @@ vi.mock(import('./markdown.js'), async (original) => {
   };
 });
 
+// Going to sign-in would navigate the test's own frame away.
+const signIn = vi.hoisted(() => ({ goToSignIn: vi.fn() }));
+vi.mock(import('./data/sign-in.js'), async (original) => ({
+  ...(await original()),
+  goToSignIn: signIn.goToSignIn,
+}));
+
 let unstubbed: string[] = [];
 let changelog: () => Response;
 let older: () => Response;
@@ -191,6 +198,21 @@ test('the older releases are read only when asked for', async () => {
   await expect.poll(() => all('.release').length).toBe(25);
   await expect.element(moreReleases()).not.toBeInTheDocument();
   expect(reads).toBe(1);
+});
+
+test('an ended session on reading the older releases goes to sign-in', async () => {
+  signIn.goToSignIn.mockClear();
+  serveHistory(() =>
+    Object.defineProperties(new Response('<html>'), {
+      redirected: { value: true },
+      url: { value: `${location.origin}/login.html` },
+    }),
+  );
+  await openRendered();
+  await moreReleases().click();
+  await expect.poll(() => signIn.goToSignIn.mock.calls.length).toBe(1);
+  await tick();
+  expect(document.querySelector('.older-failed')).toBeNull();
 });
 
 test('a failed read of the older releases says so and can be retried', async () => {

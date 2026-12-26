@@ -11,6 +11,7 @@
   import { readableNotes, scopeChips } from "#lib/changelog-readable.js";
   import {
     readReleases,
+    SignedOut,
     withOlder,
     type Release,
   } from "#lib/changelog-feed.js";
@@ -99,8 +100,8 @@
         const older = await readReleases("/changelog-older.json");
         releases = withOlder(releases, readable(older.releases));
         total = releases.length;
-      } catch {
-        olderFailed = true;
+      } catch (error) {
+        olderFailed = !(error instanceof SignedOut);
         return;
       } finally {
         readingOlder = false;
