@@ -23,9 +23,10 @@ The dashboard's MCP endpoint offers these tools. To reach them,
 | `set_page_auto_update`                                                                          | Keeps every pull request on a page up to date.               |
 | `request_pull_request_bot_rebase`, `cancel_pull_request_bot_rebase`                             | Asks Dependabot or Renovate to rebase, or takes it back.     |
 | `close_issue`, `reopen_issue`, `comment_on_issue`                                               | Closes, reopens or comments on an issue.                     |
+| `rerun_main_branch_checks`, `cancel_workflow_run`                                               | Reruns failed default branch checks, or cancels a run.       |
 
 The first two setting tools change only this app's own settings.
 `set_page_auto_update` changes a setting too, and turning it on writes to the
-forge for every pull request it covers. The retry tool, the two bot rebase tools
-and the issue tools write to the forge and take the same checks as the buttons.
-Several of the reads spend forge request budget.
+forge for every pull request it covers. The retry tool, the two bot rebase tools,
+the issue tools and the run tools write to the forge and take the same checks as
+the buttons. Several of the reads spend forge request budget.

@@ -1277,7 +1277,9 @@ and the cost are in
   forge, by running the endpoint's own handler, so the guards and refusal codes
   can't drift. A token that can call a route can call its tool. `close_issue`,
   `reopen_issue` and `comment_on_issue` run the handlers of
-  `POST /api/v1/issues/close`, `/reopen` and `/comment` the same way.
+  `POST /api/v1/issues/close`, `/reopen` and `/comment` the same way, and so do
+  `rerun_main_branch_checks` (`POST /api/v1/main-branches/rerun-checks`) and
+  `cancel_workflow_run` (`POST /api/v1/checks/cancel-run`).
   Each tool shares its code with its handler rather than adding a second,
   parallel path to the same data. Built on the official
   [MCP Go SDK](https://github.com/modelcontextprotocol/go-sdk), over the

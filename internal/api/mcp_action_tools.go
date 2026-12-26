@@ -14,6 +14,7 @@ import (
 func addActionTools(server *mcp.Server, deps Deps) {
 	addBotRebaseTools(server, deps)
 	addIssueActionTools(server, deps)
+	addRunTools(server, deps)
 }
 
 // writeTool describes a tool that changes something. The hint is set either

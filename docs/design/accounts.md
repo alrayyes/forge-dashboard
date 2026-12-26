@@ -280,11 +280,13 @@ The endpoint offers these tools:
 | `close_issue`                     | Closes an issue.                                                             |
 | `reopen_issue`                    | Reopens an issue.                                                            |
 | `comment_on_issue`                | Posts a comment on an issue.                                                 |
+| `rerun_main_branch_checks`        | Reruns the failed checks on a default branch.                                |
+| `cancel_workflow_run`             | Cancels a workflow run.                                                      |
 
 `set_pull_request_auto_update` changes only this app's own setting. The retry
-tool, the two bot rebase tools and the issue tools write to the forge, and take
-the same checks and refusal codes as the buttons do. Several of the reads spend
-forge request budget.
+tool, the two bot rebase tools, the issue tools and the run tools write to the
+forge, and take the same checks and refusal codes as the buttons do. Several of
+the reads spend forge request budget.
 
 ## First-login setup
 
