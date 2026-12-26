@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.1.0](https://github.com/alrayyes/forge-dashboard/compare/v26.0.0...v26.1.0) (2026-12-26)
+
+
+### Features
+
+* report failed scheduled workflow runs ([#8771](https://github.com/alrayyes/forge-dashboard/issues/8771)) ([d70f140](https://github.com/alrayyes/forge-dashboard/commit/d70f14073c9c2af5752609d1de1a9036f7825af0))
+
 ## [26.0.0](https://github.com/alrayyes/forge-dashboard/compare/v25.8.0...v26.0.0) (2026-12-26)
 
 
