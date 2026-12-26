@@ -26,6 +26,9 @@ func (c *Client) ExpireRefusals() {
 	})
 }
 
+// ActAsApp marks a token Client as a GitHub App's, which is nobody's account.
+func (c *Client) ActAsApp() { c.appAuthenticated = true }
+
 // BaseURLForTest is the base URL this Client talks to.
 func (c *Client) BaseURLForTest() string { return c.baseURL }
 

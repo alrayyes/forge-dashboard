@@ -20,8 +20,9 @@ const (
 	// reviewComment is what GitHub's deployment history shows: the API
 	// requires one.
 	reviewComment = "Approved from forge-dashboard."
-	onlyReviewers = "Only a required reviewer of the environment can approve this deployment. " +
-		"With a GitHub App connected, link your GitHub account in Settings."
+	onlyReviewers = "Only a required reviewer of the environment can approve this deployment."
+	linkToApprove = "To approve this deployment, link your GitHub account in Settings. " +
+		"Only a required reviewer of the environment can."
 	cannotReadDeployments = "Your linked GitHub account can't read this run's waiting deployments. " +
 		"Check that it has access to the repository."
 	runIsStale    = "That run isn't for the commit you looked at, so nothing was approved. Reload and try again."
@@ -126,6 +127,20 @@ func refusedByGitHub(err error) bool {
 	return slices.Contains([]int{http.StatusForbidden, http.StatusNotFound, http.StatusUnprocessableEntity}, response.Response.StatusCode)
 }
 
+// deploymentReviewer is who reads and reviews waiting deployments: the linked
+// user where there is one, since a review counts as the person's own and only a
+// required reviewer may make one. With no usable link it is this Client's own
+// credential, which for an App only reads.
+func (c *Client) deploymentReviewer() (rest *ghsdk.Client, asUser bool) {
+	if c.commandBearer != nil {
+		if _, err := c.commandBearer(); err == nil {
+			return c.commandRestClient, true
+		}
+	}
+
+	return c.restClient, false
+}
+
 // approveDeployments reviews the run's waiting deployments after refusal.
 // reviewed is false when there is nothing to review, or the App was turned down
 // reading them, so the refusal is still the answer. Any other failed read is
@@ -134,15 +149,7 @@ func (c *Client) approveDeployments(ctx context.Context, owner, name string, run
 	if !refusedByGitHub(refusal) {
 		return false, nil
 	}
-	// A review counts as the person's own, and only a required reviewer may
-	// make one, which an App is not.
-	rest, asUser := c.restClient, false
-	// With no usable link the App reads, and finds nothing it may approve.
-	if c.commandBearer != nil {
-		if _, err := c.commandBearer(); err == nil {
-			rest, asUser = c.commandRestClient, true
-		}
-	}
+	rest, asUser := c.deploymentReviewer()
 	record := func(method, path string, resp *ghsdk.Response) {
 		if asUser {
 			// A user's token has its own budget.
@@ -171,6 +178,11 @@ func (c *Client) approveDeployments(ctx context.Context, owner, name string, run
 	record(http.MethodGet, path, resp)
 	if len(pending) == 0 {
 		return false, nil
+	}
+
+	// A review is a person's: the App's own token never makes one.
+	if c.appAuthenticated && !asUser {
+		return true, &dashboard.ApprovalNotAllowedError{Reason: linkToApprove}
 	}
 
 	var environments []int64

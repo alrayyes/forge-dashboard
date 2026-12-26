@@ -216,6 +216,7 @@ func TestApproveRun_WithNoUsableLink_SaysToLinkAnAccount(t *testing.T) {
 	t.Parallel()
 	s := &approveServer{approveStatus: http.StatusForbidden, pending: []map[string]any{environment(1, false)}}
 	client := s.start(t)
+	client.ActAsApp()
 	client.SetCommandBearer(func() (string, error) { return "", errors.New("not linked") })
 
 	err := client.ApproveRun(t.Context(), "alrayyes", "a", approval(0))
@@ -223,6 +224,23 @@ func TestApproveRun_WithNoUsableLink_SaysToLinkAnAccount(t *testing.T) {
 	var notAllowed *dashboard.ApprovalNotAllowedError
 	require.ErrorAs(t, err, &notAllowed)
 	assert.Contains(t, notAllowed.Reason, "link your GitHub account")
+}
+
+// An App is not a reviewer and never reviews, whatever GitHub answers it.
+func TestApproveRun_AnAppWithNoLinkedAccount_ReviewsNothing(t *testing.T) {
+	t.Parallel()
+	s := &approveServer{approveStatus: http.StatusForbidden, pending: []map[string]any{environment(1, true)}}
+	client := s.start(t)
+	client.ActAsApp()
+
+	err := client.ApproveRun(t.Context(), "alrayyes", "a", approval(0))
+
+	var notAllowed *dashboard.ApprovalNotAllowedError
+	require.ErrorAs(t, err, &notAllowed)
+	assert.Contains(t, notAllowed.Reason, "link your GitHub account")
+	for _, call := range s.recorded() {
+		assert.NotContains(t, call, "POST /repos/alrayyes/a/actions/runs/9/pending_deployments")
+	}
 }
 
 func TestApproveRun_AServerError_AsksNothingElse(t *testing.T) {
