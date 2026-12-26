@@ -1,5 +1,12 @@
 # Changelog
 
+## [25.8.0](https://github.com/alrayyes/forge-dashboard/compare/v25.7.2...v25.8.0) (2026-12-26)
+
+
+### Features
+
+* **web:** colour a row's left edge by its state ([#8757](https://github.com/alrayyes/forge-dashboard/issues/8757)) ([3a71e66](https://github.com/alrayyes/forge-dashboard/commit/3a71e6653c128efba2061f2dba4cb142d0d85d65))
+
 ## [25.7.2](https://github.com/alrayyes/forge-dashboard/compare/v25.7.1...v25.7.2) (2026-12-26)
 
 
