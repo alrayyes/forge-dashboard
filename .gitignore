@@ -16,6 +16,8 @@ test-results/
 
 # Lighthouse CI's own report output, uploaded as a CI artifact instead.
 /.lighthouseci/
+# What the performance check writes (scripts/perf-board).
+/perf-board-results.json
 
 # The owner session scripts/save-admin-session.ts registers for the Lighthouse
 # job — a real session cookie, generated fresh each run.

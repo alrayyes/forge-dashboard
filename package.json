@@ -34,6 +34,7 @@
     "test:components": "bun run --filter web test:components",
     "test:e2e": "playwright test",
     "test:lighthouse": "lhci autorun",
+    "test:perf": "bun scripts/perf-board/run.ts",
     "test:storybook": "bun test ./scripts/storybook-smoke.ts",
     "test:unit": "bun test web/src scripts"
   },

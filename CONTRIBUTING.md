@@ -306,8 +306,8 @@ running. Extra arguments go to Playwright
 (`./tests/run-local.sh tests/auth.spec.ts --workers=2`).
 
 CI runs the browser jobs (the e2e shards, Lighthouse on pushes to `main` and on
-a weekly schedule, the Storybook scan, the Storybook screenshots, and the
-component tests) in our own image, `ghcr.io/alrayyes/ci-playwright:<version>`,
+a weekly schedule, the Storybook scan, the Storybook screenshots, the
+component tests, and the performance check) in our own image, `ghcr.io/alrayyes/ci-playwright:<version>`,
 built from Playwright's official image with bun added. It already holds the
 browsers, bun, node, git, `gh`, and ImageMagick, so no job downloads a browser,
 installs bun, or runs apt. The tag is the `@playwright/test` version, and the
@@ -329,7 +329,7 @@ On a Dependabot pull request that moves `@playwright/test`, the
 `pin-playwright-image` workflow updates the image pin for you. It reads the
 version from `package.json`, looks up the digest of `ci-playwright:<version>`
 and rewrites the image lines in `ci.yml`, `lighthouse.yml` and `screenshots.yml`.
-Then it checks it changed only those three files and the expected five, one and
+Then it checks it changed only those three files and the expected six, one and
 one lines. It pushes one
 commit as `github-actions[bot]` with the `RELEASE_TOKEN` secret so the new head
 gets CI, and comments on the pull request. `RELEASE_TOKEN` only needs to be a
@@ -506,6 +506,29 @@ forge is seeded there: before the first read the page names none, and it claims
 nothing about what a forge can do. A unit or component test that needs the
 shipped forges calls `teachShippedForges()` from `web/src/lib/forges-fixture.ts`
 in a `beforeEach`, which registers them from the generated fixture.
+
+### The performance check
+
+`bun run build:web && bun run test:perf` opens Insights and the list pages
+against a large made-up board and prints the longest task of each step, at
+normal speed and at 4x CPU slowdown. A step is opening a page, switching an
+Insights tab, or typing a search. `PERF_RATES=1x` measures one speed only.
+The board is built by `scripts/perf-board/board.ts`, and its answers are
+checked against `api/openapi.yaml` by the unit tests.
+
+CI runs it as the `perf-board` job when the web app or the check changes. It
+isn't required to merge. It fails when a step's longest task is over its limit
+in `scripts/perf-board/limits.ts`, or when a step couldn't be measured.
+
+The limits work as a ratchet. The target for every step is 500 ms. A step's
+limit sits above the target by the room a shared runner needs, since the same
+code can measure twice as long on one runner as on another. A step allowed more
+than 1 s at normal speed, or 3 s at 4x, is one known to freeze, and names the
+ticket that will bring it down. A limit only ever goes down: when you make a
+page faster, lower its limit in the same change. For a step that names a ticket,
+the run also lists a limit it used less than a quarter of, as one to lower.
+Judge a lower limit by the CI runner's numbers over several runs, not by your
+machine's.
 
 ### The README screenshots
 

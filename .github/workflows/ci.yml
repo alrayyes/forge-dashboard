@@ -560,6 +560,37 @@ jobs:
           include-hidden-files: true
           if-no-files-found: ignore
 
+  # The longest task on the Insights and list pages against a large made-up
+  # board, at normal speed and at 4x CPU slowdown (scripts/perf-board). It is
+  # left out of `ci result` below, so it isn't required to merge: its limits
+  # are still being lowered as the pages get faster (#8705).
+  perf-board:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-24.04
+    # A green run takes up to 5 minutes. A page that got much slower hits this
+    # before every step is measured, which fails the job all the same.
+    timeout-minutes: 10
+    container:
+      image: ghcr.io/alrayyes/ci-playwright:1.66.1@sha256:e3638759da6e23af581a7306fa17afe1055a2558eb6c98d4673b23b31368771e
+      options: --ipc=host --init
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: the image's bun is the one package.json names
+        run: bash scripts/check-image-bun.sh
+      - run: bun install --frozen-lockfile
+      - run: bun run build:web
+      - name: measure the pages against the large made-up board
+        run: bun run test:perf
+      - name: upload the measurements
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: perf-board-results
+          path: perf-board-results.json
+          if-no-files-found: ignore
+          retention-days: 30
+
   # The one e2e check everything else keys on: it passes only when every shard
   # did, and merges the shards' blob reports into the JUnit file the pages job
   # publishes (rules/published-reports.md).
