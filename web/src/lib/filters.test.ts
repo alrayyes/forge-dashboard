@@ -911,10 +911,9 @@ function fakeSegment(attr: string, names: string[]) {
   const buttons: Record<string, FakeButton> = Object.fromEntries(
     names.map((name) => [
       name,
-      // Only Refs draws a count on Any.
+      // Any has no count pill.
       Object.assign(fakeChoice(), {
-        querySelector: () =>
-          name === 'any' && attr !== 'ref' ? null : counts[name],
+        querySelector: () => (name === 'any' ? null : counts[name]),
       }),
     ]),
   );
@@ -1082,7 +1081,7 @@ describe('the Closes and Refs only choices', () => {
       ],
     ],
   ])(
-    'on %s each button counts what it would list, and dims at none',
+    'on %s each button but Any counts what it would list, and dims at none',
     (_, isPR, pool) => {
       const buttons = new Map(
         ['any', 'yes', 'closes', 'refs', 'no'].map((value) => {
@@ -1111,8 +1110,9 @@ describe('the Closes and Refs only choices', () => {
 
       offerRefs([group], pool, isPR, '');
 
+      // Any has no count pill to write: the list header says the total (#5870).
       expect([...buttons.values()].map((b) => b.count.textContent)).toEqual([
-        '3',
+        '',
         '2',
         '2',
         '0',

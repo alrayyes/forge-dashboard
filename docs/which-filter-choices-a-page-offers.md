@@ -30,9 +30,8 @@ is never dimmed, so you can take it off.
 
 You can still press a dimmed choice, except a **Forge** pill, which takes focus
 and shows the reason instead. Each pill keeps a count from the same pool, so it
-moves with every filter. **All**, **Any** and **Anyone** have no count, except
-the **Any** of **Refs**. There's no **Forge** group when only one forge is
-configured.
+moves with every filter. **All**, **Any** and **Anyone** have no count. There's
+no **Forge** group when only one forge is configured.
 
 ## Filters that leave the bar
 

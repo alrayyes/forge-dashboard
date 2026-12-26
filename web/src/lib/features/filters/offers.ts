@@ -421,8 +421,8 @@ export function pickGroup(
 // A segmented control is always drawn, and so are its choices: one that no
 // item in the pool backs is dimmed unless it is the pick (#6171, #7363). `attr`
 // names the data attribute on its buttons; `counts` says how many pool items
-// back each choice. A choice with a count pill is told its number, and Any the
-// whole pool where it has one.
+// back each choice. A choice with a count pill is told its number; Any has none,
+// the list header says the total (#5870).
 function offerSegment(
   groups: Iterable<HTMLElement>,
   attr: string,
@@ -438,9 +438,9 @@ function offerSegment(
       );
       if (!button) continue;
       drawn.push([value, button]);
-      writeCount(button, value === 'any' ? total : counts[value]);
-      if (value !== 'any')
-        setOffered(button, picked === value || counts[value] > 0);
+      if (value === 'any') continue;
+      writeCount(button, counts[value]);
+      setOffered(button, picked === value || counts[value] > 0);
     }
     showPicked(group, drawn, 'any', picked || 'any', counts, total);
     group.hidden = false;
