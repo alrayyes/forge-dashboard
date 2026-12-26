@@ -310,9 +310,12 @@ func (l *runLedger) disagreements(at time.Time) []RunDisagreement {
 	return slices.DeleteFunc(slices.Clone(l.found), func(d RunDisagreement) bool { return at.Sub(d.At) >= heldFactLife })
 }
 
-// RecordRun keeps what a workflow run delivery said about a run of a commit.
+// RecordRun keeps what a workflow run delivery said about a run of a commit,
+// and marks the commit's rows where that delivery is proven enough (see
+// doubtFromRun).
 func (a *Aggregator) RecordRun(f RunFact) {
 	a.runLedger.record(f, a.now())
+	a.doubtFromRun(f)
 }
 
 // Runs is the runs the ledger holds for a commit, by run id.

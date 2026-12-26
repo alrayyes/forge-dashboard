@@ -547,10 +547,15 @@ Forgejo. A run the read finds ended another way counts as a difference, and so
 does a first attempt the read finds still going after its delivery. A rerun
 keeps the run's id, so a read that finds the run unfinished with a job past its
 first attempt counts nothing, and the held run is forgotten until a delivery says
-it ended again. Nothing is shown from these deliveries, and Forgejo's checks are
-still read from the forge: they are not applied to the snapshot and CI polling
-is unchanged. The record exists to show whether those deliveries can be
-believed, including how a rerun ends, before anything relies on them.
+it ended again.
+
+Once that record has twenty agreements and no difference, a run delivery also
+marks the rows at its commit, pull requests and the default branch, with
+[the rechecking cue](#the-rechecking-cue). The fetch the delivery causes is the
+same one as before, and only a read sets what a row shows. So a late, repeated or
+out-of-order delivery can mark a row, and the next read settles it. A rerun sends
+nothing as it starts, so nothing is marked until it ends, and CI polling is
+unchanged. A first difference ends the marking for that connection.
 
 ## Targeted fetches
 
