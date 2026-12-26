@@ -20,7 +20,9 @@ var errDiskFull = errors.New("disk full")
 func publicState(t *testing.T, conn *oauth.Forgejo, forge *fakeForgejo, clientID string) string {
 	t.Helper()
 
-	u, err := url.Parse(conn.BeginPublic(forge.server.URL, clientID, oauth.ReturnSetup))
+	raw, err := conn.BeginPublic(t.Context(), forge.server.URL, clientID, oauth.ReturnSetup, false)
+	require.NoError(t, err)
+	u, err := url.Parse(raw)
 	require.NoError(t, err)
 	forge.setChallenge(u.Query().Get("code_challenge"))
 

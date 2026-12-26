@@ -24,6 +24,8 @@ type startForgejoConnectionRequest struct {
 	ClientID    string `json:"clientId"`
 	// ReturnTo is the page the sign-in goes back to; see returnTarget.
 	ReturnTo *string `json:"returnTo"`
+	// TurnOnNotifications asks this sign-in for the notification scope too.
+	TurnOnNotifications bool `json:"turnOnNotifications"`
 }
 
 // maxClientIDLen caps the Client ID an owner can name.
@@ -84,13 +86,21 @@ func handleForgejoConnectionStart(deps Deps) http.HandlerFunc {
 			return
 		}
 
-		writeJSON(w, http.StatusOK, connectionAuthorizeResponse{AuthorizeURL: deps.ForgejoOAuth.BeginPublic(start.instance, start.clientID, start.to)})
+		authorizeURL, err := deps.ForgejoOAuth.BeginPublic(r.Context(), start.instance, start.clientID, start.to, start.turnOn)
+		if err != nil {
+			serverError(w, r, err, "could not start the sign-in")
+
+			return
+		}
+
+		writeJSON(w, http.StatusOK, connectionAuthorizeResponse{AuthorizeURL: authorizeURL})
 	}
 }
 
 type forgejoStart struct {
 	instance, clientID string
 	to                 oauth.ReturnTo
+	turnOn             bool
 }
 
 // readForgejoStart reads and checks a start request. It answers the request
@@ -125,7 +135,7 @@ func readForgejoStart(w http.ResponseWriter, r *http.Request, deps Deps) (forgej
 		return forgejoStart{}, false
 	}
 
-	return forgejoStart{instance: raw, clientID: clientID, to: to}, true
+	return forgejoStart{instance: raw, clientID: clientID, to: to, turnOn: req.TurnOnNotifications}, true
 }
 
 // handleForgejoConnectionCallback answers GET /api/v1/connections/forgejo/callback.
@@ -146,6 +156,12 @@ func handleForgejoConnectionCallback(deps Deps) http.HandlerFunc {
 		state, code := q.Get("state"), q.Get("code")
 
 		switch {
+		case refusedForGrant(forgejoForge, q):
+			to := deps.ForgejoOAuth.Abandon(state)
+			dropRefusedTurnOn(r.Context(), deps)
+			redirectSignInError(w, r, to, forgejoForge, setupErrGrantExists)
+
+			return
 		case q.Get("error") != "":
 			redirectSignInError(w, r, deps.ForgejoOAuth.Abandon(state), forgejoForge, setupErrAccessDenied)
 
@@ -195,7 +211,7 @@ func loadSettings(ctx context.Context, store *settings.Store) (settings.Credenti
 // saveForgejoLink stores a finished sign-in with the settings that name it, in
 // one write. On any error nothing has changed.
 func saveForgejoLink(ctx context.Context, store *settings.Store, link oauth.Link) error {
-	stored := settings.ForgejoLink{Instance: link.Instance, Account: link.Account, AccountID: link.AccountID, AvatarURL: link.AvatarURL, ClientID: link.ClientID, Token: link.Token}
+	stored := settings.ForgejoLink{Instance: link.Instance, Account: link.Account, AccountID: link.AccountID, AvatarURL: link.AvatarURL, ClientID: link.ClientID, Notifications: link.Notifications, Token: link.Token}
 
 	if err := store.SaveForgejoLink(ctx, stored); err != nil {
 		return fmt.Errorf("api: save the link: %w", err)
@@ -275,6 +291,13 @@ func addOAuthStatus(w http.ResponseWriter, r *http.Request, deps Deps, resp *Set
 		// Nothing is read from a kept address, so nothing is being skipped.
 		resp.ForgejoSkippedAvatarHosts = []string{}
 	}
+	resp.ForgejoNotifications, err = forgejoNotificationsOn(ctx, deps, resp.ForgejoURL, connected)
+	if err != nil {
+		serverError(w, r, err, "could not read the connection")
+
+		return false
+	}
+
 	resp.GitHubOAuthConfigured = deps.GitHubOAuth.Configured()
 	resp.GitHubOAuthConnected = githubConnected
 	resp.GitHubLogin = githubLogin(ctx, deps, githubConnected)

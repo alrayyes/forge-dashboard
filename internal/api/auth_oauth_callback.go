@@ -24,6 +24,7 @@ const (
 	loginErrUnreachable  = "forge_unreachable"
 	loginErrInternal     = "internal"
 	loginErrRateLimited  = "rate_limited"
+	loginErrGrantExists  = setupErrGrantExists
 
 	loginPage = "/login.html"
 )
@@ -100,6 +101,13 @@ func handleAuthOAuthCallback(deps Deps, forge string) http.HandlerFunc {
 		setAuthIssuer(r.Context(), q.Get("iss"))
 
 		switch {
+		// Only for a live attempt: a made-up callback must not change anything.
+		case refusedForGrant(forge, q) && client.IsLogin(state):
+			client.Abandon(state)
+			dropRefusedTurnOn(r.Context(), deps)
+			redirectLoginError(w, r, forge, loginErrGrantExists)
+
+			return
 		case q.Get("error") != "":
 			client.Abandon(state)
 			redirectLoginError(w, r, forge, loginErrAccessDenied)

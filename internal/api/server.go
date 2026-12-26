@@ -129,6 +129,9 @@ type Deps struct {
 	// memory is what the memory stats ask, set by NewMux; the stores built
 	// after it add themselves.
 	memory *memstats.Registry
+	// notices keeps what Forgejo last said of the unread notifications, set by
+	// NewMux.
+	notices *noticeReads
 	// jobLogs keeps the logs of finished jobs, set by NewMux.
 	jobLogs *jobLogCache
 	// manifests holds the App creations waiting for GitHub's redirect, set by NewMux.
@@ -363,6 +366,7 @@ func NewMux(deps Deps) http.Handler {
 	deps.skipped = newSkippedAvatars(deps.SkippedAvatarTTL, skippedNow)
 	deps.degraded = newDegradedEvents(deps.ServerEvents, time.Now)
 	deps.jobLogs = newJobLogCache(jobLogCacheBytes)
+	deps.notices = newNoticeReads()
 	deps.memory = memorySources(deps)
 	deps.memory.Add(deps.jobLogs)
 	deps.installationsPending = &atomic.Bool{}
@@ -425,6 +429,7 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("GET /api/v1/push-mirrors", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindAdvisories, handlePushMirrors(deps, mirrors))))
 	mux.Handle("POST /api/v1/push-mirrors/sync", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindUserAction, handleSyncPushMirrors(deps, mirrors))))
 	mux.Handle("POST /api/v1/checks/approve-run", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindUserAction, handleApproveRun(deps))))
+	mux.Handle("GET /api/v1/forge-notifications", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handleForgeNotifications(deps))))
 	mux.Handle("POST /api/v1/checks/cancel-run", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handleCancelRun(deps))))
 	mux.Handle("GET /api/v1/workflows", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handleRunnableWorkflows(deps))))
 	mux.Handle("POST /api/v1/workflows/run", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handleRunWorkflow(deps))))
@@ -459,6 +464,7 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("POST /api/v1/connections/github", orHeldForGitHub(deps, heldGitHubStart(deps), auth.RequireAuth(deps.AuthStore)(handleGitHubConnectionStart(deps))))
 	mux.Handle("DELETE /api/v1/connections/github", auth.RequirePasskeySessionOnceRegistered(deps.AuthStore)(handleGitHubConnectionDelete(deps)))
 	mux.Handle("GET /api/v1/connections/github/callback", loginOrConnect(deps, githubForge, heldGitHubCallback(deps, orSignInAgain(deps.AuthStore, githubReturn(deps), auth.RequireAuth(deps.AuthStore)(deps.authStep(stepConnect, fixedProvider(githubForge), recordSuccess, handleGitHubConnectionCallback(deps)))))))
+	mux.Handle("PUT /api/v1/connections/forgejo/notifications", auth.RequireSession(deps.AuthStore)(handleForgejoNotificationsTurnOn(deps)))
 	mux.Handle("PUT /api/v1/connections/{forge}/sign-in", auth.RequireSession(deps.AuthStore)(handleConnectionSignIn(deps)))
 	mux.Handle("GET /api/v1/connections/github/app", orHeldForGitHub(deps, heldAppGet(deps), auth.RequireSession(deps.AuthStore)(handleGitHubAppGet(deps))))
 	mux.Handle("GET /api/v1/connections/github/app/unaccepted", auth.RequireSession(deps.AuthStore)(handleGitHubAppUnaccepted(deps)))

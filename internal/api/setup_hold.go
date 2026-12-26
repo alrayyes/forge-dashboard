@@ -229,8 +229,14 @@ func heldForgejoStart(deps Deps) heldHandler {
 				return
 			}
 
-			authorizeURL, state := deps.ForgejoOAuth.BeginHeld(start.instance, start.clientID, oauth.ReturnSetup)
-			err := deps.AuthStore.RememberSetupAttempt(r.Context(), secret, state, strings.TrimSuffix(start.instance, "/"), start.clientID)
+			authorizeURL, state, err := deps.ForgejoOAuth.BeginHeld(r.Context(), start.instance, start.clientID, oauth.ReturnSetup)
+			if err != nil {
+				serverError(w, r, err, "could not start the sign-in")
+
+				return
+			}
+
+			err = deps.AuthStore.RememberSetupAttempt(r.Context(), secret, state, strings.TrimSuffix(start.instance, "/"), start.clientID)
 			if errors.Is(err, auth.ErrSetupNotHeld) {
 				writeJSON(w, http.StatusUnauthorized, errorBody("not authenticated"))
 
@@ -255,7 +261,6 @@ func heldSetupView(deps Deps) heldHandler {
 
 		fj := SetupForgejo{
 			RedirectURI: deps.PublicOrigin + "/api/v1/connections/forgejo/callback",
-			Scopes:      oauth.ForgejoScopes(),
 			InstanceURL: hold.InstanceURL,
 			ClientID:    hold.ClientID,
 			Reachable:   true,
@@ -275,6 +280,12 @@ func heldSetupView(deps Deps) heldHandler {
 		fj.Registered = saved != ""
 		if fj.InstanceURL == "" {
 			fj.InstanceURL, fj.ClientID = publicForgejoURL(creds.ForgejoURL), saved
+		}
+
+		if fj.Scopes, err = deps.ForgejoOAuth.ScopesFor(r.Context(), fj.InstanceURL); err != nil {
+			serverError(w, r, err, "could not read the setup state")
+
+			return
 		}
 
 		_, entered := deps.heldApp.get(secret)
@@ -312,6 +323,10 @@ func handleHeldForgejoCallback(deps Deps, secret string) http.HandlerFunc {
 		q := r.URL.Query()
 		state, code := q.Get("state"), q.Get("code")
 		switch {
+		case refusedForGrant(forgejoForge, q):
+			redirectSignInError(w, r, deps.ForgejoOAuth.Abandon(state), forgejoForge, setupErrGrantExists)
+
+			return
 		case q.Get("error") != "":
 			redirectSignInError(w, r, deps.ForgejoOAuth.Abandon(state), forgejoForge, setupErrAccessDenied)
 

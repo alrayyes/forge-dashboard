@@ -30,6 +30,7 @@ var mcpToolOperations = map[string]string{
 	"get_server_event_facets":      "getServerEventFacets",
 	"list_closed_issues":           "listClosedIssues",
 	"list_closed_pull_requests":    "listClosedPullRequests",
+	"list_forge_notifications":     "listForgeNotifications",
 	"get_milestone_issues":         "getMilestoneIssues",
 
 	"set_pull_request_auto_update":   "setPullRequestAutoUpdate",

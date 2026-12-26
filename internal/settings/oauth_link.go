@@ -20,7 +20,9 @@ type ForgejoLink struct {
 	// ClientID is the public client the pair was granted to. Empty forgets any
 	// stored one.
 	ClientID string
-	Token    *oauth2.Token
+	// Notifications is true when the sign-in asked for read:notification.
+	Notifications bool
+	Token         *oauth2.Token
 }
 
 // DropForgejoLinkWithoutClient removes a Forgejo link that no client id is on
@@ -69,6 +71,10 @@ func (s *Store) SaveForgejoLink(ctx context.Context, link ForgejoLink) error {
 	}
 
 	if err := writeClient(ctx, tx, forgejoForge); err != nil {
+		return err
+	}
+
+	if err := writeNotificationGrant(ctx, tx, link.Instance, link.Notifications); err != nil {
 		return err
 	}
 
