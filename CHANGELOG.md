@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.4.1](https://github.com/alrayyes/forge-dashboard/compare/v26.4.0...v26.4.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* count a late read's spend before its rows show ([#8790](https://github.com/alrayyes/forge-dashboard/issues/8790)) ([b08217a](https://github.com/alrayyes/forge-dashboard/commit/b08217a41b8682dd042c67c3ead0f9fc96d3d73a))
+
 ## [26.4.0](https://github.com/alrayyes/forge-dashboard/compare/v26.3.0...v26.4.0) (2026-12-26)
 
 
