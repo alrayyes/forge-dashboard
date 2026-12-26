@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { flushSync } from 'svelte';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import Insights from '../routes/(app)/insights/+page.svelte';
@@ -206,6 +207,69 @@ test('a title only a closed item has still filters by it', async () => {
   // Nothing open matches, and the closed issue's author and repo stay offered.
   await expect.poll(() => listed('author')).toEqual(['ida']);
   expect(listed('repo')).toEqual(['acme/archive']);
+});
+
+// Filtering every row on every letter held the letters up (#8710).
+test('the title box filters after a pause, and on Enter at once', async () => {
+  await open();
+  await expect.poll(() => listed('author')).toEqual(['ida', 'iris', 'ivan']);
+  const box = document.querySelector(
+    '#insights-title-filter',
+  ) as HTMLInputElement;
+  const type = (value: string) => {
+    box.value = value;
+    box.dispatchEvent(new Event('input'));
+    flushSync();
+  };
+  vi.useFakeTimers();
+  try {
+    type('Item 3');
+    expect(listed('author')).toEqual(['ida', 'iris', 'ivan']);
+    vi.runAllTimers();
+    flushSync();
+    expect(listed('author')).toEqual(['ivan']);
+
+    type('Item 1');
+    box.dispatchEvent(new Event('change'));
+    flushSync();
+    expect(listed('author')).toEqual(['iris']);
+
+    type('');
+    expect(listed('author')).toEqual(['ida', 'iris', 'ivan']);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+// A reload inside the pause must not drop what was typed. The server's copy is
+// sent as the page is left, so the box has to save before that send (#8710).
+test('leaving inside the pause still sends the typed title', async () => {
+  await open();
+  await expect.poll(() => listed('author')).toEqual(['ida', 'iris', 'ivan']);
+  const sent: Request[] = [];
+  const served = window.fetch;
+  window.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = new Request(input, init);
+    if (request.method === 'PUT') sent.push(request);
+    return served(input, init);
+  }) as typeof fetch;
+  const box = document.querySelector(
+    '#insights-title-filter',
+  ) as HTMLInputElement;
+  // Fake, so neither the pause nor the save's own delay can run out.
+  vi.useFakeTimers();
+  try {
+    box.value = 'leaving soon';
+    box.dispatchEvent(new Event('input'));
+    window.dispatchEvent(new PageTransitionEvent('pagehide'));
+    await vi.advanceTimersByTimeAsync(0);
+    const bodies = await Promise.all(sent.map((request) => request.text()));
+    expect(bodies.join()).toContain('leaving soon');
+    box.value = '';
+    box.dispatchEvent(new Event('input'));
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 // Insights has no Updated control, so a pick saved on a list page hides nothing.

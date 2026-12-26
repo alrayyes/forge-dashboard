@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Schema } from "#lib/data/api.js";
   import { wireClearBox } from "#lib/clear-box.js";
+  import { createSearchPause } from "#lib/search-pause.js";
   import { chartHover, openShareLabel, shareLabel } from "#lib/chart-hover.js";
   import { onDestroy, onMount, untrack } from "svelte";
   import { afterNavigate } from "$app/navigation";
@@ -100,7 +101,22 @@
   onMount(() => {
     readTab();
     window.addEventListener("hashchange", readTab);
-    return () => window.removeEventListener("hashchange", readTab);
+    // The save's own leaving listener may already have run, so the server's
+    // copy is sent again from here (#8710).
+    const flushTitle = () => {
+      titlePause?.flush();
+      Filters.flushPendingSave();
+    };
+    const flushHidden = () => {
+      if (document.visibilityState === "hidden") flushTitle();
+    };
+    window.addEventListener("pagehide", flushTitle);
+    document.addEventListener("visibilitychange", flushHidden);
+    return () => {
+      window.removeEventListener("hashchange", readTab);
+      window.removeEventListener("pagehide", flushTitle);
+      document.removeEventListener("visibilitychange", flushHidden);
+    };
   });
   function selectTab(id: string) {
     if (id === tab) return;
@@ -148,7 +164,9 @@
     return () => clearInterval(timer);
   });
 
-  let lastSnapshot = $state<{
+  // Replaced whole, never changed in place. Raw, or every field a filter reads
+  // of every row goes through a proxy (#8710).
+  let lastSnapshot = $state.raw<{
     pullRequests: FilterableItem[];
     issues: FilterableItem[];
     forges: Forge[];
@@ -178,16 +196,20 @@
     dashboardRead.lastError !== null && !dashboardRead.data,
   );
 
-  const prItems = $derived(
-    lastSnapshot.pullRequests.filter((item) =>
-      Filters.matchesFilters(item, true, chartFilters(), undefined),
-    ),
-  );
-  const issueItems = $derived(
-    lastSnapshot.issues.filter((item) =>
-      Filters.matchesFilters(item, false, chartFilters(), issueFilters()),
-    ),
-  );
+  // The filters are put together once a pass, not once a row (#8710).
+  function matching<T extends FilterableItem>(
+    items: T[],
+    kind: "issues" | "pulls",
+  ): T[] {
+    const pulls = kind === "pulls";
+    const shared = chartFilters();
+    const extra = pulls ? undefined : issueFilters();
+    return items.filter((item) =>
+      Filters.matchesFilters(item, pulls, shared, extra),
+    );
+  }
+  const prItems = $derived(matching(lastSnapshot.pullRequests, "pulls"));
+  const issueItems = $derived(matching(lastSnapshot.issues, "issues"));
 
   // Whether the filters or the forges left a chart empty (#6202). The
   // Dependency Dashboard checkbox is not counted: it is a standing choice.
@@ -322,16 +344,8 @@
     items.map((item) => ({ ...item, updatedAt: item.closedAt }));
   const closedIssueRows = $derived(asRows(closedIssues.current.items));
   const closedPullRows = $derived(asRows(closedPulls.current.items));
-  const closedIssueItems = $derived(
-    closedIssueRows.filter((item) =>
-      Filters.matchesFilters(item, false, chartFilters(), issueFilters()),
-    ),
-  );
-  const closedPullItems = $derived(
-    closedPullRows.filter((item) =>
-      Filters.matchesFilters(item, true, chartFilters(), undefined),
-    ),
-  );
+  const closedIssueItems = $derived(matching(closedIssueRows, "issues"));
+  const closedPullItems = $derived(matching(closedPullRows, "pulls"));
   // The forge every item on the open tab is on, which the Forge group shows in
   // place of All.
   const forgeGroup = $derived(
@@ -548,6 +562,10 @@
     Filters.saveState(sharedState);
   }
 
+  // The title box filters after a pause in typing (#8710). Flushed before
+  // anything that would otherwise lose what is still waiting.
+  let titlePause: ReturnType<typeof createSearchPause> | undefined;
+
   function wireFilterBar() {
     picks.mount(
       { label: labelHost, repo: repoHost, author: authorHost },
@@ -571,6 +589,13 @@
           else if (col === "title") updateSharedFilterOptions(true);
           Filters.saveState(sharedState, col);
         };
+        if ((c as HTMLElement).dataset.col === "title") {
+          const pause = createSearchPause(apply);
+          titlePause = pause;
+          c.addEventListener("input", () => pause.typed(c.value.trim()));
+          c.addEventListener("change", pause.flush);
+          return;
+        }
         c.addEventListener("input", apply);
         c.addEventListener("change", apply);
       });
@@ -630,6 +655,7 @@
 
   let page = -1;
   onDestroy(() => {
+    titlePause?.flush();
     Filters.leavePage(page);
     picks.destroy();
   });
@@ -646,6 +672,7 @@
     page = Filters.currentPage();
     Filters.loadStateFromServer().then((got) => {
       if (page !== Filters.currentPage()) return;
+      titlePause?.flush();
       if (got) Filters.applyServerState(sharedState, got);
       if (got && Filters.hasTouched()) Filters.saveState(sharedState);
       hideDependencyDashboard =
@@ -671,9 +698,11 @@
       if (!data) return;
       settingsHideDependencyDashboard = data.hideDependencyDashboard === true;
       issueSettingsKnown = true;
-      lastSnapshot.pullRequests = (data.pullRequests as FilterableItem[]) || [];
-      lastSnapshot.issues = (data.issues as FilterableItem[]) || [];
-      lastSnapshot.forges = (data.forges as Forge[]) || [];
+      lastSnapshot = {
+        pullRequests: (data.pullRequests as FilterableItem[]) || [],
+        issues: (data.issues as FilterableItem[]) || [],
+        forges: (data.forges as Forge[]) || [],
+      };
       repoLogos = new Map(
         (
           (data.repos as Pick<

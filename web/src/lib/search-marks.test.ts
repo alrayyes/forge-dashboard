@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import {
+  hasText,
   markSegments,
   numberMarks,
   sliceMarks,
@@ -58,4 +59,16 @@ test('text splits into marked and unmarked runs', () => {
     { text: 'merge', marked: true },
   ]);
   expect(markSegments('merge', [])).toEqual([{ text: 'merge', marked: false }]);
+});
+
+test('asking only whether a text matches agrees with its marks', () => {
+  const texts = ['', 'Merge', 'İİ merge', 'ΟΔΟΣ ΟΔΟΣ', 'οδος οδός', 'a 😀 b'];
+  const terms = ['', 'merge', 'İ', 'i', 'i̇m', 'ς', 'σ', 'Σ', 'ος', '😀', 'zz'];
+  for (const text of texts)
+    for (const term of terms)
+      expect({ text, term, has: hasText(text, term) }).toEqual({
+        text,
+        term,
+        has: textMarks(text, term).length > 0,
+      });
 });
