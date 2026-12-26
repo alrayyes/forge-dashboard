@@ -775,6 +775,8 @@
         const row = latest(b);
         return row.status === "failed" ? row.runUrl : undefined;
       },
+      // Held runs are the ones the checks mark approvable.
+      approve: { forge: b.forge, fullName: b.fullName, repoUrl: b.url },
       // A branch has no allowed-actions list: Cancel run is offered for each
       // run the checks name as going.
       cancel: { forge: b.forge, fullName: b.fullName },
@@ -1560,6 +1562,10 @@
     .mb-meta {
       min-width: 0;
       max-width: 100%;
+    }
+    .mb-approve {
+      margin-left: auto;
+      align-self: center;
     }
     .mb-who {
       grid-area: who;
@@ -2562,6 +2568,17 @@
                   </p>
                   {@render unreleasedNote(b)}
                   {@render deployedNote(b)}
+                  {#if b.status === "awaiting_approval" && model}
+                    <button
+                      type="button"
+                      class="row-action row-action-outlined mb-approve"
+                      aria-haspopup="dialog"
+                      aria-label="Approve held runs of {b.fullName}"
+                      onclick={(event) => openPipeline(b, event.currentTarget)}
+                    >
+                      Approve
+                    </button>
+                  {/if}
                 </div>
               </div>
               <div class="mb-who">{@render whoAndWhen(b)}</div>

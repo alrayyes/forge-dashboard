@@ -327,7 +327,7 @@
       idScope: () => ids.current(),
       forges: () => dashboard.forges,
       statusAreaId: (item) => ids.statusAreaId(item),
-      openPipelineDialog: (item) => pullChecks.open(item),
+      openPipelineDialog: (item, opener) => pullChecks.open(item, opener),
       proactiveActionLockReason: (item) =>
         locks.proactiveActionLockReason(item),
       updateRequested: (item) => updateRequested(item),

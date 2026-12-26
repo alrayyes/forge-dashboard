@@ -374,6 +374,14 @@ its tooltip.
     --ci-bg: var(--warning-bg);
     --ci-ink: var(--warning);
   }
+  /* A row whose only failure is the held run still carries `failure`, so
+     its edge and weight are taken off here (#8762). */
+  :global(.ci-pill.failure.awaiting) {
+    font-weight: 500;
+  }
+  :global(.ci-pill.failure.awaiting .ci-track) {
+    border-color: transparent;
+  }
   :global(.ci-pill .check-glyph) {
     width: 12px;
     height: 12px;

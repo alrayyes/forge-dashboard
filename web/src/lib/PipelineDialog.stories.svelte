@@ -2,6 +2,7 @@
   import { defineMeta } from "@storybook/sveltekit";
   import { expect, userEvent, waitFor, within } from "storybook/test";
   import { mockFeed, type FeedAnswer } from "../../.storybook/mock-feed";
+  import { CONFIRM_GUARD_MS } from "./confirm-arm.js";
   import { branchPill, branchPillModel } from "./main-branches.js";
   import type { Check } from "./pipeline-checks.js";
   import type { PipelineTarget } from "./PipelineDialog.svelte";
@@ -160,6 +161,58 @@
       () => expect(document.querySelector(".pipeline-check")).not.toBeNull(),
       { timeout: 10_000 },
     );
+  };
+
+  const heldRun = (runId: number, runName: string): Check =>
+    check({
+      name: runName,
+      conclusion: "action_required",
+      completedAt: undefined,
+      runId,
+      runName,
+      approvable: true,
+      headSha: "3f9c2abd0e1f4a5b6c7d8e9f0a1b2c3d4e5f6a7b",
+      headOwner: "contributor",
+    });
+
+  const HELD: Check[] = [heldRun(9917, "CI"), heldRun(9918, "Preview")];
+
+  const HELD_PULL_REQUEST: PipelineTarget = {
+    ...PULL_REQUEST,
+    approve: {
+      forge: "github",
+      fullName: "alrayyes/forge-dashboard",
+      number: 3238,
+      repoUrl: "https://github.com/alrayyes/forge-dashboard",
+      base: "main",
+    },
+  };
+
+  // What a story approved stays approved for the page, so the story that goes
+  // through with it has a pull request of its own.
+  const APPROVED_PULL_REQUEST: PipelineTarget = {
+    ...HELD_PULL_REQUEST,
+    approve: {
+      forge: "github",
+      fullName: "demo-org/storefront",
+      number: 3238,
+      repoUrl: "https://github.com/demo-org/storefront",
+      base: "main",
+    },
+  };
+
+  const approveButton = (name: string) =>
+    within(dialogEl()).getByRole("button", { name });
+
+  // The approve buttons load after the list.
+  const offered = (name: string) =>
+    within(dialogEl()).findByRole("button", { name });
+
+  // "Yes" ignores a press in the first moments, so a double-click on the
+  // button that asked can't answer it.
+  const sayYes = async (name: string) => {
+    await new Promise((resolve) => setTimeout(resolve, CONFIRM_GUARD_MS + 50));
+    await userEvent.click(approveButton(name));
   };
 
   const answer = (reply: FeedAnswer, runs?: Record<string, unknown>[]) => () =>
@@ -571,4 +624,80 @@
   }}
 >
   {@render opener(PULL_REQUEST)}
+</Story>
+
+<!-- Runs held until someone approves them: one button each, and one for all. -->
+<Story
+  asChild
+  name="Held runs"
+  beforeEach={() => mockFeed(answer({ checks: HELD }))}
+  play={async ({ canvasElement }) => {
+    await listed(canvasElement);
+    await expect(await offered("Approve all 2 runs")).toBeVisible();
+    await expect(approveButton("Approve run: CI")).toBeVisible();
+  }}
+>
+  {@render opener(HELD_PULL_REQUEST)}
+</Story>
+
+<!-- Every approval is asked about first, naming the commit. -->
+<Story
+  asChild
+  name="Approving asks first"
+  beforeEach={() => mockFeed(answer({ checks: HELD }))}
+  play={async ({ canvasElement }) => {
+    await listed(canvasElement);
+    await userEvent.click(await offered("Approve all 2 runs"));
+    await waitFor(() =>
+      expect(approveButton("Yes, approve 2 runs")).toBeVisible(),
+    );
+    await expect(dialogEl()).toHaveTextContent(/3f9c2ab/);
+  }}
+>
+  {@render opener(HELD_PULL_REQUEST)}
+</Story>
+
+<!-- The server accepted: the status line says so. -->
+<Story
+  asChild
+  name="Approved"
+  beforeEach={() =>
+    mockFeed(answer({ checks: HELD }), [
+      { match: /\/api\/v1\/checks\/approve-run/, status: 204 },
+    ])}
+  play={async ({ canvasElement }) => {
+    await listed(canvasElement);
+    await userEvent.click(await offered("Approve run: CI"));
+    await sayYes("Yes, approve run");
+    await waitFor(() =>
+      expect(dialogEl()).toHaveTextContent(/CI was approved/),
+    );
+  }}
+>
+  {@render opener(APPROVED_PULL_REQUEST)}
+</Story>
+
+<!-- The branch moved since the question: nothing was approved. -->
+<Story
+  asChild
+  name="Approval refused"
+  beforeEach={() =>
+    mockFeed(answer({ checks: HELD }), [
+      {
+        match: /\/api\/v1\/checks\/approve-run/,
+        status: 409,
+        body: {
+          code: "head_moved",
+          message: "The head moved. Nothing was approved.",
+        },
+      },
+    ])}
+  play={async ({ canvasElement }) => {
+    await listed(canvasElement);
+    await userEvent.click(await offered("Approve run: CI"));
+    await sayYes("Yes, approve run");
+    await waitFor(() => expect(dialogEl()).toHaveTextContent(/head moved/));
+  }}
+>
+  {@render opener(HELD_PULL_REQUEST)}
 </Story>

@@ -58,7 +58,7 @@ export type RowChipsPage = {
   // '' on a row, the dialog's scope while its header is built.
   idScope: () => string;
   stateClaim: (item: { forge: string }) => RowClaim;
-  openPipelineDialog: (item: PullRequestItem) => void;
+  openPipelineDialog: (item: PullRequestItem, opener?: HTMLElement) => void;
   proactiveActionLockReason: (item: PullRequestItem) => LockInfo | null;
   isSettled: (item: PullRequestItem) => boolean;
   fixRequested: (item: PullRequestItem) => boolean;
@@ -169,7 +169,9 @@ export function createRowChips(page: RowChipsPage) {
       model,
       earlier: earlierWords(item, onRow),
       id: `${page.idScope()}pipeline-trigger-${domSafeId(prKey(item))}`,
-      onopen: open ? () => page.openPipelineDialog(item) : undefined,
+      onopen: open
+        ? (opener?: HTMLElement) => page.openPipelineDialog(item, opener)
+        : undefined,
     };
   }
 
