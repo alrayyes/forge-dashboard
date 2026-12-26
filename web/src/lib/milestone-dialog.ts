@@ -11,13 +11,17 @@ type Dialog = { open: (target: MilestoneDialogTarget) => void };
 let dialog: Promise<Dialog> | undefined;
 
 export async function openMilestone(target: MilestoneDialogTarget) {
-  dialog ??= import('./MilestoneDialog.svelte').then(
-    ({ default: MilestoneDialog }) => {
+  dialog ??= import('./MilestoneDialog.svelte')
+    .then(({ default: MilestoneDialog }) => {
       // mount() leaves its effects pending, and the dialog element is bound in one.
       const mounted = mount(MilestoneDialog, { target: document.body });
       flushSync();
       return mounted;
-    },
-  );
+    })
+    .catch((error: unknown) => {
+      // The next open tries again. Rethrown for the chunk-reload guard.
+      dialog = undefined;
+      throw error;
+    });
   (await dialog).open(target);
 }
