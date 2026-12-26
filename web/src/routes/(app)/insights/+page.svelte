@@ -315,24 +315,21 @@
     );
     return () => clearTimeout(timer);
   });
+  // The closed ones as the filters read them, made once per answer rather than
+  // on each of the many passes the filters take over them (#8701). A close is
+  // the last update a closed one has.
+  const asRows = <T extends { closedAt: string }>(items: T[]) =>
+    items.map((item) => ({ ...item, updatedAt: item.closedAt }));
+  const closedIssueRows = $derived(asRows(closedIssues.current.items));
+  const closedPullRows = $derived(asRows(closedPulls.current.items));
   const closedIssueItems = $derived(
-    closedIssues.current.items.filter((item) =>
-      Filters.matchesFilters(
-        { ...item, updatedAt: item.closedAt },
-        false,
-        chartFilters(),
-        issueFilters(),
-      ),
+    closedIssueRows.filter((item) =>
+      Filters.matchesFilters(item, false, chartFilters(), issueFilters()),
     ),
   );
   const closedPullItems = $derived(
-    closedPulls.current.items.filter((item) =>
-      Filters.matchesFilters(
-        { ...item, updatedAt: item.closedAt },
-        true,
-        chartFilters(),
-        undefined,
-      ),
+    closedPullRows.filter((item) =>
+      Filters.matchesFilters(item, true, chartFilters(), undefined),
     ),
   );
   // The forge every item on the open tab is on, which the Forge group shows in
@@ -371,23 +368,31 @@
   // The repo, author and label choices are those of the shown tab's cards
   // (#8418): its open items, and the closed ones its Backlog and time cards
   // count.
-  function optionPool(
+  function poolOf(
+    items: FilterableItem[],
     excludeKey: Filters.PoolKey,
     kind: "issues" | "pulls",
   ): FilterableItem[] {
     const pulls = kind === "pulls";
-    const closed = (pulls ? closedPulls : closedIssues).current.items;
     return Filters.optionPool(
-      [
-        ...(pulls ? lastSnapshot.pullRequests : lastSnapshot.issues),
-        ...closed.map((item) => ({ ...item, updatedAt: item.closedAt })),
-      ],
+      items,
       pulls,
       chartFilters(),
       excludeKey,
       pulls ? undefined : issueFilters(),
     );
   }
+  const openOf = (kind: "issues" | "pulls") =>
+    kind === "pulls" ? lastSnapshot.pullRequests : lastSnapshot.issues;
+  const optionPool = (excludeKey: Filters.PoolKey, kind: "issues" | "pulls") =>
+    poolOf(
+      [
+        ...openOf(kind),
+        ...(kind === "pulls" ? closedPullRows : closedIssueRows),
+      ],
+      excludeKey,
+      kind,
+    );
   // API limits has no bar, so it reads as Issues.
   const shownKind = () => (tab === "pull-requests" ? "pulls" : "issues");
 
@@ -447,26 +452,35 @@
     const settled =
       closedIssues.current.state !== "loading" &&
       closedPulls.current.state !== "loading";
+    // The controls ask for the same pool several times over, each a pass over
+    // every closed item (#8701). Keyed by the filters it is narrowed by, so
+    // that a pick set aside on the way gets a new one.
+    const made = new Map<string, FilterableItem[]>();
+    const pooled = (key: Filters.PoolKey, kind: "issues" | "pulls") => {
+      const id = JSON.stringify([kind, { ...chartFilters(), [key]: "" }]);
+      const pool = made.get(id) ?? optionPool(key, kind);
+      made.set(id, pool);
+      return pool;
+    };
     const stalePicks = picks.refresh(
       sharedState,
-      (key) => optionPool(key, shownKind()),
+      (key) => pooled(key, shownKind()),
       holdPicks,
       false,
       {
-        pools: (key) => [
-          ...optionPool(key, "issues"),
-          ...optionPool(key, "pulls"),
-        ],
+        pools: (key) => [...pooled(key, "issues"), ...pooled(key, "pulls")],
         settled,
       },
     );
     if (settled) picksReconciled = true;
+    // Open titles only: an option for each closed one froze the page (#8701).
+    // The box still filters by a closed title typed into it.
     if (!skipTitleSuggestions)
       Filters.populateDatalist(
         sharedTitleDatalist ?? null,
         Filters.distinctValues(
           (item) => item.title,
-          optionPool("", shownKind()),
+          poolOf(openOf(shownKind()), "", shownKind()),
         ),
       );
     // The Forge filter is offered only while the repos in scope span several

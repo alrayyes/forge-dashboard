@@ -77,16 +77,19 @@ function zoneOffset(ms: number, zone: string): number {
   return zoneClock(ms, zone).asUtc - Math.floor(ms / 1000) * 1000;
 }
 
-// Midnight starting the first of `days` whole calendar days in the zone, with
+// The start of the first of `days` whole calendar days in the zone, with
 // today the last of them (#7420). Not `now - days * 24h`: a day with a clock
-// change is not 24 hours long.
+// change is not 24 hours long. Where the clocks skip midnight, the day starts
+// at the first time it has.
 export function windowStart(now: number, days: number, zone: string): number {
   const { year, month, day } = zoneClock(now, zone);
   const midnight = Date.UTC(year, month - 1, day - (days - 1));
-  // The offset is read at the guess, then again at the answer, so a clock
-  // change between the two does not leave it an hour out.
-  const guess = midnight - zoneOffset(midnight, zone);
-  return midnight - zoneOffset(guess, zone);
+  // Midnight as each side of a nearby clock change would put it. The day starts
+  // at the earliest of the two that the zone already shows as that day.
+  const [first, second] = [midnight - DAY, midnight + DAY]
+    .map((near) => midnight - zoneOffset(near, zone))
+    .sort((a, b) => a - b);
+  return zoneClock(first, zone).asUtc >= midnight ? first : second;
 }
 
 type CloseRow = {
