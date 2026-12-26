@@ -143,10 +143,11 @@ test("an action's chip over a carried-over row leaves Earlier data said", () => 
   store.update('merge k', { phase: 'queued', message: 'Queued' });
   ui.syncRows();
 
-  const marker = slot.querySelectorAll('.attr-chip.earlier-data');
-  expect(marker.length).toBe(1);
-  expect(marker[0].textContent).toContain('Earlier data');
-  expect(slot.querySelectorAll('.wait-chip').length).toBe(1);
+  expect(slot.children.length).toBe(1);
+  expect(slot.querySelector('.wait-chip-detail')?.textContent).toContain(
+    'Earlier data',
+  );
+  expect(slot.querySelectorAll('[id="why-1"]').length).toBe(1);
   expect(document.getElementById('why-1')?.textContent).toBe(
     'The forge has not answered.',
   );
