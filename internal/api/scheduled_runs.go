@@ -39,7 +39,7 @@ func addScheduledFailures(ctx context.Context, store *settings.Store, rows []das
 	for _, run := range runs {
 		failure := dashboard.ScheduledFailure{
 			Workflow: run.Workflow, URL: run.URL, Commit: run.Commit,
-			HideID: run.Workflow + "@" + run.FailingSince.UTC().Format(time.RFC3339),
+			HideID: run.HideID(),
 		}
 		if !run.FinishedAt.IsZero() {
 			at := run.FinishedAt
