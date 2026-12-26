@@ -62,3 +62,25 @@ func TestStore_ScheduledRuns_KeepTheNewestOfAWorkflow(t *testing.T) {
 		assert.True(t, got[0].FinishedAt.Equal(at))
 	})
 }
+
+// A streak of failures is dated from the first one since a run passed, which is
+// what a hide of it is keyed to.
+func TestStore_ScheduledRuns_DateAStreakFromItsFirstFailure(t *testing.T) {
+	t.Parallel()
+
+	at := time.Date(2026, 12, 20, 2, 0, 0, 0, time.UTC)
+	day := func(n int) time.Time { return at.AddDate(0, 0, n) }
+	since := func(t *testing.T, got []dashboard.ScheduledRun) time.Time {
+		t.Helper()
+		require.Len(t, got, 1)
+
+		return got[0].FailingSince
+	}
+
+	store := newTestStore(t)
+	assert.Equal(t, day(0), since(t, recordScheduled(t, store, scheduledRun(1, true, day(0)))))
+	assert.Equal(t, day(0), since(t, recordScheduled(t, store, scheduledRun(2, true, day(1)))), "the next night")
+	assert.Equal(t, day(0), since(t, recordScheduled(t, store, scheduledRun(2, true, day(2)))), "a rerun")
+	assert.Empty(t, recordScheduled(t, store, scheduledRun(3, false, day(3))))
+	assert.Equal(t, day(4), since(t, recordScheduled(t, store, scheduledRun(4, true, day(4)))), "after a success")
+}

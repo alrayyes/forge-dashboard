@@ -6385,7 +6385,10 @@ paths:
             GET /api/v1/offline-runners, GET /api/v1/access-changes and GET /api/v1/packages again. It is sent when a secret alert or a code scanning alert changed, when a vulnerability report
             arrived or was published, when a deploy key, collaborator or public repository
             was added or undone, when a package version was published or deleted, and when the first GitHub repositories
-            reach a connection that started without any.
+            reach a connection that started without any. It is also sent when the
+            failed scheduled runs the rows list change; the changed rows follow
+            as `subject` events, so GET /api/v1/main-branches needn't be read for
+            them.
           content:
             text/event-stream:
               schema:
@@ -7354,17 +7357,21 @@ paths:
       summary: Hide items from Needs you
       description: |
         Hides leaked secrets, vulnerability reports, offline runners, failed
-        deployments, access changes and failing push mirrors. Nothing is sent to a
-        forge. A hidden item is still listed by its own endpoint, marked `hidden`,
-        so a client can offer a Restore.
+        deployments, access changes, failing push mirrors and failed scheduled
+        runs. Nothing is sent to a forge. A hidden item is still listed by its own
+        endpoint, marked `hidden`, so a client can offer a Restore. Failed
+        deployments and failed scheduled runs are listed on the rows of GET
+        /api/v1/main-branches.
 
         With `days`, the hide ends by itself that many days from now. Without it
         the item stays hidden until `POST /api/v1/needs-you/unhide`. A repeat call
         replaces the earlier choice.
 
         A hide covers one occurrence. A new alert or report, a runner that came
-        back and went offline again, a later failed deployment or a mirror that
-        recovered and failed again is listed as open. The server forgets a hide once
+        back and went offline again, a later failed deployment, a scheduled
+        workflow that passed and failed again or a mirror that recovered and
+        failed again is listed as open. A scheduled workflow that goes on failing
+        stays hidden, as one occurrence. The server forgets a hide once
         a successful read no longer lists its item. A read that fails or is refused
         forgets nothing.
 
@@ -10641,6 +10648,7 @@ components:
               failedDeployment,
               accessChange,
               pushMirror,
+              scheduledFailure,
             ]
         forge:
           $ref: "#/components/schemas/Forge"
@@ -12562,9 +12570,10 @@ components:
 
     NeedsYouEvent:
       description: |
-        The `data` of a `needsYou` event on the dashboard stream: the secret
-        scanning alerts and the vulnerability reports are worth reading again.
-        It is empty, so the stream holds nothing about any of them.
+        The `data` of a `needsYou` event on the dashboard stream: something under
+        Needs you changed, such as the secret scanning alerts, the vulnerability
+        reports or the failed scheduled runs. It is empty, so the stream holds
+        nothing about any of them.
       type: object
       additionalProperties: false
 
@@ -16252,9 +16261,24 @@ components:
 
     ScheduledFailure:
       type: object
-      required: [workflow, url, commit, finishedAt]
+      required: [workflow, url, commit, finishedAt, hideId]
       description: A scheduled workflow whose newest finished run failed.
       properties:
+        hideId:
+          type: string
+          description: |
+            Names this workflow's streak of failures to POST
+            /api/v1/needs-you/hide and /unhide, as kind `scheduledFailure`. It
+            holds over later failed runs, and over cancelled and skipped ones. A
+            failure after a run that passed has another one. Send it back as it
+            is, and don't read anything into it.
+        hidden:
+          type: boolean
+          description: True while this item is hidden. Absent otherwise.
+        hiddenUntil:
+          type: string
+          format: date-time
+          description: When the hide ends by itself. Absent when it has no end.
         workflow:
           type: string
           description: The workflow's file name, such as "nightly.yml".

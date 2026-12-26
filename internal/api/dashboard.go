@@ -643,6 +643,7 @@ func buildDashboardResponse(ctx context.Context, deps Deps, snap dashboard.Snaps
 
 	branches := board.mainBranchRows(snap.MainBranches)
 	addScheduledFailures(ctx, deps.SettingsStore, branches)
+	markScheduledFailures(board.needsYouHides, branches)
 
 	repos := board.repoStatuses(snap.Repos)
 	done := firstRefreshDone(deps.Service)
@@ -1527,10 +1528,14 @@ func writeSnapshot(w http.ResponseWriter, flusher http.Flusher, snap dashboard.S
 		}
 	}
 	hasGitHub := slices.ContainsFunc(snap.Repos, func(r dashboard.Repo) bool { return r.Forge == dashboard.ForgeGitHub })
-	if feed.needsYou(snap.SecretAlertsRevision, hasGitHub) && !writeEvent(w, flusher, "event: needsYou\n", []byte("{}")) {
+	digest := board.digest()
+	// Both are asked every time: each remembers what it last saw.
+	lists := feed.needsYou(snap.SecretAlertsRevision, hasGitHub)
+	scheduled := feed.scheduledMoved(digest.scheduled)
+	if (lists || scheduled) && !writeEvent(w, flusher, "event: needsYou\n", []byte("{}")) {
 		return false
 	}
-	for _, e := range feed.apply(board.digest()) {
+	for _, e := range feed.apply(digest) {
 		if !writeEvent(w, flusher, "event: "+e.name+"\n", e.data) {
 			return false
 		}
