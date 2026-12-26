@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/descope/virtualwebauthn"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -44,6 +45,7 @@ func TestAccountWrites_APIToken_NeedsASession(t *testing.T) {
 	}{
 		"rename a passkey": {method: http.MethodPatch, path: "/api/v1/auth/credentials/", list: "/api/v1/auth/credentials", body: `{"label":"renamed"}`, byID: true},
 		"delete a passkey": {method: http.MethodDelete, path: "/api/v1/auth/credentials/", list: "/api/v1/auth/credentials", byID: true},
+		"start a passkey":  {method: http.MethodPost, path: "/api/v1/auth/credentials/begin", list: "/api/v1/auth/credentials"},
 		"create a token":   {method: http.MethodPost, path: "/api/v1/tokens", list: "/api/v1/tokens", body: tokenCreateBody("another")},
 		"revoke a token":   {method: http.MethodDelete, path: "/api/v1/tokens/", list: "/api/v1/tokens", byID: true},
 		"save settings":    {method: http.MethodPut, path: "/api/v1/settings", list: "/api/v1/settings", body: `{"renovateRebaseLabel":"changed"}`},
@@ -74,6 +76,30 @@ func TestAccountWrites_APIToken_NeedsASession(t *testing.T) {
 			assert.Equal(t, before, bodyOf(t, srv.URL+tc.list, cookie))
 		})
 	}
+}
+
+// The browser starts the ceremony, so that only the token on the second half
+// is what gets refused.
+func TestAccountWrites_APIToken_CannotFinishAddingAPasskey(t *testing.T) {
+	t.Parallel()
+
+	srv := newTestServer(t)
+	cookie, _, _ := registerViaRealCeremony(t, srv)
+	token := createTestAPIToken(t, srv.URL, cookie)
+	rp := virtualwebauthn.RelyingParty{Name: "Forge Board Test", ID: testRPID, Origin: testOrigin}
+	_, options := sendWith(t, http.MethodPost, srv.URL+"/api/v1/auth/credentials/begin", "", cookie)
+	parsed, err := virtualwebauthn.ParseAttestationOptions(options)
+	require.NoError(t, err)
+	require.NotNil(t, parsed)
+	answer := virtualwebauthn.CreateAttestationResponse(rp, virtualwebauthn.NewAuthenticator(),
+		virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2), *parsed)
+
+	resp := doWithBearer(t, http.MethodPost, srv.URL+"/api/v1/auth/credentials/finish?label=second", answer, token)
+	defer func() { _ = resp.Body.Close() }()
+
+	require.Equal(t, http.StatusForbidden, resp.StatusCode)
+	assert.JSONEq(t, `{"error":"this endpoint is for a signed-in browser session, not an API token"}`, readAll(t, resp))
+	assert.Len(t, listCredentialsAs(t, srv, cookie), 1)
 }
 
 func TestAccountWrites_APIToken_StillReadsAndSetsDisplayChoices(t *testing.T) {

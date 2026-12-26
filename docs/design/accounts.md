@@ -195,9 +195,9 @@ curl -H "Authorization: Bearer fdb_<the-generated-token>" \
 against the endpoints the frontend calls, `RequireAuth` accepts either
 credential (session cookie or a live token) the same way. The exceptions take a
 session cookie only (`RequireSession`) and answer a token with 403. They are
-what belongs to the browser or changes the account: the saved filters of the web
-UI (`/api/v1/settings/filter-state`), renaming or removing a passkey, creating
-or revoking a token, and saving the forge settings
+what belongs to the browser, and some changes to the account: the saved filters
+of the web UI (`/api/v1/settings/filter-state`), adding a passkey, renaming or
+removing one, creating or revoking a token, and saving the forge settings
 (`PUT /api/v1/settings`). The spec lists those with `cookieAuth` alone. A token
 still reads the passkeys, tokens and settings, and sets the theme and time zone.
 Each filter save is logged with the user agent, so a filter that changed by
@@ -690,9 +690,8 @@ in with a passkey to do any of them. With no passkey registered, a forge session
 may add one, since the owner could otherwise never have a passkey again (it
 saves one and no more), and may disconnect a forge if another way in remains.
 
-This rule is about forge sessions, so it doesn't apply to a personal API token.
-What a token is refused is listed under [API tokens](#api-tokens). Settings
-reads the
+This rule is about forge sessions. What a personal API token is refused is
+listed under [API tokens](#api-tokens). Settings reads the
 session's `kind` from `GET /api/v1/auth/session` and, once a passkey is
 registered, shows Add passkey and Disconnect locked in a forge session, with the
 reason "sign in with a passkey to do this". With one passkey, its Remove is

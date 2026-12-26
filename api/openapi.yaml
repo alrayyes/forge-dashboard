@@ -684,7 +684,7 @@ paths:
         (or third...) passkey, e.g. a laptop and a security key. Like the
         first registration it requires a resident key.
       tags: [auth]
-      security: [{ bearerAuth: [] }]
+      security: [{ cookieAuth: [] }]
       responses:
         "200":
           description: |
@@ -698,7 +698,8 @@ paths:
                 $ref: "#/components/schemas/WebAuthnCeremonyOptions"
         "403":
           description: |
-            The session began with a forge sign-in and a passkey is registered,
+            A personal API token was presented: adding a passkey needs a
+            signed-in browser session. Or the session began with a forge sign-in and a passkey is registered,
             so it can't add another. The error's `code` is `passkey_required`:
             sign in with a passkey first. While a reset board waits for its new
             owner the `code` is `setup_code_required`: finish setup with the
@@ -721,7 +722,7 @@ paths:
       x-mcp-excluded: "The second half of adding a passkey."
       summary: Complete an add-credential ceremony
       tags: [auth]
-      security: [{ bearerAuth: [] }]
+      security: [{ cookieAuth: [] }]
       parameters:
         - name: label
           in: query
@@ -760,7 +761,8 @@ paths:
                 $ref: "#/components/schemas/Error"
         "403":
           description: |
-            The session began with a forge sign-in and a passkey is registered,
+            A personal API token was presented: adding a passkey needs a
+            signed-in browser session. Or the session began with a forge sign-in and a passkey is registered,
             so it can't add another. The error's `code` is `passkey_required`:
             sign in with a passkey first. While a reset board waits for its new
             owner the `code` is `setup_code_required`: finish setup with the

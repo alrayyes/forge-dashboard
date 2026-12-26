@@ -29,7 +29,7 @@ curl -H "Authorization: Bearer fdb_<the-generated-token>" \
 Some things take a session cookie only and answer a token with 403. Do them in
 the app:
 
-- renaming or removing a passkey
+- adding, renaming or removing a passkey
 - creating or revoking an API token
 - saving the forge settings (`PUT /api/v1/settings`)
 - choosing which forge accounts may sign in to the dashboard
