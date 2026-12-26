@@ -558,7 +558,12 @@ describe('missing permissions', () => {
           granted: 'none',
         }),
         perm({ name: 'security_events', optional: true, granted: 'none' }),
-        perm({ name: 'deployments', optional: true, granted: 'read' }),
+        perm({
+          name: 'deployments',
+          required: 'read',
+          optional: true,
+          granted: 'none',
+        }),
         perm({ name: 'workflows', optional: true, granted: 'none' }),
       ]),
     ).toEqual([
@@ -671,6 +676,37 @@ describe('installations', () => {
         }),
       ).app?.installations,
     ).toEqual([]);
+  });
+
+  // Nothing words the level above read yet, so it isn't said as if read
+  // were missing.
+  test('writing over an optional read is not listed as missing', () => {
+    const write = {
+      name: 'deployments',
+      required: 'write',
+      granted: 'read',
+      optional: true,
+    };
+    const nothing = { ...write, required: 'read', granted: 'none' };
+    const app = viewOf(
+      status({
+        app: {
+          ...savedApp,
+          missingPermissions: [write],
+          installations: [
+            {
+              id: 5,
+              accountLogin: 'acme-demo',
+              missingPermissions: [nothing],
+            },
+          ],
+        },
+      }),
+    ).app;
+    expect(app?.optionalMissing).toEqual([]);
+    expect(app?.installations.map((i) => i.optional)).toEqual([
+      ['deployments'],
+    ]);
   });
 
   test('a list or entry this page cannot read is left out', () => {

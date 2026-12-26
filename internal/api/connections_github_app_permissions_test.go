@@ -62,13 +62,33 @@ func TestGitHubApp_AFullyPermittedAppHasAnEmptyMissingList(t *testing.T) {
 	verifier := &fakeAppVerifier{identity: api.GitHubAppIdentity{Permissions: map[string]string{
 		"contents": "write", "issues": "write", "pull_requests": "write", "repository_hooks": "write",
 		"actions": "write", "workflows": "write", "checks": "write", "statuses": "read",
-		"administration": "read", "vulnerability_alerts": "read", "secret_scanning_alerts": "read", "repository_advisories": "read", "security_events": "read", "deployments": "read", "metadata": "read",
+		"administration": "read", "vulnerability_alerts": "read", "secret_scanning_alerts": "read", "repository_advisories": "read", "security_events": "read", "deployments": "write", "metadata": "read",
 	}}}
 	srv, cookie := permissionsFixture(t, verifier)
 
 	_, raw := getApp(t, srv, cookie)
 
 	assert.Contains(t, raw, `"missingPermissions":[]`)
+}
+
+// Writing deployments only approves them: an App with read keeps what it has,
+// and the level above is an optional extra, never a gap in what's required.
+func TestGitHubApp_ReadOnDeployments_OffersWriteAsOptional(t *testing.T) {
+	t.Parallel()
+
+	verifier := &fakeAppVerifier{identity: api.GitHubAppIdentity{Permissions: map[string]string{
+		"contents": "write", "issues": "write", "pull_requests": "write", "repository_hooks": "write",
+		"actions": "write", "workflows": "write", "checks": "read", "statuses": "read",
+		"administration": "read", "vulnerability_alerts": "read", "secret_scanning_alerts": "read", "repository_advisories": "read", "security_events": "read", "deployments": "read", "metadata": "read",
+	}}}
+	srv, cookie := permissionsFixture(t, verifier)
+
+	got, _ := getApp(t, srv, cookie)
+
+	require.NotNil(t, got.App)
+	assert.Equal(t, []api.GitHubAppPermission{
+		{Name: "deployments", Required: "write", Granted: "read", Optional: true},
+	}, got.App.MissingPermissions)
 }
 
 func TestGitHubApp_WhenGitHubCannotBeAsked_PermissionsAreUnchecked(t *testing.T) {
@@ -204,7 +224,7 @@ func TestGitHubApp_NamesWhatEachInstallationHasNotAccepted(t *testing.T) {
 	all := map[string]string{
 		"contents": "write", "issues": "write", "pull_requests": "write", "repository_hooks": "write",
 		"actions": "write", "workflows": "write", "checks": "read", "statuses": "read",
-		"administration": "read", "vulnerability_alerts": "read", "secret_scanning_alerts": "read", "repository_advisories": "read", "security_events": "read", "deployments": "read", "metadata": "read",
+		"administration": "read", "vulnerability_alerts": "read", "secret_scanning_alerts": "read", "repository_advisories": "read", "security_events": "read", "deployments": "write", "metadata": "read",
 	}
 	held := map[string]string{
 		"contents": "write", "issues": "write", "pull_requests": "write",

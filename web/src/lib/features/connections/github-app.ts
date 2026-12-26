@@ -118,6 +118,9 @@ function optionalNamesOf(raw: unknown): string[] {
       continue;
     if (typeof p.name !== 'string' || !p.name) continue;
     if (p.granted !== 'none' && p.granted !== 'read') continue;
+    // Writing over a read the app has: not worded yet, and by name alone it
+    // would read as the read being missing.
+    if (p.required === 'write' && p.granted === 'read') continue;
     out.push(p.name);
   }
   return out;
