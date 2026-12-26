@@ -324,7 +324,7 @@
                 All
               </FilterPill>
               {#each forgeIds as id (id)}
-              {@const n = forgeCounts[id] ?? 0}
+                {@const n = forgeCounts[id] ?? 0}
                 {@const pressed = forge.pressed(id)}
                 <FilterPill
                   forge={id}
