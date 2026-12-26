@@ -39,6 +39,16 @@ var mcpToolOperations = map[string]string{
 
 	"request_pull_request_bot_rebase": "postPullRequestBotRebase",
 	"cancel_pull_request_bot_rebase":  "cancelPullRequestBotRebase",
+
+	"enable_pull_request_auto_merge": "enablePullRequestAutoMerge",
+	"cancel_pull_request_auto_merge": "cancelPullRequestAutoMerge",
+	"merge_pull_request":             "mergePullRequest",
+	"close_pull_request":             "closePullRequest",
+	"reopen_pull_request":            "reopenPullRequest",
+	"update_pull_request_branch":     "updatePullRequestBranch",
+	"rerun_pull_request_checks":      "rerunPullRequestChecks",
+	"hide_pull_request":              "hidePullRequest",
+	"unhide_pull_request":            "unhidePullRequest",
 }
 
 // mcpStreamTools are the tools that read a job list. The list rides the
@@ -59,20 +69,11 @@ var mcpPending = []string{
 	"disableAutoUpdateBranch",
 	"enableRebaseBots",
 	"disableRebaseBots",
-	"mergePullRequest",
-	"enablePullRequestAutoMerge",
-	"cancelPullRequestAutoMerge",
-	"closePullRequest",
-	"reopenPullRequest",
 	"closeIssue",
 	"reopenIssue",
 	"commentOnIssue",
-	"rerunPullRequestChecks",
 	"rerunMainBranchChecks",
 	"cancelWorkflowRun",
-	"hidePullRequest",
-	"unhidePullRequest",
-	"updatePullRequestBranch",
 	"queueAction",
 	"cancelQueuedAction",
 	"refreshDashboard",
