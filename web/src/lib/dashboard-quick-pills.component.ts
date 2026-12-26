@@ -276,6 +276,22 @@ test('an All pill carries no count, the list header says the total once (#5870)'
   }
 });
 
+// From Forge to From, each group leads with the choice that lists everything.
+test('no All or Any pill repeats the total (#5870)', () => {
+  const groups = [
+    ...document.querySelectorAll<HTMLElement>(
+      '.filter-bar [role="radiogroup"]',
+    ),
+  ];
+  expect(groups.length).toBeGreaterThanOrEqual(7);
+  const counted = groups
+    .filter((g) =>
+      g.querySelector('button')?.querySelector('.filter-pill-count'),
+    )
+    .map((g) => g.textContent?.replace(/\s+/g, ' ').trim());
+  expect(counted).toEqual([]);
+});
+
 // Every filter's label sits in one column and its choices start in another,
 // one filter to a row (#5870). Measured on what is drawn, at the two widths
 // that keep the bar in the page; a phone has the sheet, which stacks them.
