@@ -1,5 +1,13 @@
 # Changelog
 
+## [26.10.0](https://github.com/alrayyes/forge-dashboard/compare/v26.9.1...v26.10.0) (2026-12-26)
+
+
+### Features
+
+* merge one bot update across repositories ([#8800](https://github.com/alrayyes/forge-dashboard/issues/8800)) ([4eb8aec](https://github.com/alrayyes/forge-dashboard/commit/4eb8aec2ead45be24bbfe97b4cfd168b9519dfa0))
+* **push:** notify when a scheduled workflow starts failing ([#8803](https://github.com/alrayyes/forge-dashboard/issues/8803)) ([79ee3c6](https://github.com/alrayyes/forge-dashboard/commit/79ee3c61fdcda29fa8294c8452f7a5d93d15e4d6))
+
 ## [26.9.1](https://github.com/alrayyes/forge-dashboard/compare/v26.9.0...v26.9.1) (2026-12-26)
 
 
