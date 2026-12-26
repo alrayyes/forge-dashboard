@@ -1,5 +1,12 @@
 # Changelog
 
+## [25.4.0](https://github.com/alrayyes/forge-dashboard/compare/v25.3.1...v25.4.0) (2026-12-26)
+
+
+### Features
+
+* **web:** draw the Stopped chip in the dialog header ([#8742](https://github.com/alrayyes/forge-dashboard/issues/8742)) ([73d1eaf](https://github.com/alrayyes/forge-dashboard/commit/73d1eafc96e80a079a6d45308896d17bd4e2d6ac))
+
 ## [25.3.1](https://github.com/alrayyes/forge-dashboard/compare/v25.3.0...v25.3.1) (2026-12-26)
 
 
