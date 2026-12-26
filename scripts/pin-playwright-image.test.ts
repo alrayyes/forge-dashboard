@@ -135,7 +135,7 @@ describe('repinWorkflows', () => {
     ).rejects.toThrow('found 1 image line');
   });
 
-  test('repins all six image references in the real workflows', async () => {
+  test('repins all seven image references in the real workflows', async () => {
     const dir = new URL('../.github/workflows/', import.meta.url).pathname;
     const workflows: Record<string, string> = {};
     for (const f of ['ci.yml', 'lighthouse.yml']) {
@@ -156,7 +156,7 @@ describe('repinWorkflows', () => {
           /^\s+image: ghcr\.io\/alrayyes\/ci-playwright:\S+$/gm,
         ) ?? [],
     );
-    expect(lines).toHaveLength(6);
+    expect(lines).toHaveLength(7);
     for (const l of lines) {
       expect(l.trim()).toBe(
         `image: ghcr.io/alrayyes/ci-playwright:${version}@${DIGEST}`,
