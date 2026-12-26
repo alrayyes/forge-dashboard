@@ -15,6 +15,7 @@
   import ShippedPill from "#lib/ui/ShippedPill.svelte";
   import type { ShippedModel } from "#lib/shipped-in.js";
   import { adopt, type Byline } from "./header.js";
+  import type { TimeSpent } from "./time-spent.js";
   import DetailsStatusPill from "./DetailsStatusPill.svelte";
   import ActionsMenuButton from "#lib/ui/ActionsMenu.svelte";
   import type { ActionsMenu } from "#lib/ui/actions-menu-types.js";
@@ -32,6 +33,7 @@
     actionsMenu = [],
     controls,
     shipped = null,
+    timeSpent = null,
     statusInHeader = true,
     onClose,
   }: {
@@ -58,6 +60,8 @@
     // The release that shipped an item with no row behind it, so no status
     // block of its own (#8393).
     shipped?: ShippedModel | null;
+    // The time logged on the issue. Two columns draw it in a section instead.
+    timeSpent?: TimeSpent | null;
     // False on two columns (#6179): the state pill sits in the right column.
     statusInHeader?: boolean;
     onClose: () => void;
@@ -131,6 +135,15 @@
           {:else}
             {@render filer()}
           {/if}
+        </p>
+      {/if}
+      {#if timeSpent}
+        <p class="details-author">
+          <span>Time spent</span>
+          <span class="filer-name">
+            <span aria-hidden="true">{timeSpent.short}</span>
+            <span class="visually-hidden">{timeSpent.spoken}</span>
+          </span>
         </p>
       {/if}
       <OutsideContributorChip item={target} waiting={waitingDays(target)} />

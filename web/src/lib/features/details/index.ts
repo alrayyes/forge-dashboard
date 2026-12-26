@@ -17,3 +17,4 @@ export { createFollowing } from './following.js';
 export { STATE_WORDS } from './header.js';
 export { default as ImageViewer } from './ImageViewer.svelte';
 export { imageOpener } from './image-viewer.js';
+export { timeSpentText } from './time-spent.js';

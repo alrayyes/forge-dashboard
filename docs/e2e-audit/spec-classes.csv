@@ -134,7 +134,7 @@ issue-close.spec.ts,25.376,3,3,A,,0.0
 issue-dialog-closing-pr.spec.ts,9.742,11,8,A,,2.7
 issue-dialog-live.spec.ts,23.7,24,12,A,,11.8
 issue-dialog-refresh-subject.spec.ts,12.972,3,3,A,,0.0
-issue-dialog.spec.ts,8.143,11,4,C,web/src/lib/issue-dialog-actions.test.ts,5.2
+issue-dialog.spec.ts,8.143,12,5,C,web/src/lib/issue-dialog-actions.test.ts,4.8
 issue-hide-title-regex.spec.ts,11.017,13,4,C,,7.6
 issue-milestone-chip.spec.ts,15.816,10,8,A,,3.2
 issue-rows-live.spec.ts,1.233,2,1,A,,0.6

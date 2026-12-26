@@ -61,8 +61,8 @@ The pages:
 - **Issues**. Open issues across both forges. Close one from its dialog,
   commenting if you like. Someone else's issue is marked the same way as a pull
   request. A Forgejo issue with a due date says when, or since when it's
-  overdue. Group by milestone for each one's progress and due date, overdue
-  first.
+  overdue, and its dialog says how much time is logged on it. Group by milestone
+  for each one's progress and due date, overdue first.
 - **Milestone details**. A milestone's progress and issues: those with an open
   pull request first, then the other open ones, then the closed. Opened from the
   milestone chip on an issue or pull request row. On an issue the chip fills
