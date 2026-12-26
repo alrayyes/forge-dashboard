@@ -624,6 +624,7 @@ paths:
   /api/v1/auth/session:
     get:
       operationId: getSession
+      x-mcp-excluded: "Not offered to MCP clients: account and passkey management is the owner's, in the app."
       summary: Who, if anyone, the current session cookie belongs to
       tags: [auth]
       security: [{ bearerAuth: [] }]
@@ -644,6 +645,7 @@ paths:
   /api/v1/auth/credentials:
     get:
       operationId: listCredentials
+      x-mcp-excluded: "Not offered to MCP clients: account and passkey management is the owner's, in the app."
       x-sdk-excluded: "Passkey management for a browser session."
       summary: List the signed-in user's own passkeys
       description: |
@@ -775,6 +777,7 @@ paths:
   /api/v1/auth/credentials/{id}:
     patch:
       operationId: renameCredential
+      x-mcp-excluded: "Not offered to MCP clients: account and passkey management is the owner's, in the app."
       x-sdk-excluded: "Passkey management for a browser session."
       summary: Rename one of the signed-in user's own passkeys
       description: |
@@ -827,6 +830,7 @@ paths:
 
     delete:
       operationId: deleteCredential
+      x-mcp-excluded: "Not offered to MCP clients: account and passkey management is the owner's, in the app."
       x-sdk-excluded: "Passkey management for a browser session."
       summary: Remove one of the signed-in user's own passkeys
       description: |
@@ -902,6 +906,7 @@ paths:
                 $ref: "#/components/schemas/Error"
     put:
       operationId: putSettings
+      x-mcp-excluded: "Not offered to MCP clients: it saves forge credentials, which only the owner enters."
       summary: Save the signed-in user's forge configuration
       description: |
         Changes only the fields the request sends. An omitted field, or one
@@ -1299,6 +1304,7 @@ paths:
   /api/v1/settings/theme:
     get:
       operationId: getTheme
+      x-mcp-excluded: "Not offered to MCP clients: a display preference of the web UI, which an agent has no use for."
       x-sdk-excluded: "Draws the page: the browser's colour theme."
       summary: The signed-in user's own saved theme preference
       description: |
@@ -1325,6 +1331,7 @@ paths:
                 $ref: "#/components/schemas/Error"
     put:
       operationId: setTheme
+      x-mcp-excluded: "Not offered to MCP clients: a display preference of the web UI, which an agent has no use for."
       x-sdk-excluded: "Draws the page: the browser's colour theme."
       summary: Save the signed-in user's own theme preference
       description: |
@@ -1367,6 +1374,7 @@ paths:
   /api/v1/settings/timezone:
     get:
       operationId: getTimezone
+      x-mcp-excluded: "Not offered to MCP clients: a display preference of the web UI, which an agent has no use for."
       x-sdk-excluded: "Draws the page: the browser's time zone."
       summary: The signed-in user's own saved time zone
       description: |
@@ -1391,6 +1399,7 @@ paths:
                 $ref: "#/components/schemas/Error"
     put:
       operationId: setTimezone
+      x-mcp-excluded: "Not offered to MCP clients: a display preference of the web UI, which an agent has no use for."
       x-sdk-excluded: "Draws the page: the browser's time zone."
       summary: Save the signed-in user's own time zone
       description: |
@@ -4235,7 +4244,7 @@ paths:
   /api/v1/pull-requests/rerunnable:
     get:
       operationId: getPullRequestRerunnable
-      x-mcp-excluded: "Not offered to MCP clients: only the bulk Rerun failed checks control reads it."
+      x-mcp-excluded: "Not offered to MCP clients: it only sorts rows for the bulk Rerun failed checks control, and a rerun itself refuses with the same reason when there is nothing to rerun."
       summary: Say whether Rerun failed checks would find a job on one pull request, without rerunning anything
       description: |
         Reads what POST /api/v1/pull-requests/rerun-checks reads and restarts
@@ -5083,7 +5092,7 @@ paths:
   /api/v1/references/states:
     post:
       operationId: getReferenceStates
-      x-mcp-excluded: "Not offered to MCP clients yet: the Release history and Main branches pages are its only readers."
+      x-mcp-excluded: "Not offered to MCP clients: it only lets pages strike through finished numbers. get_dashboard, list_closed_issues and list_closed_pull_requests say which items are open or finished."
       summary: Read what the dashboard already knows of the state of many issues and pull requests
       description: |
         Answers for each `{forge, repo, number}` asked whether the dashboard
