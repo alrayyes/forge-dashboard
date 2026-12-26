@@ -68,7 +68,10 @@ const (
 	// ActionUnsupported: the dependency bot has no such action (Renovate
 	// has no recreate) or doesn't run on that forge (Dependabot on Forgejo).
 	ActionUnsupported ActionCode = "unsupported"
-	ActionUnknown     ActionCode = "unknown"
+	// ActionForgeRefused: no code fits and the message is the forge's own
+	// sentence, so a client can say the forge said it.
+	ActionForgeRefused ActionCode = "forge_refused"
+	ActionUnknown      ActionCode = "unknown"
 )
 
 // ActionRefusal is the classified outcome of a refused action. Message is
@@ -370,8 +373,21 @@ func unknownRefusal(actionErr error, forgeText string) ActionRefusal {
 		if clientErr.Kind == ForgeErrorSigninExpired {
 			return ActionRefusal{Code: ActionUnknown, Message: HumanizeForgeError(clientErr.Kind)}
 		}
+		// Forgejo's client says "refused: why"; the why is the forge's.
+		// What is left has to read as a sentence too.
 		if isPlainSentence(forgeText) {
-			return ActionRefusal{Code: ActionUnknown, Message: forgeText}
+			said := forgeText
+			if why := strings.TrimPrefix(forgeText, "refused: "); isPlainSentence(why) {
+				said = why
+			}
+			// A client wraps what a forge answered with the request it made.
+			// Without that wrapper the sentence is one of this server's own.
+			code := ActionUnknown
+			if forgeDiagnosticPrefix.MatchString(actionErr.Error()) {
+				code = ActionForgeRefused
+			}
+
+			return ActionRefusal{Code: code, Message: said}
 		}
 	}
 
@@ -402,7 +418,25 @@ func isPlainSentence(text string) bool {
 		}
 	}
 
-	return !strings.ContainsAny(text, "/{}") && !strings.Contains(text, "://")
+	return !strings.ContainsAny(text, "{}") && !strings.Contains(text, "://") && !namesAPath(text)
+}
+
+// namesAPath reports whether a word of text is an API path or an address. A
+// slash alone is not one: a branch such as feature/x has it too.
+func namesAPath(text string) bool {
+	for word := range strings.FieldsSeq(text) {
+		word = strings.TrimLeft(word, "\"'([<`")
+		first, _, slashed := strings.Cut(word, "/")
+		if !slashed {
+			continue
+		}
+		// "" is a leading slash, and a dot makes it a host.
+		if first == "" || first == "api" || first == "repos" || strings.Contains(first, ".") {
+			return true
+		}
+	}
+
+	return false
 }
 
 // refusalFromWorkflowChange explains a permission refusal of Update branch on

@@ -1516,7 +1516,8 @@ paths:
         every client gets the same reason without parsing forge text. A
         pull request that is already merged or closed answers
         `already_merged` / `already_closed`. If the re-read itself fails,
-        the original forge error is returned with `code: unknown`.
+        the original forge error is returned with `code: unknown`, or
+        `forge_refused` when it reads as a sentence.
 
         `expectedHeadSha` pins the merge to the commit the caller looked at:
         GitHub gets it as `sha`, Forgejo as `head_commit_id`. When the head
@@ -1575,7 +1576,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
         "404":
-          description: The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown`.
+          description: The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown` or `forge_refused`.
           content:
             application/json:
               schema:
@@ -1610,7 +1611,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "502":
-          description: The forge was unreachable, or answered with something this app couldn't classify, or the follow-up re-read failed. `code` is `unknown`.
+          description: The forge was unreachable, or answered with something this app couldn't classify, or the follow-up re-read failed. `code` is `unknown` or `forge_refused`.
           content:
             application/json:
               schema:
@@ -1692,7 +1693,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
         "404":
-          description: The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown`.
+          description: The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown` or `forge_refused`.
           content:
             application/json:
               schema:
@@ -1777,7 +1778,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
         "404":
-          description: The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown`.
+          description: The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown` or `forge_refused`.
           content:
             application/json:
               schema:
@@ -1857,7 +1858,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
         "404":
-          description: The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown`.
+          description: The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown` or `forge_refused`.
           content:
             application/json:
               schema:
@@ -1945,7 +1946,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
         "404":
-          description: The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown`.
+          description: The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown` or `forge_refused`.
           content:
             application/json:
               schema:
@@ -2064,7 +2065,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
         "404":
-          description: The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown`.
+          description: The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown` or `forge_refused`.
           content:
             application/json:
               schema:
@@ -2618,7 +2619,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
         "404":
-          description: The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown`.
+          description: The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown` or `forge_refused`.
           content:
             application/json:
               schema:
@@ -2715,7 +2716,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
         "404":
-          description: The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown`.
+          description: The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown` or `forge_refused`.
           content:
             application/json:
               schema:
@@ -2795,7 +2796,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
         "404":
-          description: The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown`.
+          description: The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown` or `forge_refused`.
           content:
             application/json:
               schema:
@@ -3413,7 +3414,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
         "404":
-          description: The forge reported the repo or issue doesn't exist (or isn't visible to this token). `code` is `unknown`.
+          description: The forge reported the repo or issue doesn't exist (or isn't visible to this token). `code` is `unknown` or `forge_refused`.
           content:
             application/json:
               schema:
@@ -3480,7 +3481,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
         "404":
-          description: The forge reported the repo or issue doesn't exist (or isn't visible to this token). `code` is `unknown`.
+          description: The forge reported the repo or issue doesn't exist (or isn't visible to this token). `code` is `unknown` or `forge_refused`.
           content:
             application/json:
               schema:
@@ -3552,7 +3553,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
         "404":
-          description: The forge reported the repo or issue doesn't exist (or isn't visible to this token). `code` is `unknown`.
+          description: The forge reported the repo or issue doesn't exist (or isn't visible to this token). `code` is `unknown` or `forge_refused`.
           content:
             application/json:
               schema:
@@ -5077,7 +5078,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
         "404":
-          description: The repo isn't one whose default branch the dashboard tracks, or the forge reported it doesn't exist (or isn't visible to this token). For the forge's answer `code` is `unknown`.
+          description: The repo isn't one whose default branch the dashboard tracks, or the forge reported it doesn't exist (or isn't visible to this token). For the forge's answer `code` is `unknown` or `forge_refused`.
           content:
             application/json:
               schema:
@@ -5791,7 +5792,8 @@ components:
         error:
           type: string
           description: |
-            The same string every Error carries. With `code: unknown` it
+            The same string every Error carries. With `code: unknown` or
+            `forge_refused` it
             is the same plain words as `message`, since the raw text
             (internal prefixes, API paths, URLs) goes to the server log.
             With any other code it is the forge's own text, for logs.
@@ -5825,6 +5827,7 @@ components:
             - rerun_unsupported
             - run_too_large
             - unsupported
+            - forge_refused
             - unknown
           description: |
             One of the values above today, and the server may learn more.
@@ -5841,6 +5844,10 @@ components:
             has more jobs than the dashboard can list, so it can't tell which
             failed, and the run isn't one it may rerun as a whole. Asking again
             gives the same answer; rerun it on the forge.
+
+            `forge_refused` means no other code fits and `message` is the
+            forge's own sentence, so it can be shown as what the forge said.
+            With `unknown` the sentence is this server's.
 
             `unsupported` belongs to the dependency-bot actions: the bot has
             no such action (Renovate has no recreate) or doesn't run on that
@@ -5871,8 +5878,8 @@ components:
           type: string
           description: |
             A short reason in plain words, safe to show a person, always.
-            With `code: unknown` it is the forge's own sentence when that
-            reads as one, "The forge didn't answer. Try again in a moment."
+            With `code: forge_refused` it is the forge's own sentence. With
+            `code: unknown` it is "The forge didn't answer. Try again in a moment."
             when the forge was unreachable (including a 502, 503 or 504),
             and "The forge refused this action and gave no reason."
             otherwise. It never holds an internal prefix, an API path, a
