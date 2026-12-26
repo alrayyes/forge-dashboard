@@ -1,5 +1,12 @@
 # Changelog
 
+## [25.6.0](https://github.com/alrayyes/forge-dashboard/compare/v25.5.1...v25.6.0) (2026-12-26)
+
+
+### Features
+
+* **web:** show a carried-over row as waiting for the forge ([#8740](https://github.com/alrayyes/forge-dashboard/issues/8740)) ([77a8c27](https://github.com/alrayyes/forge-dashboard/commit/77a8c272d79da854a5ddb8e04859d01df83793a2))
+
 ## [25.5.1](https://github.com/alrayyes/forge-dashboard/compare/v25.5.0...v25.5.1) (2026-12-26)
 
 
