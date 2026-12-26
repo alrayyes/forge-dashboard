@@ -1,5 +1,12 @@
 # Changelog
 
+## [25.1.1](https://github.com/alrayyes/forge-dashboard/compare/v25.1.0...v25.1.1) (2026-12-26)
+
+
+### Performance Improvements
+
+* **web:** reuse date formatters ([#8724](https://github.com/alrayyes/forge-dashboard/issues/8724)) ([a0abbb0](https://github.com/alrayyes/forge-dashboard/commit/a0abbb05ed678063d0fc204b762573efcdd3356c))
+
 ## [25.1.0](https://github.com/alrayyes/forge-dashboard/compare/v25.0.1...v25.1.0) (2026-12-26)
 
 
