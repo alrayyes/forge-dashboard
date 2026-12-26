@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -250,4 +251,25 @@ func TestConnectionsNotifications_ARefusedScopeSetIsNotAskedForAgain(t *testing.
 	again, _ := c.startScope(t, false)
 
 	assert.Equal(t, threeScopes, again)
+}
+
+func TestConnectionsNotifications_AnAPITokenCannotTurnThemOnByStartingASignIn(t *testing.T) {
+	t.Parallel()
+
+	c := newConnFixture(t, true)
+	token := createAPIToken(t, c.srv.URL, c.cookie)
+	start := func(turnOn string) int {
+		body := `{"instanceUrl":"` + c.forge.server.URL + `","clientId":"client-id","turnOnNotifications":` + turnOn + `}`
+		req, err := http.NewRequest(http.MethodPost, c.srv.URL+"/api/v1/connections/forgejo", strings.NewReader(body))
+		require.NoError(t, err)
+		req.Header.Set("Authorization", "Bearer "+token)
+		resp, err := testClient(t).Do(req)
+		require.NoError(t, err)
+		defer func() { _ = resp.Body.Close() }()
+
+		return resp.StatusCode
+	}
+
+	assert.Equal(t, http.StatusForbidden, start("true"))
+	assert.Equal(t, http.StatusOK, start("false"))
 }

@@ -10048,7 +10048,8 @@ components:
             Ask this sign-in for `read:notification` too. Forgejo refuses it
             while it still holds a grant without that scope, with the error code
             `grant_exists`: revoke the grant on the instance first. Without this
-            field a sign-in asks for the scopes of the last one.
+            field a sign-in asks for the scopes of the last one. It is for a
+            signed-in browser session: with an API token it is answered 403.
     ForgejoNotificationsRequest:
       type: object
       required: [turnOn]

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/alrayyes/forge-dashboard/internal/auth"
 	"github.com/alrayyes/forge-dashboard/internal/oauth"
 	"github.com/alrayyes/forge-dashboard/internal/settings"
 )
@@ -109,6 +110,13 @@ func readForgejoStart(w http.ResponseWriter, r *http.Request, deps Deps) (forgej
 	var req startForgejoConnectionRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSON(w, http.StatusBadRequest, errorBody("request body must be JSON with an instanceUrl"))
+
+		return forgejoStart{}, false
+	}
+
+	// Like the route that records a turn-on, this is for the browser alone.
+	if _, session := auth.SessionToken(r); req.TurnOnNotifications && !session {
+		writeJSON(w, http.StatusForbidden, errorBody("turnOnNotifications is for a signed-in browser session, not an API token"))
 
 		return forgejoStart{}, false
 	}
