@@ -1,5 +1,12 @@
 # Changelog
 
+## [25.3.1](https://github.com/alrayyes/forge-dashboard/compare/v25.3.0...v25.3.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **web:** drop the count on the Refs Any pill ([#8730](https://github.com/alrayyes/forge-dashboard/issues/8730)) ([8892f85](https://github.com/alrayyes/forge-dashboard/commit/8892f85d7338447b023edaf80dff9a51ef499089))
+
 ## [25.3.0](https://github.com/alrayyes/forge-dashboard/compare/v25.2.0...v25.3.0) (2026-12-26)
 
 
