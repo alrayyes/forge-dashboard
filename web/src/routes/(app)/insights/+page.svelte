@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Schema } from "#lib/data/api.js";
+  import { inOwnTask } from "#lib/own-task.js";
   import { wireClearBox } from "#lib/clear-box.js";
   import { createSearchPause } from "#lib/search-pause.js";
   import { chartHover, openShareLabel, shareLabel } from "#lib/chart-hover.js";
@@ -575,11 +576,12 @@
   let picksReconciled = false;
 
   // Another tab, or a closed read that answered, changes what is on offer.
+  // The choices follow in a task of their own, after the cards (#8702).
   $effect(() => {
     void tab;
     void closedIssues.current;
     void closedPulls.current;
-    untrack(() => {
+    return inOwnTask(() => {
       if (sharedControlsRestored) updateSharedFilterOptions();
     });
   });

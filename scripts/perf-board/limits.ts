@@ -12,11 +12,11 @@ export type Limit = { '1x': number; '4x': number; ticket?: string };
 export type Measurement = { step: string; rate: Rate; ms: number };
 
 export const LIMITS: Record<string, Limit> = {
-  'insights: open': { '1x': 1000, '4x': 2500 },
-  'insights: to Pull requests': { '1x': 1000, '4x': 3000 },
-  'insights: back to Issues': { '1x': 1000, '4x': 2500 },
-  'insights: to Pull requests again': { '1x': 1000, '4x': 2500 },
-  'insights: search': { '1x': 1000, '4x': 2500 },
+  'insights: open': { '1x': 1000, '4x': 1500 },
+  'insights: to Pull requests': { '1x': 1000, '4x': 1500 },
+  'insights: back to Issues': { '1x': 1000, '4x': 1500 },
+  'insights: to Pull requests again': { '1x': 1000, '4x': 1500 },
+  'insights: search': { '1x': 1000, '4x': 1500 },
   'issues: open': { '1x': 1000, '4x': 2500 },
   'issues: search': { '1x': 1000, '4x': 2500 },
   'pull requests: open': { '1x': 1000, '4x': 2500 },

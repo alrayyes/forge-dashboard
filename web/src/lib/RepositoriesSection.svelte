@@ -395,7 +395,36 @@
     answers: number;
   };
   const saved = new Map<string, Saved>();
-  function remember(repo: Repo) {
+  function remember(changed: Repo[], nextDefaults?: Automations) {
+    for (const repo of changed) rememberRow(repo);
+    writeBack(changed, nextDefaults);
+  }
+
+  // Puts what was saved into the held answer too. The rows here are copies of
+  // it, and this section and other pages read it again (#8702).
+  // `seen` is the last answer the section got, so it can tell its own apart.
+  let seen: typeof dashboardRead.data = null;
+  let ownWrite: typeof dashboardRead.data = null;
+  function writeBack(changed: Repo[], nextDefaults?: Automations) {
+    const data = dashboardRead.data;
+    if (!data) return;
+    const mine = new Map(
+      changed.map((r) => [repoKey(r), saved.get(repoKey(r))?.values]),
+    );
+    const next = {
+      ...data,
+      repos: (data.repos as Repo[] | undefined)?.map((r) => {
+        const values = mine.get(repoKey(r));
+        return values ? { ...r, ...values } : r;
+      }),
+      ...(nextDefaults && { repoDefaults: { ...nextDefaults } }),
+    };
+    // An answer the section has yet to take is left for it to take.
+    if (data === seen) ownWrite = seen = next;
+    dashboardRead.data = next;
+  }
+
+  function rememberRow(repo: Repo) {
     const {
       autoUpdateBranch,
       rebaseBots,
@@ -468,6 +497,10 @@
     const { state, data } = dashboardRead;
     if (state === "pending") return;
     untrack(() => {
+      // What this section wrote is on screen already. Taken as an answer, it
+      // would end the check against a read made before the save.
+      if (data && data === ownWrite) return;
+      seen = data;
       const read = {
         list: (data?.repos as Repo[]) || [],
         defaults: data?.repoDefaults,
@@ -595,7 +628,7 @@
         defaults[name],
         rebaseBotsLock(repo) !== null,
       );
-      remember(repo);
+      remember([repo]);
       if (!quiet) setStatus(copy.done(on, repo.fullName));
     });
     return null;
@@ -690,10 +723,8 @@
     }
     defaults[name] = enabled;
     savedDefaults = { values: { ...defaults }, answers: 0 };
-    for (const repo of repos) {
-      follow(repo, name);
-      remember(repo);
-    }
+    for (const repo of repos) follow(repo, name);
+    remember(repos, defaults);
     const sentence = `${automationWords(name)} turned ${enabled ? "on" : "off"} by default.`;
     setStatus(sentence.charAt(0).toUpperCase() + sentence.slice(1));
   }
@@ -730,7 +761,7 @@
       repo.ignoredIssues = scope === "issues" || scope === "both";
       follow(repo, "autoUpdateBranch");
       follow(repo, "rebaseBots");
-      remember(repo);
+      remember([repo]);
       setStatus(
         `${repo.fullName} is now ignored — ${IGNORE_SCOPE_DESCRIPTIONS[scope]}.`,
       );
@@ -762,7 +793,7 @@
       repo.ignoredIssues = false;
       follow(repo, "autoUpdateBranch");
       follow(repo, "rebaseBots");
-      remember(repo);
+      remember([repo]);
       setStatus(`${repo.fullName} is no longer ignored.`);
     });
   }
