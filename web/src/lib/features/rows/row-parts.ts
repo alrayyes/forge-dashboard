@@ -235,8 +235,6 @@ export function createRowParts(page: RowPartsPage) {
     return { armedWait, heldWait, queued, rowWait: heldWait ?? unarmedWait };
   }
 
-  // A merge the forge never ran is the one armed state that offers Merge
-  // again (#7182): the schedule will not fire by itself.
   // A row carried over from earlier data draws one chip (#6880): the waiting
   // chip takes the marker's words, id and place, and stands in for the row's
   // own wait, which was read from that old data. A queued action keeps its
@@ -267,6 +265,8 @@ export function createRowParts(page: RowPartsPage) {
     };
   }
 
+  // A merge the forge never ran is the one armed state that offers Merge
+  // again (#7182): the schedule will not fire by itself.
   function actionWithheld(
     pr: PullRequestItem,
     armed: boolean,

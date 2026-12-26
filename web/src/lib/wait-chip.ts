@@ -666,6 +666,19 @@ export type ChipDrawing = {
   tipId?: string;
 };
 
+// What a carried-over row holds while an action's chip stands in for its
+// waiting chip (#6880): the outlined Earlier data marker, with the reason
+// under the id the title button is described by.
+export function earlierMarker(carried: HTMLElement): HTMLElement {
+  const tip = carried.querySelector('.wait-chip-tip');
+  const marker = span('attr-chip earlier-data', `${EARLIER_DATA_LABEL} `);
+  marker.title = tip?.textContent ?? '';
+  const why = span('sr-only', marker.title);
+  why.id = tip?.id ?? '';
+  marker.appendChild(why);
+  return marker;
+}
+
 let chipCounter = 0;
 
 export function buildWaitChip(chip: Chip, drawing: ChipDrawing): HTMLElement {
