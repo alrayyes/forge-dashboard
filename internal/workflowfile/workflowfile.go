@@ -124,13 +124,14 @@ func text(node *yaml.Node) string {
 	return node.Value
 }
 
-// cut shortens s to at most limit bytes, without splitting a character.
+// cut shortens s to at most limit bytes, without splitting a character. The
+// result is a copy, so keeping it doesn't keep the whole of s.
 func cut(s string, limit int) string {
-	if len(s) <= limit {
-		return s
+	if len(s) > limit {
+		s = strings.ToValidUTF8(s[:limit], "")
 	}
 
-	return strings.ToValidUTF8(s[:limit], "")
+	return strings.Clone(s)
 }
 
 // whole is s, or "" when it is too long: shortened, it would be another value.
@@ -139,7 +140,7 @@ func whole(s string) string {
 		return ""
 	}
 
-	return s
+	return strings.Clone(s)
 }
 
 func mappingValue(node *yaml.Node, key string) *yaml.Node {

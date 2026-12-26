@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -180,4 +181,32 @@ func TestCache_PassesOnAReadFailure(t *testing.T) {
 	_, err := cache.Runnable([]workflowfile.File{{Name: "a.yml", SHA: "1"}}, func(string) ([]byte, error) { return nil, boom })
 
 	assert.ErrorIs(t, err, boom)
+}
+
+// A listing is cached for as long as the server runs, so what it keeps of a
+// file must not hold on to the long values it was cut from.
+//
+//nolint:paralleltest // it measures the heap, which other tests would move
+func TestParse_KeepsOnlyWhatItReturns(t *testing.T) {
+	const files = 64
+	long := strings.Repeat("x", 100<<10)
+	content := []byte("name: " + long + "\non:\n  workflow_dispatch:\n    inputs:\n      a:\n        description: " + long + "\n")
+
+	heap := func() int64 {
+		runtime.GC()
+		var stats runtime.MemStats
+		runtime.ReadMemStats(&stats)
+
+		return int64(stats.HeapAlloc) //nolint:gosec // a test's heap fits
+	}
+	before := heap()
+	kept := make([]dashboard.RunnableWorkflow, files)
+	for i := range kept {
+		wf, ok := workflowfile.Parse("a.yml", content)
+		require.True(t, ok)
+		kept[i] = wf
+	}
+
+	assert.Less(t, heap()-before, int64(1<<20))
+	runtime.KeepAlive(kept)
 }
