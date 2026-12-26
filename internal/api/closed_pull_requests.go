@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -25,17 +26,8 @@ type closedPullRequestsReply struct {
 // long and changes rarely, so it carries an ETag.
 func handleClosedPullRequests(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		reply := closedPullRequestsReply{
-			WindowDays: int(dashboard.ClosedIssueWindow / (24 * time.Hour)),
-			Items:      []dashboard.ClosedPullRequest{},
-		}
-		if deps.ClosedPullRequests != nil {
-			reply.Filling = deps.ClosedPullRequests.IsFilling()
-			reply.Items = shownClosedPullRequests(r, deps, deps.ClosedPullRequests.List(time.Now()))
-		}
-
 		var body bytes.Buffer
-		if err := json.NewEncoder(&body).Encode(reply); err != nil {
+		if err := json.NewEncoder(&body).Encode(resolveClosedPullRequestsFor(r.Context(), deps)); err != nil {
 			serverError(w, r, err, "could not write closed pull requests")
 
 			return
@@ -54,14 +46,28 @@ func handleClosedPullRequests(deps Deps) http.HandlerFunc {
 	}
 }
 
+// resolveClosedPullRequestsFor is the reply handleClosedPullRequests serves.
+func resolveClosedPullRequestsFor(ctx context.Context, deps Deps) closedPullRequestsReply {
+	reply := closedPullRequestsReply{
+		WindowDays: int(dashboard.ClosedIssueWindow / (24 * time.Hour)),
+		Items:      []dashboard.ClosedPullRequest{},
+	}
+	if deps.ClosedPullRequests != nil {
+		reply.Filling = deps.ClosedPullRequests.IsFilling()
+		reply.Items = shownClosedPullRequests(ctx, deps, deps.ClosedPullRequests.List(time.Now()))
+	}
+
+	return reply
+}
+
 // shownClosedPullRequests leaves out what the open list leaves out: a
 // repository ignored for pull requests, and one the board no longer lists, such
 // as a hidden installation's. A forge the board lists nothing for yet, right
 // after a start, keeps its items.
-func shownClosedPullRequests(r *http.Request, deps Deps, items []dashboard.ClosedPullRequest) []dashboard.ClosedPullRequest {
-	ignored, err := deps.SettingsStore.IgnoredRepos(r.Context())
+func shownClosedPullRequests(ctx context.Context, deps Deps, items []dashboard.ClosedPullRequest) []dashboard.ClosedPullRequest {
+	ignored, err := deps.SettingsStore.IgnoredRepos(ctx)
 	if err != nil {
-		deps.degrade(r.Context(), "could not load ignored repos for closed pull requests", degradedIgnoredRepos, err)
+		deps.degrade(ctx, "could not load ignored repos for closed pull requests", degradedIgnoredRepos, err)
 	}
 	listed := map[string]bool{}
 	forges := map[dashboard.Forge]bool{}

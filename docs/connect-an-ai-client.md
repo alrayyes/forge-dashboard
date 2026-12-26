@@ -7,9 +7,8 @@ only.
 
 ## The address
 
-Settings, then Integrations, has a "Use with an AI client" section
-with the address for the page you are on and a copy button. It is your
-dashboard's own origin plus `/api/v1/mcp`:
+Settings, then Integrations, shows the address under "Use with an AI client",
+with a copy button. It is your dashboard's own origin plus `/api/v1/mcp`:
 
 ```text
 https://<your-dashboard-host>/api/v1/mcp
@@ -32,7 +31,7 @@ claude mcp add -s user --transport http forge-dashboard \
   --header "Authorization: Bearer <token>"
 ```
 
-`-s user` installs it for every project. Drop it to install for one project.
+`-s user` installs it for every project. Drop it for one project.
 Check with `claude mcp list` or `/mcp`. Claude Code saves the entry without
 testing the token, so a wrong one shows up there, not when you add it.
 

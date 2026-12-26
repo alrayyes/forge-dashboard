@@ -1294,8 +1294,9 @@ and the cost are in
   never blocked by something only the API or the page can do. A test lists
   every `operationId` in `api/openapi.yaml` and fails unless it has a tool,
   a written exclusion (the operation's `x-mcp-excluded` reason in
-  `api/openapi.yaml`: sign-in ceremonies, token management, webhook receivers,
-  probes and the cookie-only filter state), or a place on the list of tools
+  `api/openapi.yaml`: sign-in ceremonies, token and account management, forge
+  credentials, display preferences, webhook receivers, probes and the
+  cookie-only filter state), or a place on the list of tools
   still to come in `internal/api/mcp_operations.go`. Tools arrive in small pull
   requests, one resource each.
 - **The SDK spec is a filtered copy.** `internal/sdkspec` drops every
