@@ -1,5 +1,12 @@
 # Changelog
 
+## [25.1.0](https://github.com/alrayyes/forge-dashboard/compare/v25.0.1...v25.1.0) (2026-12-26)
+
+
+### Features
+
+* **mcp:** add the pull request action tools ([#8715](https://github.com/alrayyes/forge-dashboard/issues/8715)) ([91ae28e](https://github.com/alrayyes/forge-dashboard/commit/91ae28e5a804a3c4e0af32bc4e09960a7d61178d))
+
 ## [25.0.1](https://github.com/alrayyes/forge-dashboard/compare/v25.0.0...v25.0.1) (2026-12-26)
 
 
