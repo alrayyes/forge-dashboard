@@ -60,6 +60,11 @@ function serve(held?: Promise<void>) {
 async function open() {
   await page.viewport(1280, 900);
   history.replaceState(history.state, '', '#issues');
+  answerDashboard();
+  await render(Insights);
+}
+
+function answerDashboard() {
   settleDashboardRead({
     generatedAt: new Date().toISOString(),
     forges: [],
@@ -75,8 +80,17 @@ async function open() {
     repos: [],
     firstRefreshDone: true,
   } as never);
-  await render(Insights);
 }
+
+const titleBox = () =>
+  document.querySelector('#insights-title-filter') as HTMLInputElement;
+const type = (value: string) => {
+  titleBox().value = value;
+  titleBox().dispatchEvent(new Event('input'));
+  flushSync();
+};
+const clearFiltersButton = () =>
+  document.querySelector('#clear-filters-button') as HTMLButtonElement;
 
 beforeEach(() => {
   // The page saves as it unmounts, which is after the last test ended.
@@ -267,6 +281,49 @@ test('leaving inside the pause still sends the typed title', async () => {
     expect(bodies.join()).toContain('leaving soon');
     box.value = '';
     box.dispatchEvent(new Event('input'));
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+// Only the boards wait for the pause: what is typed counts at once (#8710).
+test('a letter is saved and can be cleared before the pause ends', async () => {
+  await open();
+  await expect.poll(() => listed('author')).toEqual(['ida', 'iris', 'ivan']);
+  const ranked = () =>
+    [...document.querySelectorAll('#repo-issue-ranking [data-repo]')].map(
+      (row) => row.getAttribute('data-repo'),
+    );
+  await expect.poll(ranked).toEqual(['acme/tracker', 'acme/notes']);
+  vi.useFakeTimers();
+  try {
+    type('Item 3');
+    expect(clearFiltersButton().disabled).toBe(false);
+    expect(decodeURIComponent(document.cookie)).toContain('item 3');
+    expect(ranked()).toEqual(['acme/tracker', 'acme/notes']);
+
+    clearFiltersButton().click();
+    vi.runAllTimers();
+    flushSync();
+    expect(titleBox().value).toBe('');
+    expect(listed('author')).toEqual(['ida', 'iris', 'ivan']);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('the first answer landing inside the pause keeps what was typed', async () => {
+  await page.viewport(1280, 900);
+  history.replaceState(history.state, '', '#issues');
+  await render(Insights);
+  vi.useFakeTimers();
+  try {
+    type('It');
+    vi.runAllTimers();
+    type('Item ');
+    answerDashboard();
+    flushSync();
+    expect(titleBox().value).toBe('Item ');
   } finally {
     vi.useRealTimers();
   }

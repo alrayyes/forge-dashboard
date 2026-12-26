@@ -101,22 +101,7 @@
   onMount(() => {
     readTab();
     window.addEventListener("hashchange", readTab);
-    // The save's own leaving listener may already have run, so the server's
-    // copy is sent again from here (#8710).
-    const flushTitle = () => {
-      titlePause?.flush();
-      Filters.flushPendingSave();
-    };
-    const flushHidden = () => {
-      if (document.visibilityState === "hidden") flushTitle();
-    };
-    window.addEventListener("pagehide", flushTitle);
-    document.addEventListener("visibilitychange", flushHidden);
-    return () => {
-      window.removeEventListener("hashchange", readTab);
-      window.removeEventListener("pagehide", flushTitle);
-      document.removeEventListener("visibilitychange", flushHidden);
-    };
+    return () => window.removeEventListener("hashchange", readTab);
   });
   function selectTab(id: string) {
     if (id === tab) return;
@@ -149,9 +134,27 @@
     return insightsIssueFilters(sharedState.issue);
   }
 
+  // The title the charts are filtered by. sharedState holds it as typed, for
+  // the saved copy and Clear filters; the charts follow after a pause (#8710).
+  let appliedTitle = $state("");
+  const applyTitle = () => {
+    appliedTitle = sharedState.shared.title ?? "";
+  };
+  // As text, so a letter in the title box, which changes nothing here, redraws
+  // nothing.
+  const otherPicks = $derived(
+    JSON.stringify({ ...sharedState.shared, title: "" }),
+  );
+
   function chartFilters(): Record<string, string> {
     // Insights has no Milestone control, so a pick saved on Issues is not applied.
-    return { ...sharedState.shared, created: "", updated: "", milestone: "" };
+    return {
+      ...JSON.parse(otherPicks),
+      title: appliedTitle,
+      created: "",
+      updated: "",
+      milestone: "",
+    };
   }
 
   // Ticks so a gauge turns to "resets within a minute", and past exceeded,
@@ -246,6 +249,7 @@
     for (const key of ["forge", "repo", "title", "author", "label"])
       setSharedControl(sharedState, key, "");
     if (titleBox) titleBox.value = "";
+    applyTitle();
     updateSharedFilterOptions();
     Filters.saveState(sharedState);
     // The button goes with the note, so focus moves to what it cleared, or on
@@ -536,7 +540,9 @@
             (o) => o.value.toLowerCase() === value,
           );
           if (option) c.value = option.value;
-        } else {
+        } else if (c.value.trim().toLowerCase() !== value) {
+          // Only where it says something else: rewriting what is being typed
+          // would drop a trailing space.
           c.value = value;
         }
       });
@@ -562,8 +568,7 @@
     Filters.saveState(sharedState);
   }
 
-  // The title box filters after a pause in typing (#8710). Flushed before
-  // anything that would otherwise lose what is still waiting.
+  // The title box filters after a pause in typing (#8710).
   let titlePause: ReturnType<typeof createSearchPause> | undefined;
 
   function wireFilterBar() {
@@ -586,13 +591,22 @@
             col === "label"
           )
             updateSharedFilterOptions();
-          else if (col === "title") updateSharedFilterOptions(true);
           Filters.saveState(sharedState, col);
         };
         if ((c as HTMLElement).dataset.col === "title") {
-          const pause = createSearchPause(apply);
+          const pause = createSearchPause(() => {
+            applyTitle();
+            // Without the suggestions, which would be rebuilt under the typist.
+            updateSharedFilterOptions(true);
+          });
           titlePause = pause;
-          c.addEventListener("input", () => pause.typed(c.value.trim()));
+          c.addEventListener("input", () => {
+            const value = c.value.trim().toLowerCase();
+            setSharedControl(sharedState, "title", value);
+            // saveState debounces the server's copy of the title itself.
+            Filters.saveState(sharedState, "title");
+            pause.typed(value);
+          });
           c.addEventListener("change", pause.flush);
           return;
         }
@@ -611,7 +625,7 @@
     repo: parsePick(sharedState.shared.repo),
     author: parsePick(sharedState.shared.author),
     label: parsePick(sharedState.shared.label),
-    title: sharedState.shared.title ?? "",
+    title: appliedTitle,
     showDependencyDashboard: !hideDependencyDashboard,
   });
 
@@ -662,6 +676,7 @@
 
   onMount(() => {
     sharedState = Filters.loadState();
+    applyTitle();
     Filters.releaseAllHeld();
     hideDependencyDashboard = sharedState.issue.hideDependencyDashboard === "1";
     wireFilterBar();
@@ -672,8 +687,8 @@
     page = Filters.currentPage();
     Filters.loadStateFromServer().then((got) => {
       if (page !== Filters.currentPage()) return;
-      titlePause?.flush();
       if (got) Filters.applyServerState(sharedState, got);
+      applyTitle();
       if (got && Filters.hasTouched()) Filters.saveState(sharedState);
       hideDependencyDashboard =
         sharedState.issue.hideDependencyDashboard === "1";
