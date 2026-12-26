@@ -413,7 +413,8 @@ words go as soon as the service is up.
   1.2.3." prompt naming the loaded and the newest release, with a Reload
   button, shows on every page. An unknown version or a `dev` build is not
   named: the prompt says only what it knows. With both releases known, "What
-  changed" lists their differences from the new release's `changelog.json`,
+  changed" lists their differences from the new release's `changelog.json`
+  (and `changelog-older.json`, when the loaded release is further back),
   merged under one heading per kind. The
   page never reloads by itself, so an open dialog or an unsaved Settings
   change stays as it is.

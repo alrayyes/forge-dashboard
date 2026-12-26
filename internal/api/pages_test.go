@@ -36,6 +36,7 @@ func TestPages_RequireASession(t *testing.T) {
 		"/setup.html":             "/login.html?next=%2Fsetup.html",
 		"/changelog.html":         "/login.html?next=%2Fchangelog.html",
 		"/changelog.json":         "/login.html?next=%2Fchangelog.json",
+		"/changelog-older.json":   "/login.html?next=%2Fchangelog-older.json",
 	} {
 		t.Run(path, func(t *testing.T) {
 			t.Parallel()
@@ -59,7 +60,7 @@ func TestChangelog_WithASession_IsNotBounced(t *testing.T) {
 	sessionCookie, _, _ := registerViaRealCeremony(t, srv)
 	client := &http.Client{Transport: testClient(t).Transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 
-	for _, path := range []string{"/changelog.html", "/changelog.json"} {
+	for _, path := range []string{"/changelog.html", "/changelog.json", "/changelog-older.json"} {
 		t.Run(path, func(t *testing.T) {
 			t.Parallel()
 

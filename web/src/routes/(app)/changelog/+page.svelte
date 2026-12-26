@@ -9,6 +9,12 @@
     pickRendered,
   } from "#lib/changelog-notes.js";
   import { readableNotes, scopeChips } from "#lib/changelog-readable.js";
+  import {
+    readReleases,
+    SignedOut,
+    withOlder,
+    type Release,
+  } from "#lib/changelog-feed.js";
   import "#lib/changelog-card.css";
   import { highlightCode } from "#lib/highlight-dom.js";
   import { renderMarkdown } from "#lib/markdown.js";
@@ -32,20 +38,16 @@
     type ReferenceStateName,
   } from "#lib/reference-states.js";
 
-  // One entry per release in CHANGELOG.md, written to /changelog.json at
-  // build time by scripts/changelog-json.ts (#813). This page makes no
-  // request to GitHub or anyone else.
-  type Release = {
-    version: string;
-    date: string;
-    url: string;
-    notes: string;
-  };
+  // The releases come from files the build writes (scripts/changelog-json.ts,
+  // #813). This page makes no request to GitHub or anyone else.
 
   let status = $state("Loading…");
   let statusKind = $state<"" | "error">("");
   let releases = $state<Release[]>([]);
   let loaded = $state(false);
+  // Every release in the history, of which `releases` may hold only the newest.
+  let total = $state(0);
+  let olderFailed = $state(false);
 
   // The newest releases show first and older ones on request: all of them in
   // one list was 3,490 elements and failed Lighthouse's DOM size audit
@@ -82,7 +84,31 @@
       };
     }),
   );
-  const hiddenCount = $derived(Math.max(0, releases.length - visibleCount));
+  const hiddenCount = $derived(Math.max(0, total - visibleCount));
+  const readable = (list: Release[]) =>
+    list.map((r) => ({ ...r, notes: readableNotes(r.notes) }));
+
+  // The older releases are read on the first request for them (#8706).
+  let readingOlder = false;
+  async function showOlder() {
+    const wanted = visibleCount + PAGE_SIZE;
+    if (releases.length < Math.min(wanted, total)) {
+      if (readingOlder) return;
+      readingOlder = true;
+      olderFailed = false;
+      try {
+        const older = await readReleases("/changelog-older.json");
+        releases = withOlder(releases, readable(older.releases));
+        total = releases.length;
+      } catch (error) {
+        olderFailed = !(error instanceof SignedOut);
+        return;
+      } finally {
+        readingOlder = false;
+      }
+    }
+    visibleCount = wanted;
+  }
 
   // The notes are release-please's Markdown (a bold scope, links, lists),
   // rendered by the same safe renderer as the pull request dialog: raw HTML
@@ -299,14 +325,11 @@
     let mounted = true;
     (async () => {
       let list: Release[];
+      let count: number;
       try {
-        const res = await fetch("/changelog.json", {
-          headers: { Accept: "application/json" },
-        });
-        if (!res.ok) throw new Error(`changelog answered ${res.status}`);
-        list = (
-          ((await res.json()) as { releases?: Release[] }).releases ?? []
-        ).map((r) => ({ ...r, notes: readableNotes(r.notes) }));
+        const newest = await readReleases("/changelog.json");
+        list = readable(newest.releases);
+        count = newest.total;
       } catch {
         if (!mounted) return;
         status = "Could not load the changelog.";
@@ -322,6 +345,7 @@
       if (!mounted) return;
       status = "";
       releases = list;
+      total = count;
       loaded = true;
     })();
     return () => {
@@ -374,6 +398,10 @@
       border: 1px solid var(--border-strong);
       border-radius: 8px;
       cursor: pointer;
+    }
+    .older-failed {
+      text-align: center;
+      margin: 10px 0 0;
     }
     .more-releases:hover {
       background: var(--surface-2, var(--surface));
@@ -457,10 +485,15 @@
       type="button"
       class="more-releases"
       id="more-releases"
-      onclick={() => (visibleCount += PAGE_SIZE)}
+      onclick={showOlder}
     >
       Show {Math.min(PAGE_SIZE, hiddenCount)} older releases ({hiddenCount} more)
     </button>
+  {/if}
+  {#if olderFailed}
+    <p class="status error older-failed" role="alert">
+      Could not load older releases.
+    </p>
   {/if}
   <p
     class="empty-state"
