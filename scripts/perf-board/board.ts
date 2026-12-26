@@ -16,6 +16,7 @@ import {
   settingsBody,
   settingsSummaryBody,
 } from '../../tests/settings-body-helper';
+import { compactBody } from '../../web/src/lib/closed-compact-fixture';
 
 export const SIZES = {
   repos: 100,
@@ -242,6 +243,14 @@ function dashboard() {
   });
 }
 
+// A closed list in the compact form the page reads, with and without titles.
+function closedLists(kind: string, { items }: { items: object[] }) {
+  const path = `/api/v1/${kind}/closed/compact`;
+  return Object.fromEntries(
+    [path, `${path}?titles=true`].map((key) => [key, compactBody(key, items)]),
+  );
+}
+
 // Path to JSON text, built once so serving an answer costs nothing while the
 // browser is measured. A path with a search answers only that search; the
 // server falls back to the path alone.
@@ -250,8 +259,8 @@ export function bodies(): Record<string, string> {
   const answers = {
     '/api/v1/dashboard': dashboard(),
     '/api/v1/main-branches': mainBranches(),
-    '/api/v1/issues/closed': closed('issue'),
-    '/api/v1/pull-requests/closed': closed('pull'),
+    ...closedLists('issues', closed('issue')),
+    ...closedLists('pull-requests', closed('pull')),
     '/api/v1/milestones': milestonePage(
       many(PER_PAGE, (i) => i),
       SIZES.milestones,

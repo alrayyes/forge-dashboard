@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import Insights from '../routes/(app)/insights/+page.svelte';
+import { closedKindOf, compactClosed } from './closed-compact-fixture';
 import {
   resetDashboardRead,
   settleDashboardRead,
@@ -41,19 +42,18 @@ const closed = (repo: string, author: string, label: string) => ({
   closeReason: 'completed',
 });
 
-const reply = (items: object[]) =>
-  Response.json({ windowDays: 90, filling: false, items });
-
 // Issues: two on GitHub and one on Forgejo open, one more author closed.
 // Pull requests: two on GitHub open, one more author closed.
 function serve(held?: Promise<void>) {
   window.fetch = (async (input: RequestInfo | URL) => {
-    const url = String(input);
-    if (!url.includes('/closed')) return new Response('{}', { status: 404 });
+    const kind = closedKindOf(input);
+    if (!kind) return new Response('{}', { status: 404 });
     await held;
-    return url.endsWith('/issues/closed')
-      ? reply([closed('acme/archive', 'ida', 'wontfix')])
-      : reply([closed('acme/legacy', 'pia', 'chore')]);
+    return compactClosed(input, [
+      kind === 'issues'
+        ? closed('acme/archive', 'ida', 'wontfix')
+        : closed('acme/legacy', 'pia', 'chore'),
+    ]);
   }) as typeof fetch;
 }
 

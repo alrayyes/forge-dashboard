@@ -14,20 +14,22 @@ describe('the made-up board', () => {
   test('is large', () => {
     expect(SIZES.repos).toBeGreaterThanOrEqual(36);
     expect(json('/api/v1/dashboard').issues).toHaveLength(SIZES.openIssues);
-    expect(json('/api/v1/issues/closed').items).toHaveLength(
-      SIZES.closedIssues,
-    );
-    expect(json('/api/v1/pull-requests/closed').items).toHaveLength(
-      SIZES.closedPulls,
-    );
+    for (const query of ['', '?titles=true']) {
+      expect(
+        json(`/api/v1/issues/closed/compact${query}`).items.repo,
+      ).toHaveLength(SIZES.closedIssues);
+      expect(
+        json(`/api/v1/pull-requests/closed/compact${query}`).items.repo,
+      ).toHaveLength(SIZES.closedPulls);
+    }
   });
 
   test('spreads its rows over every repository', () => {
     const rows = [
       json('/api/v1/dashboard').issues,
       json('/api/v1/dashboard').pullRequests,
-      json('/api/v1/issues/closed').items,
-      json('/api/v1/pull-requests/closed').items,
+      json('/api/v1/issues/closed/compact').repos,
+      json('/api/v1/pull-requests/closed/compact').repos,
     ];
     for (const list of rows) {
       const used = new Set(list.map((row: { repo: string }) => row.repo));

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import Insights from '../routes/(app)/insights/+page.svelte';
+import { closedKindOf, compactClosed } from './closed-compact-fixture';
 import {
   resetDashboardRead,
   settleDashboardRead,
@@ -57,17 +58,12 @@ type Reply = { items?: object[]; filling?: boolean; status?: number };
 
 function serve(pulls: Reply = {}) {
   window.fetch = (async (input: RequestInfo | URL) => {
-    const path = new URL(String(input), location.origin).pathname;
-    if (path === '/api/v1/pull-requests/closed') {
+    const kind = closedKindOf(input);
+    if (kind === 'pull-requests') {
       if (pulls.status) return new Response('', { status: pulls.status });
-      return Response.json({
-        windowDays: 90,
-        filling: pulls.filling ?? false,
-        items: pulls.items ?? CLOSED,
-      });
+      return compactClosed(input, pulls.items ?? CLOSED, pulls.filling);
     }
-    if (path === '/api/v1/issues/closed')
-      return Response.json({ windowDays: 90, filling: false, items: [] });
+    if (kind === 'issues') return compactClosed(input, []);
     return Response.json({});
   }) as typeof fetch;
 }

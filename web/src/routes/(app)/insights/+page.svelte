@@ -319,37 +319,59 @@
       ? undefined
       : (dashboardRead.data?.generatedAt ?? null);
   const signedOut = () => void goToSignIn();
-  const closedIssues = closedList(readClosedIssues, answered, signedOut);
-  const closedPulls = closedList(readClosedPullRequests, answered, signedOut);
+  // Not before the saved filters are loaded, so a saved title term asks for
+  // the titles at once.
+  let filtersLoaded = $state(false);
+  const readAfter = () => (filtersLoaded ? answered() : undefined);
+  // A title search is the only thing here that reads a closed one's title.
+  const titlesWanted = () => sharedState.shared.title ?? "";
+  const closedIssues = closedList(
+    readClosedIssues,
+    readAfter,
+    signedOut,
+    titlesWanted,
+  );
+  const closedPulls = closedList(
+    readClosedPullRequests,
+    readAfter,
+    signedOut,
+    titlesWanted,
+  );
+  // A list without the titles a search needs isn't ready: its cards would draw
+  // figures that ignore the term (#8702).
+  function closedState({ current }: typeof closedIssues) {
+    const { state, titled, titlesFailed } = current;
+    // The charts wait for titles only once they filter by the term, after the
+    // typing pause; the fetch above starts on the first letter.
+    if (state !== "ready" || titled || !appliedTitle) return state;
+    return titlesFailed ? "failed" : "loading";
+  }
+  const issuesState = $derived(closedState(closedIssues));
+  const pullsState = $derived(closedState(closedPulls));
   // One period for all four cards, so a pick on any of them moves the rest.
   let closePeriod = $state<ClosePeriod>(DEFAULT_CLOSE_PERIOD);
   // What the open tab's Backlog and time cards wait on.
-  const closedKind = $derived(
-    tab === "pull-requests"
-      ? { read: closedPulls.current, plural: "pull requests" }
-      : { read: closedIssues.current, plural: "issues" },
+  const closedKindState = $derived(
+    tab === "pull-requests" ? pullsState : issuesState,
   );
   // The dashboard's status line is done by the time this read runs, so it says
   // its own, and only for a wait long enough to notice (#8453).
   let closedWaited = $state(false);
   $effect(() => {
     closedWaited = false;
-    if (awaiting || closedKind.read.state !== "loading") return;
+    if (awaiting || closedKindState !== "loading") return;
     const timer = setTimeout(
       () => (closedWaited = true),
       FIRST_REFRESH_SHOW_DELAY_MS,
     );
     return () => clearTimeout(timer);
   });
-  // The closed ones as the filters read them, made once per answer rather than
-  // on each of the many passes the filters take over them (#8701). A close is
-  // the last update a closed one has.
-  const asRows = <T extends { closedAt: string }>(items: T[]) =>
-    items.map((item) => ({ ...item, updatedAt: item.closedAt }));
-  const closedIssueRows = $derived(asRows(closedIssues.current.items));
-  const closedPullRows = $derived(asRows(closedPulls.current.items));
-  const closedIssueItems = $derived(matching(closedIssueRows, "issues"));
-  const closedPullItems = $derived(matching(closedPullRows, "pulls"));
+  const closedIssueItems = $derived(
+    matching(closedIssues.current.items, "issues"),
+  );
+  const closedPullItems = $derived(
+    matching(closedPulls.current.items, "pulls"),
+  );
   // The forge every item on the open tab is on, which the Forge group shows in
   // place of All.
   const forgeGroup = $derived(
@@ -406,7 +428,7 @@
     poolOf(
       [
         ...openOf(kind),
-        ...(kind === "pulls" ? closedPullRows : closedIssueRows),
+        ...(kind === "pulls" ? closedPulls : closedIssues).current.items,
       ],
       excludeKey,
       kind,
@@ -461,8 +483,8 @@
     // A pick may name a closed item only, so none is set aside until both
     // closed reads have answered.
     const settled =
-      closedIssues.current.state !== "loading" &&
-      closedPulls.current.state !== "loading";
+      closedState(closedIssues) !== "loading" &&
+      closedState(closedPulls) !== "loading";
     // The controls ask for the same pool several times over, each a pass over
     // every closed item (#8701). Keyed by the filters it is narrowed by, so
     // that a pick set aside on the way gets a new one.
@@ -679,6 +701,7 @@
     applyTitle();
     Filters.releaseAllHeld();
     hideDependencyDashboard = sharedState.issue.hideDependencyDashboard === "1";
+    filtersLoaded = true;
     wireFilterBar();
 
     // #353: cross-device reconciliation. Insights and the main dashboard
@@ -1146,7 +1169,9 @@
   <FirstRefreshStatus pending={showSkeleton} subject="insights" srOnly />
   <!-- Always here, so a screen reader hears it arrive (#8453). -->
   <p class="sr-only" role="status" data-testid="closed-status">
-    {closedWaited ? `Loading closed ${closedKind.plural}…` : ""}
+    {closedWaited
+      ? `Loading closed ${tab === "pull-requests" ? "pull requests" : "issues"}…`
+      : ""}
   </p>
 
   <Tabs
@@ -1304,7 +1329,7 @@
         {#if id === "issues"}
           <BacklogCard
             kind="issues"
-            read={cardRead(closedIssues.current.state)}
+            read={cardRead(issuesState)}
             closed={closedIssueItems}
             open={issueItems}
             filling={closedIssues.current.filling}
@@ -1318,7 +1343,7 @@
 
           <TimeToCloseCard
             kind="issues"
-            read={cardRead(closedIssues.current.state)}
+            read={cardRead(issuesState)}
             items={closedIssueItems}
             filling={closedIssues.current.filling}
             windowDays={closedIssues.current.windowDays}
@@ -1426,7 +1451,7 @@
         {:else if id === "pull-requests"}
           <BacklogCard
             kind="pulls"
-            read={cardRead(closedPulls.current.state)}
+            read={cardRead(pullsState)}
             closed={closedPullItems}
             open={prItems}
             filling={closedPulls.current.filling}
@@ -1440,7 +1465,7 @@
 
           <TimeToCloseCard
             kind="pulls"
-            read={cardRead(closedPulls.current.state)}
+            read={cardRead(pullsState)}
             items={closedPullItems}
             filling={closedPulls.current.filling}
             windowDays={closedPulls.current.windowDays}

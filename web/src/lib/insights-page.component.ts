@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { cdp, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import Insights from '../routes/(app)/insights/+page.svelte';
+import { closedKindOf, compactClosed } from './closed-compact-fixture';
 import {
   dashboardRead,
   resetDashboardRead,
@@ -53,16 +54,16 @@ const closedIssue = (hours: number, agoHours = 1, extra: object = {}) => ({
   ...extra,
 });
 
-// What `GET /api/v1/issues/closed` answers, or a failure of it.
+// What the closed issues' read answers, or a failure of it.
 const serveClosed = (
   answer: { items: object[]; filling?: boolean } | 'fails',
 ) => {
   window.fetch = ((input: RequestInfo | URL) =>
     Promise.resolve(
-      String(input).endsWith('/api/v1/issues/closed')
+      closedKindOf(input) === 'issues'
         ? answer === 'fails'
           ? new Response('', { status: 500 })
-          : Response.json({ windowDays: 90, filling: false, ...answer })
+          : compactClosed(input, answer.items, answer.filling)
         : new Response('{}', { status: 404 }),
     )) as unknown as typeof fetch;
 };
