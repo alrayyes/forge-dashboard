@@ -217,6 +217,7 @@ const singleUserSpecs = [
   '**/row-auto-update-switch.spec.ts',
   '**/row-motion.spec.ts',
   '**/stable-rows.spec.ts',
+  '**/issues-live.spec.ts',
   '**/stale-dashboard-instance.spec.ts',
   '**/stream-after-first-poll.spec.ts',
   '**/stream-subject-events.spec.ts',

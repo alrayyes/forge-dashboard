@@ -119,6 +119,32 @@ function rowsByKey() {
   return rows;
 }
 
+// The keys that kept their order among the others: the longest run of rows
+// still in the order they were in. A row that left for the top is outside it,
+// so the page doesn't follow it there.
+function stayedInOrder(
+  anchor: NonNullable<ScrollAnchor>,
+  now: Map<string, HTMLElement>,
+): Set<string> {
+  const places = [...now.keys()];
+  const before = anchor
+    .filter((row) => now.has(row.key))
+    .sort((a, b) => a.top - b.top)
+    .map(({ key }) => ({ key, place: places.indexOf(key) }));
+  // For each row, the longest run in order that ends on it.
+  const runs: string[][] = [];
+  for (const [at, row] of before.entries()) {
+    let longest: string[] = [];
+    for (const [earlier, run] of runs.entries())
+      if (before[earlier].place < row.place && run.length > longest.length)
+        longest = run;
+    runs[at] = [...longest, row.key];
+  }
+  return new Set(
+    runs.reduce((a, b) => (b.length > a.length ? b : a), [] as string[]),
+  );
+}
+
 export function createKeepPlace(
   // The page has just scrolled itself to here.
   scrolledTo: (y: number) => void,
@@ -144,15 +170,14 @@ export function createKeepPlace(
   function restoreScrollAnchor(anchor: ScrollAnchor) {
     if (!anchor) return;
     const now = rowsByKey();
-    for (const candidate of anchor) {
-      const row = now.get(candidate.key);
-      if (!row) continue;
-      const delta = row.getBoundingClientRect().top - candidate.top;
-      if (Math.abs(delta) >= 0.5) {
-        window.scrollBy(0, delta);
-        scrolledTo(window.scrollY);
-      }
-      return;
+    const stayed = stayedInOrder(anchor, now);
+    const candidate = anchor.find((row) => stayed.has(row.key));
+    const row = candidate && now.get(candidate.key);
+    if (!row) return;
+    const delta = row.getBoundingClientRect().top - candidate.top;
+    if (Math.abs(delta) >= 0.5) {
+      window.scrollBy(0, delta);
+      scrolledTo(window.scrollY);
     }
   }
 

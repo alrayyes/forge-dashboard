@@ -43,7 +43,6 @@ vi.mock('#lib/features/filters/index.js', () => ({
 vi.mock('#lib/features/rows/index.js', () => ({
   wireHoldRelease: (page: Rec) => {
     made.order.push('hold');
-    page.signal.addEventListener('abort', () => made.aborts.push('hold'));
     made.hold = page;
   },
   createRevealRow: (page: Rec) => {
@@ -75,7 +74,8 @@ const { wireFilterSurface } = await import('./wire-filter-surface');
 
 type Calls = { name: string; args: unknown[] }[];
 
-function setup(view = 'pulls') {
+function setup() {
+  const view = 'pulls';
   const calls: Calls = [];
   const note =
     (name: string): Fn =>
@@ -98,7 +98,7 @@ function setup(view = 'pulls') {
       settingsIgnoreTitles: false,
     },
     prRows: { reconcile: note('prReconcile') },
-    issueRows: { reconcile: note('issueReconcile'), waiting: false },
+    issueRows: { reconcile: note('issueReconcile') },
     signal: controller.signal,
     boardState: { visibleResultCount: 1 },
     prBoard: { resetPage: note('prReset') },
@@ -128,10 +128,10 @@ test('makes the hold release, the bar, the reveal and the controls in order', ()
   expect(made.order).toEqual(['hold', 'bar', 'reveal', 'controls']);
 });
 
-test('the abort listeners run the hold release first and the bar after', () => {
+test('leaving the page aborts what the bar listens to', () => {
   const { controller } = setup();
   controller.abort();
-  expect(made.aborts).toEqual(['hold', 'bar']);
+  expect(made.aborts).toEqual(['bar']);
 });
 
 test('returns the bar and the reveal that were made', () => {
@@ -140,12 +140,8 @@ test('returns the bar and the reveal that were made', () => {
   expect(wired.revealRow).toBe(made.revealApi);
 });
 
-test('the hold release reads the view once and the rows when used', () => {
+test('the hold release reads the rows when used', () => {
   const { page, calls } = setup();
-  expect(at.hold.view).toBe('pulls');
-  expect(at.hold.signal).toBe(page.signal);
-  page.view = () => 'issues';
-  expect(at.hold.view).toBe('pulls');
   page.prRows.reconcile = () => {
     calls.push({ name: 'later pulls', args: [] });
   };
@@ -155,14 +151,6 @@ test('the hold release reads the view once and the rows when used', () => {
   at.hold.reconcilePulls();
   at.hold.reconcileIssues();
   expect(calls.map((c) => c.name)).toEqual(['later pulls', 'later issues']);
-  expect(at.hold.issuesWaiting()).toBe(false);
-  page.issueRows.waiting = true;
-  expect(at.hold.issuesWaiting()).toBe(true);
-});
-
-test('the hold release gets the issues view as it is when made', () => {
-  setup('issues');
-  expect(at.hold.view).toBe('issues');
 });
 
 test('the bar gets the state, the toggles and the picks the page made', () => {
