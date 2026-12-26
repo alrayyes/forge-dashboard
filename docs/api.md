@@ -10,7 +10,7 @@ them), `POST /api/v1/pull-requests/hide` and `/unhide` to hide one pull request
 `POST /api/v1/needs-you/hide` and `/unhide` to hide up to 100 Needs you items
 (until restored, or for `days`) and bring them back; a hide is stored on the
 server and covers one occurrence, so the same thing happening again is open.
-The six kinds carry `hideId`, `hidden` and `hiddenUntil` in their own lists
+The kinds carry `hideId`, `hidden` and `hiddenUntil` in their own lists
 (failed deployments on `GET /api/v1/main-branches`), for a signed-in browser
 only,
 `POST /api/v1/checks/approve-run` to approve a GitHub Actions run or deployment
@@ -19,6 +19,13 @@ Deployments (Read and write), which the GitHub App doesn't ask for by default,
 and a reviewer of the environment; a client offers it on a check marked
 `approvable` and sends that check's `headSha` as `expectedHeadSha`, and
 nothing is approved when the run or the pull request has moved off it),
+`GET /api/v1/forge-notifications` for the followed Forgejo issues and pull
+requests with an unread notification that mentions you, is assigned to you or
+asks for your review, with `forgejo` saying whether it could be asked (see
+`api/openapi.yaml`; nothing is marked as read, and a list is kept for a
+minute; unlike the kinds above, their `hideId` is answered to an API token too),
+`PUT /api/v1/connections/forgejo/notifications` to record that you are turning
+those on, so the next Forgejo sign-in asks for `read:notification`,
 `GET /api/v1/pull-requests/details` for one pull request's description, comments
 and thumbs up and down reactions (on demand, never in the snapshot; Markdown
 as the forge stores it, cut at 20,000 characters, the first 50 comments, a

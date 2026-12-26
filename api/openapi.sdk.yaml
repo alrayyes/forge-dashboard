@@ -4921,6 +4921,66 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/v1/forge-notifications:
+    get:
+      operationId: listForgeNotifications
+      summary: The unread forge notifications that need the account
+      description: |
+        Each followed Forgejo issue or pull request with an unread notification
+        that mentions the account, is assigned to it or asks for its review,
+        newest first, one entry per item. Read or done on Forgejo, it is gone
+        at the next read. A repository ignored for pull requests or for issues
+        has none of that kind. GitHub notifications aren't listed.
+
+        `forgejo` is `off` when the linked account did not grant
+        `read:notification`, and then Forgejo is not asked.
+
+        Nothing is marked as read on Forgejo. A list is kept for a minute and a
+        refusal for five, so a reload isn't another read. The list is never in
+        the dashboard snapshot or the stream. The answer is sent with
+        `Cache-Control: no-store`.
+      tags: [dashboard]
+      security: [{ bearerAuth: [] }, { cookieAuth: [] }]
+      responses:
+        "200":
+          description: The notifications, and whether Forgejo could be asked.
+          headers:
+            Cache-Control:
+              schema: { type: string, enum: [no-store] }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForgeNotifications"
+        "401":
+          description: No valid credential was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Forgejo rejected the board's sign-in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Forgejo's rate limit is reached.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The board's own settings could not be read.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: Forgejo could not be read.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/main-branches/advisories:
     get:
       operationId: listAdvisories
@@ -12363,6 +12423,66 @@ components:
         at:
           type: string
           format: date-time
+    ForgeNotifications:
+      type: object
+      required: [forgejo, notifications]
+      properties:
+        forgejo:
+          type: string
+          enum: ["on", "off", "unavailable"]
+          description: |
+            `on` when the list was read. `off` when the linked account did not
+            grant `read:notification`, or no Forgejo is connected.
+            `unavailable` when Forgejo refuses to list them.
+        notifications:
+          type: array
+          items:
+            $ref: "#/components/schemas/ForgeNotification"
+    ForgeNotification:
+      type: object
+      required: [forge, fullName, number, title, url, kind, isPullRequest, at]
+      properties:
+        forge:
+          $ref: "#/components/schemas/Forge"
+        fullName:
+          type: string
+          description: The repository, as owner/name.
+        number:
+          type: integer
+        title:
+          type: string
+        url:
+          type: string
+          format: uri
+          description: The issue or pull request on the forge.
+        kind:
+          type: string
+          enum: [mention, assigned, reviewRequest]
+          description: |
+            What is true of the item: the account was mentioned in it, is
+            assigned to it, or has its review requested. Where more than one
+            holds, the newest wins.
+        isPullRequest:
+          type: boolean
+        at:
+          type: string
+          format: date-time
+          description: |
+            When the mention, assignment or request happened, or the
+            notification's last update where the forge shows no event for it.
+        hideId:
+          type: string
+          description: |
+            Names what put the item here to POST /api/v1/needs-you/hide and
+            /unhide, as kind `notification`. A later mention has another one.
+            Send it back as it is, and don't read anything into it.
+        hidden:
+          type: boolean
+          description: True while this item is hidden. Absent otherwise.
+        hiddenUntil:
+          type: string
+          format: date-time
+          description: When the hide ends by itself. Absent when it has none.
     ApprovalWait:
       type: string
       enum: [waiting, not_waiting, unknown]

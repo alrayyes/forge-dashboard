@@ -33,6 +33,7 @@ const (
 	HiddenAccessChange        HiddenKind = "accessChange"
 	HiddenPushMirror          HiddenKind = "pushMirror"
 	HiddenScheduledFailure    HiddenKind = "scheduledFailure"
+	HiddenNotification        HiddenKind = "notification"
 )
 
 // HiddenItem names one Needs you item. ID is the hideId its list gave it.
