@@ -3513,15 +3513,32 @@ paths:
 
         `filling` is true while a forge's first read of the window is still
         running, so a list that looks short is not mistaken for a quiet period.
+
+        The list can be long, so the reply carries an `ETag`. Send it back as
+        `If-None-Match` and an unchanged list answers 304 with no body.
       tags: [dashboard]
       security: [{ bearerAuth: [] }]
+      parameters:
+        - name: If-None-Match
+          in: header
+          required: false
+          description: The `ETag` of the list already held.
+          schema:
+            type: string
       responses:
         "200":
           description: The closed issues kept so far.
+          headers:
+            ETag:
+              description: Changes whenever the reply does.
+              schema:
+                type: string
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ClosedIssues"
+        "304":
+          description: The list is the one `If-None-Match` names.
         "401":
           description: No valid session cookie or token was presented.
           content:

@@ -110,3 +110,29 @@ func TestContract_AClosedIssueWithNoLabelsMatchesTheSpec(t *testing.T) {
 	require.Equal(t, http.StatusOK, got.status, string(got.body))
 	validateAgainstSpec(t, req, got)
 }
+
+func TestClosedIssues_AnUnchangedListIsNotSentAgain(t *testing.T) {
+	t.Parallel()
+
+	l := ledgerWithOneClose(dashboard.ForgeGitHub, dashboard.CloseCompleted)
+	srvURL, cookie := closedIssuesServer(t, l)
+	_, first := record(t, http.MethodGet, srvURL+"/api/v1/issues/closed", cookie)
+	etag := first.header.Get("ETag")
+	require.NotEmpty(t, etag)
+
+	again := func() int {
+		req, err := http.NewRequest(http.MethodGet, srvURL+"/api/v1/issues/closed", nil)
+		require.NoError(t, err)
+		req.AddCookie(cookie)
+		req.Header.Set("If-None-Match", etag)
+		resp, err := testClient(t).Do(req)
+		require.NoError(t, err)
+		require.NoError(t, resp.Body.Close())
+
+		return resp.StatusCode
+	}
+
+	assert.Equal(t, http.StatusNotModified, again())
+	l.Reopened(dashboard.ForgeGitHub, "alrayyes/a", 4)
+	assert.Equal(t, http.StatusOK, again())
+}
