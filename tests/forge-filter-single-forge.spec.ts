@@ -6,9 +6,9 @@ import { pickedValues, pickOnly, togglePicks } from './label-filter-helper';
 import { groupBar, quickPill } from './quick-pills-helper';
 import { test } from './server-fixture';
 
-// #4273: the Forge filter is offered only while the repos in scope span more
-// than one forge. A forge already picked when the filter goes away is cleared,
-// never left active and out of sight.
+// #4273, #6171: the Forge filter follows the repos in scope, but only
+// configuration hides it. A forge the repo pick rules out is never left active
+// and out of sight.
 // https://github.com/alrayyes/forge-dashboard/issues/4273
 
 function pr(number: number, forge: string, repo: string) {
@@ -208,6 +208,7 @@ test.describe('the Forge filter follows the repos in scope (#4273)', () => {
     await open(page, '/insights.html', {
       gate,
       rows: [pr(1, 'github', 'alrayyes/app'), pr(2, 'github', 'alrayyes/lib')],
+      forges: [forgeHealth('github')],
     });
     const forge = page.getByRole('radiogroup', { name: 'Forge', exact: true });
     await expect(forge).toBeHidden();

@@ -192,16 +192,15 @@ export function forgeScope(
   );
 }
 
-// The Forge filter is worth showing only while the scope spans several forges.
+// Whether the scope spans several forges.
 export function forgeFilterOffered(scope: FilterableItem[]): boolean {
   return new Set(scope.map((item) => item.forge)).size > 1;
 }
 
-// A forge pick that the repo filter has just made redundant, so hiding the Forge
-// filter would leave it active out of sight. Clearing it is safe: with one forge
-// in scope it changes nothing, or it was showing an empty list. Without a repo
-// pick the filter stays while a forge is picked (see offerPills), so it can be
-// cleared there. An empty scope says nothing yet (no data loaded): clear nothing.
+// A forge pick that the repo filter has just made redundant. Clearing it is
+// safe: with one forge in scope it changes nothing, or it was showing an empty
+// list. Without a repo pick it stays. An empty scope says nothing yet (no data
+// loaded): clear nothing.
 export function staleForgePick(
   scope: FilterableItem[],
   pick: string,
@@ -215,7 +214,7 @@ export function staleForgePick(
   );
 }
 
-// Which forge pills to draw: one only when some result is on that forge, or it
+// Which forge pills Settings > Repositories draws: one only when some result is on that forge, or it
 // is the one picked, so it can be seen and cleared (#1427). "All" always stays,
 // and the whole group goes when the forges present are fewer than two, unless
 // one is picked (#4273). The pick comes from the saved filter state. A pick for

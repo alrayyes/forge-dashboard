@@ -3,9 +3,8 @@ import { expect, type Page, type Route } from '@playwright/test';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
-// #1427: the Branches page offers a status or forge pill only when clicking
-// it would show something, and keeps the one that is active so it can be
-// cleared.
+// #1427, #6171: the Branches page dims a status or forge pill that would show
+// nothing, and keeps the one that is active so it can be cleared.
 // https://github.com/alrayyes/forge-dashboard/issues/1427
 // #5540: each pill counts the rows the other filters keep.
 // https://github.com/alrayyes/forge-dashboard/issues/5540
@@ -107,9 +106,7 @@ const noMatch = (page: Page, name: RegExp) =>
   expect(pill(page, name)).toHaveAttribute('data-no-match', 'true');
 
 test.describe('Branches pills say what would show something (#1427, #8494)', () => {
-  test('a status nothing is in is dimmed, and a forge is not offered', async ({
-    page,
-  }) => {
+  test('a status or a forge nothing is on is dimmed', async ({ page }) => {
     await open([row('acme/auth', 'passed'), row('acme/billing', 'passed')]);
     await serve(page);
     await page.goto('/');
@@ -120,14 +117,12 @@ test.describe('Branches pills say what would show something (#1427, #8494)', () 
       'aria-checked',
       'true',
     );
-    await expect(pill(page, /^All$/)).toHaveCount(1);
-    await expect(forgePill(page, /^All$/)).toBeVisible();
-    // One forge in the list: its pill would only repeat All (#7724).
-    for (const name of [/^Failing/, /^Running/, /^No pipeline/]) {
+    await expect(pill(page, /^All$/)).toHaveCount(0);
+    // Every row is on GitHub, so it is shown in place of All (#6171).
+    await expect(pill(page, /^GitHub/)).toHaveAttribute('aria-checked', 'true');
+    await expect(forgePill(page, /^All$/)).toBeHidden();
+    for (const name of [/^Failing/, /^Running/, /^No pipeline/, /^Forgejo/]) {
       await noMatch(page, name);
-    }
-    for (const name of [/^Forgejo/, /^GitHub/]) {
-      await expect(pill(page, name)).toBeHidden();
     }
   });
 
@@ -179,9 +174,9 @@ test.describe('Branches pills say what would show something (#1427, #8494)', () 
       /^Forgejo/,
       /^Gitea 2$/,
     ]);
-    // Offered only when it would show something: nothing of Gitea's is failing.
+    // Nothing of Gitea's is failing: its pill is dimmed, not left out (#6171).
     await pill(page, /^Failing/).click();
-    await expect(pill(page, /^Gitea/)).toBeHidden();
+    await noMatch(page, /^Gitea/);
   });
 
   test('the status pills follow the forge pill and the search', async ({
@@ -203,7 +198,7 @@ test.describe('Branches pills say what would show something (#1427, #8494)', () 
     await page.getByRole('searchbox').fill('billing');
     await expect(pill(page, /^Passing/)).toBeVisible();
     await noMatch(page, /^Failing/);
-    await expect(pill(page, /^Forgejo/)).toBeHidden();
+    await noMatch(page, /^Forgejo/);
   });
 
   test('the forge pills follow the status pill', async ({ page }) => {
@@ -217,7 +212,7 @@ test.describe('Branches pills say what would show something (#1427, #8494)', () 
 
     // Both passing branches are on GitHub, so Forgejo would show nothing.
     await expect(page.getByTestId('main-branch-row')).toHaveCount(2);
-    await expect(pill(page, /^Forgejo/)).toBeHidden();
+    await noMatch(page, /^Forgejo/);
     // Only one forge is left in the list: it is shown in place of All (#8585).
     await expect(pill(page, /^GitHub/)).toHaveAttribute('aria-checked', 'true');
     await expect(forgePill(page, /^All$/)).toBeHidden();

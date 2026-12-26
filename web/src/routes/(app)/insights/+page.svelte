@@ -421,13 +421,6 @@
     return forgeIds().map((id) => ({ id, label: forgeLabelOf(id) }));
   });
 
-  // What the Forge group draws, kept from the saved pick and the forges in
-  // scope (#4273, #4615).
-  let forgeOffer = $state<{ hidden: boolean; forges: Set<string> }>({
-    hidden: true,
-    forges: new Set(),
-  });
-
   function pickForge(value: string) {
     setSharedControl(sharedState, "forge", value);
     updateSharedFilterOptions();
@@ -483,8 +476,8 @@
           poolOf(openOf(shownKind()), "", shownKind()),
         ),
       );
-    // The Forge filter is offered only while the repos in scope span several
-    // forges, and a pick it would leave active out of sight is dropped (#4273).
+    // A forge pick the repo filter rules out is dropped, so it can't stay
+    // active out of sight (#4273).
     const forgeScope = [
       ...Filters.forgeScope(
         lastSnapshot.pullRequests,
@@ -508,15 +501,6 @@
       sharedState.shared.forge = "";
       syncSharedControlsToState();
     }
-    forgeOffer = Filters.offerForges(
-      new Set(forgeScope.map((item) => item.forge)),
-      sharedState.shared.forge ?? "",
-      new Set(
-        [...lastSnapshot.pullRequests, ...lastSnapshot.issues].map(
-          (item) => item.forge,
-        ),
-      ),
-    );
     // A forge pick no pill offers reads as All (#4171).
     forgePick = Filters.effectiveForge(sharedState.shared.forge);
     if (!holdPicks && (stalePicks || staleForge))
@@ -1182,12 +1166,12 @@
           ></datalist>
         </div>
         <div class="filter-controls" id="filter-controls">
-          <!-- Hidden until the snapshot says more than one forge is in scope, so a
-               single-forge view never draws it and then takes it away (#4273). -->
+          <!-- Only configuration hides it (#6171), so a one-forge setup never
+               draws it, not even before the first read (#4273). -->
           <FilterGroup
             label="Forge"
             id="insights-forge"
-            hidden={forgeOffer.hidden}
+            hidden={forgeList.length < 2}
           >
             <FilterPill
               data-forge-pill=""
@@ -1197,7 +1181,7 @@
             >
               All
             </FilterPill>
-            {#each forgeList.filter( (f) => forgeOffer.forges.has(f.id) ) as forge (forge.id)}
+            {#each forgeList as forge (forge.id)}
               {@const open = forgeCounts && (forgeCounts[forge.id] ?? 0)}
               <FilterPill
                 data-forge-pill={forge.id}

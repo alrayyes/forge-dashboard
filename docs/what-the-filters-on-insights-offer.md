@@ -18,7 +18,8 @@ Each **Forge** pill shows how many of the tab's open items are on that forge
 with your other filters. A pill at zero is dimmed, and its tooltip and a screen
 reader say why.
 
-**Forge** shows the one forge left once the repo filter (and the title) leave
-repos on one forge, counting both tabs.
+Every configured forge has a pill, and there's no **Forge** group when only one
+is configured. When all you're looking at is on one forge, its pill shows picked
+in place of **All**.
 
 See [which filter choices a page offers](which-filter-choices-a-page-offers.md).

@@ -8,6 +8,8 @@ import {
   settleDashboardRead,
 } from './dashboard-read.svelte';
 import { AXE_TAGS } from './dialog-axe';
+import { resetForgeCapabilities } from './forges';
+import { teachShippedForges } from './forges-fixture';
 
 // The Insights filter bar is the list pages' one (#8418): Search, Forge and a
 // single Narrow to row, with Search alone on the page on a phone.
@@ -49,6 +51,8 @@ async function open(width: number, scheme: 'light' | 'dark' = 'light') {
 }
 
 beforeEach(() => {
+  // The server names the forges set up, and only they draw the group.
+  teachShippedForges();
   localStorage.clear();
   window.fetch = (() =>
     Promise.resolve(
@@ -59,6 +63,7 @@ beforeEach(() => {
 afterEach(() => {
   window.fetch = realFetch;
   resetDashboardRead();
+  resetForgeCapabilities();
   document.documentElement.removeAttribute('data-theme');
 });
 
