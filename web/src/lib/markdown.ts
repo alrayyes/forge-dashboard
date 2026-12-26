@@ -429,6 +429,59 @@ function linkReferences(ctx: ReferenceContext, children: Token[]): Token[] {
   return out;
 }
 
+// `@name`, but not part of an address, a path, a package or team name
+// (`@types/node`), or a version pin (`checkout@v4`). A dot or hyphen belongs to
+// the name only with a letter or digit after it.
+const MENTION =
+  /(?<![\p{L}\p{N}_@./\\+-])@([A-Za-z0-9](?:[A-Za-z0-9]|[-_.](?=[A-Za-z0-9]))*)(?![\p{L}\p{N}_/@-]|\.[A-Za-z0-9])/gu;
+
+function mentionTokens(
+  Token: StateCore['Token'],
+  child: Token,
+  base: string,
+): Token[] {
+  const out: Token[] = [];
+  let last = 0;
+  for (const m of child.content.matchAll(MENTION)) {
+    out.push(textToken(Token, child.content.slice(last, m.index)));
+    const open = new Token('link_open', 'a', 1);
+    open.attrSet('href', `${base}/${m[1]}`);
+    open.meta = { opensOnForge: true };
+    out.push(open, textToken(Token, m[0]), new Token('link_close', 'a', -1));
+    last = m.index + m[0].length;
+  }
+  if (last === 0) return [child];
+  out.push(textToken(Token, child.content.slice(last)));
+  return out;
+}
+
+// Links `@name` to that profile on the forge the text came from, where asked
+// to. Code, raw or not, and the text of a link stay as written.
+function mentions(state: StateCore): void {
+  const env = state.env as { repoUrl?: string; mentions?: boolean } | undefined;
+  if (!env?.mentions || !env.repoUrl) return;
+  // Profiles hang off the forge's own address, which may have a path prefix:
+  // the repository's address less `owner/repo`.
+  const base = env.repoUrl.replace(/(?:\/[^/]+){2}\/?$/, '');
+  for (const block of state.tokens) {
+    if (block.type !== 'inline' || !block.children) continue;
+    let skip = 0;
+    block.children = block.children.flatMap((child) => {
+      const opens =
+        child.type === 'link_open' ||
+        (child.type === 'raw_open' && ['code', 'pre'].includes(child.tag));
+      const closes =
+        child.type === 'link_close' ||
+        (child.type === 'raw_close' && ['code', 'pre'].includes(child.tag));
+      if (opens) skip++;
+      if (closes) skip--;
+      return child.type === 'text' && skip === 0
+        ? mentionTokens(state.Token, child, base)
+        : [child];
+    });
+  }
+}
+
 // Turns references into links to the item on the same forge. Only plain
 // text tokens are touched: code spans and blocks are other token types, and
 // text inside a link (an explicit one or a linkified URL) is skipped.
@@ -944,6 +997,8 @@ function create(
   md.core.ruler.after('inline', 'drop-empty-blocks', dropEmptyBlocks);
   md.core.ruler.after('inline', 'task-lists', taskLists);
   md.core.ruler.after('linkify', 'references', references);
+  // Ahead of the references, which then skip a mention as they do any link.
+  md.core.ruler.after('linkify', 'mentions', mentions);
   // Registered last of the rules after `inline`, so it runs first.
   md.core.ruler.after('inline', 'raw-html', rawHtml(decode));
   // The core rule replaces every html_block token, so this never runs; it
@@ -1038,7 +1093,8 @@ function underH3(html: string): string {
 // link labelled with a number or a commit hash the `mono` class.
 // `imageSource` maps an image address to where the page loads it from, or
 // null to refuse it; without one no image loads. `underHeading` is for text
-// shown below an h3, which its own headings must not outrank.
+// shown below an h3, which its own headings must not outrank. `mentions` links
+// `@name` to that profile on the repository's forge.
 export async function renderMarkdown(
   text: string,
   options: {
@@ -1047,6 +1103,7 @@ export async function renderMarkdown(
     monoReferences?: boolean;
     imageSource?: ImageSource;
     underHeading?: boolean;
+    mentions?: boolean;
   } = {},
 ): Promise<string> {
   const repoUrl = options.repoUrl ?? undefined;
@@ -1055,6 +1112,7 @@ export async function renderMarkdown(
     dashboardRefs: options.references,
     monoReferences: options.monoReferences,
     imageSource: options.imageSource,
+    mentions: options.mentions,
   });
   return options.underHeading ? underH3(html) : html;
 }

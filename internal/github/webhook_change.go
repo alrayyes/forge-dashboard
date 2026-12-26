@@ -21,6 +21,19 @@ type webhookRelease struct {
 	Draft       bool   `json:"draft"`
 	Prerelease  bool   `json:"prerelease"`
 	PublishedAt string `json:"published_at"`
+	Author      *struct {
+		Login     string `json:"login"`
+		AvatarURL string `json:"avatar_url"`
+	} `json:"author"`
+}
+
+// author is who published the release, nil when the delivery names nobody.
+func (r *webhookRelease) author() *dashboard.Person {
+	if r.Author == nil || r.Author.Login == "" {
+		return nil
+	}
+
+	return &dashboard.Person{Login: r.Author.Login, AvatarURL: r.Author.AvatarURL}
 }
 
 // webhookMilestone is the milestone a milestone delivery names. Its issue counts
@@ -324,7 +337,7 @@ func (r *webhookRelease) carryTo(c *dashboard.RepoChange, action string) {
 	}
 	removed := action == "deleted" || action == "unpublished" || r.Draft || unixOf(r.PublishedAt) == 0
 	c.Release = &dashboard.ReleaseDelivery{
-		Tag: r.TagName, Name: r.Name, URL: r.HTMLURL, PublishedAt: r.PublishedAt, Notes: r.Body,
+		Tag: r.TagName, Name: r.Name, URL: r.HTMLURL, PublishedAt: r.PublishedAt, Notes: r.Body, Author: r.author(),
 		Gone: removed,
 		ID:   r.ID, Prerelease: r.Prerelease, Removed: removed,
 	}

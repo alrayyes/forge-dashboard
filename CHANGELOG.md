@@ -1,5 +1,29 @@
 # Changelog
 
+## [26.7.0](https://github.com/alrayyes/forge-dashboard/compare/v26.6.0...v26.7.0) (2026-12-26)
+
+
+### Features
+
+* show who published a release and link [@mentions](https://github.com/mentions) in its notes ([#8802](https://github.com/alrayyes/forge-dashboard/issues/8802)) ([3b478a8](https://github.com/alrayyes/forge-dashboard/commit/3b478a8ad7c512ba79f152e391d1e7972162e4eb))
+
+## [26.6.0](https://github.com/alrayyes/forge-dashboard/compare/v26.5.0...v26.6.0) (2026-12-26)
+
+
+### Features
+
+* **api:** run a workflow by hand ([#8778](https://github.com/alrayyes/forge-dashboard/issues/8778)) ([93144a6](https://github.com/alrayyes/forge-dashboard/commit/93144a63146180ccd89fbe28234989d15c0d0d9b))
+
+
+### Bug Fixes
+
+* **web:** count a queued pull request as queued in the menu pill ([#8793](https://github.com/alrayyes/forge-dashboard/issues/8793)) ([fe45814](https://github.com/alrayyes/forge-dashboard/commit/fe45814af6e9101ce71b8eb0255db6bb71b94278))
+
+
+### Performance Improvements
+
+* **web:** trim unused script at first load ([#8784](https://github.com/alrayyes/forge-dashboard/issues/8784)) ([dee9ff9](https://github.com/alrayyes/forge-dashboard/commit/dee9ff9a3c108f5bec1046d6e0fb10af98efee87))
+
 ## [26.5.0](https://github.com/alrayyes/forge-dashboard/compare/v26.4.1...v26.5.0) (2026-12-26)
 
 

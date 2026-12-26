@@ -23,6 +23,7 @@ query($owner: String!, $name: String!, $tag: String!) {
       description
       isDraft
       isPrerelease
+      author { login avatarUrl }
       reactionGroups { content users(first: 10) { totalCount nodes { login } } }
     }
   }
@@ -40,6 +41,7 @@ type releaseDetailsResponse struct {
 			Description    string                 `json:"description"`
 			IsDraft        bool                   `json:"isDraft"`
 			IsPrerelease   bool                   `json:"isPrerelease"`
+			Author         *graphqlDetailsAuthor  `json:"author"`
 			ReactionGroups []graphqlReactionGroup `json:"reactionGroups"`
 		} `json:"release"`
 	} `json:"repository"`
@@ -72,6 +74,10 @@ func (c *Client) GetReleaseDetails(ctx context.Context, owner, name, tag string)
 			Text: text, Format: dashboard.FormatMarkdown, Truncated: truncated,
 			Reactions: reactionsOf(release.ReactionGroups),
 		},
+	}
+
+	if a := release.Author; a != nil && a.Login != "" {
+		details.Author = &dashboard.Person{Login: a.Login, AvatarURL: a.AvatarURL}
 	}
 
 	return details, nil

@@ -16,6 +16,19 @@ your pointer or keyboard focus is on the list, so rows don't move under you. The
 happen once you turn the switch on or leave the list, and the timer reads nothing
 while the tab is hidden. **Refresh now** reads the list at once.
 
+## Read a release
+
+The top of the release's pop-up says who published it, as **Published by** with
+their avatar and name, linked to their profile. A release with no known author
+has no such line.
+
+In the notes, `@name` links to that profile on the release's forge. Code, email
+addresses, the text of a link and package names such as `@types/node` stay as
+written.
+
+Notes that end with a rule and the line "Released on GitLab as […] on a date by
+@name." are shown without both. Any other wording shows as it is.
+
 ## Find a release
 
 The search box takes a repository, a version or a title. Press `/` to

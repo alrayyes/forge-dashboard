@@ -181,6 +181,7 @@ test.describe('Releases page (#1107)', () => {
           url: 'https://github.com/demo-org/gadget-api/releases/tag/v2.1.0',
           publishedAt: '2026-10-01T10:00:00Z',
           prerelease: false,
+          author: null,
           notes: {
             text: '## Fixes\n- The page keeps its place.',
             format: 'markdown',
