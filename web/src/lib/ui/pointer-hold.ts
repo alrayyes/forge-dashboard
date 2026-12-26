@@ -151,6 +151,25 @@ export function createPointerHold({
   listen(document, 'visibilitychange', () => {
     if (document.visibilityState === 'hidden') releasePointer();
   });
+  // A row's pop-up can close with no click: a label list closes on scroll and
+  // resize. The list it held can take what waited.
+  const popupWatch = new MutationObserver((changes) => {
+    const closed = changes.some(
+      ({ oldValue, target }) =>
+        oldValue === 'true' &&
+        (target as Element).getAttribute('aria-expanded') !== 'true',
+    );
+    if (closed) settle();
+  });
+  for (const list of lists) {
+    if (!list) continue;
+    popupWatch.observe(list, {
+      subtree: true,
+      attributeFilter: ['aria-expanded'],
+      attributeOldValue: true,
+    });
+  }
+  stopListening.push(() => popupWatch.disconnect());
   // A modal closing ends the pointer's claim on the list until it moves
   // again, and lifts the hold the modal put on the board. "close" doesn't
   // bubble, hence the capture.

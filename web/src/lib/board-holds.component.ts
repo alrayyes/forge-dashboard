@@ -160,6 +160,19 @@ test('a click, which may close a pop-up, lets what waited land', () => {
   expect(settled).toHaveLength(1);
 });
 
+// A label list also closes on scroll or resize, with no click and no key.
+test.each(['issue-rows', 'pr-rows'])(
+  'a pop-up closing by itself in #%s lets what waited land',
+  async (id) => {
+    document.body.innerHTML = `<div id="${id}"><button class="label-more" aria-expanded="true">+1</button></div>`;
+    const { made, settled } = holds();
+    stop = () => made.pointer.stop();
+    const button = document.querySelector('button');
+    button?.setAttribute('aria-expanded', 'false');
+    await expect.poll(() => settled.length).toBe(1);
+  },
+);
+
 test('pills unfolded in a row are not a pop-up and hold nothing', () => {
   document.body.innerHTML =
     '<ul id="issue-rows"><li><button class="linked-pr-more related-toggle" aria-expanded="true">Show fewer</button></li></ul>';
