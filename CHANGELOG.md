@@ -1,5 +1,12 @@
 # Changelog
 
+## [25.7.1](https://github.com/alrayyes/forge-dashboard/compare/v25.7.0...v25.7.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **web:** filter after a pause in typing, not on every letter ([#8750](https://github.com/alrayyes/forge-dashboard/issues/8750)) ([7328a30](https://github.com/alrayyes/forge-dashboard/commit/7328a302bf1275a3f67f45137e6cac919f3d7e86))
+
 ## [25.7.0](https://github.com/alrayyes/forge-dashboard/compare/v25.6.1...v25.7.0) (2026-12-26)
 
 
