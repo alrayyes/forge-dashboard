@@ -16,7 +16,7 @@ export const LIMITS: Record<string, Limit> = {
   'insights: to Pull requests': { '1x': 1000, '4x': 3000 },
   'insights: back to Issues': { '1x': 1000, '4x': 2500 },
   'insights: to Pull requests again': { '1x': 1000, '4x': 2500 },
-  'insights: search': { '1x': 1000, '4x': 5000, ticket: '#8710' },
+  'insights: search': { '1x': 1000, '4x': 2500 },
   'issues: open': { '1x': 1000, '4x': 2500 },
   'issues: search': { '1x': 1000, '4x': 2500 },
   'pull requests: open': { '1x': 1000, '4x': 2500 },
