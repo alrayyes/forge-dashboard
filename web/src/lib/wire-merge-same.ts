@@ -3,9 +3,11 @@
 // list's element stays for the page's life, so the listener goes with it.
 
 import { flushSync, mount } from 'svelte';
+import { findAction } from '#lib/allowed-actions.js';
 import { prKey } from '#lib/data/pull-key.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
 import {
+  type MemberOutcome,
   type MergeOutcome,
   MergeSameDialog,
 } from '#lib/features/actions/index.js';
@@ -32,6 +34,30 @@ function focusAfter(root: HTMLElement, keys: string[]) {
   root.focus();
 }
 
+// Why this pull request can't be merged now, or null when it can. An armed row
+// draws no Merge, so it says why in its own words.
+function blockerOf(page: MergeSamePage, item: PullRequestItem): string | null {
+  if (findAction(item, 'cancel_auto_merge')) return 'auto-merge is on';
+  return mergeBlocker(item, page.offer(item));
+}
+
+// A member's turn can come long after the confirm, so it is read again: only
+// what is still as the dialog showed it is sent.
+function mergeIfStill(
+  page: MergeSamePage,
+  key: string,
+  head: string,
+): Promise<MemberOutcome> {
+  const item = page.find(key);
+  const skip = (reason: string) =>
+    Promise.resolve<MemberOutcome>({ kind: 'skipped', reason });
+  if (!item) return skip('no longer open');
+  const reason =
+    blockerOf(page, item) ??
+    (item.headSha === head ? null : 'the branch changed');
+  return reason === null ? page.merge(item, head) : skip(reason);
+}
+
 export function wireMergeSame(page: MergeSamePage) {
   const { root } = page;
   if (!root) return;
@@ -39,21 +65,17 @@ export function wireMergeSame(page: MergeSamePage) {
 
   function ask(keys: string[]) {
     if (!root) return;
-    // The pull requests as they were last listed, to merge one the board has
-    // since let go of the same way.
-    const listed = new Map<string, PullRequestItem>();
     const read = () =>
       keys.flatMap((key) => {
         const item = page.find(key);
         if (!item) return [];
-        listed.set(prKey(item), item);
         return [
           {
             key: prKey(item),
             repo: item.repo,
             number: item.number,
             head: item.headSha ?? '',
-            blocker: mergeBlocker(item, page.offer(item)),
+            blocker: blockerOf(page, item),
           },
         ];
       });
@@ -66,10 +88,7 @@ export function wireMergeSame(page: MergeSamePage) {
     dialog.open({
       title: first.title,
       read,
-      merge: async (key, head) => {
-        const item = page.find(key) ?? listed.get(key);
-        return item ? page.merge(item, head) : { kind: 'refused' };
-      },
+      merge: (key, head) => mergeIfStill(page, key, head),
       watch: root,
       onclosed: () => focusAfter(root, keys),
     });

@@ -3,7 +3,17 @@
 import type { MergeOutcome } from './merge-run.js';
 
 export type RunStatus =
-  'waiting' | 'merging' | 'merged' | 'refused' | 'head-moved' | 'not-attempted';
+  | 'waiting'
+  | 'merging'
+  | 'merged'
+  | 'refused'
+  | 'head-moved'
+  | 'skipped'
+  | 'not-attempted';
+
+/** How one member's turn ended. A skipped one was not sent: it no longer is
+ * what the dialog showed. */
+export type MemberOutcome = MergeOutcome | { kind: 'skipped'; reason: string };
 
 /** A group member as the dialog lists it. */
 export type MergeSameRow = {
@@ -22,14 +32,14 @@ export type RunResult = {
   rateLimit?: { resetsAt?: string };
 };
 
-function statusOf(outcome: MergeOutcome): RunStatus {
-  if (outcome.kind === 'merged') return 'merged';
+function statusOf(outcome: MemberOutcome): RunStatus {
+  if (outcome.kind !== 'refused') return outcome.kind;
   return outcome.code === 'head_moved' ? 'head-moved' : 'refused';
 }
 
 export async function mergeSame<T>(
   rows: readonly T[],
-  merge: (row: T) => Promise<MergeOutcome>,
+  merge: (row: T) => Promise<MemberOutcome>,
   report: (statuses: RunStatus[]) => void,
 ): Promise<RunResult> {
   const statuses: RunStatus[] = rows.map(() => 'waiting');
@@ -57,6 +67,7 @@ export function runSummary(statuses: readonly RunStatus[]): string {
   return [
     [count('merged'), 'merged'],
     [count('refused', 'head-moved'), 'refused'],
+    [count('skipped'), 'skipped'],
     [count('not-attempted'), 'not attempted'],
     [count('waiting', 'merging'), 'to go'],
   ]

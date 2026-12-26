@@ -23,6 +23,7 @@ It merges nothing yet. A dialog lists every member with a box, ticked where it
 can merge, with **Cancel** focused. Clear a box to leave one out. One that moves
 or can no longer be merged while the dialog is open drops off, with a note.
 
-Confirm, and they merge one at a time, each at the commit the dialog showed. If
-a branch changed since, that one is refused and the rest go on. A rate limit
+Confirm, and they merge one at a time, each at the commit the dialog showed.
+Each is checked again when its turn comes: if its checks, branch or Merge
+changed since, it's skipped, its row says why, and the rest go on. A rate limit
 stops the run. You can close the dialog, and the run goes on.

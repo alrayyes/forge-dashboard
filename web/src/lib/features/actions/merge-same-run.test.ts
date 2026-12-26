@@ -1,11 +1,16 @@
 /// <reference types="bun" />
 import { expect, test } from 'bun:test';
 import type { MergeOutcome } from './merge-run.js';
-import { mergeSame, type RunStatus, runSummary } from './merge-same-run.js';
+import {
+  type MemberOutcome,
+  mergeSame,
+  type RunStatus,
+  runSummary,
+} from './merge-same-run.js';
 
 const merged: MergeOutcome = { kind: 'merged' };
 
-async function run(outcomes: MergeOutcome[]) {
+async function run(outcomes: MemberOutcome[]) {
   const sent: number[] = [];
   const seen: RunStatus[][] = [];
   let busy = 0;
@@ -17,7 +22,7 @@ async function run(outcomes: MergeOutcome[]) {
       sent.push(i);
       await Bun.sleep(0);
       busy--;
-      return outcomes[i] as MergeOutcome;
+      return outcomes[i] as MemberOutcome;
     },
     (statuses) => seen.push(statuses),
   );
@@ -45,6 +50,16 @@ test('goes on past a refusal', async () => {
   expect(result.rateLimit).toBeUndefined();
 });
 
+test('goes on past one it skipped', async () => {
+  const { result, sent } = await run([
+    { kind: 'skipped', reason: 'checks failed' },
+    merged,
+  ]);
+
+  expect(sent).toEqual([0, 1]);
+  expect(result.statuses).toEqual(['skipped', 'merged']);
+});
+
 test('stops at a rate limit and attempts nothing further', async () => {
   const resetsAt = '2026-12-26T12:12:00Z';
   const { result, sent } = await run([
@@ -62,6 +77,7 @@ test.each([
   [['merged', 'head-moved'], '1 merged, 1 refused'],
   [['merged', 'not-attempted', 'not-attempted'], '1 merged, 2 not attempted'],
   [['merged', 'merged'], '2 merged'],
+  [['merged', 'skipped'], '1 merged, 1 skipped'],
   [['merged', 'merging', 'waiting'], '1 merged, 2 to go'],
 ] as [RunStatus[], string][])('sums %j up as %s', (statuses, words) => {
   expect(runSummary(statuses)).toBe(words);

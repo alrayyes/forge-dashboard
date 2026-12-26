@@ -213,13 +213,13 @@ export function wirePullActions(page: PullActionsPage) {
     });
     merge.dropWithItsRow(prRowsEl);
   }
-  // A same-title group's "Merge N". A row with auto-merge armed draws no Merge,
-  // so the confirmation leaves it out too.
+  // A same-title group's "Merge N". A row found already merged or closed draws
+  // a badge in place of Merge, so the run leaves it out too.
   wireMergeSame({
     root: prRowsEl,
     find: (key) => page.prBoard().find(key) as PullRequestItem | undefined,
     offer: (item) =>
-      findAction(item, 'cancel_auto_merge') ? null : merge.mergeOffer(item),
+      merge.mergeActionCell(item) ? null : merge.mergeOffer(item),
     merge: (item, head) => merge.mergeShown(item, null, { head }),
   });
   // The issue list has nothing else to fit: a cut that hides a search's match

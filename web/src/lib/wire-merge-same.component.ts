@@ -28,11 +28,18 @@ function setup(...items: PullRequestItem[]) {
       `<div class="row" data-pr-key="${keyOf(i + 1)}"><button type="button" id="details-trigger-${i + 1}">Pull ${i + 1}</button></div>`,
     );
   }
-  const merge = vi.fn(async () => ({ kind: 'merged' }) as const);
+  const merge = vi.fn(
+    async (_item: PullRequestItem, _head: string) =>
+      ({ kind: 'merged' }) as const,
+  );
+  const merging = new Set<number>();
   wireMergeSame({
     root,
     find: (key) => items.find((it) => keyOf(it.number) === key),
-    offer: () => ({ kind: 'open', id: 'm', press: () => {} }),
+    offer: (it) =>
+      merging.has(it.number)
+        ? { kind: 'merging', id: 'm' }
+        : { kind: 'open', id: 'm', press: () => {} },
     merge,
   });
   const ask = () =>
@@ -42,7 +49,7 @@ function setup(...items: PullRequestItem[]) {
         detail: { keys: items.map((it) => keyOf(it.number)) },
       }),
     );
-  return { root, merge, ask };
+  return { root, merge, merging, items, ask };
 }
 
 const dialog = () =>
@@ -75,11 +82,87 @@ test('asking opens the confirmation over those pull requests, merging none', () 
   expect(merge).not.toHaveBeenCalled();
 });
 
+// A single press, as a pointer makes it: one straight after opening counts.
+const press = (name: string) =>
+  button(name).dispatchEvent(
+    new MouseEvent('click', { bubbles: true, detail: 1 }),
+  );
+
+const rowsSaid = () =>
+  [...dialog().querySelectorAll('li')].map((li) =>
+    li.textContent?.replace(/\s+/g, ' ').trim(),
+  );
+
+type During = (page: ReturnType<typeof setup>) => void;
+
+test.each<[string, During, string]>([
+  [
+    'turns red',
+    ({ items }) => Object.assign(items[1] as object, { ci: 'failure' }),
+    'checks failed',
+  ],
+  [
+    'starts merging from its own row',
+    ({ merging }) => merging.add(2),
+    'already merging',
+  ],
+  [
+    'gets auto-merge armed',
+    ({ items }) =>
+      Object.assign(items[1] as object, {
+        allowedActions: [{ action: 'cancel_auto_merge' }],
+      }),
+    'auto-merge is on',
+  ],
+  [
+    'moves its branch',
+    ({ items }) => Object.assign(items[1] as object, { headSha: 'newer' }),
+    'the branch changed',
+  ],
+  ['leaves the board', ({ items }) => items.splice(1, 1), 'no longer open'],
+])(
+  'skips a member that %s while the run is on, and goes on',
+  async (_what, during, why) => {
+    const page = setup(item(1), item(2), item(3));
+    page.merge.mockImplementationOnce(async () => {
+      during(page);
+      return { kind: 'merged' };
+    });
+    page.ask();
+
+    press('Merge 3');
+
+    await vi.waitFor(() =>
+      expect(rowsSaid()).toEqual([
+        'acme/r1 #1 Merged',
+        `acme/r2 #2 Skipped: ${why}`,
+        'acme/r3 #3 Merged',
+      ]),
+    );
+    expect(page.merge.mock.calls.map(([it]) => it.number)).toEqual([1, 3]);
+    expect(dialog().querySelector('.merge-same-summary')?.textContent).toBe(
+      '2 merged, 1 skipped',
+    );
+  },
+);
+
+test('a member with no head commit is not included, so none goes unpinned', () => {
+  const { ask } = setup(item(1), {
+    ...item(2),
+    headSha: '',
+  } as PullRequestItem);
+
+  ask();
+
+  expect(rowsSaid()[1]).toBe('acme/r2 #2 · no commit to merge at Not included');
+  expect(button('Merge 1')).toBeTruthy();
+});
+
 test('confirming merges each at the commit it was shown at', async () => {
   const { ask, merge } = setup(item(1), item(2));
   ask();
 
-  button('Merge 2').click();
+  press('Merge 2');
 
   await vi.waitFor(() => expect(merge).toHaveBeenCalledTimes(2));
   expect(merge.mock.calls).toEqual([

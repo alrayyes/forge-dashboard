@@ -6,13 +6,12 @@ now; one that moved or stopped being mergeable while the dialog was open is
 taken off the list, with a note. The run goes on if the dialog is closed.
 -->
 <script lang="ts" module>
-  import type { MergeOutcome } from "./merge-run.js";
-  import type { MergeSameRow } from "./merge-same-run.js";
+  import type { MemberOutcome, MergeSameRow } from "./merge-same-run.js";
 
   export type MergeSameRequest = {
     title: string;
     read: () => MergeSameRow[];
-    merge: (key: string, head: string) => Promise<MergeOutcome>;
+    merge: (key: string, head: string) => Promise<MemberOutcome>;
     /** Changes whenever `read` may answer differently. */
     watch: Node;
     /** The dialog closed and focus had nowhere to go back to. */
@@ -30,6 +29,7 @@ taken off the list, with a note. The run goes on if the dialog is closed.
     merged: "Merged",
     refused: "Refused",
     "head-moved": "Refused: the head changed",
+    skipped: "Skipped",
     "not-attempted": "Not attempted",
   };
 
@@ -45,6 +45,8 @@ taken off the list, with a note. The run goes on if the dialog is closed.
   let statuses = $state.raw<RunStatus[]>([]);
   let rateLimit = $state.raw<{ resetsAt?: string } | undefined>();
   let running = $state(false);
+  // Why each skipped member was not sent, by its key.
+  let skipped = $state.raw<Record<string, string>>({});
   let watcher: MutationObserver | undefined;
 
   const ticked = $derived(
@@ -91,6 +93,7 @@ taken off the list, with a note. The run goes on if the dialog is closed.
     dropped = [];
     run = undefined;
     rateLimit = undefined;
+    skipped = {};
     flushSync();
     dialog.showModal();
     // Cancel is the safe default.
@@ -118,7 +121,12 @@ taken off the list, with a note. The run goes on if the dialog is closed.
     close?.focus();
     const result = await mergeSame(
       chosen,
-      (row) => merge(row.key, row.head),
+      async (row) => {
+        const outcome = await merge(row.key, row.head);
+        if (outcome.kind === "skipped")
+          skipped = { ...skipped, [row.key]: outcome.reason };
+        return outcome;
+      },
       (next) => {
         statuses = next;
       },
@@ -167,7 +175,9 @@ taken off the list, with a note. The run goes on if the dialog is closed.
             <span>{row.repo} #{row.number}</span>
           </label>
           <span class="merge-same-status" data-status={statuses[i]}>
-            {STATUS_WORDS[statuses[i] ?? "waiting"]}
+            {STATUS_WORDS[statuses[i] ?? "waiting"]}{skipped[row.key]
+              ? `: ${skipped[row.key]}`
+              : ""}
           </span>
         </li>
       {/each}
