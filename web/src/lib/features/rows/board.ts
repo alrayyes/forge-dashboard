@@ -156,12 +156,14 @@ export function createBoardFactory(page: BoardPage) {
       ]);
     }
 
-    // Pages hold whole stacks (#861).
-    const pagesFor = (items: BoardItem[]) =>
-      Stacks.pagesOf(
-        listEntries(items, state.items, isPR),
+    // Pages hold whole stacks and groups (#861, #6208).
+    const pagesFor = (items: BoardItem[]) => {
+      const sameTitle = isPR && page.view() === 'bots';
+      return Stacks.pagesOf(
+        listEntries(items, state.items, isPR, sameTitle),
         waitingList() ? Number.POSITIVE_INFINITY : state.pageSize,
       );
+    };
 
     function setPage(to: number) {
       onUserChange?.();
