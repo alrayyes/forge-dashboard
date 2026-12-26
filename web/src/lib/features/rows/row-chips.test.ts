@@ -335,6 +335,19 @@ describe('a note that only repeats what the row draws (#4655)', () => {
     }
   });
 
+  // #5879: in a stack the numbered step says it, so the row draws no note.
+  test('leaves a stacked note off a row in a stack group, not off others', () => {
+    const status = {
+      code: 'stacked',
+      message: 'Stacked on #1. Merge that one first.',
+    };
+    const grouped = pr({ stack: { position: 2, size: 2 }, status });
+
+    expect(chips().statusModel(grouped, true)).toBeNull();
+    expect(chips().statusModel(grouped, false)).not.toBeNull();
+    expect(chips().statusModel(pr({ status }), true)).not.toBeNull();
+  });
+
   test('stays where the pill does not read Failed', () => {
     const item = pr({ ci: 'success', status: failing.status });
 

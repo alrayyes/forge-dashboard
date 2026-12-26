@@ -57,8 +57,9 @@ the label. Fix that, or open the pull request there and merge it yourself.
 
 ### Stacked on another pull request
 
-Merge the pull request it names first. If its own checks failed, **Rerun failed**
-is still on the row, and **Rerun failed checks** in the header includes it.
+Merge the steps below it in its group first, starting at step 1. If its own
+checks failed, **Rerun failed** is still on the row, and **Rerun failed checks**
+in the header includes it.
 
 ### Draft pull request
 

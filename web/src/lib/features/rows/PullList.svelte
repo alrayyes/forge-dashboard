@@ -18,7 +18,7 @@
         kind: "stack";
         members: {
           item: PullRowProps<T>["item"];
-          depth: number;
+          matched: boolean;
           row: PullRowLine<T>;
         }[];
       }
@@ -49,8 +49,9 @@
       {titleHover}
       {prefetch}
     />{:else}<StackGroup members={line.members}
-      >{#snippet row(member)}<PullRequestRow
+      >{#snippet row(member, step)}<PullRequestRow
           {...member.row}
+          {step}
           {titleHover}
           {prefetch}
         />{/snippet}</StackGroup

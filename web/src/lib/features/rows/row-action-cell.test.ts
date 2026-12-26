@@ -176,6 +176,29 @@ test('a waiting or locked bot rebase keeps the column over Rerun failed', () => 
   expect(cells().action(locked, false, null)).toBe(BOT);
 });
 
+// #5879: a step waiting on an earlier one shows nothing in the action column.
+const WAITING = { stack: { position: 2 }, stackedOn: { number: 1 } };
+
+test('a step waiting on an earlier one draws no Merge, locked or not', () => {
+  const pr = pull([{ action: 'merge', blocked: 'stacked' }], WAITING);
+  expect(cells().action(pr, false, MERGE)).toBeNull();
+});
+
+test('a waiting step still offers its primary Rerun failed', () => {
+  const pr = pull(
+    [{ action: 'merge', blocked: 'stacked' }, RERUN_PRIMARY],
+    WAITING,
+  );
+  expect(cells().action(pr, false, MERGE)).toBe(RERUN);
+});
+
+test('the bottom step keeps its locked Merge', () => {
+  const pr = pull([{ action: 'merge', blocked: 'behind' }], {
+    stack: { position: 1 },
+  });
+  expect(cells().action(pr, false, MERGE)).toBe(MERGE);
+});
+
 test('with no primary and an unblocked Merge, the row draws nothing', () => {
   const pr = pull([{ action: 'merge' }, { action: 'close' }]);
   expect(cells().action(pr, false, MERGE)).toBeNull();

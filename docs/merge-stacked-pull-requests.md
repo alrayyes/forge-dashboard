@@ -5,13 +5,15 @@ request's branch, not main, so it has to merge after it.
 
 ## Spot a stack
 
-A stacked row shows a chip with its place, such as **Stack 2 of 3**. Press the
-chip to list every pull request in the stack, with the current one marked.
+A stack shows as one group on the Pull requests list. Its header says how big it
+is, such as **Stack of 3**, then the repository, the base branch, how many are
+open and one CI state for the whole stack: failed if any member failed, else
+running, waiting or passed. Press the ⓘ in the header for how a stack merges.
 
-The members of a stack sit together in order, bottom first. A filter that
-matches any one of them keeps the whole stack on screen and dims the rest. On a
-wide screen the chip sits in a band under the row, and on a phone it sits under
-the title.
+Under the header, the pull requests are numbered steps, bottom first. A filter
+that matches any one of them keeps the whole stack on screen, mutes the rest and
+says how many are hidden. Once the server reports that some have merged, the
+header says so too.
 
 **The dashboard estimates this.** It works stacks out from
 the base and head branch names. It doesn't read GitHub's own stacked pull
@@ -20,15 +22,14 @@ still reads as one, and pull requests from forks are left out.
 
 ## Merge them in order
 
-Start at the bottom. The pull request above it keeps Merge locked and says
-`Stacked on #11. Merge that one first.` Under it, a second line says that Merge
-unlocks once the parent merges and this pull request is retargeted, and that
-**Auto-merge** is unavailable until then. The row says this once, in the action
-column.
+Start at step 1. It's the only one that can have a Merge button, and it has none
+while its CI is failing. The steps above it have
+nothing to press for merging, and a screen reader hears why:
+`Stacked on #11. Merge that one first.` Once the step below merges and the next
+pull request is retargeted, it becomes step 1 and gets its Merge button.
 
-Merging a child early would land it in its parent's branch, not in main. When
-the parent has merged and the child's base moves to the branch it lands on, the
-lock goes at the next refresh. Then you can merge the child.
+Merging a child early would land it in its parent's branch, not in main. That's
+why there's no button for it. **Auto-merge** is unavailable until then too.
 
 ## Auto-merge on a stack
 

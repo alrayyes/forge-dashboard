@@ -241,7 +241,7 @@ pr-dialog-actions.spec.ts,33.224,32,18,A,web/src/lib/footer-order.test.ts (prove
 pr-dialog-header-follows.spec.ts,2.787,3,3,A,,0.0
 pr-filter-pill.spec.ts,19.477,12,7,A,,8.1
 pr-list-columns.spec.ts,14.375,9,6,A,web/src/lib/features/rows/list-columns.component.ts (proven),4.8
-pr-repo-column-width.spec.ts,46.366,12,4,C,,30.9
+pr-repo-column-width.spec.ts,46.366,10,2,C,,37.1
 pr-row-callout-columns.spec.ts,3.166,1,1,A,,0.0
 pr-row-centering.spec.ts,17.282,21,8,C,,10.7
 pr-title-root-font-size-band.spec.ts,26.194,6,2,C,,17.5
@@ -339,9 +339,8 @@ show-drafts.spec.ts,11.828,8,4,A,,5.9
 show-row-clears-filters.spec.ts,1.57,2,0,C,,1.6
 signin-expired-banner.spec.ts,0.516,1,0,C,,0.5
 stable-rows.spec.ts,16.41,28,17,A,web/src/lib/data/stable-rows.test.ts,6.4
-stack-note-width.spec.ts,24.806,11,10,A,,2.3
 stacked-auto-merge-lock.spec.ts,0.621,1,0,C,,0.6
-stacked-prs.spec.ts,13.571,9,3,C,,9.0
+stacked-prs.spec.ts,13.571,8,4,A,,6.8
 stale-dashboard-instance.spec.ts,0.815,1,0,C,,0.8
 startup-state.spec.ts,3.367,3,2,A,,1.1
 status-banner-400.spec.ts,0.938,2,2,A,,0.0

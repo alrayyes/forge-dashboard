@@ -5,8 +5,8 @@ import { join } from 'node:path';
 import { autoMergeChip } from '#lib/wait-chip.js';
 import { replacementsFor, USER_DOCS } from './docs-list';
 
-// "Merge stacked pull requests" quotes the chip, the note and the refusal a
-// stacked row shows. The Svelte lines and the server's sentence are read as
+// "Merge stacked pull requests" quotes the group header, the chip and the
+// refusal a stacked row carries. The Svelte lines and the server's sentence are read as
 // text, so a wording change in either fails here until the page says the same.
 const SLUG = 'merge-stacked-pull-requests';
 const root = join(import.meta.dir, '..', '..', '..', '..');
@@ -22,21 +22,16 @@ describe('the Merge stacked pull requests page', () => {
     ).toContain(SLUG);
   });
 
-  test('names the chip by its place in the stack', () => {
-    expect(source('web/src/lib/features/rows/StackLines.svelte')).toContain(
-      'Stack {item.stack.position} of {item.stack.size}',
+  test('names the group by its size', () => {
+    expect(source('web/src/lib/features/rows/StackGroup.svelte')).toContain(
+      'Stack of {header.size}',
     );
-    expect(flat).toContain('**Stack 2 of 3**');
+    expect(flat).toContain('**Stack of 3**');
   });
 
-  test('says the dependency once, in the Merge note, not in a second line', () => {
-    const lines = source('web/src/lib/features/rows/StackLines.svelte');
-    expect(lines).not.toContain('Depends on');
-    expect(lines).not.toContain('stack-note');
+  test('says Auto-merge is out on a child', () => {
     const go = source('internal/dashboard/allowed_actions.go');
-    expect(go).toContain(
-      'this pull request is retargeted. Auto-merge is unavailable until then.',
-    );
+    expect(go).toContain('Auto-merge is unavailable until then.');
     expect(flat).toContain('**Auto-merge** is unavailable until then');
   });
 

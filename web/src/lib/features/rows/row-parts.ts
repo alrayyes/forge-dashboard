@@ -28,7 +28,6 @@ import type {
   UpdateBranchOffer,
 } from '#lib/offers.js';
 import { rowCloseLock } from '#lib/row-close-lock.js';
-import * as Stacks from '#lib/stacks.js';
 import { onPhone } from '#lib/ui/dom.js';
 import { armedRowChip, type Chip, type MergeWait } from '#lib/wait-chip.js';
 import type { createRowCells } from './index.js';
@@ -184,16 +183,13 @@ export function createRowParts(page: RowPartsPage) {
     stoppedFacts,
     unarmedWaitChip,
   } = page;
-  // ---- stacked pull requests (#861) ----
-  function stackLines(item: PullRequestItem, term: string) {
-    const { stack } = item;
-    if (!stack) return null;
-    return {
-      item: { ...item, stack },
-      listId: `stack-members-${domSafeId(prKey(item))}`,
-      members: Stacks.stackMembers(item, dashboard.pulls),
-      term,
-    };
+  // The reason a step of a stack waits, said to a screen reader only: the
+  // numbered steps show the order to everyone else (#5879).
+  function waitsOnOf(pr: PullRequestItem): string | undefined {
+    const blocked = findAction(pr, 'merge')?.blocked;
+    return pr.stack && blocked?.code === 'stacked'
+      ? blocked.message
+      : undefined;
   }
 
   // What it is waiting on, in its own place above the actions (#1375). The
@@ -535,7 +531,7 @@ export function createRowParts(page: RowPartsPage) {
         // (#5886). A row with no switch keeps the chip.
         chips: withoutAutoUpdateChip(chips, autoUpdate !== null),
         status,
-        stack: stackLines(pr, page.searchTerm()),
+        waitsOn: waitsOnOf(pr),
         closeLock,
         queue,
         mergeAction: merge,

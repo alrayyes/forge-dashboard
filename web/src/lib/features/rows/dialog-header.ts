@@ -92,9 +92,8 @@ export function createDialogHeader<Related>(page: DialogHeaderPage<Related>) {
     if (item.status?.code === 'conflict' && conflictShown(item)) return null;
     const model = page.statusModel(item, false);
     if (!model) return null;
-    const { stacked, earlier, ...block } = model;
+    const { earlier, ...block } = model;
     const area = el('div', 'status-area');
-    if (stacked) area.classList.add('status-area-stacked');
     page.parts.drawStatusBlock(area, block);
     return earlier === null ? area : page.claimed(area, item);
   }

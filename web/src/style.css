@@ -1006,17 +1006,24 @@ section.board {
    button's reason where it hangs past the last row (#6408). It is lifted only
    while the reason shows; min-width stands in for what the clip gave a flex
    item. */
-section.board:has(.row-action-locked .info-button[aria-expanded="true"]) {
+section.board:has(
+  :is(.row-action-locked, .stack-head) .info-button[aria-expanded="true"]
+) {
   overflow: visible;
   min-width: 0;
 }
 /* The last row keeps the card's corners while the clip is off. */
-section.board:has(.row-action-locked .info-button[aria-expanded="true"])
+section.board:has(
+    :is(.row-action-locked, .stack-head) .info-button[aria-expanded="true"]
+  )
   :is(#pr-rows, #issue-rows)
   > :last-child,
-section.board:has(.row-action-locked .info-button[aria-expanded="true"])
+section.board:has(
+    :is(.row-action-locked, .stack-head) .info-button[aria-expanded="true"]
+  )
   #pr-rows
   > .stack-group:last-child
+  > .stack-steps
   > .stack-member:last-child
   > .row {
   border-radius: 0 0 var(--radius) var(--radius);
@@ -1735,15 +1742,10 @@ html:has(section.board) {
          The action track is as wide as its row's buttons on one line, and
          where that would take the title under 200px the buttons wrap instead
          of spilling over the arrow. The title's floor is the list less 842px,
-         so on a list of 1191px it is 349px, and 56px less in a list with a
-         stack (#5137). */
+         so on a list of 1191px it is 349px. */
       grid-template-columns:
-        calc(
-          max(180px, min(var(--repo-free), var(--repo-cap))) +
-          var(--repo-indent, 0px) +
-          18px
-        )
-        minmax(min(200px, calc(100% - 842px - var(--repo-indent, 0px))), 1fr)
+        calc(max(180px, min(var(--repo-free), var(--repo-cap))) + 18px)
+        minmax(min(200px, calc(100% - 842px)), 1fr)
         var(--act)
         minmax(calc(8.75rem + 12px), max-content)
         minmax(8.75rem, min-content)
@@ -1754,22 +1756,18 @@ html:has(section.board) {
     :is(#pr-rows, .hidden-rows) > * {
       grid-column: 1 / -1;
     }
-    /* #470, #5137: room for the indent of the deepest stacked row, three
-       steps of 18px and its 2px rule, added to the column at every width, its
-       growth included, so that row's name has what an unstacked row's has in a
-       list with no stack. The title gives that room up. */
-    :is(#pr-rows, .hidden-rows):has(.stack-member) {
-      --repo-indent: 56px;
-    }
-    /* A stacked row's indent comes out of the repo track, so its other
-       columns stay in line with the rest of the list. */
+    /* A stack's rows keep the list's columns through the group and its list. */
     :is(#pr-rows, .hidden-rows) > .row,
     :is(#pr-rows, .hidden-rows) > .stack-group,
+    :is(#pr-rows, .hidden-rows) .stack-steps,
     :is(#pr-rows, .hidden-rows) .stack-member,
     :is(#pr-rows, .hidden-rows) .stack-member > .row {
       display: grid;
       grid-column: 1 / -1;
       grid-template-columns: subgrid;
+    }
+    :is(#pr-rows, .hidden-rows) .stack-head {
+      grid-column: 1 / -1;
     }
     :is(#pr-rows, .hidden-rows) .row > .row-meta > .status-cell,
     :is(#pr-rows, .hidden-rows) .row > .row-meta > .empty-cell {
@@ -5984,105 +5982,80 @@ button.pipeline-check-link:disabled {
   text-decoration: underline;
 }
 
-/* ---- Stacked pull requests (#861) ----
-   A stack is a plain nested list: its rows in position order, each marked
-   by a thin rule and indented by its depth. The chip carries the meaning in
-   words and an icon, so colour is never the only signal. What is inside
-   .stack-info is styled in lib/features/rows/StackLines.svelte; the rows
-   feature draws the block and moves it (place-notes.ts). */
-.stack-group {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-/* Two stacks listed one after the other are told apart by space and a
-   rule above the second, not by colour (#5737). */
+/* ---- Stacked pull requests (#861, #5879) ----
+   A stack is one group: a header row, then its rows as numbered steps, bottom
+   first, with a rule down their left edge. The header and the numbers carry
+   the meaning in words, so colour is never the only signal. */
 .stack-group + .stack-group {
-  margin-top: 12px;
-  padding-top: 12px;
+  /* Two stacks listed one after the other are told apart by space, a rule and
+     the next header (#5737). */
+  margin-top: 18px;
   border-top: 1px solid var(--border-strong);
 }
-.stack-group > .stack-label {
-  display: block;
-  grid-column: 1 / -1;
-  padding: 6px 12px 2px;
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ink-2);
-}
-.stack-member {
-  list-style: none;
-  margin-left: calc(var(--stack-depth, 0) * 18px);
-}
-.stack-member .row {
-  border-left: 2px solid var(--accent);
-}
-.stack-dim {
-  opacity: 0.55;
-}
-.stack-info {
-  flex-basis: 100%;
+.stack-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
-  margin-top: 4px;
-  font-size: 0.75rem;
+  gap: 8px 12px;
+  padding: 10px 18px;
+}
+.stack-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.stack-size {
+  color: var(--ink);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.stack-head > .info {
+  margin-left: auto;
+}
+.stack-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.stack-member > .row {
+  border-left: 2px solid var(--accent);
+}
+.stack-step {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  min-height: 22px;
+  border: 1px solid var(--ink-2);
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+/* A member the filters hide stays, muted. Its words are greyed rather than
+   faded, so they keep 4.5:1. */
+.stack-member > .row.stack-dim {
+  border-left-color: var(--border-strong);
+}
+.row.stack-dim :is(.title, .stack-step, .author-name, .author-link, .go) {
   color: var(--ink-2);
 }
-
-/* #4775: above a phone the chip and its note sit under the row, across its
-   title and status tracks (lib/features/rows/place-notes.ts moves them there),
-   so the note reads at a measure of its own and not in the title track's 200px.
-   The cap keeps a line short enough to scan on a wide list. */
-@media (width > 760px) {
-  /* The stack block and the stacked reason sit side by side, each at least
-     28ch wide, and wrap into two lines of the band when the row is narrow. */
-  .row > .stack-band {
-    grid-column: 2 / -1;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 8px 16px;
-  }
-  .stack-band > .stack-info,
-  .stack-band > .status-area-stacked {
-    flex: 1 1 30ch;
-    min-width: 0;
-    max-width: 72ch;
-    margin-top: 0;
-  }
+.row.stack-dim :is(.ci-slot, .repo-logo, .author-avatar, .state-group) {
+  filter: grayscale(1);
 }
 
-/* #4784: on a tablet the band is 430 to 650px wide. Wrapping the note and
-   the "Stacked on" reason onto two bands made the row 2.3 times a plain one,
-   so they stay side by side, an even share each. */
-@media (760px < width <= 1100px) {
-  .row > .stack-band {
-    /* Under the repo cell too: the first track is 240px of empty space
-       below the row's own line. */
-    grid-column: 1 / -1;
-  }
-  /* Each block keeps 28ch, so at a large text size, where two of them no
-     longer fit, the reason wraps under the note instead of shrinking. */
-  .stack-band > .stack-info {
-    flex: 1 1 28ch;
-    min-width: 28ch;
-  }
-  .stack-band > .status-area-stacked {
-    flex: 1 1 28ch;
-    min-width: 28ch;
-    padding-block: 4px;
-  }
-}
-
-/* On a phone the indentation gives way to the rule, and the title is what
-   gets cut. The chip and what it waits for share a line. */
 @media (width <= 760px) {
-  .stack-member {
-    margin-left: 0;
+  .stack-summary {
+    flex-basis: 100%;
   }
   .stack-member .row .title-cell .title-text {
     white-space: nowrap;
@@ -7808,7 +7781,6 @@ footer a[aria-current="page"] {
   .shipped-pill,
   .job-chip,
   .review-pill,
-  .stack-chip,
   .wait-chip,
   .mb-advisory,
   .new-pill,

@@ -223,7 +223,7 @@ describe('the dialog header', () => {
       baseBranch: 'main',
       status: { code, message: 'words' },
     } as never);
-  const model = () => ({ stacked: false, earlier: null }) as never;
+  const model = () => ({ earlier: null }) as never;
 
   test('leaves the conflict words to the dialog note', () => {
     const h = header({ statusModel: model });
@@ -269,17 +269,9 @@ describe('the dialog header', () => {
   test('has no status block for a settled pull request', () => {
     const h = header({
       isSettled: () => true,
-      statusModel: () => ({ stacked: false, earlier: null }) as never,
+      statusModel: () => ({ earlier: null }) as never,
     });
     expect(h.dialogStatus(pr())).toBeNull();
-  });
-
-  test('draws the status block, stacked when the model says so', () => {
-    const h = header({
-      statusModel: () => ({ stacked: true, earlier: null }) as never,
-    });
-    const area = h.dialogStatus(pr()) as never as Element;
-    expect(area.className).toBe('status-area status-area-stacked');
   });
 
   const armed = () =>
@@ -297,7 +289,7 @@ describe('the dialog header', () => {
     const h = header({
       armedChipOf: armed,
       hasAutoMergeSwitch: () => true,
-      statusModel: () => ({ stacked: false, earlier: null }) as never,
+      statusModel: () => ({ earlier: null }) as never,
     });
     expect(h.armedWords(pr())).toEqual([
       'Waiting for CI',

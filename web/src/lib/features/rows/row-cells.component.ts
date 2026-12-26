@@ -28,7 +28,6 @@ import ReleaseDetails from './ReleaseDetails.svelte';
 import RepositoryCell from './RepositoryCell.svelte';
 import ReviewPill from './ReviewPill.svelte';
 import { createRowChips } from './row-chips.js';
-import StackLines from './StackLines.svelte';
 import TitleAndLabels from './TitleAndLabels.svelte';
 
 beforeEach(teachShippedForges);
@@ -58,10 +57,6 @@ const prefetch = {
 };
 const cells = createRowCells({ ago, titleHover, prefetch });
 const parts = createDrawnParts();
-
-type StackProps = ComponentProps<typeof StackLines>;
-const drawStack = (el: HTMLElement, props: StackProps) =>
-  part(mount(StackLines, { target: el, props }));
 
 const mounted: ReturnType<typeof mount>[] = [];
 // Takes a part drawn on its own, to be let go of after the test.
@@ -652,92 +647,6 @@ test('a title with no version, up to date, draws no release details', () => {
   drawRelease(el, { title: 'Fix a thing' });
 
   expect(el.childElementCount).toBe(0);
-});
-
-const stacked = {
-  number: 839,
-  stack: { position: 2, size: 3 },
-  stackedOn: { number: 838 },
-  stackChildren: [840],
-};
-const members = [
-  { number: 838, title: 'Bottom' },
-  { number: 839, title: 'Middle' },
-  { number: 840, title: 'Top' },
-];
-
-test('draws the stack chip, note and hidden members, text touching', () => {
-  const el = host();
-  drawStack(el, { item: stacked, listId: 'stack-members-x', members });
-
-  expect([...el.children].map((c) => c.tagName)).toEqual(['BUTTON', 'UL']);
-  // No text between the parts, as in the hand-built block.
-  expect(el.textContent).toBe(
-    'Stack 2 of 3#838 Bottom#839 Middle (this one)#840 Top',
-  );
-  const items = [...el.querySelectorAll('li')];
-  expect(items.map((li) => li.classList.contains('this'))).toEqual([
-    false,
-    true,
-    false,
-  ]);
-  expect(items[1].textContent).toBe('#839 Middle (this one)');
-  const chip = el.querySelector('button');
-  expect(chip?.getAttribute('type')).toBe('button');
-  expect(chip?.getAttribute('aria-expanded')).toBe('false');
-  expect(chip?.getAttribute('aria-controls')).toBe('stack-members-x');
-  const list = el.querySelector('ul');
-  expect(list?.id).toBe('stack-members-x');
-  expect(list?.hidden).toBe(true);
-});
-
-// Two pages of one listing can carry the same pull request twice, and
-// stackMembers hands both on.
-test('draws every member, one listed twice included', () => {
-  const el = host();
-  drawStack(el, {
-    item: stacked,
-    listId: 'l',
-    members: [...members, members[0]],
-  });
-
-  expect(
-    [...el.querySelectorAll('li > .num')].map((n) => n.textContent),
-  ).toEqual(['#838', '#839', '#840', '#838']);
-});
-
-test('the chip says only its place: no "waits for", no "merges first"', () => {
-  const el = host();
-  drawStack(el, {
-    item: {
-      number: 838,
-      stack: { position: 1, size: 2 },
-      stackChildren: [839],
-    },
-    listId: 'l',
-    members: [],
-  });
-
-  expect(el.textContent?.trim()).toBe('Stack 1 of 2');
-  expect(el.querySelector('.stack-wait')).toBeNull();
-  expect(el.querySelector('.stack-note')).toBeNull();
-  const child = host();
-  drawStack(child, { item: stacked, listId: 'l', members });
-  expect(child.textContent).not.toContain('waits for');
-  expect(child.querySelector('.stack-wait')).toBeNull();
-});
-
-test('the chip opens the list of members, and closes it again', async () => {
-  const el = host();
-  drawStack(el, { item: stacked, listId: 'l', members });
-  const chip = el.querySelector('button');
-
-  chip?.click();
-  await expect.poll(() => el.querySelector('ul')?.hidden).toBe(false);
-  expect(chip?.getAttribute('aria-expanded')).toBe('true');
-  chip?.click();
-  await expect.poll(() => el.querySelector('ul')?.hidden).toBe(true);
-  expect(chip?.getAttribute('aria-expanded')).toBe('false');
 });
 
 const REPO = 'demo-owner/demo-repo';

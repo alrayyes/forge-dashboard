@@ -138,7 +138,6 @@ function hiddenParts(
         updateFix: null,
         chips: [],
         status: null,
-        stack: null,
         ci: {
           model: ciPillModel({
             cls: status,

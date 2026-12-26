@@ -6,17 +6,7 @@ import * as Stacks from '#lib/stacks.js';
 // under group headings, and which page holds a row. `Stacks.pagesOf` does the
 // splitting into pages. The board makes the elements.
 
-/** The deepest a stack member is indented, however long the stack. */
-const MAX_DEPTH = 3;
-
-/** A stack member. `matched` is false for one shown only to keep the stack
- * whole. */
-export interface StackRow<T> extends Stacks.StackMember<T> {
-  /** How many steps the member is indented. */
-  depth: number;
-}
-
-export type ListEntry<T> = Stacks.Entry<T, StackRow<T>>;
+export type ListEntry<T> = Stacks.Entry<T>;
 
 export interface ListGroup<T> {
   /** What the group is ordered by: the repository or the forge's name. */
@@ -37,17 +27,7 @@ export function listEntries<T extends Stacks.StackItem>(
   stacked: boolean,
 ): ListEntry<T>[] {
   if (!stacked) return matched.map((item) => ({ kind: 'single', item }));
-  return Stacks.arrange(matched, all).map((entry) =>
-    entry.kind === 'single'
-      ? entry
-      : {
-          kind: 'stack',
-          members: entry.members.map((member) => ({
-            ...member,
-            depth: Math.min((member.item.stack?.position ?? 1) - 1, MAX_DEPTH),
-          })),
-        },
-  );
+  return Stacks.arrange(matched, all);
 }
 
 /** The matched rows grouped by repository or by forge, alphabetically. A forge

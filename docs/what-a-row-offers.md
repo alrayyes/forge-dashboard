@@ -21,7 +21,7 @@ thumb's side, not by colour alone.
 | Armed and behind            | The **Auto-merge** switch, turned on, and **Update branch** (outlined)        |
 | Conflict                    | **Resolve** (filled), a link to the pull request on the forge                 |
 | Checks failing              | **Rerun failed** (filled)                                                     |
-| Checks failing, stacked     | **Rerun failed** (filled). Merge stays locked: "Stacked on #N"                |
+| Checks failing, stacked     | **Rerun failed** (filled). A step above the first has no Merge button         |
 | Stopped by a refused merge  | **Open** (filled), a link to the pull request on the forge, beside the switch |
 | Waiting for the forge       | The switches only                                                             |
 | Nothing left to merge       | **Close pull request**, which asks again before it acts on the row            |

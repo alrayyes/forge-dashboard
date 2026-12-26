@@ -4,10 +4,10 @@ import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
-// #861: stacked pull requests. Each row in a stack carries a chip with its
-// place only (the note says what it depends on), the members sit together in position order,
-// a filter that matches one member keeps the stack and dims the rest, and a
-// phone gets a short chip and a thin rule instead of indentation.
+// #861, #5879: a stack is one group on the Pull requests list, with a header
+// row and its members as numbered steps. A filter that matches one member keeps
+// the stack and dims the rest. The group's own markup is pinned by the
+// component tests; this is the wiring, the layout at both widths and axe.
 
 let clock = Date.now();
 function pr(number: number, over: Record<string, unknown>) {
@@ -36,6 +36,16 @@ function pr(number: number, over: Record<string, unknown>) {
   };
 }
 
+// The server's facts about a stack, the same on every member but the position.
+const stacked = (position: number, members: number[], state = 'success') => ({
+  position,
+  size: members.length,
+  id: `s${members[0]}`,
+  members,
+  state,
+});
+const THREE = [838, 839, 840];
+
 const blockedMerge = (parent: number) => [
   {
     action: 'merge',
@@ -53,7 +63,7 @@ const PRS = [
   pr(900, { title: 'Unrelated newest' }),
   pr(839, {
     title: 'Middle of the stack',
-    stack: { position: 2, size: 3 },
+    stack: stacked(2, THREE),
     stackedOn: { number: 838, url: 'https://example.com/838' },
     stackChildren: [840],
     baseBranch: 'branch-838',
@@ -63,14 +73,14 @@ const PRS = [
   pr(840, {
     title:
       'Top of the stack with a long title that has to give way first on a phone screen',
-    stack: { position: 3, size: 3 },
+    stack: stacked(3, THREE),
     stackedOn: { number: 839, url: 'https://example.com/839' },
     baseBranch: 'branch-839',
     allowedActions: blockedMerge(839),
   }),
   pr(838, {
     title: 'Bottom of the stack',
-    stack: { position: 1, size: 3 },
+    stack: stacked(1, THREE),
     stackChildren: [839],
   }),
 ];
@@ -107,30 +117,20 @@ async function open(
 const rowFor = (page: Page, n: number) =>
   page.locator(`#pr-rows .row[data-pr-key$="#${n}"]`);
 
-test.describe('stacked pull requests (#861)', () => {
-  test('a stacked row has a chip with only its place; others have none', async ({
-    page,
-  }) => {
-    await open(page);
+const group = (page: Page) => page.locator('#pr-rows .stack-group');
 
-    await expect(rowFor(page, 838).locator('.stack-chip')).toContainText(
-      'Stack 1 of 3',
-    );
-    await expect(rowFor(page, 839).locator('.stack-chip')).toContainText(
-      'Stack 2 of 3',
-    );
-    await expect(rowFor(page, 839).locator('.stack-chip')).not.toContainText(
-      'waits for',
-    );
-    await expect(rowFor(page, 838).locator('.stack-chip')).not.toContainText(
-      'merges first',
-    );
-    await expect(page.locator('#pr-rows .stack-wait')).toHaveCount(0);
-    await expect(rowFor(page, 900).locator('.stack-chip')).toHaveCount(0);
-    await expect(rowFor(page, 901).locator('.stack-chip')).toHaveCount(0);
-  });
+const violations = async (page: Page) =>
+  (
+    await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze()
+  ).violations;
 
-  test('the members sit together in position order, at the slot of the first one, in a plain nested list', async ({
+const info = (page: Page) =>
+  page.getByRole('button', { name: 'About this stack' });
+
+test.describe('stacked pull requests (#861, #5879)', () => {
+  test('a stack is one labelled group of numbered steps among single rows', async ({
     page,
   }) => {
     await open(page);
@@ -142,46 +142,55 @@ test.describe('stacked pull requests (#861)', () => {
       );
     expect(order).toEqual(['900', '838', '839', '840', '901']);
 
-    const group = page.locator('#pr-rows ul.stack-group');
-    await expect(group).toHaveCount(1);
-    await expect(group).toHaveAttribute('aria-label', /Stack of 3/);
-    await expect(group.locator('> li.stack-member')).toHaveCount(3);
-    await expect(page.locator('#pr-rows [role="tree"]')).toHaveCount(0);
+    await expect(group(page)).toHaveCount(1);
+    await expect(
+      page.getByRole('group', { name: /Stack of 3.*base main.*3 open/ }),
+    ).toBeVisible();
+    await expect(group(page).locator('ol > li.stack-member')).toHaveCount(3);
+    await expect(group(page).locator('.stack-head .ci-pill')).toBeVisible();
+    await expect(rowFor(page, 839).locator('.stack-step')).toContainText(
+      'Step 2 of 3',
+    );
+    await expect(rowFor(page, 900).locator('.stack-step')).toHaveCount(0);
   });
 
-  test("a child says what it targets and shows the server's reason on Merge", async ({
+  test('only the bottom step has Merge; the others carry the reason unseen', async ({
     page,
   }) => {
     await open(page);
 
-    const child = rowFor(page, 839);
-    // The dependency is said once, in the Merge note (#7636).
-    await expect(child.locator('.stack-note')).toHaveCount(0);
-    await expect(child).toContainText('Stacked on #838. Merge that one first.');
-    await expect(child).toContainText('Auto-merge is unavailable until then.');
-    await expect(child.getByText(/Depends on #838/)).toHaveCount(0);
+    const merge = (n: number) =>
+      rowFor(page, n).getByRole('button', { name: 'Merge', exact: true });
+    await expect(merge(838)).toBeVisible();
+    await expect(merge(839)).toHaveCount(0);
+    await expect(merge(840)).toHaveCount(0);
+    await expect(rowFor(page, 839)).toContainText(
+      'Stacked on #838. Merge that one first.',
+    );
+    // Neither the old chip nor the old note is drawn (#5879).
+    await expect(page.locator('#pr-rows .stack-chip')).toHaveCount(0);
+    await expect(page.locator('#pr-rows .stack-band')).toHaveCount(0);
     await expect(
-      child.getByRole('button', { name: 'Merge', exact: true }),
-    ).toHaveAttribute('aria-disabled', 'true');
-
-    await expect(rowFor(page, 838).locator('.stack-note')).toHaveCount(0);
+      page.locator('#pr-rows .stack-steps .status-area'),
+    ).toHaveCount(0);
+    await expect(rowFor(page, 839)).not.toContainText('Stack 2 of 3');
   });
 
   // #8419: a stacked pull request has checks of its own. Its failed run is
-  // worth rerunning while Merge stays blocked by the stack.
-  test('a failing stacked row offers Rerun failed and still says what it is stacked on', async ({
+  // worth rerunning while Merge stays out because of the stack.
+  test('a failing stacked row offers Rerun failed and no Merge', async ({
     page,
   }) => {
     await open(page, { width: 1280, height: 900 }, [
       pr(838, {
         ci: 'failure',
-        stack: { position: 1, size: 2 },
+        stack: stacked(1, [838, 839], 'failure'),
         stackChildren: [839],
       }),
       pr(839, {
         ci: 'failure',
         mergeStatus: 'blocked',
-        stack: { position: 2, size: 2 },
+        stack: stacked(2, [838, 839], 'failure'),
         stackedOn: { number: 838, url: 'https://example.com/838' },
         baseBranch: 'branch-838',
         allowedActions: [
@@ -198,10 +207,9 @@ test.describe('stacked pull requests (#861)', () => {
     await expect(
       child.getByRole('button', { name: 'Merge', exact: true }),
     ).toHaveCount(0);
-    await expect(child).toContainText('Stacked on #838. Merge that one first.');
   });
 
-  test('a filter that matches one member keeps the whole stack and dims the others', async ({
+  test('a filter that matches one member keeps the whole stack and says what it hides', async ({
     page,
   }) => {
     await open(page);
@@ -216,34 +224,26 @@ test.describe('stacked pull requests (#861)', () => {
     await expect(rowFor(page, 838)).toHaveClass(/stack-dim/);
     await expect(rowFor(page, 840)).toHaveClass(/stack-dim/);
     await expect(rowFor(page, 838)).toContainText("Doesn't match the filters");
+    await expect(group(page).locator('.stack-summary')).toContainText(
+      '1 open · 2 hidden by filters',
+    );
+    expect(await violations(page)).toEqual([]);
   });
 
-  test('tapping the chip lists the stack', async ({ page }) => {
-    await open(page);
-
-    const chip = rowFor(page, 839).locator('.stack-chip');
-    await expect(chip).toHaveAttribute('aria-expanded', 'false');
-    await chip.click();
-
-    await expect(chip).toHaveAttribute('aria-expanded', 'true');
-    const members = rowFor(page, 839).locator('.stack-members li');
-    await expect(members).toHaveCount(3);
-    await expect(members.nth(0)).toContainText('#838');
-    await expect(members.nth(1)).toContainText('this one');
-    await expect(members.nth(2)).toContainText('#840');
-  });
-
-  test('on a phone the chip is short, the title gives way and a rule replaces indentation', async ({
+  test('on a phone the header wraps, the rows are full width and a rule marks the stack', async ({
     page,
   }) => {
     await open(page, { width: 390, height: 844 });
 
-    const chip = rowFor(page, 840).locator('.stack-chip');
-    const chipBox = await chip.boundingBox();
-    expect(chipBox?.width ?? 999).toBeLessThan(140);
-
     await expect(rowFor(page, 840)).toHaveCSS('border-left-width', '2px');
     await expect(rowFor(page, 840)).toHaveCSS('margin-left', '0px');
+
+    const summary = await group(page).locator('.stack-summary').boundingBox();
+    const button = await info(page).boundingBox();
+    if (!summary || !button) throw new Error('header not drawn');
+    expect(button.y).toBeGreaterThanOrEqual(summary.y + summary.height - 1);
+    expect(button.width).toBeGreaterThanOrEqual(44);
+    expect(button.height).toBeGreaterThanOrEqual(44);
 
     const title = rowFor(page, 840).locator('.title-text');
     expect(await title.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(
@@ -258,65 +258,6 @@ test.describe('stacked pull requests (#861)', () => {
     ).toBe(true);
   });
 
-  test(`a stacked list has no axe violations at every width`, async ({
-    page,
-  }) => {
-    for (const [name, size] of [
-      ['desktop', { width: 1280, height: 900 }],
-      ['phone', { width: 390, height: 844 }],
-    ] as const) {
-      await test.step(`${name}`, async () => {
-        await open(page, size);
-
-        await rowFor(page, 839).locator('.stack-chip').click();
-
-        const results = await new AxeBuilder({ page })
-          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-          .analyze();
-
-        expect(results.violations).toEqual([]);
-      });
-    }
-  });
-});
-
-// Two stacks listed one after the other: #5737.
-const TWO = [
-  pr(10, {
-    title: 'First stack bottom',
-    stack: { position: 1, size: 2 },
-    stackChildren: [11],
-  }),
-  pr(11, {
-    title: 'First stack top',
-    stack: { position: 2, size: 2 },
-    stackedOn: { number: 10, url: 'https://example.com/10' },
-    baseBranch: 'branch-10',
-    allowedActions: blockedMerge(10),
-  }),
-  pr(20, {
-    title: 'Second stack bottom',
-    stack: { position: 1, size: 3 },
-    stackChildren: [21],
-  }),
-  pr(21, {
-    title: 'Second stack middle',
-    stack: { position: 2, size: 3 },
-    stackedOn: { number: 20, url: 'https://example.com/20' },
-    stackChildren: [22],
-    baseBranch: 'branch-20',
-    allowedActions: blockedMerge(20),
-  }),
-  pr(22, {
-    title: 'Second stack top',
-    stack: { position: 3, size: 3 },
-    stackedOn: { number: 21, url: 'https://example.com/21' },
-    baseBranch: 'branch-21',
-    allowedActions: blockedMerge(21),
-  }),
-];
-
-test.describe('two stacks under each other (#5737)', () => {
   for (const [name, size] of [
     ['desktop', { width: 1280, height: 900 }],
     ['phone', { width: 390, height: 844 }],
@@ -324,62 +265,90 @@ test.describe('two stacks under each other (#5737)', () => {
     for (const colorScheme of ['light', 'dark'] as const) {
       test.describe(`${name}, ${colorScheme}`, () => {
         test.use({ colorScheme });
-        test(`each stack is its own labelled group, set apart by a gap and a rule`, async ({
+        test('the explanation opens on a press, and the page has no axe violations', async ({
           page,
         }) => {
-          await page.setViewportSize(size);
-          await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
-            route.abort(),
+          await open(page, size);
+          await info(page).hover();
+          await expect(info(page)).toHaveAttribute('aria-expanded', 'false');
+          await info(page).click();
+          await expect(group(page).locator('.stack-head')).toContainText(
+            'the one below moves onto main and becomes the next step',
           );
-          await page.route('**/api/v1/dashboard*', (route: Route) =>
-            route.fulfill({
-              status: 200,
-              contentType: 'application/json',
-              body: JSON.stringify(
-                dashboardBody({
-                  generatedAt: new Date().toISOString(),
-                  forges: [forgeHealth('github')],
-                  pullRequests: TWO,
-                  issues: [],
-                  repos: [],
-                  hiddenDrafts: 0,
-                }),
-              ),
-            }),
-          );
-          await page.goto('/pull-requests.html');
-          await expect(page.locator('#pr-rows .row')).toHaveCount(TWO.length);
 
-          const groups = page.locator('#pr-rows ul.stack-group');
-          await expect(groups).toHaveCount(2);
-          await expect(groups.nth(0)).toHaveAttribute(
-            'aria-label',
-            /from #10$/,
-          );
-          await expect(groups.nth(1)).toHaveAttribute(
-            'aria-label',
-            /from #20$/,
-          );
-          await expect(groups.nth(1)).toHaveCSS('border-top-style', 'solid');
-          await expect(groups.nth(1)).toHaveCSS('margin-top', '12px');
-          // A visible label opens each group, read once: the list carries the
-          // name, the label is hidden from a screen reader.
-          const labels = page.locator('#pr-rows ul.stack-group > .stack-label');
-          await expect(labels).toHaveText(['Stack of 2', 'Stack of 3']);
-          await expect(labels.first()).toBeVisible();
-          await expect(labels.first()).toHaveAttribute('aria-hidden', 'true');
-          await expect(groups.nth(1)).toHaveAttribute(
-            'aria-label',
-            'Stack of 3 pull requests, from #20',
-          );
-          await expect(page.locator('#pr-rows .stack-wait')).toHaveCount(0);
-
-          const results = await new AxeBuilder({ page })
-            .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-            .analyze();
-          expect(results.violations).toEqual([]);
+          expect(await violations(page)).toEqual([]);
         });
       });
     }
   }
 });
+
+// The board clips its corners, which would cut the explanation off where the
+// stack is the last thing in it. Only a browser lays that out.
+test('the explanation of a stack at the foot of the list is not clipped', async ({
+  page,
+}) => {
+  const members = [50, 51];
+  await open(page, { width: 390, height: 844 }, [
+    pr(50, { stack: stacked(1, members), stackChildren: [51] }),
+    pr(51, {
+      stack: stacked(2, members),
+      stackedOn: { number: 50, url: 'https://example.com/50' },
+      baseBranch: 'branch-50',
+      draft: false,
+    }),
+  ]);
+  await info(page).click();
+
+  await expect(page.locator('section.board').first()).toHaveCSS(
+    'overflow-x',
+    'visible',
+  );
+});
+
+// Two stacks listed one after the other: #5737.
+const TWO = [
+  pr(10, {
+    title: 'First stack bottom',
+    stack: stacked(1, [10, 11]),
+    stackChildren: [11],
+  }),
+  pr(11, {
+    title: 'First stack top',
+    stack: stacked(2, [10, 11]),
+    stackedOn: { number: 10, url: 'https://example.com/10' },
+    baseBranch: 'branch-10',
+    allowedActions: blockedMerge(10),
+  }),
+  pr(20, {
+    title: 'Second stack bottom',
+    stack: stacked(1, [20, 21]),
+    stackChildren: [21],
+  }),
+  pr(21, {
+    title: 'Second stack top',
+    stack: stacked(2, [20, 21]),
+    stackedOn: { number: 20, url: 'https://example.com/20' },
+    baseBranch: 'branch-20',
+    allowedActions: blockedMerge(20),
+  }),
+];
+
+for (const [name, size] of [
+  ['desktop', { width: 1280, height: 900 }],
+  ['phone', { width: 390, height: 844 }],
+] as const) {
+  test(`two stacks are set apart by a gap, a rule and the next header, ${name}`, async ({
+    page,
+  }) => {
+    await open(page, size, TWO);
+
+    await expect(group(page)).toHaveCount(2);
+    await expect(group(page).nth(1)).toHaveCSS('border-top-style', 'solid');
+    await expect(group(page).nth(1)).toHaveCSS('margin-top', '18px');
+    await expect(group(page).locator('.stack-size')).toHaveText([
+      'Stack of 2',
+      'Stack of 2',
+    ]);
+  });
+}

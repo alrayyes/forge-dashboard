@@ -78,21 +78,7 @@ const status = {
   message: 'Behind the base branch.',
   next: 'Update the branch.',
   fix: false,
-  stacked: false,
   earlier: null,
-};
-
-const stack = {
-  item: {
-    number: 7,
-    stack: { position: 2, size: 2 },
-    stackedOn: { number: 6 },
-  },
-  listId: 'stack-members-x',
-  members: [
-    { number: 6, title: 'Bottom' },
-    { number: 7, title: 'Top' },
-  ],
 };
 
 function draw(
@@ -147,7 +133,6 @@ function draw(
     onOpenLinked: (issue, id) => linked.push([issue.number, id]),
     chips: [{ name: 'draft', label: 'Draft' }],
     status: null,
-    stack: null,
     ...over,
   };
   cells.pullList<ClosingIssue>(document.body).draw(
@@ -175,7 +160,7 @@ const classes = (el: Element | null | undefined) =>
 // The nodes that move, each named by its first class, and where each one is.
 const placed = (row: HTMLElement) =>
   Object.fromEntries(
-    ['attr-cluster', 'status-area', 'stack-info', 'stack-band'].map((name) => [
+    ['attr-cluster', 'status-area'].map((name) => [
       name,
       at(row, `.${name}`)?.parentElement?.classList[0] ?? null,
     ]),
@@ -351,17 +336,16 @@ test('draws the status block with its words, and no marks it was not given', () 
   expect(area.querySelector('.status-area-fix')).toBeNull();
 });
 
-test('marks a status block stacked, or an earlier answer', () => {
+test('marks a status block that is an earlier answer', () => {
   const { row } = draw({
     status: {
       ...status,
-      stacked: true,
       earlier: 'Earlier.',
     },
   });
   const area = at(row, '.status-area');
 
-  expect(classes(area)).toEqual(['status-area', 'status-area-stacked']);
+  expect(classes(area)).toEqual(['status-area']);
   expect(area.dataset.claim).toBe('carried_over');
   expect(area.title).toBe('Earlier.');
   expect(classes(area.lastElementChild)).toEqual(['sr-only']);
@@ -369,13 +353,11 @@ test('marks a status block stacked, or an earlier answer', () => {
 });
 
 test('on a wide list the chips follow the CI pill and the block the status', () => {
-  const { row } = draw({ status, stack }, {}, wide);
+  const { row } = draw({ status }, {}, wide);
 
   expect(placed(row)).toEqual({
     'attr-cluster': 'state-group',
     'status-area': 'status-cell',
-    'stack-info': 'stack-band',
-    'stack-band': 'row',
   });
   expect(classes(at(row, '.ci-slot').nextElementSibling)).toEqual([
     'attr-cluster',
@@ -383,17 +365,14 @@ test('on a wide list the chips follow the CI pill and the block the status', () 
   expect(at(row, '.wait-slot').previousElementSibling).toBe(
     at(row, '.status-area'),
   );
-  expect(classes(row.lastElementChild)).toEqual(['stack-band']);
 });
 
 test('on the one-line row the chips and the block sit under the title', () => {
-  const { row } = draw({ status, stack }, {}, oneLine);
+  const { row } = draw({ status }, {}, oneLine);
 
   expect(placed(row)).toEqual({
     'attr-cluster': 'title-cell',
     'status-area': 'title-cell',
-    'stack-info': 'stack-band',
-    'stack-band': 'row',
   });
   // What moves under the title comes after the comment count (#8473).
   expect(shape(at(row, '.title-cell')).slice(-4)).toEqual([
@@ -404,76 +383,38 @@ test('on the one-line row the chips and the block sit under the title', () => {
   ]);
 });
 
-test('on a phone the stack and the chips sit under the title, with no band', () => {
-  const { row } = draw({ status, stack }, {}, phone);
+test('on a phone the chips sit under the title and the block stays below', () => {
+  const { row } = draw({ status }, {}, phone);
 
   expect(placed(row)).toEqual({
     'attr-cluster': 'title-cell',
     'status-area': 'status-cell',
-    'stack-info': 'title-cell',
-    'stack-band': null,
   });
-  expect(shape(at(row, '.title-cell')).slice(-4)).toEqual([
-    'pill-tip-host',
-    'release-version',
-    'stack-info',
-    'attr-cluster',
-  ]);
 });
 
-test('a stacked reason shares the band, except on a phone', () => {
-  const stacked = { ...status, stacked: true };
-
-  for (const layout of [wide, oneLine]) {
-    const { row } = draw({ status: stacked, stack }, {}, layout);
-    expect(shape(at(row, '.stack-band'))).toEqual([
-      'stack-info',
-      'status-area',
-    ]);
-  }
-  const { row } = draw({ status: stacked, stack }, {}, phone);
-  expect(placed(row)['status-area']).toBe('status-cell');
-});
-
-test('a resize moves the same nodes, and the stack chip keeps focus and works', async () => {
-  const { row } = draw({ status: { ...status, stacked: true }, stack });
-  const nodes = () =>
-    ['.attr-cluster', '.status-area', '.stack-info'].map((s) => at(row, s));
+test('a resize moves the same nodes', () => {
+  const { row } = draw({ status });
+  const nodes = () => ['.attr-cluster', '.status-area'].map((s) => at(row, s));
   const first = nodes();
-  const band = at(row, '.stack-band');
-  const chip = at(row, '.stack-chip');
-  chip.focus();
 
-  const inBand = { 'stack-info': 'stack-band', 'stack-band': 'row' };
-  const steps: [Layout, Record<string, string | null>][] = [
-    [
-      phone,
-      {
-        'attr-cluster': 'title-cell',
-        'status-area': 'status-cell',
-        'stack-info': 'title-cell',
-        'stack-band': null,
-      },
-    ],
-    [
-      oneLine,
-      { 'attr-cluster': 'title-cell', 'status-area': 'stack-band', ...inBand },
-    ],
-    [
-      wide,
-      { 'attr-cluster': 'state-group', 'status-area': 'stack-band', ...inBand },
-    ],
-  ];
-  for (const [layout, places] of steps) {
+  for (const layout of [phone, oneLine, wide]) {
     cells.placeNotes(row, layout);
-
-    expect(placed(row)).toEqual(places);
     expect(nodes()).toEqual(first);
-    expect(document.activeElement).toBe(chip);
   }
-  expect(at(row, '.stack-band')).toBe(band);
-  chip.click();
-  await expect.poll(() => at(row, '.stack-members').hidden).toBe(false);
+});
+
+// #5879: the step number stands where the repository would, and a step waiting
+// on an earlier one says why to a screen reader only.
+test('a step of a stack numbers itself and hides the reason it waits', () => {
+  const message = 'Stacked on #6. Merge that one first.';
+  const { row } = draw({ step: { n: 2, of: 3 }, waitsOn: message });
+
+  expect(at(row, '.stack-step').textContent).toBe('2Step 2 of 3');
+  const reason = [...row.querySelectorAll('.title-cell .sr-only')].find(
+    (el) => el.textContent === message,
+  );
+  expect(reason).toBeDefined();
+  expect(row.querySelector('.stack-chip, .stack-info, .stack-band')).toBeNull();
 });
 
 test('a list that widens again puts the block back above the wait slot', () => {
@@ -686,7 +627,7 @@ test('the parts bring their own look into the row', async () => {
 });
 
 test('destroy lets go of both lists', () => {
-  draw({ status, stack }, {}, phone);
+  draw({ status }, {}, phone);
   const issues = document.createElement('div');
   document.body.appendChild(issues);
   cells.issueList(issues).draw([
