@@ -297,8 +297,7 @@ func (f *Flow) CompleteLogin(ctx context.Context, state, browser, code string) (
 		return nil, LoginResult{}, ErrInvalidState
 	}
 
-	got := sha256.Sum256([]byte(browser))
-	if browser == "" || subtle.ConstantTimeCompare(got[:], a.browser[:]) != 1 {
+	if !a.beganIn(browser) {
 		return nil, LoginResult{}, ErrInvalidState
 	}
 
@@ -308,6 +307,14 @@ func (f *Flow) CompleteLogin(ctx context.Context, state, browser, code string) (
 	}
 
 	return token, LoginResult{Instance: a.instance, Next: a.next, ClientID: publicClientID(a.cfg), Scopes: a.cfg.Scopes}, nil
+}
+
+// beganIn says whether browser is the secret held by the browser that began this
+// login.
+func (a attempt) beganIn(browser string) bool {
+	got := sha256.Sum256([]byte(browser))
+
+	return browser != "" && subtle.ConstantTimeCompare(got[:], a.browser[:]) == 1
 }
 
 // exchangeFailure is ErrExchange, wrapping ErrUnreachable too when the code

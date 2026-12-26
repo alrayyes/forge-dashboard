@@ -96,17 +96,18 @@ func (s *Store) SaveForgejoNotificationGrant(ctx context.Context, instance, clie
 }
 
 // RefuseForgejoScopes records that the forge holds a grant with other scopes
-// than a sign-in asked for. A turn-on is left to run its course on a healthy
-// link, whose owner has only not revoked the grant yet, and dropped on a
-// rejected one, which would otherwise be refused every time. With no turn-on,
-// the next sign-in asks for the other set.
+// than a sign-in asked for. When a turn-on is pending and the refused sign-in
+// asked for the notification scope, the turn-on is left to run its course on a
+// healthy link, whose owner has only not revoked the grant yet, and dropped on a
+// rejected one, which would otherwise be refused every time. Otherwise the next
+// sign-in asks for the other set.
 func (s *Store) RefuseForgejoScopes(ctx context.Context, instance, clientID string, askedNotifications bool) error {
 	a, err := s.ForgejoNotificationAccess(ctx, instance, clientID)
 	if err != nil {
 		return err
 	}
 
-	if a.TurnOn {
+	if a.TurnOn && askedNotifications {
 		stale, err := s.OAuthNeedsSignIn(ctx, forgejoForge)
 		if err != nil || !stale {
 			return err

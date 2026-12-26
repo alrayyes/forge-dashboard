@@ -273,3 +273,49 @@ func TestConnectionsNotifications_AnAPITokenCannotTurnThemOnByStartingASignIn(t 
 	assert.Equal(t, http.StatusForbidden, start("true"))
 	assert.Equal(t, http.StatusOK, start("false"))
 }
+
+// Anyone can begin a sign-in to the dashboard, so a refusal for one is recorded
+// only for the browser that began it.
+func TestConnectionsNotifications_ALoginRefusalIsRecordedOnlyForItsBrowser(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		withCookie bool
+		next       string
+	}{
+		"without the cookie": {next: fourScopes},
+		"with the cookie":    {withCookie: true, next: threeScopes},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			c := newConnFixture(t, true)
+			c.connect(t)
+			optIn(t, c.store, "forgejo")
+			require.Equal(t, http.StatusNoContent, c.turnOn(t, `{"turnOn":true}`))
+			c.rejectLink(t)
+			begun, body := postLoginBegin(t, c.srv.URL, "forgejo", `{}`)
+			require.Equal(t, http.StatusOK, begun.StatusCode, "%v", body)
+			u, err := url.Parse(body["url"])
+			require.NoError(t, err)
+			require.NotEmpty(t, u.Query().Get("state"))
+
+			req, err := http.NewRequest(http.MethodGet, c.srv.URL+"/api/v1/connections/forgejo/callback?"+grantRefused+u.Query().Get("state"), nil)
+			require.NoError(t, err)
+			if tc.withCookie {
+				for _, cookie := range begun.Cookies() {
+					req.AddCookie(cookie)
+				}
+			}
+			client := testClient(t)
+			client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+			resp, err := client.Do(req)
+			require.NoError(t, err)
+			defer func() { _ = resp.Body.Close() }()
+			require.Equal(t, http.StatusSeeOther, resp.StatusCode)
+
+			scope, _ := c.startScope(t, false)
+			assert.Equal(t, tc.next, scope)
+		})
+	}
+}

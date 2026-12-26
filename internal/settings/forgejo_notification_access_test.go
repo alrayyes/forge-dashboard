@@ -143,3 +143,16 @@ func TestForgejoNotificationAccess_ARefusalWhileTurningOnKeepsAHealthyLinksTurnO
 	assert.False(t, access(t, s).TurnOn, "a rejected link drops it")
 	assert.False(t, wants(t, s))
 }
+
+// The turn-on isn't what was refused, so the next sign-in takes the other set.
+func TestForgejoNotificationAccess_ARefusedThreeScopeSignInWithATurnOnPendingMovesOn(t *testing.T) {
+	ctx := context.Background()
+	s := newTestStore(t)
+	require.NoError(t, s.SaveForgejoLink(ctx, notificationLink(false)))
+	require.NoError(t, s.SetForgejoNotificationTurnOn(ctx, notificationForge, notificationClient, true))
+
+	refuse(t, s, false)
+
+	assert.True(t, wants(t, s))
+	assert.True(t, access(t, s).TurnOn)
+}

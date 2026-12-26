@@ -23,7 +23,7 @@ func refusedForGrant(forge string, q url.Values) bool {
 // to, with the error to say. Only a live attempt records anything or is told of
 // the grant.
 func refusedSignIn(ctx context.Context, deps Deps, state string) (oauth.ReturnTo, string) {
-	if to, live := deps.ForgejoOAuth.Refused(ctx, state); live {
+	if to, live := deps.ForgejoOAuth.Refused(ctx, state, ""); live {
 		return to, setupErrGrantExists
 	}
 
