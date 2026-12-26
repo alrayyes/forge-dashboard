@@ -116,7 +116,7 @@ func (e *updateEntry) advance(pr PullRequest, seq uint64, now time.Time) bool {
 	switch e.Phase {
 	case UpdateQueued:
 		switch {
-		case seq > e.seq && (!pr.Behind || e.head != "" && pr.HeadSHA != "" && pr.HeadSHA != e.head):
+		case seq > e.seq && (!pr.Behind || e.headMoved(pr)):
 			return false
 		case !now.Before(e.ExpiresAt):
 			e.Phase = UpdateExpired
@@ -128,6 +128,23 @@ func (e *updateEntry) advance(pr PullRequest, seq uint64, now time.Time) bool {
 	}
 
 	return true
+}
+
+// headMoved reports whether pr's head is no longer the one the request was
+// made on. False when either head is unknown.
+func (e *updateEntry) headMoved(pr PullRequest) bool {
+	return e.head != "" && pr.HeadSHA != "" && pr.HeadSHA != e.head
+}
+
+// updateStillLanding reports whether an Update branch already accepted for pr
+// is still on its way. Auto-update leaves pr alone meanwhile: the snapshot says
+// behind until the new head arrives, and a second call would fail (#8699).
+func (a *Aggregator) updateStillLanding(pr PullRequest) bool {
+	a.botMu.Lock()
+	defer a.botMu.Unlock()
+	e, ok := a.updateRequests[settledKey(pr.Forge, pr.Repo, pr.Number)]
+
+	return ok && e.Phase == UpdateQueued && a.now().Before(e.ExpiresAt) && !e.headMoved(pr)
 }
 
 // updateRequestOf is pr's request from the registry, or nil. The caller holds botMu.

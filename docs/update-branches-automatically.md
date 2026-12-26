@@ -10,6 +10,9 @@ repository. The **Update branch** button then leaves that repository's rows,
 except to flag a conflict. The **Behind** reason on Merge says whether the
 dashboard or you will update the branch.
 
+**Update branch** pauses auto-update there until the new commit arrives, or for
+five minutes.
+
 Draft pull requests are never updated. A release-please pull request ignores
 the repository's setting: it is updated only if you switched it on yourself.
 
@@ -42,8 +45,8 @@ applies to this pull request only.
 
 On a running row where **Merge** is live, the same switch is drawn on the row,
 left of **Merge**, and saves the same per-pull-request choice. It replaces the
-**Auto-update on** marker there. A row with open review threads keeps the marker
-and has no switch on the row. The switch is in the details pop-up.
+**Auto-update on** marker there. A row with open review threads keeps the marker;
+its switch is only in the details pop-up.
 
 **Use the repo's setting** appears while the pull request has a choice of its
 own. A row carries an **Auto-update on** or **Auto-update off** marker only
