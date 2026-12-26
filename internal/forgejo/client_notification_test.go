@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/forgejo"
+	"github.com/alrayyes/forge-dashboard/internal/oauth"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -46,15 +48,19 @@ func newNoticeForge(t *testing.T) *noticeForge {
 	t.Helper()
 
 	f := &noticeForge{searches: map[string][]obj{}, timeline: map[string][]obj{}, reviews: map[string][]obj{}, codes: map[string][]obj{}}
-	send := func(w http.ResponseWriter, r *http.Request, items []obj) {
+	pageOf := func(r *http.Request, items []obj) []obj {
 		page, _ := strconv.Atoi(r.URL.Query().Get("page"))
 		limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 		if limit == 0 {
 			limit = 50
 		}
 		start := min((max(page, 1)-1)*limit, len(items))
+
+		return append([]obj{}, items[start:min(start+limit, len(items))]...)
+	}
+	send := func(w http.ResponseWriter, r *http.Request, items []obj) {
 		w.Header().Set("X-Total-Count", strconv.Itoa(len(items)))
-		_ = json.NewEncoder(w).Encode(append([]obj{}, items[start:min(start+limit, len(items))]...))
+		_ = json.NewEncoder(w).Encode(pageOf(r, items))
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/v1/user", func(w http.ResponseWriter, _ *http.Request) {
@@ -77,7 +83,12 @@ func newNoticeForge(t *testing.T) *noticeForge {
 		}
 	})
 	mux.HandleFunc("/api/v1/repos/{o}/{r}/issues/{n}/timeline", func(w http.ResponseWriter, r *http.Request) {
-		send(w, r, f.timeline[r.PathValue("o")+"/"+r.PathValue("r")+"#"+r.PathValue("n")])
+		// As Forgejo does it: code comments are dropped from a page after it
+		// is cut, and the total it sends is the count left on that page.
+		events := slices.DeleteFunc(pageOf(r, f.timeline[r.PathValue("o")+"/"+r.PathValue("r")+"#"+r.PathValue("n")]),
+			func(e obj) bool { return e["type"] == "code" })
+		w.Header().Set("X-Total-Count", strconv.Itoa(len(events)))
+		_ = json.NewEncoder(w).Encode(events)
 	})
 	mux.HandleFunc("/api/v1/repos/{o}/{r}/pulls/{n}/reviews", func(w http.ResponseWriter, r *http.Request) {
 		send(w, r, f.reviews[r.PathValue("o")+"/"+r.PathValue("r")+"#"+r.PathValue("n")])
@@ -126,6 +137,12 @@ func comment(id int, by, body string, at time.Time) obj {
 }
 
 func (f *noticeForge) read(t *testing.T, client *forgejo.Client) []dashboard.ForgeNotice {
+	t.Helper()
+
+	return f.readAll(t, client).Notices
+}
+
+func (f *noticeForge) readAll(t *testing.T, client *forgejo.Client) dashboard.NoticeList {
 	t.Helper()
 
 	got, err := client.ReadNotifications(context.Background(), func(string, bool) bool { return true })
@@ -300,7 +317,7 @@ func TestReadNotifications_NothingIsReadAboutARepositoryThatIsNotFollowed(t *tes
 	got, err := f.client().ReadNotifications(context.Background(), func(string, bool) bool { return false })
 
 	require.NoError(t, err)
-	assert.Empty(t, got)
+	assert.Empty(t, got.Notices)
 	assert.Len(t, f.calls, 1)
 }
 
@@ -349,7 +366,102 @@ func TestReadNotifications_ALongTimelineIsReadFromItsEnd(t *testing.T) {
 
 	require.Len(t, got, 1)
 	assert.Equal(t, "event-416", got[0].HideID)
-	assert.LessOrEqual(t, f.count("timeline"), 4)
+	// Nine pages, and the empty one that ends them.
+	assert.Equal(t, 10, f.count("timeline"))
+}
+
+func TestReadNotifications_AShortTimelinePageIsNotTheLastOne(t *testing.T) {
+	t.Parallel()
+
+	f := newNoticeForge(t)
+	f.found("mentioned", f.unread(1, false, ""))
+	for i := range 60 {
+		f.timeline["o/r#1"] = append(f.timeline["o/r#1"], comment(i+1, "bob", "noise", noticeDay1))
+	}
+	f.timeline["o/r#1"][3] = obj{"id": 4, "type": "code", "created_at": noticeDay1}
+	f.timeline["o/r#1"][54] = comment(55, "bob", "@alice", noticeDay2)
+
+	got := f.read(t, f.client())
+
+	require.Len(t, got, 1)
+	assert.Equal(t, "event-55", got[0].HideID)
+}
+
+// Past the cap the newest events are unread, so a hide must not outlive the
+// next activity on the thread.
+func TestReadNotifications_ATimelinePastTheCapIsPartialAndItsHideExpires(t *testing.T) {
+	t.Parallel()
+
+	f := newNoticeForge(t)
+	f.found("mentioned", f.unread(1, false, "@alice"))
+	for i := range 1100 {
+		f.timeline["o/r#1"] = append(f.timeline["o/r#1"], comment(i+1, "bob", "noise", noticeDay1))
+	}
+
+	got := f.readAll(t, f.client())
+
+	assert.True(t, got.Partial)
+	assert.Equal(t, 20, f.count("timeline"))
+	require.Len(t, got.Notices, 1)
+	assert.Equal(t, fmt.Sprintf("body-1@%d", noticeDay3.Unix()), got.Notices[0].HideID)
+}
+
+func TestReadNotifications_ACodeCommentInTheNewestReviewsIsFoundPastTheFirstPage(t *testing.T) {
+	t.Parallel()
+
+	f := newNoticeForge(t)
+	f.found("mentioned", f.unread(1, true, ""))
+	for i := range 101 {
+		f.reviews["o/r#1"] = append(f.reviews["o/r#1"], obj{"id": i + 1, "comments_count": 0})
+	}
+	// The last page holds one review, with no comments.
+	f.reviews["o/r#1"][98] = obj{"id": 99, "comments_count": 1}
+	f.codes["99"] = []obj{comment(7, "bob", "@alice", noticeDay2)}
+
+	got := f.read(t, f.client())
+
+	require.Len(t, got, 1)
+	assert.Equal(t, "codecomment-7", got[0].HideID)
+}
+
+func TestReadNotifications_AListCutAtThePageCapSaysSo(t *testing.T) {
+	t.Parallel()
+
+	for name, tt := range map[string]struct {
+		threads int
+		want    bool
+	}{"all of them": {3, false}, "cut": {201, true}} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			f := newNoticeForge(t)
+			for i := range tt.threads {
+				f.found("assigned", f.unread(i+1, false, ""))
+			}
+
+			assert.Equal(t, tt.want, f.readAll(t, f.client()).Partial)
+		})
+	}
+}
+
+func TestReadNotifications_ARefusalLeavesTheSignInUnmarked(t *testing.T) {
+	t.Parallel()
+
+	f := newNoticeForge(t)
+	f.status = http.StatusForbidden
+	store := newLinkedStore(t, f.server.URL)
+	linked := oauth.NewForgejo(t.Context(), "https://board.example/callback", store)
+	bearer, ok := linked.Bearer(t.Context(), f.server.URL)
+	require.True(t, ok)
+	client := f.client()
+	client.SetBearerSource(bearer)
+
+	_, err := client.ReadNotifications(context.Background(), func(string, bool) bool { return true })
+
+	require.ErrorIs(t, err, dashboard.ErrNotificationsUnavailable)
+	rejected, err := store.OAuthNeedsSignIn(t.Context(), "forgejo")
+	require.NoError(t, err)
+	assert.False(t, rejected)
 }
 
 func TestReadNotifications_EveryPageOfThreadsIsRead(t *testing.T) {

@@ -983,10 +983,10 @@ func (s *GenericSource) ReadPushMirrors(ctx context.Context, owner, name string)
 
 // ReadNotifications implements NotificationReader at the Source level. A client
 // that reads none (GitHub's) answers ErrNotificationsUnavailable.
-func (s *GenericSource) ReadNotifications(ctx context.Context, follows func(string, bool) bool) ([]ForgeNotice, error) {
+func (s *GenericSource) ReadNotifications(ctx context.Context, follows func(string, bool) bool) (NoticeList, error) {
 	reader, ok := s.client.(NotificationReader)
 	if !ok {
-		return nil, ErrNotificationsUnavailable
+		return NoticeList{}, ErrNotificationsUnavailable
 	}
 
 	// Not wrapped: the caller tells the sentinel from a failure.

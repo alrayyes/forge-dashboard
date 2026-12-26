@@ -36,8 +36,16 @@ type ForgeNotice struct {
 	Hiding
 }
 
+// NoticeList is what a read of the account's notices found.
+type NoticeList struct {
+	Notices []ForgeNotice
+	// Partial is true when a page cap cut the read short, so what is left out
+	// isn't known to be resolved.
+	Partial bool
+}
+
 // NotificationReader is a Source that can list the account's notices. follows
 // says which items are wanted, so nothing is read about the rest.
 type NotificationReader interface {
-	ReadNotifications(ctx context.Context, follows func(fullName string, pull bool) bool) ([]ForgeNotice, error)
+	ReadNotifications(ctx context.Context, follows func(fullName string, pull bool) bool) (NoticeList, error)
 }

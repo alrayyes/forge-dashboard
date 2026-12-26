@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -40,8 +41,14 @@ type forgeNotifications struct {
 
 type noticeRead struct {
 	at      time.Time
-	notices []dashboard.ForgeNotice
+	list    keptNotices
 	refused bool
+}
+
+// keptNotices is one read's list, with the repositories it speaks for in full.
+type keptNotices struct {
+	notices []dashboard.ForgeNotice
+	whole   []string
 }
 
 // noticeReads remembers what Forgejo said of each linked account. Reads that
@@ -54,44 +61,52 @@ type noticeReads struct {
 
 func newNoticeReads() *noticeReads { return &noticeReads{seen: map[string]noticeRead{}} }
 
-func (n *noticeReads) read(ctx context.Context, reader dashboard.NotificationReader, account string, follows func(string, bool) bool) ([]dashboard.ForgeNotice, error) {
+func (n *noticeReads) read(
+	ctx context.Context, reader dashboard.NotificationReader, account string, follows func(string, bool) bool, whole []string,
+) (keptNotices, error) {
 	n.mu.Lock()
 	kept, ok := n.seen[account]
 	n.mu.Unlock()
 
 	switch {
 	case ok && kept.refused && time.Since(kept.at) < noticeRefusedFor:
-		return nil, dashboard.ErrNotificationsUnavailable
+		return keptNotices{}, dashboard.ErrNotificationsUnavailable
 	case ok && !kept.refused && time.Since(kept.at) < noticeReadFor:
-		return kept.notices, nil
+		return kept.list, nil
 	}
 
 	v, err, _ := n.group.Do(account, func() (any, error) {
 		shared, cancel := context.WithTimeout(context.WithoutCancel(ctx), noticeReadLimit)
 		defer cancel()
 
-		notices, err := reader.ReadNotifications(shared, follows)
+		read, err := reader.ReadNotifications(shared, follows)
 		refused := errors.Is(err, dashboard.ErrNotificationsUnavailable)
+
+		list := keptNotices{notices: read.Notices}
+		if !read.Partial {
+			list.whole = whole
+		}
 
 		if err == nil || refused {
 			n.mu.Lock()
-			n.seen[account] = noticeRead{at: time.Now(), notices: notices, refused: refused}
+			n.seen[account] = noticeRead{at: time.Now(), list: list, refused: refused}
 			n.mu.Unlock()
 		}
 
-		return notices, err //nolint:wrapcheck // wrapped once, below
+		return list, err //nolint:wrapcheck // wrapped once, below
 	})
-	notices, _ := v.([]dashboard.ForgeNotice)
+	list, _ := v.(keptNotices)
 
 	if err != nil {
-		return nil, fmt.Errorf("reading forge notifications: %w", err)
+		return keptNotices{}, fmt.Errorf("reading forge notifications: %w", err)
 	}
 
-	return notices, nil
+	return list, nil
 }
 
-// noticeFollows gives the repositories the board follows on Forgejo, and which
-// of their items count: none of the kind a repository is ignored for.
+// noticeFollows gives the repositories the board follows on Forgejo with
+// neither kind ignored, the only ones a list can be complete for, and which
+// items count: none of the kind a repository is ignored for.
 func noticeFollows(ctx context.Context, deps Deps) ([]string, func(string, bool) bool) {
 	snap, _ := followedSnapshot(ctx, deps)
 	ignored := loadBoardSettings(ctx, deps).ignored
@@ -104,8 +119,11 @@ func noticeFollows(ctx context.Context, deps Deps) ([]string, func(string, bool)
 			continue
 		}
 
-		followed[repo.FullName] = ignored[settings.WebhookDeliveryKey(string(repo.Forge), repo.FullName)]
-		repos = append(repos, repo.FullName)
+		skip := ignored[settings.WebhookDeliveryKey(string(repo.Forge), repo.FullName)]
+		followed[repo.FullName] = skip
+		if !skip.PRs && !skip.Issues {
+			repos = append(repos, repo.FullName)
+		}
 	}
 
 	return repos, func(fullName string, pull bool) bool {
@@ -152,7 +170,7 @@ func readForgeNotifications(ctx context.Context, deps Deps) (forgeNotifications,
 
 	repos, follows := noticeFollows(ctx, deps)
 
-	notices, err := deps.notices.read(ctx, reader, creds.ForgejoURL+"\x00"+creds.ForgejoAccount, follows)
+	list, err := deps.notices.read(ctx, reader, creds.ForgejoURL+"\x00"+creds.ForgejoAccount, follows, repos)
 	switch {
 	case errors.Is(err, dashboard.ErrNotificationsUnavailable):
 		res.Forgejo = noticesUnavailable
@@ -164,13 +182,17 @@ func readForgeNotifications(ctx context.Context, deps Deps) (forgeNotifications,
 
 	res.Forgejo = noticesOn
 	// A kept list may hold a repository that was ignored since.
-	for _, notice := range notices {
+	for _, notice := range list.notices {
 		if follows(notice.Repo, notice.IsPullRequest) {
 			res.Notifications = append(res.Notifications, notice)
 		}
 	}
 
-	err = markListed(ctx, deps, settings.HiddenNotification, dashboard.ForgeForgejo, repos, res.Notifications,
+	// A hide is forgotten only where the list speaks for the whole repository,
+	// both when it was read and now.
+	read := slices.DeleteFunc(slices.Clone(list.whole), func(repo string) bool { return !slices.Contains(repos, repo) })
+
+	err = markListed(ctx, deps, settings.HiddenNotification, dashboard.ForgeForgejo, read, res.Notifications,
 		func(n *dashboard.ForgeNotice) (string, *dashboard.Hiding) { return n.Repo, &n.Hiding })
 	if err != nil {
 		return res, &statusError{status: http.StatusInternalServerError, message: "could not read what is hidden", cause: err}

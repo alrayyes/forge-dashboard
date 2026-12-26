@@ -15,6 +15,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/oauth2"
 )
 
 // fakeNoticeSource follows o/r and lists the notices scripted for it.
@@ -23,10 +24,11 @@ type fakeNoticeSource struct {
 
 	notices []dashboard.ForgeNotice
 	err     error
+	partial bool
 	reads   atomic.Int32
 }
 
-func (f *fakeNoticeSource) ReadNotifications(_ context.Context, follows func(string, bool) bool) ([]dashboard.ForgeNotice, error) {
+func (f *fakeNoticeSource) ReadNotifications(_ context.Context, follows func(string, bool) bool) (dashboard.NoticeList, error) {
 	f.reads.Add(1)
 	out := []dashboard.ForgeNotice{}
 	for _, n := range f.notices {
@@ -35,7 +37,7 @@ func (f *fakeNoticeSource) ReadNotifications(_ context.Context, follows func(str
 		}
 	}
 
-	return out, f.err
+	return dashboard.NoticeList{Notices: out, Partial: f.partial}, f.err
 }
 
 func notice(repo string, number int) dashboard.ForgeNotice {
@@ -53,7 +55,10 @@ func newNoticeServer(t *testing.T, src *fakeNoticeSource, granted bool) (string,
 	if granted {
 		store, ok := testSettingsStores.Load(srvURL)
 		require.True(t, ok)
-		require.NoError(t, store.(*settings.Store).SaveForgejoNotificationGrant(t.Context(), "https://git.example", true))
+		require.NoError(t, store.(*settings.Store).SaveForgejoLink(t.Context(), settings.ForgejoLink{
+			Instance: "https://git.example", Account: "alice", AccountID: 1, ClientID: "client-id",
+			Notifications: true, Token: &oauth2.Token{AccessToken: "a", RefreshToken: "r"},
+		}))
 	}
 
 	return srvURL, cookie
@@ -175,4 +180,68 @@ func TestForgeNotifications_AnAPITokenReadsThemOverRESTAndMCP(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.JSONEq(t, string(rest), string(viaMCP))
+}
+
+// hideNotice hides the notice of o/r and returns the store.
+func hideNotice(t *testing.T, srvURL string, cookie *http.Cookie) *settings.Store {
+	t.Helper()
+
+	body := `{"items":[{"kind":"notification","forge":"forgejo","fullName":"o/r","id":"event-7"}]}`
+	status, _, _ := doMirrors(t, http.MethodPost, srvURL, "/api/v1/needs-you/hide", cookie, "", body)
+	require.Equal(t, http.StatusNoContent, status)
+	store, ok := testSettingsStores.Load(srvURL)
+	require.True(t, ok)
+
+	return store.(*settings.Store)
+}
+
+func hidden(t *testing.T, store *settings.Store) int {
+	t.Helper()
+
+	hides, err := store.HiddenNeedsYou(t.Context(), time.Now())
+	require.NoError(t, err)
+
+	return len(hides)
+}
+
+func TestForgeNotifications_AHideIsForgottenOnceTheItemIsGone(t *testing.T) {
+	t.Parallel()
+
+	srvURL, cookie := newNoticeServer(t, &fakeNoticeSource{}, true)
+	store := hideNotice(t, srvURL, cookie)
+
+	getNotices(t, srvURL, cookie)
+
+	assert.Zero(t, hidden(t, store))
+}
+
+func TestForgeNotifications_APartialListForgetsNoHide(t *testing.T) {
+	t.Parallel()
+
+	srvURL, cookie := newNoticeServer(t, &fakeNoticeSource{partial: true}, true)
+	store := hideNotice(t, srvURL, cookie)
+
+	getNotices(t, srvURL, cookie)
+
+	assert.Equal(t, 1, hidden(t, store))
+}
+
+func TestForgeNotifications_ARepositoryIgnoredForOneKindForgetsNoHide(t *testing.T) {
+	t.Parallel()
+
+	for _, scope := range []string{"prs", "issues"} {
+		t.Run(scope, func(t *testing.T) {
+			t.Parallel()
+
+			pull := notice("o/r", 1)
+			pull.IsPullRequest = scope == "prs"
+			srvURL, cookie := newNoticeServer(t, &fakeNoticeSource{notices: []dashboard.ForgeNotice{pull}}, true)
+			store := hideNotice(t, srvURL, cookie)
+			require.NoError(t, store.IgnoreRepo(t.Context(), "forgejo", "o/r", scope == "prs", scope == "issues"))
+
+			getNotices(t, srvURL, cookie)
+
+			assert.Equal(t, 1, hidden(t, store))
+		})
+	}
 }
