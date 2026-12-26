@@ -142,10 +142,11 @@ issue-rows-references.spec.ts,3.099,2,1,A,,1.5
 issue-settings-effect.spec.ts,10.461,16,2,C,web/src/lib/issue-settings.test.ts,9.2
 issues-dialog-close-focus.spec.ts,14.473,11,11,A,,0.0
 issues-group-milestone.spec.ts,9.33,2,1,A,,4.7
+issues-live.spec.ts,,5,3,A,,0.0
 issues-milestone-filter.spec.ts,8.689,7,5,A,,2.5
 issues-number-filter.spec.ts,5.607,9,3,C,,3.7
 issues-page.spec.ts,15.025,8,2,C,,11.3
-issues-steady.spec.ts,9.798,18,7,C,,6.0
+issues-steady.spec.ts,9.798,15,6,C,,5.9
 label-chip-one-line.spec.ts,23.969,1,1,A,,0.0
 label-chip-pill-overlap.spec.ts,9.393,2,2,A,,0.0
 label-filter-chips.spec.ts,9.479,10,5,A,web/src/lib/label-filter.test.ts,4.7

@@ -29,6 +29,12 @@ export function createPointerHold({
   let lastTouchAt = 0;
   let ownScrollY = -1;
   let touchTimer: ReturnType<typeof setTimeout> | undefined;
+  let clickTimer: ReturnType<typeof setTimeout> | undefined;
+  // Whether the last thing the user did was press a key. A tap or a click
+  // leaves focus on the button it pressed, where the user can't see it, so
+  // only focus moved by keyboard holds rows. Focus nothing has pressed for
+  // (assistive technology, a script) counts as keyboard.
+  let keyboard = true;
   function touchSettling(): boolean {
     return touchMode && Date.now() - lastTouchAt < TOUCH_SETTLE_MS;
   }
@@ -93,6 +99,35 @@ export function createPointerHold({
     toastWatch.observe(toasts, { childList: true });
     stopListening.push(() => toastWatch.disconnect());
   }
+  listen(
+    document,
+    'keydown',
+    (e) => {
+      const { key, ctrlKey, metaKey, altKey } = e as KeyboardEvent;
+      // A modifier held with a click, or a browser shortcut, moves nothing.
+      if (ctrlKey || metaKey || altKey || key === 'Shift') return;
+      keyboard = true;
+    },
+    { capture: true },
+  );
+  listen(
+    document,
+    'pointerdown',
+    () => {
+      keyboard = false;
+    },
+    { passive: true, capture: true },
+  );
+  // A click can close a row's pop-up, which was holding the list.
+  listen(
+    document,
+    'click',
+    () => {
+      clearTimeout(clickTimer);
+      clickTimer = setTimeout(settle, 0);
+    },
+    { capture: true },
+  );
   for (const type of ['pointerdown', 'pointerup', 'pointercancel']) {
     listen(
       document,
@@ -116,6 +151,25 @@ export function createPointerHold({
   listen(document, 'visibilitychange', () => {
     if (document.visibilityState === 'hidden') releasePointer();
   });
+  // A row's pop-up can close with no click: a label list closes on scroll and
+  // resize. The list it held can take what waited.
+  const popupWatch = new MutationObserver((changes) => {
+    const closed = changes.some(
+      ({ oldValue, target }) =>
+        oldValue === 'true' &&
+        (target as Element).getAttribute('aria-expanded') !== 'true',
+    );
+    if (closed) settle();
+  });
+  for (const list of lists) {
+    if (!list) continue;
+    popupWatch.observe(list, {
+      subtree: true,
+      attributeFilter: ['aria-expanded'],
+      attributeOldValue: true,
+    });
+  }
+  stopListening.push(() => popupWatch.disconnect());
   // A modal closing ends the pointer's claim on the list until it moves
   // again, and lifts the hold the modal put on the board. "close" doesn't
   // bubble, hence the capture.
@@ -134,6 +188,7 @@ export function createPointerHold({
     restsOnList(): boolean {
       return (pointerInList && !modalDialogOpen()) || touchSettling();
     },
+    movedByKeyboard: () => keyboard,
     // The page has just scrolled itself to here.
     scrolledTo(y: number) {
       ownScrollY = y;
@@ -141,6 +196,7 @@ export function createPointerHold({
     stop() {
       for (const stop of stopListening) stop();
       clearTimeout(touchTimer);
+      clearTimeout(clickTimer);
     },
   };
 }

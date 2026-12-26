@@ -1,5 +1,5 @@
 // What the page wires onto the filter bar and the lists' hold release once the
-// boards exist: the focus, close and scroll triggers that lift a hold, the
+// boards exist: the focus and close triggers that lift a hold, the
 // bar's controls and chrome, the Show row reveal and the group, sort and Clear
 // filters controls. Dashboard.svelte passes in what it has made and the
 // effects that write its own state, so this holds the order and none of the
@@ -35,13 +35,13 @@ export type FilterSurfacePage = {
     settingsIgnoreTitles: boolean;
   };
   prRows: { reconcile(): unknown };
-  issueRows: { reconcile(): unknown; waiting: boolean };
+  issueRows: { reconcile(): unknown };
   signal: AbortSignal;
   boardState: { visibleResultCount: number };
   prBoard: Board;
   issueBoard: { resetPage(): void };
   renderBoth: () => void;
-  // The page's own state, read when used or once when this is called (view).
+  // The page's own state, read when used.
   view: () => string;
   pullsView: () => boolean;
   updateSharedFilterOptions: (typing?: boolean) => void;
@@ -54,11 +54,8 @@ export type FilterSurfacePage = {
 export function wireFilterSurface(page: FilterSurfacePage) {
   const { sharedState, prBoard, issueBoard } = page;
   wireHoldRelease({
-    view: page.view(),
     reconcilePulls: () => page.prRows.reconcile(),
     reconcileIssues: () => page.issueRows.reconcile(),
-    issuesWaiting: () => page.issueRows.waiting,
-    signal: page.signal,
   });
 
   // The bar's controls, pills, segments and title box, and what is drawn
