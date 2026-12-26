@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.5.0](https://github.com/alrayyes/forge-dashboard/compare/v26.4.1...v26.5.0) (2026-12-26)
+
+
+### Features
+
+* show time spent on forgejo issues ([#8791](https://github.com/alrayyes/forge-dashboard/issues/8791)) ([dfd56da](https://github.com/alrayyes/forge-dashboard/commit/dfd56da778f1a9ddb3858bbf7bf17627d7f0804d))
+
 ## [26.4.1](https://github.com/alrayyes/forge-dashboard/compare/v26.4.0...v26.4.1) (2026-12-26)
 
 
