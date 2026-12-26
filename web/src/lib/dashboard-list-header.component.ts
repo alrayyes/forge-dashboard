@@ -324,3 +324,36 @@ test('issues: nothing is drawn for hidden issues until the settings are known', 
   await expect.element(find('.board-head h1')).toBeVisible();
   expect(document.querySelector('#issue-hidden-count')).toBeNull();
 });
+
+// The count is in the header and the pager in the list's footer, never among
+// the filters, in the bar or in a phone's sheet (#6171).
+for (const view of ['pulls', 'issues'] as const) {
+  for (const width of [1280, 390]) {
+    test(`${view} at ${width}px: the pager is under the rows, outside the filters`, async () => {
+      const many = Array.from({ length: 60 }, (_, i) =>
+        pr(i + 1, `Row ${i + 1}`, 'github', 'acme/app'),
+      );
+      answerWith(['github'], many, many);
+      await page.viewport(width, 900);
+      await render(Dashboard, { view });
+      const pager = view === 'pulls' ? '#pr-pagination' : '#issue-pagination';
+      await expect
+        .poll(() => find(pager)?.getClientRects().length, { timeout: 5000 })
+        .toBeGreaterThan(0);
+
+      expect(find(pager).closest('.list-region')).not.toBeNull();
+      for (const panel of [
+        '.filter-bar',
+        '#filter-controls',
+        '#filter-sheet',
+      ]) {
+        expect(find(panel)).not.toBeNull();
+        expect(
+          find(panel).querySelector(
+            '.pagination, #result-count, [id$="-pagination"]',
+          ),
+        ).toBeNull();
+      }
+    });
+  }
+}
