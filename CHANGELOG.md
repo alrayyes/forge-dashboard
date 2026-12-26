@@ -1,5 +1,12 @@
 # Changelog
 
+## [25.3.0](https://github.com/alrayyes/forge-dashboard/compare/v25.2.0...v25.3.0) (2026-12-26)
+
+
+### Features
+
+* **api:** page and search milestones on the server ([#8737](https://github.com/alrayyes/forge-dashboard/issues/8737)) ([07dde7c](https://github.com/alrayyes/forge-dashboard/commit/07dde7c92bf188ad138bf93d8d7aa93ab9d3f5a9))
+
 ## [25.2.0](https://github.com/alrayyes/forge-dashboard/compare/v25.1.2...v25.2.0) (2026-12-26)
 
 
