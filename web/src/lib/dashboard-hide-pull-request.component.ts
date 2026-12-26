@@ -618,26 +618,27 @@ describe('opening a hidden pull request (#6268)', () => {
 
 describe('hiding is accessible (#841)', () => {
   test('the menu items, the status message and the Hidden list have no axe violations (light and dark)', async () => {
-    for (const value of ['light', 'dark'] as const) {
-      await scheme(value);
-      expect(matchMedia('(prefers-color-scheme: dark)').matches).toBe(
-        value === 'dark',
-      );
-      resetDashboardRead();
-      hidden = new Map([[1, { until: null }]]);
-      const screen = await render(PullRequests);
-      await expect.poll(() => rowsOf('Pull request 2')).toBe(1);
-      await openDialog('Pull request 2');
+    const inBothSchemes = async () => {
+      for (const value of ['light', 'dark'] as const) {
+        await scheme(value);
+        expect(matchMedia('(prefers-color-scheme: dark)').matches).toBe(
+          value === 'dark',
+        );
+        expect(await violations()).toEqual([]);
+      }
+    };
+    // One mount, as in the test below, so no second mount paints the first
+    // one's kept snapshot (#8734).
+    await open({ 1: { until: null } });
+    await openDialog('Pull request 2');
 
-      expect(await violations()).toEqual([]);
+    await inBothSchemes();
 
-      await chooseFromMenu('Hide this pull request');
-      await press(toggle());
-      await count(listRows).toBe(2);
+    await chooseFromMenu('Hide this pull request');
+    await press(toggle());
+    await count(listRows).toBe(2);
 
-      expect(await violations()).toEqual([]);
-      await screen.unmount();
-    }
+    await inBothSchemes();
   });
 
   test('the "N hidden" switch has no axe violations at 768px (light and dark)', async () => {
