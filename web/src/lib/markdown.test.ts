@@ -1,12 +1,13 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
+import { fastest } from './cpu-time';
 import { renderMarkdown } from './markdown';
 import { repoUrlOf } from './repo-url';
 
-// A wall-clock budget fails on a loaded machine, so the cost of an input that
-// opens comments and never closes them is compared with the cost of the same
-// input with each comment closed. Load slows both alike; a render that goes
-// quadratic on the unclosed ones does not.
+// A wall-clock budget fails on a loaded machine, so the CPU time of an input
+// that opens comments and never closes them is compared with that of the same
+// input with each comment closed. A faster or slower machine moves both alike;
+// a render that goes quadratic on the unclosed ones does not.
 const MAX_SLOWDOWN = 20;
 
 function openerInputs(n: number) {
@@ -21,24 +22,14 @@ function openerInputs(n: number) {
   ];
 }
 
-async function bestOf3(render: (src: string) => Promise<string>, src: string) {
-  let best = Number.POSITIVE_INFINITY;
-  for (let i = 0; i < 3; i++) {
-    const start = performance.now();
-    await render(src);
-    best = Math.min(best, performance.now() - start);
-  }
-  return best;
-}
-
 async function slowdown(
   render: (src: string) => Promise<string>,
   hostile: string,
   baseline: string,
 ) {
   return (
-    (await bestOf3(render, hostile)) /
-    Math.max(await bestOf3(render, baseline), 1)
+    (await fastest(() => render(hostile), 3)) /
+    Math.max(await fastest(() => render(baseline), 3), 1)
   );
 }
 

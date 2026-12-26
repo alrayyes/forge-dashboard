@@ -1,5 +1,5 @@
 /// <reference types="bun" />
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, spyOn, test } from 'bun:test';
 import { fastest, growth } from './cpu-time';
 
 // https://github.com/alrayyes/forge-dashboard/issues/4812
@@ -59,6 +59,35 @@ describe('growth', () => {
       if (stalls.has(++calls)) await Bun.sleep(200);
     };
     expect(await growth(linear, SMALL, LARGE, OPTIONS)).toBeLessThan(LIMIT);
+  }, 30_000);
+
+  // Unit tests share one heap. Without this, the collector walks what earlier
+  // tests left behind during whichever sample happens to trigger it, and a
+  // linear render reads as super-linear.
+  test('collects garbage before each sample, outside the timing', async () => {
+    const events: (string | number)[] = [];
+    // A slow collection, as on a full heap. Timed, it would swamp both sizes.
+    const gc = spyOn(Bun, 'gc').mockImplementation(() => {
+      events.push('collect');
+      burn(20_000_000);
+      return 0;
+    });
+    try {
+      const quadratic = async (n: number) => {
+        events.push(n);
+        for (let i = 0; i < n; i++) burn(n * 8);
+      };
+      expect(
+        await growth(quadratic, SMALL, LARGE, { ...OPTIONS, samples: 2 }),
+      ).toBeGreaterThan(LIMIT);
+    } finally {
+      gc.mockRestore();
+    }
+    // The first run is the warm up, which is not timed.
+    expect(events.slice(1)).toEqual([
+      ...['collect', SMALL, 'collect', LARGE],
+      ...['collect', SMALL, 'collect', LARGE],
+    ]);
   }, 30_000);
 
   test('ignores one heavy sample at the large size', async () => {
