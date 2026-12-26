@@ -38,6 +38,7 @@ type needsYouHideRequest struct {
 var hiddenKinds = []settings.HiddenKind{
 	settings.HiddenSecretAlert, settings.HiddenVulnerabilityReport, settings.HiddenOfflineRunner,
 	settings.HiddenFailedDeployment, settings.HiddenAccessChange, settings.HiddenPushMirror,
+	settings.HiddenScheduledFailure,
 }
 
 // readNeedsYouItems reads and checks which items are asked about, and answers

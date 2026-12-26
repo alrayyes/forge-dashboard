@@ -21,6 +21,9 @@ type ScheduledRun struct {
 	Commit string
 	// FinishedAt is zero when the forge didn't say.
 	FinishedAt time.Time
+	// FailingSince is when the streak of failures this run is in began: the
+	// finish of the first one since a run passed. The store dates it.
+	FailingSince time.Time
 }
 
 // ScheduledFailure is a scheduled workflow whose newest finished run failed.
@@ -30,10 +33,13 @@ type ScheduledFailure struct {
 	URL        string     `json:"url"`
 	Commit     string     `json:"commit"`
 	FinishedAt *time.Time `json:"finishedAt"`
+	// HideID names the streak of failures, so a hide of it holds over later
+	// failed runs and ends with the first that passes.
+	Hiding
 }
 
 // ScheduledRunRecorder keeps the newest finished scheduled run of each
-// workflow.
+// workflow. It may be handed the runs since the last pass, oldest first.
 type ScheduledRunRecorder interface {
 	RecordScheduledRun(ctx context.Context, run ScheduledRun) error
 }

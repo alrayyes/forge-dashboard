@@ -2,6 +2,7 @@ package forgejo_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -27,9 +28,10 @@ func scheduled(id int, workflow, status string) map[string]any {
 }
 
 // The runs list the row is read from holds the scheduled runs of older commits,
-// so the newest finished one of each workflow is recorded from it, with no
-// request of its own.
-func TestReadMainBranch_RecordsTheNewestFinishedScheduledRunOfEachWorkflow(t *testing.T) {
+// so each workflow's are recorded from it, with no request of its own: the
+// finished ones back to the newest that passed, oldest first, so that a pass
+// between two reads still ends a streak of failures.
+func TestReadMainBranch_RecordsEachWorkflowsScheduledRunsSinceItLastPassed(t *testing.T) {
 	t.Parallel()
 
 	pushed := actionRun(9, "main", "cafef00d", "success", started, stopped)
@@ -40,6 +42,7 @@ func TestReadMainBranch_RecordsTheNewestFinishedScheduledRunOfEachWorkflow(t *te
 		scheduled(6, "weekly.yml", "cancelled"),
 		scheduled(5, "weekly.yml", "success"),
 		scheduled(4, "nightly.yml", "success"),
+		scheduled(3, "nightly.yml", "failure"),
 	}}
 	client := srv.start(t)
 	var got scheduledRecorder
@@ -49,15 +52,16 @@ func TestReadMainBranch_RecordsTheNewestFinishedScheduledRunOfEachWorkflow(t *te
 	require.NoError(t, err)
 
 	assert.Equal(t, dashboard.MainBranchPassed, row.Status)
-	require.Len(t, got, 2)
-	assert.Equal(t, "nightly.yml", got[0].Workflow)
-	assert.Equal(t, int64(7), got[0].RunID)
-	assert.True(t, got[0].Failed)
-	assert.Equal(t, "alrayyes/a", got[0].Repo)
-	assert.Equal(t, dashboard.ForgeForgejo, got[0].Forge)
-	assert.Equal(t, "https://forge.example/alrayyes/a/actions/runs/7", got[0].URL)
-	assert.False(t, got[0].FinishedAt.IsZero())
-	assert.Equal(t, "weekly.yml", got[1].Workflow)
-	assert.Equal(t, int64(5), got[1].RunID)
-	assert.False(t, got[1].Failed)
+	require.Len(t, got, 3)
+	recorded := map[string][]int64{}
+	for _, r := range got {
+		recorded[r.Workflow] = append(recorded[r.Workflow], r.RunID)
+	}
+	assert.Equal(t, map[string][]int64{"nightly.yml": {4, 7}, "weekly.yml": {5}}, recorded)
+	i := slices.IndexFunc(got, func(r dashboard.ScheduledRun) bool { return r.RunID == 7 })
+	assert.True(t, got[i].Failed)
+	assert.Equal(t, "alrayyes/a", got[i].Repo)
+	assert.Equal(t, dashboard.ForgeForgejo, got[i].Forge)
+	assert.Equal(t, "https://forge.example/alrayyes/a/actions/runs/7", got[i].URL)
+	assert.False(t, got[i].FinishedAt.IsZero())
 }

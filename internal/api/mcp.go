@@ -189,9 +189,8 @@ func newMCPServer(deps Deps) *mcp.Server {
 			"two are read separately, so they can differ briefly. A row does not " +
 			"repeat those jobs as runs: call get_main_branch_checks for them. " +
 			"scheduledFailures names each scheduled workflow that failed the last time a " +
-			"finished run of it passed or failed, which status may not reflect. " +
-			"Read-only: this app never writes to either " +
-			"forge through this tool. Reads the snapshot the background refresh " +
+			"finished run of it passed or failed, which status may not reflect. An " +
+			"entry hidden on the page is marked hidden, with any hiddenUntil. Read-only: this app never writes to either forge through this tool. Reads the snapshot the background refresh " +
 			"already holds, so it costs no forge budget however often you call it.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, mainBranchesResponse, error) {
 		// The page orders its own rows, so the tool does the same for its caller.

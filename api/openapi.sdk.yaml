@@ -11750,9 +11750,24 @@ components:
           description: When the commit was made, or null when the forge didn't say.
     ScheduledFailure:
       type: object
-      required: [workflow, url, commit, finishedAt]
+      required: [workflow, url, commit, finishedAt, hideId]
       description: A scheduled workflow whose newest finished run failed.
       properties:
+        hideId:
+          type: string
+          description: |
+            Names this workflow's streak of failures to POST
+            /api/v1/needs-you/hide and /unhide, as kind `scheduledFailure`. It
+            holds over later failed runs, and over cancelled and skipped ones. A
+            failure after a run that passed has another one. Send it back as it
+            is, and don't read anything into it.
+        hidden:
+          type: boolean
+          description: True while this item is hidden. Absent otherwise.
+        hiddenUntil:
+          type: string
+          format: date-time
+          description: When the hide ends by itself. Absent when it has no end.
         workflow:
           type: string
           description: The workflow's file name, such as "nightly.yml".

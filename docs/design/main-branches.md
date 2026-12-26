@@ -758,10 +758,22 @@ server keeps each workflow's newest finished scheduled run itself. A row lists t
 failed ones under `scheduledFailures`: the workflow's file name, the run's
 page, its commit and when it finished. No page shows them yet.
 
+Each entry can be hidden like the other Needs you items, under the kind
+`scheduledFailure`. The hide names the streak of failures, dated from the first
+one since a run passed, so a nightly that keeps failing stays hidden. A cancelled
+or skipped run doesn't restart the streak. A passing run ends it, the hide is
+forgotten, and the next failure shows.
+
+A run alone moves nothing else on the board, so its delivery republishes, and a
+stream says `needsYou` when the listed runs change.
+
 A later successful run of the same workflow removes the entry, and so does a
 rerun of the failed run that passes. A cancelled or skipped run changes
 nothing. An entry has no age limit: a workflow that's deleted or disabled after
 failing keeps it.
+
+Only the newest finished run of each workflow is kept. So a pass that GitHub
+delivers after a later failure doesn't restart that failure's streak.
 
 The server learns of these runs without a request of its own. Both forges send
 a delivery when a run finishes, and on Forgejo the runs list a row's read

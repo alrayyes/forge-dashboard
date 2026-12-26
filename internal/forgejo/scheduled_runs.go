@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"slices"
 	"strings"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -13,8 +14,8 @@ import (
 // field names what registered the schedule, usually a push, so it can't tell.
 const scheduleTrigger = "schedule"
 
-// SetScheduledRunRecorder makes ReadMainBranch hand r the newest finished
-// scheduled run of each workflow its runs list holds, at no extra request.
+// SetScheduledRunRecorder makes ReadMainBranch hand r the finished
+// scheduled runs of each workflow its runs list holds, at no extra request.
 func (c *Client) SetScheduledRunRecorder(r dashboard.ScheduledRunRecorder) {
 	c.scheduledRuns = r
 }
@@ -34,19 +35,23 @@ func (r *branchRun) scheduledRun(repo string) (dashboard.ScheduledRun, bool) {
 	}, true
 }
 
-// recordScheduledRuns records from runs, newest first, the newest finished
-// scheduled run of each workflow.
+// recordScheduledRuns records from runs, newest first, each workflow's finished
+// scheduled runs back to the newest that passed, oldest first.
 func (c *Client) recordScheduledRuns(ctx context.Context, repo dashboard.RepoRef, runs []*branchRun) {
 	if c.scheduledRuns == nil {
 		return
 	}
-	recorded := map[string]bool{}
+	passed := map[string]bool{}
+	var since []dashboard.ScheduledRun
 	for _, r := range runs {
 		run, ok := r.scheduledRun(repo.FullName)
-		if !ok || recorded[run.Workflow] {
+		if !ok || passed[run.Workflow] {
 			continue
 		}
-		recorded[run.Workflow] = true
+		passed[run.Workflow] = !run.Failed
+		since = append(since, run)
+	}
+	for _, run := range slices.Backward(since) {
 		if err := c.scheduledRuns.RecordScheduledRun(ctx, run); err != nil {
 			slog.Warn("storing a scheduled run failed", "forge", dashboard.ForgeForgejo, "repo", repo.FullName, "error", err)
 		}

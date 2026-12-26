@@ -246,6 +246,24 @@ func TestSubjectFeed_NeedsYouOnceTheRepositoriesArrive(t *testing.T) {
 	assert.False(t, f.needsYou(0, true))
 }
 
+// A hide is not news of a failure: the row's own subject event carries it.
+func TestDigestOf_AHiddenScheduledFailureIsTheSameFailure(t *testing.T) {
+	t.Parallel()
+
+	of := func(hiding dashboard.Hiding) string {
+		var r dashboardResponse
+		r.MainBranches.Branches = []dashboard.MainBranch{{
+			Forge: dashboard.ForgeGitHub, FullName: "o/r",
+			ScheduledFailures: []dashboard.ScheduledFailure{{Workflow: "nightly.yml", Hiding: hiding}},
+		}}
+
+		return digestOf(r).scheduled
+	}
+
+	assert.Equal(t, of(dashboard.Hiding{HideID: "nightly.yml@1"}), of(dashboard.Hiding{HideID: "nightly.yml@1", Hidden: true}))
+	assert.NotEqual(t, of(dashboard.Hiding{HideID: "nightly.yml@1"}), of(dashboard.Hiding{HideID: "nightly.yml@2"}))
+}
+
 func TestSubjectFeed_NeedsNothingWhenTheFirstSnapshotHasRepositories(t *testing.T) {
 	t.Parallel()
 

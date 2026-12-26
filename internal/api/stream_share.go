@@ -76,6 +76,8 @@ type boardDigest struct {
 	// comparison.
 	board []byte
 	resp  dashboardResponse
+	// scheduled is which scheduled runs the rows list as failed.
+	scheduled string
 
 	boardOnce sync.Once
 	boardMsg  streamEvent
@@ -92,7 +94,7 @@ func (d *boardDigest) boardMessage() streamEvent {
 }
 
 func digestOf(r dashboardResponse) *boardDigest {
-	d := &boardDigest{resp: r}
+	d := &boardDigest{resp: r, scheduled: scheduledFingerprint(r.MainBranches.Branches)}
 	add := func(id, full subjectEvent, data any) {
 		raw, _ := json.Marshal(data)
 		key := fmt.Sprintf("%s|%s|%s|%s|%d", id.Kind, id.Forge, id.Repo, id.Branch, numberOf(id))
