@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 
@@ -76,8 +77,8 @@ func handlePullRequestMerge(deps Deps) http.HandlerFunc {
 		}
 		defer release()
 
-		err := merger.MergePullRequest(r.Context(), t.owner, t.name, t.req.Number, req.ExpectedHeadSHA)
-		recordForgeWrite(r.Context(), deps, forgeWrite{operation: "merge", forge: t.req.Forge, repo: t.req.FullName, number: t.req.Number, err: err})
+		operation, err := mergeOrEnqueue(r.Context(), merger, t, req.ExpectedHeadSHA)
+		recordForgeWrite(r.Context(), deps, forgeWrite{operation: operation, forge: t.req.Forge, repo: t.req.FullName, number: t.req.Number, err: err})
 		if err != nil {
 			slog.Warn("pull request merge failed", "forge", t.req.Forge, "repo", t.req.FullName, "number", t.req.Number, "error", err)
 			writeActionRefusal(r.Context(), w, merger, dashboard.PullRequestActionMerge, t.owner, t.name, t.req.Number, err)
@@ -85,18 +86,46 @@ func handlePullRequestMerge(deps Deps) http.HandlerFunc {
 			return
 		}
 
-		deps.Service.MarkMerged(dashboard.Forge(t.req.Forge), t.req.FullName, t.req.Number)
-		if !req.DeleteBranch {
-			w.WriteHeader(http.StatusNoContent)
+		if operation == operationEnqueue {
+			// Still open until the queue merges it. Deleting its branch now
+			// would take it out of the queue.
+			writeJSON(w, http.StatusAccepted, map[string]bool{"queued": true})
 
 			return
 		}
 
-		deletion := deleteMergedBranch(r.Context(), src, t)
-		writeJSON(w, http.StatusOK, map[string]branchDeletionBody{
-			"branchDeletion": {Outcome: string(deletion.Outcome), Reason: string(deletion.Reason)},
-		})
+		finishMerge(w, r, deps, src, t, req.DeleteBranch)
 	}
+}
+
+// finishMerge answers a merge that happened: it drops the pull request from
+// the board and deletes its source branch when the request asked for that.
+func finishMerge(w http.ResponseWriter, r *http.Request, deps Deps, src dashboard.Source, t actionTarget, deleteBranch bool) {
+	deps.Service.MarkMerged(dashboard.Forge(t.req.Forge), t.req.FullName, t.req.Number)
+	if !deleteBranch {
+		w.WriteHeader(http.StatusNoContent)
+
+		return
+	}
+
+	deletion := deleteMergedBranch(r.Context(), src, t)
+	writeJSON(w, http.StatusOK, map[string]branchDeletionBody{
+		"branchDeletion": {Outcome: string(deletion.Outcome), Reason: string(deletion.Reason)},
+	})
+}
+
+const operationEnqueue = "enqueue"
+
+// mergeOrEnqueue merges the pull request and names what that did: a base
+// branch with a merge queue takes it into the queue instead, which is not a
+// failure.
+func mergeOrEnqueue(ctx context.Context, merger dashboard.PullRequestMerger, t actionTarget, expectedHeadSHA string) (string, error) {
+	err := merger.MergePullRequest(ctx, t.owner, t.name, t.req.Number, expectedHeadSHA)
+	if errors.Is(err, dashboard.ErrMergeQueued) {
+		return operationEnqueue, nil
+	}
+
+	return "merge", err //nolint:wrapcheck // the refusal the client reads is the forge's own error
 }
 
 // deleteMergedBranch asks the source to delete the branch of a pull request

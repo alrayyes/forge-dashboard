@@ -180,6 +180,9 @@ type Client struct {
 	upToDate dashboard.UpToDateRuleCache
 	// linearHistory is each base branch's linear-history rule, for MergeMethod.
 	linearHistory dashboard.UpToDateRuleCache
+	// mergeQueues holds the base branches that merge through a queue, by
+	// owner/name@branch.
+	mergeQueues sync.Map
 
 	// headChecks remembers what a head commit's checks said that its counts
 	// can't (#5116, #5167).
@@ -994,6 +997,9 @@ func (c *Client) MergePullRequest(ctx context.Context, owner, name string, numbe
 	// which is not always the default branch (a release branch, a stack
 	// parent). A failed lookup falls back to the default branch.
 	base := cmp.Or(pr.GetBase().GetRef(), repo.GetDefaultBranch())
+	if pr != nil && c.hasMergeQueue(owner, name, base) {
+		return c.enqueue(ctx, owner, name, number, pr, expectedHeadSHA)
+	}
 	slog.Debug("github request", "method", http.MethodPut, "url", path)
 	var commitBody string
 	opts := &ghsdk.PullRequestOptions{
@@ -1023,6 +1029,9 @@ func (c *Client) MergePullRequest(ctx context.Context, owner, name string, numbe
 		refused := asClientError(c.restError(ctx, http.MethodPut, path, mergeResp, err))
 		if c.headMovedSince(ctx, owner, name, number, expectedHeadSHA, err) {
 			return fmt.Errorf("%w: %w", dashboard.ErrHeadMoved, refused)
+		}
+		if pr != nil && refusedForMergeQueue(err) {
+			return c.enqueue(ctx, owner, name, number, pr, expectedHeadSHA)
 		}
 
 		return refused
@@ -2308,6 +2317,8 @@ type graphqlPullRequest struct {
 	// whether enablePullRequestAutoMerge would be accepted (#738). A
 	// pointer so a response without the field maps to unknown, not false.
 	ViewerCanEnableAutoMerge *bool `json:"viewerCanEnableAutoMerge"`
+	// IsMergeQueueEnabled says the base branch merges through a queue.
+	IsMergeQueueEnabled bool `json:"isMergeQueueEnabled"`
 	// The three review fields ride on the existing query, so review state
 	// costs no per-PR calls (#683). ReviewDecision is null when no review
 	// is required by branch protection; the two pointers being nil means
@@ -2662,6 +2673,7 @@ query($cursor: String, $since: DateTime) {
               enabledBy { __typename login }
             }
             viewerCanEnableAutoMerge
+            isMergeQueueEnabled
             reviewDecision
             reviewRequests(first: 20) {
               totalCount
@@ -2845,6 +2857,7 @@ const appRepoFieldsTemplate = `
           enabledBy { __typename login }
         }
         viewerCanEnableAutoMerge
+        isMergeQueueEnabled
         reviewDecision
         reviewRequests(first: 20) {
           totalCount
@@ -3931,8 +3944,9 @@ func (c *Client) fetchViaGraphQL(ctx context.Context) dashboard.Result {
 	c.withCheckedCommits(ctx, fetched)
 	c.withNewestRuns(ctx, fetched)
 	advisories := <-advisoriesDone
-	result.Repos = c.repoRows(tracked, probes)
 	c.appendFetched(ctx, &result, fetched, issuesByRepo, advisories)
+	// After the pull requests: a stamp keeps what reading them learned.
+	result.Repos = c.repoRows(tracked, probes)
 
 	return result
 }
@@ -4881,6 +4895,7 @@ const pullRequestFields = `        number
           enabledBy { __typename login }
         }
         viewerCanEnableAutoMerge
+        isMergeQueueEnabled
         reviewDecision
         reviewRequests(first: 20) {
           totalCount

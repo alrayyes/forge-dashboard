@@ -140,11 +140,28 @@ func (m StackMerger) merge(ctx context.Context, job MergeStackJob) (MergeStackJo
 		// A click or the background pass is merging it; the next pass looks again.
 		return job, nil
 	}
+	if errors.Is(err, ErrMergeQueued) {
+		return m.queued(ctx, job, n)
+	}
 	if err != nil {
 		return m.backOff(ctx, job, n, err, merging)
 	}
 
 	return m.merged(ctx, job)
+}
+
+// queued ends the job at member n, which is in the merge queue but not merged,
+// so no child may be pointed at the base yet. With no member above it there is
+// nothing left to do, and the job is done with n still to merge.
+func (m StackMerger) queued(ctx context.Context, job MergeStackJob, n int) (MergeStackJob, error) {
+	if job.Step < len(job.Members)-1 {
+		return m.fail(ctx, job, ActionNotMergeable, fmt.Sprintf("#%d was added to the merge queue. Merge what's left of the stack once it has merged.", n))
+	}
+	at := m.Now().UTC()
+	job.Status, job.Phase, job.Code, job.RetryAt, job.FinishedAt = MergeStackDone, "", "", nil, &at
+	job.Message = fmt.Sprintf("#%d was added to the merge queue and merges when the queue gets to it.", n)
+
+	return m.save(ctx, job)
 }
 
 // mergeMarked merges member n with its marker held for the call only, released

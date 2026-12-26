@@ -46,6 +46,19 @@ export function createMergeRun(page: {
   refreshUrl: () => string;
   applySnapshot: (data: DashboardSnapshot, fresh: boolean) => void;
 }) {
+  // Nothing has merged yet, so the row stays until the queue merges it.
+  function queued(key: string, fkey: string): Promise<void> {
+    delete page.states[key];
+    page.closeDialogOf(key);
+    page.feedback.update(fkey, {
+      phase: 'done',
+      message: 'Added to the merge queue.',
+      toast: true,
+      announce: 'Added to the merge queue.',
+    });
+    return page.refreshBoard();
+  }
+
   // `draw` puts the board that shows it in place before it is said.
   function merged(key: string, fkey: string, draw?: () => void) {
     delete page.states[key];
@@ -144,7 +157,8 @@ export function createMergeRun(page: {
     page.redraw();
 
     void postMerge(item, shownHead)
-      .then(() => {
+      .then((outcome) => {
+        if (outcome === 'queued') return queued(key, fkey);
         merged(key, fkey);
         // The row leaves now; the snapshot that follows can be slow to answer
         // (#6431). A refresh that fails is not a failed action.

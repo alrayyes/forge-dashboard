@@ -27,6 +27,7 @@ type mergePullRequestInput struct {
 // there only when deleteBranch asked for one.
 type mergePullRequestOutput struct {
 	Merged         bool                `json:"merged"`
+	Queued         bool                `json:"queued,omitempty" jsonschema:"true when the pull request was added to the merge queue and hasn't merged yet"`
 	BranchDeletion *branchDeletionBody `json:"branchDeletion,omitempty"`
 }
 
@@ -154,13 +155,18 @@ func addMergePullRequestTool(server *mcp.Server, deps Deps) {
 			"expectedHeadSha so a later push isn't merged unseen (refused with head_moved). " +
 			"deleteBranch also deletes the source branch; branchDeletion says what happened " +
 			"to it, and the merge stands whatever it says. Refused with the board's or the " +
-			"forge's code, such as conflict, checks_failing or blocked_by_protection. Take " +
+			"forge's code, such as conflict, checks_failing or blocked_by_protection. On a " +
+			"branch with a merge queue the pull request is added to the queue instead " +
+			"(queued true, merged false) and its branch is kept. Take " +
 			"forge, fullName and number from get_dashboard.",
 		Annotations: actionAnnotations(true, false),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, input mergePullRequestInput) (*mcp.CallToolResult, mergePullRequestOutput, error) {
 		res, err := runActionHandler(ctx, handler, input)
 		if err != nil {
 			return nil, mergePullRequestOutput{}, err
+		}
+		if res.status == http.StatusAccepted {
+			return nil, mergePullRequestOutput{Queued: true}, nil
 		}
 		out := mergePullRequestOutput{Merged: true}
 		if res.status == http.StatusOK && res.Len() > 0 {

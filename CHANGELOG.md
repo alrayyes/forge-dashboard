@@ -1,5 +1,24 @@
 # Changelog
 
+## [26.9.0](https://github.com/alrayyes/forge-dashboard/compare/v26.8.0...v26.9.0) (2026-12-26)
+
+
+### Features
+
+* **web:** show required and optional GitHub App permissions apart ([#8794](https://github.com/alrayyes/forge-dashboard/issues/8794)) ([8675d88](https://github.com/alrayyes/forge-dashboard/commit/8675d88e5803acaf8667c14f0030c77988affed6))
+
+## [26.8.0](https://github.com/alrayyes/forge-dashboard/compare/v26.7.0...v26.8.0) (2026-12-26)
+
+
+### Features
+
+* approve a held run or deployment ([#8777](https://github.com/alrayyes/forge-dashboard/issues/8777)) ([4b4306c](https://github.com/alrayyes/forge-dashboard/commit/4b4306c99cd3686158ba06505c5047a17733246e))
+
+
+### Bug Fixes
+
+* add to the merge queue when a branch requires one ([#8797](https://github.com/alrayyes/forge-dashboard/issues/8797)) ([b76ac35](https://github.com/alrayyes/forge-dashboard/commit/b76ac3584549adf64825482323adbdd853fc839c))
+
 ## [26.7.0](https://github.com/alrayyes/forge-dashboard/compare/v26.6.0...v26.7.0) (2026-12-26)
 
 

@@ -722,18 +722,11 @@ test('missing permissions are named, optional ones are kept out of the warning',
     }),
   );
   const screen = await render(GitHubAppCard, {});
+  const warning = screen.getByRole('group', { name: /Required: 1 missing/ });
   await expect
-    .element(
-      screen.getByText('Pull requests: needs write access, has read access'),
-    )
-    .toBeVisible();
-  await expect
-    .element(
-      screen
-        .getByRole('group', { name: /Permissions missing/ })
-        .getByText(/Workflows/),
-    )
-    .not.toBeInTheDocument();
+    .element(warning.getByRole('listitem'))
+    .toMatchTextContent(/Pull requests.*Merge and close.*Needs write/);
+  await expect.element(warning.getByText(/Workflows/)).not.toBeInTheDocument();
 });
 
 test('optional permissions not granted are a quiet note, not a warning', async () => {
@@ -754,13 +747,13 @@ test('optional permissions not granted are a quiet note, not a warning', async (
   );
   const screen = await render(GitHubAppCard, {});
   await expect
-    .element(screen.getByText('Optional permissions not granted'))
+    .element(screen.getByText('Optional: 1 not turned on'))
     .toBeVisible();
   await expect
-    .element(screen.getByText('Security events: code scanning alerts'))
-    .toBeVisible();
+    .element(screen.getByRole('listitem'))
+    .toMatchTextContent(/Code scanning alerts.*Needs read/);
   await expect
-    .element(screen.getByRole('group', { name: /Permissions missing/ }))
+    .element(screen.getByRole('group', { name: /Required:/ }))
     .not.toBeInTheDocument();
 });
 
@@ -829,7 +822,7 @@ test('permissions that were not checked, or none missing, say nothing', async ()
     .element(screen.getByText('demo-forge-board').first())
     .toBeVisible();
   await expect
-    .element(screen.getByText(/needs (read|write) access/))
+    .element(screen.getByText(/Needs (read|write)/))
     .not.toBeInTheDocument();
 });
 
@@ -857,8 +850,12 @@ test('each installation lacking a permission is named with it', async () => {
   const screen = await render(GitHubAppCard, {});
 
   await expect
-    .element(screen.getByRole('listitem').filter({ hasText: 'acme-demo' }))
-    .toMatchTextContent(/Contents: needs read access, has no access/);
+    .element(
+      screen.getByRole('group', {
+        name: /Required: 1 not accepted on acme-demo/,
+      }),
+    )
+    .toMatchTextContent(/Contents.*Needs read/);
   await expect
     .element(screen.getByText(/globex-demo.*couldn't be checked/))
     .toBeVisible();
@@ -891,13 +888,13 @@ test('each installation is told apart for the optional permissions it has not ac
   const screen = await render(GitHubAppCard, {});
 
   await expect
-    .element(screen.getByText('Optional permissions not accepted'))
+    .element(screen.getByText('Optional: 1 not accepted on acme-demo'))
     .toBeVisible();
   await expect
-    .element(screen.getByRole('listitem').filter({ hasText: 'acme-demo' }))
-    .toMatchTextContent(/Security events: code scanning alerts/);
+    .element(screen.getByRole('listitem'))
+    .toMatchTextContent(/Code scanning alerts.*Needs read/);
   await expect
-    .element(screen.getByText(/haven't accepted everything the board needs/))
+    .element(screen.getByRole('group', { name: /Required:/ }))
     .not.toBeInTheDocument();
 });
 
@@ -1130,11 +1127,11 @@ test('missing permissions are a warning under the name, with Check again', async
   };
   const screen = await render(GitHubAppCard, {});
 
-  const warning = screen.getByRole('group', { name: /Permissions missing/ });
+  const warning = screen.getByRole('group', { name: /Required: \d+ missing/ });
   await expect.element(warning).toBeVisible();
   await expect
     .element(warning)
-    .toMatchTextContent(/Pull requests: needs write access, has read access/);
+    .toMatchTextContent(/Pull requests.*Needs write/);
   await expect
     .element(warning.getByRole('link', { name: /Open the app on GitHub/ }))
     .toHaveAttribute('target', '_blank');
@@ -1166,7 +1163,7 @@ test('a failed check again says so and keeps the warning', async () => {
     .toMatchTextContent(/could not be checked just now/);
   await expect.element(button(screen, 'Check again')).toBeVisible();
   await expect
-    .element(screen.getByRole('group', { name: /Permissions missing/ }))
+    .element(screen.getByRole('group', { name: /Required: \d+ missing/ }))
     .toBeVisible();
 });
 
@@ -1395,3 +1392,46 @@ test('Cancel forgets a key that came from a file', async () => {
   await open.click();
   await expect.element(field(screen, 'Private key')).toHaveValue('');
 });
+
+for (const width of [320, 390, 768, 1280]) {
+  test(`the permission rows fit ${width}px and pass axe`, async () => {
+    await page.viewport(width, 900);
+    const wanted = (name: string, optional: boolean) => ({
+      name,
+      required: 'write',
+      granted: 'none',
+      optional,
+    });
+    const lacking = [
+      wanted('actions', false),
+      wanted('repository_advisories', true),
+    ];
+    server(
+      status({
+        app: {
+          ...app,
+          missingPermissions: [wanted('issues', false)],
+          installations: [
+            {
+              id: 2,
+              accountLogin: 'an-organization-with-a-very-long-demo-name',
+              settingsUrl: INSTALLATION_PAGE,
+              missingPermissions: lacking,
+            },
+          ],
+        },
+      }),
+    );
+    const screen = await render(GitHubAppCard, {});
+    await expect
+      .element(screen.getByText('Repository security advisories'))
+      .toBeVisible();
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+    // Inside a warning the rows line up with its title, with no list indent.
+    const left = (element: Element) => element.getBoundingClientRect().left;
+    const title = screen.getByText('Required: 1 missing').element();
+    const row = screen.getByText('Issues', { exact: true }).element();
+    expect(left(row)).toBe(left(title));
+    await expectNoViolations();
+  });
+}
