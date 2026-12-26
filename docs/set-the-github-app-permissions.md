@@ -40,11 +40,10 @@ The Branches page lists what accounts haven't accepted, optional
 ones too. **Not now** hides it until that changes.
 
 For an App saved in the board, the GitHub card in **Settings, Connections**
-lists each permission the App or an installation lacks, for example "Pull
-requests: needs write access, has read access". Accept a change on that
-installation's page. An organization that hasn't still lacks it, even when the
-App's list is complete. Optional ones are listed apart, with links to the App's
-permissions and each installation's settings.
+lists what the App lacks, with the level each needs, under **Required: N
+missing** or **Optional: N not turned on**. Everything else works without the
+optional ones. An installation that hasn't accepted a permission gets the same
+lists under its account's name. Accept it on that installation's page.
 
 ## Not Found on a repository
 

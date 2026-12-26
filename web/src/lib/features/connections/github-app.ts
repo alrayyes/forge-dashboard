@@ -10,11 +10,8 @@ type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
 
 const URL_PATH = '/api/v1/connections/github/app';
 
-type MissingPermission = {
-  name: string;
-  need: 'read' | 'write';
-  have: 'none' | 'read';
-};
+// A permission the board has less of than it asks for, with the level to set.
+export type MissingPermission = { name: string; need: 'read' | 'write' };
 
 export type InstallationView = {
   id: number;
@@ -23,8 +20,8 @@ export type InstallationView = {
   // Null when its permissions could not be checked.
   missing: MissingPermission[] | null;
   // The optional permissions the app has and this installation has not
-  // accepted, by name.
-  optional: string[];
+  // accepted.
+  optional: MissingPermission[];
   // Its settings page on GitHub; '' when unknown, or not an https link.
   settingsUrl: string;
 };
@@ -44,9 +41,9 @@ export type AppView = {
   // The permissions the app has less of than the board needs, optional ones
   // left out. Empty when none, or when they could not be checked.
   missing: MissingPermission[];
-  // The optional permissions the app has less of, by name, for a quiet note
-  // apart from the warning. Empty when none, or when not checked.
-  optionalMissing: string[];
+  // The optional permissions the app has less of, for a quiet note apart from
+  // the warning. Empty when none, or when not checked.
+  optionalMissing: MissingPermission[];
   // The server could check the app's permissions: false for `null`, which is
   // not the same as none missing.
   checked: boolean;
@@ -92,33 +89,19 @@ function httpsOnly(v: unknown): string {
   }
 }
 
-// Only what the board warns about: a permission the app has less of and the
-// board needs. An entry this page can't read is skipped, not guessed at.
-function missingOf(raw: unknown): MissingPermission[] {
+// The permissions the app has less of than asked, the ones the board warns
+// about (`optional` false) or the ones it can do without. An entry this page
+// can't read is skipped, not guessed at.
+function missingOf(raw: unknown, optional = false): MissingPermission[] {
   if (!Array.isArray(raw)) return [];
   const out: MissingPermission[] = [];
   for (const p of raw) {
-    if (!isObject<Unchecked<'GitHubAppPermission'>>(p) || p.optional !== false)
-      continue;
+    if (!isObject<Unchecked<'GitHubAppPermission'>>(p)) continue;
+    if (p.optional !== optional) continue;
     if (typeof p.name !== 'string' || !p.name) continue;
     if (p.required !== 'read' && p.required !== 'write') continue;
     if (p.granted !== 'none' && p.granted !== 'read') continue;
-    out.push({ name: p.name, need: p.required, have: p.granted });
-  }
-  return out;
-}
-
-// The optional permissions the app has less of: what the board can do without,
-// but would do more with. An entry this page can't read is skipped.
-function optionalNamesOf(raw: unknown): string[] {
-  if (!Array.isArray(raw)) return [];
-  const out: string[] = [];
-  for (const p of raw) {
-    if (!isObject<Unchecked<'GitHubAppPermission'>>(p) || p.optional !== true)
-      continue;
-    if (typeof p.name !== 'string' || !p.name) continue;
-    if (p.granted !== 'none' && p.granted !== 'read') continue;
-    out.push(p.name);
+    out.push({ name: p.name, need: p.required });
   }
   return out;
 }
@@ -131,14 +114,15 @@ function installationsOf(
   appLacks: string[],
 ): InstallationView[] {
   if (!Array.isArray(raw)) return [];
+  const appAsks = (p: MissingPermission) => !appLacks.includes(p.name);
   const out: InstallationView[] = [];
   for (const i of raw) {
     if (!isObject<Unchecked<'GitHubAppInstallation'>>(i)) continue;
     if (typeof i.id !== 'number') continue;
     const read = i.missingPermissions;
     if (read !== null && !Array.isArray(read)) continue;
-    const missing = read === null ? null : missingOf(read);
-    const optional = optionalNamesOf(read).filter((n) => !appLacks.includes(n));
+    const missing = read === null ? null : missingOf(read).filter(appAsks);
+    const optional = missingOf(read, true).filter(appAsks);
     if (missing?.length === 0 && optional.length === 0) continue;
     const name = text(i.accountLogin) || `Installation ${i.id}`;
     const settingsUrl = httpsOnly(i.settingsUrl);
@@ -150,6 +134,8 @@ function installationsOf(
 function appOf(raw: unknown): AppView | null {
   if (!isObject<Unchecked<'GitHubApp'>>(raw) || typeof raw.appId !== 'number')
     return null;
+  const missing = missingOf(raw.missingPermissions);
+  const optionalMissing = missingOf(raw.missingPermissions, true);
   return {
     name: nameOf(raw.name, raw.slug, raw.appId),
     named: text(raw.name) !== '' || text(raw.slug) !== '',
@@ -157,53 +143,75 @@ function appOf(raw: unknown): AppView | null {
     permissionsUrl: httpsOnly(raw.permissionsUrl),
     webhook:
       raw.webhook === 'set' || raw.webhook === 'not_set' ? raw.webhook : '',
-    missing: missingOf(raw.missingPermissions),
-    optionalMissing: optionalNamesOf(raw.missingPermissions),
+    missing,
+    optionalMissing,
     checked: Array.isArray(raw.missingPermissions),
     installations: installationsOf(
       raw.installations,
-      optionalNamesOf(raw.missingPermissions),
+      [...missing, ...optionalMissing].map((p) => p.name),
     ),
   };
 }
 
-// GitHub's permission names, said as words: pull_requests is Pull requests.
-function permissionWords(name: string): string {
-  const words = name.replace(/_/g, ' ');
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
-
-// One line per permission the app lacks, for a first-timer: what the board
-// needs, what the app has.
-export function missingPermissionLines(app: {
-  missing: MissingPermission[];
-}): string[] {
-  return app.missing.map(
-    (p) =>
-      `${permissionWords(p.name)}: needs ${p.need} access, has ${
-        p.have === 'none' ? 'no' : p.have
-      } access`,
-  );
-}
-
-// What each optional permission switches on, so the note says what the person
-// gains rather than naming GitHub's setting alone.
-const UNLOCKS: Record<string, string> = {
-  secret_scanning_alerts: 'leaked secrets',
-  security_events: 'code scanning alerts',
-  vulnerability_alerts: 'vulnerability reports',
-  deployments: 'failed deployments',
-  repository_advisories: 'repository advisories',
+// Each permission under the name GitHub's own settings page gives it, and what
+// the board uses it for.
+const PERMISSIONS: Record<string, { label: string; gives: string }> = {
+  contents: {
+    label: 'Contents',
+    gives: 'Merge pull requests and update branches',
+  },
+  issues: { label: 'Issues', gives: 'Close, reopen and comment on issues' },
+  pull_requests: {
+    label: 'Pull requests',
+    gives: 'Merge and close pull requests',
+  },
+  repository_hooks: { label: 'Webhooks', gives: 'Instant updates' },
+  actions: { label: 'Actions', gives: 'See, rerun and cancel runs' },
+  workflows: {
+    label: 'Workflows',
+    gives: 'Update a branch that changes workflow files',
+  },
+  checks: { label: 'Checks', gives: 'Check results' },
+  statuses: {
+    label: 'Commit statuses',
+    gives: 'Check results from other services',
+  },
+  administration: {
+    label: 'Administration',
+    gives: 'Branch protection and required checks',
+  },
+  vulnerability_alerts: {
+    label: 'Dependabot alerts',
+    gives: 'Security alerts on the Branches page',
+  },
+  secret_scanning_alerts: {
+    label: 'Secret scanning alerts',
+    gives: 'Leaked secrets under Needs you',
+  },
+  repository_advisories: {
+    label: 'Repository security advisories',
+    gives: 'Vulnerability reports under Needs you',
+  },
+  security_events: {
+    label: 'Code scanning alerts',
+    gives: 'Code scanning findings',
+  },
+  deployments: {
+    label: 'Deployments',
+    gives: 'What was deployed, and failed deployments',
+  },
+  metadata: { label: 'Metadata', gives: 'The list of your repositories' },
 };
 
-// One line per optional permission the app lacks: its name, and what it adds.
-export function optionalPermissionLines(app: {
-  optionalMissing: string[];
-}): string[] {
-  return app.optionalMissing.map((name) =>
-    UNLOCKS[name]
-      ? `${permissionWords(name)}: ${UNLOCKS[name]}`
-      : permissionWords(name),
+// A permission this page does not know is said as words, with no claim about
+// what it is for.
+export function permissionInfo(name: string): { label: string; gives: string } {
+  const words = name.replace(/_/g, ' ');
+  return (
+    PERMISSIONS[name] ?? {
+      label: words.charAt(0).toUpperCase() + words.slice(1),
+      gives: '',
+    }
   );
 }
 

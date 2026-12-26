@@ -286,7 +286,15 @@ for (const [width, scheme] of [
           id: 1,
           accountLogin: 'an-organization-with-a-very-long-demo-name',
           settingsUrl: '',
-          missingPermissions,
+          missingPermissions: [
+            ...missingPermissions,
+            {
+              name: 'issues',
+              required: 'write',
+              granted: 'read',
+              optional: false,
+            },
+          ],
         },
         {
           id: 2,
@@ -316,27 +324,23 @@ for (const [width, scheme] of [
     await page.goto('/settings.html#connections');
 
     const section = page.locator('.github-app');
-    await expect(
-      section
-        .getByText('Pull requests: needs write access, has read access')
-        .first(),
-    ).toBeVisible();
-    await expect(
-      section.getByText('Checks: needs read access, has no access').first(),
-    ).toBeVisible();
+    const warning = section.getByRole('group', { name: 'Required: 2 missing' });
+    await expect(warning.getByRole('listitem')).toHaveText([
+      /Pull requests.*Needs write/s,
+      /Checks.*Needs read/s,
+    ]);
     await expect(
       section.getByText(/globex-demo: its permissions couldn't be checked/),
     ).toBeVisible();
-    // Optional permissions are not warned about: not in the warning, nor in an
-    // installation's list. They have their own quiet note.
+    // Optional permissions are not warned about: they have their own quiet box.
+    // The installation's block leaves out the three the app itself lacks.
+    await expect(warning.getByText('Workflows')).toHaveCount(0);
     await expect(
-      section
-        .locator('#github-app-missing, .note:not(#github-app-optional)')
-        .getByText(/Workflows/),
-    ).toHaveCount(0);
-    await expect(
-      section.locator('#github-app-optional').getByText(/Workflows/),
-    ).toBeVisible();
+      section.locator('#github-app-optional').getByRole('listitem'),
+    ).toHaveText([/Workflows.*Needs write/s]);
+    await expect(section.getByText(/not accepted on/)).toHaveText([
+      /Required: 1 not accepted on an-organization-with/,
+    ]);
     await expect(
       section.getByText(/The webhook could not be set/),
     ).toBeVisible();
