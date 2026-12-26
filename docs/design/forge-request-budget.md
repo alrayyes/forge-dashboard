@@ -918,7 +918,8 @@ second case costs no request. Forgejo has no such case, so it always reads.
 
 The dashboard keeps what closed in the last 90 days, pull requests and issues
 in separate lists. `GET /api/v1/pull-requests/closed` and
-`GET /api/v1/issues/closed` answer from those lists and never read a forge.
+`GET /api/v1/issues/closed` answer from those lists and never read a forge,
+and so do their `/compact` forms, which carry the same items with less in each.
 Each list is read from a forge when the server starts, then every 15 minutes
 for what changed since. The lists live in memory, so a restart reads the whole
 window again. With more than 10 repositories, each first reads the last two

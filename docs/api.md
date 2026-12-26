@@ -49,7 +49,8 @@ they are listed and `partial` is dropped. Read
 `current`, not `partial`, to tell such an answer from a full read,
 `GET /api/v1/issues/closed` and `GET /api/v1/pull-requests/closed` for what
 closed in the last 90 days, each with its own `ETag`, so an unchanged list answers
-304 to `If-None-Match`,
+304 to `If-None-Match`, and `.../closed/compact` under each for the same items
+packed for the Insights cards (`titles=true` adds numbers and titles),
 `GET /api/v1/main-branches` for
 the CI status of every default branch, `GET`/`PUT
 /api/v1/settings` for the GitHub/Forgejo configuration — the

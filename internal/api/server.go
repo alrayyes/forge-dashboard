@@ -528,6 +528,8 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("POST /api/v1/issues/comment", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handleIssueComment(deps))))
 	mux.Handle("GET /api/v1/issues/closed", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handleClosedIssues(deps))))
 	mux.Handle("GET /api/v1/pull-requests/closed", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handleClosedPullRequests(deps))))
+	mux.Handle("GET /api/v1/issues/closed/compact", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handleCompactClosed(deps, compactClosedIssues))))
+	mux.Handle("GET /api/v1/pull-requests/closed/compact", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handleCompactClosed(deps, compactClosedPullRequests))))
 	mux.Handle("POST /api/v1/references/states", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handleReferenceStates(deps))))
 	mux.Handle("GET /api/v1/issues/details", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handleIssueDetails(deps))))
 
