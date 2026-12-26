@@ -62,6 +62,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'merge',
   },
   {
+    slug: 'run-a-workflow-by-hand',
+    title: 'Run a workflow by hand',
+    description: 'Start a workflow that only runs when you ask.',
+    group: 'understand',
+  },
+  {
     slug: 'merge-stacked-pull-requests',
     title: 'Merge stacked pull requests',
     description: 'Spot a stack, and merge its pull requests in order.',

@@ -374,9 +374,9 @@ checks it).
   [filter it](docs/filter-the-branches-page.md),
   [read the advisory dialog](docs/read-the-advisory-dialog.md),
   [check advisories on Forgejo](docs/check-advisories-on-forgejo.md),
-  [fix advisories that can't be read](docs/fix-advisories-that-cant-be-read.md)
-  and
-  [rerun or cancel a branch pipeline](docs/rerun-or-cancel-a-branch-pipeline.md).
+  [fix advisories that can't be read](docs/fix-advisories-that-cant-be-read.md),
+  [rerun or cancel a branch pipeline](docs/rerun-or-cancel-a-branch-pipeline.md)
+  and [run a workflow by hand](docs/run-a-workflow-by-hand.md).
 - [Main branches: how the page works](docs/design/main-branches.md): the
   reference behind the page and `GET /api/v1/main-branches`.
 - [How the board stays current](docs/how-the-board-stays-current.md),
