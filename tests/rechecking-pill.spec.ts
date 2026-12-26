@@ -284,7 +284,7 @@ for (const [name, size] of [
         branch('plain'),
       ]);
       // Both names the stream sends the rows under.
-      await pushStream(page, { mainBranchPage: next, mainBranches: next });
+      await pushStream(page, { mainBranches: next });
 
       await expect(held).not.toHaveClass(/rechecking/);
       await expect(held.locator('.ci-recheck')).toHaveCount(0);

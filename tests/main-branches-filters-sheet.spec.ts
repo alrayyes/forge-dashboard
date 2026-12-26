@@ -112,7 +112,6 @@ async function mock(page: Page) {
             hideDependencyDashboard: false,
             ignoredTitlesSet: false,
             mainBranches: BOARD,
-            mainBranchPage: BOARD,
             firstRefreshDone: true,
           }),
         ),

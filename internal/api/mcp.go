@@ -167,7 +167,6 @@ func newMCPServer(deps Deps) *mcp.Server {
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, dashboardResponse, error) {
 		res := dashboardFor(ctx, deps, boardView{})
 		res.MainBranches = withoutRunFacts(res.MainBranches)
-		res.MainBranchPage = nil
 		// A count of leaked secrets is for a session; MCP never sees a secret alert.
 		res.CountsByKind.LeakedSecrets = 0
 
