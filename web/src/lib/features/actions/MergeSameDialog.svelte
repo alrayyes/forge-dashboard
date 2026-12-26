@@ -48,6 +48,8 @@ taken off the list, with a note. The run goes on if the dialog is closed.
   let running = $state(false);
   // Why each skipped member was not sent, by its key.
   let skipped = $state.raw<Record<string, string>>({});
+  // Another group was asked for while this run was on.
+  let held = $state(false);
   let openedAt = 0;
   let watcher: MutationObserver | undefined;
 
@@ -85,6 +87,7 @@ taken off the list, with a note. The run goes on if the dialog is closed.
   export function open(next: MergeSameRequest) {
     // A run still going is shown again; a second one does not start beside it.
     if (running) {
+      held = true;
       dialog.showModal();
       close?.focus();
       return;
@@ -96,6 +99,7 @@ taken off the list, with a note. The run goes on if the dialog is closed.
     run = undefined;
     rateLimit = undefined;
     skipped = {};
+    held = false;
     flushSync();
     dialog.showModal();
     openedAt = Date.now();
@@ -188,6 +192,11 @@ taken off the list, with a note. The run goes on if the dialog is closed.
         </li>
       {/each}
     </ul>
+    <p class="merge-same-busy" role="status">
+      {held && running
+        ? "This run is still going. Open another group once it is done."
+        : ""}
+    </p>
     <div class="merge-same-actions">
       <p class="merge-same-summary" role="status">{runSummary(statuses)}</p>
       <button bind:this={close} type="button" onclick={() => dialog.close()}>
@@ -273,7 +282,8 @@ taken off the list, with a note. The run goes on if the dialog is closed.
     color: var(--ink-2);
     overflow-wrap: anywhere;
   }
-  .merge-same-dropped:empty {
+  .merge-same-dropped:empty,
+  .merge-same-busy:empty {
     margin: 0;
   }
   ul {

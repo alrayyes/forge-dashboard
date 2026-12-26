@@ -211,3 +211,29 @@ test('a double tap on the opener does not confirm', async () => {
   vi.useRealTimers();
   await vi.waitFor(() => expect(sent).toHaveLength(2));
 });
+
+test('says why another group did not open while a run is on', async () => {
+  let finish = () => {};
+  const { el, again } = open(
+    [row(1), row(2)],
+    [],
+    () => {},
+    new Promise<void>((done) => {
+      finish = done;
+    }),
+  );
+  press(el, 'Merge 2');
+  flushSync();
+  const note = () => text(el.querySelector('.merge-same-busy'));
+  expect(note()).toBe('');
+
+  el.querySelector('dialog')?.close();
+  again();
+  flushSync();
+
+  expect(note()).toBe(
+    'This run is still going. Open another group once it is done.',
+  );
+  finish();
+  await vi.waitFor(() => expect(note()).toBe(''));
+});
