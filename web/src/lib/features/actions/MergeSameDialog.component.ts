@@ -1,6 +1,7 @@
 import axe from 'axe-core';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, test, vi } from 'vitest';
+import { CONFIRM_GUARD_MS } from '#lib/confirm-arm.js';
 import MergeSameDialog from './MergeSameDialog.svelte';
 import type { MergeOutcome } from './merge-run';
 import type { MergeSameRow } from './merge-same-run';
@@ -10,6 +11,7 @@ import type { MergeSameRow } from './merge-same-run';
 const mounted: ReturnType<typeof mount>[] = [];
 
 afterEach(() => {
+  vi.useRealTimers();
   for (const part of mounted.splice(0)) void unmount(part);
   document.body.replaceChildren();
 });
@@ -30,6 +32,7 @@ function open(
   rows: MergeSameRow[],
   answers: MergeOutcome[] = [],
   onclosed: () => void = () => {},
+  held: Promise<void> = Promise.resolve(),
 ) {
   const el = document.body.appendChild(document.createElement('div'));
   const watch = document.body.appendChild(document.createElement('div'));
@@ -38,29 +41,38 @@ function open(
   flushSync();
   const sent: [string, string][] = [];
   let shown = rows;
-  dialog.open({
+  const request = {
     title: 'chore(deps): update vite to v8.1.0',
     read: () => shown,
     merge: (key: string, head: string) => {
       sent.push([key, head]);
-      return Promise.resolve(answers[sent.length - 1] ?? { kind: 'merged' });
+      return held.then(
+        (): MergeOutcome => answers[sent.length - 1] ?? { kind: 'merged' },
+      );
     },
     watch,
     onclosed,
-  });
+  };
+  const again = () => dialog.open(request);
+  again();
   flushSync();
   const change = async (next: MergeSameRow[]) => {
     shown = next;
     watch.append(document.createElement('i'));
     await vi.waitFor(() => flushSync());
   };
-  return { el, sent, change };
+  return { el, sent, change, again };
 }
 
 const text = (el: Element | null | undefined) =>
   el?.textContent?.replace(/\s+/g, ' ').trim();
 const button = (el: HTMLElement, name: string) =>
   [...el.querySelectorAll('button')].find((b) => text(b) === name);
+// A single press, as a pointer makes it: one straight after opening counts.
+const press = (el: HTMLElement, name: string, detail = 1) =>
+  button(el, name)?.dispatchEvent(
+    new MouseEvent('click', { bubbles: true, detail }),
+  );
 const lines = (el: HTMLElement) => [...el.querySelectorAll('li')].map(text);
 const boxes = (el: HTMLElement) => [
   ...el.querySelectorAll<HTMLInputElement>('input[type=checkbox]'),
@@ -92,7 +104,7 @@ test('unticking changes the count, and merges only what is ticked', async () => 
 
   boxes(el)[0]?.click();
   flushSync();
-  button(el, 'Merge 1')?.click();
+  press(el, 'Merge 1');
 
   await vi.waitFor(() => expect(sent).toEqual([[row(2).key, 'head2']]));
 });
@@ -115,10 +127,12 @@ test('runs one at a time and reports each row', async () => {
     [{ kind: 'merged' }, { kind: 'refused', code: 'head_moved' }],
   );
 
-  button(el, 'Merge 2')?.click();
+  press(el, 'Merge 2');
 
   await vi.waitFor(() =>
-    expect(text(el.querySelector('[role=status]'))).toBe('1 merged, 1 refused'),
+    expect(text(el.querySelector('.merge-same-summary'))).toBe(
+      '1 merged, 1 refused',
+    ),
   );
   expect(sent).toHaveLength(2);
   expect(text(el.querySelector('h2'))).toBe('Merging 2 pull requests');
@@ -136,7 +150,7 @@ test('stops at a rate limit and says when to try again', async () => {
     [{ kind: 'merged' }, { kind: 'refused', code: 'rate_limited', resetsAt }],
   );
 
-  button(el, 'Merge 3')?.click();
+  press(el, 'Merge 3');
 
   await vi.waitFor(() =>
     expect(text(el.querySelector('.merge-same-intro'))).toBe(
@@ -177,7 +191,23 @@ test('has no accessibility violations, confirming and running', async () => {
     ).violations;
 
   expect(await violations()).toEqual([]);
-  button(el, 'Merge 1')?.click();
+  press(el, 'Merge 1');
   await vi.waitFor(() => expect(button(el, 'Done')?.disabled).toBe(false));
   expect(await violations()).toEqual([]);
+});
+
+// The second tap of a double tap lands where Merge now is.
+test('a double tap on the opener does not confirm', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  const { el, sent } = open([row(1), row(2)]);
+
+  press(el, 'Merge 2', 2);
+  press(el, 'Merge 2', 0);
+  flushSync();
+  expect(sent).toEqual([]);
+
+  vi.advanceTimersByTime(CONFIRM_GUARD_MS);
+  press(el, 'Merge 2', 0);
+  vi.useRealTimers();
+  await vi.waitFor(() => expect(sent).toHaveLength(2));
 });

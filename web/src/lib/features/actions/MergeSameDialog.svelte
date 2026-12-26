@@ -21,6 +21,7 @@ taken off the list, with a note. The run goes on if the dialog is closed.
 
 <script lang="ts">
   import { flushSync } from "svelte";
+  import { CONFIRM_GUARD_MS } from "#lib/confirm-arm.js";
   import { mergeSame, type RunStatus, runSummary } from "./merge-same-run.js";
 
   const STATUS_WORDS: Record<RunStatus, string> = {
@@ -47,6 +48,7 @@ taken off the list, with a note. The run goes on if the dialog is closed.
   let running = $state(false);
   // Why each skipped member was not sent, by its key.
   let skipped = $state.raw<Record<string, string>>({});
+  let openedAt = 0;
   let watcher: MutationObserver | undefined;
 
   const ticked = $derived(
@@ -96,6 +98,7 @@ taken off the list, with a note. The run goes on if the dialog is closed.
     skipped = {};
     flushSync();
     dialog.showModal();
+    openedAt = Date.now();
     // Cancel is the safe default.
     cancel?.focus();
     watcher?.disconnect();
@@ -108,7 +111,10 @@ taken off the list, with a note. The run goes on if the dialog is closed.
     });
   }
 
-  async function start() {
+  async function start(event: MouseEvent) {
+    // The second tap of a double tap on the opener can land here, which is no
+    // decision. A single press is.
+    if (Date.now() - openedAt < CONFIRM_GUARD_MS && event.detail !== 1) return;
     reread();
     const chosen = ticked;
     const merge = request?.merge;
