@@ -92,18 +92,19 @@ describe('effectiveCi with a fold', () => {
     });
   });
 
-  test('queuedOnly is stricter than the pill: a held check keeps it running', () => {
-    const queued = fold('pending', {
-      reportsQueued: true,
-      counts: { ...jobs, waiting: 1 },
-    });
+  test('queuedOnly says what the pill says, whatever waits beside', () => {
     const beside = fold('pending', {
+      reportsQueued: true,
+      counts: { ...jobs, waiting: 2, held: 1, unreported: 1 },
+    });
+    const awaiting = fold('failure', {
+      awaiting: true,
       reportsQueued: true,
       counts: { ...jobs, waiting: 1, held: 1 },
     });
 
-    expect(effectiveCi({ ci: 'pending' }, queued).queuedOnly).toBe(true);
-    expect(effectiveCi({ ci: 'pending' }, beside).queuedOnly).toBe(false);
+    expect(effectiveCi({ ci: 'pending' }, beside).queuedOnly).toBe(true);
+    expect(effectiveCi({ ci: 'pending' }, awaiting).queuedOnly).toBe(false);
   });
 
   test('counts and the queued word come from the fold', () => {
