@@ -8,6 +8,10 @@ type Reply = Extract<ReleasesRead, { kind: 'ready' }>['reply'];
 const same = (a: ReleaseQuery, b: ReleaseQuery) =>
   releasesPath(a) === releasesPath({ ...b, now: a.now });
 
+// For a read nobody asked for: whether the rows must stay as they are, and
+// what to do with one that was not drawn.
+type Hold = { held: () => boolean; dropped: () => void };
+
 /**
  * The page of published releases on screen. Only the newest ask is taken, and a
  * read that fails keeps what an earlier one brought.
@@ -59,11 +63,16 @@ export function createReleasesList({
     return ++asked;
   }
 
-  async function load() {
+  async function load(hold?: Hold) {
     const mine = supersede();
     const wanted = query();
     const got = await read(wanted);
     if (mine !== asked) return;
+    // The list came into use while this re-read of it was on its way.
+    if (hold?.held() && shown && same(wanted, shown.query)) {
+      hold.dropped();
+      return;
+    }
     if (got.kind === 'ready') take(wanted, got.reply);
     else if (got.kind === 'signed-out') phase = 'signed-out';
     else failed(wanted, got.message);
@@ -82,7 +91,7 @@ export function createReleasesList({
     load,
     loadAfterPause() {
       supersede();
-      pause = setTimeout(load, DURATION.searchPause);
+      pause = setTimeout(() => load(), DURATION.searchPause);
     },
     stop: supersede,
   };

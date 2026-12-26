@@ -281,7 +281,7 @@ refs-issues-filter.spec.ts,33.95,22,11,A,,17.0
 refs-pills.spec.ts,4.308,8,6,A,,1.1
 related-band.spec.ts,20.668,22,9,C,web/src/lib/related-band.test.ts;RelatedBand.stories.svelte (proven),12.2
 release-pr-behind.spec.ts,0.979,1,1,A,,0.0
-releases-page.spec.ts,3.877,5,1,C,,3.1
+releases-page.spec.ts,3.877,6,2,C,,2.6
 releases-rows.spec.ts,18.635,7,4,A,,8.0
 renovate-rebase-requested.spec.ts,16.391,18,4,C,web/src/lib/features/actions/renovate.test.ts,12.7
 repo-author-multi-select.spec.ts,25.144,24,6,C,,18.9

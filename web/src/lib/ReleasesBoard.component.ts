@@ -28,9 +28,10 @@ const text = (selector: string) =>
 const snippet = (html: string) =>
   createRawSnippet(() => ({ render: () => html }));
 
-async function open(onfilters: () => void = () => {}) {
+async function open(onfilters: () => void = () => {}, paused = false) {
   await page.viewport(1280, 900);
-  await render(ReleasesBoard, {
+  return render(ReleasesBoard, {
+    paused,
     waiting: snippet('<div id="pr-rows">waiting rows</div>'),
     actions: snippet('<span>live</span>'),
     waitingPending: false,
@@ -63,6 +64,7 @@ beforeEach(() => {
   releasesState.waiting = WAITING;
 });
 afterEach(() => {
+  vi.useRealTimers();
   resetForgeCapabilities();
   localStorage.removeItem('forge-board-filters-open');
   document.documentElement.removeAttribute('data-filters-open');
@@ -295,4 +297,132 @@ test('a click on a row opens the release, and Escape gives the row back', async 
   await userEvent.keyboard('{Escape}');
   await expect.poll(dialog).toBeNull();
   await expect.poll(() => document.activeElement).toBe(title());
+});
+
+// Automatic re-reads wait while the Live updates switch is off or the list is
+// in use, as the pull request rows do.
+
+function stream() {
+  const listeners = new Map<string, () => void>();
+  releasePackages.follow({
+    addEventListener: (name: string, fn: unknown) =>
+      listeners.set(name, fn as () => void),
+  } as never);
+  return () => listeners.get('needsYou')?.();
+}
+
+// Every way the page reads on its own.
+function readOnItsOwn(needsYou: () => void) {
+  vi.advanceTimersByTime(60_000);
+  document.dispatchEvent(new Event('visibilitychange'));
+  needsYou();
+}
+
+const fakeClock = () =>
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+const oneMore = () =>
+  json(body([release({ id: 9, tag: 'v9.0.0', name: 'v9.0.0' }), ...LIST]));
+
+test('with Live updates off nothing is re-read until it is on again', async () => {
+  fakeClock();
+  const needsYou = stream();
+  const view = await open(undefined, true);
+  await ready();
+  const before = asked.length;
+  answer = oneMore;
+
+  readOnItsOwn(needsYou);
+  expect(asked.length).toBe(before);
+
+  await view.rerender({ paused: false });
+  await expect.poll(() => rows().length).toBe(4);
+  expect(asked.length).toBe(before + 1);
+});
+
+test('rows under the pointer stay until it leaves the list', async () => {
+  fakeClock();
+  const needsYou = stream();
+  await open();
+  await ready();
+  await userEvent.hover(rows()[0] as Element);
+  const before = asked.length;
+  answer = oneMore;
+
+  readOnItsOwn(needsYou);
+  expect(asked.length).toBe(before);
+
+  await userEvent.hover(document.querySelector('.releases-waiting') as Element);
+  await expect.poll(() => rows().length).toBe(4);
+});
+
+test('rows with the focus on them stay until it leaves the list', async () => {
+  fakeClock();
+  const needsYou = stream();
+  await open();
+  await ready();
+  const tag = rows()[0]?.querySelector('button') as HTMLButtonElement;
+  tag.focus();
+  const before = asked.length;
+  answer = oneMore;
+
+  readOnItsOwn(needsYou);
+  expect(asked.length).toBe(before);
+
+  tag.blur();
+  await expect.poll(() => rows().length).toBe(4);
+});
+
+// A click leaves the focus on what it pressed, where the reader can't see it.
+test('focus left behind by a click holds nothing back', async () => {
+  fakeClock();
+  await open();
+  await ready();
+  const tag = rows()[0]?.querySelector('button') as HTMLButtonElement;
+  document.body.dispatchEvent(
+    new PointerEvent('pointerdown', { bubbles: true }),
+  );
+  tag.focus();
+  answer = oneMore;
+
+  vi.advanceTimersByTime(60_000);
+
+  await expect.poll(() => rows().length).toBe(4);
+});
+
+test('a re-read that lands after the list came into use is not drawn', async () => {
+  const needsYou = stream();
+  await open();
+  await ready();
+  let land = () => {};
+  answer = () =>
+    new Promise<Response>((done) => {
+      land = () => done(oneMore());
+    });
+  needsYou();
+  const tag = rows()[0]?.querySelector('button') as HTMLButtonElement;
+  tag.focus();
+  answer = oneMore;
+  land();
+  await new Promise((done) => setTimeout(done, 50));
+  expect(rows().length).toBe(3);
+
+  tag.blur();
+  await expect.poll(() => rows().length).toBe(4);
+});
+
+test('the minute timer reads nothing while the tab is hidden', async () => {
+  fakeClock();
+  await open();
+  await ready();
+  const before = asked.length;
+  Object.defineProperty(document, 'hidden', {
+    configurable: true,
+    get: () => true,
+  });
+  try {
+    vi.advanceTimersByTime(180_000);
+    expect(asked.length).toBe(before);
+  } finally {
+    delete (document as { hidden?: boolean }).hidden;
+  }
 });

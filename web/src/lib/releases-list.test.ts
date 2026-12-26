@@ -80,6 +80,30 @@ describe('createReleasesList', () => {
     expect([list.phase, list.message]).toEqual(['error', 'no forge']);
   });
 
+  test('a held re-read of the rows on screen is not drawn', async () => {
+    const { list, answers } = setUp();
+    const first = list.load();
+    answers[0]?.(ready(1));
+    await first;
+    let dropped = 0;
+    const again = list.load({ held: () => true, dropped: () => dropped++ });
+    answers[1]?.(ready(2));
+    await again;
+    expect([list.shown?.reply.total, dropped]).toEqual([1, 1]);
+  });
+
+  test('a hold never keeps back a query not on screen yet', async () => {
+    const { list, answers, turnTo } = setUp();
+    const first = list.load();
+    answers[0]?.(ready(60));
+    await first;
+    turnTo(2);
+    const next = list.load({ held: () => true, dropped: () => {} });
+    answers[1]?.(ready(60, 2));
+    await next;
+    expect(list.shown?.reply.page).toBe(2);
+  });
+
   test('a search is asked for once, after a pause', async () => {
     const { list, answers, type } = setUp();
     type('a');

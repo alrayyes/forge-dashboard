@@ -12,6 +12,7 @@ import {
 
 let filters = $state.raw<ReleaseFilters>(defaultFilters());
 let waiting = $state.raw<readonly WaitingRow[]>([]);
+const refreshed = new Set<() => void>();
 
 export const releasesState = {
   get filters() {
@@ -26,6 +27,17 @@ export const releasesState = {
   },
   set waiting(rows: readonly WaitingRow[]) {
     waiting = rows;
+  },
+  /** Refresh now has had its answer: the published list reads again. */
+  refreshed() {
+    for (const again of refreshed) again();
+  },
+  /** Calls back on each, until the returned stop is called. */
+  onRefreshed(again: () => void) {
+    refreshed.add(again);
+    return () => {
+      refreshed.delete(again);
+    };
   },
 };
 

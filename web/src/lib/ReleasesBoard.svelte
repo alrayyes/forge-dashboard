@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, type Snippet } from "svelte";
+  import { onMount, type Snippet, untrack } from "svelte";
   import {
     ClearFiltersButton,
     createFilterSheet,
@@ -11,6 +11,7 @@
   import { focusTitleSearchOnSlash } from "#lib/title-search-shortcut.js";
   import type { Schema } from "./data/api.js";
   import { domSafeId } from "./data/pull-key";
+  import { modalDialogOpen } from "./ui/dom.js";
   import FilterGroup from "./FilterGroup.svelte";
   import FilterPill from "./FilterPill.svelte";
   import ForgeMark from "./ForgeMark.svelte";
@@ -38,6 +39,7 @@
   import SectionHeader from "./SectionHeader.svelte";
   import { formatDateTime, tickingNow } from "./time.svelte";
   import ActivityDate from "./ui/ActivityDate.svelte";
+  import { createPointerHold } from "./ui/pointer-hold.js";
 
   // The Releases page (#8065): the open release pull requests, which the pull
   // request board draws into `waiting`, above the releases already published,
@@ -48,6 +50,7 @@
     actions,
     waitingPending,
     onfilters,
+    paused,
   }: {
     waiting: Snippet;
     actions: Snippet;
@@ -55,6 +58,8 @@
     waitingPending: boolean;
     /** The filters changed: the open release pull requests are drawn again. */
     onfilters: () => void;
+    /** The Live updates switch is off. */
+    paused: boolean;
   } = $props();
 
   let sort = $state<ReleaseSort>("newest");
@@ -75,6 +80,48 @@
     given: (given) => (page = given),
   });
 
+  // What the page reads on its own waits, as the pull request rows do, while
+  // Live updates is off or the list is in use.
+  let publishedList: HTMLDivElement | undefined = $state();
+  let pointer: ReturnType<typeof createPointerHold> | undefined;
+  let stale = false;
+  const held = () =>
+    paused ||
+    modalDialogOpen() ||
+    Boolean(pointer?.restsOnList()) ||
+    Boolean(
+      pointer?.movedByKeyboard() &&
+      publishedList?.contains(document.activeElement),
+    );
+  function reread() {
+    stale = held();
+    if (!stale) void list.load({ held, dropped: () => (stale = true) });
+  }
+  const settle = () => {
+    if (stale) reread();
+  };
+  // The focus has moved on only after the event that says it left.
+  const settleSoon = () => void setTimeout(settle);
+  $effect(() => {
+    if (!paused) untrack(settle);
+  });
+  $effect(() => {
+    const element = publishedList;
+    if (!element) return;
+    const made = createPointerHold({
+      lists: [element],
+      toasts: null,
+      settle,
+    });
+    pointer = made;
+    element.addEventListener("focusout", settleSoon);
+    return () => {
+      made.stop();
+      pointer = undefined;
+      element.removeEventListener("focusout", settleSoon);
+    };
+  });
+
   onMount(() => {
     const arrived = filtersFromAddress(location.search);
     releasesState.filters = arrived.filters;
@@ -82,11 +129,14 @@
     onfilters();
     void list.load();
     // A release that was polled, not delivered, is announced by nothing.
-    const reread = () => void list.load();
     const onVisible = () => {
       if (!document.hidden) reread();
     };
-    const timer = setInterval(reread, 60_000);
+    const timer = setInterval(onVisible, 60_000);
+    const stopRefreshed = releasesState.onRefreshed(() => {
+      stale = false;
+      void list.load();
+    });
     const stopChanged = releasePackages.changed(reread);
     const stopSlash = focusTitleSearchOnSlash(document, searchBox ?? null);
     document.addEventListener("visibilitychange", onVisible);
@@ -94,6 +144,7 @@
       list.stop();
       clearInterval(timer);
       stopChanged();
+      stopRefreshed();
       stopSlash();
       document.removeEventListener("visibilitychange", onVisible);
     };
@@ -483,7 +534,7 @@
   </div>
 
   {#if publishedShown}
-    <div class="releases-published">
+    <div class="releases-published" bind:this={publishedList}>
       <h2>
         Published
         {#if reply}<span class="section-count">{reply.total}</span>{/if}

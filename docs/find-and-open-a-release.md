@@ -11,6 +11,11 @@ A new release appears on its own when the forge's webhook reports it. The page
 also reads the list again every minute, and when you come back to the tab, for
 the releases found by polling.
 
+Those reads of its own wait while the **Live updates** switch is off, or while
+your pointer or keyboard focus is on the list, so rows don't move under you. They
+happen once you turn the switch on or leave the list, and the timer reads nothing
+while the tab is hidden. **Refresh now** reads the list at once.
+
 ## Find a release
 
 The search box takes a repository, a version or a title. Press `/` to

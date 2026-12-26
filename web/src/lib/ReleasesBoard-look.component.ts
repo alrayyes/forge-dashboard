@@ -41,6 +41,7 @@ async function open(width: number, scheme: string) {
   document.documentElement.dataset.theme = scheme;
   await page.viewport(width, 900);
   await render(ReleasesBoard, {
+    paused: false,
     waiting: snippet('<div id="pr-rows"></div>'),
     actions: snippet('<span>Live</span>'),
     waitingPending: false,

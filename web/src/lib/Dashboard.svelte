@@ -1072,6 +1072,7 @@
   {#if view === "releases"}
     <ReleasesBoard
       waitingPending={loadingFirst}
+      paused={livePaused}
       onfilters={() => releasesRedraw()}
       waiting={pullList}
       actions={bulkAndLive}
