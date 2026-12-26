@@ -1,5 +1,6 @@
 import { itemKey, repoKey } from '#lib/filters.js';
 import { forgeLabelOf } from '#lib/forges.js';
+import { groupSameTitle, type TitledItem } from '#lib/same-title.js';
 import * as Stacks from '#lib/stacks.js';
 
 // What the list holds, in the order it is drawn: rows and whole stacks, flat or
@@ -20,14 +21,22 @@ export interface ListGroup<T> {
 }
 
 /** The entries for the rows that matched. `all` is every row the board holds,
- * which is where a stack's other members come from. */
+ * which is where a stack's other members come from. `sameTitle` also gathers
+ * one bot's update in several repositories, which the Bots page does in its
+ * flat list only. */
 export function listEntries<T extends Stacks.StackItem>(
   matched: T[],
   all: T[],
   stacked: boolean,
+  sameTitle = false,
 ): ListEntry<T>[] {
   if (!stacked) return matched.map((item) => ({ kind: 'single', item }));
-  return Stacks.arrange(matched, all);
+  const entries = Stacks.arrange(matched, all);
+  if (!sameTitle) return entries;
+  // Pull requests all carry a title and an author; issues never get here.
+  return groupSameTitle(
+    entries as ListEntry<T & TitledItem>[],
+  ) as ListEntry<T>[];
 }
 
 /** The matched rows grouped by repository or by forge, alphabetically. A forge

@@ -35,7 +35,7 @@ test('a merge found done after a network failure draws the board before saying s
     applySnapshot: () => order.push('drawn'),
   } as unknown as Parameters<typeof createMergeRun>[0]);
 
-  merge(item, null);
+  void merge(item, null);
   await promise;
   await Bun.sleep(0);
 
@@ -72,10 +72,88 @@ test("a refused merge's Retry asks for the confirm step and sends nothing", asyn
     redraw: () => {},
   } as unknown as Parameters<typeof createMergeRun>[0]);
 
-  merge(item, null);
+  void merge(item, null);
   await promise;
   retry?.();
 
   expect(calls).toEqual(['refused 502 unknown', 'dropped', 'rearmed']);
   expect(sent).toHaveLength(1);
+});
+
+// A group's run sends the head the dialog showed, and reads the answer (#6208).
+function runFixture(answer: () => Response) {
+  const bodies: { expectedHeadSha?: string }[] = [];
+  const refused: string[] = [];
+  globalThis.fetch = ((_url: string, init?: RequestInit) => {
+    bodies.push(JSON.parse(String(init?.body)));
+    return Promise.resolve(answer());
+  }) as typeof fetch;
+  const merge = createMergeRun({
+    states: {
+      'github:o/r#1': { phase: 'confirming', headSha: 'armed' },
+    } as Record<string, ActionState>,
+    feedback: { start: () => {}, update: () => {} },
+    refusal: (_item: unknown, err: Error) => refused.push(err.message),
+    redraw: () => {},
+    closeDialogOf: () => {},
+    drop: () => {},
+    refreshBoard: () => Promise.resolve(),
+  } as unknown as Parameters<typeof createMergeRun>[0]);
+  return { merge, bodies, refused };
+}
+
+test('a run sends the head it showed and reports the merge', async () => {
+  const run = runFixture(() => new Response(null, { status: 204 }));
+
+  const outcome = await run.merge(item, null, { head: 'seen' });
+
+  expect(outcome).toEqual({ kind: 'merged' });
+  expect(run.bodies[0]?.expectedHeadSha).toBe('seen');
+});
+
+test("a run's moved head is refused in the run's words", async () => {
+  const run = runFixture(() =>
+    Response.json({ code: 'head_moved', message: 'Moved.' }, { status: 409 }),
+  );
+
+  const outcome = await run.merge(item, null, { head: 'seen' });
+
+  expect(outcome).toEqual({ kind: 'refused', code: 'head_moved' });
+  expect(run.refused).toEqual([
+    'Not merged: the branch changed since you looked (head moved). The rest of the run continued.',
+  ]);
+});
+
+test('a rate limit reports when the forge resets', async () => {
+  const run = runFixture(() =>
+    Response.json(
+      {
+        code: 'rate_limited',
+        message: 'Slow down.',
+        resetsAt: '2026-12-26T12:00:00Z',
+      },
+      { status: 429 },
+    ),
+  );
+
+  const outcome = await run.merge(item, null, { head: 'seen' });
+
+  expect(outcome).toEqual({
+    kind: 'refused',
+    code: 'rate_limited',
+    resetsAt: '2026-12-26T12:00:00Z',
+  });
+});
+
+test('a pull request found already merged counts as merged', async () => {
+  const run = runFixture(() =>
+    Response.json(
+      { code: 'already_merged', message: 'Done.' },
+      { status: 409 },
+    ),
+  );
+
+  expect(await run.merge(item, null, { head: 'seen' })).toEqual({
+    kind: 'merged',
+  });
 });

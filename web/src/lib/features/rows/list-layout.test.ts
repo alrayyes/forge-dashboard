@@ -179,3 +179,28 @@ describe('pageHolding', () => {
     expect(pageHolding(pages, 'github:acme/widgets#99')).toBe(0);
   });
 });
+
+describe('listEntries with same titles', () => {
+  const update = (number: number, repo: string) => ({
+    ...row(number, { repo }),
+    title: 'Bump vite to v8.1.0',
+    author: 'renovate[bot]',
+  });
+  const rows = [update(1, 'acme/api'), update(2, 'acme/web')];
+
+  test('gathers them into one entry only where it is asked to', () => {
+    const kinds = (sameTitle: boolean) =>
+      listEntries(rows, rows, true, sameTitle).map((entry) => entry.kind);
+
+    expect(kinds(true)).toEqual(['same-title']);
+    expect(kinds(false)).toEqual(['single', 'single']);
+  });
+
+  test('leaves them in one list per repository when the list is grouped', () => {
+    const entries = listGroups(rows, rows, 'forge', true).flatMap(
+      (group) => group.entries,
+    );
+
+    expect(entries.map((entry) => entry.kind)).toEqual(['single', 'single']);
+  });
+});

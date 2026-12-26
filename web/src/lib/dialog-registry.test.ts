@@ -13,6 +13,7 @@ const files = [...new Glob('**/*.svelte').scanSync(root)]
 
 // A confirm closes through its Cancel button, by design: no X, no backdrop.
 const confirms = new Set([
+  'lib/features/actions/MergeSameDialog.svelte',
   'lib/features/bulk-actions/ConfirmDialog.svelte',
   'lib/features/bulk-actions/UpdateAllDialog.svelte',
 ]);
@@ -40,6 +41,7 @@ const shipped = [
   'lib/MilestoneDialog.svelte',
   'lib/PipelineDialog.svelte',
   'lib/PullRequestDetailsDialog.svelte',
+  'lib/features/actions/MergeSameDialog.svelte',
   'lib/features/bulk-actions/ConfirmDialog.svelte',
   'lib/features/bulk-actions/UpdateAllDialog.svelte',
   'lib/features/details/ImageViewer.svelte',

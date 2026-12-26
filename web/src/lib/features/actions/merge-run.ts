@@ -1,7 +1,11 @@
 // The Merge a confirm press sends (#5182): the row's state while it runs, the
 // feedback line, and what follows an answer. The page passes the state it
 // already walks for locks, and what only it can answer.
-import { type ActionRequestError, NETWORK_FAILURE } from '#lib/action-error.js';
+import {
+  type ActionCode,
+  type ActionRequestError,
+  NETWORK_FAILURE,
+} from '#lib/action-error.js';
 import { prKey } from '#lib/data/pull-key.js';
 import type {
   ActionState,
@@ -13,6 +17,19 @@ import type { FailureDetails, FeedbackStore } from '#lib/feedback.js';
 import { markPending } from '#lib/ui/dom.js';
 import { postMerge } from './merge-request.js';
 import { actionRef, detailsContext } from './row-state.js';
+
+// How a Merge ended, for a run that goes on to the next one (#6208).
+export type MergeOutcome =
+  | { kind: 'merged' }
+  | { kind: 'refused'; code?: ActionCode; resetsAt?: string };
+
+export type MergeRunOptions = {
+  // The commit a group's dialog showed; without it, the armed confirm's.
+  head?: string;
+};
+
+const RUN_HEAD_MOVED =
+  'Not merged: the branch changed since you looked (head moved). The rest of the run continued.';
 
 export function createMergeRun(page: {
   /** The state of each pull request's Merge, by its key. */
@@ -72,7 +89,7 @@ export function createMergeRun(page: {
     item: PullRequestItem,
     err: ActionRequestError,
     fkey: string,
-  ): Promise<void> {
+  ): Promise<MergeOutcome> {
     const key = prKey(item);
     const fail = () =>
       page.failAction(
@@ -97,17 +114,19 @@ export function createMergeRun(page: {
           // despite the network error, so this reports as the same success
           // the happy path does rather than a false failure.
           merged(key, fkey, () => page.applySnapshot(data, true));
-          return;
+          return { kind: 'merged' } as const;
         }
         page.states[key] = { phase: 'idle' };
         if (data) page.applySnapshot(data, true);
         else page.redraw();
         fail();
+        return { kind: 'refused' } as const;
       })
       .catch(() => {
         page.states[key] = { phase: 'idle' };
         fail();
         page.redraw();
+        return { kind: 'refused' } as const;
       });
   }
 
@@ -116,9 +135,10 @@ export function createMergeRun(page: {
     // A button the pop-up built, which this marks pending; the row's marks
     // itself.
     confirmButton: HTMLButtonElement | null,
-  ): void {
+    { head }: MergeRunOptions = {},
+  ): Promise<MergeOutcome> {
     const key = prKey(item);
-    const shownHead = page.states[key]?.headSha;
+    const shownHead = head ?? page.states[key]?.headSha;
     page.states[key] = { phase: 'merging' };
     if (confirmButton) {
       markPending(confirmButton, true);
@@ -143,22 +163,35 @@ export function createMergeRun(page: {
     // The row's auto-merge switch goes inert for the merge (#6509).
     page.redraw();
 
-    void postMerge(item, shownHead)
-      .then(() => {
+    return postMerge(item, shownHead).then(
+      (): MergeOutcome => {
         merged(key, fkey);
         // The row leaves now; the snapshot that follows can be slow to answer
         // (#6431). A refresh that fails is not a failed action.
         page.drop(key);
-        return page.refreshBoard();
-      })
-      .catch((err: ActionRequestError) => {
-        if (err.status === undefined) return verify(item, err, fkey);
-        page.refusal(item, err, fkey, 'merge', (next) => {
-          page.states[key] = next;
-        });
-        // The row still shows the old head: read it again.
-        if (err.code === 'head_moved') void page.refreshBoard();
-      });
+        void page.refreshBoard().catch(page.redraw);
+        return { kind: 'merged' };
+      },
+      (err: ActionRequestError) => refused(item, err, fkey, head !== undefined),
+    );
+  }
+
+  function refused(
+    item: PullRequestItem,
+    err: ActionRequestError & { resetsAt?: string },
+    fkey: string,
+    inRun: boolean,
+  ): MergeOutcome | Promise<MergeOutcome> {
+    if (err.status === undefined) return verify(item, err, fkey);
+    const { code, resetsAt } = err;
+    if (inRun && code === 'head_moved') err.message = RUN_HEAD_MOVED;
+    page.refusal(item, err, fkey, 'merge', (next) => {
+      page.states[prKey(item)] = next;
+    });
+    // The row still shows the old head: read it again.
+    if (code === 'head_moved') void page.refreshBoard();
+    if (code === 'already_merged') return { kind: 'merged' };
+    return { kind: 'refused', code, ...(resetsAt ? { resetsAt } : {}) };
   }
 
   return doMerge;

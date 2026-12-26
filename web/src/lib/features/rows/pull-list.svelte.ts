@@ -53,7 +53,8 @@ export type PullPart<T> =
       kind: 'stack';
       /** A member the filters left out is not `matched`. */
       members: (PullRow<T> & { matched: boolean })[];
-    };
+    }
+  | { kind: 'same-title'; members: (PullRow<T> & { matched: boolean })[] };
 
 type Filled<T> = PullRow<T> & { matched?: boolean };
 
@@ -233,6 +234,15 @@ export function createPullRows() {
             key: `row ${said.row.rowKey}`,
             kind: 'row',
             row: rowLine(said),
+          };
+        if (said.kind === 'same-title')
+          return {
+            key: `same-title ${said.members[0]?.row.rowKey}`,
+            kind: 'same-title',
+            members: said.members.map((member) => {
+              const row = rowLine(member);
+              return { item: row.item, row };
+            }),
           };
         return {
           key: `stack ${said.members[0]?.row.rowKey}`,

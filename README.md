@@ -348,6 +348,7 @@ checks it).
   [how references and mentions are read](docs/how-references-and-mentions-are-read.md),
   [use the Releases and Bots pages](docs/use-the-releases-and-bots-pages.md),
   [find and open a release](docs/find-and-open-a-release.md),
+  [merge the same update in several repositories](docs/merge-the-same-update-in-several-repositories.md),
   [filter pull requests by status](docs/filter-pull-requests-by-status.md),
   [when no pull request matches](docs/when-no-pull-request-matches.md) and
   [hide a pull request](docs/hide-a-pull-request.md).
