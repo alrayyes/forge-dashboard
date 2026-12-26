@@ -282,7 +282,7 @@ func heldSetupView(deps Deps) heldHandler {
 			fj.InstanceURL, fj.ClientID = publicForgejoURL(creds.ForgejoURL), saved
 		}
 
-		if fj.Scopes, err = deps.ForgejoOAuth.ScopesFor(r.Context(), fj.InstanceURL); err != nil {
+		if fj.Scopes, err = deps.ForgejoOAuth.ScopesFor(r.Context(), fj.InstanceURL, fj.ClientID); err != nil {
 			serverError(w, r, err, "could not read the setup state")
 
 			return
@@ -324,7 +324,8 @@ func handleHeldForgejoCallback(deps Deps, secret string) http.HandlerFunc {
 		state, code := q.Get("state"), q.Get("code")
 		switch {
 		case refusedForGrant(forgejoForge, q):
-			redirectSignInError(w, r, deps.ForgejoOAuth.Abandon(state), forgejoForge, setupErrGrantExists)
+			to, code := refusedSignIn(r.Context(), deps, state)
+			redirectSignInError(w, r, to, forgejoForge, code)
 
 			return
 		case q.Get("error") != "":

@@ -45,7 +45,7 @@ func (f *Forgejo) BeginLogin(ctx context.Context, instance, client, next string)
 		return "", "", ErrNotConfigured
 	}
 
-	scopes, err := f.scopes(ctx, instance, false)
+	scopes, err := f.scopes(ctx, instance, clientID, false)
 	if err != nil {
 		return "", "", err
 	}
@@ -212,7 +212,7 @@ func (f *Forgejo) renewLink(ctx context.Context, since int, res LoginResult, acc
 	}
 
 	granted := slices.Contains(res.Scopes, ForgejoNotificationScope)
-	if err := f.clients.SaveForgejoNotificationGrant(ctx, res.Instance, granted); err != nil {
+	if err := f.clients.SaveForgejoNotificationGrant(ctx, res.Instance, res.ClientID, granted); err != nil {
 		slog.Warn("oauth: could not record the sign-in's scopes", "error", err)
 	}
 }

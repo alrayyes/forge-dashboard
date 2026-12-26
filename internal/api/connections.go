@@ -157,9 +157,8 @@ func handleForgejoConnectionCallback(deps Deps) http.HandlerFunc {
 
 		switch {
 		case refusedForGrant(forgejoForge, q):
-			to := deps.ForgejoOAuth.Abandon(state)
-			dropRefusedTurnOn(r.Context(), deps)
-			redirectSignInError(w, r, to, forgejoForge, setupErrGrantExists)
+			to, code := refusedSignIn(r.Context(), deps, state)
+			redirectSignInError(w, r, to, forgejoForge, code)
 
 			return
 		case q.Get("error") != "":

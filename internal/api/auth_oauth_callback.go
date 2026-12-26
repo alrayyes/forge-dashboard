@@ -103,8 +103,7 @@ func handleAuthOAuthCallback(deps Deps, forge string) http.HandlerFunc {
 		switch {
 		// Only for a live attempt: a made-up callback must not change anything.
 		case refusedForGrant(forge, q) && client.IsLogin(state):
-			client.Abandon(state)
-			dropRefusedTurnOn(r.Context(), deps)
+			deps.ForgejoOAuth.Refused(r.Context(), state)
 			redirectLoginError(w, r, forge, loginErrGrantExists)
 
 			return

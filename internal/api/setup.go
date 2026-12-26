@@ -178,7 +178,7 @@ func buildSetup(ctx context.Context, deps Deps) (SetupResponse, error) {
 		fj.Linked, fj.Account = true, creds.ForgejoAccount
 	}
 
-	if fj.Scopes, err = deps.ForgejoOAuth.ScopesFor(ctx, creds.ForgejoURL); err != nil {
+	if fj.Scopes, err = deps.ForgejoOAuth.ScopesFor(ctx, creds.ForgejoURL, clientID); err != nil {
 		return SetupResponse{}, fmt.Errorf("read forgejo scopes: %w", err)
 	}
 

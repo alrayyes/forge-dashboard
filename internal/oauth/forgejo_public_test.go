@@ -26,17 +26,25 @@ type memoryClients struct {
 	wants bool
 }
 
-func (m *memoryClients) ForgejoWantsNotifications(_ context.Context, _ string) (bool, error) {
+func (m *memoryClients) ForgejoWantsNotifications(_ context.Context, _, _ string) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
 	return m.wants, nil
 }
 
-func (m *memoryClients) SaveForgejoNotificationGrant(_ context.Context, _ string, granted bool) error {
+func (m *memoryClients) SaveForgejoNotificationGrant(_ context.Context, _, _ string, granted bool) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.wants = granted
+
+	return nil
+}
+
+func (m *memoryClients) RefuseForgejoScopes(_ context.Context, _, _ string, asked bool) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.wants = !asked
 
 	return nil
 }

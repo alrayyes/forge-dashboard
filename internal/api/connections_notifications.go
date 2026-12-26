@@ -4,10 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
+
+	"github.com/alrayyes/forge-dashboard/internal/oauth"
 )
 
 // refusedForGrant is true for Forgejo's answer to a sign-in whose scopes differ
@@ -18,24 +19,15 @@ func refusedForGrant(forge string, q url.Values) bool {
 		strings.Contains(q.Get("error_description"), "a grant exists")
 }
 
-// dropRefusedTurnOn forgets a turn-on whose fourth scope the forge refused on a
-// link that needs a new sign-in. Keeping it would ask for four scopes, and be
-// refused, every time. On a healthy link it is kept: the owner has only not
-// revoked the grant yet.
-func dropRefusedTurnOn(ctx context.Context, deps Deps) {
-	stale, err := deps.SettingsStore.OAuthNeedsSignIn(ctx, forgejoForge)
-	if err != nil || !stale {
-		return
+// refusedSignIn ends the attempt Forgejo refused and returns where it goes back
+// to, with the error to say. Only a live attempt records anything or is told of
+// the grant.
+func refusedSignIn(ctx context.Context, deps Deps, state string) (oauth.ReturnTo, string) {
+	if to, live := deps.ForgejoOAuth.Refused(ctx, state); live {
+		return to, setupErrGrantExists
 	}
 
-	creds, err := loadSettings(ctx, deps.SettingsStore)
-	if err == nil && creds.ForgejoURL != "" {
-		err = deps.SettingsStore.SetForgejoNotificationTurnOn(ctx, creds.ForgejoURL, false)
-	}
-
-	if err != nil {
-		slog.Warn("forgejo sign-in: could not drop the refused turn-on", "error", err)
-	}
+	return deps.ForgejoOAuth.Abandon(state), setupErrAccessDenied
 }
 
 // forgejoNotificationsRequest matches components.schemas.ForgejoNotificationsRequest.
@@ -62,13 +54,20 @@ func handleForgejoNotificationsTurnOn(deps Deps) http.HandlerFunc {
 			return
 		}
 
-		if creds.ForgejoURL == "" {
+		clientID, err := deps.SettingsStore.OAuthClientID(r.Context(), forgejoForge)
+		if err != nil {
+			serverError(w, r, err, "could not read the settings")
+
+			return
+		}
+
+		if creds.ForgejoURL == "" || clientID == "" {
 			writeJSON(w, http.StatusBadRequest, errorBody("no Forgejo is connected"))
 
 			return
 		}
 
-		if err := deps.SettingsStore.SetForgejoNotificationTurnOn(r.Context(), creds.ForgejoURL, *req.TurnOn); err != nil {
+		if err := deps.SettingsStore.SetForgejoNotificationTurnOn(r.Context(), creds.ForgejoURL, clientID, *req.TurnOn); err != nil {
 			serverError(w, r, err, "could not save the setting")
 
 			return
@@ -85,7 +84,12 @@ func forgejoNotificationsOn(ctx context.Context, deps Deps, instance string, con
 		return false, nil
 	}
 
-	access, err := deps.SettingsStore.ForgejoNotificationAccess(ctx, instance)
+	clientID, err := deps.SettingsStore.OAuthClientID(ctx, forgejoForge)
+	if err != nil {
+		return false, fmt.Errorf("reading the Forgejo client: %w", err)
+	}
+
+	access, err := deps.SettingsStore.ForgejoNotificationAccess(ctx, instance, clientID)
 	if err != nil {
 		return false, fmt.Errorf("reading what the Forgejo sign-in asked for: %w", err)
 	}

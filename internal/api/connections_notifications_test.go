@@ -217,3 +217,37 @@ func TestConnectionsNotifications_SignInWithForgejoNamesAnExistingGrant(t *testi
 
 	assert.Equal(t, "/login.html?error=grant_exists&forge=forgejo", resp.Header.Get("Location"))
 }
+
+// Only the browser that started a sign-in knows its state, so a callback that
+// names none of them changes nothing.
+func TestConnectionsNotifications_ARefusalForNoAttemptChangesNothing(t *testing.T) {
+	t.Parallel()
+
+	c := newConnFixture(t, true)
+	c.connect(t)
+	require.Equal(t, http.StatusNoContent, c.turnOn(t, `{"turnOn":true}`))
+	c.rejectLink(t)
+
+	resp := c.callback(t, grantRefused+"made-up")
+	defer func() { _ = resp.Body.Close() }()
+
+	assert.Equal(t, "access_denied", setupErrorOf(t, resp))
+	again, _ := c.startScope(t, false)
+	assert.Equal(t, fourScopes, again)
+}
+
+func TestConnectionsNotifications_ARefusedScopeSetIsNotAskedForAgain(t *testing.T) {
+	t.Parallel()
+
+	c := newConnFixture(t, true)
+	_, state := c.startScope(t, true)
+	c.approve(t, state)
+	require.Equal(t, http.StatusNoContent, c.disconnect(t))
+	_, state = c.startScope(t, false)
+	resp := c.callback(t, grantRefused+state)
+	defer func() { _ = resp.Body.Close() }()
+
+	again, _ := c.startScope(t, false)
+
+	assert.Equal(t, threeScopes, again)
+}

@@ -68,11 +68,14 @@ type TokenStore interface {
 type ClientStore interface {
 	OAuthClientID(ctx context.Context, forge string) (string, error)
 	DeleteOAuthClientID(ctx context.Context, forge string) error
-	// ForgejoWantsNotifications says whether a sign-in on instance asks for
-	// the notification scope.
-	ForgejoWantsNotifications(ctx context.Context, instance string) (bool, error)
+	// ForgejoWantsNotifications says whether a sign-in with clientID on
+	// instance asks for the notification scope.
+	ForgejoWantsNotifications(ctx context.Context, instance, clientID string) (bool, error)
 	// SaveForgejoNotificationGrant records whether a sign-in asked for it.
-	SaveForgejoNotificationGrant(ctx context.Context, instance string, granted bool) error
+	SaveForgejoNotificationGrant(ctx context.Context, instance, clientID string, granted bool) error
+	// RefuseForgejoScopes records that the forge refused what a sign-in asked
+	// for because its grant holds other scopes.
+	RefuseForgejoScopes(ctx context.Context, instance, clientID string, askedNotifications bool) error
 }
 
 // Link is a finished sign-in, ready to be stored.
@@ -106,14 +109,14 @@ func ForgejoScopes() []string {
 // scopes than the grant it holds, so it can't be added to every link.
 const ForgejoNotificationScope = "read:notification"
 
-// scopes is what a sign-in on instance asks for, in the order the grant has
-// them. turnOn adds the notification scope to a link that lacks it.
-func (f *Forgejo) scopes(ctx context.Context, instance string, turnOn bool) ([]string, error) {
+// scopes is what a sign-in with clientID on instance asks for, in the order the
+// grant has them. turnOn adds the notification scope to a link that lacks it.
+func (f *Forgejo) scopes(ctx context.Context, instance, clientID string, turnOn bool) ([]string, error) {
 	want := turnOn
 
 	if !want && f.clients != nil {
 		var err error
-		if want, err = f.clients.ForgejoWantsNotifications(ctx, instance); err != nil {
+		if want, err = f.clients.ForgejoWantsNotifications(ctx, instance, clientID); err != nil {
 			return nil, fmt.Errorf("oauth: read the scopes to ask for: %w", err)
 		}
 	}
@@ -125,13 +128,13 @@ func (f *Forgejo) scopes(ctx context.Context, instance string, turnOn bool) ([]s
 	return ForgejoScopes(), nil
 }
 
-// ScopesFor is what a sign-in on instance would ask for now.
-func (f *Forgejo) ScopesFor(ctx context.Context, instance string) ([]string, error) {
+// ScopesFor is what a sign-in with clientID on instance would ask for now.
+func (f *Forgejo) ScopesFor(ctx context.Context, instance, clientID string) ([]string, error) {
 	if f == nil {
 		return ForgejoScopes(), nil
 	}
 
-	return f.scopes(ctx, strings.TrimSuffix(instance, "/"), false)
+	return f.scopes(ctx, strings.TrimSuffix(instance, "/"), clientID, false)
 }
 
 // Forgejo links one owner's Forgejo account with OAuth (#3951). It starts and
@@ -193,7 +196,7 @@ func (f *Forgejo) UseClientStore(c ClientStore) {
 func (f *Forgejo) BeginPublic(ctx context.Context, instance, clientID string, to ReturnTo, turnOn bool) (string, error) {
 	instance = strings.TrimSuffix(instance, "/")
 
-	scopes, err := f.scopes(ctx, instance, turnOn)
+	scopes, err := f.scopes(ctx, instance, clientID, turnOn)
 	if err != nil {
 		return "", err
 	}
@@ -207,7 +210,7 @@ func (f *Forgejo) BeginPublic(ctx context.Context, instance, clientID string, to
 func (f *Forgejo) BeginHeld(ctx context.Context, instance, clientID string, to ReturnTo) (authURL, state string, err error) {
 	instance = strings.TrimSuffix(instance, "/")
 
-	scopes, err := f.scopes(ctx, instance, false)
+	scopes, err := f.scopes(ctx, instance, clientID, false)
 	if err != nil {
 		return "", "", err
 	}
@@ -217,6 +220,26 @@ func (f *Forgejo) BeginHeld(ctx context.Context, instance, clientID string, to R
 	})
 
 	return authURL, state, nil
+}
+
+// Refused ends the pending attempt for state, whose scopes Forgejo refused
+// because its grant holds others, and records that. live is false for a state
+// that names no attempt, and then nothing changes: only the browser that started
+// a sign-in was told its state.
+func (f *Forgejo) Refused(ctx context.Context, state string) (to ReturnTo, live bool) {
+	a, ok := f.flow.take(state)
+	if !ok {
+		return to, false
+	}
+
+	if f.clients != nil {
+		asked := slices.Contains(a.cfg.Scopes, ForgejoNotificationScope)
+		if err := f.clients.RefuseForgejoScopes(ctx, a.instance, a.cfg.ClientID, asked); err != nil {
+			slog.Warn("forgejo sign-in: could not record the refused scopes", "error", err)
+		}
+	}
+
+	return a.returnTo, true
 }
 
 // endpoint is Forgejo's own OAuth routes on instance. Credentials go in the

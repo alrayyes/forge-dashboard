@@ -74,7 +74,7 @@ func (s *Store) SaveForgejoLink(ctx context.Context, link ForgejoLink) error {
 		return err
 	}
 
-	if err := writeNotificationGrant(ctx, tx, link.Instance, link.Notifications); err != nil {
+	if err := writeNotificationGrant(ctx, tx, link.Instance, link.ClientID, link.Notifications); err != nil {
 		return err
 	}
 
