@@ -30,6 +30,14 @@ export type Backlog = {
   maxOpen: number;
 };
 
+// Built once: building a formatter costs far more than using it.
+const dayFormat = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'UTC',
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+});
+
 const pad = (n: number) => String(n).padStart(2, '0');
 const keyOf = (year: number, month: number, day: number) =>
   `${year}-${pad(month)}-${pad(day)}`;
@@ -67,13 +75,12 @@ export function backlog(
       open: 0,
     });
   }
-  const slotOf = new Map(slots.map((slot) => [slot.key, slot]));
-  const todaySlot = slots[slots.length - 1];
-  const start = windowStart(now, days, zone);
-  const slotAt = (at: number) => {
-    const clock = zoneClock(at, zone);
-    return slotOf.get(keyOf(clock.year, clock.month, clock.day)) ?? todaySlot;
-  };
+  // Where each day begins, worked out once: reading the zone's clock for every
+  // item froze the page on a large board (#8701). A stamp after now is past the
+  // last start, so it lands on today.
+  const starts = slots.map((_, i) => windowStart(now, days - i, zone));
+  const start = starts[0];
+  const slotAt = (at: number) => slots[starts.findLastIndex((s) => at >= s)];
 
   let opened = 0;
   let closed = 0;
@@ -114,14 +121,7 @@ export function backlog(
 
 // "Thu 10 Dec" for `YYYY-MM-DD`, in English whatever the viewer's zone.
 export function dayLabel(key: string): string {
-  return new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'UTC',
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-  })
-    .format(new Date(`${key}T00:00:00Z`))
-    .replace(',', '');
+  return dayFormat.format(new Date(`${key}T00:00:00Z`)).replace(',', '');
 }
 
 // What the card is of, following the pill.

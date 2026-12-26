@@ -1,5 +1,5 @@
 /// <reference types="bun" />
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, spyOn, test } from 'bun:test';
 import {
   ageText,
   axisTop,
@@ -201,6 +201,41 @@ describe('time zone', () => {
       '2026-12-15',
       '2026-12-16',
     ]);
+  });
+});
+
+describe('cost', () => {
+  // Reading the zone's clock is slow, and a board closes tens of thousands of
+  // items in the window (#8701).
+  test("reads the zone's clock per day, not per item", () => {
+    const reads = spyOn(Intl.DateTimeFormat.prototype, 'formatToParts');
+    const clockReads = (count: number) => {
+      reads.mockClear();
+      take(Array.from({ length: count }, () => closed('2026-12-14T10:00:00Z')));
+      return reads.mock.calls.length;
+    };
+    const few = clockReads(1);
+    expect(clockReads(500)).toBe(few);
+    reads.mockRestore();
+  });
+
+  // The days are cut at each midnight, so a clock change keeps its own.
+  test('each side of a midnight lands on its own day across a clock change', () => {
+    // Amsterdam went from UTC+2 to UTC+1 on 25 October 2026.
+    const now = Date.parse('2026-10-27T12:00:00Z');
+    const { days } = take(
+      [
+        closed('2026-10-24T21:59:59Z'),
+        closed('2026-10-24T22:00:00Z'),
+        closed('2026-10-25T22:59:59Z'),
+        closed('2026-10-25T23:00:00Z'),
+      ],
+      [],
+      4,
+      'Europe/Amsterdam',
+      now,
+    );
+    expect(days.map((d) => d.closed)).toEqual([1, 2, 1, 0]);
   });
 });
 
