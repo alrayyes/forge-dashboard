@@ -21,6 +21,8 @@ const (
 	reviewComment = "Approved from forge-dashboard."
 	onlyReviewers = "Only a required reviewer of the environment can approve this deployment. " +
 		"With a GitHub App connected, link your GitHub account in Settings."
+	cannotReadDeployments = "Your linked GitHub account can't read this run's waiting deployments. " +
+		"Check that it has access to the repository."
 )
 
 // ApproveRun implements dashboard.RunApprover. A run GitHub holds until a
@@ -80,8 +82,9 @@ func refusedByGitHub(err error) bool {
 }
 
 // approveDeployments reviews the run's waiting deployments after refusal.
-// reviewed is false when there is nothing to review, or that couldn't be read,
-// so the refusal is still the answer.
+// reviewed is false when there is nothing to review, or the App was turned down
+// reading them, so the refusal is still the answer. Any other failed read is
+// its own answer.
 func (c *Client) approveDeployments(ctx context.Context, owner, name string, runID int64, refusal error) (reviewed bool, err error) {
 	if !refusedByGitHub(refusal) {
 		return false, nil
@@ -89,8 +92,11 @@ func (c *Client) approveDeployments(ctx context.Context, owner, name string, run
 	// A review counts as the person's own, and only a required reviewer may
 	// make one, which an App is not.
 	rest, asUser := c.restClient, false
-	if c.commandRestClient != nil {
-		rest, asUser = c.commandRestClient, true
+	// With no usable link the App reads, and finds nothing it may approve.
+	if c.commandBearer != nil {
+		if _, err := c.commandBearer(); err == nil {
+			rest, asUser = c.commandRestClient, true
+		}
 	}
 	record := func(method, path string, resp *ghsdk.Response) {
 		if asUser {
@@ -106,10 +112,16 @@ func (c *Client) approveDeployments(ctx context.Context, owner, name string, run
 	slog.Debug("github request", "method", http.MethodGet, "url", path)
 	pending, resp, err := rest.Actions.GetPendingDeployments(ctx, owner, name, runID)
 	if err != nil {
-		slog.Warn("could not read a run's waiting deployments", "repo", owner+"/"+name, "run", runID,
-			"error", c.restError(ctx, http.MethodGet, path, resp, err))
-
-		return false, nil
+		reported := c.restError(ctx, http.MethodGet, path, resp, err)
+		slog.Warn("could not read a run's waiting deployments", "repo", owner+"/"+name, "run", runID, "error", reported)
+		switch {
+		case !refusedByGitHub(err):
+			return true, asClientError(reported)
+		case asUser:
+			return true, &dashboard.ApprovalNotAllowedError{Reason: cannotReadDeployments}
+		default:
+			return false, nil
+		}
 	}
 	record(http.MethodGet, path, resp)
 	if len(pending) == 0 {

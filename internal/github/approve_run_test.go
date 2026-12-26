@@ -2,6 +2,7 @@ package github_test
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"sync"
@@ -22,6 +23,7 @@ var _ dashboard.RunApprover = (*github.Client)(nil)
 type approveServer struct {
 	approveStatus int
 	pending       []map[string]any
+	pendingStatus int
 	reviewStatus  int
 
 	mu       sync.Mutex
@@ -63,6 +65,11 @@ func (s *approveServer) start(t *testing.T) *github.Client {
 	})
 	mux.HandleFunc("GET /repos/alrayyes/a/actions/runs/9/pending_deployments", func(w http.ResponseWriter, r *http.Request) {
 		s.record(r)
+		if s.pendingStatus != 0 {
+			refuse(w, s.pendingStatus, "Not Found")
+
+			return
+		}
 		writeJSON(t, w, s.pending)
 	})
 	mux.HandleFunc("POST /repos/alrayyes/a/actions/runs/9/pending_deployments", func(w http.ResponseWriter, r *http.Request) {
@@ -142,6 +149,52 @@ func TestApproveRun_ARefusalWithNothingWaiting_KeepsTheFirstReason(t *testing.T)
 	err := s.start(t).ApproveRun(t.Context(), "alrayyes", "a", 9)
 
 	require.ErrorContains(t, err, "This run is not from a fork pull request")
+}
+
+func TestApproveRun_DeploymentsTheLinkedUserCantRead_SaysSo(t *testing.T) {
+	t.Parallel()
+	s := &approveServer{approveStatus: http.StatusForbidden, pendingStatus: http.StatusNotFound}
+	client := s.start(t)
+	client.SetCommandBearer(func() (string, error) { return "user-token", nil })
+
+	err := client.ApproveRun(t.Context(), "alrayyes", "a", 9)
+
+	var notAllowed *dashboard.ApprovalNotAllowedError
+	require.ErrorAs(t, err, &notAllowed)
+	assert.Contains(t, notAllowed.Reason, "linked GitHub account can't read")
+}
+
+func TestApproveRun_AFailedReadOfDeployments_IsTheAnswer(t *testing.T) {
+	t.Parallel()
+	s := &approveServer{approveStatus: http.StatusForbidden, pendingStatus: http.StatusBadGateway}
+
+	err := s.start(t).ApproveRun(t.Context(), "alrayyes", "a", 9)
+
+	require.ErrorContains(t, err, "pending_deployments")
+}
+
+func TestApproveRun_DeploymentsTheAppCantRead_KeepsTheFirstReason(t *testing.T) {
+	t.Parallel()
+	s := &approveServer{approveStatus: http.StatusForbidden, pendingStatus: http.StatusForbidden}
+
+	err := s.start(t).ApproveRun(t.Context(), "alrayyes", "a", 9)
+
+	require.ErrorContains(t, err, "This run is not from a fork pull request")
+}
+
+// With no usable link there is nobody to ask as, so the App reads, and the
+// answer says to link an account.
+func TestApproveRun_WithNoUsableLink_SaysToLinkAnAccount(t *testing.T) {
+	t.Parallel()
+	s := &approveServer{approveStatus: http.StatusForbidden, pending: []map[string]any{environment(1, false)}}
+	client := s.start(t)
+	client.SetCommandBearer(func() (string, error) { return "", errors.New("not linked") })
+
+	err := client.ApproveRun(t.Context(), "alrayyes", "a", 9)
+
+	var notAllowed *dashboard.ApprovalNotAllowedError
+	require.ErrorAs(t, err, &notAllowed)
+	assert.Contains(t, notAllowed.Reason, "link your GitHub account")
 }
 
 func TestApproveRun_AServerError_AsksNothingElse(t *testing.T) {

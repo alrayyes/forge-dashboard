@@ -239,17 +239,17 @@ type RunTooLargeError struct{ Reason string }
 func (e *RunTooLargeError) Error() string { return e.Reason }
 
 // ApprovalNotAllowedError marks an approval refused before GitHub was asked to
-// make it, because the person isn't a reviewer of anything waiting. Reason is
-// the sentence a person reads.
+// make it, because the person isn't a reviewer of anything waiting or can't
+// read what is. Reason is the sentence a person reads.
 type ApprovalNotAllowedError struct{ Reason string }
 
 func (e *ApprovalNotAllowedError) Error() string { return e.Reason }
 
-var errNotAReviewer = errors.New("not a reviewer of any waiting environment")
+var errApprovalNotAllowed = errors.New("the person may not approve what is waiting")
 
 // Unwrap answers the refusal as the permission refusal it is.
 func (e *ApprovalNotAllowedError) Unwrap() error {
-	return &ClientError{Kind: ForgeErrorUnauthorized, Err: errNotAReviewer}
+	return &ClientError{Kind: ForgeErrorUnauthorized, Err: errApprovalNotAllowed}
 }
 
 func classifyActionRefusal(action PullRequestAction, actionErr error, state *PullRequestState) ActionRefusal {
