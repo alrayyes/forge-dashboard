@@ -122,7 +122,56 @@ function helpPictures(): Plugin {
   };
 }
 
+// Whether a module is, or statically imports, a component with its own styles.
+// A shared chunk holding one takes its CSS with it (a group takes its modules'
+// dependencies) to pages that never draw it, where it can block the first paint
+// (#1069).
+function bringsStyles(
+  id: string,
+  importsOf: (module: string) => readonly string[],
+): boolean {
+  const queue = [id];
+  const seen = new Set(queue);
+  // A for...of over an array reaches what the loop itself appends.
+  for (const module of queue) {
+    if (module.endsWith('.css')) return true;
+    for (const next of importsOf(module)) {
+      if (seen.has(next)) continue;
+      seen.add(next);
+      queue.push(next);
+    }
+  }
+  return false;
+}
+
 export default defineConfig({
+  build: {
+    // Split per module, every shared module becomes its own tiny script, and a
+    // first load on a slow phone preloads some fifty of them. Merging the small
+    // ones cuts the requests, and a larger threshold makes pages load code they
+    // don't use (#8706).
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: (id, context) =>
+                bringsStyles(
+                  id,
+                  (module) => context.getModuleInfo(module)?.importedIds ?? [],
+                )
+                  ? null
+                  : 'shared',
+              test: /\.(js|ts|svelte)$/,
+              minShareCount: 2,
+              entriesAware: true,
+              entriesAwareMergeThreshold: 20000,
+            },
+          ],
+        },
+      },
+    },
+  },
   plugins: [
     helpDocs(),
     licenceText(),
