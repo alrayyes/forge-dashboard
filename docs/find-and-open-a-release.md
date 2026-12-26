@@ -26,6 +26,9 @@ In the notes, `@name` links to that profile on the release's forge. Code, email
 addresses, the text of a link and package names such as `@types/node` stay as
 written.
 
+Notes that end with a rule and the line "Released on GitLab as […] on a date by
+@name." are shown without both. Any other wording shows as it is.
+
 ## Find a release
 
 The search box takes a repository, a version or a title. Press `/` to
