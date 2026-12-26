@@ -7,6 +7,7 @@
   import GitHubAppCreate from "./GitHubAppCreate.svelte";
   import GitHubAppSteps from "./GitHubAppSteps.svelte";
   import { readPemFile } from "./pem-file.js";
+  import PermissionRows from "./PermissionRows.svelte";
   import GitHubAppInstallations from "./GitHubAppInstallations.svelte";
   import WarningNote from "./WarningNote.svelte";
   import { returnSearch } from "./return.js";
@@ -16,8 +17,6 @@
     appFormProblems,
     type CardView,
     differentAppConfirmation,
-    missingPermissionLines,
-    optionalPermissionLines,
     recheckNotice,
     readGitHubApp,
     removeConfirmation,
@@ -180,8 +179,8 @@
   const hookNotice = $derived(
     view?.app ? webhookNotice(view.app, view.publicAddress, hookFailure) : null,
   );
-  const missing = $derived(view?.app ? missingPermissionLines(view.app) : []);
-  const optional = $derived(view?.app ? optionalPermissionLines(view.app) : []);
+  const missing = $derived(view?.app?.missing ?? []);
+  const optional = $derived(view?.app?.optionalMissing ?? []);
 
   // Ask again what the app has on GitHub, after it was changed there. The
   // answer is announced; the warning goes by itself once nothing is missing.
@@ -700,16 +699,9 @@
       </p>
       {#if missing.length > 0}
         <div id="github-app-missing">
-          <WarningNote title="Permissions missing">
-            <p>
-              This app has less access on GitHub than the board needs, so some
-              things won't work yet:
-            </p>
-            <ul>
-              {#each missing as line (line)}
-                <li>{line}</li>
-              {/each}
-            </ul>
+          <WarningNote title="Required: {missing.length} missing">
+            <p>These parts of the board don't work until you turn them on.</p>
+            <PermissionRows items={missing} required />
             <p>
               Change this in the app's settings on GitHub, then accept the new
               permissions where the app is installed.
@@ -745,15 +737,12 @@
       {/if}
       {#if optional.length > 0}
         <div class="note" id="github-app-optional">
-          <strong>Optional permissions not granted</strong>
-          <ul>
-            {#each optional as line (line)}
-              <li>{line}</li>
-            {/each}
-          </ul>
+          <strong>Optional: {optional.length} not turned on</strong>
+          <p>Everything else works without these.</p>
+          <PermissionRows items={optional} />
           <p>
-            The board works without them. To turn one on, add it in the app's
-            settings on GitHub, then accept it where the app is installed.
+            To turn one on, add it in the app's settings on GitHub, then accept
+            it where the app is installed.
           </p>
           {#if view.app.permissionsUrl}
             <p class="guide-link">
@@ -1018,17 +1007,16 @@
   .app-form {
     margin-top: 12px;
   }
-  /* The optional-permissions note sits between two cards' worth of warnings:
-     the same tight spacing as the warning above it, not the browser's. */
+  /* Optional permissions are a plain bordered box under the warning, with the
+     warning's spacing. */
   #github-app-optional {
     margin: 0 0 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
   }
-  #github-app-optional ul,
   #github-app-optional p {
     margin: 4px 0 0;
-  }
-  #github-app-optional ul {
-    padding-left: 20px;
   }
   /* A link on a line of its own is a target of its own: at least 24px. */
   .guide-link a {

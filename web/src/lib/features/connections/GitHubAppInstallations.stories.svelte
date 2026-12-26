@@ -3,11 +3,7 @@
   import { expect, within } from "storybook/test";
   import GitHubAppInstallations from "./GitHubAppInstallations.svelte";
 
-  const contents = {
-    name: "contents",
-    need: "read" as const,
-    have: "none" as const,
-  };
+  const contents = { name: "contents", need: "read" as const };
 
   const { Story } = defineMeta({
     title: "Connections/GitHubAppInstallations",
@@ -29,21 +25,19 @@
       {
         id: 2,
         name: "an-organization-with-a-very-long-demo-name",
-        missing: [
-          { name: "pull_requests", need: "write", have: "read" },
-          contents,
-        ],
-        optional: ["deployments"],
+        missing: [{ name: "pull_requests", need: "write" }, contents],
+        optional: [{ name: "deployments", need: "read" }],
         settingsUrl: "",
       },
     ],
   }}
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText("acme-demo")).toBeVisible();
     await expect(
-      canvas.getByText("Pull requests: needs write access, has read access"),
+      canvas.getByText("Required: 1 not accepted on acme-demo"),
     ).toBeVisible();
+    await expect(canvas.getByText("Pull requests")).toBeVisible();
+    await expect(canvas.getByText("Deployments")).toBeVisible();
   }}
 />
 

@@ -3,9 +3,8 @@ import {
   appBody,
   appFormProblems,
   differentAppConfirmation,
-  missingPermissionLines,
-  optionalPermissionLines,
   viewOf as parse,
+  permissionInfo,
   readGitHubApp,
   recheckNotice,
   removeConfirmation,
@@ -504,77 +503,79 @@ describe('missing permissions', () => {
     optional: false,
     ...over,
   });
-  const lines = (missing: unknown) => {
-    const app = viewOf(
-      status({ app: { ...savedApp, missingPermissions: missing } }),
-    ).app;
-    return app ? missingPermissionLines(app) : null;
-  };
+  const appWith = (missing: unknown) =>
+    viewOf(status({ app: { ...savedApp, missingPermissions: missing } })).app;
+  const required = (missing: unknown) => appWith(missing)?.missing;
+  const optional = (missing: unknown) => appWith(missing)?.optionalMissing;
 
   test('null means not checked and says nothing', () => {
-    expect(lines(null)).toEqual([]);
-  });
-
-  test('an empty list says nothing', () => {
-    expect(lines([])).toEqual([]);
-  });
-
-  test('names each required one in plain words, with what it needs and has', () => {
-    expect(
-      lines([
-        perm({}),
-        perm({ name: 'checks', required: 'read', granted: 'none' }),
-        perm({ name: 'repository_hooks', required: 'write', granted: 'none' }),
-      ]),
-    ).toEqual([
-      'Pull requests: needs write access, has read access',
-      'Checks: needs read access, has no access',
-      'Repository hooks: needs write access, has no access',
-    ]);
-  });
-
-  test('optional ones are not warned about', () => {
-    expect(
-      lines([
-        perm({ name: 'workflows', optional: true, granted: 'none' }),
-        perm({ name: 'vulnerability_alerts', optional: true }),
-      ]),
-    ).toEqual([]);
-  });
-
-  test('optional ones the app lacks are listed apart, with what they unlock', () => {
-    const optional = (missing: unknown) => {
-      const app = viewOf(
-        status({ app: { ...savedApp, missingPermissions: missing } }),
-      ).app;
-      return app ? optionalPermissionLines(app) : null;
-    };
-    expect(
-      optional([
-        perm({}),
-        perm({
-          name: 'secret_scanning_alerts',
-          optional: true,
-          granted: 'none',
-        }),
-        perm({ name: 'security_events', optional: true, granted: 'none' }),
-        perm({ name: 'deployments', optional: true, granted: 'read' }),
-        perm({ name: 'workflows', optional: true, granted: 'none' }),
-      ]),
-    ).toEqual([
-      'Secret scanning alerts: leaked secrets',
-      'Security events: code scanning alerts',
-      'Deployments: failed deployments',
-      'Workflows',
-    ]);
-    expect(optional([perm({})])).toEqual([]);
+    expect(required(null)).toEqual([]);
     expect(optional(null)).toEqual([]);
   });
 
-  test('an entry this page cannot read is skipped, not guessed', () => {
-    expect(lines([perm({ required: 'admin' }), 'x', perm({})])).toEqual([
-      'Pull requests: needs write access, has read access',
+  test('an empty list says nothing', () => {
+    expect(required([])).toEqual([]);
+  });
+
+  test('keeps each required one with the level it needs', () => {
+    expect(
+      required([
+        perm({}),
+        perm({ name: 'checks', required: 'read', granted: 'none' }),
+      ]),
+    ).toEqual([
+      { name: 'pull_requests', need: 'write' },
+      { name: 'checks', need: 'read' },
     ]);
+  });
+
+  test('optional ones are kept apart from the required, with their level', () => {
+    const missing = [
+      perm({ name: 'workflows', optional: true, granted: 'none' }),
+      perm({
+        name: 'deployments',
+        required: 'read',
+        optional: true,
+        granted: 'none',
+      }),
+    ];
+    expect(required(missing)).toEqual([]);
+    expect(optional(missing)).toEqual([
+      { name: 'workflows', need: 'write' },
+      { name: 'deployments', need: 'read' },
+    ]);
+  });
+
+  test('an entry this page cannot read is skipped, not guessed', () => {
+    expect(required([perm({ required: 'admin' }), 'x', perm({})])).toEqual([
+      { name: 'pull_requests', need: 'write' },
+    ]);
+  });
+});
+
+describe('permissionInfo', () => {
+  test.each([
+    ['repository_hooks', 'Webhooks'],
+    ['security_events', 'Code scanning alerts'],
+    ['vulnerability_alerts', 'Dependabot alerts'],
+    ['statuses', 'Commit statuses'],
+  ])('%s is called what GitHub settings call it', (name, label) => {
+    expect(permissionInfo(name).label).toBe(label);
+  });
+
+  test('says what a permission is for', () => {
+    expect(permissionInfo('actions').gives).toBe('See, rerun and cancel runs');
+    // The board cannot create or edit an issue.
+    expect(permissionInfo('issues').gives).toBe(
+      'Close, reopen and comment on issues',
+    );
+  });
+
+  test('one this page does not know is said as words, with no claim', () => {
+    expect(permissionInfo('some_new_thing')).toEqual({
+      label: 'Some new thing',
+      gives: '',
+    });
   });
 });
 
@@ -599,7 +600,7 @@ describe('installations', () => {
       {
         id: 2,
         name: 'acme-demo',
-        missing: [{ name: 'contents', need: 'read', have: 'none' }],
+        missing: [{ name: 'contents', need: 'read' }],
         optional: [],
         settingsUrl: '',
       },
@@ -646,7 +647,7 @@ describe('installations', () => {
         id: 5,
         name: 'acme-demo',
         missing: [],
-        optional: ['deployments'],
+        optional: [{ name: 'deployments', need: 'read' }],
         settingsUrl: '',
       },
     ]);
@@ -671,6 +672,34 @@ describe('installations', () => {
         }),
       ).app?.installations,
     ).toEqual([]);
+  });
+
+  test('a required one the app itself lacks is left out of an installation', () => {
+    const lacked = { ...perm, name: 'issues', required: 'write' };
+    const own = { ...perm };
+    const view = viewOf(
+      status({
+        app: {
+          ...savedApp,
+          missingPermissions: [lacked],
+          installations: [
+            {
+              id: 5,
+              accountLogin: 'acme-demo',
+              missingPermissions: [lacked, own],
+            },
+            {
+              id: 6,
+              accountLogin: 'globex-demo',
+              missingPermissions: [lacked],
+            },
+          ],
+        },
+      }),
+    ).app;
+    expect(view?.installations.map((i) => [i.name, i.missing])).toEqual([
+      ['acme-demo', [{ name: 'contents', need: 'read' }]],
+    ]);
   });
 
   test('a list or entry this page cannot read is left out', () => {
