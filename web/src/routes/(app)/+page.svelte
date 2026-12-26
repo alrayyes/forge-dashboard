@@ -104,6 +104,7 @@
     deployedLine,
     failedDeployments,
   } from "#lib/main-branches-deployed.js";
+  import { failedScheduledRuns } from "#lib/main-branches-scheduled.js";
   import PullRequestDetailsDialog from "#lib/PullRequestDetailsDialog.svelte";
   import FirstRefreshStatus from "#lib/FirstRefreshStatus.svelte";
   import ListSkeleton from "#lib/ListSkeleton.svelte";
@@ -393,6 +394,7 @@
   const branches = $derived(withLiveJobs(refreshed, liveLists));
   // Every row, not the filtered ones: a failure needs you whatever is picked.
   const failedDeploys = $derived(failedDeployments(branches));
+  const failedSchedules = $derived(failedScheduledRuns(branches));
   // Repos that refresh on a schedule (#4028), from the layout's dashboard read.
   const pollingRepos = $derived(
     (dashboardRead.data?.repos ?? []) as Parameters<typeof isPollingOnly>[0][],
@@ -1965,6 +1967,7 @@
     reports={vulnerabilityReports}
     runners={offlineRunners}
     deployments={failedDeploys}
+    scheduled={failedSchedules}
     waitingRuns={(runner) => waitingRunCount(runner, branches)}
     access={accessChanges}
     mirrors={pushMirrors}
@@ -2076,7 +2079,7 @@
         </div>
       {/if}
     {:else}
-      {#if allGreen && secretAlerts.length === 0 && vulnerabilityReports.length === 0 && offlineRunners.length === 0 && failedDeploys.length === 0 && accessChanges.length === 0 && pushMirrors.length === 0}
+      {#if allGreen && secretAlerts.length === 0 && vulnerabilityReports.length === 0 && offlineRunners.length === 0 && failedDeploys.length === 0 && failedSchedules.length === 0 && accessChanges.length === 0 && pushMirrors.length === 0}
         <div class="mb-note good" data-testid="all-green">
           <p>Every default branch is passing.</p>
         </div>

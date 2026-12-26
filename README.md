@@ -42,9 +42,9 @@ see [Configuration](docs/configuration.md).
 The pages:
 
 - **Branches**. The CI status of every default branch, latest commit first, and
-  the GitHub ones with merged work that isn't released yet. The API and MCP
-  server also report each scheduled workflow whose last run failed; no page
-  shows that yet.
+  the GitHub ones with merged work that isn't released yet. A scheduled
+  workflow whose last run failed shows under **Needs you**, and the API and MCP
+  server report it too.
 - **Pull requests**. Open pull requests across both forges, with CI status,
   filters, sorting, and an update-all action. A row someone else wrote is marked
   "Outside contributor" or "First-time contributor", and so is its details
@@ -209,6 +209,10 @@ notifications; it caches nothing. To turn them on, see
   dashboard never asks for the secret. Without the permission, or with secret
   scanning off, nothing is drawn. See
   [Leaked secrets under Needs you](docs/leaked-secrets-under-needs-you.md).
+- **Failed scheduled runs.** A scheduled workflow whose last run failed shows
+  under **Needs you** with an **Open run** link, until a later run passes. On
+  GitHub this needs the webhook. See
+  [Failed scheduled runs under Needs you](docs/failed-scheduled-runs-under-needs-you.md).
 - **Hide what you've seen.** Hide one line under **Needs you**, all of a kind or
   the lot, for good or for 7 days, and restore it later. See
   [Hide lines](docs/leaked-secrets-under-needs-you.md#hide-lines).

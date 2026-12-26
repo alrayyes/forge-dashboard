@@ -1,0 +1,63 @@
+/// <reference types="bun" />
+import { describe, expect, test } from 'bun:test';
+import type { MainBranch } from './main-branches';
+import { failedScheduledRuns } from './main-branches-scheduled';
+
+// Failed scheduled runs for Needs you (#8760).
+
+const run = (workflow: string, over: Record<string, unknown> = {}) => ({
+  workflow,
+  url: 'https://example.com/run/9',
+  commit: 'd98f3c2',
+  finishedAt: '2026-12-26T03:00:00Z',
+  hideId: `hide-${workflow}`,
+  ...over,
+});
+const repo = (fullName: string, scheduledFailures?: unknown[]) =>
+  ({ forge: 'github', fullName, scheduledFailures }) as unknown as MainBranch;
+
+describe('failed scheduled runs', () => {
+  test('lists one per workflow, from every row that has any', () => {
+    const list = failedScheduledRuns([
+      repo('demo/ok'),
+      repo('demo/gadgets', [run('nightly.yml'), run('weekly.yml')]),
+      repo('demo/tools', [run('mirror.yml')]),
+    ]);
+
+    expect(list.map((r) => [r.fullName, r.workflow])).toEqual([
+      ['demo/gadgets', 'nightly.yml'],
+      ['demo/gadgets', 'weekly.yml'],
+      ['demo/tools', 'mirror.yml'],
+    ]);
+  });
+
+  test('says what failed, when, where the run is and how it hides', () => {
+    const [r] = failedScheduledRuns([
+      repo('demo/gadgets', [
+        run('nightly.yml', {
+          hidden: true,
+          hiddenUntil: '2027-01-02T03:00:00Z',
+        }),
+      ]),
+    ]);
+
+    expect(r).toEqual({
+      forge: 'github',
+      fullName: 'demo/gadgets',
+      workflow: 'nightly.yml',
+      at: '2026-12-26T03:00:00Z',
+      url: 'https://example.com/run/9',
+      hideId: 'hide-nightly.yml',
+      hidden: true,
+      hiddenUntil: '2027-01-02T03:00:00Z',
+    });
+  });
+
+  test('keeps a run link that is an http(s) address only', () => {
+    const bad = run('nightly.yml', { url: 'javascript:alert(1)' });
+
+    expect(
+      failedScheduledRuns([repo('demo/gadgets', [bad])])[0].url,
+    ).toBeNull();
+  });
+});
