@@ -31,7 +31,7 @@ export type EffectiveCi = {
   counts: CheckCounts | PullRequestFold['counts'] | undefined;
   // A run is held for approval.
   awaiting: boolean;
-  // The server's queuedOnly, which the Running and Queued filters read.
+  // Only queued, which the menu counts and the Running and Queued filters read.
   queuedOnly: boolean;
   // Failing, not only for a run held for approval.
   failing: boolean;
@@ -41,19 +41,11 @@ export type EffectiveCi = {
   live: boolean;
 };
 
-// The server's queuedOnly, as worked out from a fold. Stricter than the row's
-// pill: a check held, ungradable or never reported beside a queued one keeps
-// the run running (#7306).
+// Queued as worked out from a fold: what the row's pill reads, so the menu
+// counts and the filters cannot say otherwise (#8789). A held run draws
+// Approval instead.
 function foldQueuedOnly(fold: PullRequestFold): boolean {
-  const { held, unknown, unreported } = fold.counts;
-
-  return (
-    !fold.awaiting &&
-    !held &&
-    !unknown &&
-    !unreported &&
-    isQueuedRun(fold.reportsQueued, fold.counts)
-  );
+  return !fold.awaiting && isQueuedRun(fold.reportsQueued, fold.counts);
 }
 
 // The fold a row stands on: the open dialog's jobs win for their row, then the
