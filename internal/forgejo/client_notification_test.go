@@ -275,8 +275,9 @@ func TestReadNotifications_WithNoEventTheItemItselfIsHidden(t *testing.T) {
 
 	got := f.read(t, f.client())
 
-	require.Len(t, got, 2)
-	assert.ElementsMatch(t, []string{"assigned-1", "review-requested-2"}, []string{got[0].HideID, got[1].HideID})
+	// A review asked of no one by name is a team's, so it has no line.
+	require.Len(t, got, 1)
+	assert.Equal(t, "assigned-1", got[0].HideID)
 	assert.Equal(t, noticeDay3, got[0].At)
 }
 
@@ -422,6 +423,28 @@ func TestReadNotifications_ACodeCommentInTheNewestReviewsIsFoundPastTheFirstPage
 
 	require.Len(t, got, 1)
 	assert.Equal(t, "codecomment-7", got[0].HideID)
+}
+
+func TestReadNotifications_AReviewAskedOfATeamOrWithdrawnIsNotListed(t *testing.T) {
+	t.Parallel()
+
+	for name, timeline := range map[string][]obj{
+		"team": {{"id": 1, "type": "review_request", "assignee_team": obj{"name": "reviewers"}, "created_at": noticeDay1}},
+		"withdrawn": {
+			{"id": 1, "type": "review_request", "assignee": obj{"login": me}, "created_at": noticeDay1},
+			{"id": 2, "type": "review_request", "assignee": obj{"login": me}, "removed_assignee": true, "created_at": noticeDay2},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			f := newNoticeForge(t)
+			f.found("review_requested", f.unread(1, true, ""))
+			f.timeline["o/r#1"] = timeline
+
+			assert.Empty(t, f.read(t, f.client()))
+		})
+	}
 }
 
 func TestReadNotifications_AListCutAtThePageCapSaysSo(t *testing.T) {

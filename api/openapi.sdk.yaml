@@ -4927,7 +4927,8 @@ paths:
       summary: The unread forge notifications that need the account
       description: |
         Each followed Forgejo issue or pull request with an unread notification
-        that mentions the account, is assigned to it or asks for its review,
+        that mentions the account, is assigned to it or asks for its own review
+        (a request made of a team has no entry),
         newest first, one entry per item. Read or done on Forgejo, it is gone
         at the next read. A repository ignored for pull requests or for issues
         has none of that kind. GitHub notifications aren't listed.

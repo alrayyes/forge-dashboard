@@ -277,12 +277,9 @@ func (c *Client) noticeCauseOf(
 	var causes []noticeCause
 
 	if _, ok := items.review[ref]; ok {
-		cause, shown := c.reviewCause(seen.timeline)
-		if !shown {
-			cause.hideID, cause.at = "review-requested-"+strconv.Itoa(ref.number), time.Time{}
+		if cause, shown := c.reviewCause(seen.timeline); shown {
+			causes = append(causes, cause)
 		}
-
-		causes = append(causes, cause)
 	}
 
 	if _, ok := items.assigned[ref]; ok {
