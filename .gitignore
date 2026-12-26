@@ -67,7 +67,9 @@ CHANGELOG.md
 /internal/api/static/style.css
 # Built from CHANGELOG.md by scripts/changelog-json.ts (#813).
 /internal/api/static/changelog.json
+/internal/api/static/changelog-older.json
 /web/static/changelog.json
+/web/static/changelog-older.json
 /blob-report/
 /forge-dashboard-e2e
 

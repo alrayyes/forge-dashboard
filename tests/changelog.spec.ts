@@ -56,11 +56,11 @@ test.describe('release history page', () => {
     await page.goto('/changelog.html');
     await expect(page).toHaveURL(/\/login\.html\?next=%2Fchangelog\.html$/);
 
-    const data = await page.request.get('/changelog.json', {
-      maxRedirects: 0,
-    });
-    expect(data.status()).toBe(302);
-    expect(await data.text()).not.toContain('version');
+    for (const file of ['/changelog.json', '/changelog-older.json']) {
+      const data = await page.request.get(file, { maxRedirects: 0 });
+      expect(data.status()).toBe(302);
+      expect(await data.text()).not.toContain('version');
+    }
   });
 
   test('signed in, the page and its data load', async ({ page }) => {
@@ -140,7 +140,9 @@ test.describe('release history page', () => {
     const more = page.getByRole('button', { name: /older releases/i });
     await expect(more).toBeVisible();
     await more.click();
-    expect(await page.locator('.release').count()).toBeGreaterThan(shown);
+    await expect
+      .poll(() => page.locator('.release').count())
+      .toBeGreaterThan(shown);
     await showAllReleases(page);
     await expect(more).toBeHidden();
     await expect(page.locator('.release')).toHaveCount(

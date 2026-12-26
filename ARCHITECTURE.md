@@ -1161,7 +1161,7 @@ and the cost are in
   owner's tokens server-side, encrypted at rest, and only ever hands the
   frontend its own already-filtered JSON. Confirm this yourself: open the
   browser's network tab and watch it call only this app's own routes
-  (`/api/v1/...` and the static `/changelog.json`), never a forge — and that
+  (`/api/v1/...` and the static changelog files), never a forge — and that
   `/api/v1/settings` never echoes a forge token back, only whether one is set.
 - **The release dialog opens from the release a delivery stated.** A
   `release` delivery carries the release itself, so each forge's

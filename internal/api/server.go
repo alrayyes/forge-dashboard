@@ -578,6 +578,7 @@ func NewMux(deps Deps) http.Handler {
 	// the data it reads need a session too (#4426).
 	mux.Handle("GET /changelog.html", requireAuthPage(deps.AuthStore, privateFiles))
 	mux.Handle("GET /changelog.json", requireAuthPage(deps.AuthStore, privateFiles))
+	mux.Handle("GET /changelog-older.json", requireAuthPage(deps.AuthStore, privateFiles))
 	// Dependabot and Renovate's pull requests, on their own page (#1192).
 	mux.Handle("GET /bots.html", requireAuthPage(deps.AuthStore, privateFiles))
 	// The pull request list was the index until the CI status of every default

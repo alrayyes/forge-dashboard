@@ -80,6 +80,7 @@ describe('returnPath', () => {
     '/api/v1/auth/logout',
     '/favicon.svg',
     '/changelog.json',
+    '/changelog-older.json',
     '/nope',
     // These don't parse as addresses at all.
     '/\\',
