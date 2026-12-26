@@ -312,3 +312,54 @@ describe('what stands beside the pill reads the same CI (#8114)', () => {
     ).toBe('Running');
   });
 });
+
+describe('a note that only repeats what the row draws (#4655)', () => {
+  const blocked = (reason: string, message: string) => ({
+    code: 'not_mergeable',
+    message,
+    reason,
+  });
+  const draft = pr({
+    draft: true,
+    status: blocked('draft', 'Draft pull request'),
+  });
+  const failing = pr({
+    ci: 'failure',
+    status: blocked('ci_failing', 'Blocked, CI is failing'),
+  });
+
+  test('is left off the row, and kept in the pop-up', () => {
+    for (const item of [draft, failing]) {
+      expect(chips().statusModel(item, true)).toBeNull();
+      expect(chips().statusModel(item, false)).not.toBeNull();
+    }
+  });
+
+  test('stays where the pill does not read Failed', () => {
+    const item = pr({ ci: 'success', status: failing.status });
+
+    expect(chips().statusModel(item, true)).not.toBeNull();
+  });
+
+  test('stays where no Draft chip says it', () => {
+    const item = pr({ draft: false, status: draft.status });
+
+    expect(chips().statusModel(item, true)).not.toBeNull();
+  });
+
+  test("gives the row's Draft chip the note's id and words", () => {
+    const [chip] = chips().attributeChips(draft, true, true);
+
+    expect(chip).toMatchObject({
+      label: 'Draft',
+      id: 'status-7',
+      more: 'pull request',
+    });
+  });
+
+  test('leaves the id off the pop-up chip, which has the note', () => {
+    const [chip] = chips().attributeChips(draft);
+
+    expect(chip?.id).toBeUndefined();
+  });
+});

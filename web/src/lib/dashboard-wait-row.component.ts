@@ -57,10 +57,15 @@ function pr(number: number, title: string, over: Record<string, unknown> = {}) {
   };
 }
 
-const blocked = (code: string, message: string, next?: string) => ({
-  status: { code, message, next },
+const blocked = (
+  code: string,
+  message: string,
+  next?: string,
+  reason?: string,
+) => ({
+  status: { code, message, next, reason },
   allowedActions: [
-    { action: 'merge', blocked: { code, message, next } },
+    { action: 'merge', blocked: { code, message, next, reason } },
     { action: 'close' },
   ],
 });
@@ -153,7 +158,7 @@ const unknownStatus = (n: number, title: string) =>
 const draftBlock = pr(8, 'Draft', {
   ci: 'success',
   draft: true,
-  ...blocked('not_mergeable', 'Draft pull request'),
+  ...blocked('not_mergeable', 'Draft pull request', undefined, 'draft'),
 });
 
 function snapshot(pullRequests: unknown[]) {
@@ -385,7 +390,7 @@ describe('a row that waits, 1280px', () => {
       .not.toBeInTheDocument();
   });
 
-  test('a draft keeps its locked Merge and its reason', async () => {
+  test('a draft keeps its locked Merge, described by the Draft chip', async () => {
     await start([draftBlock]);
 
     expect(all('Draft', '.wait-chip')).toBe(0);
@@ -394,9 +399,11 @@ describe('a row that waits, 1280px', () => {
         e.textContent?.includes('Merge'),
       ),
     ).toHaveLength(1);
+    // The chip says it, so no note repeats it (#4655).
+    expect(row('Draft').querySelector('.status-area')).toBeNull();
     await expect
-      .element(inRow('Draft').getByText('Draft pull request'))
-      .toBeVisible();
+      .element(inRow('Draft').getByRole('button', { name: 'Merge' }))
+      .toHaveAccessibleDescription('Draft pull request');
   });
 
   test('an armed row has no chip, only the Auto-merge switch on', async () => {

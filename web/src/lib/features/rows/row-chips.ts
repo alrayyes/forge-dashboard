@@ -326,7 +326,7 @@ export function createRowChips(page: RowChipsPage) {
     const chips: (AttrChipModel | null)[] = [
       onRow ? earlierDataMarker(pr) : null,
       onRow && pr.autoMerge ? null : autoMergePill(pr, onRow),
-      pr.draft ? { name: 'draft', icon: 'draft', label: 'Draft' } : null,
+      pr.draft ? draftChip(pr, onRow) : null,
       showBot && pr.kind === 'dependency'
         ? { name: 'bot', icon: 'bot', label: 'Bot' }
         : null,
@@ -335,13 +335,37 @@ export function createRowChips(page: RowChipsPage) {
     return chips.filter((chip) => chip !== null);
   }
 
+  // A row's Draft chip stands in for the "Draft pull request" note, so it
+  // takes the note's id (a locked Merge is described by it) and, for a screen
+  // reader, its words (#4655).
+  function draftChip(pr: PullRequestItem, onRow: boolean): AttrChipModel {
+    const chip = { name: 'draft', icon: 'draft', label: 'Draft' } as const;
+    return onRow && pr.status?.reason === 'draft'
+      ? { ...chip, id: page.statusAreaId(pr), more: 'pull request' }
+      : chip;
+  }
+
+  // What a row already states without a note: the marker and the notice above
+  // the list (#5127), the Draft chip or the Failed pill (#4655, #6482). The
+  // pop-up keeps every note.
+  function rowSays(
+    item: PullRequestItem,
+    status: NonNullable<PullRequestItem['status']>,
+  ) {
+    if (isSaidAbove(status)) return true;
+    if (status.reason === 'draft') return item.draft;
+    return (
+      status.reason === 'ci_failing' &&
+      ciRead(item, liveFold(item)).status === 'failure'
+    );
+  }
+
   // The pop-up passes withFix false: its footer already lists every action,
   // and it keeps the behind message while a rebase is requested.
   function statusShown(item: PullRequestItem, withFix: boolean) {
     const status = item.status;
     if (!status) return null;
-    // The row's marker and the notice above the list say it (#5127).
-    if (withFix && isSaidAbove(status)) return null;
+    if (withFix && rowSays(item, status)) return null;
     if (page.ciWaitIsStale(item)) return null;
     if (waitSaysIt(item, status.code, withFix)) return null;
     if (chipSaysIt(item, status.code, withFix)) return null;

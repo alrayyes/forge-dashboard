@@ -25,10 +25,10 @@ after the words, as text for a screen reader.
     glyph,
     onpress,
     id,
+    more,
   }: AttrChipModel & {
     /** Makes the chip a button, which opens a dialog. */
     onpress?: (event: MouseEvent & { currentTarget: HTMLElement }) => void;
-    id?: string;
     /** A glyph of the caller's own, drawn where the icon goes. */
     glyph?: Snippet;
   } = $props();
@@ -43,7 +43,9 @@ after the words, as text for a screen reader.
       name={icon}
     />{/if}{@render glyph?.()}{#if parts?.scope}<span class="label-scope">
       {parts.scope}
-    </span>{parts.value}{:else}{label}{/if}{#if note}<span class="pill-note">
+    </span>{parts.value}{:else}{label}{/if}{#if more}<span class="sr-only">
+      {` ${more}`}
+    </span>{/if}{#if note}<span class="pill-note">
       {note}
     </span>{/if}{#if stale}{" "}<span class="sr-only" id={stale.id}>
       {stale.message}
@@ -65,6 +67,7 @@ after the words, as text for a screen reader.
   >
     {@render content()}
   </button>{:else}<span
+    {id}
     class={[name ? `attr-chip ${name}` : "attr-chip"]}
     {style}
     data-claim={earlier ? "carried_over" : undefined}
