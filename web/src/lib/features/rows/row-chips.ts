@@ -217,7 +217,8 @@ export function createRowChips(page: RowChipsPage) {
       conflict: conflictFacts(item),
       earlier: earlierWords(item, onRow),
       lineSaysChecking: page.checkingLineShown(item),
-      stopped: onRow ? stoppedFacts(item) : undefined,
+      // The dialog's header draws the row's Stopped chip too (#6482).
+      stopped: onRow || !page.isSettled(item) ? stoppedFacts(item) : undefined,
       behind: behindFacts(item),
       conflictText: onRow
         ? conflictChipText(item, page.statusAreaId(item))

@@ -1152,6 +1152,52 @@ test.for(SAYS)(
   },
 );
 
+// The pop-up's header draws the row's Stopped chip and reason, and nothing
+// says it a second time; the switch names that reason (#6482).
+for (const { width, feature, value } of [
+  { width: 1280, feature: 'prefers-color-scheme', value: 'light' },
+  { width: 1024, feature: 'prefers-color-scheme', value: 'dark' },
+  { width: 390, feature: 'prefers-color-scheme', value: 'light' },
+  { width: 390, feature: 'forced-colors', value: 'active' },
+  { width: 1280, feature: 'forced-colors', value: 'active' },
+]) {
+  test(`the dialog draws the Stopped chip once at ${width}px, ${value}`, async () => {
+    await cdp().send('Emulation.setEmulatedMedia', {
+      features: [{ name: feature, value }],
+    });
+    await open(width, [
+      pr(7, {
+        ...ARMED,
+        ...GREEN,
+        autoMerge: {
+          state: 'stopped',
+          code: 'merge_refused',
+          message: 'The forge refused the merge.',
+        },
+        allowedActions: [{ action: 'close' }, { action: 'cancel_auto_merge' }],
+      }),
+    ]);
+    const dialog = await openDetails();
+    const header = one('.details-state', modal());
+    await expect
+      .poll(() => one('.merge-pill.stopped', header).textContent?.trim())
+      .toBe('Stopped');
+    const reason = one('.merge-where', header);
+    expect(reason.textContent?.trim()).toBe('GitHub refused the merge.');
+    expect(modal().textContent).not.toContain('Auto-merge stopped');
+    expect(modal().textContent?.split('refused the merge').length).toBe(2);
+    await expect
+      .element(
+        dialog.getByRole('switch', { name: 'Auto-merge', checked: true }),
+      )
+      .toHaveAccessibleDescription('GitHub refused the merge.');
+    expect(modal().scrollWidth).toBeLessThanOrEqual(modal().clientWidth);
+    for (const part of ['.details-state', '.details-automation'])
+      expect(await axeFor.clean(one(part, modal()))).toEqual([]);
+    expect(await axeFor.contrastClean()).toEqual([]);
+  });
+}
+
 // Measured on the pill itself: its container can keep its width while the pill
 // inside it is crushed or painted over.
 for (const width of [390, 1024, 1191, 1280, 1440]) {

@@ -315,6 +315,36 @@ describe('the dialog header', () => {
     expect(block.className).toBe('details-auto-merge');
   });
 
+  const stoppedFacts = () =>
+    ({ stopped: { reason: 'No.', id: 'dialog-reason' } }) as never;
+
+  test.each([true, false])(
+    'leaves a Stopped chip to say it, with a switch: %s',
+    (switched) => {
+      const h = header({
+        armedChipOf: armed,
+        hasAutoMergeSwitch: () => switched,
+        mergeFacts: stoppedFacts,
+      });
+      expect(h.armedWords(pr())).toBeNull();
+      expect(h.dialogStatus(pr())).toBeNull();
+    },
+  );
+
+  test("names the Stopped chip's reason, built in the dialog's scope", () => {
+    const scoped: boolean[] = [];
+    const h = header({
+      inDialogScope: (build) => {
+        scoped.push(true);
+        return build();
+      },
+      mergeFacts: stoppedFacts,
+    });
+    expect(h.stoppedReasonId(pr())).toBe('dialog-reason');
+    expect(scoped).toEqual([true]);
+    expect(header().stoppedReasonId(pr())).toBeUndefined();
+  });
+
   test('has no armed words when nothing is armed', () => {
     const h = header({ hasAutoMergeSwitch: () => true });
     expect(h.armedWords(pr())).toBeNull();

@@ -92,6 +92,23 @@ test('prints the holder note after the words, in the same description', async ()
   await expect.element(page.getByText('Scheduled on Forgejo')).toBeVisible();
 });
 
+test("keeps the offer's own description beside the holder note", async () => {
+  const reason = document.body.appendChild(document.createElement('p'));
+  reason.id = 'the-reason';
+  reason.textContent = 'The forge refused the merge.';
+  draw({
+    autoMerge: offer({
+      describedby: reason.id,
+      note: 'Scheduled on Forgejo',
+    }),
+    hasUpdate: false,
+  });
+
+  await expect
+    .element(page.getByRole('switch', { name: 'Auto-merge' }))
+    .toHaveAccessibleDescription(/refused the merge.*Scheduled on Forgejo/);
+});
+
 test('shows the auto-update row, drawn by the page, below Auto-merge', async () => {
   const { host, card } = draw({ autoMerge: offer(), hasUpdate: true });
   const update = card.updateElement() as HTMLElement;
