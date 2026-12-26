@@ -756,7 +756,8 @@ A row's status can miss a failed scheduled run: Forgejo posts no commit status
 for one, and on GitHub it only counts while its commit is the newest. So the
 server keeps each workflow's newest finished scheduled run itself. A row lists the
 failed ones under `scheduledFailures`: the workflow's file name, the run's
-page, its commit and when it finished. No page shows them yet.
+page, its commit and when it finished. The Branches page draws each entry as a
+line under Needs you.
 
 Each entry can be hidden like the other Needs you items, under the kind
 `scheduledFailure`. The hide names the streak of failures, dated from the first
@@ -778,8 +779,7 @@ delivers after a later failure doesn't restart that failure's streak.
 The server learns of these runs without a request of its own. Both forges send
 a delivery when a run finishes, and on Forgejo the runs list a row's read
 already fetches holds them too. GitHub's only source is the webhook, so a
-GitHub repository without one reports none. A delivery that changes only this
-list may send no stream message, so a client sees it on its next read.
+GitHub repository without one reports none.
 
 ### Forgejo polling
 

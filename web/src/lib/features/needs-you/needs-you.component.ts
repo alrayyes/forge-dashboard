@@ -4,6 +4,7 @@ import { SvelteMap } from 'svelte/reactivity';
 import { afterEach, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import type { FailedDeployment } from '../../main-branches-deployed.js';
+import type { FailedScheduledRun } from '../../main-branches-scheduled.js';
 import {
   type AccessChange,
   type HideItem,
@@ -95,6 +96,7 @@ function draw(
   answer: {
     runners?: OfflineRunner[];
     deployments?: FailedDeployment[];
+    scheduled?: FailedScheduledRun[];
     waitingRuns?: (runner: OfflineRunner) => number;
     mirrors?: PushMirror[];
     onSync?: (fullName: string) => Promise<PushMirrorSyncResult>;
@@ -111,6 +113,7 @@ function draw(
         reports,
         runners: [],
         deployments: [],
+        scheduled: [],
         access: changes,
         ago: () => '2h ago',
         onhide: async () => true,
@@ -887,3 +890,100 @@ test('a failed deployment alone draws the card, after the runners', () => {
   ]);
   expect(el.querySelector('.needs-you-count')?.textContent).toBe('2');
 });
+
+const scheduledRun = (
+  workflow: string,
+  over: Partial<FailedScheduledRun> = {},
+): FailedScheduledRun => ({
+  forge: 'github',
+  fullName: 'octo-demo/gadgets',
+  workflow,
+  hideId: `scheduled-${workflow}`,
+  at: new Date(Date.now() - 2 * 3600_000).toISOString(),
+  url: 'https://forge.example/octo-demo/gadgets/actions/runs/9',
+  ...over,
+});
+
+test('a failed scheduled run names the workflow and repository and links the run', () => {
+  const el = draw([], [], [], { scheduled: [scheduledRun('nightly.yml')] });
+
+  expect(titles(el)).toEqual([
+    'Scheduled run of nightly.yml failed for octo-demo/gadgets.',
+  ]);
+  expect(flat(el.querySelector('li'))).toContain('2h ago');
+  const open = el.querySelector('a');
+  expect(open?.getAttribute('href')).toBe(
+    'https://forge.example/octo-demo/gadgets/actions/runs/9',
+  );
+  expect(flat(open)).toBe(
+    'Open run the failed scheduled run of nightly.yml in octo-demo/gadgets',
+  );
+  expect(el.querySelector('.needs-you-count')?.textContent).toBe('1');
+});
+
+test('a failed scheduled run with no time or page draws neither', () => {
+  const el = draw([], [], [], {
+    scheduled: [scheduledRun('nightly.yml', { at: null, url: null })],
+  });
+
+  expect(el.querySelector('.needs-you-age')).toBeNull();
+  expect(el.querySelector('a')).toBeNull();
+});
+
+test('failed scheduled runs follow the deployments and come before access changes', () => {
+  const el = draw([], [], [access('public')], {
+    deployments: [deployment()],
+    scheduled: [scheduledRun('nightly.yml')],
+  });
+
+  expect(titles(el)).toEqual([
+    'Deployment to production failed for octo-demo/gadgets.',
+    'Scheduled run of nightly.yml failed for octo-demo/gadgets.',
+    expect.stringContaining('demo-lab/portal'),
+  ]);
+});
+
+test('failed scheduled runs are hidden together, and only them', async () => {
+  const hidden: HideItem[][] = [];
+  const el = draw([alert(1)], [], [], {
+    scheduled: [scheduledRun('nightly.yml'), scheduledRun('weekly.yml')],
+    onhide: async (items) => {
+      hidden.push(items);
+      return true;
+    },
+  });
+
+  await page
+    .getByRole('button', {
+      name: 'More actions for failed scheduled run of nightly.yml in octo-demo/gadgets',
+    })
+    .click();
+  await pick('Hide all 2 failed scheduled runs');
+
+  expect(hidden[0]?.map((i) => [i.kind, i.id])).toEqual([
+    ['scheduledFailure', 'scheduled-nightly.yml'],
+    ['scheduledFailure', 'scheduled-weekly.yml'],
+  ]);
+  expect(titles(el)).toEqual(['Leaked secret in acme/repo-1.']);
+  expect(said(el)).toContain('Hid 2 failed scheduled runs.');
+});
+
+for (const theme of ['light', 'dark']) {
+  test(`a failed scheduled run fits 390px with no axe findings in ${theme}`, async () => {
+    await page.viewport(390, 800);
+    document.documentElement.setAttribute('data-theme', theme);
+    draw([], [], [], {
+      scheduled: [
+        scheduledRun('nightly-integration-and-mirroring.yml', {
+          fullName: 'octo-demo/a-repository-with-a-rather-long-name',
+        }),
+      ],
+    });
+
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
+    const found = await axe.run(document.body, {
+      runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
+    });
+    expect(found.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+  });
+}
