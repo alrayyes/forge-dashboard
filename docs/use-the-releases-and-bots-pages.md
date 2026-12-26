@@ -48,6 +48,10 @@ There are no **Hide** buttons on a bot pull request, and the page has no **Show
 hidden**. Close those instead. With no bot pull requests open, the page says
 there's nothing to review.
 
+When the same update is open in several repositories, the Bots page groups it.
+See [Merge the same update in several
+repositories](merge-the-same-update-in-several-repositories.md).
+
 ## Filters and counts on Bots
 
 Bots shares the filter pills, **Auto-merge** and **Refs issue** controls with the
