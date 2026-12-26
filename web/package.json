@@ -2,6 +2,12 @@
   "name": "web",
   "version": "0.0.1",
   "private": true,
+  "sideEffects": [
+    "**/*.css",
+    "./src/lib/install-prompt.svelte.ts",
+    "./src/lib/forge-labels-fixture.ts",
+    "./.storybook/**"
+  ],
   "type": "module",
   "imports": {
     "#lib/*": "./src/lib/*"

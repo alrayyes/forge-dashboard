@@ -6,6 +6,7 @@ import Releases from '../routes/(app)/releases/+page.svelte';
 import { resetForgeCapabilities } from './forges';
 import { teachShippedForges } from './forges-fixture';
 import { releasePackages } from './release-packages.svelte';
+import { body as releasesBody } from './releases-fixture';
 
 // A package published while the Releases page is open shows its pill without a
 // refresh (#8051). The server says so with a `needsYou` notice on the
@@ -84,22 +85,27 @@ class FakeSource {
 }
 
 let packages: unknown[] = [];
+let releaseReads = 0;
 
 beforeEach(() => {
   sessionStorage.clear();
   localStorage.clear();
   teachShippedForges();
   packages = [];
+  releaseReads = 0;
   FakeSource.all = [];
   vi.stubGlobal('EventSource', FakeSource);
   window.fetch = ((input: RequestInfo | URL) => {
     const path = new URL(String(input), window.location.origin).pathname;
+    if (path === '/api/v1/releases') releaseReads++;
     const body =
-      path === '/api/v1/dashboard'
+      path === '/api/v1/dashboard' || path === '/api/v1/dashboard/refresh'
         ? snapshot()
         : path === '/api/v1/packages'
           ? { packages }
-          : {};
+          : path === '/api/v1/releases'
+            ? releasesBody([])
+            : {};
     return Promise.resolve(new Response(JSON.stringify(body)));
   }) as typeof fetch;
 });
@@ -141,4 +147,14 @@ test('a package published while the stream was away gets its pill when it opens 
   for (const source of FakeSource.all) source.emit('open');
 
   await expect.poll(pills).toBe(1);
+});
+
+test('Refresh now reads the published releases again, Live updates off too', async () => {
+  await open();
+  await expect.poll(() => releaseReads).toBe(1);
+  await page.getByRole('switch', { name: 'Live updates' }).click();
+
+  await page.getByRole('button', { name: 'Refresh now' }).click();
+
+  await expect.poll(() => releaseReads).toBe(2);
 });

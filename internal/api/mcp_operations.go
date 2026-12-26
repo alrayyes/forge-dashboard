@@ -45,6 +45,8 @@ var mcpToolOperations = map[string]string{
 	"comment_on_issue": "commentOnIssue",
 
 	"rerun_main_branch_checks": "rerunMainBranchChecks",
+	"list_runnable_workflows":  "listRunnableWorkflows",
+	"run_workflow":             "runWorkflow",
 	"cancel_workflow_run":      "cancelWorkflowRun",
 
 	"queue_action":         "queueAction",

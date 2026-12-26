@@ -20,6 +20,7 @@ const every: Record<Subject, true> = {
   rerun_checks: true,
   cancel_run: true,
   approve_run: true,
+  run_workflow: true,
   sync_push_mirrors: true,
   rerun_branch_checks: true,
   retarget: true,

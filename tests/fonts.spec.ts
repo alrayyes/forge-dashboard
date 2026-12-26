@@ -16,9 +16,7 @@ async function loadedFaces(page: Page): Promise<string[]> {
 
 // #1069: the layout's own CSS (which holds the @font-face rules) rides in the
 // page's HTML, so /style.css is the only stylesheet that blocks the first
-// paint. SvelteKit keeps a disabled, never-matching <link> per inlined sheet
-// for client-side navigation; those don't block. Only the login page is
-// checked: every page shares the one layout, so the others inline the same
+// paint. Only the login page is checked: every page shares the one layout, so the others inline the same
 // sheets, but nothing here asserts it.
 test.describe('render-blocking stylesheets (#1069)', { tag: '@smoke' }, () => {
   test.beforeEach(async ({ context }) => {
@@ -29,12 +27,21 @@ test.describe('render-blocking stylesheets (#1069)', { tag: '@smoke' }, () => {
     page,
   }) => {
     await page.goto('/login.html');
+    expect(await loadedFaces(page)).toContain('IBM Plex Sans 400');
+    // Asked of the browser rather than read off the <link> elements: a sheet
+    // a script adds for a module it preloads, after the first paint, is a
+    // link too, and blocks nothing.
     const blocking = await page.evaluate(() =>
-      [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')]
-        .filter((l) => !l.disabled && l.media !== '(max-width: 0)')
-        .map((l) => new URL(l.href).pathname),
+      performance
+        .getEntriesByType('resource')
+        .filter(
+          (e) =>
+            'renderBlockingStatus' in e &&
+            e.renderBlockingStatus === 'blocking' &&
+            new URL(e.name).pathname.endsWith('.css'),
+        )
+        .map((e) => new URL(e.name).pathname),
     );
     expect(blocking).toEqual(['/style.css']);
-    expect(await loadedFaces(page)).toContain('IBM Plex Sans 400');
   });
 });

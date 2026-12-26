@@ -62,7 +62,7 @@ func TestUnreadableReply_IsWarnedAboutOnce(t *testing.T) {
 		},
 		"issue timeline": {
 			call: func(c *Client) error {
-				_, err := c.timelineReferences(t.Context(), "o", "r", 1)
+				_, _, err := c.timelineReferences(t.Context(), "o", "r", 1)
 
 				return err
 			},

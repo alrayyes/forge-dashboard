@@ -651,11 +651,13 @@ conflicting pull requests, Show drafts) are not on the issues page. Which
 choices a page offers, and how filters are remembered, is in [Remember your
 filters](../remember-your-filters.md).
 
-The issue list holds still while you read it. A refresh that would add, remove
-or move rows waits while you're scrolled below the top, a control in the list
-has focus, the pointer rests on the list, another pop-up is open, or live
-updates are paused, and then lands by itself: scroll back to the top, move the
-pointer off the list, close the pop-up or resume. Nothing needs pressing, and a
+The issue list holds still only while it's in use. A refresh that would add,
+remove or move rows waits while keyboard focus is on a control in the list, the
+mouse rests on it, a menu or explanation on a row or another pop-up is open, or
+live updates are paused, and then lands by itself: move focus or the pointer off
+the list, close the pop-up or resume. A tap or a click leaves nothing held.
+Being scrolled down holds nothing either: the page scrolls by what landed above,
+so the rows you're reading stay where they are. Nothing needs pressing, and a
 change to a filter or the sort applies it too. Only issues the list would show
 count: a change to one the filters or the hidden Dependency Dashboard keep out
 of sight waits for nothing, and neither does a change to pull requests. When

@@ -4,6 +4,7 @@
 
 import { createDashboardFeed, type FeedPage } from './data/dashboard-feed.js';
 import { keptRows } from './kept-snapshot.js';
+import { releasesState } from './releases-state.svelte.js';
 import { isPending, markPending } from './ui/dom.js';
 
 export type BoardReadsPage<D> = {
@@ -89,7 +90,12 @@ export function createBoardReads<D>(page: BoardReadsPage<D>) {
   // own "Retry": a locked reason can only be known to have cleared by asking
   // the forge again. Resolves to the cooldown's seconds, as refreshNow says.
   function refreshNow(keepFocus = false): Promise<number | undefined> {
-    return feed.refreshNow(keepFocus ? page.keepFocus : undefined);
+    return feed
+      .refreshNow(keepFocus ? page.keepFocus : undefined)
+      .then((wait) => {
+        releasesState.refreshed();
+        return wait;
+      });
   }
 
   const refreshButton = document.getElementById(

@@ -21,6 +21,9 @@ A self-hosted Actions runner that is offline adds a line too. See
 A new deploy key, a new collaborator or a repository made public adds a line
 after the reports. See [Review new access](review-new-access.md).
 
+A [failed scheduled run](failed-scheduled-runs-under-needs-you.md) adds one
+too.
+
 The card keeps three lines, or two on a phone, and **Show more** draws the
 rest. Search and filters don't change it, and it isn't drawn when nothing is
 open or hidden.
@@ -34,7 +37,9 @@ last hide. **N hidden** shows the hidden lines, each with **Restore**.
 
 A hidden line stays hidden on any device, until you restore it or its 7 days
 are up. It covers that one occurrence: if the same thing happens again, the new
-line is open. Hiding changes this card only. It doesn't resolve anything on the
+line is open. A
+[failed scheduled run](failed-scheduled-runs-under-needs-you.md) is the
+exception. Hiding changes this card only. It doesn't resolve anything on the
 forge, the repository's row keeps its security pill, and the Branches page still
 doesn't say every default branch is passing.
 

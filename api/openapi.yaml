@@ -3112,7 +3112,8 @@ paths:
         every client gets the same reason without parsing forge text. A
         pull request that is already merged or closed answers
         `already_merged` / `already_closed`. If the re-read itself fails,
-        the original forge error is returned with `code: unknown`.
+        the original forge error is returned with `code: unknown`, or
+        `forge_refused` when it reads as a sentence.
 
         `expectedHeadSha` pins the merge to the commit the caller looked at:
         GitHub gets it as `sha`, Forgejo as `head_commit_id`. When the head
@@ -3171,7 +3172,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
         "404":
-          description: The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown`.
+          description: The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown` or `forge_refused`.
           content:
             application/json:
               schema:
@@ -3206,7 +3207,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "502":
-          description: The forge was unreachable, or answered with something this app couldn't classify, or the follow-up re-read failed. `code` is `unknown`.
+          description: The forge was unreachable, or answered with something this app couldn't classify, or the follow-up re-read failed. `code` is `unknown` or `forge_refused`.
           content:
             application/json:
               schema:
@@ -3289,7 +3290,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
         "404":
-          description: The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown`.
+          description: The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown` or `forge_refused`.
           content:
             application/json:
               schema:
@@ -3375,7 +3376,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
         "404":
-          description: The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown`.
+          description: The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown` or `forge_refused`.
           content:
             application/json:
               schema:
@@ -3456,7 +3457,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
         "404":
-          description: The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown`.
+          description: The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown` or `forge_refused`.
           content:
             application/json:
               schema:
@@ -3545,7 +3546,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
         "404":
-          description: The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown`.
+          description: The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown` or `forge_refused`.
           content:
             application/json:
               schema:
@@ -3665,7 +3666,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
         "404":
-          description: The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown`.
+          description: The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown` or `forge_refused`.
           content:
             application/json:
               schema:
@@ -3690,6 +3691,178 @@ paths:
                 $ref: "#/components/schemas/Error"
         "502":
           description: The forge was unreachable, or answered with something this app couldn't classify more specifically.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
+
+  /api/v1/workflows:
+    get:
+      operationId: listRunnableWorkflows
+      summary: List a repository's workflows that can be run by hand
+      description: |
+        The workflows with a `workflow_dispatch` trigger, each with the inputs
+        it declares. Ask it before `POST /api/v1/workflows/run`, to offer the
+        workflows and ask for their required inputs.
+
+        It is read from the forge on demand: one request for the workflow
+        directory on GitHub, up to three on Forgejo (`.forgejo/workflows`,
+        then `.gitea/workflows`, then `.github/workflows`, the first that
+        exists), plus one for each file that is new or changed since the
+        server last read it. A repository with no workflow directory, or a
+        `ref` the forge doesn't know, answers an empty list. A file that isn't
+        readable YAML, or is over 512 KiB, is left out. At most 100 files are
+        read.
+
+        What one workflow returns is bounded: at most 100 inputs and 100
+        options an input, and 32 KiB of input text. A longer name or
+        description is shortened. A longer input name, option, default or type
+        is left out.
+
+        `canRun` is `false` when the GitHub App installation that reads the
+        repository is known to lack Actions write access, and `reason` says so.
+        It reuses what the server already holds about the installation, asking
+        GitHub at most once a minute.
+      tags: [pull-requests]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: forge
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/Forge"
+        - name: fullName
+          in: query
+          required: true
+          schema:
+            type: string
+            maxLength: 255
+          description: '"owner/repo", matching a Repo.fullName from GET /api/v1/dashboard.'
+        - name: ref
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 255
+          description: |
+            The branch or tag to read the workflow files from. Left out, the
+            default branch.
+      responses:
+        "200":
+          description: The workflows that can be run by hand, in file name order.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunnableWorkflows"
+        "400":
+          description: |
+            `fullName` wasn't "owner/repo", `ref` was too long, or no
+            credentials are saved for that forge.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie or API token was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The forge refused the read. The connection can't read that repository's files.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: The dashboard doesn't track that repository, so the forge wasn't asked.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: The forge's rate limit is used up.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateLimitedError"
+        "502":
+          description: The forge couldn't be reached, or answered with something else.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/workflows/run:
+    post:
+      operationId: runWorkflow
+      summary: Run a workflow by hand, on the signed-in user's behalf
+      description: |
+        Asks the forge to run a workflow that has a `workflow_dispatch` trigger
+        on a branch or tag. It answers once the forge has accepted, not when the
+        run has started. The server then reads again what the repository shows
+        as running, so a run on the default branch or on a pull request's
+        branch reaches the board. A run on any other branch isn't on the board.
+
+        The forge checks the ref and the inputs, and its own words come back as
+        `message` when it refuses. It is never queued for a rate-limit reset,
+        since the branch may have moved by then.
+      tags: [pull-requests]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RunWorkflowRequest"
+      responses:
+        "204":
+          description: The forge accepted the run.
+        "400":
+          description: |
+            The request body wasn't valid JSON, `workflow` wasn't a workflow's
+            file name, `ref` was missing, there were too many inputs,
+            `fullName` wasn't "owner/repo", or no credentials are saved for
+            that forge.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie or API token was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The connection can't write to Actions on that repository. `code` is `permission`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
+        "404":
+          description: The dashboard doesn't track that repository, so the forge wasn't asked, or the forge has no such workflow.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
+        "409":
+          description: The forge reported a conflict.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
+        "429":
+          description: The forge's rate limit is used up. `code` is `rate_limited`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
+        "502":
+          description: |
+            The forge refused for another reason, such as a missing required
+            input or an unknown ref, or couldn't be reached. `message` carries
+            the forge's words when they read as a sentence.
           content:
             application/json:
               schema:
@@ -4162,7 +4335,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
         "404":
-          description: The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown`.
+          description: The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown` or `forge_refused`.
           content:
             application/json:
               schema:
@@ -4260,7 +4433,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
         "404":
-          description: The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown`.
+          description: The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown` or `forge_refused`.
           content:
             application/json:
               schema:
@@ -4341,7 +4514,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
         "404":
-          description: The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown`.
+          description: The forge reported the repo or pull request doesn't exist (or isn't visible to this token). `code` is `unknown` or `forge_refused`.
           content:
             application/json:
               schema:
@@ -4794,6 +4967,12 @@ paths:
         timeline that fails leaves the references read before the failure, or
         none, without failing the read.
 
+        `timeSpentSeconds` is Forgejo's tracked time. The same timeline shows
+        whether any was logged, so an issue with none costs no further request.
+        One with some, or with a timeline longer than the pages read, costs one
+        request per page of tracked times, at most 10. A repository with time
+        tracking off answers that request with a 404, and the field is left out.
+
         Every text is Markdown exactly as the forge stores it (`format` is
         always `markdown`). The server neither converts nor sanitises it, so a
         client must render it with raw HTML disabled. Each text is cut at
@@ -4965,7 +5144,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
         "404":
-          description: The forge reported the repo or issue doesn't exist (or isn't visible to this token). `code` is `unknown`.
+          description: The forge reported the repo or issue doesn't exist (or isn't visible to this token). `code` is `unknown` or `forge_refused`.
           content:
             application/json:
               schema:
@@ -5033,7 +5212,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
         "404":
-          description: The forge reported the repo or issue doesn't exist (or isn't visible to this token). `code` is `unknown`.
+          description: The forge reported the repo or issue doesn't exist (or isn't visible to this token). `code` is `unknown` or `forge_refused`.
           content:
             application/json:
               schema:
@@ -5106,7 +5285,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
         "404":
-          description: The forge reported the repo or issue doesn't exist (or isn't visible to this token). `code` is `unknown`.
+          description: The forge reported the repo or issue doesn't exist (or isn't visible to this token). `code` is `unknown` or `forge_refused`.
           content:
             application/json:
               schema:
@@ -6481,7 +6660,10 @@ paths:
             GET /api/v1/offline-runners, GET /api/v1/access-changes and GET /api/v1/packages again. It is sent when a secret alert or a code scanning alert changed, when a vulnerability report
             arrived or was published, when a deploy key, collaborator or public repository
             was added or undone, when a package version was published or deleted, and when the first GitHub repositories
-            reach a connection that started without any.
+            reach a connection that started without any. It is also sent when the
+            failed scheduled runs the rows list change; the changed rows follow
+            as `subject` events, so GET /api/v1/main-branches needn't be read for
+            them.
           content:
             text/event-stream:
               schema:
@@ -7450,17 +7632,21 @@ paths:
       summary: Hide items from Needs you
       description: |
         Hides leaked secrets, vulnerability reports, offline runners, failed
-        deployments, access changes and failing push mirrors. Nothing is sent to a
-        forge. A hidden item is still listed by its own endpoint, marked `hidden`,
-        so a client can offer a Restore.
+        deployments, access changes, failing push mirrors and failed scheduled
+        runs. Nothing is sent to a forge. A hidden item is still listed by its own
+        endpoint, marked `hidden`, so a client can offer a Restore. Failed
+        deployments and failed scheduled runs are listed on the rows of GET
+        /api/v1/main-branches.
 
         With `days`, the hide ends by itself that many days from now. Without it
         the item stays hidden until `POST /api/v1/needs-you/unhide`. A repeat call
         replaces the earlier choice.
 
         A hide covers one occurrence. A new alert or report, a runner that came
-        back and went offline again, a later failed deployment or a mirror that
-        recovered and failed again is listed as open. The server forgets a hide once
+        back and went offline again, a later failed deployment, a scheduled
+        workflow that passed and failed again or a mirror that recovered and
+        failed again is listed as open. A scheduled workflow that goes on failing
+        stays hidden, as one occurrence. The server forgets a hide once
         a successful read no longer lists its item. A read that fails or is refused
         forgets nothing.
 
@@ -8024,7 +8210,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
         "404":
-          description: The repo isn't one whose default branch the dashboard tracks, or the forge reported it doesn't exist (or isn't visible to this token). For the forge's answer `code` is `unknown`.
+          description: The repo isn't one whose default branch the dashboard tracks, or the forge reported it doesn't exist (or isn't visible to this token). For the forge's answer `code` is `unknown` or `forge_refused`.
           content:
             application/json:
               schema:
@@ -8750,6 +8936,7 @@ components:
         - cancel_run
         - approve_run
         - rerun_branch_checks
+        - run_workflow
         - retarget
         - image
         - refresh
@@ -8973,7 +9160,8 @@ components:
         error:
           type: string
           description: |
-            The same string every Error carries. With `code: unknown` it
+            The same string every Error carries. With `code: unknown` or
+            `forge_refused` it
             is the same plain words as `message`, since the raw text
             (internal prefixes, API paths, URLs) goes to the server log.
             With any other code it is the forge's own text, for logs.
@@ -9007,6 +9195,7 @@ components:
             - rerun_unsupported
             - run_too_large
             - unsupported
+            - forge_refused
             - unknown
           description: |
             One of the values above today, and the server may learn more.
@@ -9023,6 +9212,10 @@ components:
             has more jobs than the dashboard can list, so it can't tell which
             failed, and the run isn't one it may rerun as a whole. Asking again
             gives the same answer; rerun it on the forge.
+
+            `forge_refused` means no other code fits and `message` is the
+            forge's own sentence, so it can be shown as what the forge said.
+            With `unknown` the sentence is this server's.
 
             `unsupported` belongs to the dependency-bot actions: the bot has
             no such action (Renovate has no recreate) or doesn't run on that
@@ -9053,12 +9246,13 @@ components:
           type: string
           description: |
             A short reason in plain words, safe to show a person, always.
-            With `code: unknown` it is the forge's own sentence when that
-            reads as one, "The forge didn't answer. Try again in a moment."
-            when the forge was unreachable (including a 502, 503 or 504),
-            and "The forge refused this action and gave no reason."
-            otherwise. It never holds an internal prefix, an API path, a
-            URL or JSON.
+            With `code: forge_refused` it is the forge's own sentence. With
+            `code: unknown` it is one of this server's sentences, for example
+            that the forge didn't answer (including a 502, 503 or 504), that the
+            sign-in expired, that a repository, run or job wasn't found, that
+            there is nothing to rerun, that the branch changed while updating,
+            or that the forge refused and gave no reason. It never holds an
+            internal prefix, an API path, a URL or JSON.
         resetsAt:
           type: string
           format: date-time
@@ -10738,6 +10932,7 @@ components:
               failedDeployment,
               accessChange,
               pushMirror,
+              scheduledFailure,
             ]
         forge:
           $ref: "#/components/schemas/Forge"
@@ -12267,6 +12462,17 @@ components:
             a forge read of its own.
         pullRequest:
           $ref: "#/components/schemas/IssuePullRequest"
+        timeSpentSeconds:
+          type: integer
+          format: int64
+          minimum: 1
+          description: |
+            The time logged on a Forgejo issue, added up, in seconds. Forgejo
+            gives a token that can't write issues only its own entries, so the
+            total is then its own time. Left out for a GitHub issue, which has no
+            time tracking, for a pull request, on a repository with time tracking
+            off, where no time is logged, where the entries go past 10 pages or
+            couldn't be read, and on a `partial` answer.
         description:
           $ref: "#/components/schemas/DetailsBody"
         comments:
@@ -12668,9 +12874,10 @@ components:
 
     NeedsYouEvent:
       description: |
-        The `data` of a `needsYou` event on the dashboard stream: the secret
-        scanning alerts and the vulnerability reports are worth reading again.
-        It is empty, so the stream holds nothing about any of them.
+        The `data` of a `needsYou` event on the dashboard stream: something under
+        Needs you changed, such as the secret scanning alerts, the vulnerability
+        reports or the failed scheduled runs. It is empty, so the stream holds
+        nothing about any of them.
       type: object
       additionalProperties: false
 
@@ -15263,6 +15470,95 @@ components:
             running, even when it isn't shown as running yet. Left out when the
             cancel came from a default branch.
 
+    RunnableWorkflows:
+      type: object
+      required: [workflows, canRun]
+      properties:
+        workflows:
+          type: array
+          items:
+            $ref: "#/components/schemas/RunnableWorkflow"
+        canRun:
+          type: boolean
+          description: |
+            `false` when the connection is known to lack the permission to start
+            a run. `true` otherwise, and the forge still has the final say.
+        reason:
+          type: string
+          description: |
+            Which permission is missing, when `canRun` is `false`. Left out
+            otherwise.
+
+    RunnableWorkflow:
+      type: object
+      required: [file, name, url, inputs]
+      properties:
+        file:
+          type: string
+          description: The workflow's file name, which is what runs it.
+        name:
+          type: string
+          description: The workflow's own name, or its file name when it has none.
+        url:
+          type: string
+          format: uri
+          description: The workflow's page on its forge.
+        inputs:
+          type: array
+          description: What the workflow asks for, in the order the file declares it.
+          items:
+            $ref: "#/components/schemas/WorkflowInput"
+
+    WorkflowInput:
+      type: object
+      required: [name, required, type]
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        required:
+          type: boolean
+        default:
+          type: string
+          description: The declared default, as written. Left out when there is none.
+        type:
+          type: string
+          description: |
+            The forge's word for the input: `string`, `boolean`, `choice`,
+            `number` or `environment`. `string` when the file names none.
+        options:
+          type: array
+          description: The values a `choice` input takes.
+          items:
+            type: string
+
+    RunWorkflowRequest:
+      type: object
+      required: [forge, fullName, workflow, ref]
+      properties:
+        forge:
+          $ref: "#/components/schemas/Forge"
+        fullName:
+          type: string
+          maxLength: 255
+          description: The repository, as "owner/repo".
+        workflow:
+          type: string
+          maxLength: 255
+          description: A workflow's `file` from GET /api/v1/workflows.
+        ref:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: The branch or tag to run it on.
+        inputs:
+          type: object
+          maxProperties: 100
+          description: The inputs by name, each as text. A boolean is "true" or "false".
+          additionalProperties:
+            type: string
+
     AllowedAction:
       type: object
       required: [action]
@@ -16387,6 +16683,39 @@ components:
           format: date-time
           description: When the commit was made, or null when the forge didn't say.
 
+    ScheduledFailure:
+      type: object
+      required: [workflow, url, commit, finishedAt, hideId]
+      description: A scheduled workflow whose newest finished run failed.
+      properties:
+        hideId:
+          type: string
+          description: |
+            Names this workflow's streak of failures to POST
+            /api/v1/needs-you/hide and /unhide, as kind `scheduledFailure`. It
+            holds over later failed runs, and over cancelled and skipped ones. A
+            failure after a run that passed has another one. Send it back as it
+            is, and don't read anything into it.
+        hidden:
+          type: boolean
+          description: True while this item is hidden. Absent otherwise.
+        hiddenUntil:
+          type: string
+          format: date-time
+          description: When the hide ends by itself. Absent when it has no end.
+        workflow:
+          type: string
+          description: The workflow's file name, such as "nightly.yml".
+        url:
+          type: string
+          description: The failed run's page on the forge.
+        commit:
+          type: string
+          description: The commit the run was on.
+        finishedAt:
+          type: [string, "null"]
+          format: date-time
+          description: When the run finished, or null when the forge didn't say.
     MainBranch:
       type: object
       required:
@@ -16509,6 +16838,19 @@ components:
             it is counted from. Absent when the branch holds nothing more, when
             there is no release, and for a Forgejo row, which isn't compared
             yet. Kept with the row, so reading it costs no forge request.
+        scheduledFailures:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScheduledFailure"
+          description: |
+            Each scheduled workflow of the repository whose newest finished
+            scheduled run failed, ordered by workflow. A later successful
+            scheduled run of the same workflow removes its entry; a cancelled
+            or skipped one changes nothing. The server learns them from
+            workflow run webhooks and, on Forgejo, also from the runs list it
+            already reads for the row, so they cost no forge request of their
+            own. A GitHub repository with no webhook reports none. Absent when
+            there are none.
         deployments:
           type: array
           items:

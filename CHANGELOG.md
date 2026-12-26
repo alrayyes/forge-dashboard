@@ -1,5 +1,54 @@
 # Changelog
 
+## [26.5.0](https://github.com/alrayyes/forge-dashboard/compare/v26.4.1...v26.5.0) (2026-12-26)
+
+
+### Features
+
+* show time spent on forgejo issues ([#8791](https://github.com/alrayyes/forge-dashboard/issues/8791)) ([dfd56da](https://github.com/alrayyes/forge-dashboard/commit/dfd56da778f1a9ddb3858bbf7bf17627d7f0804d))
+
+## [26.4.1](https://github.com/alrayyes/forge-dashboard/compare/v26.4.0...v26.4.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* count a late read's spend before its rows show ([#8790](https://github.com/alrayyes/forge-dashboard/issues/8790)) ([b08217a](https://github.com/alrayyes/forge-dashboard/commit/b08217a41b8682dd042c67c3ead0f9fc96d3d73a))
+
+## [26.4.0](https://github.com/alrayyes/forge-dashboard/compare/v26.3.0...v26.4.0) (2026-12-26)
+
+
+### Features
+
+* **web:** list published releases on the Releases page ([#8772](https://github.com/alrayyes/forge-dashboard/issues/8772)) ([b4d71d2](https://github.com/alrayyes/forge-dashboard/commit/b4d71d2322d7d6bdb53b4ae58876d800204907ff))
+
+## [26.3.0](https://github.com/alrayyes/forge-dashboard/compare/v26.2.0...v26.3.0) (2026-12-26)
+
+
+### Features
+
+* hide failed scheduled runs and say when they change ([#8785](https://github.com/alrayyes/forge-dashboard/issues/8785)) ([1b67c71](https://github.com/alrayyes/forge-dashboard/commit/1b67c71244ded8dcbf5ee119884ae4786c7c9b91))
+
+## [26.2.0](https://github.com/alrayyes/forge-dashboard/compare/v26.1.1...v26.2.0) (2026-12-26)
+
+
+### Features
+
+* add time spent to forgejo issue details ([#8775](https://github.com/alrayyes/forge-dashboard/issues/8775)) ([3b6596f](https://github.com/alrayyes/forge-dashboard/commit/3b6596f86edb93700e420ec27a315b77b2972768))
+
+## [26.1.1](https://github.com/alrayyes/forge-dashboard/compare/v26.1.0...v26.1.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **web:** let held rows land once the reader is done with the list ([#8774](https://github.com/alrayyes/forge-dashboard/issues/8774)) ([9d75d0f](https://github.com/alrayyes/forge-dashboard/commit/9d75d0f90fd1f6a2c26dc99b3968715a737380ad))
+
+## [26.1.0](https://github.com/alrayyes/forge-dashboard/compare/v26.0.0...v26.1.0) (2026-12-26)
+
+
+### Features
+
+* report failed scheduled workflow runs ([#8771](https://github.com/alrayyes/forge-dashboard/issues/8771)) ([d70f140](https://github.com/alrayyes/forge-dashboard/commit/d70f14073c9c2af5752609d1de1a9036f7825af0))
+
 ## [26.0.0](https://github.com/alrayyes/forge-dashboard/compare/v25.8.0...v26.0.0) (2026-12-26)
 
 

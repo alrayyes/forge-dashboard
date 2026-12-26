@@ -1,5 +1,7 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import type { IssueItem, PullRequestItem } from '#lib/data/wire.js';
+import { releasesState } from './releases-state.svelte';
+import { defaultFilters } from './releases-view';
 import { type BoardRowsPage, wireBoardRows } from './wire-board-rows';
 
 // What the page wires for the rows its two lists show and hold back: that each
@@ -170,6 +172,27 @@ test('what is listed follows the filters of the state the page has now, by list'
   calls.length = 0;
   wired.issueRows.ingest([issue(1), issue(2), issue(3)], false);
   expect(calls.filter((c) => c.startsWith('say1'))).toEqual([]);
+});
+
+test('on the Releases page its own filters list a row, and saved Pull requests picks and sort do not', () => {
+  const { s, calls, wired } = setup();
+  s.view = 'releases';
+  s.sharedState = {
+    view: { sort: 'repo' },
+    shared: { title: 'nothing like it' },
+    pr: { ci: 'failing' },
+    issue: {},
+  };
+  wired.prRows.ingest([pr(2), pr(1)], true, new Set());
+  expect(wired.prShown.items.map((i) => i.number)).toEqual([2, 1]);
+  calls.length = 0;
+  wired.prRows.ingest([pr(2), pr(1), pr(3)], false, new Set());
+  expect(calls.filter((c) => c.startsWith('say1'))).toEqual(['say1 +1']);
+  releasesState.filters = { ...defaultFilters(), search: 'nothing like it' };
+  calls.length = 0;
+  wired.prRows.ingest([pr(2), pr(1), pr(3), pr(4)], false, new Set());
+  expect(calls.filter((c) => c.startsWith('say1'))).toEqual(['say1 +0']);
+  releasesState.filters = defaultFilters();
 });
 
 test('a pull request draw and its adopt go to the board the page has now', () => {

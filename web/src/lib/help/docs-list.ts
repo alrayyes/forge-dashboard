@@ -406,7 +406,13 @@ export const USER_DOCS: readonly WrittenDoc[] = [
   {
     slug: 'leaked-secrets-under-needs-you',
     title: 'Leaked secrets under Needs you',
-    description: 'What the card lists, and what it needs from GitHub.',
+    description: 'What the card lists, hiding lines and what it needs.',
+    group: 'understand',
+  },
+  {
+    slug: 'failed-scheduled-runs-under-needs-you',
+    title: 'Failed scheduled runs under Needs you',
+    description: 'When the line shows, and when it goes.',
     group: 'understand',
   },
   {
@@ -672,6 +678,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     slug: 'use-the-releases-and-bots-pages',
     title: 'Use the Releases and Bots pages',
     description: 'Release pull requests and dependency updates.',
+    group: 'understand',
+  },
+  {
+    slug: 'find-and-open-a-release',
+    title: 'Find and open a release',
+    description: 'Published releases, their search box and filters.',
     group: 'understand',
   },
   {

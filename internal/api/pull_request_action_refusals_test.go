@@ -239,7 +239,7 @@ func TestPullRequestActions_PermissionAndRateLimit_KeepTheirStatus(t *testing.T)
 			status, body := postAction(t, srvURL, cookie, ep, "github")
 
 			assert.Equal(t, http.StatusBadGateway, status)
-			assert.Equal(t, "unknown", body.Code)
+			assert.Equal(t, "forge_refused", body.Code)
 			assert.Equal(t, "Something odd", body.Message)
 		})
 		t.Run(ep.name+"/open-and-unexplained", func(t *testing.T) {
@@ -251,7 +251,7 @@ func TestPullRequestActions_PermissionAndRateLimit_KeepTheirStatus(t *testing.T)
 			status, body := postAction(t, srvURL, cookie, ep, "github")
 
 			assert.Equal(t, http.StatusBadGateway, status)
-			assert.Equal(t, "unknown", body.Code)
+			assert.Equal(t, "forge_refused", body.Code)
 			assert.Equal(t, "Something odd", body.Message)
 		})
 	}
@@ -271,7 +271,7 @@ func TestPullRequestActions_MergeOnlyStateDoesNotExplainOtherActions(t *testing.
 
 	_, body := postAction(t, srvURL, cookie, endpointFor("close"), "github")
 
-	assert.Equal(t, "unknown", body.Code)
+	assert.Equal(t, "forge_refused", body.Code)
 }
 
 func TestPullRequestUpdateBranch_Refusals(t *testing.T) {

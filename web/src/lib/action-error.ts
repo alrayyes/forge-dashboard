@@ -42,6 +42,7 @@ export type ActionCode =
   | 'rerun_unsupported'
   | 'run_too_large'
   | 'unsupported'
+  | 'forge_refused'
   | 'unknown';
 
 type ActionFailure = {
@@ -105,6 +106,7 @@ const CODES: ReadonlySet<string> = new Set<ActionCode>([
   'rerun_unsupported',
   'run_too_large',
   'unsupported',
+  'forge_refused',
   'unknown',
 ]);
 
@@ -242,6 +244,8 @@ export function interpretActionFailure(
       return { kind: 'failed', reason: err.message };
     // `stacked` locks with the server's sentence (the default below). It waits
     // on its parent, and the next snapshot frees the lock (stale-locks.ts).
+    // The forge's own sentence: as open to another click as an unknown one.
+    case 'forge_refused':
     case 'unknown':
       return {
         kind: 'failed',

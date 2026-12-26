@@ -119,7 +119,12 @@ const LIST = [
 const PAGES = [
   { path: '/pull-requests.html', parts: LIST },
   { path: '/issues.html', parts: LIST },
-  { path: '/releases.html', kind: 'release', parts: LIST },
+  // Releases has its own search and filters, with Sort in the header (#8065).
+  {
+    path: '/releases.html',
+    kind: 'release',
+    parts: ['#releases-search', ...ACTIONS],
+  },
   { path: '/bots.html', kind: 'dependency', parts: LIST },
   { path: '/', parts: ['#mb-search', '#mb-sort-select', ...ACTIONS] },
 ];

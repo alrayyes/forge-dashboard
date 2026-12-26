@@ -11,6 +11,7 @@ Settings, with or without a disconnect first, it deletes these for Forgejo:
 - hidden pull requests
 - the times webhook deliveries last arrived
 - the list of published releases it keeps
+- the scheduled workflow failures it keeps
 
 So nothing armed or queued on one instance acts on a repository of the same name
 on another. Going back doesn't restore them. GitHub's choices aren't touched.

@@ -638,25 +638,25 @@ These whole journeys keep at least one Playwright test. The files named are
 where to look. Listing a file doesn't keep every test in it: a check there that
 needs only one component still moves down.
 
-| Journey                                       | Spec files in `tests/`                                                         |
-| --------------------------------------------- | ------------------------------------------------------------------------------ |
-| Signing in and out with a passkey             | `auth-single-user.spec.ts`                                                     |
-| Managing passkeys                             | `account.spec.ts`                                                              |
-| Managing API tokens                           | `settings.spec.ts`                                                             |
-| Linking a forge and saving its connection     | `first-login-setup.spec.ts`, `settings.spec.ts`                                |
-| First run, before the first answer            | `first-login-setup.spec.ts`, `first-refresh-loading.spec.ts`                   |
-| Live updates, by stream or polling            | `stream-after-first-poll.spec.ts`, `pull-request-rows-live.spec.ts`            |
-| Keeping your place while rows update          | `stable-rows.spec.ts`, `dialog-patches-in-place.spec.ts`                       |
-| Opening a row, reading and rerunning checks   | `row-opens-dialog.spec.ts`, `pull-request-checks.spec.ts`, `rerun-all.spec.ts` |
-| Merging, closing and reopening a pull request | `pull-request-merge.spec.ts`, `pull-request-reopen.spec.ts`                    |
-| Closing, commenting on and reopening an issue | `issue-close.spec.ts`                                                          |
-| Auto-merge and updating a branch              | `pull-request-auto-merge.spec.ts`, `pull-request-update-branch.spec.ts`        |
-| Queueing an action for a rate-limit reset     | `queued-for-reset.spec.ts`                                                     |
-| Moving between pages                          | `nav.spec.ts`, `stale-dashboard-instance.spec.ts`                              |
-| Back closing a dialog, and still leaving      | `back-closes-dialog.spec.ts`                                                   |
-| Filters kept across pages and reloads         | `filter-persistence.spec.ts`                                                   |
-| A saved setting changing what you see         | `timezone.spec.ts`, `settings.spec.ts`                                         |
-| The server's content policy and public pages  | `csp-img-src.spec.ts`, `legal.spec.ts`                                         |
+| Journey                                       | Spec files in `tests/`                                                          |
+| --------------------------------------------- | ------------------------------------------------------------------------------- |
+| Signing in and out with a passkey             | `auth-single-user.spec.ts`                                                      |
+| Managing passkeys                             | `account.spec.ts`                                                               |
+| Managing API tokens                           | `settings.spec.ts`                                                              |
+| Linking a forge and saving its connection     | `first-login-setup.spec.ts`, `settings.spec.ts`                                 |
+| First run, before the first answer            | `first-login-setup.spec.ts`, `first-refresh-loading.spec.ts`                    |
+| Live updates, by stream or polling            | `stream-after-first-poll.spec.ts`, `pull-request-rows-live.spec.ts`             |
+| Keeping your place while rows update          | `stable-rows.spec.ts`, `issues-live.spec.ts`, `dialog-patches-in-place.spec.ts` |
+| Opening a row, reading and rerunning checks   | `row-opens-dialog.spec.ts`, `pull-request-checks.spec.ts`, `rerun-all.spec.ts`  |
+| Merging, closing and reopening a pull request | `pull-request-merge.spec.ts`, `pull-request-reopen.spec.ts`                     |
+| Closing, commenting on and reopening an issue | `issue-close.spec.ts`                                                           |
+| Auto-merge and updating a branch              | `pull-request-auto-merge.spec.ts`, `pull-request-update-branch.spec.ts`         |
+| Queueing an action for a rate-limit reset     | `queued-for-reset.spec.ts`                                                      |
+| Moving between pages                          | `nav.spec.ts`, `stale-dashboard-instance.spec.ts`                               |
+| Back closing a dialog, and still leaving      | `back-closes-dialog.spec.ts`                                                    |
+| Filters kept across pages and reloads         | `filter-persistence.spec.ts`                                                    |
+| A saved setting changing what you see         | `timezone.spec.ts`, `settings.spec.ts`                                          |
+| The server's content policy and public pages  | `csp-img-src.spec.ts`, `legal.spec.ts`                                          |
 
 Add a row when a new journey needs the whole app, in the same pull request as
 its test.
@@ -698,6 +698,22 @@ binary embeds (so run `bun run build:web` first) and asserts the minified
 CSS, the font `<link rel="preload">` tags and `@font-face` files being
 served, no external loads, a distinct description on every page, and
 `noindex`.
+
+`web/package.json` declares `sideEffects`, so the build drops the parts of a
+feature's `index.ts` a page doesn't use. A module that does something just by
+being imported (`import "./x"`) has to be listed there, or the build drops it. `web/src/side-effects.test.ts`
+fails when one is missing.
+
+Fonts are declared in `web/src/fonts.css` with a `unicode-range` per subset,
+so a browser fetches Latin Extended only when the page needs it.
+
+`internal/api/static_pages_load_test.go` holds the first load of the `/`,
+Issues, Settings and changelog pages to a budget: how many scripts each one
+preloads, and their bytes. `web/vite.config.ts` merges small shared modules into
+fewer scripts to stay inside it. A module that is, or imports, a component with
+its own `<style>` keeps its own chunk, because merging it would hand that CSS to
+pages that never draw it. The release dialog and the milestone dialog are
+loaded with `import()` when first opened.
 
 Two things to know. Unit tests live under `web/src` (or `scripts/`, for the
 helpers the e2e specs import), not `tests/`, because Playwright picks up any

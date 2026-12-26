@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
+import { body as releasesBody } from '../web/src/lib/releases-fixture';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { countFields, navCountsFor } from './nav-counts-helper';
@@ -160,9 +161,49 @@ test.describe('Releases page (#1107)', () => {
 
     await expect(page.locator('#pr-empty')).toBeVisible();
     await expect(page.locator('#pr-empty')).toContainText(
-      'Nothing is waiting to ship',
+      'No release pull requests are open.',
     );
     await expect(page.locator('#pr-rows > .row')).toHaveCount(0);
+  });
+
+  test('lists what is published, and a tag opens the release dialog, with no axe violations', async ({
+    page,
+  }) => {
+    await mockDashboard(page, [release(10, '0.74.2')]);
+    await page.route('**/api/v1/releases?*', (route) =>
+      route.fulfill({ json: releasesBody() }),
+    );
+    await page.route('**/api/v1/releases/details*', (route) =>
+      route.fulfill({
+        json: {
+          tag: 'v2.1.0',
+          name: 'Spring cleaning',
+          url: 'https://github.com/demo-org/gadget-api/releases/tag/v2.1.0',
+          publishedAt: '2026-10-01T10:00:00Z',
+          prerelease: false,
+          notes: {
+            text: '## Fixes\n- The page keeps its place.',
+            format: 'markdown',
+            truncated: false,
+            edited: false,
+            reactions: {
+              thumbsUp: { count: 0, logins: [] },
+              thumbsDown: { count: 0, logins: [] },
+            },
+          },
+        },
+      }),
+    );
+    await page.goto('/releases.html');
+    await expect(page.locator('.release-row')).toHaveCount(3);
+    const violations = async () =>
+      (await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze()).violations;
+    expect(await violations()).toEqual([]);
+
+    await page.getByRole('button', { name: /v2\.1\.0$/ }).click();
+    const dialog = page.locator('dialog[open]');
+    await expect(dialog.getByText('The page keeps its place.')).toBeVisible();
+    expect(await violations()).toEqual([]);
   });
 
   test('the header links to it, and it marks itself as the current page', async ({

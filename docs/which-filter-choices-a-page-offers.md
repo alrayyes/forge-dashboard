@@ -1,7 +1,7 @@
 # Which filter choices a page offers
 
 A dropdown never offers a choice that would give an empty list. Its repo, author
-and label choices on the Pull requests, Releases, Bots and Issues pages and on
+and label choices on the Pull requests, Bots and Issues pages and on
 Insights come from what the page can show: the items every other filter lets
 through, without the Dependency Dashboard while it's hidden.
 
@@ -50,7 +50,7 @@ Draft pull requests are left out by default. Turning on **Show drafts** brings
 them back, marked "Draft", and its muted "N hidden" count says how many are
 left out. The button is always drawn, and dimmed while the page has no draft to
 show. Each page counts its own, so a draft dependency pull request offers the
-button on Bots and dims it on Releases.
+button on Bots and dims it on Pull requests.
 
 ## Settings, Repositories
 

@@ -11,6 +11,16 @@ class ReleasePackages {
   list = $state.raw<PublishedPackage[]>([]);
   read = createPackages((list) => (this.list = list));
   #watched = false;
+  #changed = new Set<() => void>();
+
+  // Calls back on the same two stream events until the returned stop is
+  // called: the published list reads its page again on them (#8065).
+  changed(again: () => void) {
+    this.#changed.add(again);
+    return () => {
+      this.#changed.delete(again);
+    };
+  }
 
   // Reads now and follows the stream until the returned stop is called.
   watch() {
@@ -25,6 +35,7 @@ class ReleasePackages {
   // sent while the stream was away is lost, so an opened stream reads too.
   follow(source: Pick<EventSource, 'addEventListener'>) {
     const again = () => {
+      for (const told of this.#changed) told();
       if (this.#watched) void this.read();
     };
     source.addEventListener('needsYou', again);

@@ -176,11 +176,8 @@ func TestAggregator_ALateReadsSpendIsCounted(t *testing.T) {
 	f.shows(t, hasLateRow)
 	f.src.slow.Store(false)
 
-	// The spend is noted just after the rows are shown.
-	require.Eventually(t, func() bool {
-		before := f.src.calls.Load()
-		f.agg.Refresh(dashboard.BackgroundForTest(t.Context()))
-
-		return f.src.calls.Load() == before
-	}, 10*time.Second, 10*time.Millisecond)
+	// Once, with no retry: the spend counts as soon as the rows show (#8779).
+	before := f.src.calls.Load()
+	f.agg.Refresh(dashboard.BackgroundForTest(t.Context()))
+	assert.Equal(t, before, f.src.calls.Load())
 }

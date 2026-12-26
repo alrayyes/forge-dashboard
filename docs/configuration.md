@@ -429,11 +429,12 @@ To use it:
    vulnerability reports under **Needs you** (optional), plus **Code scanning
    alerts (Read-only)** for code scanning findings (optional), plus
    **Deployments (Read-only)** for the **Deployed** line (optional), plus
-   **Actions (Read and write)** for "Rerun failed checks", "Cancel run" and for
-   listing and approving workflow runs held for approval; plus **Checks
-   (Read-only)** and **Commit statuses (Read-only)** for CI results. Reviewing
-   a waiting deployment through the API needs **Deployments (Read and write)**
-   instead of read-only, and a linked user who is a required reviewer. Plus
+   **Actions (Read and write)** for "Rerun failed checks", "Cancel run",
+   running a workflow through the API or MCP, and for listing and approving
+   workflow runs held for approval; plus **Checks (Read-only)** and **Commit
+   statuses (Read-only)** for CI results. Reviewing a waiting deployment
+   through the API needs **Deployments (Read and write)** instead of read-only,
+   and a linked user who is a required reviewer. Plus
    **Administration (Read-only)** for the events that report a branch rule
    changing; plus **Workflows (Read and write)**, optional, for
    **Update branch** on a pull request that changes files under

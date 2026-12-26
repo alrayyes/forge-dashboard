@@ -103,6 +103,7 @@
     ImageViewer,
     imageOpener,
     STATE_WORDS,
+    timeSpentText,
   } from "#lib/features/details/index.js";
   import { flushSync, onDestroy, tick } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
@@ -199,6 +200,8 @@
         subIssueProgress?: Schema<"SubIssueProgress">;
         subIssues?: Schema<"IssueLink">[];
         blockers?: Schema<"IssueLink">[];
+        // Forgejo's tracked time, left out where there is none.
+        timeSpentSeconds?: number;
       }
     >;
 
@@ -328,6 +331,7 @@
   const facts = $derived(
     itemTarget && !itemTarget.status ? (details?.pullRequest ?? null) : null,
   );
+  const timeSpent = $derived(timeSpentText(details?.timeSpentSeconds));
   // The release that shipped a pull request with no row behind it: the board
   // has no `shippedIn` to draw from, so its details say it (#8393).
   const foundShipped = $derived(
@@ -1298,6 +1302,7 @@
       {stateMenu}
       {actionsMenu}
       shipped={foundShipped}
+      timeSpent={wide.current ? null : timeSpent}
       statusInHeader={!wide.current}
       onClose={() => dialogEl?.close()}
     />
@@ -1335,6 +1340,20 @@
         <RelatedBand band={target.status.related} />
       {:else if foundRelated}
         <RelatedBand band={foundRelated} />
+      {/if}
+
+      <!-- Last, as it comes with the details: nothing above it moves. -->
+      {#if wide.current && timeSpent}
+        <section
+          class="details-status-section"
+          aria-labelledby="details-time-spent"
+        >
+          <h3 id="details-time-spent">Time spent</h3>
+          <p class="details-time">
+            <span aria-hidden="true">{timeSpent.short}</span>
+            <span class="visually-hidden">{timeSpent.spoken}</span>
+          </p>
+        </section>
       {/if}
 
       {#snippet autoMergeSwitch(offer: DialogAutoMergeOffer)}
@@ -1789,6 +1808,11 @@
     align-items: flex-start;
     gap: var(--pill-gap);
     padding: 14px 18px 4px;
+  }
+  .details-time {
+    margin: 0;
+    font-size: 0.8125rem;
+    color: var(--ink);
   }
   .details-status-section h3 {
     margin: 0;

@@ -7,11 +7,10 @@ import { settleAnimations } from './settle-animations-helper';
 import { settle } from './settle-helper';
 
 // The issues page holds its list steady during a refresh. A snapshot that
-// would add, remove or move rows waits while you're scrolled below the top,
-// a control in the list has focus, the pointer rests on the list, another
-// modal is open or updates are paused, then lands by itself; a row whose own
-// content changed updates in place; a snapshot with no change renders
-// nothing.
+// would add, remove or move rows waits while a control in the list has keyboard
+// focus, the pointer rests on the list, another modal is open or updates are
+// paused, then lands by itself; a row whose own content changed updates in
+// place; a snapshot with no change renders nothing.
 
 // The row cue lasts 2s (DURATION.rowCue), so the default 2s cap is too tight.
 const CUE_SETTLE_CAP_MS = 5_000;
@@ -153,7 +152,6 @@ const tags = (page: Page) =>
 const bar = (page: Page) => page.locator('#list-updates-status');
 const noShowUpdates = (page: Page) =>
   expect(page.getByRole('button', { name: 'Show updates' })).toHaveCount(0);
-const toTop = (page: Page) => page.evaluate(() => window.scrollTo(0, 0));
 const scrollY = (page: Page) => page.evaluate(() => window.scrollY);
 
 async function scrollDown(page: Page) {
@@ -230,7 +228,7 @@ test.describe('steady issues refresh', () => {
     await noShowUpdates(page);
   });
 
-  test('an issue the filters show being added is held while scrolled, then announced when it lands', async ({
+  test('an issue the filters show being added lands while scrolled, and is announced', async ({
     page,
   }) => {
     // The filter leaves a short list; a short window keeps it scrollable.
@@ -242,10 +240,6 @@ test.describe('steady issues refresh', () => {
     await scrollDown(page);
 
     await push(page, [makeIssue(101, { title: 'Issue 1 again' }), ...BASE]);
-    await expect(page.locator('#issue-rows')).not.toContainText(
-      'Issue 1 again',
-    );
-    await toTop(page);
     await expect(page.locator('#issue-rows')).toContainText('Issue 1 again');
     await expect(bar(page)).toHaveText('List updated: 1 added');
     await expect(bar(page)).toHaveAttribute('role', 'status');
@@ -265,7 +259,6 @@ test.describe('steady issues refresh', () => {
     await scrollDown(page);
 
     await push(page, [makeIssue(100), ...BASE], [makePR(1), makePR(2)]);
-    await toTop(page);
     await expect(bar(page)).toHaveText('List updated: 1 added');
   });
 
@@ -292,43 +285,6 @@ test.describe('steady issues refresh', () => {
 
     await expect(page.locator('#issue-rows')).toContainText('Brand new');
     await expect(bar(page)).toHaveText('List updated: 1 added');
-  });
-
-  test('scrolled below the top, a new issue waits and the scroll position stays, then it lands at the top', async ({
-    page,
-  }) => {
-    await open(page);
-    await tagRows(page);
-    await scrollDown(page);
-    const before = await scrollY(page);
-
-    await push(page, [makeIssue(100, { title: 'Brand new' }), ...BASE]);
-
-    await expect(page.locator('#issue-rows')).not.toContainText('Brand new');
-    expect(await tags(page)).toEqual(BASE.map((_, i) => i));
-    expect(Math.abs((await scrollY(page)) - before)).toBeLessThanOrEqual(1);
-
-    await toTop(page);
-    await expect(page.locator('#issue-rows')).toContainText('Brand new');
-    await expect(bar(page)).toHaveText('List updated: 1 added');
-  });
-
-  test('scrolled below the top, a removed issue and a reordering are held too', async ({
-    page,
-  }) => {
-    await open(page);
-    await scrollDown(page);
-
-    const [first, second, ...rest] = BASE;
-    await push(page, [second, first, ...rest.slice(0, -1)]);
-
-    await expect(page.locator('#issue-rows > .row').first()).toContainText(
-      'Issue 1',
-    );
-    await toTop(page);
-    await expect(page.locator('#issue-rows > .row').first()).toContainText(
-      'Issue 2',
-    );
   });
 
   test('with focus inside the list, changes wait until focus leaves', async ({
@@ -412,37 +368,6 @@ test.describe('steady issues refresh', () => {
       (document.getElementById('test-modal') as HTMLDialogElement).close(),
     );
     await expect(page.locator('#issue-rows')).toContainText('Brand new');
-  });
-
-  // The page holds a scrolled reader's list (and corrects the scroll when it
-  // does apply a render), so a row arriving above the viewport never moves
-  // what is on screen.
-  test('a new issue above the viewport does not move the rows on screen', async ({
-    page,
-  }) => {
-    const many = Array.from({ length: 24 }, (_, i) => makeIssue(i + 1));
-    await open(page, many);
-    await scrollDown(page);
-    const firstOnScreen = () =>
-      page.evaluate(() => {
-        for (const row of document.querySelectorAll<HTMLElement>(
-          '#issue-rows > .row',
-        )) {
-          const rect = row.getBoundingClientRect();
-          if (rect.bottom > 0)
-            return { key: row.dataset.issueKey ?? '', top: rect.top };
-        }
-        return null;
-      });
-    const before = await firstOnScreen();
-    await push(page, [makeIssue(99, { title: 'Brand new' }), ...many]);
-    await settle(page);
-    const after = await firstOnScreen();
-    expect(after?.key).toBe(before?.key);
-    expect(
-      Math.abs((after?.top ?? 0) - (before?.top ?? 0)),
-    ).toBeLessThanOrEqual(1);
-    await expect(page.locator('#issue-rows')).not.toContainText('Brand new');
   });
 
   test('the sort control orders issues, and a snapshot never re-sorts them', async ({

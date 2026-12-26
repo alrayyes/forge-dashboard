@@ -324,3 +324,29 @@ test('hiding a leaked secret changes the card alone: the row keeps its pill', as
     .toHaveTextContent('1 leaked secret');
   expect(page.getByTestId('all-green').query()).toBeNull();
 });
+
+test('a failed scheduled run alone is above the branches, and nothing says all is well', async () => {
+  alerts = [];
+  rows = [
+    {
+      ...branch,
+      scheduledFailures: [
+        {
+          workflow: 'nightly.yml',
+          url: 'https://example.test/acme/target/actions/runs/9',
+          commit: 'd98f3c2',
+          finishedAt: new Date().toISOString(),
+          hideId: 'nightly-1',
+        },
+      ],
+    } as typeof branch,
+  ];
+  await render(Branches);
+
+  await expect
+    .element(
+      page.getByText('Scheduled run of nightly.yml failed for acme/target.'),
+    )
+    .toBeVisible();
+  expect(page.getByTestId('all-green').query()).toBeNull();
+});

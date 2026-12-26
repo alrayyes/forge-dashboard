@@ -42,7 +42,9 @@ see [Configuration](docs/configuration.md).
 The pages:
 
 - **Branches**. The CI status of every default branch, latest commit first, and
-  the GitHub ones with merged work that isn't released yet.
+  the GitHub ones with merged work that isn't released yet. A scheduled
+  workflow whose last run failed shows under **Needs you**, and the API and MCP
+  server report it too.
 - **Pull requests**. Open pull requests across both forges, with CI status,
   filters, sorting, and an update-all action. A row someone else wrote is marked
   "Outside contributor" or "First-time contributor", and so is its details
@@ -59,8 +61,8 @@ The pages:
 - **Issues**. Open issues across both forges. Close one from its dialog,
   commenting if you like. Someone else's issue is marked the same way as a pull
   request. A Forgejo issue with a due date says when, or since when it's
-  overdue. Group by milestone for each one's progress and due date, overdue
-  first.
+  overdue, and its dialog says how much time is logged on it. Group by milestone
+  for each one's progress and due date, overdue first.
 - **Milestone details**. A milestone's progress and issues: those with an open
   pull request first, then the other open ones, then the closed. Opened from the
   milestone chip on an issue or pull request row. On an issue the chip fills
@@ -69,7 +71,8 @@ The pages:
   its progress and due date. Open ones by due date, an amber edge on the overdue
   and a green one on those with everything closed. Filter by state, due date,
   forge and search.
-- **Releases**. Release pull requests waiting to ship.
+- **Releases**. Release pull requests waiting to ship, above the releases
+  already published.
 - **Release details**. The release notes a release pull request publishes.
 - **Bots**. Dependabot and Renovate pull requests, with a rebase-all action.
 - **Bot details**. A bot pull request, its generated text collapsed.
@@ -206,6 +209,10 @@ notifications; it caches nothing. To turn them on, see
   dashboard never asks for the secret. Without the permission, or with secret
   scanning off, nothing is drawn. See
   [Leaked secrets under Needs you](docs/leaked-secrets-under-needs-you.md).
+- **Failed scheduled runs.** A scheduled workflow whose last run failed shows
+  under **Needs you** with an **Open run** link, until a later run passes. On
+  GitHub this needs the webhook. See
+  [Failed scheduled runs under Needs you](docs/failed-scheduled-runs-under-needs-you.md).
 - **Hide what you've seen.** Hide one line under **Needs you**, all of a kind or
   the lot, for good or for 7 days, and restore it later. See
   [Hide lines](docs/leaked-secrets-under-needs-you.md#hide-lines).
@@ -340,6 +347,7 @@ checks it).
   [see which issues a pull request closes](docs/see-which-issues-a-pull-request-closes.md),
   [how references and mentions are read](docs/how-references-and-mentions-are-read.md),
   [use the Releases and Bots pages](docs/use-the-releases-and-bots-pages.md),
+  [find and open a release](docs/find-and-open-a-release.md),
   [filter pull requests by status](docs/filter-pull-requests-by-status.md),
   [when no pull request matches](docs/when-no-pull-request-matches.md) and
   [hide a pull request](docs/hide-a-pull-request.md).

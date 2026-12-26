@@ -7,7 +7,7 @@
 //     title) is updated where it stands, with no mark of its own; it never
 //     reorders or jumps the list;
 //   - rows added, removed or reordered apply in one render, unless the pointer
-//     rests on the list or a control in it has focus, in which case they wait
+//     rests on the list or a control in it has keyboard focus, in which case they wait
 //     and land the moment it leaves, as on the issue list; they glide in, out
 //     or along (#7897);
 //   - nothing is applied while an action is in flight, a menu or another modal
@@ -93,8 +93,8 @@ export type PullRowsPage<T> = ListPage<T> & {
   // Draws the shown list. keepPage false goes back to the first page.
   draw(keepPage: boolean): void;
   paused(): boolean;
-  // The pointer rests on the list, or a control in it has focus: rows must not
-  // move under the reader.
+  // The pointer rests on the list, a control in it has keyboard focus, or a
+  // row's pop-up is open: rows must not move under the reader.
   listHeld(): boolean;
   // A row action is in flight, or another modal is open.
   frozen(): boolean;
@@ -111,7 +111,8 @@ export type IssueRowsPage<T> = ListPage<T> & {
   draw(): void;
   // The first draw, which has no focus to keep.
   drawFirst(): void;
-  // Scrolled down, focus or pointer on the list, a modal open, or paused.
+  // Keyboard focus, pointer or a row's pop-up on the list, a modal open, or
+  // paused.
   holds(): boolean;
   replaceRows(items: T[]): void;
 };
