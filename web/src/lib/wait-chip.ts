@@ -13,6 +13,7 @@
 // pure; buildWaitChip() draws one. feedback-ui.ts decides when a chip shows
 // for an action, Dashboard.svelte for an armed auto-merge.
 
+import { EARLIER_DATA_LABEL } from './earlier-data';
 import { forgeLabelOf } from './forges';
 import { tipDismiss } from './tip-dismiss';
 
@@ -557,6 +558,20 @@ export function mergeWaitChip(
   }
 }
 
+// A row carried over from earlier data waits for the forge too (#6880). The
+// second line says the data is old, and the tooltip says why.
+export function carriedOverChip(why: string): Chip {
+  return {
+    state: 'waiting',
+    icon: 'hourglass',
+    label: 'Waiting for the forge',
+    detail: EARLIER_DATA_LABEL,
+    tooltip: why,
+    showAgo: false,
+    countdown: false,
+  };
+}
+
 // Whether the row draws a chip for this wait (#5886). The CI pill already says
 // Running or Queued, so "Waiting for CI" is not said a second time. The other
 // waits are about the forge, which no pill shows.
@@ -650,6 +665,19 @@ export type ChipDrawing = {
   // The id of the tooltip, when something else on the row is described by it.
   tipId?: string;
 };
+
+// What a carried-over row holds while an action's chip stands in for its
+// waiting chip (#6880): the outlined Earlier data marker, with the reason
+// under the id the title button is described by.
+export function earlierMarker(carried: HTMLElement): HTMLElement {
+  const tip = carried.querySelector('.wait-chip-tip');
+  const marker = span('attr-chip earlier-data', `${EARLIER_DATA_LABEL} `);
+  marker.title = tip?.textContent ?? '';
+  const why = span('sr-only', marker.title);
+  why.id = tip?.id ?? '';
+  marker.appendChild(why);
+  return marker;
+}
 
 let chipCounter = 0;
 

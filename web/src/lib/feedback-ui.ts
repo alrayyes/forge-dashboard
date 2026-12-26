@@ -20,6 +20,7 @@ import { swipeDismisses } from './swipe';
 import {
   buildWaitChip,
   type Chip,
+  earlierMarker,
   SETTLED_MS,
   settledChip,
   settlesOnRow,
@@ -573,7 +574,9 @@ export function mountFeedbackUI(
   // stands in; returns the wait it drew, if any.
   function swapChips(slot: HTMLElement, key: string) {
     slot
-      .querySelectorAll(':scope > .wait-chip[data-source="feedback"]')
+      .querySelectorAll(
+        ':scope > .wait-chip[data-source="feedback"], :scope > .attr-chip.earlier-data',
+      )
       .forEach((chip) => {
         chip.remove();
       });
@@ -592,6 +595,10 @@ export function mountFeedbackUI(
       );
       for (const chip of own) chip.remove();
       parked.set(slot, own);
+      // The row is still old while the action runs, so it still says so.
+      for (const chip of own)
+        if (chip.classList.contains('earlier-data'))
+          slot.appendChild(earlierMarker(chip));
       slot.appendChild(drawChip(wait.entry, wait.chip));
     }
     return wait;

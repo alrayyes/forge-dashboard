@@ -6,6 +6,7 @@ import { unlistedSpecs } from './scripts/unlisted-e2e-specs';
 // between tests (tests/server-fixture.ts). Every spec must be listed here.
 const singleUserSpecs = [
   '**/account.spec.ts',
+  '**/carried-over-chip.spec.ts',
   '**/actions-menu-narrow.spec.ts',
   '**/shipped-pill-opens-release.spec.ts',
   '**/sticky-head-focus.spec.ts',

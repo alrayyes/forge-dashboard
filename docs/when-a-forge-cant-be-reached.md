@@ -6,21 +6,22 @@ answers again. You don't need to reload.
 
 ## Rows from that forge
 
-Each pull request row from the forge carries an **Earlier data** marker.
-Above the list, one notice says why. It reads, for example, "{forge} isn't
-answering yet, so rows marked Earlier data may be an earlier answer from 10m
-ago, and no action can run on them until it does." With more than one forge
-down, the notice names them all.
+Each pull request row from the forge shows one chip, **Waiting for the
+forge**, with **Earlier data**. A row with a queued action shows that action's
+chip and an **Earlier data** marker. A notice above the list says why, for
+example "{forge} isn't answering yet, so rows marked Earlier data may be an
+earlier answer from 10m ago, and no action can run on them until it does." It
+names every forge that's down.
 
-Pills on a marked row say only "This is an earlier answer" and how long ago.
-The marker holds the full reason.
+Pills on these rows say only "This is an earlier answer" and how long ago.
+Hover or focus the chip for the reason.
 
 After a restart the notice says instead that the dashboard is starting up
 and the rows are saved until the forge answers.
 
-When the forge answers again, the notice and markers go, actions come back,
-and "{forge} is reachable again, actions available" says so. Paused rows keep
-markers and locked actions until they update.
+When the forge answers again, these go, actions come back, and "{forge} is
+reachable again, actions available" says so. Paused rows keep them until they
+update.
 
 ## The Forge status dialog
 
@@ -49,20 +50,19 @@ Only an outage offers **Retry**, named "Retry" with the forge's name after it.
 It asks that forge again straight away. A rejected token or a wrong address
 has no Retry, because trying again can't fix them.
 
-A forge that has a status page gets a link to it, "{forge} status page", while
-it's down. A rejected token or a wrong address gets none.
+A forge with a status page gets a "{forge} status page" link while it's down,
+though not for a rejected token or a wrong address.
 
 When the forge's own status page reports an incident, the dialog repeats it:
 "{forge} reports an incident:" and the incident, then "Affects:" and the parts
-of the forge the dashboard uses. If it reports trouble with those parts and no
-incident, the line reads "{forge} reports trouble with:" and the parts.
+the dashboard uses. With trouble but no incident, it reads "{forge} reports
+trouble with:" and the parts.
 
 ## What's older
 
 The dialog also counts how many repositories show older data: "All 3
 repositories show older data.", or "2 repositories show older data." when only
-some do. When some repositories are current it adds "The freshest read was"
-and the time.
+some do, followed by "The freshest read was" and the time.
 
 Open **Last failed refresh** to see what was asked, how it failed and when the
 rows were last read.

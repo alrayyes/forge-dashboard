@@ -30,7 +30,13 @@ import type {
 import { rowCloseLock } from '#lib/row-close-lock.js';
 import * as Stacks from '#lib/stacks.js';
 import { onPhone } from '#lib/ui/dom.js';
-import { armedRowChip, type Chip, type MergeWait } from '#lib/wait-chip.js';
+import {
+  armedRowChip,
+  buildWaitChip,
+  type Chip,
+  carriedOverChip,
+  type MergeWait,
+} from '#lib/wait-chip.js';
 import type { createRowCells } from './index.js';
 import type { IssuePart } from './issue-list.svelte.js';
 import { mergeIsSolid, solidBeside } from './one-solid.js';
@@ -225,7 +231,38 @@ export function createRowParts(page: RowPartsPage) {
     const armedWait = autoMergeWaitChip(pr);
     const heldWait = armedWait ?? queuedWaitChip(pr);
     const unarmedWait = heldWait ? null : unarmedWaitChip(pr);
-    return { armedWait, heldWait, rowWait: heldWait ?? unarmedWait };
+    const queued = !armedWait && !!heldWait;
+    return { armedWait, heldWait, queued, rowWait: heldWait ?? unarmedWait };
+  }
+
+  // A row carried over from earlier data draws one chip (#6880): the waiting
+  // chip takes the marker's words, id and place, and stands in for the row's
+  // own wait, which was read from that old data. A queued action keeps its
+  // chip and Cancel, so there the marker stays.
+  function carriedOf(
+    pr: PullRequestItem,
+    { armedWait, queued, rowWait }: ReturnType<typeof waitsOf>,
+  ) {
+    const chips = attributeChips(pr, page.view() !== 'bots', true);
+    const merge = mergeFacts(pr, true);
+    const stale = chips.find((chip) => chip.name === 'earlier-data')?.stale;
+    if (!stale || queued) return { chips, merge, armedWait, rowWait };
+    const carried = buildWaitChip(carriedOverChip(stale.message), {
+      source: 'auto-merge',
+      subject: `${pr.repo}#${pr.number}`,
+      tipId: stale.id,
+    });
+    // The marker's class, which says which rows are old.
+    carried.classList.add('earlier-data');
+    return {
+      chips: chips.filter((chip) => chip.name !== 'earlier-data'),
+      // It no longer says "Checking for conflicts", so the merge state may
+      // (#4531).
+      merge: { ...merge, lineSaysChecking: false },
+      // With the armed wait's chip undrawn, the toggle says its words.
+      armedWait: null,
+      rowWait: carried,
+    };
   }
 
   // A merge the forge never ran is the one armed state that offers Merge
@@ -472,14 +509,14 @@ export function createRowParts(page: RowPartsPage) {
     const settledRow = isSettled(pr);
     const found = controlsOf(pr, settledRow);
     const { armed, merge } = found;
-    const chips = attributeChips(pr, page.view() !== 'bots', true);
     const { status, fix, renovateFixes, dependabotFixes } = statusOf(
       pr,
       settledRow,
     );
-    const { armedWait, heldWait, rowWait } = waitsOf(pr);
+    const waits = waitsOf(pr);
+    const { chips, merge: state, armedWait, rowWait } = carriedOf(pr, waits);
     const rowCancel = cancelOf(pr, armed, armedWait);
-    const rowEnable = enableOf(pr, armed, heldWait);
+    const rowEnable = enableOf(pr, armed, waits.heldWait);
     const autoMerge = ifMerging(
       rowCancel ?? rowEnable,
       page.mergeState[prKey(pr)],
@@ -552,7 +589,7 @@ export function createRowParts(page: RowPartsPage) {
         // attribute cluster (#1563).
         ci,
         runnerWait: runnerWait(pr, !settledRow && ci.model.word === 'Queued'),
-        merge: mergeFacts(pr, true),
+        merge: state,
         milestoneOpens,
       },
       built: { wait: rowWait, leading, actions, fix },

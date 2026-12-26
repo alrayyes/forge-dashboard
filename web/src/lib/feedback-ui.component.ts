@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { createFeedbackStore } from './feedback.js';
 import { mountFeedbackUI } from './feedback-ui.js';
+import { buildWaitChip, carriedOverChip } from './wait-chip.js';
 
 // A row element that stays is decorated again each time the board draws it.
 
@@ -102,4 +103,57 @@ test('a cancel the forge refused gives focus back to the toggle when the row had
   store.update('cancel k', { phase: 'failed', message: 'Too many requests' });
   ui.decorateRow(row, 'k');
   expect(document.activeElement).toBe(toggle);
+});
+
+// A row carried over from earlier data: its waiting chip says so, and its
+// reason describes the title button (#6880).
+test("an action's chip over a carried-over row leaves Earlier data said", () => {
+  const list = document.body.appendChild(document.createElement('div'));
+  list.id = 'pr-rows';
+  const row = list.appendChild(document.createElement('div'));
+  row.className = 'row';
+  row.innerHTML =
+    '<button class="title" aria-describedby="why-1">Title</button>' +
+    '<div class="status-cell"><div class="wait-slot"></div></div>';
+  const slot = row.querySelector('.wait-slot') as HTMLElement;
+  const carried = buildWaitChip(
+    carriedOverChip('The forge has not answered.'),
+    {
+      source: 'auto-merge',
+      subject: 'demo-owner/demo-repo#1',
+      tipId: 'why-1',
+    },
+  );
+  carried.classList.add('earlier-data');
+  slot.appendChild(carried);
+  const store = createFeedbackStore();
+  const ui = mountFeedbackUI(store, { countdownText: () => '' });
+  store.start({
+    actionKey: 'merge k',
+    ref: { key: 'k', repo: 'demo-owner/demo-repo', number: 1 },
+    label: 'Merge',
+    kind: 'merge',
+    phase: 'working',
+    inline: 'Merging',
+    message: 'Merging',
+  });
+
+  ui.decorateRow(row, 'k');
+  // The action moves on, and the chip is drawn again over the same row.
+  store.update('merge k', { phase: 'queued', message: 'Queued' });
+  ui.syncRows();
+
+  const marker = slot.querySelectorAll('.attr-chip.earlier-data');
+  expect(marker.length).toBe(1);
+  expect(marker[0].textContent).toContain('Earlier data');
+  expect(slot.querySelectorAll('.wait-chip').length).toBe(1);
+  expect(document.getElementById('why-1')?.textContent).toBe(
+    'The forge has not answered.',
+  );
+
+  store.drop('merge k');
+  ui.syncRows();
+
+  expect([...slot.children]).toEqual([carried]);
+  expect(carried.querySelector('#why-1')).not.toBeNull();
 });
