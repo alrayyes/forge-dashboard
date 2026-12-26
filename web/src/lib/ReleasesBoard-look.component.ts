@@ -28,7 +28,7 @@ const details = {
     url: 'https://github.com/demo-a',
   },
   notes: {
-    text: '## Features\n\n- Adds the gadget.',
+    text: '## Features\n\n- Adds the gadget.\n- Thanks @demo-b.',
     format: 'markdown',
     truncated: false,
     edited: false,
@@ -86,7 +86,7 @@ afterEach(() => {
     (open as HTMLDialogElement).close();
 });
 
-test('the dialog names the author', async () => {
+test('the dialog names the author, links mentions', async () => {
   await open(768, 'light');
   document.querySelector<HTMLButtonElement>('button.release-tag')?.click();
   const dialog = () =>
@@ -100,6 +100,9 @@ test('the dialog names the author', async () => {
   expect(byline?.querySelector('a')?.getAttribute('href')).toBe(
     'https://github.com/demo-a',
   );
+  expect(
+    dialog()?.querySelector('a[href="https://github.com/demo-b"]')?.textContent,
+  ).toContain('@demo-b');
 });
 
 const CASES = ['light', 'dark'].flatMap((scheme) =>

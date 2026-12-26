@@ -22,6 +22,10 @@ The top of the release's pop-up says who published it, as **Published by** with
 their avatar and name, linked to their profile. A release with no known author
 has no such line.
 
+In the notes, `@name` links to that profile on the release's forge. Code, email
+addresses, the text of a link and package names such as `@types/node` stay as
+written.
+
 ## Find a release
 
 The search box takes a repository, a version or a title. Press `/` to

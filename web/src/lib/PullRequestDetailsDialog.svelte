@@ -870,6 +870,7 @@
         renderMarkdown(text, {
           underHeading: true,
           repoUrl: repoUrlOf(current.url),
+          mentions: isReleaseTarget(current),
           references: trackedRepo
             ? {
                 forge: current.forge,
