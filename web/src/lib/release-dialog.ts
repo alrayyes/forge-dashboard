@@ -20,14 +20,18 @@ export type ReleaseTarget = {
 };
 
 export async function openRelease(release: ReleaseTarget) {
-  dialog ??= import('./PullRequestDetailsDialog.svelte').then(
-    ({ default: Dialog }) => {
+  dialog ??= import('./PullRequestDetailsDialog.svelte')
+    .then(({ default: Dialog }) => {
       // mount() leaves its effects pending, and the dialog element is bound in one.
       const mounted = mount(Dialog, { target: document.body });
       flushSync();
       return mounted as unknown as PullRequestDetailsDialog;
-    },
-  );
+    })
+    .catch((error: unknown) => {
+      // The next open tries again. Rethrown for the chunk-reload guard.
+      dialog = undefined;
+      throw error;
+    });
   const shown = await dialog;
   // A release has no status, feedback or actions of a row's own.
   shown.setChrome({ status: null, feedback: null, option: null, actions: [] });

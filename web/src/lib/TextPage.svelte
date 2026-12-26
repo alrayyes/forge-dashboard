@@ -88,7 +88,7 @@
   }
   .text-main {
     min-width: 0;
-    max-width: calc(var(--text-measure) + 44px);
+    max-width: calc(var(--text-measure) + 40px);
   }
   .text-outline {
     margin-bottom: 14px;
@@ -96,7 +96,7 @@
   @media (min-width: 1000px) {
     .legal-wrap.outlined {
       /* The text card, the gap and the outline, so the three sit centred. */
-      max-width: min(960px, calc(var(--text-measure) + 44px + 32px + 220px));
+      max-width: min(960px, calc(var(--text-measure) + 40px + 32px + 220px));
     }
     .outlined .text-columns {
       display: flex;
@@ -129,15 +129,16 @@
     font-size: var(--text-meta);
   }
   .legal-body {
-    /* The cap is on the text column: the card adds its side padding (22px a
-       side) to the 68ch, so a line holds about 68 characters. */
-    max-width: calc(var(--text-measure) + 44px);
+    /* The cap is on the text column: the card adds its side padding (20px a
+       side) to the 68ch, so a line holds about 68 characters and the card is
+       no wider than the other narrow pages. */
+    max-width: calc(var(--text-measure) + 40px);
     overflow-wrap: anywhere;
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius);
     box-shadow: var(--shadow);
-    padding: 18px 22px 20px;
+    padding: 18px 20px 20px;
     font-size: var(--text-body);
     color: var(--ink-2);
     line-height: var(--text-leading);

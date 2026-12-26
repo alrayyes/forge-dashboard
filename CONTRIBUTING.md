@@ -699,6 +699,22 @@ CSS, the font `<link rel="preload">` tags and `@font-face` files being
 served, no external loads, a distinct description on every page, and
 `noindex`.
 
+`web/package.json` declares `sideEffects`, so the build drops the parts of a
+feature's `index.ts` a page doesn't use. A module that does something just by
+being imported (`import "./x"`) has to be listed there, or the build drops it. `web/src/side-effects.test.ts`
+fails when one is missing.
+
+Fonts are declared in `web/src/fonts.css` with a `unicode-range` per subset,
+so a browser fetches Latin Extended only when the page needs it.
+
+`internal/api/static_pages_load_test.go` holds the first load of the `/`,
+Issues, Settings and changelog pages to a budget: how many scripts each one
+preloads, and their bytes. `web/vite.config.ts` merges small shared modules into
+fewer scripts to stay inside it. A module that is, or imports, a component with
+its own `<style>` keeps its own chunk, because merging it would hand that CSS to
+pages that never draw it. The release dialog and the milestone dialog are
+loaded with `import()` when first opened.
+
 Two things to know. Unit tests live under `web/src` (or `scripts/`, for the
 helpers the e2e specs import), not `tests/`, because Playwright picks up any
 `tests/*.test.ts` and a bare `bun test` fails on Playwright specs. And
