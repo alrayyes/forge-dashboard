@@ -44,6 +44,7 @@ var (
 	_ dashboard.ChecksRerunProber            = (*github.Multi)(nil)
 	_ dashboard.DefaultBranchRerunner        = (*github.Multi)(nil)
 	_ dashboard.RunCanceler                  = (*github.Multi)(nil)
+	_ dashboard.WorkflowRunner               = (*github.Multi)(nil)
 	_ dashboard.BranchUpdater                = (*github.Multi)(nil)
 	_ dashboard.DependabotCommandBlocker     = (*github.Multi)(nil)
 	_ dashboard.PullRequestCommenter         = (*github.Multi)(nil)

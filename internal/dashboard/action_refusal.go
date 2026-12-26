@@ -174,6 +174,9 @@ const (
 	// PullRequestActionRerunBranchChecks is the rerun of a default branch's
 	// failed checks. It has no pull request, but it fails the same ways.
 	PullRequestActionRerunBranchChecks PullRequestAction = "rerun_branch_checks"
+	// PullRequestActionRunWorkflow is running a workflow by hand. It has no
+	// pull request either.
+	PullRequestActionRunWorkflow PullRequestAction = "run_workflow"
 )
 
 // ClassifyActionRefusal classifies a refused Merge; see
@@ -293,7 +296,7 @@ func classifyByAction(action PullRequestAction, actionErr error, forgeText strin
 		if r, ok := rerunNotFound(action, actionErr, forgeText); ok {
 			return r
 		}
-	case PullRequestActionClose, PullRequestActionCancelAutoMerge, PullRequestActionDependabot, PullRequestActionCancelRun, PullRequestActionCancelRenovateRebase:
+	case PullRequestActionClose, PullRequestActionCancelAutoMerge, PullRequestActionDependabot, PullRequestActionCancelRun, PullRequestActionCancelRenovateRebase, PullRequestActionRunWorkflow:
 	}
 
 	return unknownRefusal(actionErr, forgeText)

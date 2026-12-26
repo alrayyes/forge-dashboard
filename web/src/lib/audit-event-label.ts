@@ -43,6 +43,7 @@ const subjects: Record<Subject, Omit<AuditSubject, 'known'>> = {
   rerun_checks: { label: 'Checks re-run', ...runs },
   cancel_run: { label: 'Run cancelled', ...runs },
   sync_push_mirrors: { label: 'Push mirrors synced', ...runs },
+  run_workflow: { label: 'Workflow run started', ...runs },
   rerun_branch_checks: { label: 'Branch checks re-run', ...runs },
   dependabot: { label: 'Dependabot command', ...bots },
   renovate_rebase: { label: 'Renovate rebase requested', ...bots },

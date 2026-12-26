@@ -22,7 +22,7 @@ and link it again from Settings so it grants the scopes the dashboard asks for.
 
 | Action                                      | What it needs                                   |
 | ------------------------------------------- | ----------------------------------------------- |
-| Rerun or cancel a run                       | Actions (read and write) on the GitHub App.     |
+| Run, rerun or cancel a workflow             | Actions (read and write) on the GitHub App.     |
 | Update a branch that changes workflow files | The GitHub App's optional Workflows permission. |
 
 A permission added to a GitHub App that is already installed does nothing until
