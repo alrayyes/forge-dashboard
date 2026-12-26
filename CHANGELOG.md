@@ -1,5 +1,18 @@
 # Changelog
 
+## [25.1.2](https://github.com/alrayyes/forge-dashboard/compare/v25.1.1...v25.1.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* **web:** stop opening Insights from freezing on a large board ([#8719](https://github.com/alrayyes/forge-dashboard/issues/8719)) ([0ea7317](https://github.com/alrayyes/forge-dashboard/commit/0ea73174bab87503bb89dbaa5dc281e1ef58d2ff))
+
+
+### Performance Improvements
+
+* **api:** add a compact read of the closed lists ([#8723](https://github.com/alrayyes/forge-dashboard/issues/8723)) ([9a9f1bf](https://github.com/alrayyes/forge-dashboard/commit/9a9f1bf62dec2ee0a9fc163d86d581e57c75b03c))
+* **web:** load only the releases the Changelog first shows ([#8721](https://github.com/alrayyes/forge-dashboard/issues/8721)) ([33e185b](https://github.com/alrayyes/forge-dashboard/commit/33e185b38ec7d47a2f4f2001f913678eeb451699))
+
 ## [25.1.1](https://github.com/alrayyes/forge-dashboard/compare/v25.1.0...v25.1.1) (2026-12-26)
 
 
