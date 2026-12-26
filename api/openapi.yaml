@@ -3124,6 +3124,13 @@ paths:
         gets 409 `already_up_to_date` from this server, which never asks the
         forge.
 
+        A base branch that requires a merge queue, which only GitHub has,
+        can't be merged directly. The pull request is added to the queue and
+        the answer is 202: nothing has merged yet, so it stays open and its
+        branch is kept, whatever `deleteBranch` says. The queue picks the
+        merge method. When GitHub won't add it, the answer is 409 with
+        GitHub's own reason as `message`.
+
         `deleteBranch: true` also asks for the pull request's source branch
         to be deleted once the merge has landed. The merge never depends on
         it: a branch that can't or shouldn't be deleted leaves the merge
@@ -3146,6 +3153,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PullRequestMergeResult"
+        "202":
+          description: |
+            Added to the base branch's merge queue, not merged. The source
+            branch is kept.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PullRequestMergeQueued"
         "204":
           description: Merged, with `deleteBranch` unset or false.
         "400":
@@ -8661,6 +8676,7 @@ components:
         - cancel_run
         - rerun_branch_checks
         - retarget
+        - enqueue
         - image
         - refresh
         - token_refresh
@@ -10508,6 +10524,14 @@ components:
       properties:
         branchDeletion:
           $ref: "#/components/schemas/BranchDeletion"
+
+    PullRequestMergeQueued:
+      type: object
+      required: [queued]
+      description: The pull request is in the merge queue and hasn't merged yet.
+      properties:
+        queued:
+          type: boolean
 
     BranchDeletion:
       type: object

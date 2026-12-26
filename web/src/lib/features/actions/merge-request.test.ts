@@ -55,3 +55,14 @@ test('a refusal rejects with the server code', async () => {
     status: 409,
   });
 });
+
+test.each([
+  [204, null, 'merged'],
+  [202, { queued: true }, 'queued'],
+] as const)('a %i answer resolves %p as %s', async (status, body, outcome) => {
+  answer(
+    body ? Response.json(body, { status }) : new Response(null, { status }),
+  );
+
+  expect(await postMerge(item, 'shown')).toBe(outcome);
+});

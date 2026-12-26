@@ -31,6 +31,10 @@ pull request is retargeted, it becomes step 1 and gets its Merge button.
 Merging a child early would land it in its parent's branch, not in main. That's
 why there's no button for it. **Auto-merge** is unavailable until then too.
 
+In a repository with a merge queue, Merge adds the bottom step to the queue. The
+rest wait until the queue has merged it, so **Merge stack** stops there and says
+so.
+
 ## Auto-merge on a stack
 
 An armed child waits. Its chip reads **Waiting for parent** and says it merges

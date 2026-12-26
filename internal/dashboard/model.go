@@ -468,6 +468,9 @@ type PullRequest struct {
 	// request forked from. A push to that branch is compared with it. Empty
 	// when the forge didn't say. Server-side only.
 	BaseSHA string `json:"-"`
+	// MergeQueue says the base branch merges through a queue, so a merge adds
+	// the pull request to it. Server-side only.
+	MergeQueue bool `json:"-"`
 	// AutoUpdateFailure is why the last automatic update of this branch
 	// didn't go through, nil when none failed. Server-side only: the API
 	// serves it under autoUpdate.

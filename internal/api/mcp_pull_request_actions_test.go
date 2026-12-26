@@ -166,6 +166,18 @@ func TestMCP_MergePullRequest_PinsTheHeadAndReportsTheBranchDeletion(t *testing.
 	assert.Contains(t, toolText(t, result), `"branchDeletion":{"outcome":"deleted"}`)
 }
 
+func TestMCP_MergePullRequest_SaysItWasQueuedNotMerged(t *testing.T) {
+	t.Parallel()
+
+	session, _ := actionToolSession(t, humanPR("alice"), dashboard.ErrMergeQueued)
+
+	result := callActionTool(t, session, "merge_pull_request", actionArgs(42))
+
+	require.False(t, result.IsError, "%v", result.Content)
+	assert.Contains(t, toolText(t, result), `"queued":true`)
+	assert.Contains(t, toolText(t, result), `"merged":false`)
+}
+
 func TestMCP_UpdatePullRequestBranch_SaysTheForgeOnlyScheduledIt(t *testing.T) {
 	t.Parallel()
 

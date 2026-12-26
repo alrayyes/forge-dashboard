@@ -467,6 +467,8 @@ func mergeAvailability(pr PullRequest) ActionAvailability {
 		r := approvalReason()
 
 		return mergeBlocked(r.Code, r.Message, r.Next, r.Reason)
+	case pr.MergeQueue && queueCanTake(pr):
+		return ActionAvailability{Action: ActionMerge}
 	case pr.Behind && pr.MergeStatus != MergeMergeable:
 		return mergeBlocked(ActionBehind, "Behind the base branch", "", ReasonBehind)
 	default:

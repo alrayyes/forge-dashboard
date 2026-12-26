@@ -48,7 +48,9 @@ The pages:
 - **Pull requests**. Open pull requests across both forges, with CI status,
   filters, sorting, and an update-all action. A row someone else wrote is marked
   "Outside contributor" or "First-time contributor", and so is its details
-  pop-up. On GitHub the mark adds how long they have waited for a reply.
+  pop-up. On GitHub the mark adds how long they have waited for a reply. On a
+  GitHub repository that requires a merge queue, Merge adds the pull request to
+  the queue.
 - **Pull request details**. A pull request's description, comments, and thumbs
   reactions.
 - **Phone sheet**. The same details on a 360px screen.

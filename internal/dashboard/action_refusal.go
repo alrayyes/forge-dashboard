@@ -257,6 +257,9 @@ func classifyActionRefusal(action PullRequestAction, actionErr error, state *Pul
 	if errors.Is(actionErr, ErrHeadMoved) {
 		return HeadMovedRefusal()
 	}
+	if errors.Is(actionErr, ErrEnqueueRefused) {
+		return refusalFromMergeQueue(actionErr)
+	}
 	if r, ok := refusalFromWorkflowChange(action, actionErr, state); ok {
 		return r
 	}

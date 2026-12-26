@@ -34,6 +34,7 @@ const refreshing = { group: 'Refresh and images', icon: 'server' } as const;
 
 const subjects: Record<Subject, Omit<AuditSubject, 'known'>> = {
   merge: { label: 'Merged', ...merging },
+  enqueue: { label: 'Queued to merge', ...merging },
   auto_merge: { label: 'Auto-merge turned on', ...merging },
   cancel_auto_merge: { label: 'Auto-merge turned off', ...merging },
   close: { label: 'Closed', ...closing },

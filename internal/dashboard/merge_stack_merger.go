@@ -140,6 +140,10 @@ func (m StackMerger) merge(ctx context.Context, job MergeStackJob) (MergeStackJo
 		// A click or the background pass is merging it; the next pass looks again.
 		return job, nil
 	}
+	if errors.Is(err, ErrMergeQueued) {
+		// Not merged yet, so the next member must not be pointed at the base.
+		return m.fail(ctx, job, ActionNotMergeable, fmt.Sprintf("#%d was added to the merge queue. Merge what's left of the stack once it has merged.", n))
+	}
 	if err != nil {
 		return m.backOff(ctx, job, n, err, merging)
 	}
