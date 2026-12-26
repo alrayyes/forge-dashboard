@@ -42,6 +42,7 @@ const subjects: Record<Subject, Omit<AuditSubject, 'known'>> = {
   retarget: { label: 'Base branch changed', ...branches },
   rerun_checks: { label: 'Checks re-run', ...runs },
   cancel_run: { label: 'Run cancelled', ...runs },
+  approve_run: { label: 'Run approved', ...runs },
   sync_push_mirrors: { label: 'Push mirrors synced', ...runs },
   rerun_branch_checks: { label: 'Branch checks re-run', ...runs },
   dependabot: { label: 'Dependabot command', ...bots },

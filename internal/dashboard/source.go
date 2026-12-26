@@ -313,6 +313,13 @@ type RunCanceler interface {
 	CancelRun(ctx context.Context, owner, name string, runID int64) error
 }
 
+// RunApprover is implemented by a ForgeClient (or, for github.Client, a Source
+// directly) that can approve a run waiting for approval: a held workflow, or a
+// deployment waiting for a reviewer. Only GitHub has the routes.
+type RunApprover interface {
+	ApproveRun(ctx context.Context, owner, name string, runID int64) error
+}
+
 // BranchUpdater is implemented by a ForgeClient (or, for github.Client, a
 // Source directly) that can bring one of its own pull requests' head
 // branch up to date with its base — checked via a type assertion, the

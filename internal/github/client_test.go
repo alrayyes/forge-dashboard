@@ -4957,7 +4957,7 @@ func TestListDefaultBranchChecks_NewestCommitHeldForApproval_ListsTheHeldWorkflo
 
 	require.NoError(t, err)
 	assert.Equal(t, []dashboard.Check{
-		{Name: "ci", State: dashboard.CheckAwaitingApproval, URL: "https://github.com/alrayyes/a/actions/runs/1", Workflow: "ci", WorkflowID: 7},
+		{Name: "ci", State: dashboard.CheckAwaitingApproval, URL: "https://github.com/alrayyes/a/actions/runs/1", Workflow: "ci", WorkflowID: 7, RunID: 1},
 	}, checks)
 }
 

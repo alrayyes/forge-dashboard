@@ -7131,7 +7131,9 @@ components:
             `POST /api/v1/checks/cancel-run`. Present on every Actions job,
             finished or not; only a job that is queued or running has
             anything left to cancel, which a client reads from `status`. A
-            third-party check and a legacy commit status have none.
+            third-party check and a legacy commit status have none. A GitHub
+            workflow held for approval has one and no `jobId`, to pass to
+            `POST /api/v1/checks/approve-run`.
 
             A Forgejo run whose jobs couldn't be read is listed as one check
             named for the run, with a `runId` and no `jobId`. A client treats

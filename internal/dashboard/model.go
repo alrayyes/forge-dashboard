@@ -195,7 +195,8 @@ type Check struct {
 	// run's workflow, set on every Actions job, finished or not. Whether the
 	// run can still be cancelled, the unit a cancel acts on since no forge
 	// cancels one job, is read from State. 0 and omitted for a legacy commit
-	// status, a third-party check or a held workflow. On GitHub the name and
+	// status or a third-party check. A held GitHub workflow has one and no
+	// JobID: it is what approving it takes. On GitHub the name and
 	// number are best effort: the id comes from the job's address, and a failed
 	// or partial lookup leaves them empty.
 	RunID   int64  `json:"runId,omitempty"`

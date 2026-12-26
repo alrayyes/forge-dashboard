@@ -1,0 +1,157 @@
+package github
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"maps"
+	"net/http"
+	"slices"
+
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+	"github.com/alrayyes/forge-dashboard/internal/requestlog"
+	ghsdk "github.com/google/go-github/v75/github"
+)
+
+const (
+	deploymentApproved = "approved"
+	// reviewComment is what GitHub's deployment history shows: the API
+	// requires one.
+	reviewComment = "Approved from forge-dashboard."
+	onlyReviewers = "Only a required reviewer of the environment can approve this deployment. " +
+		"With a GitHub App connected, link your GitHub account in Settings."
+)
+
+// ApproveRun implements dashboard.RunApprover. A run GitHub holds until a
+// maintainer approves it takes one call. A run waiting on a deployment review
+// is not that: GitHub refuses the call, and only then are the run's waiting
+// deployments read and reviewed.
+func (c *Client) ApproveRun(ctx context.Context, owner, name string, runID int64) error {
+	err := c.approveHeldRun(ctx, owner, name, runID)
+	if err != nil {
+		reviewed, reviewErr := c.approveDeployments(ctx, owner, name, runID, err)
+		if !reviewed {
+			return asClientError(err)
+		}
+		if reviewErr != nil {
+			return reviewErr
+		}
+	}
+	// What was remembered says the run still waits.
+	c.requiredChecks.forgetHeldRun(runID)
+
+	return nil
+}
+
+// approveHeldRun returns restError's error with GitHub's own kept inside, so
+// the caller can tell a refusal from a failure.
+func (c *Client) approveHeldRun(ctx context.Context, owner, name string, runID int64) error {
+	path := fmt.Sprintf("/repos/%s/%s/actions/runs/%d/approve", owner, name, runID)
+	slog.Debug("github request", "method", http.MethodPost, "url", path)
+	req, err := c.restClient.NewRequest(http.MethodPost, path[1:], nil)
+	if err != nil {
+		return fmt.Errorf("github: %s %s: %w", http.MethodPost, path, err)
+	}
+	resp, err := c.restClient.Do(ctx, req, nil)
+	if err != nil {
+		return &refusedCall{cause: err, reported: c.restError(ctx, http.MethodPost, path, resp, err)}
+	}
+	c.recordRESTSuccess(ctx, http.MethodPost, path, resp)
+
+	return nil
+}
+
+// refusedCall is a failed call: what restError makes of it, and the SDK's error.
+type refusedCall struct{ cause, reported error }
+
+func (e *refusedCall) Error() string   { return e.reported.Error() }
+func (e *refusedCall) Unwrap() []error { return []error{e.reported, e.cause} }
+
+// refusedByGitHub is true for an answer that turns the request down, as
+// against a rate limit or a forge that failed.
+func refusedByGitHub(err error) bool {
+	response, ok := errors.AsType[*ghsdk.ErrorResponse](err)
+	if !ok || response.Response == nil {
+		return false
+	}
+
+	return slices.Contains([]int{http.StatusForbidden, http.StatusNotFound, http.StatusUnprocessableEntity}, response.Response.StatusCode)
+}
+
+// approveDeployments reviews the run's waiting deployments after refusal.
+// reviewed is false when there is nothing to review, or that couldn't be read,
+// so the refusal is still the answer.
+func (c *Client) approveDeployments(ctx context.Context, owner, name string, runID int64, refusal error) (reviewed bool, err error) {
+	if !refusedByGitHub(refusal) {
+		return false, nil
+	}
+	// A review counts as the person's own, and only a required reviewer may
+	// make one, which an App is not.
+	rest, asUser := c.restClient, false
+	if c.commandRestClient != nil {
+		rest, asUser = c.commandRestClient, true
+	}
+	record := func(method, path string, resp *ghsdk.Response) {
+		if asUser {
+			// A user's token has its own budget.
+			c.recordRequest(ctx, method, path, resp.StatusCode, requestlog.OutcomeSuccess, nil)
+
+			return
+		}
+		c.recordRESTSuccess(ctx, method, path, resp)
+	}
+
+	path := fmt.Sprintf("/repos/%s/%s/actions/runs/%d/pending_deployments", owner, name, runID)
+	slog.Debug("github request", "method", http.MethodGet, "url", path)
+	pending, resp, err := rest.Actions.GetPendingDeployments(ctx, owner, name, runID)
+	if err != nil {
+		slog.Warn("could not read a run's waiting deployments", "repo", owner+"/"+name, "run", runID,
+			"error", c.restError(ctx, http.MethodGet, path, resp, err))
+
+		return false, nil
+	}
+	record(http.MethodGet, path, resp)
+	if len(pending) == 0 {
+		return false, nil
+	}
+
+	var environments []int64
+	for _, p := range pending {
+		if p.GetCurrentUserCanApprove() {
+			environments = append(environments, p.GetEnvironment().GetID())
+		}
+	}
+	if len(environments) == 0 {
+		return true, &dashboard.ApprovalNotAllowedError{Reason: onlyReviewers}
+	}
+
+	slog.Debug("github request", "method", http.MethodPost, "url", path)
+	_, resp, err = rest.Actions.PendingDeployments(ctx, owner, name, runID, &ghsdk.PendingDeploymentsRequest{
+		EnvironmentIDs: environments, State: deploymentApproved, Comment: reviewComment,
+	})
+	if err != nil {
+		return true, asClientError(c.restError(ctx, http.MethodPost, path, resp, err))
+	}
+	record(http.MethodPost, path, resp)
+
+	return true, nil
+}
+
+// forgetHeldRun drops the held-run answers that name runID, and those that only
+// counted held runs, so the next read asks GitHub again.
+func (r *requiredChecks) forgetHeldRun(runID int64) {
+	r.mu.Lock()
+	var shas []string
+	for _, sha := range slices.Collect(maps.Keys(r.held)) {
+		a := r.held[sha]
+		counted := a.held && len(a.checks) == 0
+		if counted || slices.ContainsFunc(a.checks, func(c dashboard.Check) bool { return c.RunID == runID }) {
+			shas = append(shas, sha)
+		}
+	}
+	r.mu.Unlock()
+	for _, sha := range shas {
+		r.forgetHeld(sha)
+	}
+}
