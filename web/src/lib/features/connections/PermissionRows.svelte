@@ -10,8 +10,8 @@
 </script>
 
 <ul class="rows">
-  {#each items as item (item.name)}
-    {@const info = permissionInfo(item.name)}
+  {#each items as item (`${item.name}:${item.need}`)}
+    {@const info = permissionInfo(item.name, item.need)}
     <li>
       <span class="what">
         <strong>{info.label}</strong>
