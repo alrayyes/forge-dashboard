@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.1.1](https://github.com/alrayyes/forge-dashboard/compare/v26.1.0...v26.1.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **web:** let held rows land once the reader is done with the list ([#8774](https://github.com/alrayyes/forge-dashboard/issues/8774)) ([9d75d0f](https://github.com/alrayyes/forge-dashboard/commit/9d75d0f90fd1f6a2c26dc99b3968715a737380ad))
+
 ## [26.1.0](https://github.com/alrayyes/forge-dashboard/compare/v26.0.0...v26.1.0) (2026-12-26)
 
 
