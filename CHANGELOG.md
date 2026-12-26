@@ -1,5 +1,16 @@
 # Changelog
 
+## [25.0.0](https://github.com/alrayyes/forge-dashboard/compare/v24.20.0...v25.0.0) (2026-12-26)
+
+
+### ⚠ BREAKING CHANGES
+
+* **api:** send the branch list once ([#8713](https://github.com/alrayyes/forge-dashboard/issues/8713))
+
+### Performance Improvements
+
+* **api:** send the branch list once ([#8713](https://github.com/alrayyes/forge-dashboard/issues/8713)) ([0c3ef73](https://github.com/alrayyes/forge-dashboard/commit/0c3ef734d4a0295853320cadf08ed13df6e307f8))
+
 ## [24.20.0](https://github.com/alrayyes/forge-dashboard/compare/v24.19.0...v24.20.0) (2026-12-26)
 
 
