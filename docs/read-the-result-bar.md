@@ -23,8 +23,9 @@ pages. The button counts the filters that are on, as in "Filters (2)".
 - A polite live region says "N of M" when a filter or a refresh changes the
   count. It says nothing on first load.
 
-The navigation pill keeps the unfiltered totals. Issues, Releases and Bots draw
-the same header and bar with their own noun.
+The navigation pill keeps the unfiltered totals. Issues and Bots draw the same
+header and bar with their own noun. Releases has its own, described in
+[find and open a release](find-and-open-a-release.md).
 
 On a phone **Filters** opens the Filters sheet instead, and shares a line with
 **Clear filters** under **Sort** and **Group**. Clearing from the keyboard moves
@@ -50,5 +51,5 @@ first snapshot arrives.
   ranges, or one is picked.
 
 If a control held focus when it went, focus moves to the first control still
-drawn, or on a phone to the **Filters** button. All of this holds for Issues,
-Releases and Bots too.
+drawn, or on a phone to the **Filters** button. All of this holds for Issues
+and Bots too.

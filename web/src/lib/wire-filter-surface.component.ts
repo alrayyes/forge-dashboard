@@ -74,8 +74,7 @@ const { wireFilterSurface } = await import('./wire-filter-surface');
 
 type Calls = { name: string; args: unknown[] }[];
 
-function setup() {
-  const view = 'pulls';
+function setup(view = 'pulls') {
   const calls: Calls = [];
   const note =
     (name: string): Fn =>
@@ -126,6 +125,20 @@ beforeEach(() => {
 test('makes the hold release, the bar, the reveal and the controls in order', () => {
   setup();
   expect(made.order).toEqual(['hold', 'bar', 'reveal', 'controls']);
+});
+
+test('the Releases page has its own filters, so the bar and its controls stay unwired', () => {
+  const { wired } = setup('releases');
+  expect(made.order).toEqual(['hold', 'reveal']);
+  const bar = wired.filterBar;
+  bar.chrome.updateClearFiltersButton();
+  bar.chrome.clearHeldPick({} as never);
+  bar.pillClick(document.createElement('button'));
+  bar.pillsDrawn();
+  bar.syncAutoMerge();
+  bar.syncRefs();
+  bar.stopSlashShortcut();
+  expect(made.saved).toEqual([]);
 });
 
 test('leaving the page aborts what the bar listens to', () => {

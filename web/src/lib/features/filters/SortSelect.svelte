@@ -5,7 +5,7 @@
   // disable the Repository option below two repos (#6171). Main
   // branches passes its own options, value and change handler (#6162).
   type Props = Omit<HTMLSelectAttributes, "class" | "aria-label"> & {
-    noun?: "pull requests" | "issues" | "branches" | "milestones";
+    noun?: "pull requests" | "issues" | "branches" | "milestones" | "releases";
     options?: readonly { value: string; label: string }[];
   };
 

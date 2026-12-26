@@ -1,6 +1,7 @@
 # Find a pull request by number
 
-The title box on the Pull requests, Bots and Releases pages also takes a number.
+The title box on the Pull requests and Bots pages also takes a number, and so
+does the search box on Releases, for the releases waiting to ship.
 `2509` or `#2509` lists the pull requests whose number starts with it, one per
 repo that has it. `25` lists 25, 250, 2509 and so on. The `#` is optional. The
 box still matches titles, so `2024` also finds a pull request with 2024 in its

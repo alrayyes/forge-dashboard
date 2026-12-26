@@ -5629,15 +5629,15 @@ button.pipeline-check-link:disabled {
   }
   /* A list's search row: the label in its column, the box taking what's left,
      then Sort and Group (#5896). */
-  .filter-bar-top:has(.board-sorting) {
+  .filter-bar-top:has(.board-sorting, #releases-search) {
     display: flex;
     flex-wrap: wrap;
     gap: 10px;
   }
-  .filter-bar-top:has(.board-sorting) > .bar-label {
+  .filter-bar-top:has(.board-sorting, #releases-search) > .bar-label {
     flex: 0 0 var(--filter-label-column, 7.5rem);
   }
-  .filter-bar-top:has(.board-sorting) .search-wrap {
+  .filter-bar-top:has(.board-sorting, #releases-search) .search-wrap {
     flex: 1 1 14rem;
     max-width: none;
   }
@@ -5667,7 +5667,7 @@ button.pipeline-check-link:disabled {
 @media (761px <= width < 1000px) and (
     not ((max-height: 440px) and (orientation: landscape))
   ) {
-  .filter-bar-top:has(.board-sorting) .search-wrap {
+  .filter-bar-top:has(.board-sorting, #releases-search) .search-wrap {
     flex-basis: calc(100% - 7.5rem - 10px);
   }
   /* Filters and Clear filters end that second line, at the right. */
@@ -5937,10 +5937,10 @@ button.pipeline-check-link:disabled {
     min-width: 0;
   }
   /* The search box, Sort and Group share a line where they fit. */
-  .filter-bar-top:has(.board-sorting) {
+  .filter-bar-top:has(.board-sorting, #releases-search) {
     flex-basis: 22rem;
   }
-  .filter-bar-top:has(.board-sorting) .search-wrap {
+  .filter-bar-top:has(.board-sorting, #releases-search) .search-wrap {
     flex: 1 1 12rem;
   }
   /* A short screen has no line to spare: the two buttons take their own
@@ -7044,7 +7044,7 @@ footer a[aria-current="page"] {
   }
   /* On a list the box, Sort and Group share one line, so each gives way
      (#5896). */
-  .filter-bar-top:has(.board-sorting) .search-wrap {
+  .filter-bar-top:has(.board-sorting, #releases-search) .search-wrap {
     flex: 1 1 8rem;
   }
   .filter-bar-top .board-sorting {

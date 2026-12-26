@@ -75,7 +75,7 @@ const CARDS = [
   },
   { name: 'Bots', path: '/bots.html', card: 'Open pull requests' },
   { name: 'Issues', path: '/issues.html', card: 'Open issues' },
-  { name: 'Releases', path: '/releases.html', card: 'Open pull requests' },
+  { name: 'Releases', path: '/releases.html', card: 'Releases' },
 ];
 
 const control = (page: Page) => page.locator('.live-control');

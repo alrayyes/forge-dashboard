@@ -1015,14 +1015,22 @@ export async function createRenderer(): Promise<Renderer> {
   return create(MarkdownItCtor, full);
 }
 
-// Moves every heading below a dialog's own h3: `#` becomes h4, `##` h5, the
-// rest h6. The class keeps the level written, so its size can stay (#6184).
-// The input is rendered output, where `<h` only ever opens a real heading.
+// Moves every heading below a dialog's own h3, by its place in the text's own
+// outline: a heading with no other above it becomes h4, each one below another
+// goes one deeper, and h6 is the floor. No level is skipped (#8065). The class
+// keeps the level written, so its size can stay (#6184). The input is rendered
+// output, where `<h` only ever opens a real heading.
 function underH3(html: string): string {
-  const level = (n: string) => Math.min(Number(n) + 3, 6);
-  return html
-    .replace(/<h([1-6])(?=[\s>])/g, (_, n) => `<h${level(n)} class="md-h${n}"`)
-    .replace(/<\/h([1-6])>/g, (_, n) => `</h${level(n)}>`);
+  const open: number[] = [];
+  let level = 4;
+  return html.replace(/<(\/?)h([1-6])(?=[\s>])/g, (_, closing, n) => {
+    if (closing) return `</h${level}`;
+    const written = Number(n);
+    while (open.length > 0 && (open.at(-1) as number) >= written) open.pop();
+    level = Math.min(4 + open.length, 6);
+    open.push(written);
+    return `<h${level} class="md-h${written}"`;
+  });
 }
 
 // `repoUrl` is the repository the text belongs to; with it, `#12` and

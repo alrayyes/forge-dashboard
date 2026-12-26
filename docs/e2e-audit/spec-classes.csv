@@ -277,11 +277,11 @@ reference-to-pull-request.spec.ts,15.597,19,8,C,,9.0
 refresh-interval.spec.ts,1.215,3,1,C,,0.8
 refresh-on-show.spec.ts,3.987,2,1,A,,2.0
 refresh-queue-focus.spec.ts,4.653,2,2,A,,0.0
-refs-issues-filter.spec.ts,33.95,23,12,A,,16.2
+refs-issues-filter.spec.ts,33.95,22,11,A,,17.0
 refs-pills.spec.ts,4.308,8,6,A,,1.1
 related-band.spec.ts,20.668,22,9,C,web/src/lib/related-band.test.ts;RelatedBand.stories.svelte (proven),12.2
 release-pr-behind.spec.ts,0.979,1,1,A,,0.0
-releases-page.spec.ts,3.877,5,1,C,,3.1
+releases-page.spec.ts,3.877,6,2,C,,2.6
 releases-rows.spec.ts,18.635,7,4,A,,8.0
 renovate-rebase-requested.spec.ts,16.391,18,4,C,web/src/lib/features/actions/renovate.test.ts,12.7
 repo-author-multi-select.spec.ts,25.144,24,6,C,,18.9
@@ -336,7 +336,7 @@ settings-sign-in-opt-in.spec.ts,3.815,1,1,A,,0.0
 settings.spec.ts,23.131,26,7,C,web/src/lib/settings-groups.test.ts;web/src/lib/settings-leave.test.ts,16.9
 shared-dashboard-read.spec.ts,6.117,6,0,C,,6.1
 shipped-pill-opens-release.spec.ts,,6,4,A,,0.0
-show-drafts-by-page.spec.ts,7.094,2,2,A,,0.0
+show-drafts-by-page.spec.ts,7.094,1,1,A,,0.0
 show-drafts.spec.ts,11.828,8,4,A,,5.9
 show-row-clears-filters.spec.ts,1.57,2,0,C,,1.6
 signin-expired-banner.spec.ts,0.516,1,0,C,,0.5

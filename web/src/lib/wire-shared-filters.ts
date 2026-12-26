@@ -77,7 +77,11 @@ export function wireSharedFilters(page: SharedFiltersWiring) {
     reportDroppedPicks((t) => page.feedback.notify(t));
   sayDroppedPicks();
   // Drops held picks; filters in the address apply to this visit (#6196).
-  Filters.startFilterVisit(sharedState, window.location.search);
+  // Releases keeps its own filters in the address (#8065).
+  Filters.startFilterVisit(
+    sharedState,
+    page.view() === 'releases' ? '' : window.location.search,
+  );
   const sharedControls = createSharedControls({
     quickPills: () => toggles.syncQuickPills(),
     autoMerge: () => page.syncAutoMerge(),

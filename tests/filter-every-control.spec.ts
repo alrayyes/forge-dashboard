@@ -26,18 +26,18 @@ import { test } from './server-fixture';
 // the server keeps and returns every group and key as saved is
 // TestFilterStatePut_ThenGet_RoundTripsEveryGroupAndKey in internal/api.
 //
-// Releases and Bots are the same Dashboard.svelte as Pull requests and store
-// under the same keys, so they are not repeated (#3498). Controls that are
-// deliberately not remembered get a negative assertion. Branches is covered by
-// main-branches-server-copy.spec.ts and Insights by the unit tests of
-// filter-wiring.ts.
+// Bots is the same Dashboard.svelte as Pull requests and stores under the same
+// keys, so it is not repeated (#3498). Releases saves no filter (#8065).
+// Controls that are deliberately not remembered get a negative assertion.
+// Branches is covered by main-branches-server-copy.spec.ts and Insights by the
+// unit tests of filter-wiring.ts.
 // https://github.com/alrayyes/forge-dashboard/issues/1620
 
 // A control that is not there fails in seconds, naming its locator, instead of
 // waiting out the 90 s test timeout.
 test.use({ actionTimeout: 10_000 });
 
-type Board = 'pulls' | 'issues' | 'releases' | 'bots';
+type Board = 'pulls' | 'issues' | 'bots';
 
 const BOARDS: Record<
   Board,
@@ -56,13 +56,6 @@ const BOARDS: Record<
     rows: '#issue-rows > .row',
     count: '#result-count',
     away: 'pulls',
-  },
-  releases: {
-    url: '/releases.html',
-    name: 'releases',
-    rows: '#pr-rows > .row',
-    count: '#result-count',
-    away: 'issues',
   },
   bots: {
     url: '/bots.html',
@@ -639,9 +632,9 @@ for (const board of ['pulls', 'issues'] as const) {
   });
 }
 
-// Releases and Bots are Pull requests with a `view` prop, so one control each
-// is enough to show their pages read the same saved keys back.
-for (const board of ['releases', 'bots'] as const) {
+// Bots is Pull requests with a `view` prop, so one control is enough to show
+// its page reads the same saved keys back. Releases filters itself (#8065).
+for (const board of ['bots'] as const) {
   test(`${board}: a remembered control survives leaving and coming back`, async ({
     page,
   }) => {

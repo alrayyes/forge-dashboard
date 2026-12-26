@@ -809,25 +809,4 @@ test.describe('the references pick made on Pull requests', () => {
     await page.goto('/pull-requests.html');
     await expect(choice(page, 'any')).toHaveAttribute('aria-checked', 'true');
   });
-
-  test('shows on the Releases page and Clear filters clears it there', async ({
-    page,
-  }) => {
-    await pickOnPullRequests(page);
-    await page.goto('/releases.html');
-    await expect(prTitles(page).first()).toBeVisible();
-
-    await expect(choice(page, 'yes')).toHaveAttribute('aria-checked', 'true');
-    await expect(prTitles(page)).toHaveText(['#7 Release 2.0.0']);
-    const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
-    expect(results.violations).toEqual([]);
-
-    const cleared = page.waitForResponse(isSave);
-    await page.getByRole('button', { name: 'Clear filters' }).click();
-    await cleared;
-    await expect(prTitles(page)).toHaveCount(2);
-
-    await page.goto('/pull-requests.html');
-    await expect(choice(page, 'any')).toHaveAttribute('aria-checked', 'true');
-  });
 });

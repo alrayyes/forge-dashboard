@@ -51,6 +51,25 @@ export type FilterSurfacePage = {
   drawEmpty: BarPage['chrome']['drawEmpty'];
 };
 
+// The Releases page filters its two lists itself (#8065), and the saved Pull
+// requests picks have no say there. So the shared bar is left unwired, and the
+// page is handed one that does nothing.
+function ownFilterBar(): ReturnType<typeof wireFilterBar> {
+  const none = () => {};
+  return {
+    chrome: {
+      updateClearFiltersButton: none,
+      clearHeldPick: none,
+      destroy: none,
+    },
+    pillClick: none,
+    pillsDrawn: none,
+    syncAutoMerge: none,
+    syncRefs: none,
+    stopSlashShortcut: none,
+  };
+}
+
 export function wireFilterSurface(page: FilterSurfacePage) {
   const { sharedState, prBoard, issueBoard } = page;
   wireHoldRelease({
@@ -58,31 +77,35 @@ export function wireFilterSurface(page: FilterSurfacePage) {
     reconcileIssues: () => page.issueRows.reconcile(),
   });
 
+  const ownFilters = page.view() === 'releases';
+
   // The bar's controls, pills, segments and title box, and what is drawn
   // around the lists for the filters that are on, in features/filters.
-  const filterBar = wireFilterBar({
-    sharedState,
-    pulls: () => page.pullsView(),
-    toggles: page.toggles,
-    picks: page.picks,
-    applyPicks: page.applyPicks,
-    resetPulls: () => prBoard.resetPage(),
-    resetIssues: () => issueBoard.resetPage(),
-    updateOptions: (typing) => page.updateSharedFilterOptions(typing),
-    renderBoth: () => page.renderBoth(),
-    signal: page.signal,
-    chrome: {
-      drafts: () => page.reads.draftsOn(),
-      draftsButton: page.reads.draftsButton,
-      visibleCount: () => page.boardState.visibleResultCount,
-      filtersAreDefault: page.bar.filtersAreDefault,
-      syncBar: page.bar.syncFilterBar,
-      drawEmpty: page.drawEmpty,
-      releaseHeld: (pick) => releaseHeldPick(sharedState, pick),
-      setHeld: page.setHeld,
-      setChips: page.setChips,
-    },
-  });
+  const filterBar = ownFilters
+    ? ownFilterBar()
+    : wireFilterBar({
+        sharedState,
+        pulls: () => page.pullsView(),
+        toggles: page.toggles,
+        picks: page.picks,
+        applyPicks: page.applyPicks,
+        resetPulls: () => prBoard.resetPage(),
+        resetIssues: () => issueBoard.resetPage(),
+        updateOptions: (typing) => page.updateSharedFilterOptions(typing),
+        renderBoth: () => page.renderBoth(),
+        signal: page.signal,
+        chrome: {
+          drafts: () => page.reads.draftsOn(),
+          draftsButton: page.reads.draftsButton,
+          visibleCount: () => page.boardState.visibleResultCount,
+          filtersAreDefault: page.bar.filtersAreDefault,
+          syncBar: page.bar.syncFilterBar,
+          drawEmpty: page.drawEmpty,
+          releaseHeld: (pick) => releaseHeldPick(sharedState, pick),
+          setHeld: page.setHeld,
+          setChips: page.setChips,
+        },
+      });
 
   const revealRow = createRevealRow({
     sharedState,
@@ -99,22 +122,23 @@ export function wireFilterSurface(page: FilterSurfacePage) {
     },
   });
 
-  wireFilterControls({
-    sharedState,
-    pulls: () => page.pullsView(),
-    settings: () => ({
-      hideDependencyDashboard: page.dashboard.settingsHideDependencyDashboard,
-      ignoreTitles: page.dashboard.settingsIgnoreTitles,
-    }),
-    syncPills: page.syncPills,
-    updateOptions: () => page.updateSharedFilterOptions(),
-    resetPages: () => {
-      prBoard.resetPage();
-      issueBoard.resetPage();
-    },
-    save: () => Filters.saveState(sharedState),
-    renderBoth: page.renderBoth,
-  });
+  if (!ownFilters)
+    wireFilterControls({
+      sharedState,
+      pulls: () => page.pullsView(),
+      settings: () => ({
+        hideDependencyDashboard: page.dashboard.settingsHideDependencyDashboard,
+        ignoreTitles: page.dashboard.settingsIgnoreTitles,
+      }),
+      syncPills: page.syncPills,
+      updateOptions: () => page.updateSharedFilterOptions(),
+      resetPages: () => {
+        prBoard.resetPage();
+        issueBoard.resetPage();
+      },
+      save: () => Filters.saveState(sharedState),
+      renderBoth: page.renderBoth,
+    });
 
   return { filterBar, revealRow };
 }
