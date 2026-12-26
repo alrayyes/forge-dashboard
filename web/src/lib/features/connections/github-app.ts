@@ -30,8 +30,7 @@ export type AppView = {
   // Never empty: the name, else the slug, else the App ID.
   name: string;
   // The server gave a name or slug, so `name` is not just the App ID.
-  named: boolean;
-  // '' when unknown, or when it is not an https link.
+  named: boolean; // '' when unknown, or when it is not an https link.
   settingsUrl: string;
   // Where the app's permissions are changed; '' likewise.
   permissionsUrl: string;
@@ -494,7 +493,8 @@ export function differentAppConfirmation(name: string): Confirmation {
 export type AppFields = Retyped<
   'GitHubAppInput',
   {
-    appId: string;
+    // Undefined when the form doesn't ask for it: GitHub says it (#8409).
+    appId: string | undefined;
     clientId: string;
     clientSecret: string;
     privateKey: string;
@@ -536,8 +536,10 @@ export function appFormProblems(
   f: AppFields,
 ): Partial<Record<AppField, string>> {
   const problems: Partial<Record<AppField, string>> = {};
-  const appId = f.appId.trim();
-  if (!appId) problems.appId = 'Enter the App ID.';
+  const appId = f.appId?.trim();
+  if (appId === undefined) {
+    // Not asked for.
+  } else if (!appId) problems.appId = 'Enter the App ID.';
   else if (
     !/^\d+$/.test(appId) ||
     !Number.isSafeInteger(Number(appId)) ||
@@ -568,17 +570,18 @@ export function appFormProblems(
 }
 
 // The request body for a form that has no problems.
-// `webhook` is sent only when ticked: left out, nothing changes on GitHub.
+// With an App ID, `webhook` is sent only when ticked: left out, nothing changes
+// on GitHub. Without one the server reads "left out" as yes, so it is said.
 export function appBody(f: AppFields) {
   // The generated type requires `webhook`, which has a default.
   const body: Omit<Schema<'GitHubAppInput'>, 'webhook'> &
     Partial<Pick<Schema<'GitHubAppInput'>, 'webhook'>> = {
-    appId: Number(f.appId.trim()),
     clientId: f.clientId.trim(),
     clientSecret: f.clientSecret.trim(),
     privateKey: f.privateKey.trim(),
   };
-  if (f.webhook) body.webhook = true;
+  if (f.appId !== undefined) body.appId = Number(f.appId.trim());
+  if (f.webhook || f.appId === undefined) body.webhook = f.webhook;
   return body;
 }
 

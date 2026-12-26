@@ -753,6 +753,21 @@ describe('appBody', () => {
     });
   });
 
+  test('a form that does not ask for the App ID sends none (#8409)', () => {
+    const short = { ...fields, appId: undefined };
+    expect(appFormProblems(short)).toEqual({});
+    expect(appBody(short)).not.toHaveProperty('appId');
+  });
+
+  // The server turns the webhook on when neither is said.
+  test('without an App ID the webhook choice is always said (#8409)', () => {
+    const short = { ...fields, appId: undefined };
+    expect(appBody(short)).toMatchObject({ webhook: false });
+    expect(appBody({ ...short, webhook: true })).toMatchObject({
+      webhook: true,
+    });
+  });
+
   test('sends the App ID as a number and trims the plain fields', () => {
     expect(
       appBody({ ...fields, appId: ' 42 ', clientId: ' Iv1.demo ' }),
