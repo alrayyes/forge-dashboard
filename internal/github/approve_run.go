@@ -150,6 +150,10 @@ func (c *Client) approveDeployments(ctx context.Context, owner, name string, run
 		return false, nil
 	}
 	rest, asUser := c.deploymentReviewer()
+	failed := c.restError
+	if asUser {
+		failed = c.userRestError
+	}
 	record := func(method, path string, resp *ghsdk.Response) {
 		if asUser {
 			// A user's token has its own budget.
@@ -164,7 +168,7 @@ func (c *Client) approveDeployments(ctx context.Context, owner, name string, run
 	slog.Debug("github request", "method", http.MethodGet, "url", path)
 	pending, resp, err := rest.Actions.GetPendingDeployments(ctx, owner, name, runID)
 	if err != nil {
-		reported := c.restError(ctx, http.MethodGet, path, resp, err)
+		reported := failed(ctx, http.MethodGet, path, resp, err)
 		slog.Warn("could not read a run's waiting deployments", "repo", owner+"/"+name, "run", runID, "error", reported)
 		switch {
 		case !refusedByGitHub(err):
@@ -185,12 +189,7 @@ func (c *Client) approveDeployments(ctx context.Context, owner, name string, run
 		return true, &dashboard.ApprovalNotAllowedError{Reason: linkToApprove}
 	}
 
-	var environments []int64
-	for _, p := range pending {
-		if p.GetCurrentUserCanApprove() {
-			environments = append(environments, p.GetEnvironment().GetID())
-		}
-	}
+	environments := approvableEnvironments(pending)
 	if len(environments) == 0 {
 		return true, &dashboard.ApprovalNotAllowedError{Reason: onlyReviewers}
 	}
@@ -200,11 +199,24 @@ func (c *Client) approveDeployments(ctx context.Context, owner, name string, run
 		EnvironmentIDs: environments, State: deploymentApproved, Comment: reviewComment,
 	})
 	if err != nil {
-		return true, asClientError(c.restError(ctx, http.MethodPost, path, resp, err))
+		return true, asClientError(failed(ctx, http.MethodPost, path, resp, err))
 	}
 	record(http.MethodPost, path, resp)
 
 	return true, nil
+}
+
+// approvableEnvironments are those whose review the token that read pending
+// may make.
+func approvableEnvironments(pending []*ghsdk.PendingDeployment) []int64 {
+	var environments []int64
+	for _, p := range pending {
+		if p.GetCurrentUserCanApprove() {
+			environments = append(environments, p.GetEnvironment().GetID())
+		}
+	}
+
+	return environments
 }
 
 // forgetHeldRun drops the held-run answers that name runID, and those that only
