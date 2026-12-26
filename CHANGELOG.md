@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.11.0](https://github.com/alrayyes/forge-dashboard/compare/v26.10.0...v26.11.0) (2026-12-26)
+
+
+### Features
+
+* offer Deployments write as an optional App permission ([#8795](https://github.com/alrayyes/forge-dashboard/issues/8795)) ([e7312eb](https://github.com/alrayyes/forge-dashboard/commit/e7312eb439f6e44bac7b4ad320ebc641325b8767))
+
 ## [26.10.0](https://github.com/alrayyes/forge-dashboard/compare/v26.9.1...v26.10.0) (2026-12-26)
 
 
