@@ -161,7 +161,7 @@ test('a saved app says what was read from GitHub (#8409)', async () => {
   await expect
     .element(screen.getByText(/Read from GitHub/))
     .toHaveTextContent(
-      'Read from GitHub: App ID 42, slug demo-forge-board. It has every permission the board needs.',
+      'Read from GitHub: App ID 42, slug demo-forge-board. The app asks for every permission the board needs.',
     );
   await expectNoViolations();
 });

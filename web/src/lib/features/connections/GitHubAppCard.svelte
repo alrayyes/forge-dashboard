@@ -695,7 +695,7 @@
           : ""}.{view.app.checked &&
         missing.length === 0 &&
         optional.length === 0
-          ? " It has every permission the board needs."
+          ? " The app asks for every permission the board needs."
           : ""}
       </p>
       {#if view.app.settingsUrl}
