@@ -239,6 +239,25 @@ describe('cost', () => {
   });
 });
 
+// Where the clocks skip midnight, the day begins at the first hour there is.
+describe('skipped midnight', () => {
+  test.each([
+    ['America/Havana', '2026-03-08T05:00:00Z', '2026-03-09T12:00:00Z'],
+    ['America/Santiago', '2026-09-06T04:00:00Z', '2026-09-07T12:00:00Z'],
+    ['Atlantic/Azores', '2026-03-29T01:00:00Z', '2026-03-30T12:00:00Z'],
+  ])('%s keeps the last hour on its own day', (zone, begins, now) => {
+    const before = new Date(Date.parse(begins) - 1000).toISOString();
+    const { days } = take(
+      [closed(before), closed(begins)],
+      [],
+      3,
+      zone,
+      Date.parse(now),
+    );
+    expect(days.map((d) => d.closed)).toEqual([1, 1, 0]);
+  });
+});
+
 describe('words', () => {
   test('dayLabel reads like "Thu 10 Dec"', () => {
     expect(dayLabel('2026-12-10')).toBe('Thu 10 Dec');
