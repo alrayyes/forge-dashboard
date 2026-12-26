@@ -51,3 +51,7 @@ On a phone the bar folds into a **Filters** button, as in
 A forge that can't be read is named above the list, and its milestones are
 left out until it answers. Right after the server starts it may still be
 reading your repositories: the page says so and fills in as they arrive.
+
+If a filter, a sort, a search or a page turn can't be read, the reason shows
+above the list and the rows you had stay. The message goes once a later read
+succeeds. A routine refresh that fails says nothing.

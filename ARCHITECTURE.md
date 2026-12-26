@@ -1225,7 +1225,8 @@ and the cost are in
   `GET /api/v1/milestones` (every milestone, open and closed) the same way. It
   filters, sorts, searches and counts them in memory when asked to
   (`internal/dashboard/milestone_query.go`), with the caller's date deciding
-  what is overdue, and answers the whole list without `page` or `perPage`.
+  what is overdue, and answers the whole list without `page` or `perPage`. The
+  Milestones page asks for one page at a time.
   The server keeps the list in SQLite, reads each repository once, applies a
   GitHub `milestone` delivery with no forge read, and re-reads a repository an
   issue event marked stale within a minute or two. Forgejo sends no milestone

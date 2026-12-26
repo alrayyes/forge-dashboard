@@ -29,9 +29,13 @@ function fileFor(pathname: string): string | null {
 
 export async function serve(answers: Record<string, string>) {
   const server = createServer((req, res) => {
-    const { pathname } = new URL(req.url ?? '/', 'http://localhost');
+    const { pathname, searchParams } = new URL(
+      req.url ?? '/',
+      'http://localhost',
+    );
     if (pathname.startsWith('/api/')) {
-      const body = answers[pathname];
+      const q = searchParams.get('q');
+      const body = answers[`${pathname}?q=${q}`] ?? answers[pathname];
       // No live stream: the pages fall back to reading on a timer, which is
       // longer than a step.
       const status = body ? 200 : pathname.includes('stream') ? 503 : 404;

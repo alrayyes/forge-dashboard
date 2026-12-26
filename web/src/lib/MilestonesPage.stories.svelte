@@ -12,9 +12,6 @@
     parameters: { layout: "fullscreen" },
   });
 
-  // The list is asked for with no state; a query would not match.
-  const LIST_URL = /\/api\/v1\/milestones$/;
-
   // Dates move with the day the story runs, so overdue stays overdue.
   const day = (offset: number) => {
     const d = new Date();
@@ -64,19 +61,45 @@
     }),
   ];
 
-  const answer = (milestones: unknown[], filling = false) => [
-    {
-      match: LIST_URL,
-      body: {
-        milestones,
-        forges: [
-          { forge: "github", readable: true },
-          { forge: "forgejo", readable: true },
-        ],
-        filling,
-      },
+  // One page of the list, as GET /api/v1/milestones answers a paged read.
+  const onePage = (milestones: unknown[], all: number, filling: boolean) => ({
+    milestones,
+    forges: [
+      { forge: "github", readable: true },
+      { forge: "forgejo", readable: true },
+    ],
+    filling,
+    total: milestones.length,
+    all,
+    page: 1,
+    perPage: 25,
+    counts: {
+      state: { open: 3, closed: 1, all: 4 },
+      due: { any: 3, overdue: 1, soon: 1, none: 1 },
+      forge:
+        all === 0
+          ? { all: 0 }
+          : { all: milestones.length, github: 2, forgejo: 1 },
     },
-  ];
+  });
+
+  // Canned answers, the first that matches: the server does the filtering.
+  const answer = (
+    milestones: ReturnType<typeof milestone>[],
+    filling = false,
+  ) => {
+    const all = milestones.length;
+    const open = milestones.filter((m) => m.state === "open");
+    const route = (match: RegExp, rows: unknown[]) => ({
+      match,
+      body: onePage(rows, all, filling),
+    });
+    return [
+      route(/\/api\/v1\/milestones\?.*due=overdue/, open.slice(0, 1)),
+      route(/\/api\/v1\/milestones\?.*[?&]q=/, []),
+      route(/\/api\/v1\/milestones\?/, open),
+    ];
+  };
 
   const rows = () => document.querySelectorAll(".mile-row");
 </script>

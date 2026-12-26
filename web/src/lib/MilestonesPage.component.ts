@@ -3,7 +3,15 @@ import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
 import MilestonesPage from './MilestonesPage.svelte';
-import { LIST, ready, reply } from './milestones-page-fixture';
+import {
+  body,
+  counts as figures,
+  json,
+  LIST,
+  listAnswer,
+  ready,
+  server,
+} from './milestones-page-fixture';
 
 // What the Milestones page does (#8259). How it looks is in
 // MilestonesPage-look.component.ts.
@@ -11,21 +19,28 @@ import { LIST, ready, reply } from './milestones-page-fixture';
 const realFetch = window.fetch;
 let asked: string[] = [];
 
-async function open(milestones: unknown[] = LIST, extra = {}) {
+type Answer = (query: URLSearchParams) => unknown;
+
+// `rows` answers every read with them; a function answers query by query.
+async function open(rows: unknown[] | Answer = listAnswer, extra = {}) {
   asked = [];
-  const answer = reply(milestones, extra);
-  window.fetch = ((url: string) => {
-    asked.push(String(url));
+  const answer = server(
+    typeof rows === 'function' ? rows : () => body(rows.slice(0, 25), extra),
+    asked,
+  );
+  window.fetch = ((url: string) =>
     // The dialog is mounted once on the page and outlives a test, so a read of
     // its own gets no answer: one that did could go on into a later test.
-    return String(url).includes('/issues?')
-      ? new Promise<Response>(() => {})
-      : answer(url);
-  }) as unknown as typeof fetch;
+    String(url).includes('/issues?')
+      ? new Promise<Response>(() => asked.push(String(url)))
+      : answer(url)) as unknown as typeof fetch;
   await page.viewport(1280, 900);
   await render(MilestonesPage);
   await expect.element(ready()).toBeVisible();
 }
+
+const lastQuery = () =>
+  new URL(asked.at(-1) as string, location.origin).searchParams;
 
 beforeEach(() => {
   registerForgeCapabilities([
@@ -135,13 +150,20 @@ for (const [width, name] of [
   });
 }
 
-test('reads every milestone in one call', async () => {
+test('asks for the first page only, with the reader’s day', async () => {
   await open();
-  expect(asked).toEqual(['/api/v1/milestones']);
+  expect(asked).toHaveLength(1);
+  expect(Object.fromEntries(lastQuery())).toMatchObject({
+    state: 'open',
+    sort: 'due',
+    page: '1',
+    perPage: '25',
+  });
+  expect(lastQuery().get('today')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 });
 
-test('shows the open milestones by due date, the undated last', async () => {
-  await open();
+test('shows the rows as given, counted by the server’s total', async () => {
+  await open(LIST.slice(0, 4), { total: 1204, all: 10000 });
   expect(titles()).toEqual([
     'Overdue one',
     'Due soon',
@@ -149,7 +171,7 @@ test('shows the open milestones by due date, the undated last', async () => {
     'Done and dusted',
   ]);
   expect(document.querySelector('.result-count')?.textContent).toMatch(
-    /4\s+open milestones/,
+    /1204\s+open milestones/,
   );
 });
 
@@ -189,57 +211,43 @@ test('the title is the name in full, described by the progress (#8493)', async (
     .toHaveAccessibleDescription('4 of 7 closed 3 open');
 });
 
-test('Overdue shows only the open milestones past their due date', async () => {
+test('a due pick asks the server and shows its answer', async () => {
   await open();
-  await userEvent.click(
-    page
-      .getByRole('radiogroup', { name: 'Due' })
-      .getByRole('radio', { name: /^Overdue/ }),
-  );
-  expect(titles()).toEqual(['Overdue one']);
+  await userEvent.click(radio('Due', /^Overdue/));
+  await expect.poll(titles).toEqual(['Overdue one']);
+  expect(lastQuery().get('due')).toBe('overdue');
 });
 
 test('Closed and All widen the state', async () => {
   await open();
-  await userEvent.click(
-    page
-      .getByRole('radiogroup', { name: 'State' })
-      .getByRole('radio', { name: /^Closed/ }),
-  );
-  expect(titles()).toEqual(['Shipped long ago']);
-  await userEvent.click(
-    page
-      .getByRole('radiogroup', { name: 'State' })
-      .getByRole('radio', { name: /^All/ }),
-  );
-  expect(rows()).toHaveLength(5);
+  await userEvent.click(radio('State', /^Closed/));
+  await expect.poll(titles).toEqual(['Shipped long ago']);
+  expect(lastQuery().get('state')).toBe('closed');
+  await userEvent.click(radio('State', /^All/));
+  await expect.poll(() => rows().length).toBe(5);
+  expect(lastQuery().has('state')).toBe(false);
 });
 
 test('the forge pills choose a forge, and show with two forges only', async () => {
   await open();
-  await userEvent.click(
-    page
-      .getByRole('radiogroup', { name: 'Forge' })
-      .getByRole('radio', { name: /^Forgejo/ }),
-  );
-  expect(titles()).toEqual(['Done and dusted']);
+  await userEvent.click(radio('Forge', /^Forgejo/));
+  await expect.poll(titles).toEqual(['Done and dusted']);
+  expect(lastQuery().get('forge')).toBe('forgejo');
   document.body.replaceChildren();
-  await open(LIST.filter((x) => x.forge === 'github'));
+  await open(LIST.slice(0, 3), {
+    counts: figures({ forge: { all: 3, github: 3 } }),
+  });
   expect(document.querySelector('#milestones-forge')).toBeNull();
 });
 
-test('sorting by repository reorders the rows', async () => {
+test('a sort pick asks the server for that order', async () => {
   await open();
   await userEvent.selectOptions(
     page.getByLabelText('Sort milestones by'),
     'Sorted by Repository',
   );
-  expect(titles()).toEqual([
-    'Done and dusted',
-    'Overdue one',
-    'Due soon',
-    'Far off',
-  ]);
+  await expect.poll(() => titles()[0]).toBe('Done and dusted');
+  expect(lastQuery().get('sort')).toBe('repo');
 });
 
 test('a search that matches nothing says so and clears', async () => {
@@ -251,21 +259,173 @@ test('a search that matches nothing says so and clears', async () => {
   await userEvent.click(
     page.getByRole('button', { name: 'Clear filters' }).first(),
   );
-  expect(rows()).toHaveLength(4);
+  await expect.poll(() => rows().length).toBe(4);
 });
 
-test('pages hold 25', async () => {
-  const many = Array.from({ length: 30 }, (_, i) => ({
+const many = (from: number, n: number) =>
+  Array.from({ length: n }, (_, i) => ({
     ...LIST[0],
-    number: i + 1,
-    title: `Milestone ${i + 1}`,
+    number: from + i,
+    title: `Milestone ${from + i}`,
   }));
-  await open(many);
+const thirty = (query: URLSearchParams) =>
+  query.get('page') === '2'
+    ? body(many(26, 5), { total: 30, all: 30, page: 2 })
+    : body(many(1, 25), { total: 30, all: 30 });
+
+test('Next asks for the second page', async () => {
+  await open(thirty);
   expect(rows()).toHaveLength(25);
   await userEvent.click(
     page.getByRole('button', { name: 'Next', exact: true }),
   );
   await expect.poll(() => rows().length).toBe(5);
+  expect(lastQuery().get('page')).toBe('2');
+});
+
+test('the page the server gives is the one shown and asked for again', async () => {
+  let shrunk = false;
+  await open((query) => (shrunk ? body(many(1, 25)) : thirty(query)));
+  await userEvent.click(
+    page.getByRole('button', { name: 'Next', exact: true }),
+  );
+  await expect.poll(() => rows().length).toBe(5);
+  shrunk = true;
+  reread();
+  await expect.poll(() => rows().length).toBe(25);
+  reread();
+  expect(lastQuery().get('page')).toBe('1');
+});
+
+// The minute's timer and coming back to the tab read the same way.
+const reread = () => document.dispatchEvent(new Event('visibilitychange'));
+
+test('a re-read asks for the page shown and nothing else', async () => {
+  await open(thirty);
+  await userEvent.click(
+    page.getByRole('button', { name: 'Next', exact: true }),
+  );
+  await expect.poll(() => rows().length).toBe(5);
+  asked.length = 0;
+  reread();
+  expect(asked).toHaveLength(1);
+  expect(lastQuery().get('page')).toBe('2');
+  expect(lastQuery().get('perPage')).toBe('25');
+});
+
+// Keystrokes with no gap, so the pause can't elapse between them.
+const type = (...values: string[]) => {
+  const box = search().element() as HTMLInputElement;
+  for (const value of values) {
+    box.value = value;
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+};
+
+test('a search is asked for once the typing pauses', async () => {
+  await open();
+  asked.length = 0;
+  type('r', 'ro', 'road');
+  expect(asked).toEqual([]);
+  await expect.poll(() => asked.length).toBe(1);
+  expect(lastQuery().get('q')).toBe('road');
+});
+
+test('an older answer never replaces a newer one', async () => {
+  const held = new Map<string, () => void>();
+  await open();
+  window.fetch = ((url: string) => {
+    const q = new URL(url, location.origin).searchParams.get('q') as string;
+    return new Promise<Response>((done) =>
+      held.set(q, () => done(json(body([{ ...LIST[0], title: q }])))),
+    );
+  }) as unknown as typeof fetch;
+  type('old');
+  await expect.poll(() => held.has('old')).toBe(true);
+  type('new');
+  await expect.poll(() => held.has('new')).toBe(true);
+  held.get('new')?.();
+  await expect.poll(titles).toEqual(['new']);
+  held.get('old')?.();
+  // The late answer has been read once the next task runs.
+  await new Promise((done) => setTimeout(done));
+  expect(titles()).toEqual(['new']);
+});
+
+test('a pick that cannot be read says why and keeps the list', async () => {
+  await open();
+  const answer = window.fetch;
+  window.fetch = (async () =>
+    json({ error: 'The forge is down.' }, 502)) as unknown as typeof fetch;
+  await userEvent.click(radio('Due', /^Overdue/));
+  await expect
+    .element(page.getByRole('alert'))
+    .toHaveTextContent('The forge is down.');
+  expect(rows()).toHaveLength(4);
+  window.fetch = answer;
+  reread();
+  await expect.poll(titles).toEqual(['Overdue one']);
+  await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+});
+
+// Fails every ask from here on. Resolves a task after a failure's reason has
+// been read, by which time the page has handled it.
+function fail() {
+  return new Promise<void>((handled) => {
+    window.fetch = (async () => {
+      const res = json({ error: 'The forge is down.' }, 502);
+      const read = res.json.bind(res);
+      res.json = async () => {
+        const reason = await read();
+        // Runs after the microtasks that carry the reason to the page.
+        setTimeout(handled);
+        return reason;
+      };
+      return res;
+    }) as unknown as typeof fetch;
+  });
+}
+
+test('a failed re-read keeps the list and says nothing', async () => {
+  await open();
+  const handled = fail();
+  reread();
+  await handled;
+  expect(rows()).toHaveLength(4);
+  expect(document.querySelector('[role="alert"]')).toBeNull();
+});
+
+test('a failed re-read of a page the server moved to says nothing', async () => {
+  let shrunk = false;
+  await open((query) => (shrunk ? body(many(1, 25)) : thirty(query)));
+  await userEvent.click(
+    page.getByRole('button', { name: 'Next', exact: true }),
+  );
+  await expect.poll(() => rows().length).toBe(5);
+  shrunk = true;
+  reread();
+  await expect.poll(() => rows().length).toBe(25);
+  const handled = fail();
+  reread();
+  await handled;
+  expect(document.querySelector('[role="alert"]')).toBeNull();
+});
+
+test('a page turn that fails leaves the reader on the page shown', async () => {
+  await open(thirty);
+  const answer = window.fetch;
+  fail();
+  await userEvent.click(
+    page.getByRole('button', { name: 'Next', exact: true }),
+  );
+  await expect
+    .element(page.getByRole('alert'))
+    .toHaveTextContent('The forge is down.');
+  window.fetch = answer;
+  reread();
+  expect(lastQuery().get('page')).toBe('1');
+  await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+  expect(rows()).toHaveLength(25);
 });
 
 test('the milestone title, by click, Enter and Space, and a click on the row body open the milestone dialog (#8437, #8493)', async () => {
@@ -339,12 +499,14 @@ test('selecting text in a row does not open the milestone (#8437)', async () => 
 });
 
 test('says so when no repository has a milestone', async () => {
-  await open([]);
+  await open([], {
+    counts: figures({ forge: { all: 0 } }),
+  });
   await expect.element(page.getByText(/No milestones yet/)).toBeVisible();
 });
 
 test('says so when a forge could not be read, and shows the rest', async () => {
-  await open(LIST, {
+  await open(LIST.slice(0, 4), {
     forges: [
       { forge: 'github', readable: true },
       { forge: 'forgejo', readable: false },
@@ -439,7 +601,7 @@ test('a phone gets the Filters button, and the shared sheet applies as it change
       .getByRole('radiogroup', { name: 'Due' })
       .getByRole('radio', { name: /^Overdue/ }),
   );
-  expect(titles()).toEqual(['Overdue one']);
+  await expect.poll(titles).toEqual(['Overdue one']);
   await expect
     .element(page.getByRole('button', { name: 'Show 1 result' }))
     .toBeVisible();
@@ -461,9 +623,9 @@ test('Clear filters in the sheet puts every filter back', async () => {
       .getByRole('radiogroup', { name: 'State' })
       .getByRole('radio', { name: /^All/ }),
   );
-  expect(rows()).toHaveLength(5);
+  await expect.poll(() => rows().length).toBe(5);
   await userEvent.click(sheet.getByRole('button', { name: 'Clear filters' }));
-  expect(rows()).toHaveLength(4);
+  await expect.poll(() => rows().length).toBe(4);
 });
 
 test("each forge pill carries its forge's mark", async () => {
