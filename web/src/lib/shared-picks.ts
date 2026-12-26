@@ -16,7 +16,6 @@ import {
 import { labelChipColors } from './label-color';
 import {
   AUTHOR_CONFIG,
-  carriesAny,
   joinLabels,
   type LabelFilterControl,
   labelKey,
@@ -318,15 +317,12 @@ function sharedLabel(
   labels: string[],
   pool: FilterableItem[],
 ): string | undefined {
-  return sharedChoice(
-    Object.fromEntries(
-      labels.map((name) => [
-        labelKey(name),
-        pool.filter((item) => carriesAny(item.labels, name)).length,
-      ]),
-    ),
-    pool.length,
-  );
+  // One pass over the pool: one per label froze the page on a large board (#8701).
+  const counts = new Map(labels.map((name) => [labelKey(name), 0]));
+  for (const item of pool)
+    for (const key of new Set(item.labels?.map((l) => labelKey(l.name))))
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+  return sharedChoice(Object.fromEntries(counts), pool.length);
 }
 
 // Takes a new pick for one control into the state, as every pick is saved:
