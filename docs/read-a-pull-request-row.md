@@ -21,8 +21,8 @@ too.
 
 ## Open the row
 
-Click anywhere on a row to open its pop-up. The CI pill, the labels and the row's
-own buttons stay clickable. See [Open a pull request
+Click anywhere on a row to open its pop-up. The title is the button. The CI pill,
+the labels and the row's own buttons stay clickable. See [Open a pull request
 pop-up](open-a-pull-request-pop-up.md).
 
 ## Who and when

@@ -255,6 +255,20 @@ test('the rail is decoration: the pill says the state in words (#6930)', () => {
   expect(getComputedStyle(rail).position).toBe('absolute');
 });
 
+// A stack's member the filters leave out is muted, its rail with its pill.
+test('a dimmed stack row greys its rail as it greys its pill (#6930)', () => {
+  const { row } = draw({ ci: pill('success') });
+  const muted = () =>
+    ['.ci-slot', ':scope > .state-rail'].map(
+      (part) => getComputedStyle(at(row, part)).filter,
+    );
+  expect(muted()).toEqual(['none', 'none']);
+
+  row.classList.add('stack-dim');
+
+  expect(muted()).toEqual(['grayscale(1)', 'grayscale(1)']);
+});
+
 afterEach(() => {
   cells.destroy();
   document.body.replaceChildren();
