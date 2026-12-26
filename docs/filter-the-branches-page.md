@@ -20,8 +20,8 @@ many rows choosing it would give. A group's own pick never narrows its counts.
 - **Package**: Any, each package type the latest releases published, and None
   for rows with no package.
 - **Author**: tick one or more people. It filters on who wrote the newest
-  commit. A bot shows a **bot** tag. The control appears once the rows have at
-  least two authors.
+  commit. A bot shows a **bot** tag. You see the control if there's an author to
+  list, or one is picked.
 - **Committed**: newest commit under 1 hour, 24 hours, 7 days or 30 days old.
 
 Every **Forge**, **Status**, **Alerts**, **Release** and **Package** pill shows.

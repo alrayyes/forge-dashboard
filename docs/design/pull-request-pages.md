@@ -338,8 +338,9 @@ pills do. `web/src/lib/filter-design.test.ts` fails on a disabled pill, a pill
 that marks itself empty by hand, or a "(none)" entry.
 
 Sort and Group by order the list rather than filter it, so their disabled
-options stay. The Forge pills on Branches and Insights still leave
-when they have no result.
+options stay. On Branches and Insights a Forge pill with no result is dimmed
+and can still be pressed, and the Forge group is left out only when one forge
+is configured.
 
 ## Short lists
 
