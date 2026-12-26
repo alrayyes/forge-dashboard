@@ -197,6 +197,7 @@
   import PackagePill from "#lib/ui/PackagePill.svelte";
   import RefChip from "#lib/ui/RefChip.svelte";
   import Marked from "#lib/ui/Marked.svelte";
+  import StateRail from "#lib/ui/StateRail.svelte";
   import { createMarkFlash } from "#lib/mark-flash.js";
   import { fitMarkedCuts } from "#lib/fit-marked-cuts.js";
   import { sliceMarks } from "#lib/search-marks.js";
@@ -1526,18 +1527,11 @@
       padding: 12px 16px;
       background: var(--surface);
       border: 1px solid var(--border);
-      border-left: 4px solid var(--neutral);
+      /* The rail (StateRail) lies on this edge and paints it (#6930). */
+      position: relative;
+      border-left: 4px solid transparent;
       border-radius: var(--radius);
       box-shadow: var(--shadow);
-    }
-    .mb-row[data-status="failed"] {
-      border-left-color: var(--critical);
-    }
-    .mb-row[data-status="running"] {
-      border-left-color: var(--accent);
-    }
-    .mb-row[data-status="passed"] {
-      border-left-color: var(--good);
     }
     .mb-commit {
       grid-area: commit;
@@ -2568,6 +2562,7 @@
                 </div>
               </div>
               <div class="mb-who">{@render whoAndWhen(b)}</div>
+              <StateRail />
             </li>
           {/each}
         </ul>

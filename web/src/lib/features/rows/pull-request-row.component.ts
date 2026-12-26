@@ -7,6 +7,7 @@ import { type ClosingIssue, closingRow } from '#lib/closing-issues.js';
 import { createTitleHover } from '#lib/title-hover.js';
 import CiPill from '#lib/ui/CiPill.svelte';
 import { ciPillModel } from '#lib/ui/ci-pill-model.js';
+import { railColour, tokenColour } from '../../../rail-colour';
 import { teachShippedForges } from '../../forges-fixture';
 import { createRowCells, type DrawnRow, type PullPart } from './index.js';
 
@@ -168,6 +169,92 @@ const placed = (row: HTMLElement) =>
 
 beforeEach(teachShippedForges);
 
+const pill = (cls: string, over: Record<string, unknown> = {}) => ({
+  model: ciPillModel({ cls, glyph: 'failure', word: 'State', ...over }),
+  id: 'pipeline-trigger-x',
+  onopen: () => {},
+});
+const mergeable = {
+  status: 'mergeable',
+  ci: 'success',
+  conflict: {},
+  earlier: '',
+};
+const conflicting = {
+  ...mergeable,
+  status: 'conflicting',
+  conflict: { confirmed: true },
+};
+const chipIn = (label: string) => {
+  const chip = node('wait-chip');
+  chip.setAttribute('aria-label', `${label}, demo-owner/demo-repo#7`);
+  return chip;
+};
+
+test.each<[string, string, Partial<Props>, string?]>([
+  ['passed', '--good', { ci: pill('success') }],
+  ['failed', '--critical', { ci: pill('failure') }],
+  ['running', '--warning', { ci: pill('pending') }],
+  [
+    'held for approval',
+    '--warning',
+    { ci: pill('failure', { awaiting: true }) },
+  ],
+  [
+    'queued',
+    '--queued',
+    {
+      ci: pill('pending', {
+        reportsQueued: true,
+        counts: { passed: 0, running: 0, waiting: 2, failed: 0 },
+      }),
+    },
+  ],
+  ['without checks', '--neutral', { ci: pill('none') }],
+  ['cancelled', '--neutral', { ci: pill('cancelled') }],
+  [
+    'passed but conflicting',
+    '--critical',
+    { ci: pill('success'), merge: conflicting },
+  ],
+  [
+    'passed, waiting for the forge',
+    '--neutral',
+    { ci: pill('success') },
+    'Waiting for the forge',
+  ],
+  [
+    'conflicting, waiting for the forge',
+    '--critical',
+    { ci: pill('success'), merge: conflicting },
+    'Waiting for the forge',
+  ],
+  [
+    'passed, checking for conflicts',
+    '--good',
+    { ci: pill('success') },
+    'Checking for conflicts',
+  ],
+])('a row that is %s draws its rail in %s (#6930)', (_, token, over, chip) => {
+  const { row } = draw(
+    { merge: mergeable, ...over },
+    chip ? { wait: chipIn(chip) } : {},
+  );
+
+  expect(railColour(row)).toBe(tokenColour(token));
+});
+
+test('the rail is decoration: the pill says the state in words (#6930)', () => {
+  const { row } = draw();
+  const rail = at(row, ':scope > .state-rail');
+
+  expect(rail.getAttribute('aria-hidden')).toBe('true');
+  expect(rail.textContent).toBe('');
+  expect(getComputedStyle(rail).borderLeftWidth).toBe('4px');
+  // Out of the flow, so it takes no grid cell, height or width.
+  expect(getComputedStyle(rail).position).toBe('absolute');
+});
+
 afterEach(() => {
   cells.destroy();
   document.body.replaceChildren();
@@ -222,7 +309,13 @@ test('a stopped row carries the Open link to the status cell (#5886)', () => {
 test('draws the whole row into its element at once, with no text between', () => {
   const { row } = draw({ update: open }, { actions: [node('built-action')] });
 
-  expect(shape(row)).toEqual(['repo', 'title-cell', 'row-meta', 'go']);
+  expect(shape(row)).toEqual([
+    'repo',
+    'title-cell',
+    'row-meta',
+    'go',
+    'state-rail',
+  ]);
   expect(shape(at(row, '.title-cell'))).toEqual([
     'title',
     'label-chip',
@@ -302,7 +395,13 @@ test('a row with nothing extra draws none of the optional parts', () => {
     review: { item: {}, triggerId: 'none', onOpen: () => {} },
   });
 
-  expect(shape(row)).toEqual(['repo', 'title-cell', 'row-meta', 'go']);
+  expect(shape(row)).toEqual([
+    'repo',
+    'title-cell',
+    'row-meta',
+    'go',
+    'state-rail',
+  ]);
   expect(shape(at(row, '.title-cell'))).toEqual(['title', 'label-chip']);
   expect(shape(slots.statusCell)).toEqual(['state-group', 'wait-slot']);
   expect(at(row, '.wait-slot').matches(':empty')).toBe(true);

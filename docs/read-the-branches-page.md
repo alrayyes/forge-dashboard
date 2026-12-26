@@ -8,20 +8,20 @@ ignore for pull requests is left out.
 
 A wide window shows columns: repository, commit, author and date, CI. A narrow
 one stacks them. A running branch is amber with a spinner. A finished one reads
-**Passed**, **Failed** or **Cancelled**. A branch with no pipeline gets a quiet
-**No pipeline** note.
+**Passed**, **Failed** or, if cancellation is its only trouble, **Cancelled**. A
+branch with no pipeline gets a quiet **No pipeline** note. A row's left edge
+repeats the status in colour.
 
 The commit column has the subject, branch and short SHA. By the author is when
 the run finished and how long it ran, or, until then, when the commit was made.
 Failing jobs show as chips that open the pipeline.
 
-- A branch whose only trouble is a cancelled run reads **Cancelled**.
 - On GitHub, the newest commit whose workflow runs wait for someone to approve
   them reads **Waiting for approval**. The pipeline panel links to GitHub's
   approve button. See [When a run is held or doesn't
 start](when-a-run-is-held-or-doesnt-start.md).
-- A repo with a published release shows its tag as a pill. Press it for the
-  notes and a release link. Drafts and pre-releases don't count.
+- A repo with a published release shows its tag as a pill. Press it for
+  notes and a link. Drafts and pre-releases don't count.
 - A GitHub repo with unreleased work gets an **Unreleased** line.
 - A **Deployed** line: [what it shows](read-the-deployed-line.md).
 - A public repo shows its star and fork counts under its name. Zeros and phones

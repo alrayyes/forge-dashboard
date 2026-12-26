@@ -344,6 +344,7 @@ stacked-auto-merge-lock.spec.ts,0.621,1,0,C,,0.6
 stacked-prs.spec.ts,13.571,8,4,A,,6.8
 stale-dashboard-instance.spec.ts,0.815,1,0,C,,0.8
 startup-state.spec.ts,3.367,3,2,A,,1.1
+state-rail.spec.ts,,1,1,A,web/src/lib/features/connections/state.test.ts,0.0
 status-banner-400.spec.ts,0.938,2,2,A,,0.0
 status-block-height.spec.ts,5.902,5,4,A,,1.2
 status-pill-glyphs.spec.ts,14.457,11,8,A,,3.9
