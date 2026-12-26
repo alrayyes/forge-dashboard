@@ -708,16 +708,29 @@ async function mockApi(page: Page) {
       }),
     ),
   );
-  await page.route('**/api/v1/milestones', (route) =>
-    json(route, {
+  // The page asks for one page of the open ones, which is all of them here.
+  await page.route('**/api/v1/milestones*', (route) => {
+    const count = (forge: string) =>
+      MILESTONE_LIST.filter((m) => m.forge === forge).length;
+    const n = MILESTONE_LIST.length;
+    return json(route, {
       milestones: MILESTONE_LIST,
       forges: [
         { forge: 'github', readable: true },
         { forge: 'forgejo', readable: true },
       ],
       filling: false,
-    }),
-  );
+      total: n,
+      all: n,
+      page: 1,
+      perPage: 25,
+      counts: {
+        state: { open: n, closed: 0, all: n },
+        due: { any: n, overdue: 1, soon: 1, none: 2 },
+        forge: { all: n, github: count('github'), forgejo: count('forgejo') },
+      },
+    });
+  });
   await page.route('**/api/v1/milestones/**', (route) => {
     const closed = route.request().url().includes('state=closed');
     const items = closed

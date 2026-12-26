@@ -28,7 +28,6 @@ describe('the made-up board', () => {
       json('/api/v1/dashboard').pullRequests,
       json('/api/v1/issues/closed').items,
       json('/api/v1/pull-requests/closed').items,
-      json('/api/v1/milestones').milestones,
     ];
     for (const list of rows) {
       const used = new Set(list.map((row: { repo: string }) => row.repo));
@@ -36,12 +35,11 @@ describe('the made-up board', () => {
     }
   });
 
-  // The page shows the open ones, so those are the rows it has to draw.
-  test('has 10,000 rows on the Milestones page', () => {
-    const open = json('/api/v1/milestones').milestones.filter(
-      (m: { state: string }) => m.state === 'open',
-    );
-    expect(open).toHaveLength(10_000);
+  // The server pages them, so the page draws 25 of a list of 10,000.
+  test('has a page of 10,000 milestones', () => {
+    expect(json('/api/v1/milestones')).toMatchObject({ total: 10_000 });
+    expect(json('/api/v1/milestones').milestones).toHaveLength(25);
+    expect(json('/api/v1/milestones?q=4321').milestones).toHaveLength(1);
   });
 
   test('matches api/openapi.yaml', () => {
@@ -49,7 +47,7 @@ describe('the made-up board', () => {
     for (const [path, body] of Object.entries(board)) {
       const verdict = validator.validate({
         method: 'GET',
-        path,
+        path: path.split('?')[0],
         status: 200,
         body: JSON.parse(body),
         hasBody: true,

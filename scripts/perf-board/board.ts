@@ -26,6 +26,10 @@ export const SIZES = {
   milestones: 10_000,
 };
 
+// What the Milestones page asks for at a time, and what its search types.
+const PER_PAGE = 25;
+export const MILESTONE_SEARCH = '4321';
+
 const many = <T>(length: number, of: (i: number) => T): T[] =>
   Array.from({ length }, (_, i) => of(i));
 
@@ -154,30 +158,48 @@ function closed(kind: 'issue' | 'pull') {
   };
 }
 
-function milestones() {
+function milestone(i: number) {
+  const { forge, repo } = repoOf(i, 11);
+  return {
+    forge,
+    repo,
+    number: 1 + i,
+    title: `Example milestone ${i} for a release`,
+    description:
+      'An ordinary description of what this milestone is meant to deliver, long enough to wrap on a phone.',
+    state: 'open',
+    dueOn: i % 3 ? daysAgo(45 - (i % 90)).slice(0, 10) : null,
+    openCount: i % 7,
+    closedCount: i % 30,
+    url: urlOf(repo, 'milestone', 1 + i),
+    updatedAt: daysAgo(i % 300),
+  };
+}
+
+// The page asks the server for one page at a time, so an answer is a page's
+// worth of a list this large, with the figures for the whole of it.
+function milestonePage(rows: number[], total: number) {
+  const forge: Record<string, number> = { all: total };
+  for (let i = 0; i < total; i++) {
+    const id = repoOf(i, 11).forge;
+    forge[id] = (forge[id] ?? 0) + 1;
+  }
   return {
     filling: false,
     forges: [
       { forge: 'github', readable: true },
       { forge: 'forgejo', readable: true },
     ],
-    milestones: many(SIZES.milestones, (i) => {
-      const { forge, repo } = repoOf(i, 11);
-      return {
-        forge,
-        repo,
-        number: 1 + i,
-        title: `Example milestone ${i} for a release`,
-        description:
-          'An ordinary description of what this milestone is meant to deliver, long enough to wrap on a phone.',
-        state: 'open',
-        dueOn: i % 3 ? daysAgo(45 - (i % 90)).slice(0, 10) : null,
-        openCount: i % 7,
-        closedCount: i % 30,
-        url: urlOf(repo, 'milestone', 1 + i),
-        updatedAt: daysAgo(i % 300),
-      };
-    }),
+    milestones: rows.map(milestone),
+    total,
+    all: SIZES.milestones,
+    page: 1,
+    perPage: PER_PAGE,
+    counts: {
+      state: { open: total, closed: 0, all: total },
+      due: { any: total, overdue: 0, soon: 0, none: 0 },
+      forge,
+    },
   };
 }
 
@@ -221,7 +243,8 @@ function dashboard() {
 }
 
 // Path to JSON text, built once so serving an answer costs nothing while the
-// browser is measured.
+// browser is measured. A path with a search answers only that search; the
+// server falls back to the path alone.
 export function bodies(): Record<string, string> {
   const settings = settingsBody({});
   const answers = {
@@ -229,7 +252,14 @@ export function bodies(): Record<string, string> {
     '/api/v1/main-branches': mainBranches(),
     '/api/v1/issues/closed': closed('issue'),
     '/api/v1/pull-requests/closed': closed('pull'),
-    '/api/v1/milestones': milestones(),
+    '/api/v1/milestones': milestonePage(
+      many(PER_PAGE, (i) => i),
+      SIZES.milestones,
+    ),
+    [`/api/v1/milestones?q=${MILESTONE_SEARCH}`]: milestonePage(
+      [Number(MILESTONE_SEARCH)],
+      1,
+    ),
     '/api/v1/auth/session': {
       username: 'demo-owner',
       displayName: 'Demo Owner',

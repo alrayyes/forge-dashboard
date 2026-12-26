@@ -13,7 +13,7 @@
 import { appendFileSync, existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright';
-import { bodies, SIZES } from './board';
+import { bodies, MILESTONE_SEARCH, SIZES } from './board';
 import { judge, LIMITS, type Measurement, RATES, type Rate } from './limits';
 import { ROOT, serve } from './server';
 
@@ -139,8 +139,8 @@ const LISTS: List[] = [
     name: 'milestones',
     url: '/milestones',
     row: 'Example milestone',
-    term: '4321',
-    found: 'Example milestone 4321 ',
+    term: MILESTONE_SEARCH,
+    found: `Example milestone ${MILESTONE_SEARCH} `,
     box: 'main input[type=search]',
   },
   { name: 'branches', url: '/', row: 'demo-org/example-' },

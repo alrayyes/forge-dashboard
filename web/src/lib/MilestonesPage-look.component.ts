@@ -4,7 +4,7 @@ import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { AXE_TAGS } from './dialog-axe';
 import MilestonesPage from './MilestonesPage.svelte';
-import { LIST, ready, reply } from './milestones-page-fixture';
+import { body, LIST, ready, server } from './milestones-page-fixture';
 
 // How the Milestones page looks with the app's styles (#8259): axe finds
 // nothing in either scheme, nothing scrolls sideways, and every control is 44px
@@ -41,7 +41,11 @@ const LOOKS = [
 
 async function open(width: number, height: number, scheme: 'light' | 'dark') {
   document.documentElement.setAttribute('data-theme', scheme);
-  window.fetch = reply(LOOKS);
+  // What the first query and a search that matches nothing answer.
+  const open = LOOKS.filter((x) => x.state === 'open');
+  window.fetch = server((query) =>
+    query.get('q') ? body([], { all: LOOKS.length }) : body(open),
+  );
   await page.viewport(width, height);
   await render(MilestonesPage);
   await expect.element(ready()).toBeVisible();
@@ -177,7 +181,7 @@ test('the pager groups Previous, the pages and Next, as the other lists do', asy
     dueOn: null,
   }));
   document.documentElement.setAttribute('data-theme', 'dark');
-  window.fetch = reply(many);
+  window.fetch = server(() => body(many.slice(0, 25), { total: many.length }));
   await page.viewport(1280, 900);
   await render(MilestonesPage);
   await expect.element(ready()).toBeVisible();

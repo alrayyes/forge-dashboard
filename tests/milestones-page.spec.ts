@@ -50,25 +50,35 @@ const MILESTONES = [
   }),
 ];
 
-async function serve(page: Page, milestones: unknown[] = MILESTONES) {
-  // Like the real API (internal/api/milestones_list.go): state is open,
-  // closed or absent, anything else is a 400.
+// The server filters, sorts, pages and counts (internal/api/milestones_list.go),
+// so each reply here is a canned one for what these journeys ask.
+const OPEN = MILESTONES.slice(0, 3);
+
+function replyTo(query: URLSearchParams) {
+  if (query.get('q')) return [];
+  if (query.get('due') === 'overdue') return OPEN.slice(0, 1);
+  return OPEN;
+}
+
+async function serve(page: Page) {
   await page.route('**/api/v1/milestones*', (route: Route) => {
-    const state = new URL(route.request().url()).searchParams.get('state');
-    if (state !== null && state !== 'open' && state !== 'closed') {
-      return route.fulfill({
-        status: 400,
-        contentType: 'application/json',
-        body: JSON.stringify({ error: 'state must be open or closed' }),
-      });
-    }
+    const rows = replyTo(new URL(route.request().url()).searchParams);
     return route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
-        milestones,
+        milestones: rows,
         forges: [{ forge: 'github', readable: true }],
         filling: false,
+        total: rows.length,
+        all: MILESTONES.length,
+        page: 1,
+        perPage: 25,
+        counts: {
+          state: { open: 3, closed: 1, all: 4 },
+          due: { any: 3, overdue: 1, soon: 1, none: 1 },
+          forge: { all: 3, github: 3 },
+        },
       }),
     });
   });
