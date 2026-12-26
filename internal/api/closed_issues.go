@@ -22,16 +22,22 @@ type closedIssuesReply struct {
 // request.
 func handleClosedIssues(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		reply := closedIssuesReply{
-			WindowDays: int(dashboard.ClosedIssueWindow / (24 * time.Hour)),
-			Items:      []dashboard.ClosedIssue{},
-		}
-		if deps.ClosedIssues != nil {
-			reply.Filling = deps.ClosedIssues.IsFilling()
-			reply.Items = shownClosedIssues(r.Context(), deps, deps.ClosedIssues.List(time.Now()))
-		}
-		writeJSON(w, http.StatusOK, reply)
+		writeJSON(w, http.StatusOK, resolveClosedIssuesFor(r.Context(), deps))
 	}
+}
+
+// resolveClosedIssuesFor is the reply handleClosedIssues serves.
+func resolveClosedIssuesFor(ctx context.Context, deps Deps) closedIssuesReply {
+	reply := closedIssuesReply{
+		WindowDays: int(dashboard.ClosedIssueWindow / (24 * time.Hour)),
+		Items:      []dashboard.ClosedIssue{},
+	}
+	if deps.ClosedIssues != nil {
+		reply.Filling = deps.ClosedIssues.IsFilling()
+		reply.Items = shownClosedIssues(ctx, deps, deps.ClosedIssues.List(time.Now()))
+	}
+
+	return reply
 }
 
 // shownClosedIssues leaves out what issueViews leaves out of the open ones:

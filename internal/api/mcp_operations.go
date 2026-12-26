@@ -28,6 +28,9 @@ var mcpToolOperations = map[string]string{
 	"get_settings":                 "getSettingsSummary",
 	"get_server_events":            "listServerEvents",
 	"get_server_event_facets":      "getServerEventFacets",
+	"list_closed_issues":           "listClosedIssues",
+	"list_closed_pull_requests":    "listClosedPullRequests",
+	"get_milestone_issues":         "getMilestoneIssues",
 
 	"set_pull_request_auto_update":   "setPullRequestAutoUpdate",
 	"retry_pull_request_auto_update": "retryPullRequestAutoUpdate",
@@ -60,15 +63,6 @@ var mcpStreamTools = []string{
 // requests one resource at a time (#1503). A pull request that adds a tool moves
 // its operation from here to mcpToolOperations; the parity test refuses both.
 var mcpPending = []string{
-	"getSession",
-	"listCredentials",
-	"deleteCredential",
-	"renameCredential",
-	"putSettings",
-	"getTheme",
-	"setTheme",
-	"getTimezone",
-	"setTimezone",
 	"ignoreRepo",
 	"unignoreRepo",
 	"enableAutoUpdateBranch",

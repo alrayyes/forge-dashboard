@@ -218,7 +218,8 @@ func newMCPServer(deps Deps) *mcp.Server {
 }
 
 // addStoreTools registers the tools served from this app's own state, with no
-// forge call. Split from newMCPServer to keep it short as tools accrue.
+// forge call, beside addInsightTools' on-demand reads. Split from newMCPServer
+// to keep it short as tools accrue.
 func addStoreTools(server *mcp.Server, deps Deps) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "list_queued_actions",
@@ -238,6 +239,7 @@ func addStoreTools(server *mcp.Server, deps Deps) {
 
 	addReleasesListTool(server, deps)
 	addMilestonesListTool(server, deps)
+	addInsightTools(server, deps)
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "get_forge_api_stats",
