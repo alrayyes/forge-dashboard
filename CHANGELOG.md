@@ -1,5 +1,12 @@
 # Changelog
 
+## [24.20.0](https://github.com/alrayyes/forge-dashboard/compare/v24.19.0...v24.20.0) (2026-12-26)
+
+
+### Features
+
+* **mcp:** read closed items and milestones ([#8711](https://github.com/alrayyes/forge-dashboard/issues/8711)) ([9f6debb](https://github.com/alrayyes/forge-dashboard/commit/9f6debb5ce6d932b2d2217ab1dc26ee9683926a9))
+
 ## [24.19.0](https://github.com/alrayyes/forge-dashboard/compare/v24.18.1...v24.19.0) (2026-12-25)
 
 
