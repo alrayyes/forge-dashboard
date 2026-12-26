@@ -92,6 +92,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'merge',
   },
   {
+    slug: 'merge-the-same-update-in-several-repositories',
+    title: 'Merge the same update in several repositories',
+    description: 'One bot update across repositories, merged in one run.',
+    group: 'merge',
+  },
+  {
     slug: 'read-the-pipeline-panel',
     title: 'Read the pipeline panel',
     description: 'What the states mean, failed output, and which run opens.',
