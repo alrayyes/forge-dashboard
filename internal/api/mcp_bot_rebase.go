@@ -63,27 +63,39 @@ func addBotRebaseTools(server *mcp.Server, deps Deps) {
 // reads "code: message", or just the message where the endpoint gives no code.
 // ctx is the tool call's, which carries the signed-in user.
 func callActionHandler(ctx context.Context, h http.Handler, body any) error {
+	_, err := runActionHandler(ctx, h, body, nil)
+
+	return err
+}
+
+// runActionHandler is callActionHandler for a tool that needs the answer too.
+// prepare, when set, fills in what a route would, such as a path value.
+func runActionHandler(ctx context.Context, h http.Handler, body any, prepare func(*http.Request)) (*bufferedResponse, error) {
 	raw, err := json.Marshal(body)
 	if err != nil {
-		return fmt.Errorf("encode request: %w", err)
+		return nil, fmt.Errorf("encode request: %w", err)
 	}
 	req, err := http.NewRequestWithContext(apistats.WithKind(ctx, apistats.KindUserAction), http.MethodPost, "/", bytes.NewReader(raw))
 	if err != nil {
-		return fmt.Errorf("build request: %w", err)
+		return nil, fmt.Errorf("build request: %w", err)
+	}
+
+	if prepare != nil {
+		prepare(req)
 	}
 
 	res := &bufferedResponse{header: http.Header{}, status: http.StatusOK}
 	h.ServeHTTP(res, req)
 	if res.status < http.StatusBadRequest {
-		return nil
+		return res, nil
 	}
 
 	var refusal actionErrorBody
 	if err := json.Unmarshal(res.Bytes(), &refusal); err != nil || refusal.Error == "" {
-		return &actionRefusedError{message: http.StatusText(res.status)}
+		return nil, &actionRefusedError{message: http.StatusText(res.status)}
 	}
 
-	return &actionRefusedError{code: refusal.Code, message: refusal.Error}
+	return nil, &actionRefusedError{code: refusal.Code, message: refusal.Error}
 }
 
 // actionRefusedError is an endpoint's refusal as a tool reports it.

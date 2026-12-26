@@ -43,6 +43,9 @@ var mcpToolOperations = map[string]string{
 
 	"rerun_main_branch_checks": "rerunMainBranchChecks",
 	"cancel_workflow_run":      "cancelWorkflowRun",
+
+	"queue_action":         "queueAction",
+	"cancel_queued_action": "cancelQueuedAction",
 }
 
 // mcpStreamTools are the tools that read a job list. The list rides the
@@ -81,7 +84,5 @@ var mcpPending = []string{
 	"hidePullRequest",
 	"unhidePullRequest",
 	"updatePullRequestBranch",
-	"queueAction",
-	"cancelQueuedAction",
 	"refreshDashboard",
 }

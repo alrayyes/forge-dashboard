@@ -1279,7 +1279,9 @@ and the cost are in
   `reopen_issue` and `comment_on_issue` run the handlers of
   `POST /api/v1/issues/close`, `/reopen` and `/comment` the same way, and so do
   `rerun_main_branch_checks` (`POST /api/v1/main-branches/rerun-checks`) and
-  `cancel_workflow_run` (`POST /api/v1/checks/cancel-run`).
+  `cancel_workflow_run` (`POST /api/v1/checks/cancel-run`). `queue_action` and
+  `cancel_queued_action` mirror `POST /api/v1/queued-actions` and
+  `DELETE /api/v1/queued-actions/{id}`.
   Each tool shares its code with its handler rather than adding a second,
   parallel path to the same data. Built on the official
   [MCP Go SDK](https://github.com/modelcontextprotocol/go-sdk), over the
