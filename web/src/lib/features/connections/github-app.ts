@@ -89,21 +89,24 @@ function httpsOnly(v: unknown): string {
   }
 }
 
+// One row, or null for the other kind or an entry this page can't read, which is
+// skipped rather than guessed at. Writing over an optional read the app has is
+// skipped too: it has no wording yet.
+function missingEntry(p: unknown, optional: boolean): MissingPermission | null {
+  if (!isObject<Unchecked<'GitHubAppPermission'>>(p)) return null;
+  if (p.optional !== optional) return null;
+  if (typeof p.name !== 'string' || !p.name) return null;
+  if (p.required !== 'read' && p.required !== 'write') return null;
+  if (p.granted !== 'none' && p.granted !== 'read') return null;
+  if (optional && p.required === 'write' && p.granted === 'read') return null;
+  return { name: p.name, need: p.required };
+}
+
 // The permissions the app has less of than asked, the ones the board warns
-// about (`optional` false) or the ones it can do without. An entry this page
-// can't read is skipped, not guessed at.
+// about (`optional` false) or the ones it can do without.
 function missingOf(raw: unknown, optional = false): MissingPermission[] {
   if (!Array.isArray(raw)) return [];
-  const out: MissingPermission[] = [];
-  for (const p of raw) {
-    if (!isObject<Unchecked<'GitHubAppPermission'>>(p)) continue;
-    if (p.optional !== optional) continue;
-    if (typeof p.name !== 'string' || !p.name) continue;
-    if (p.required !== 'read' && p.required !== 'write') continue;
-    if (p.granted !== 'none' && p.granted !== 'read') continue;
-    out.push({ name: p.name, need: p.required });
-  }
-  return out;
+  return raw.flatMap((p) => missingEntry(p, optional) ?? []);
 }
 
 // An installation with everything the board needs is left out, and so is an

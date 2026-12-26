@@ -150,10 +150,22 @@ func (g appGrants) appLacks(ctx context.Context) (map[string]bool, bool) {
 
 	lacks := map[string]bool{}
 	for _, p := range missingAppPermissions(has) {
-		lacks[p.Name] = true
+		lacks[p.Name+":"+p.Required] = true
 	}
 
 	return lacks, known
+}
+
+// levelToAccept is what accepting p grants: the higher level where the App has
+// it, as GitHub offers an installation what the App holds.
+func levelToAccept(p GitHubAppPermission, appLacks map[string]bool) string {
+	for _, want := range requiredAppPermissions {
+		if want.upgrade && want.name == p.Name && !appLacks[want.name+":"+want.level] {
+			return want.level
+		}
+	}
+
+	return p.Required
 }
 
 // unaccepted is what the App has and this installation has not accepted, none
@@ -170,8 +182,8 @@ func (g appGrants) unaccepted(ctx context.Context, installation int64, appLacks 
 
 	var out []GitHubAppUnacceptedPermission
 	for _, p := range missingAppPermissions(granted) {
-		if !appLacks[p.Name] {
-			out = append(out, GitHubAppUnacceptedPermission{Name: p.Name, Required: p.Required})
+		if !appLacks[p.Name+":"+p.Required] {
+			out = append(out, GitHubAppUnacceptedPermission{Name: p.Name, Required: levelToAccept(p, appLacks)})
 		}
 	}
 

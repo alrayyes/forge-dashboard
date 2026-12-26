@@ -66,8 +66,8 @@ export const REPOSITORY_PERMISSIONS: readonly Permission[] = [
   },
   {
     name: 'Deployments',
-    level: 'Read-only',
-    use: 'optional: the Deployed line on the Branches page',
+    level: 'Read and write',
+    use: 'optional: the Deployed line (read); write only to approve deployments',
   },
   {
     name: 'Metadata',
