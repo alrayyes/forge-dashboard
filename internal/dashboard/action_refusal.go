@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -418,20 +419,32 @@ func isPlainSentence(text string) bool {
 		}
 	}
 
-	return !strings.ContainsAny(text, "{}") && !strings.Contains(text, "://") && !namesAPath(text)
+	return !strings.ContainsAny(text, "{}") && !jsonArray.MatchString(text) && !namesAPath(text)
 }
 
-// namesAPath reports whether a word of text is an API path or an address. A
-// slash alone is not one: a branch such as feature/x has it too.
+// jsonArray matches the opening of an array of strings or numbers. A bracketed
+// remark, such as "[reason: ...]", is not one.
+var jsonArray = regexp.MustCompile(`\[\s*["\[\d]`)
+
+// namesAPath reports whether text holds an API path, a file path or an address.
+// A slash alone is not one: a branch such as feature/x has it too.
 func namesAPath(text string) bool {
+	// A URL, or a path that follows a colon or an equals sign.
+	if strings.Contains(text, ":/") || strings.Contains(text, "=/") {
+		return true
+	}
 	for word := range strings.FieldsSeq(text) {
-		word = strings.TrimLeft(word, "\"'([<`")
-		first, _, slashed := strings.Cut(word, "/")
-		if !slashed {
+		word = strings.Trim(word, "\"'()[]<>`.,;:")
+		segments := strings.Split(word, "/")
+		if len(segments) == 1 {
 			continue
 		}
-		// "" is a leading slash, and a dot makes it a host.
-		if first == "" || first == "api" || first == "repos" || strings.Contains(first, ".") {
+		// "" is a leading slash. A dot or a colon makes it a host.
+		first := segments[0]
+		if first == "" || first == "api" || first == "localhost" || strings.ContainsAny(first, ".:") {
+			return true
+		}
+		if slices.Contains(segments, "repos") || strings.HasSuffix(word, ".git") {
 			return true
 		}
 	}
