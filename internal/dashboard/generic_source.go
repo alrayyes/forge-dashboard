@@ -981,6 +981,18 @@ func (s *GenericSource) ReadPushMirrors(ctx context.Context, owner, name string)
 	return reader.ReadPushMirrors(ctx, owner, name) //nolint:wrapcheck // see above
 }
 
+// ReadNotifications implements NotificationReader at the Source level. A client
+// that reads none (GitHub's) answers ErrNotificationsUnavailable.
+func (s *GenericSource) ReadNotifications(ctx context.Context, follows func(string, bool) bool) ([]ForgeNotice, error) {
+	reader, ok := s.client.(NotificationReader)
+	if !ok {
+		return nil, ErrNotificationsUnavailable
+	}
+
+	// Not wrapped: the caller tells the sentinel from a failure.
+	return reader.ReadNotifications(ctx, follows) //nolint:wrapcheck // see above
+}
+
 // ReadRepoAccess implements AccessReader at the Source level. A client with no
 // access lists to read (GitHub's, which sends events instead) has nothing to
 // draw, which is ErrAccessUnavailable.
