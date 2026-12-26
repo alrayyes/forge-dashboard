@@ -1266,7 +1266,7 @@ and the cost are in
   `ignoredTitleCounts` too, null per entry until the first refresh ends.
   Over HTTP the same body is `GET /api/v1/settings/summary`, which also
   creates and returns no webhook credentials.
-  Four tools write. `set_repo_default` mirrors `PUT /api/v1/repos/defaults`
+  Among the tools that write, `set_repo_default` mirrors `PUT /api/v1/repos/defaults`
   and changes only this app's own setting. `set_pull_request_auto_update` mirrors
   `POST /api/v1/pull-requests/auto-update` and turns the automatic branch update
   on or off for one pull request, or hands it back to its repo with `enabled`
@@ -1275,7 +1275,9 @@ and the cost are in
   `cancel_pull_request_bot_rebase` mirror
   `POST /api/v1/pull-requests/bot-rebase` and its `/cancel`: they write to the
   forge, by running the endpoint's own handler, so the guards and refusal codes
-  can't drift. A token that can call a route can call its tool.
+  can't drift. A token that can call a route can call its tool. `close_issue`,
+  `reopen_issue` and `comment_on_issue` run the handlers of
+  `POST /api/v1/issues/close`, `/reopen` and `/comment` the same way.
   Each tool shares its code with its handler rather than adding a second,
   parallel path to the same data. Built on the official
   [MCP Go SDK](https://github.com/modelcontextprotocol/go-sdk), over the

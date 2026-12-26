@@ -277,9 +277,12 @@ The endpoint offers these tools:
 | `retry_pull_request_auto_update`  | Retries a failed automatic branch update.                                    |
 | `request_pull_request_bot_rebase` | Asks Dependabot or Renovate to rebase, or Dependabot to recreate.            |
 | `cancel_pull_request_bot_rebase`  | Takes back a rebase asked of Renovate.                                       |
+| `close_issue`                     | Closes an issue.                                                             |
+| `reopen_issue`                    | Reopens an issue.                                                            |
+| `comment_on_issue`                | Posts a comment on an issue.                                                 |
 
-Four tools write. `set_pull_request_auto_update` changes only this app's own
-setting. The retry tool and the two bot rebase tools write to the forge, and take
+`set_pull_request_auto_update` changes only this app's own setting. The retry
+tool, the two bot rebase tools and the issue tools write to the forge, and take
 the same checks and refusal codes as the buttons do. Several of the reads spend
 forge request budget.
 
