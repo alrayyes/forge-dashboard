@@ -86,7 +86,8 @@ what each asks for, and the forge checks what is sent.
       file = next?.file ?? "";
       values = keepValues(next?.inputs ?? [], values);
       problems = {};
-      if (!next) failure = `No workflow on ${at} can be run by hand.`;
+      if (!next)
+        failure = `No workflow on ${at} can be run by hand. The branch or tag may not exist.`;
     } catch (err) {
       if (mine === reads)
         failure = `Couldn't read the workflows on ${at}. ${(err as Error).message}`;

@@ -268,7 +268,9 @@ test('says when the branch has nothing to run', async () => {
   await submit().click();
   await expect
     .element(page.getByRole('alert'))
-    .toHaveTextContent('No workflow on gone can be run by hand.');
+    .toHaveTextContent(
+      'No workflow on gone can be run by hand. The branch or tag may not exist.',
+    );
   expect(sent).toEqual([]);
 });
 
