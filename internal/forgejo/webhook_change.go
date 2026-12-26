@@ -1,6 +1,7 @@
 package forgejo
 
 import (
+	"cmp"
 	"encoding/json"
 	"slices"
 	"strconv"
@@ -37,6 +38,24 @@ type webhookRelease struct {
 	Draft       bool   `json:"draft"`
 	Prerelease  bool   `json:"prerelease"`
 	PublishedAt string `json:"published_at"`
+	Author      *struct {
+		Login     string `json:"login"`
+		Username  string `json:"username"`
+		AvatarURL string `json:"avatar_url"`
+	} `json:"author"`
+}
+
+// author is who published the release, nil when the delivery names nobody.
+func (r *webhookRelease) author() *dashboard.Person {
+	if r.Author == nil {
+		return nil
+	}
+	login := cmp.Or(r.Author.Login, r.Author.Username)
+	if login == "" {
+		return nil
+	}
+
+	return &dashboard.Person{Login: login, AvatarURL: r.Author.AvatarURL}
 }
 
 // delivery is the release as the releases list keeps it.
@@ -48,7 +67,7 @@ func (r *webhookRelease) delivery(action string) *dashboard.ReleaseDelivery {
 	removed := action == "deleted" || r.Draft || err != nil || published.Unix() <= 0
 
 	return &dashboard.ReleaseDelivery{
-		Tag: r.TagName, Name: r.Name, URL: r.HTMLURL, PublishedAt: r.PublishedAt, Notes: r.Body,
+		Tag: r.TagName, Name: r.Name, URL: r.HTMLURL, PublishedAt: r.PublishedAt, Notes: r.Body, Author: r.author(),
 		Gone: removed, ID: r.ID, Prerelease: r.Prerelease, Removed: removed,
 	}
 }

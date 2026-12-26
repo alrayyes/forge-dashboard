@@ -88,6 +88,19 @@ func TestReleaseDetails_CachedAfterAReleaseDeliveryAnswersWithNoForgeRead(t *tes
 	assert.Zero(t, f.source.reads.Load(), "the forge was not read")
 }
 
+func TestReleaseDetails_AHeldReleaseShowsItsAuthorLinkedToTheirProfile(t *testing.T) {
+	t.Parallel()
+	f := newHeldReleaseFixture(t)
+	release := publishedRelease("Spring cleaning", "notes")
+	release.Author = &dashboard.Person{Login: "demo-a", AvatarURL: "https://x/a.png"}
+	f.deliver(release)
+
+	_, body := f.get(true)
+
+	assert.Equal(t, map[string]any{"login": "demo-a", "avatarUrl": "https://x/a.png", "url": "https://github.com/demo-a"}, body["author"])
+	assert.Zero(t, f.source.reads.Load(), "showing the author reads no forge")
+}
+
 func TestReleaseDetails_CachedWithNoDeliveryIsAMissLeavingTheLiveReadToRun(t *testing.T) {
 	t.Parallel()
 	f := newHeldReleaseFixture(t)

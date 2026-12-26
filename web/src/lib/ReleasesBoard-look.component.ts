@@ -22,6 +22,11 @@ const details = {
   url: 'https://github.com/demo-org/gadget-api/releases/tag/v2.1.0',
   publishedAt: new Date().toISOString(),
   prerelease: false,
+  author: {
+    login: 'demo-a',
+    avatarUrl: 'https://avatars.githubusercontent.com/u/1',
+    url: 'https://github.com/demo-a',
+  },
   notes: {
     text: '## Features\n\n- Adds the gadget.',
     format: 'markdown',
@@ -79,6 +84,22 @@ afterEach(() => {
   // The release dialog is mounted once and stays on the page: only close it.
   for (const open of document.querySelectorAll('dialog[open]'))
     (open as HTMLDialogElement).close();
+});
+
+test('the dialog names the author', async () => {
+  await open(768, 'light');
+  document.querySelector<HTMLButtonElement>('button.release-tag')?.click();
+  const dialog = () =>
+    document.querySelector<HTMLDialogElement>('dialog.details-dialog[open]');
+  await expect
+    .poll(() => dialog()?.textContent, { timeout: 10_000 })
+    .toContain('Adds the gadget.');
+
+  const byline = dialog()?.querySelector('.details-author');
+  expect(byline?.textContent).toContain('Published by');
+  expect(byline?.querySelector('a')?.getAttribute('href')).toBe(
+    'https://github.com/demo-a',
+  );
 });
 
 const CASES = ['light', 'dark'].flatMap((scheme) =>

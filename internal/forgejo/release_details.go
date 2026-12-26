@@ -35,8 +35,14 @@ func (c *Client) GetReleaseDetails(ctx context.Context, owner, name, tag string)
 
 	text, truncated := dashboard.CapText(release.Note, dashboard.MaxDetailsBodyRunes)
 
+	var author *dashboard.Person
+	if p := release.Publisher; p != nil && p.UserName != "" {
+		author = &dashboard.Person{Login: p.UserName, AvatarURL: p.AvatarURL}
+	}
+
 	return dashboard.ReleaseDetails{
-		Tag: release.TagName, Name: release.Title, URL: release.HTMLURL,
+		Author: author,
+		Tag:    release.TagName, Name: release.Title, URL: release.HTMLURL,
 		PublishedAt: release.PublishedAt.UTC().Format(time.RFC3339), Prerelease: release.IsPrerelease,
 		Notes: dashboard.DetailsBody{Text: text, Format: dashboard.FormatMarkdown, Truncated: truncated, Reactions: reactionsOf(nil)},
 	}, nil

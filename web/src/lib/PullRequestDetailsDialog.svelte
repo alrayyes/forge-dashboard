@@ -167,7 +167,10 @@
     { current?: boolean; partial?: boolean }
   > &
     Retyped<"IssueDetails", { current?: boolean; partial?: boolean }>;
-  type Details = Retyped<"PullRequestDetails", SharedDetails> &
+  // Only a release's details say who published it.
+  type ReleaseOnly = { releaseAuthor?: Schema<"ReleaseDetails">["author"] };
+  type Details = ReleaseOnly &
+    Retyped<"PullRequestDetails", SharedDetails> &
     Retyped<"IssueDetails", SharedDetails> &
     Retyped<
       "PullRequestDetails",
@@ -359,8 +362,16 @@
             : "",
   );
   // Who opened it: the filer on an issue's row, the author the server named
-  // on a pull request found by number.
+  // on a pull request found by number. A release says who published it.
   const byline = $derived.by(() => {
+    const publisher = releaseTarget ? details?.releaseAuthor : null;
+    if (publisher)
+      return {
+        label: "Published by",
+        name: publisher.login,
+        avatar: publisher.avatarUrl,
+        url: publisher.url,
+      };
     if (itemTarget?.subject === "issue" && itemTarget.author)
       return {
         label: "Filed by",
@@ -900,7 +911,7 @@
     if (!isReleaseTarget(current)) return data as Details;
     const release = data as Retyped<
       "ReleaseDetails",
-      { name: string; notes: Body }
+      { name: string; notes: Body; author: Schema<"Person"> | null }
     >;
     if (release.name && mine === token)
       target = { ...current, title: release.name };
@@ -911,6 +922,7 @@
       commentCount: 0,
       commentsTruncated: false,
       releaseNotes: release.notes,
+      releaseAuthor: release.author,
     } as Details;
   }
 

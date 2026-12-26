@@ -58,6 +58,7 @@ function releaseBody(tag: string) {
     url: `https://example.com/acme/shipped/releases/tag/${tag}`,
     publishedAt: '2026-10-01T10:00:00Z',
     prerelease: false,
+    author: null,
     notes: {
       text: `## Fixes\n- Notes for ${tag}.`,
       format: 'markdown',
