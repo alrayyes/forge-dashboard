@@ -52,6 +52,12 @@ func (f *queueForge) client(t *testing.T) *github.Client {
 		w.WriteHeader(f.mergeStatus)
 		assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{"message": f.mergeMessage}))
 	})
+	mux.HandleFunc("/repos/alrayyes/a/hooks", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, []map[string]any{{
+			"id": 1, "active": true, "events": []string{"pull_request", "check_run"},
+			"config": map[string]any{"url": "https://dashboard.example" + incrementalHookPath},
+		}})
+	})
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		f.requests = append(f.requests, r.Method+" "+r.URL.Path)
@@ -60,7 +66,10 @@ func (f *queueForge) client(t *testing.T) *github.Client {
 	}))
 	t.Cleanup(srv.Close)
 
-	return github.NewClient("test-token", srv.URL)
+	c := github.NewClient("test-token", srv.URL)
+	c.SetWebhookPath(incrementalHookPath)
+
+	return c
 }
 
 func (f *queueForge) graphql(t *testing.T, w http.ResponseWriter, r *http.Request) {
@@ -79,6 +88,13 @@ func (f *queueForge) graphql(t *testing.T, w http.ResponseWriter, r *http.Reques
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	switch {
+	case strings.Contains(body.Query, "pushedAt"):
+		writeJSON(t, w, reposPage(map[string]any{
+			"name": "a", "viewerPermission": "WRITE", "owner": map[string]any{"login": "alrayyes"},
+			"pushedAt": "2026-01-01T00:00:00Z", "updatedAt": "2026-01-01T00:00:00Z",
+			"openPRs":    map[string]any{"totalCount": 1, "nodes": []map[string]any{}},
+			"openIssues": map[string]any{"totalCount": 0, "nodes": []map[string]any{}},
+		}))
 	case strings.Contains(body.Query, "enqueuePullRequest("):
 		f.enqueued = body.Variables
 		if f.enqueueError != "" {
@@ -198,8 +214,9 @@ func TestMergePullRequest_QueueRefusesAMovedHead_SaysTheHeadMoved(t *testing.T) 
 	require.ErrorIs(t, err, dashboard.ErrHeadMoved)
 }
 
-// GitHub ignores the method and message on a queue branch, and queues the pull
-// request itself once it can: arming is the same call as anywhere else.
+// Arming on a queue branch sends the same mutation as anywhere else and never
+// enqueues. That GitHub then queues the pull request is its documented
+// behaviour, which this fake can't show.
 func TestEnableAutoMerge_OnAQueueBranch_ArmsGitHubsOwn(t *testing.T) {
 	t.Parallel()
 

@@ -3940,8 +3940,9 @@ func (c *Client) fetchViaGraphQL(ctx context.Context) dashboard.Result {
 	c.withCheckedCommits(ctx, fetched)
 	c.withNewestRuns(ctx, fetched)
 	advisories := <-advisoriesDone
-	result.Repos = c.repoRows(tracked, probes)
 	c.appendFetched(ctx, &result, fetched, issuesByRepo, advisories)
+	// After the pull requests: a stamp keeps what reading them learned.
+	result.Repos = c.repoRows(tracked, probes)
 
 	return result
 }

@@ -3,6 +3,7 @@ package github
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -29,6 +30,22 @@ func (c *Client) hasMergeQueue(owner, name, base string) bool {
 	_, ok := c.mergeQueues.Load(owner + "/" + name + "@" + base)
 
 	return ok
+}
+
+// mergeQueuesOf is the base branches of the repo that merge through a queue.
+func (c *Client) mergeQueuesOf(fullName string) []string {
+	var bases []string
+	c.mergeQueues.Range(func(key, _ any) bool {
+		k, _ := key.(string)
+		if base, ok := strings.CutPrefix(k, fullName+"@"); ok {
+			bases = append(bases, base)
+		}
+
+		return true
+	})
+	slices.Sort(bases)
+
+	return bases
 }
 
 // refusedForMergeQueue says whether GitHub refused a direct merge because the
