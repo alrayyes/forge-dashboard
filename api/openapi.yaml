@@ -5021,15 +5021,94 @@ paths:
 
         `filling` is true while a forge's first read of the window is still
         running, so a list that looks short is not mistaken for a quiet period.
+
+        The list can be long, so the reply carries an `ETag`. Send it back as
+        `If-None-Match` and an unchanged list answers 304 with no body.
       tags: [dashboard]
       security: [{ bearerAuth: [] }]
+      parameters:
+        - name: If-None-Match
+          in: header
+          required: false
+          description: The `ETag` of the list already held.
+          schema:
+            type: string
       responses:
         "200":
           description: The closed issues kept so far.
+          headers:
+            ETag:
+              description: Changes whenever the reply does.
+              schema:
+                type: string
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ClosedIssues"
+        "304":
+          description: The list is the one `If-None-Match` names.
+        "401":
+          description: No valid session cookie or token was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/issues/closed/compact:
+    get:
+      operationId: listClosedIssuesCompact
+      summary: List the closed issues in a compact form
+      x-sdk-excluded: "Shaped for the page's cards. API clients read listClosedIssues, which carries the same items."
+      x-mcp-excluded: "The same items as listClosedIssues, packed for the page's cards. MCP clients call that tool."
+      description: |
+        The same items as `listClosedIssues`, in the same order, with the same ones left
+        out, in a form that costs a page far less to download. Repositories,
+        authors and labels are each listed once, and `items` holds one array for
+        each field: row `i` is the `i`th entry of every array. `repo`,
+        `author` and the entries of `labels` are indexes into the lists, and an
+        item's forge is its repository's. Times are Unix seconds. The URL is not
+        carried.
+
+        `number` and `title` are there only with `titles=true`, for a page that
+        searches them.
+
+        Each variant has its own `ETag`. Send it back as `If-None-Match` and an
+        unchanged reply answers 304 with no body.
+      tags: [dashboard]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: titles
+          in: query
+          required: false
+          description: Add the `number` and `title` columns.
+          schema:
+            type: boolean
+            default: false
+        - name: If-None-Match
+          in: header
+          required: false
+          description: The `ETag` of the reply already held.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The closed items kept so far.
+          headers:
+            ETag:
+              description: Changes whenever the reply does.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClosedIssuesCompact"
+        "304":
+          description: The reply is the one `If-None-Match` names.
+        "400":
+          description: "`titles` is not true or false."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           description: No valid session cookie or token was presented.
           content:
@@ -5083,6 +5162,68 @@ paths:
                 $ref: "#/components/schemas/ClosedPullRequests"
         "304":
           description: The list is the one `If-None-Match` names.
+        "401":
+          description: No valid session cookie or token was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/pull-requests/closed/compact:
+    get:
+      operationId: listClosedPullRequestsCompact
+      summary: List the closed pull requests in a compact form
+      x-sdk-excluded: "Shaped for the page's cards. API clients read listClosedPullRequests, which carries the same items."
+      x-mcp-excluded: "The same items as listClosedPullRequests, packed for the page's cards. MCP clients call that tool."
+      description: |
+        The same items as `listClosedPullRequests`, in the same order, with the same ones left
+        out, in a form that costs a page far less to download. Repositories,
+        authors and labels are each listed once, and `items` holds one array for
+        each field: row `i` is the `i`th entry of every array. `repo`,
+        `author` and the entries of `labels` are indexes into the lists, and an
+        item's forge is its repository's. Times are Unix seconds. The URL is not
+        carried.
+
+        `number` and `title` are there only with `titles=true`, for a page that
+        searches them.
+
+        Each variant has its own `ETag`. Send it back as `If-None-Match` and an
+        unchanged reply answers 304 with no body.
+      tags: [dashboard]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: titles
+          in: query
+          required: false
+          description: Add the `number` and `title` columns.
+          schema:
+            type: boolean
+            default: false
+        - name: If-None-Match
+          in: header
+          required: false
+          description: The `ETag` of the reply already held.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The closed items kept so far.
+          headers:
+            ETag:
+              description: Changes whenever the reply does.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClosedPullRequestsCompact"
+        "304":
+          description: The reply is the one `If-None-Match` names.
+        "400":
+          description: "`titles` is not true or false."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           description: No valid session cookie or token was presented.
           content:
@@ -12512,6 +12653,171 @@ components:
           type: [string, "null"]
           format: date-time
           description: When it merged. Null for one closed without merging.
+    ClosedIssuesCompact:
+      type: object
+      required: [windowDays, filling, repos, authors, labels, items]
+      properties:
+        windowDays:
+          type: integer
+          description: How many days back closed items are kept.
+          examples: [90]
+        filling:
+          type: boolean
+          description: True while a forge's first read of the window has not finished.
+        repos:
+          type: array
+          items:
+            $ref: "#/components/schemas/ClosedRepo"
+        authors:
+          type: array
+          items:
+            $ref: "#/components/schemas/ClosedAuthor"
+        labels:
+          type: array
+          items:
+            $ref: "#/components/schemas/Label"
+        items:
+          $ref: "#/components/schemas/ClosedIssueColumns"
+    ClosedIssueColumns:
+      type: object
+      description: One array for each field, all of the same length, newest close first.
+      required: [repo, author, labels, createdAt, closedAt, closeReason]
+      properties:
+        repo:
+          type: array
+          description: Index into `repos`.
+          items:
+            type: integer
+        author:
+          type: array
+          description: Index into `authors`.
+          items:
+            type: integer
+        labels:
+          type: array
+          description: Indexes into `labels`, one list for each item.
+          items:
+            type: array
+            items:
+              type: integer
+        createdAt:
+          type: array
+          description: Unix seconds.
+          items:
+            type: integer
+        closedAt:
+          type: array
+          description: Unix seconds.
+          items:
+            type: integer
+        closeReason:
+          type: array
+          description: Why each one closed. See `ClosedIssue`'s `closeReason`.
+          items:
+            type: string
+            enum: [completed, not_planned, unknown]
+        number:
+          type: array
+          description: Only with `titles=true`.
+          items:
+            type: integer
+        title:
+          type: array
+          description: Only with `titles=true`. Untrusted text from the forge.
+          items:
+            type: string
+    ClosedPullRequestsCompact:
+      type: object
+      required: [windowDays, filling, repos, authors, labels, items]
+      properties:
+        windowDays:
+          type: integer
+          description: How many days back closed items are kept.
+          examples: [90]
+        filling:
+          type: boolean
+          description: True while a forge's first read of the window has not finished.
+        repos:
+          type: array
+          items:
+            $ref: "#/components/schemas/ClosedRepo"
+        authors:
+          type: array
+          items:
+            $ref: "#/components/schemas/ClosedAuthor"
+        labels:
+          type: array
+          items:
+            $ref: "#/components/schemas/Label"
+        items:
+          $ref: "#/components/schemas/ClosedPullRequestColumns"
+    ClosedPullRequestColumns:
+      type: object
+      description: One array for each field, all of the same length, newest close first.
+      required: [repo, author, labels, createdAt, closedAt, mergedAt]
+      properties:
+        repo:
+          type: array
+          description: Index into `repos`.
+          items:
+            type: integer
+        author:
+          type: array
+          description: Index into `authors`.
+          items:
+            type: integer
+        labels:
+          type: array
+          description: Indexes into `labels`, one list for each item.
+          items:
+            type: array
+            items:
+              type: integer
+        createdAt:
+          type: array
+          description: Unix seconds.
+          items:
+            type: integer
+        closedAt:
+          type: array
+          description: Unix seconds.
+          items:
+            type: integer
+        mergedAt:
+          type: array
+          description: Unix seconds. Null for one closed without merging.
+          items:
+            type: [integer, "null"]
+        number:
+          type: array
+          description: Only with `titles=true`.
+          items:
+            type: integer
+        title:
+          type: array
+          description: Only with `titles=true`. Untrusted text from the forge.
+          items:
+            type: string
+    ClosedRepo:
+      type: object
+      required: [forge, repo]
+      properties:
+        forge:
+          $ref: "#/components/schemas/Forge"
+        repo:
+          type: string
+          description: The repository as "owner/name".
+    ClosedAuthor:
+      type: object
+      required: [forge, login, avatarUrl]
+      properties:
+        forge:
+          $ref: "#/components/schemas/Forge"
+        login:
+          type: string
+        avatarUrl:
+          type: string
+          description: Empty where the forge supplies none.
     ClosedIssues:
       type: object
       required: [windowDays, filling, items]

@@ -19,10 +19,10 @@ type closedIssuesReply struct {
 
 // handleClosedIssues serves the issues closed in the last 90 days from the
 // ledger the polls fill. It reads no forge, so a page that opens costs no
-// request.
+// request. The list is long and changes rarely, so it carries an ETag.
 func handleClosedIssues(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, resolveClosedIssuesFor(r.Context(), deps))
+		writeJSONWithETag(w, r, resolveClosedIssuesFor(r.Context(), deps), "could not write closed issues")
 	}
 }
 

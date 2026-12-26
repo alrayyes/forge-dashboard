@@ -1,11 +1,7 @@
 package api
 
 import (
-	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"net/http"
 	"slices"
 	"time"
@@ -26,23 +22,7 @@ type closedPullRequestsReply struct {
 // long and changes rarely, so it carries an ETag.
 func handleClosedPullRequests(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		var body bytes.Buffer
-		if err := json.NewEncoder(&body).Encode(resolveClosedPullRequestsFor(r.Context(), deps)); err != nil {
-			serverError(w, r, err, "could not write closed pull requests")
-
-			return
-		}
-		sum := sha256.Sum256(body.Bytes())
-		etag := `"` + hex.EncodeToString(sum[:16]) + `"`
-		w.Header().Set("ETag", etag)
-		w.Header().Set("Cache-Control", "private, no-cache")
-		if r.Header.Get("If-None-Match") == etag {
-			w.WriteHeader(http.StatusNotModified)
-
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write(body.Bytes())
+		writeJSONWithETag(w, r, resolveClosedPullRequestsFor(r.Context(), deps), "could not write closed pull requests")
 	}
 }
 
