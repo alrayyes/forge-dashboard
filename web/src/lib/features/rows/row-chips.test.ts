@@ -238,6 +238,31 @@ describe('a confirmed conflict', () => {
   });
 });
 
+describe('a stopped auto-merge', () => {
+  const refused = pr({
+    autoMerge: { state: 'stopped', code: 'merge_refused', message: 'No.' },
+  });
+
+  test.each([
+    ['the row', true, ''],
+    ["the dialog's header", false, 'dialog-'],
+  ])('draws the Stopped chip and its reason on %s', (_, onRow, scope) => {
+    const facts = chips({ idScope: () => scope }).mergeFacts(refused, onRow);
+    expect(mergeParts(facts)).toEqual({
+      pill: { status: 'stopped', label: 'Stopped', earlier: '' },
+      where: {
+        text: 'No.',
+        id: `${scope}stopped-reason-github-demo_howner-demo_hrepo-7`,
+      },
+    });
+  });
+
+  test('is left out of the header of a settled pull request', () => {
+    const c = chips({ isSettled: () => true });
+    expect(c.mergeFacts(refused, false).stopped).toBeUndefined();
+  });
+});
+
 describe('the earlier-data marker', () => {
   const stale = pr({
     status: { code: 'forge_unreachable', message: 'Old data.' },

@@ -106,7 +106,8 @@ export function createDialogHeader<Related>(page: DialogHeaderPage<Related>) {
     status: HTMLElement | null,
   ): string[] | null {
     const chip = page.armedChipOf(item);
-    if (!chip) return null;
+    // The header's Stopped chip already says it, so nothing below does (#6482).
+    if (!chip || stoppedReasonId(item)) return null;
     const reason = stoppedCiReason(item);
     if (reason && !status?.textContent?.includes(reason)) chip.detail = reason;
     return armedDetails(chip);
@@ -127,6 +128,11 @@ export function createDialogHeader<Related>(page: DialogHeaderPage<Related>) {
   }
 
   // The armed wait, said in the Auto-merge row of the Automation card (#7281).
+  // The reason beside the header's Stopped chip, for the switch to name.
+  function stoppedReasonId(item: PullRequestItem): string | undefined {
+    return page.inDialogScope(() => page.mergeFacts(item, false)).stopped?.id;
+  }
+
   // Null where there is no switch, which leaves the words in the status block.
   function armedWords(item: PullRequestItem): string[] | null {
     if (page.isSettled(item) || !page.hasAutoMergeSwitch(item)) return null;
@@ -155,5 +161,11 @@ export function createDialogHeader<Related>(page: DialogHeaderPage<Related>) {
     };
   }
 
-  return { detailsStatus, dialogStatus, armedWords, conflict };
+  return {
+    detailsStatus,
+    dialogStatus,
+    armedWords,
+    stoppedReasonId,
+    conflict,
+  };
 }

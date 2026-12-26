@@ -12,8 +12,9 @@ point.
 
 In the pop-up, Auto-merge is the first row of the **Automation** card, with
 **Auto-update** under it. While auto-merge waits or has stopped, the row says
-what it waits for or why it stopped. On a closed pull request it is off and
-says that the pull request is closed.
+what it waits for or why it stopped. A **Stopped** chip and its reason are at
+the top of the pop-up instead, as on the pull request list. On a closed pull
+request the switch is off and says that the pull request is closed.
 
 It stays hidden when the forge itself refuses it. A pull request stacked on
 another one targets that branch, not main, so it usually has nothing to wait
