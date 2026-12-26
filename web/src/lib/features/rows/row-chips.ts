@@ -354,6 +354,8 @@ export function createRowChips(page: RowChipsPage) {
     status: NonNullable<PullRequestItem['status']>,
   ) {
     if (isSaidAbove(status)) return true;
+    // A stack's numbered steps say the order (#5879).
+    if (status.code === 'stacked') return !!item.stack;
     if (status.reason === 'draft') return item.draft;
     return (
       status.reason === 'ci_failing' &&
@@ -416,9 +418,6 @@ export function createRowChips(page: RowChipsPage) {
         !!status.action &&
         status.action !== 'update_branch' &&
         !findAction(item, 'cancel_auto_merge'),
-      // A stacked pull request's reason is a sentence, and the row gives it
-      // the width of the row (#4775).
-      stacked: status.code === 'stacked',
       // The block took the Conflicting pill's place, so it carries the same
       // earlier-answer claim while the forge can't be asked (#3994, #4655).
       earlier:

@@ -611,10 +611,8 @@ repository name of 34 characters, owner included, is cut in either column.
 Rows with every column filled share one column width. A row
 that's missing its comment counts, its action or both can widen its repository
 column to fit the longest name in the list, up to 376px (23.5rem), where there is
-room. A list with stacked pull requests makes the column 56px wider at every
-width, and takes that from the titles. A stacked row's indent
-comes out of that column, so even a row three steps deep shows as much of its
-repository name as a row in a list without stacks.
+room. A row in a stack group shows its step number in the column instead, and
+the group's header names the repository once.
 
 A repository name that is too long for its column is cut with an ellipsis. Hover
 it and the whole `owner/name` shows as hover text, the same as a cut pull
@@ -844,7 +842,7 @@ group. With none hidden, neither the button nor the group shows.
 The row shows what the server holds for the pull request, so its CI and merge
 state can be old, and opening the list asks no forge
 for anything. It leaves out what needs live state: the linked-issue pills,
-the attribute chips, the status block, a waiting chip, a stack's lines and every
+the attribute chips, the status block, a waiting chip, a stack's header and every
 action but Restore.
 
 Press a pull request in the list to read it in the pop-up; it stays hidden. The

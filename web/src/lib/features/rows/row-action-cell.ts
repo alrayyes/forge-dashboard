@@ -47,8 +47,14 @@ export function createRowActionCell(page: {
     if (findAction(pr, 'cancel_renovate_rebase'))
       return page.cancelRenovateRebase(pr);
     if (findAction(pr, 'dependabot_rebase')?.blocked) return dependabot(pr);
-    return findAction(pr, 'merge')?.blocked ? mergeCell : null;
+    return findAction(pr, 'merge')?.blocked && !waitsOnEarlierStep(pr)
+      ? mergeCell
+      : null;
   }
+
+  // A step of a stack behind an earlier one has no Merge to show (#5879).
+  const waitsOnEarlierStep = (pr: PullRequestItem) =>
+    !!pr.stack && !!pr.stackedOn;
 
   // The row's action column: the primary action (the same one the footer
   // lists first), or, with no primary and Merge locked, the greyed Merge with

@@ -40,7 +40,7 @@ requests appear as one group above the main list under a **Hidden (N)** heading.
 The row shows what the server holds, so its CI and merge state can be old, and
 opening the list asks no forge for anything. It leaves out what needs live
 state: the linked-issue pills, the attribute chips, the status block, a waiting
-chip, a stack's lines and every action but **Restore**.
+chip, a stack's header and every action but **Restore**.
 
 Press a hidden pull request to read it in the pop-up. It stays hidden. The pop-up
 says so and has **Restore this pull request** in place of the other actions.

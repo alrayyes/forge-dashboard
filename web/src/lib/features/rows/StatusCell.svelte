@@ -85,8 +85,6 @@ values.
     /** What the pull request is waiting on or blocked by; null for nothing. */
     status:
       | (ComponentProps<typeof StatusBlock> & {
-          /** A stacked reason, which the row gives its width (#4775). */
-          stacked: boolean;
           /** The earlier-answer words, while the forge can't be asked. */
           earlier: string | null;
         })
@@ -188,7 +186,7 @@ values.
         /></div>{:else if mergeState}<MergeState
       merge={mergeState}
     />{/if}{#if status}<div
-      class={`status-area${status.stacked ? " status-area-stacked" : ""}`}
+      class="status-area"
       data-claim={status.earlier ? "carried_over" : undefined}
       title={status.earlier ?? undefined}
     ><StatusBlock

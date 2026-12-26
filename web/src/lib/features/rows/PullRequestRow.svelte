@@ -1,9 +1,9 @@
 <script lang="ts" generics="T">
   // A pull request row: its element, with the key the live updates find it
   // by, and the repository, the title with its labels, closing and referenced
-  // issues and release details, the author, times and status cell, the arrow
-  // and a stacked row's band. Some of these nodes move with the width of the
-  // list (place-notes.ts). No text between the elements, as the row's grid and
+  // issues and release details, the author, times and status cell and the
+  // arrow. Some of these nodes move with the width of the list
+  // (place-notes.ts). No text between the elements, as the row's grid and
   // flex cells expect.
   import type { ComponentProps } from "svelte";
   import { type Waiting, waitingDays } from "#lib/data/outside-contributor.js";
@@ -21,7 +21,6 @@
   import OutsideContributorChip from "#lib/OutsideContributorChip.svelte";
   import RepositoryCell from "./RepositoryCell.svelte";
   import type { RowFields } from "./row-fields.js";
-  import StackLines from "./StackLines.svelte";
   import StatusCell from "./StatusCell.svelte";
   import TitleAndLabels from "./TitleAndLabels.svelte";
 
@@ -51,7 +50,8 @@
     mergeAction,
     chips,
     status,
-    stack,
+    step,
+    waitsOn,
     closeLock,
     queue,
     close,
@@ -104,8 +104,10 @@
       onOpenRelated?: (triggerId: string) => void;
       /** The Releases page's version and behind note end the title cell. */
       release: boolean;
-      /** A stacked row's lines; null where the pull request is in no stack. */
-      stack: ComponentProps<typeof StackLines> | null;
+      /** Which step of its stack the row is; unset outside one. */
+      step?: RepoProps["step"];
+      /** Why a step of a stack can't merge yet, for a screen reader only. */
+      waitsOn?: string;
       /** Why the queued checks don't start: no runner is online (#8058). */
       runnerWait?: string;
     } = $props();
@@ -115,7 +117,7 @@
      Prettier would add some between the cells, and an ignore comment covers
      one node, so a block that always draws makes them one. -->
 <!-- prettier-ignore -->
-{#if item}<div class="row" data-pr-key={rowKey}><RepositoryCell {item} {logoUrl} {titleHover} {fields} /><div
+{#if item}<div class="row" data-pr-key={rowKey}><RepositoryCell {item} {logoUrl} {titleHover} {fields} {step} /><div
     class="title-cell"
   ><TitleAndLabels
       {...title}
@@ -142,7 +144,7 @@
         onmore={onOpenRelated}
         moreName={(count) =>
           `${count} more linked ${count === 1 ? 'issue' : 'issues'}, opens the related list`}
-      /><ShippedPill model={shippedModel(item.shippedIn, { forge: item.forge, repo: item.repo })} idBase="shipped-{domSafeId(rowKey)}" />{#if commentCount(review.item) > 0}<ReviewPill {...review} />{/if}{#if release}<ReleaseDetails {item} />{/if}{#if runnerWait}<p class="runner-wait">{runnerWait}</p>{/if}</div><div
+      /><ShippedPill model={shippedModel(item.shippedIn, { forge: item.forge, repo: item.repo })} idBase="shipped-{domSafeId(rowKey)}" />{#if commentCount(review.item) > 0}<ReviewPill {...review} />{/if}{#if release}<ReleaseDetails {item} />{/if}{#if runnerWait}<p class="runner-wait">{runnerWait}</p>{/if}{#if waitsOn}<span class="sr-only">{waitsOn}</span>{/if}</div><div
     class="row-meta"
   ><AuthorAndTimes
       {item}
@@ -171,9 +173,7 @@
       {open}
       {ci}
       {merge}
-    /></div><div class="go">→</div>{#if stack}<div class="stack-band"><div
-        class="stack-info"
-      ><StackLines {...stack} /></div></div>{/if}</div>{/if}
+    /></div><div class="go">→</div></div>{/if}
 
 <style>
   /* A line of its own under the title and its chips. */

@@ -44,27 +44,18 @@ describe('listEntries', () => {
     ]);
   });
 
-  test('keeps a stack whole, saying which members matched and how deep each sits', () => {
+  test('keeps a stack whole, saying which members matched', () => {
     const [bottom, top] = stack(1, 2);
 
     expect(listEntries([top], [bottom, top], true)).toEqual([
       {
         kind: 'stack',
         members: [
-          { item: bottom, matched: false, depth: 0 },
-          { item: top, matched: true, depth: 1 },
+          { item: bottom, matched: false },
+          { item: top, matched: true },
         ],
       },
     ]);
-  });
-
-  test('indents no further than three steps', () => {
-    const rows = stack(1, 6);
-    const [entry] = listEntries(rows, rows, true);
-
-    expect(entry.kind === 'stack' && entry.members.map((m) => m.depth)).toEqual(
-      [0, 1, 2, 3, 3, 3],
-    );
   });
 
   test('does not stack a list that has no stacks, such as issues', () => {
@@ -149,9 +140,9 @@ describe('listGroups', () => {
       {
         kind: 'stack',
         members: [
-          { item: rows[0], matched: false, depth: 0 },
-          { item: rows[1], matched: true, depth: 1 },
-          { item: rows[2], matched: true, depth: 2 },
+          { item: rows[0], matched: false },
+          { item: rows[1], matched: true },
+          { item: rows[2], matched: true },
         ],
       },
     ]);

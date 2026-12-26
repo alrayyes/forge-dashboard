@@ -5,7 +5,6 @@ import { render } from 'vitest-browser-svelte';
 import '../../../../.storybook/app-styles.ts';
 // For their styles: the pills below are drawn from static markup.
 import './ReviewPill.svelte';
-import './StackLines.svelte';
 import { shippedModel } from '../../shipped-in.js';
 import CiPill from '../../ui/CiPill.svelte';
 import { ciPillModel } from '../../ui/ci-pill-model.js';
@@ -79,7 +78,6 @@ const BOXED: {
     'rebase-all-button',
     'linked-pr-more',
     'review-pill',
-    'stack-chip',
     'filter-pill',
     'filter-toggle',
     'clear-filters',

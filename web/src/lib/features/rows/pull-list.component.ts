@@ -37,28 +37,17 @@ const status = {
   message: 'Behind the base branch.',
   next: 'Update the branch.',
   fix: true,
-  stacked: false,
   earlier: null,
 };
-
-const stackOf = (number: number) => ({
-  item: { number, stack: { position: 2, size: 2 }, stackedOn: { number: 1 } },
-  listId: `stack-members-${number}`,
-  members: [
-    { number: 1, title: 'Bottom' },
-    { number, title: 'Top' },
-  ],
-});
 
 type Layout = { oneLine: boolean; phone: boolean };
 
 const stacked = (...rows: One[]): Part => ({
   kind: 'stack',
-  members: rows.map(({ row, built, drawn }, depth) => ({
+  members: rows.map(({ row, built, drawn }) => ({
     row,
     built,
     drawn,
-    depth,
     matched: true,
   })),
 });
@@ -101,9 +90,9 @@ test('headings, rows and stacks are the children of the list, in order', () => {
 
   draw([heading(3), row(5), stacked(row(1), row(2))]);
 
-  expect([...el.children].map((c) => c.tagName)).toEqual(['H3', 'DIV', 'UL']);
+  expect([...el.children].map((c) => c.tagName)).toEqual(['H3', 'DIV', 'DIV']);
   expect(
-    [...el.querySelectorAll<HTMLElement>('ul > li > .row')].map(
+    [...el.querySelectorAll<HTMLElement>('ol > li > .row')].map(
       (r) => r.dataset.prKey?.split('#')[1],
     ),
   ).toEqual(['1', '2']);
@@ -183,18 +172,6 @@ for (const [what, find] of [
     expect(now).not.toBe(held);
     expect(document.activeElement).toBe(now);
   });
-
-test('focus on the stack chip survives a redraw that moves it', () => {
-  const { el, draw } = setup();
-  draw([row(2, { stack: stackOf(2) })], wide);
-  const chip = one(el, '.stack-chip');
-  chip.focus();
-
-  draw([row(2, { stack: stackOf(2) })], phone);
-  expect(document.activeElement).toBe(chip);
-  draw([row(2, { stack: stackOf(2) })], wide);
-  expect(document.activeElement).toBe(chip);
-});
 
 test('focus the board moves while it draws is left where it put it', () => {
   const { el, draw } = setup();
@@ -291,81 +268,43 @@ test('a kept CI pill opens what the last draw said', () => {
   expect(opened).toEqual(['pipeline New']);
 });
 
-test('a stack block that leaves a phone card leaves nothing behind', () => {
-  const { el, draw } = setup();
-  draw([row(2, { stack: stackOf(2) })], phone);
-  expect(el.querySelector('.title-cell > .stack-info')).not.toBeNull();
-
-  draw([row(2)], phone);
-
-  expect(el.querySelector('.stack-info')).toBeNull();
-  expect(el.querySelector('.stack-band')).toBeNull();
-
-  draw([row(2, { stack: stackOf(2) })], phone);
-
-  expect(el.querySelectorAll('.stack-info')).toHaveLength(1);
-  expect(el.querySelector('.title-cell > .stack-info')).not.toBeNull();
-});
-
 test('a kept row moves its nodes as the layout and its status say', () => {
   const { el, draw } = setup();
-  const stackedReason = { ...status, stacked: true };
-  draw([row(2, { stack: stackOf(2) })], oneLine);
+  draw([row(2)], oneLine);
   const kept = rowOf(el, 2);
 
-  draw([row(2, { stack: stackOf(2), status })], oneLine);
+  draw([row(2, { status })], oneLine);
 
   expect(el.querySelectorAll('.status-area')).toHaveLength(1);
   expect(kept.querySelector('.title-cell > .status-area')).not.toBeNull();
 
-  draw([row(2, { stack: stackOf(2), status: stackedReason })], wide);
+  draw([row(2, { status })], wide);
 
   expect(kept.querySelectorAll('.status-area')).toHaveLength(1);
-  expect(
-    kept.querySelector(':scope > .stack-band > .status-area'),
-  ).not.toBeNull();
-
-  draw([row(2, { stack: stackOf(2), status })], wide);
-
   expect(kept.querySelector('.status-cell > .status-area')).not.toBeNull();
-  expect(kept.querySelectorAll(':scope > .stack-band')).toHaveLength(1);
   expect(kept.querySelectorAll('.attr-cluster')).toHaveLength(1);
   expect(kept.querySelector('.state-group > .attr-cluster')).not.toBeNull();
 
   draw([row(2)], oneLine);
 
-  expect(el.querySelector('.status-area, .stack-info')).toBeNull();
+  expect(el.querySelector('.status-area')).toBeNull();
 });
 
 test('a resize moves the nodes of a row that was drawn twice', () => {
   const { el, draw } = setup();
-  draw([row(2, { stack: stackOf(2), status })], phone);
-  draw([row(2, { stack: stackOf(2), status })], phone);
+  draw([row(2, { status })], phone);
+  draw([row(2, { status })], phone);
 
   cells.placeNotes(rowOf(el, 2), wide);
 
-  expect(el.querySelector('.stack-band > .stack-info')).not.toBeNull();
   expect(el.querySelector('.status-cell > .status-area')).not.toBeNull();
-});
-
-test('a redraw closes the stack members again', () => {
-  const { el, draw } = setup();
-  draw([row(2, { stack: stackOf(2) })]);
-  one(el, '.stack-chip').click();
-  flushSync();
-  expect(one(el, '.stack-members').hidden).toBe(false);
-
-  draw([row(2, { stack: stackOf(2) })]);
-
-  expect(one(el, '.stack-members').hidden).toBe(true);
-  expect(one(el, '.stack-chip').getAttribute('aria-expanded')).toBe('false');
 });
 
 test('a member is dimmed, and says why once, only while filtered out', () => {
   const { el, draw } = setup();
   const filtered = (matched: boolean): Part => ({
     kind: 'stack',
-    members: [{ ...row(1), depth: 0, matched }],
+    members: [{ ...row(1), matched }],
   });
   const said = () =>
     rowOf(el, 1).textContent?.split("Doesn't match the filters.").length;

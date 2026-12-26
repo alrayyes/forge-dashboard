@@ -145,6 +145,21 @@ test('a built main control is appended after Update branch, so it stands to its 
   expect(part.built.actions).toEqual([built]);
 });
 
+// #5879: a waiting step says why to a screen reader only, not in a note.
+test('a step of a stack carries the reason it waits', () => {
+  const message = 'Stacked on #3. Merge that one first.';
+  const blocked = [{ action: 'merge', blocked: { code: 'stacked', message } }];
+  const { part } = mergeRow(
+    'success',
+    {},
+    { stack: { position: 2, size: 2 }, allowedActions: blocked },
+  );
+  expect(part.row.waitsOn).toBe(message);
+  expect(
+    mergeRow('success', {}, { allowedActions: blocked }).part.row.waitsOn,
+  ).toBeUndefined();
+});
+
 test("a pull request row's +N opens its dialog at the Related band", () => {
   const { parts: p, openDetailsDialog } = parts();
   p.pullPart(pr).row.onOpenRelated?.('x');

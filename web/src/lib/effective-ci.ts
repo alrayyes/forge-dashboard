@@ -21,7 +21,7 @@ export type SnapshotCi = {
   failingCi?: boolean;
   // Pending with every check waiting for a runner.
   queuedOnly?: boolean;
-  runAwaitingApproval?: string;
+  runAwaitingApproval?: string | null;
 };
 
 export type EffectiveCi = {

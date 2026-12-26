@@ -99,7 +99,6 @@ const singleUserSpecs = [
   '**/review-requested-pill.spec.ts',
   '**/linked-pull-request-pipeline.spec.ts',
   '**/stacked-prs.spec.ts',
-  '**/stack-note-width.spec.ts',
   '**/update-branch-one-place.spec.ts',
   '**/one-solid-per-row.spec.ts',
   '**/fixed-action-slots.spec.ts',

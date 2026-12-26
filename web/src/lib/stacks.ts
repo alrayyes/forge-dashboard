@@ -8,7 +8,7 @@ export type StackItem = {
   forge: string;
   repo: string;
   number: number;
-  stack?: { position: number; size: number } | null;
+  stack?: { position: number; size: number; id?: string } | null;
   stackedOn?: { number: number } | null;
 };
 
@@ -39,6 +39,16 @@ function rootKey<T extends StackItem>(
   return keyOf(current);
 }
 
+// The server names the stack; following the parents is only for a payload
+// without the name. A parent the list wasn't sent (hidden, a draft) would
+// split the stack in two that way.
+function stackKey<T extends StackItem>(
+  item: T,
+  byKey: Map<string, T>,
+): string | null {
+  return item.stack?.id ?? rootKey(item, byKey);
+}
+
 function byPosition<T extends StackItem>(a: T, b: T): number {
   return (
     (a.stack?.position ?? 0) - (b.stack?.position ?? 0) || a.number - b.number
@@ -56,7 +66,7 @@ export function arrange<T extends StackItem>(
   const matchedKeys = new Set(matched.map(keyOf));
   const stacks = new Map<string, T[]>();
   for (const item of all) {
-    const root = rootKey(item, byKey);
+    const root = stackKey(item, byKey);
     if (root === null) continue;
     const members = stacks.get(root);
     if (members) members.push(item);
@@ -66,7 +76,7 @@ export function arrange<T extends StackItem>(
   const out: Entry<T>[] = [];
   const emitted = new Set<string>();
   for (const item of matched) {
-    const root = rootKey(item, byKey);
+    const root = stackKey(item, byKey);
     if (root === null) {
       out.push({ kind: 'single', item });
       continue;
@@ -111,12 +121,4 @@ export function pagesOf<E extends Entry<unknown>>(
   }
   if (current.length > 0) pages.push(current);
   return pages;
-}
-
-// Every open pull request in the same stack as `item`, bottom first.
-export function stackMembers<T extends StackItem>(item: T, all: T[]): T[] {
-  const byKey = new Map(all.map((i) => [keyOf(i), i]));
-  const root = rootKey(item, byKey);
-  if (root === null) return [item];
-  return all.filter((i) => rootKey(i, byKey) === root).sort(byPosition);
 }

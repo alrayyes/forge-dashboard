@@ -52,7 +52,7 @@ export type PullPart<T> =
   | {
       kind: 'stack';
       /** A member the filters left out is not `matched`. */
-      members: (PullRow<T> & { depth: number; matched: boolean })[];
+      members: (PullRow<T> & { matched: boolean })[];
     };
 
 type Filled<T> = PullRow<T> & { matched?: boolean };
@@ -65,7 +65,7 @@ interface Filling {
   why: HTMLElement | null;
 }
 
-const ROWS = ':scope > .row, :scope > ul.stack-group > li > .row';
+const ROWS = ':scope > .row, :scope > div.stack-group > ol > li > .row';
 
 const within = (row: HTMLElement, selector: string) =>
   row.querySelector<HTMLElement>(selector) as HTMLElement;
@@ -217,7 +217,6 @@ export function createPullRows() {
         return {
           ...row,
           item: { ...row.item },
-          stack: row.stack && { ...row.stack },
           review: { ...row.review, item: { ...row.review.item } },
           actions:
             built.leading.length + built.actions.length > 0 ||
@@ -240,7 +239,7 @@ export function createPullRows() {
           kind: 'stack',
           members: said.members.map((member) => {
             const row = rowLine(member);
-            return { item: row.item, depth: member.depth, row };
+            return { item: row.item, matched: member.matched, row };
           }),
         };
       }
