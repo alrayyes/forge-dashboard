@@ -24,7 +24,8 @@ export function createMilestonesList({
   searched,
 }: {
   query: () => MilestoneQuery;
-  // The server gave another page than the one asked for: the last one.
+  // The page on screen is not the one asked for: the server gave the last one,
+  // or a page turn failed.
   given: (page: number) => void;
   // Rows for another search are about to be drawn.
   searched: () => void;
@@ -38,14 +39,23 @@ export function createMilestonesList({
   let pause: ReturnType<typeof setTimeout> | undefined;
 
   function failed(wanted: MilestoneQuery, why: string) {
-    if (!shown) phase = 'error';
+    if (!shown) {
+      phase = 'error';
+      message = why;
+      return;
+    }
     // A failed re-read of the rows on screen says nothing.
-    message = shown && same(wanted, shown.query) ? '' : why;
+    message = same(wanted, shown.query) ? '' : why;
+    // A page turn that failed goes back, so a later read doesn't move on.
+    const { page } = shown.query;
+    if (wanted.page !== page && same({ ...wanted, page }, shown.query))
+      given(page);
   }
 
   function take(wanted: MilestoneQuery, read: Ready) {
     const before = shown?.query.filters.search.trim() ?? '';
-    shown = { query: wanted, read };
+    // Kept with the page the server gave, which is the one on screen.
+    shown = { query: { ...wanted, page: read.page }, read };
     phase = 'ready';
     message = '';
     if (read.page !== wanted.page) given(read.page);

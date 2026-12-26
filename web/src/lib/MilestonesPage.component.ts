@@ -368,14 +368,64 @@ test('a pick that cannot be read says why and keeps the list', async () => {
   await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
 });
 
+// Fails every ask from here on. Resolves a task after a failure's reason has
+// been read, by which time the page has handled it.
+function fail() {
+  return new Promise<void>((handled) => {
+    window.fetch = (async () => {
+      const res = json({ error: 'The forge is down.' }, 502);
+      const read = res.json.bind(res);
+      res.json = async () => {
+        const reason = await read();
+        // Runs after the microtasks that carry the reason to the page.
+        setTimeout(handled);
+        return reason;
+      };
+      return res;
+    }) as unknown as typeof fetch;
+  });
+}
+
 test('a failed re-read keeps the list and says nothing', async () => {
   await open();
-  window.fetch = (async () =>
-    json({ error: 'The forge is down.' }, 502)) as unknown as typeof fetch;
+  const handled = fail();
   reread();
-  await new Promise((done) => setTimeout(done, 0));
+  await handled;
   expect(rows()).toHaveLength(4);
   expect(document.querySelector('[role="alert"]')).toBeNull();
+});
+
+test('a failed re-read of a page the server moved to says nothing', async () => {
+  let shrunk = false;
+  await open((query) => (shrunk ? body(many(1, 25)) : thirty(query)));
+  await userEvent.click(
+    page.getByRole('button', { name: 'Next', exact: true }),
+  );
+  await expect.poll(() => rows().length).toBe(5);
+  shrunk = true;
+  reread();
+  await expect.poll(() => rows().length).toBe(25);
+  const handled = fail();
+  reread();
+  await handled;
+  expect(document.querySelector('[role="alert"]')).toBeNull();
+});
+
+test('a page turn that fails leaves the reader on the page shown', async () => {
+  await open(thirty);
+  const answer = window.fetch;
+  fail();
+  await userEvent.click(
+    page.getByRole('button', { name: 'Next', exact: true }),
+  );
+  await expect
+    .element(page.getByRole('alert'))
+    .toHaveTextContent('The forge is down.');
+  window.fetch = answer;
+  reread();
+  expect(lastQuery().get('page')).toBe('1');
+  await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+  expect(rows()).toHaveLength(25);
 });
 
 test('the milestone title, by click, Enter and Space, and a click on the row body open the milestone dialog (#8437, #8493)', async () => {
