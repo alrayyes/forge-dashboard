@@ -699,6 +699,11 @@ CSS, the font `<link rel="preload">` tags and `@font-face` files being
 served, no external loads, a distinct description on every page, and
 `noindex`.
 
+`web/package.json` declares `sideEffects`, so the build drops the parts of a
+feature's `index.ts` a page doesn't use. A module that does something just by
+being imported (`import "./x"`) has to be listed there, or the build drops it. `web/src/side-effects.test.ts`
+fails when one is missing.
+
 Two things to know. Unit tests live under `web/src` (or `scripts/`, for the
 helpers the e2e specs import), not `tests/`, because Playwright picks up any
 `tests/*.test.ts` and a bare `bun test` fails on Playwright specs. And
