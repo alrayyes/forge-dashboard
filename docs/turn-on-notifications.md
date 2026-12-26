@@ -2,7 +2,7 @@
 
 Notifications tell you about things that need you while the board is closed: a
 main branch going red, a review request, a new security alert, a run waiting
-for approval. Each device has a switch.
+for approval, a scheduled run that fails. Each device has a switch.
 
 ## Turn them on
 
@@ -27,6 +27,11 @@ Under **Tell me when**, each switch saves as you press it:
   secret or code scanning alert arrives by webhook and names the repository,
   never the secret.
 - **A run waits for approval.**
+- **A scheduled run fails.** On by default. One notice when a workflow starts
+  failing, none again until it has passed. A
+  [hidden line](failed-scheduled-runs-under-needs-you.md), or a repository whose
+  pull requests you ignore, sends nothing. Neither does a failure the board
+  already knew about when you upgraded.
 
 These choices cover every device. A notice names the repository and what
 happened, never a commit, pull request or alert title. Tap it for that

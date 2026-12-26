@@ -46,7 +46,8 @@ func (s *Store) PushPreferences(ctx context.Context) (push.Preferences, bool, er
 	if err != nil {
 		return push.Preferences{}, false, fmt.Errorf("settings: read push preferences: %w", err)
 	}
-	var p push.Preferences
+	// A kind added after the choices were saved keeps its default.
+	p := push.DefaultPreferences()
 	if err := json.Unmarshal([]byte(raw), &p); err != nil {
 		return push.Preferences{}, false, fmt.Errorf("settings: decode push preferences: %w", err)
 	}

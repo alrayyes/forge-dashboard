@@ -2,6 +2,8 @@ package settings
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 
@@ -22,6 +24,7 @@ const scheduledRunsSchema = `
 		commit_sha TEXT NOT NULL,
 		finished_at INTEGER NOT NULL,
 		failing_since INTEGER NOT NULL DEFAULT 0,
+		announced INTEGER NOT NULL DEFAULT 0,
 		PRIMARY KEY (forge, repo_full_name, workflow)
 	);
 `
@@ -32,6 +35,14 @@ func (s *Store) dateScheduledFailures(ctx context.Context) error {
 	return s.addColumn(ctx, "scheduled_runs", "failing_since", "scheduled failure streaks",
 		`ALTER TABLE scheduled_runs ADD COLUMN failing_since INTEGER NOT NULL DEFAULT 0`,
 		`UPDATE scheduled_runs SET failing_since = finished_at WHERE failed`)
+}
+
+// keepAnnouncedFailures adds the column that says a streak has been told to a
+// database made before it existed. The failures already kept are not news.
+func (s *Store) keepAnnouncedFailures(ctx context.Context) error {
+	return s.addColumn(ctx, "scheduled_runs", "announced", "scheduled failure notices",
+		`ALTER TABLE scheduled_runs ADD COLUMN announced INTEGER NOT NULL DEFAULT 0`,
+		`UPDATE scheduled_runs SET announced = 1 WHERE failed`)
 }
 
 // RecordScheduledRun keeps run unless a newer one of its workflow is kept
@@ -57,7 +68,8 @@ func (s *Store) RecordScheduledRun(ctx context.Context, run dashboard.ScheduledR
 			failing_since = CASE
 				WHEN excluded.failed AND scheduled_runs.failed THEN scheduled_runs.failing_since
 				ELSE excluded.failing_since
-			END
+			END,
+			announced = CASE WHEN excluded.failed AND scheduled_runs.failed THEN scheduled_runs.announced ELSE 0 END
 		WHERE excluded.run_id > scheduled_runs.run_id
 			OR (excluded.run_id = scheduled_runs.run_id AND excluded.finished_at > scheduled_runs.finished_at)`,
 		string(run.Forge), run.Repo, run.Workflow, run.RunID, run.Failed, run.URL, run.Commit, finished, since)
@@ -66,6 +78,29 @@ func (s *Store) RecordScheduledRun(ctx context.Context, run dashboard.ScheduledR
 	}
 
 	return nil
+}
+
+// ClaimScheduledFailure marks the workflow's streak of failures as told. It
+// answers true, with the streak's date, only to the first caller of a streak:
+// false while the workflow passes, or once the streak is claimed.
+func (s *Store) ClaimScheduledFailure(ctx context.Context, forge dashboard.Forge, repo, workflow string) (dashboard.ScheduledRun, bool, error) {
+	run := dashboard.ScheduledRun{Forge: forge, Repo: repo, Workflow: workflow, Failed: true}
+	var since int64
+	err := s.db.QueryRowContext(ctx, `
+		UPDATE scheduled_runs SET announced = 1
+		WHERE forge = ? AND repo_full_name = ? AND workflow = ? AND failed AND NOT announced
+		RETURNING failing_since`, string(forge), repo, workflow).Scan(&since)
+	if errors.Is(err, sql.ErrNoRows) {
+		return dashboard.ScheduledRun{}, false, nil
+	}
+	if err != nil {
+		return dashboard.ScheduledRun{}, false, fmt.Errorf("settings: claim scheduled failure: %w", err)
+	}
+	if since != 0 {
+		run.FailingSince = time.Unix(since, 0).UTC()
+	}
+
+	return run, true, nil
 }
 
 // FailedScheduledRuns lists the workflows whose newest finished scheduled run

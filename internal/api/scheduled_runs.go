@@ -13,16 +13,25 @@ import (
 
 // applyScheduledDelivery keeps the finished scheduled run a delivery reports
 // and has the streams send again, since the run may move nothing else.
-func applyScheduledDelivery(ctx context.Context, store *settings.Store, service *dashboard.Service, run *dashboard.ScheduledRun) {
+func applyScheduledDelivery(ctx context.Context, recorder dashboard.ScheduledRunRecorder, service *dashboard.Service, run *dashboard.ScheduledRun) {
 	if run == nil {
 		return
 	}
-	if err := store.RecordScheduledRun(ctx, *run); err != nil {
+	if err := recorder.RecordScheduledRun(ctx, *run); err != nil {
 		slog.Warn("storing a scheduled run failed", "forge", run.Forge, "repo", run.Repo, "error", err)
 
 		return
 	}
 	service.Republish()
+}
+
+// scheduledRecorder is what a webhook delivery's scheduled run is handed to.
+func scheduledRecorder(deps Deps) dashboard.ScheduledRunRecorder {
+	if deps.ScheduledRuns != nil {
+		return deps.ScheduledRuns
+	}
+
+	return deps.SettingsStore
 }
 
 // addScheduledFailures puts each kept scheduled failure on its repository's

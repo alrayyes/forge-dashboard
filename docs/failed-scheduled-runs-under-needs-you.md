@@ -14,4 +14,7 @@ You can [hide the line](leaked-secrets-under-needs-you.md#hide-lines). Hiding
 covers the whole streak of failures: a nightly that keeps failing stays hidden,
 and after a pass the next failure shows.
 
+With [notifications](turn-on-notifications.md) on, the first failure of a
+streak also sends one.
+
 A GitHub repository needs the webhook, so one without it reports none.
