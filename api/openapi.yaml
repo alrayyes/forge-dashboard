@@ -1097,7 +1097,7 @@ paths:
       summary: The key a browser subscribes with and what to notify about
       description: |
         The public half of the server's push key, made on first use, and the
-        five choices every device shares. A device that has never been asked
+        six choices every device shares. A device that has never been asked
         gets the defaults: everything on but the green-again message.
         A signed-in browser session only.
       tags: [settings]
@@ -1133,7 +1133,7 @@ paths:
       x-mcp-excluded: "Cookie-session only: this device's own browser subscription; a token cannot take part."
       summary: Save what to be notified about
       description: |
-        Replaces the five choices. They count for every device that turned
+        Replaces the six choices. They count for every device that turned
         notifications on. A signed-in browser session only.
       tags: [settings]
       security: [{ cookieAuth: [] }]
@@ -1151,7 +1151,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/NotificationsResponse"
         "400":
-          description: The body was not the five choices.
+          description: The body was not the six choices.
           content:
             application/json:
               schema:
@@ -10353,7 +10353,12 @@ components:
       type: object
       description: Which events are worth a notification. One set for every device.
       required:
-        [branchRed, branchGreen, reviewRequested, securityAlert, runHeld]
+        - branchRed
+        - branchGreen
+        - reviewRequested
+        - securityAlert
+        - runHeld
+        - scheduledRunFailed
       properties:
         branchRed:
           type: boolean
@@ -10370,6 +10375,9 @@ components:
         runHeld:
           type: boolean
           description: A workflow run is held until someone approves it.
+        scheduledRunFailed:
+          type: boolean
+          description: A scheduled workflow starts failing. Sent once, not again until it has passed.
 
     NotificationsResponse:
       type: object

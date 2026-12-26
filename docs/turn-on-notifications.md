@@ -2,7 +2,7 @@
 
 Notifications tell you about things that need you while the board is closed: a
 main branch going red, a review request, a new security alert, a run waiting
-for approval. Each device has a switch.
+for approval, a failed scheduled run. Each device has a switch.
 
 ## Turn them on
 
@@ -27,14 +27,17 @@ Under **Tell me when**, each switch saves as you press it:
   secret or code scanning alert arrives by webhook and names the repository,
   never the secret.
 - **A run waits for approval.**
+- **A scheduled run fails.** On by default, once until it passes. Nothing for a
+  [hidden line](failed-scheduled-runs-under-needs-you.md), an ignored
+  repository or a failure from before you upgraded.
 
 These choices cover every device. A notice names the repository and what
 happened, never a commit, pull request or alert title. Tap it for that
 repository on **Branches**, with its alerts or pipeline open if that's the
 news, or the pull request to review.
 
-**The dashboard estimates this.** It compares one read with the next, so a
-change that reverts in between can be missed. A webhook redelivered after a
+**The dashboard estimates this.** It compares one read with the next, so a quickly
+reverted change can be missed. A webhook redelivered after a
 restart notifies again.
 
 ## On an iPhone or iPad
@@ -58,13 +61,11 @@ card shows the steps.
 - **Couldn't turn notifications on**: the server didn't save the device. Press
   the switch again.
 - **Your browser couldn't register this device with its push service**: the
-  browser refused the registration, not the server. The line under it names the
-  error. Chromium browsers need Google's push service, which isn't available
-  without Google Play Services; Firefox on Android uses its own. Press the
-  switch again, check the browser allows notifications for the board, or try
+  line under it names the browser's error. Chromium browsers need Google Play
+  Services for push; Firefox on Android doesn't. Press the switch again or try
   another browser. On an iPhone, open the board from the Home Screen.
-- **Twenty devices already have notifications on**: that's the most the board
-  keeps. Turn the switch off on a device you no longer use, then try again.
+- **Twenty devices already have notifications on**: that's the most. Turn an unused
+  one off, then try again.
 - **This browser can't show notifications**: use a current Chrome, Edge,
   Firefox or Safari.
 - Notices stop on a device you haven't used for a long time: turn the switch on

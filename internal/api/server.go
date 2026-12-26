@@ -43,6 +43,9 @@ type Deps struct {
 	// ClosedPullRequests is the same for pull requests, which webhook
 	// deliveries feed too.
 	ClosedPullRequests *dashboard.ClosedPullRequests
+	// ScheduledRuns takes the scheduled runs webhook deliveries report, so a
+	// new failure can be told. Nil records them in the SettingsStore only.
+	ScheduledRuns dashboard.ScheduledRunRecorder
 
 	// RunnerWatch remembers which runners the last reads saw offline. Nil gets
 	// a fresh one when the mux is built.
@@ -539,8 +542,8 @@ func NewMux(deps Deps) http.Handler {
 	// is the webhook token saved in the settings, and the request's own HMAC signature is what
 	// proves it actually came from their forge. See internal/api/webhooks.go.
 	warmUp := func(ctx context.Context) { warmUpAggregator(ctx, deps) }
-	mux.HandleFunc("POST /api/webhooks/github/{webhookToken}", handleGitHubWebhook(deps.AppContext, deps.SettingsStore, deps.Service, warmUp, newInstallationHandler(deps), deps.ServerEvents, deps.ClosedPullRequests))
-	mux.HandleFunc("POST /api/webhooks/forgejo/{webhookToken}", handleForgejoWebhook(deps.AppContext, deps.SettingsStore, deps.Service, warmUp, deps.ServerEvents, deps.ClosedPullRequests))
+	mux.HandleFunc("POST /api/webhooks/github/{webhookToken}", handleGitHubWebhook(deps.AppContext, deps.SettingsStore, deps.Service, warmUp, newInstallationHandler(deps), deps.ServerEvents, deps.ClosedPullRequests, scheduledRecorder(deps)))
+	mux.HandleFunc("POST /api/webhooks/forgejo/{webhookToken}", handleForgejoWebhook(deps.AppContext, deps.SettingsStore, deps.Service, warmUp, deps.ServerEvents, deps.ClosedPullRequests, scheduledRecorder(deps)))
 
 	static, err := fs.Sub(staticFiles, "static")
 	if err != nil {

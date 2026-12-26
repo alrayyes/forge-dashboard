@@ -85,7 +85,7 @@ func TestNotificationsPut_ThenGet_RoundTrips(t *testing.T) {
 	t.Parallel()
 	srv, _ := newNotificationsServer(t)
 	cookie, _, _ := registerViaRealCeremony(t, srv)
-	body := `{"branchRed":false,"branchGreen":true,"reviewRequested":false,"securityAlert":true,"runHeld":false}`
+	body := `{"branchRed":false,"branchGreen":true,"reviewRequested":false,"securityAlert":true,"runHeld":false,"scheduledRunFailed":true}`
 
 	put := doJSON(t, http.MethodPut, srv.URL+notificationsURL, body, cookie)
 	require.Equal(t, http.StatusOK, put.StatusCode)
@@ -95,7 +95,7 @@ func TestNotificationsPut_ThenGet_RoundTrips(t *testing.T) {
 	var got api.NotificationsResponse
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&got))
 
-	assert.Equal(t, push.Preferences{BranchGreen: true, SecurityAlert: true}, got.Events)
+	assert.Equal(t, push.Preferences{BranchGreen: true, SecurityAlert: true, ScheduledRunFailed: true}, got.Events)
 }
 
 func TestNotificationsPut_RefusesABodyThatIsNotChoices(t *testing.T) {
