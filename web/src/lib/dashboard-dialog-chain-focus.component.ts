@@ -542,15 +542,14 @@ for (const width of [1280, 390]) {
       }
     });
 
-    test("an opener row a refresh removed, one row left and no filter: closing lands on that row's title (#4464)", async () => {
+    test('an opener row a refresh removed, one row left and no filter: closing lands in the filter bar (#4464)', async () => {
       await draw('issues');
       await click(rowTitle('issue-rows', 'Issue 5'));
       await click(inDialog('.related-band .linked-pr', '#6'));
       await showsIssue('Issue 6');
 
-      // One row and no filter hide the whole filter bar (#3823), and the row
-      // the dialog opened from is gone, so nothing the pop-up remembers is
-      // drawn. The one row's title button is the control left to land on.
+      // The row the dialog opened from is gone, so nothing the pop-up remembers
+      // is drawn. The filter bar is, over one row too (#6171).
       await pushStream(
         dashboardBody({
           generatedAt: new Date().toISOString(),
@@ -562,18 +561,19 @@ for (const width of [1280, 390]) {
       await expect.poll(() => rows('issue-rows').length).toBe(1);
       await expect
         .poll(() => document.querySelector('.filter-bar')?.checkVisibility())
-        .toBeFalsy();
+        .toBe(true);
 
       await closeAndSettle();
 
-      await focused(rowTitle('issue-rows', 'Issue 6'));
+      // Not the Title box on a phone, where it would open its suggestions.
+      await focused(byId(width === 390 ? 'filters-button' : 'title-filter'));
       for (const colorScheme of ['light', 'dark'] as const) {
         await scheme(colorScheme);
         expect(await pageAxe(), colorScheme).toEqual([]);
       }
     });
 
-    test("the same on the pull requests page: one row left, no filter, closing lands on that row's title (#4464)", async () => {
+    test('the same on the pull requests page: one row left, no filter, closing lands in the filter bar (#4464)', async () => {
       await draw('pulls');
       await click(rowTitle('pr-rows', 'Pull request 1'));
       await click(inDialog('.closing-issue'));
@@ -590,11 +590,12 @@ for (const width of [1280, 390]) {
       await expect.poll(() => rows('pr-rows').length).toBe(1);
       await expect
         .poll(() => document.querySelector('.filter-bar')?.checkVisibility())
-        .toBeFalsy();
+        .toBe(true);
 
       await closeAndSettle();
 
-      await focused(rowTitle('pr-rows', 'Pull request 3'));
+      // Not the Title box on a phone, where it would open its suggestions.
+      await focused(byId(width === 390 ? 'filters-button' : 'title-filter'));
     });
 
     test('a read-only pull request opened from a row pill after a chain ended swaps back to that pill', async () => {

@@ -158,23 +158,6 @@ const rowPill = (page: Page, text: string, pill: string) =>
 const fallbackControl = (page: Page, width: number) =>
   page.locator(width === 390 ? '#filters-button' : '#title-filter');
 
-// What has focus: not the page, and a control of the filter bar that is drawn
-// and enabled (a disabled one cannot take focus). With one row left the Title
-// box is hidden, so the pop-up falls through to the first drawn control of the
-// bar: the Filters button on a phone, the Author filter elsewhere.
-async function focusedControl(page: Page) {
-  return page.evaluate(() => {
-    const active = document.activeElement;
-    return {
-      id: active?.id ?? '',
-      body: active === document.body,
-      inBar: Boolean(active?.closest('.filter-bar')),
-      drawn: (active?.getClientRects().length ?? 0) > 0,
-      disabled: (active as HTMLButtonElement | null)?.disabled ?? false,
-    };
-  });
-}
-
 async function filterOutIssueNine(page: Page, baseURL: string | undefined) {
   await page.context().addCookies([
     {
@@ -256,7 +239,7 @@ for (const width of [1280, 390]) {
       await expect(fallbackControl(page, width)).toBeFocused();
     });
 
-    test('an issue named in the address, then a pull request, one filtered row on the page: closing lands on a drawn control of the filter bar', async ({
+    test('an issue named in the address, then a pull request, one filtered row on the page: closing lands on the fallback control', async ({
       page,
       baseURL,
     }) => {
@@ -269,22 +252,9 @@ for (const width of [1280, 390]) {
       await page.goto(`/issues.html?issue=github/${REPO}/9`);
       await issueDialog(page).locator('.linked-pr', { hasText: '#1' }).click();
       await expect(prDialog(page)).toContainText('Pull request 1');
-      // The Title box is hidden over one row, and the pop-up is told which
-      // control to try first all the same.
-      await expect(prDialog(page)).toHaveAttribute(
-        'data-return-focus-fallback',
-        width === 390 ? 'filters-button' : 'title-filter',
-      );
-
       await closeAndSettle(page);
 
-      expect(await focusedControl(page)).toEqual({
-        id: 'filters-button',
-        body: false,
-        inBar: true,
-        drawn: true,
-        disabled: false,
-      });
+      await expect(fallbackControl(page, width)).toBeFocused();
     });
 
     test('an issue named in the address, its row filtered out, then a pull request and its issue: closing lands on the fallback control', async ({
@@ -399,7 +369,7 @@ for (const width of [1280, 390]) {
       await expect(fallbackControl(page, width)).toBeFocused();
     });
 
-    test('a chain whose poll left one filtered row: closing lands on a drawn control of the filter bar', async ({
+    test('a chain whose poll left one filtered row: closing lands on the fallback control', async ({
       page,
       baseURL,
     }) => {
@@ -412,26 +382,16 @@ for (const width of [1280, 390]) {
       await prDialog(page).locator('.closing-issue').first().click();
       await expect(issueDialog(page)).toContainText('Issue 7');
 
-      // One row left hides the Title box (#3823) while the active filter keeps
-      // the bar drawn: the fallback names a control that exists but is not
-      // drawn, so the pop-up has to look past it. (With no filter the whole bar
-      // is hidden and there is nothing to land on: #4464.)
+      // The bar keeps its controls over one row (#6171).
       await pushStream(
         page,
         snapshot([issue(7, [linked(4)]), issue(9, [linked(1)], 'ryankes')]),
       );
       await expect(page.locator('#issue-rows .row')).toHaveCount(1);
-      await expect(page.locator('#title-filter')).toBeHidden();
 
       await closeAndSettle(page);
 
-      expect(await focusedControl(page)).toEqual({
-        id: 'filters-button',
-        body: false,
-        inBar: true,
-        drawn: true,
-        disabled: false,
-      });
+      await expect(fallbackControl(page, width)).toBeFocused();
     });
   });
 }

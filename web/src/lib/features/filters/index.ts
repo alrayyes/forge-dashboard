@@ -62,7 +62,6 @@ export {
   ageRanges,
   authorChoices,
   type Choice,
-  dateFilterOffered,
   distinctValues,
   FILTER_NAMES,
   filterBarOffered,
@@ -70,12 +69,10 @@ export {
   forgeScope,
   groupChoices,
   groupingOffered,
-  groupOffered,
   milestoneGroupOffered,
   offerAutoMerge,
   offerBlocked,
   offerDrafts,
-  offerFilterBar,
   offerForges,
   offerFrom,
   offerPills,
@@ -90,7 +87,6 @@ export {
   searchOffered,
   sharedRange,
   sortChoices,
-  sortOffered,
   staleForgePick,
 } from './offers.js';
 export { createOptionPools } from './option-pools.js';

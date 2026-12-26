@@ -587,6 +587,19 @@ const matchesCommit = (b: MainBranch, authors: string[], minutes: string) =>
   (authors.length === 0 || authors.includes(authorKey(b))) &&
   (minutes === '' || committedWithin(b, minutes));
 
+// The one author every row the other filters keep was last committed by,
+// named on the button in place of All (#8585).
+export function sharedAuthor(
+  branches: MainBranch[],
+  filter: MainBranchFilter,
+): string | undefined {
+  const rows = applyFilter(branches, { ...filter, author: '' });
+  const [first] = rows;
+  if (!first?.commit?.author) return undefined;
+  const key = authorKey(first);
+  return rows.every((b) => authorKey(b) === key) ? key : undefined;
+}
+
 // The authors the pick offers, each counted over the rows the other filters
 // keep. A picked one stays at zero, so it can be unticked.
 export function authorOptions(

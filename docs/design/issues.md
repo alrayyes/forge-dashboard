@@ -484,8 +484,7 @@ pop-ups follow one another through pills (an issue, its pull request, the issue
 again), closing the last returns focus to where the first swap would have
 returned it, which is the pill or title that opened the first pop-up. If a
 refresh has taken that row away, focus goes to the first filter control that is
-drawn, or, when one row and no filter hide the whole filter bar, to that row's
-title. The links follow the board while the pop-up stays open, and only what
+drawn. The links follow the board while the pop-up stays open, and only what
 changed is written: a pill whose pull request changed (merged, closed, its
 checks) stays the same element, so keyboard focus and an open "+N more" fold
 stay, the label chips are drawn again only when the labels changed, and a pull
@@ -663,7 +662,5 @@ of sight waits for nothing, and neither does a change to pull requests. When
 rows do land, one polite line tells a screen reader ("List updated: 1 added").
 A row whose own content changed updates where it stands, and a refresh with no
 change leaves every row alone. Sort works as it does for pull requests, and
-like them the filter bar and sort control are hidden while the list has one row
-or none (see Short lists in the pull request pages doc). When filters narrow
-a longer list to one row, sort and group are disabled instead, and the repo,
-author and label filters hide unless something is picked in that filter.
+like them the filter bar is drawn however short the list (see Short lists in
+the pull request pages doc).

@@ -5,8 +5,8 @@ import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
 // A pull request opened from its address while the other filters leave one
-// row: its row is filtered out and the title box is hidden (#3823), so closing
-// the dialog must put focus on a control that is drawn (#3844). Mocks
+// row: its row is filtered out, so closing the dialog must put focus on a
+// control that is drawn (#3844). Mocks
 // /api/v1/dashboard and the details endpoint only and writes no saved state.
 
 const NOW = new Date();
@@ -106,12 +106,12 @@ async function expectFallbackDrawn(page: Page) {
   await expect(page.locator(`#${id}`)).toBeVisible();
 }
 
-test.describe('closing a pull request opened from its address onto a hidden title box', () => {
+test.describe('closing a pull request opened from its address over one filtered row', () => {
   test.afterEach(async ({ context }) => {
     await context.clearCookies({ name: 'forge-board-filters' });
   });
 
-  test('puts focus on a drawn control in the filter bar, not the page', async ({
+  test('puts focus on the title box, not the page', async ({
     page,
     baseURL,
   }) => {
@@ -127,78 +127,7 @@ test.describe('closing a pull request opened from its address onto a hidden titl
     await page.keyboard.press('Escape');
 
     await expect(dialog(page)).toBeHidden();
-    await expect(page.getByLabel('Filter by title')).toBeHidden();
-    // The sort, group and date controls are not drawn over one row (#4680),
-    // so focus lands on the first control still drawn.
-    await expect(page.getByLabel('Sort pull requests by')).toBeHidden();
-    await expect(page.locator('#created-filter')).toBeHidden();
-    await expect
-      .poll(() =>
-        page.evaluate(() => {
-          const el = document.activeElement as HTMLElement | null;
-          return (
-            !!el &&
-            el !== document.body &&
-            el.getClientRects().length > 0 &&
-            !!el.closest('.filter-bar')
-          );
-        }),
-      )
-      .toBe(true);
-  });
-
-  test('with a sort and a grouping chosen, focus still lands on an enabled control', async ({
-    page,
-    baseURL,
-  }) => {
-    await mockBoard(page);
-    await page.goto('/pull-requests.html');
-    await expect(page.locator('#pr-rows .row')).toHaveCount(2);
-    await page.getByLabel('Sort pull requests by').selectOption('created');
-    // Carry the chosen sort and grouping into a load that the author pick
-    // narrows to one row.
-    const saved = (await page.context().cookies()).find(
-      (c) => c.name === 'forge-board-filters',
-    );
-    const state = saved
-      ? JSON.parse(decodeURIComponent(saved.value))
-      : { rev: 2_000_000_000 };
-    state.shared = {
-      ...state.shared,
-      groupBy: 'repo',
-      author: 'github:someone-else',
-    };
-    await page.context().addCookies([
-      {
-        name: 'forge-board-filters',
-        value: encodeURIComponent(JSON.stringify(state)),
-        url: baseURL,
-      },
-    ]);
-
-    await page.goto(address(12));
-    await expect(dialog(page)).toBeVisible();
-    await expectFallbackDrawn(page);
-    await page.keyboard.press('Escape');
-    await expect(dialog(page)).toBeHidden();
-
-    // Sort is not drawn over one row. Whatever holds focus is a drawn, enabled
-    // control, never the page (WCAG 2.4.3).
-    await expect(page.getByLabel('Sort pull requests by')).toBeHidden();
-    await expect
-      .poll(() =>
-        page.evaluate(() => {
-          const el = document.activeElement as HTMLElement | null;
-          return (
-            !!el &&
-            el !== document.body &&
-            !el.matches(':disabled') &&
-            el.getClientRects().length > 0 &&
-            !!el.closest('.filter-bar')
-          );
-        }),
-      )
-      .toBe(true);
+    await expect(page.getByLabel('Filter by title')).toBeFocused();
   });
 
   test('puts focus on the Filters button on a phone', async ({
@@ -215,7 +144,6 @@ test.describe('closing a pull request opened from its address onto a hidden titl
     await page.keyboard.press('Escape');
 
     await expect(dialog(page)).toBeHidden();
-    await expect(page.getByLabel('Filter by title')).toBeHidden();
     await expect(page.locator('#filters-button')).toBeFocused();
   });
 });

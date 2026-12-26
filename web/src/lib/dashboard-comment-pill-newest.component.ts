@@ -182,6 +182,9 @@ async function reload() {
   detailsCache.clear();
   drawn = await render(view);
   await expect.poll(() => all('#pr-rows .row')).toHaveLength(1);
+  // The last click's pointer can rest on the new row's time, whose tip covers
+  // the pill.
+  await page.elementLocator(document.body).hover({ position: { x: 1, y: 1 } });
 }
 
 // `polls` reads the board every second, and `touch` makes the next read say the

@@ -2,8 +2,6 @@
 import { resultBarSentence, resultBarText } from '#lib/result-bar.js';
 import { focusFilterBar } from './bar-dom.js';
 import { drawListControls } from './list-controls.js';
-import type { PoolKey } from './matching.js';
-import { offerFilterBar, searchOffered } from './offers.js';
 import { filtersAreDefault as stateIsDefault } from './persistence.js';
 import { groupingFor, type SharedFilterState } from './shared-filter-state.js';
 
@@ -16,13 +14,10 @@ export type FilterBarPage = {
   };
   // Whether a snapshot has said how many rows there are.
   listKnown: () => boolean;
-  rowsOnScreen: () => number;
-  titlePool: (excluding: PoolKey) => unknown[];
   visibleCount: () => number;
   visibleRows: () => { forge: string; repo: string; milestone?: unknown }[];
   // What the count line counts: "pull request" or "issue".
   subject: () => Parameters<typeof resultBarText>[2];
-  draftsButton: HTMLElement | null;
 };
 
 export function createFilterBar(page: FilterBarPage) {
@@ -39,14 +34,11 @@ export function createFilterBar(page: FilterBarPage) {
     });
   }
 
-  // The sort and grouping selects, and the Created and Updated filters, are
-  // drawn only while they have something to offer over the rows in view
-  // (#4680). A set date filter stays so it can be undone, and a chosen sort
-  // or grouping is kept for when the select is back. Focus a control held
-  // moves to one still drawn.
+  // The options the sort and grouping selects offer over the rows in view
+  // (#4680), and the Created and Updated filters while they have a range to
+  // list (#8494).
   function syncListControls() {
     drawListControls(document, {
-      rows: page.visibleCount(),
       visibleRows: page.visibleRows(),
       pulls: page.pulls(),
       saved: {
@@ -57,43 +49,13 @@ export function createFilterBar(page: FilterBarPage) {
     });
   }
 
-  // The title search hides over one row left by the other filters, unless it
-  // holds text (#3823). Focus it held moves to the first control still drawn.
-  function syncSearch() {
-    const input = document.getElementById(
-      'title-filter',
-    ) as HTMLInputElement | null;
-    const wrap = input?.closest<HTMLElement>('.search-wrap');
-    if (!input || !wrap) return;
-    const offered = searchOffered(page.titlePool('title').length, input.value);
-    const hadFocus = document.activeElement === input;
-    wrap.hidden = !offered;
-    // The word beside the box on a wide screen goes with it (#5896).
-    const label = wrap.previousElementSibling;
-    if (label?.matches('.bar-label')) {
-      (label as HTMLElement).hidden = !offered;
-    }
-    if (hadFocus && !offered) {
-      focusFilterBar();
-    }
-  }
-
-  // The bar and its sort controls show only for a list of two or more rows
-  // before filters (#3670).
+  // Every filter is drawn, however short the list (#6171).
   function syncFilterBar() {
-    // Until a snapshot has said how many rows there are, the bar is not drawn
-    // (#4276): it comes in once the list is known to have two or more.
+    // Until a snapshot has said what there is, the bar is not drawn (#4276).
     if (!page.listKnown()) return;
-    syncSearch();
     syncListControls();
-    offerFilterBar(
-      document.querySelector<HTMLElement>('.filter-bar'),
-      page.rowsOnScreen(),
-      // A pick, or Show drafts while it is offered (not dimmed), keeps the
-      // bar over one row: the bar is where they are undone.
-      filtersAreDefault() &&
-        (!page.draftsButton || page.draftsButton.dataset.noMatch === 'true'),
-    );
+    const bar = document.querySelector<HTMLElement>('.filter-bar');
+    if (bar) bar.hidden = false;
   }
 
   // The result bar's count line and Filtered tag (#4288). The polite region

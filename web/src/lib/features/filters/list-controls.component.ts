@@ -9,11 +9,11 @@ import SearchRow from './SearchRow.svelte';
 import SortSelect from './SortSelect.svelte';
 
 // The sort and grouping selects and the Created and Updated filters, drawn
-// over the rows in view: gone over one row or none, each option offered only
-// where it makes a difference, a set control kept so it can be undone, and
-// focus moved off a select that hides under it (#3886, #4680). The decisions
-// are in single-row-controls.test.ts; this runs them against the real markup
-// and the page's stylesheet. Moved from filter-bar-single-row.spec.ts.
+// over the rows in view: the selects whatever the count, each option enabled
+// only where it makes a difference (#6171), a date filter only with a range to
+// list (#8494), and focus moved off one that hides under it. The decisions are
+// in list-choices.test.ts; this runs them against the real markup and the
+// page's stylesheet.
 
 const mounted: ReturnType<typeof mount>[] = [];
 
@@ -51,7 +51,6 @@ function draw(
   pulls = false,
 ) {
   drawListControls(document, {
-    rows: visibleRows.length,
     visibleRows,
     pulls,
     saved,
@@ -82,72 +81,44 @@ afterEach(() => {
   document.documentElement.removeAttribute('data-theme');
 });
 
-test('many rows offer sort, grouping and both date filters', () => {
-  bar();
-  draw(MANY);
+const emptyRange = (id: string) => {
+  const filter = select(id);
+  while (filter.options.length > 1) filter.remove(1);
+  return filter;
+};
 
-  for (const id of ids) expect(select(id).hidden).toBe(false);
-});
+for (const [name, rows] of [
+  ['many rows', MANY],
+  ['one row', ONE],
+  ['no rows', []],
+] as const) {
+  test(`${name} draw sort, grouping and both date filters`, () => {
+    bar();
+    draw([...rows]);
 
-test('one row drops all four, and the bar raises no alert', () => {
-  bar();
-  draw(ONE);
-
-  for (const id of ids) expect(select(id).hidden).toBe(true);
-  expect(document.querySelector('.filter-bar [role="alert"]')).toBeNull();
-  expect(document.querySelectorAll('select:not([hidden])')).toHaveLength(0);
-});
-
-test('zero rows behave like one', () => {
-  bar();
-  draw([]);
-
-  for (const id of ids) expect(select(id).hidden).toBe(true);
-});
-
-test('a set Created filter stays over one row and can be undone', () => {
-  bar();
-  draw(MANY);
-  select('created-filter').value = '1440';
-  draw(ONE);
-
-  expect(select('created-filter').hidden).toBe(false);
-  expect(select('updated-filter').hidden).toBe(true);
-  expect(select('pr-sort-select').hidden).toBe(true);
-
-  select('created-filter').value = '';
-  draw(ONE);
-  expect(select('created-filter').hidden).toBe(true);
-});
+    for (const id of ids) expect(select(id).hidden).toBe(false);
+  });
+}
 
 test('a date filter with no range to list is not drawn', () => {
   bar();
-  const created = select('created-filter');
-  while (created.options.length > 1) created.remove(1);
+  const created = emptyRange('created-filter');
   draw(MANY);
 
   expect(created.hidden).toBe(true);
   expect(select('updated-filter').hidden).toBe(false);
 });
 
-test('a saved sort and grouping are kept while the selects are gone', () => {
+test('a saved sort and grouping come back once their options split the rows', () => {
   bar();
-  draw(MANY, { sort: 'created', group: 'repo' });
-  draw(ONE, { sort: 'created', group: 'repo' });
-  expect(select('pr-sort-select').hidden).toBe(true);
-  draw(MANY, { sort: 'created', group: 'repo' });
+  draw(MANY, { sort: 'repo', group: 'repo' });
+  draw(ONE, { sort: 'repo', group: 'repo' });
+  expect(select('pr-sort-select').value).toBe('');
+  expect(select('shared-group-select').value).toBe('');
+  draw(MANY, { sort: 'repo', group: 'repo' });
 
-  expect(select('pr-sort-select').value).toBe('created');
+  expect(select('pr-sort-select').value).toBe('repo');
   expect(select('shared-group-select').value).toBe('repo');
-});
-
-test('several rows from one repo hide Group and the Repository sort', () => {
-  bar();
-  draw([first(), first(), first()]);
-
-  expect(select('shared-group-select').hidden).toBe(true);
-  expect(select('pr-sort-select').hidden).toBe(false);
-  expect(offered('pr-sort-select')).toEqual(['', 'created']);
 });
 
 test('two repos on one forge offer grouping by repository only', () => {
@@ -205,7 +176,6 @@ test('one repository with a milestone still offers Group', () => {
   bar();
   draw([IN_MILESTONE, first()]);
 
-  expect(select('shared-group-select').hidden).toBe(false);
   expect(offered('shared-group-select')).toEqual(['', 'milestone']);
 });
 
@@ -223,8 +193,8 @@ test('no milestone on screen offers no milestone grouping', () => {
   expect(offered('shared-group-select')).not.toContain('milestone');
 });
 
-// Every option is drawn; one that would change nothing is disabled and says
-// why (#6171).
+// Every option is drawn; the Repository sort and a grouping that would change
+// nothing are disabled and say why (#6171).
 const drawn = (id: string) =>
   [...select(id).options].filter((o) => !o.hidden).map((o) => o.value);
 const option = (id: string, value: string) =>
@@ -275,19 +245,18 @@ test('the Pull requests page leaves the milestone grouping out', () => {
   expect(drawn('shared-group-select')).toEqual(['', 'repo', 'forge']);
 });
 
-for (const name of ['pr-sort-select', 'shared-group-select']) {
-  test(`a focused ${name} that hides hands focus on, once`, () => {
-    bar();
-    draw(MANY);
-    select(name).focus();
-    const focusFilterBar = vi.fn();
-    draw(ONE, undefined, focusFilterBar);
+test('a focused date filter that hides hands focus on, once', () => {
+  bar();
+  draw(MANY);
+  select('created-filter').focus();
+  const focusFilterBar = vi.fn();
+  const created = emptyRange('created-filter');
+  draw(MANY, undefined, focusFilterBar);
 
-    expect(select(name).hidden).toBe(true);
-    expect(focusFilterBar).toHaveBeenCalledTimes(1);
-    expect(focusFilterBar).toHaveBeenCalledWith(select(name));
-  });
-}
+  expect(created.hidden).toBe(true);
+  expect(focusFilterBar).toHaveBeenCalledTimes(1);
+  expect(focusFilterBar).toHaveBeenCalledWith(created);
+});
 
 test('a select that stays does not move focus', () => {
   bar();
@@ -297,6 +266,15 @@ test('a select that stays does not move focus', () => {
   draw(MANY, undefined, focusFilterBar);
 
   expect(focusFilterBar).not.toHaveBeenCalled();
+});
+
+test('over no rows the reasons claim nothing about what is in view', () => {
+  bar();
+  draw([]);
+
+  expect(option('pr-sort-select', 'repo').title).toBe('No rows in view');
+  expect(option('shared-group-select', 'repo').title).toBe('No rows in view');
+  expect(option('shared-group-select', 'forge').title).toBe('No rows in view');
 });
 
 const states = {
@@ -313,7 +291,7 @@ for (const [state, rows] of Object.entries(states)) {
       draw(rows);
       // The state is drawn before axe looks, so a bar that never reached it
       // cannot pass for it.
-      expect(select('pr-sort-select').hidden).toBe(state !== 'many');
+      expect(option('pr-sort-select', 'repo').disabled).toBe(state !== 'many');
       const result = await axe.run(document.body, {
         runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
       });

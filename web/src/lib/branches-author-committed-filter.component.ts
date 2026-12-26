@@ -163,7 +163,8 @@ test('Committed is not drawn when no row is in any range', async () => {
     mainBranches: {
       generatedAt: new Date().toISOString(),
       forges: [],
-      branches: [row('old', 'ann', 60 * 24 * 90)],
+      // No author either, so the Narrow to row has nothing in it.
+      branches: [row('old', '', 60 * 24 * 90)],
     },
   } as never);
   await render(Branches);

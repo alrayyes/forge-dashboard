@@ -10,8 +10,7 @@ import { test } from './server-fixture';
 // border, radius and chevron.
 // https://github.com/alrayyes/forge-dashboard/issues/3374
 
-// Two repositories, authors and labels, so all three triggers are in the bar:
-// a filter with one choice is hidden (#3496).
+// Two repositories, authors and labels, so all three triggers offer a choice.
 const item = (number: number, repo: string) => ({
   forge: 'github',
   repo,

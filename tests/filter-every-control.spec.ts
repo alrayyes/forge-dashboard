@@ -383,14 +383,13 @@ function combined(board: Board): Control[] {
         ).toHaveAttribute('aria-checked', 'true'),
     },
   ];
-  // The title goes first: the picks after it can leave one row, and the box
-  // is hidden over one row unless it holds text (#3823).
+  // The title goes first, while many rows are listed.
   return [
     {
       name: 'title text',
       stored: [{ group: 'shared', key: 'title', value: title }],
-      // The rounds before this one leave a pill (and auto-merge) on, which can
-      // leave one row and hide the box. Widen first.
+      // The rounds before this one leave a pill (and auto-merge) on. Widen
+      // first.
       set: async (page) => {
         await resetPills(page);
         if (!issues)
@@ -401,10 +400,9 @@ function combined(board: Board): Control[] {
       },
       show: (page) => expect(page.locator(TITLE)).toHaveValue(title),
     },
-    // Right after the widening title, while many rows are listed: the picks
-    // below can leave one row, and sort, group and the date selects are not drawn over one (#4680).
+    // Right after the widening title, while many rows are listed.
     {
-      // The later repo pick leaves one repo, so the select is not drawn (#4680)
+      // The later repo pick leaves one repo, so grouping is not offered (#4680)
       // while the choice is still saved: the read-back is that the choice is
       // still saved while the list renders flat.
       ...select(

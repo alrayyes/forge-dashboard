@@ -4,10 +4,9 @@ import { installFakeStream, pushStream } from './fake-stream-helper';
 import { fullDashboard } from './server-fields-helper';
 import { test } from './server-fixture';
 
-// #6127: on a phone, a live update that takes away the control holding focus
-// must not put the cursor in the title search box, which opens its suggestion
-// list over the page. A control only goes when the rows change under it, so
-// only a page can show it.
+// #6127: on a phone, a live update must not put the cursor in the title search
+// box, which opens its suggestion list over the page. The controls of the bar
+// stay whatever the rows are (#6171), so focus stays on the one that holds it.
 
 function pr(number: number, repo: string) {
   return {
@@ -33,7 +32,7 @@ test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
 const before = () =>
   fullDashboard([pr(1, 'alrayyes/one'), pr(2, 'alrayyes/two')]);
-// One title no longer matches, so there is one row left and nothing to sort.
+// One title no longer matches, so there is one row left.
 const after = () =>
   fullDashboard([
     pr(1, 'alrayyes/one'),
@@ -68,38 +67,38 @@ async function expectSearchLeftAlone(page: Page) {
   await expect(page.locator('#title-filter')).not.toBeFocused();
 }
 
-async function expectFiltersButtonFocused(page: Page) {
-  await expect(page.locator('#pr-sort-select')).toBeHidden();
+async function expectSortKeptFocus(page: Page) {
+  await expect(page.locator('#pr-rows .row')).toHaveCount(1);
   await expectSearchLeftAlone(page);
-  await expect(page.getByRole('button', { name: /^Filters/ })).toBeFocused();
+  await expect(page.locator('#pr-sort-select')).toBeFocused();
 }
 
-test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
-
-test('a control a live update takes away does not hand focus to the search box', async ({
+test('a live update that leaves one row keeps focus on the sort box', async ({
   page,
 }) => {
   await openOnSort(page);
 
   await pushStream(page, after());
 
-  await expectFiltersButtonFocused(page);
+  await expectSortKeptFocus(page);
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
   expect(results.violations).toEqual([]);
 });
 
-test('Refresh now does not hand focus to the search box', async ({ page }) => {
+test('Refresh now that leaves one row keeps focus on the sort box', async ({
+  page,
+}) => {
   const serve = await openOnSort(page);
   serve(after());
 
-  // Clicked from script, so focus is still on the sort box when it goes.
+  // Clicked from script, so focus stays on the sort box.
   await page
     .locator('#force-refresh-button')
     .evaluate((el) => (el as HTMLElement).click());
 
-  await expectFiltersButtonFocused(page);
+  await expectSortKeptFocus(page);
 });
 
 test('a reload does not focus the search box', async ({ page }) => {
@@ -130,5 +129,5 @@ test('returning to the tab does not focus the search box', async ({ page }) => {
   await pushStream(page, after());
   await setVisibility('visible');
 
-  await expectFiltersButtonFocused(page);
+  await expectSortKeptFocus(page);
 });

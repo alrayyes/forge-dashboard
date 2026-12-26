@@ -343,41 +343,28 @@ when they have no result.
 
 ## Short lists
 
-A page with one row, or none, has nothing to search or sort, so the filter bar,
-the phone **Filters** button and the sort control are not drawn. Nor is the bar
-drawn before the first snapshot has arrived, so it appears once the list is
-known to have two or more rows instead of showing and then leaving. The count is
-the list before any filter, so a filter that narrows a longer list to one row
-keeps the bar and **Clear filters**. A single row also keeps the bar while a
-filter is picked, since that pick may be what hides the others, and while **Show
-drafts** has drafts to reveal. The same holds for the
-Issues, Releases, and Bots pages. The bar comes back when a second row arrives.
+A page with one row, or none, draws the same filter bar as a long list, so a
+live update doesn't remove a control under the reader. The bar isn't drawn
+before the first snapshot has arrived, so it appears once the list is known
+instead of showing and then leaving. The same holds for the Issues, Releases,
+and Bots pages.
 
-When the filters narrow a longer list to one row or none, the **Sort** and
-**Group** selects and the **Created** and **Updated** filters are not drawn,
-since there is nothing to reorder, group or tell apart. A **Created** or
-**Updated** value that is set stays drawn so you can undo it. Every **Sort**
-and **Group** option is drawn while its select is, and disabled with "(none)"
-and a reason where it would change nothing over the rows in view: **Group by
-repository** needs rows from two repositories, **Group by forge** rows from two
-forges, and **Sorted by Repository** two repositories. When no grouping
-qualifies, the **Group** select goes too. Your chosen sort and grouping are
-kept and apply again when the select comes back. A saved Repository sort over
-one repository, or a saved grouping that does not apply, is not used: the list
-keeps the server order, or stays flat, and the select reads the default. The
-repo, author and **Labels** filters hide over one row unless something is
-picked in that filter, since their choices can then only empty the list. A
-filter that holds a pick stays drawn so you can clear it. If a control held
-focus when it went, focus moves to the first control still drawn, or on a phone
-to the **Filters** button while that is drawn, so the title box's suggestions
-don't open over the page. The same holds for the Issues, Releases, and Bots
-pages. In the Filters sheet on a phone, focus stays inside the sheet.
+**Sort** and **Group** are always drawn. **Sorted by Repository** and the
+grouping options are disabled, marked "(none)" and given a reason when they
+would change nothing over the rows in view: **Group by repository** needs rows
+from two repositories, **Group by forge** rows from two forges, **Group by
+milestone** (Issues only) a row in a milestone, and **Sorted by Repository** two
+repositories. The other sorts stay enabled, even over one row. A saved sort or
+grouping that does not apply is not used: the list keeps the server order, or
+stays flat, and the select reads the default. It applies again when it can.
 
-The title box hides on its own when the other filters leave exactly one row,
-since it has nothing to narrow. It counts the rows before the box's own text
-applies, and it never hides while it holds text, so a query that leaves one
-row can still be edited or cleared. If it held focus, focus moves the same way.
-It comes back when a second row arrives, with no reload.
+The repo, author and **Labels** filters follow the rule under
+[Choices with no results](#choices-with-no-results): drawn with one entry to
+list, naming it when every row has it, and gone only with nothing to list and
+nothing picked. **Created** and **Updated** are too. If a control held focus when
+it went, focus moves to the first control still drawn, or on a phone to the
+**Filters** button, so the title box's suggestions don't open over the page. In
+the Filters sheet on a phone, focus stays inside the sheet.
 
 ## Issues a pull request closes
 

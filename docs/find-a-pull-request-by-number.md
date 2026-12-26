@@ -27,9 +27,3 @@ the `/` hint was. The button and Escape, while the box has focus, empty it and
 reset the title filter alone. Other filters stay and focus stays in the box.
 Escape on an empty box does nothing. The Insights title box works the same, and
 so does the search box on Main branches, where the button reads **Clear search**.
-
-## Hiding the box
-
-The title box hides on its own when the other filters leave exactly one row,
-since it has nothing to narrow. It never hides while it holds text, so a query
-that leaves one row can still be edited. It comes back when a second row arrives.

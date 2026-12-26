@@ -36,10 +36,9 @@ configured.
 
 ## Filters that leave the bar
 
-A repo, author or label filter that offers only one value, with nothing picked,
-can't narrow the list, so it leaves the bar. It returns as soon as a second
-value turns up, and it stays while it holds a pick so you can clear it. If it
-had focus, focus moves to the control before it.
+A repo, author or label filter leaves the bar only with nothing to list and
+nothing picked. With one value it stays, and names that value if every row has
+it.
 
 A live update redraws an open panel's choices without moving you. If your
 choice is gone, focus moves to the panel's button and a screen reader hears

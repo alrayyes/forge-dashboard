@@ -43,9 +43,8 @@ export function isPending(button: HTMLButtonElement): boolean {
   return button.getAttribute('aria-disabled') === 'true';
 }
 
-// The first of a candidate list that is drawn and enabled (#3844): the
-// title box hides over one row (#3823), and a disabled select takes no
-// focus (#3886). The Filters button counts only where it opens a sheet: on a
+// The first of a candidate list that is drawn and enabled (#3844): a
+// disabled select takes no focus (#3886). The Filters button counts only where it opens a sheet: on a
 // phone it stands in for the title box, and wider screens draw it too (#5896)
 // but keep the box.
 export function drawnFallback(candidates: readonly string[]) {
@@ -61,23 +60,29 @@ export function drawnFallback(candidates: readonly string[]) {
 }
 
 // Where a closing dialog sends focus: the first of `preferred` that is drawn,
-// since a hidden control can't take focus. The title box hides over one row
-// (#3823), so a filter bar control stands in, and with the whole bar hidden
-// too (#4464) the first drawn row title is the last stop before the page.
+// since a hidden control can't take focus. A filter bar control stands in,
+// and where no bar is drawn (#4464) the first drawn row title is the last
+// stop before the page. Over a pull request list with no rows the bar is
+// passed over, so focusBoardAfterClose can give the list itself the focus.
 export function focusFirstDrawn(preferred: (Element | null | undefined)[]) {
   const drawn = (el: Element | null | undefined): el is HTMLElement =>
     el instanceof HTMLElement && el.getClientRects().length > 0;
+  const list = document.getElementById('pr-rows');
+  const bar =
+    list && !list.querySelector('.row')
+      ? []
+      : [
+          ...document.querySelectorAll(
+            // Main branches names its own fallback (BRANCH_ROW_CANDIDATES),
+            // and its bar holds the page heading's controls too.
+            '.filter-bar:not(.mb-bar) :is(button, select, input):not(:disabled)',
+          ),
+        ];
   [
     ...preferred,
-    ...[
-      ...document.querySelectorAll(
-        // Main branches names its own fallback (BRANCH_ROW_CANDIDATES), and
-        // its bar holds the page heading's controls too.
-        '.filter-bar:not(.mb-bar) :is(button, select, input):not(:disabled)',
-      ),
-      // A pill group is entered on All or, with All hidden, on the value shown
-      // in its place (#8585), never on one of its other pills.
-    ].filter(
+    // A pill group is entered on All or, with All hidden, on the value shown
+    // in its place (#8585), never on one of its other pills.
+    ...bar.filter(
       (el) =>
         !el.matches('.quick-pill[aria-checked="false"]:not([data-pill="all"])'),
     ),

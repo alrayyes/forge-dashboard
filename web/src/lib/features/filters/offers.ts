@@ -484,20 +484,10 @@ export function offerDrafts(
   );
 }
 
-// The filter bar, and the sort controls in it, only while the page has more
-// than one row (#3670). `rows` counts the list before filters, so a filter
-// that narrows a longer list keeps the bar. One row keeps the bar when
-// `nothingToUndo` is false: a pick may be what hides the others, and Show
-// drafts may have rows to reveal, and the bar is where both are changed.
-export function offerFilterBar(
-  bar: HTMLElement | null,
-  rows: number,
-  nothingToUndo: boolean,
-): void {
-  if (!bar) return;
-  bar.hidden = !filterBarOffered(rows, nothingToUndo);
-}
-
+// The filter bar of Settings' repository list, only while there is more than
+// one row (#3670). `rows` counts the list before filters, so a filter that
+// narrows a longer list keeps the bar. One row keeps the bar when
+// `nothingToUndo` is false. The list pages always draw theirs (#6171).
 export function filterBarOffered(
   rows: number,
   nothingToUndo: boolean,
@@ -510,13 +500,6 @@ export function filterBarOffered(
 // leaves one row would hide the box with the query still in it (#3823).
 export function searchOffered(rows: number, text: string): boolean {
   return !(rows === 1 && text === '');
-}
-
-// The sort select, only while it could reorder something: not over one row or
-// none left by every filter (#3886). The caller hides it, and the chosen sort
-// is kept (#4680).
-export function sortOffered(rows: number): boolean {
-  return rows > 1;
 }
 
 // Which sort options say something about the rows in view: Repository needs
@@ -556,21 +539,6 @@ export function groupingOffered(
   if (saved === 'repo' && choices.repo) return 'repo';
   if (saved === 'forge' && choices.forge) return 'forge';
   return '';
-}
-
-// The grouping select, only while one of its options would split the rows. A
-// saved grouping is kept and applies again once it does.
-export function groupOffered(choices: {
-  repo: boolean;
-  forge: boolean;
-}): boolean {
-  return choices.repo || choices.forge;
-}
-
-// Created and Updated, only while there are two rows to tell apart, or while
-// a value is set, so it can be undone (#4680).
-export function dateFilterOffered(rows: number, value: string): boolean {
-  return rows > 1 || value !== '';
 }
 
 // The refs group's choices, each with how many it would list (#8459, #8489);
