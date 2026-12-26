@@ -642,18 +642,18 @@ describe('hiding is accessible (#841)', () => {
 
   test('the "N hidden" switch has no axe violations at 768px (light and dark)', async () => {
     await page.viewport(768, 900);
+    // One mount for both schemes. A second one in the same test can paint the
+    // first one's kept snapshot, without the row it hid, and then has only one
+    // poll to cover the mount and the first answer (#8734).
+    await open({ 1: { until: null } });
+    await hide('Pull request 2');
+    // Pull request 1 was hidden already, so the settled count is 2. "1 hidden"
+    // is only the count before the Hide has been answered.
+    await expect.poll(() => text(toggle())).toBe('2 hidden');
+    expect(toggle()?.getAttribute('aria-pressed')).toBe('false');
     for (const value of ['light', 'dark'] as const) {
       await scheme(value);
-      hidden = new Map([[1, { until: null }]]);
-      resetDashboardRead();
-      const screen = await render(PullRequests);
-      await hide('Pull request 2');
-      // Pull request 1 was hidden already, so the settled count is 2. "1
-      // hidden" is only the count before the Hide has been answered.
-      await expect.poll(() => text(toggle())).toBe('2 hidden');
-      expect(toggle()?.getAttribute('aria-pressed')).toBe('false');
       expect(await violations()).toEqual([]);
-      await screen.unmount();
     }
   });
 
