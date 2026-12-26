@@ -137,6 +137,7 @@ func TestApproveRun_RefusesWithoutAskingTheForge(t *testing.T) {
 		"an API token":   {nil, apiToken, approveBody, http.StatusForbidden},
 		"no run":         {cookie, "", `{"forge":"github","fullName":"alrayyes/a"}`, http.StatusBadRequest},
 		"a bad name":     {cookie, "", `{"forge":"github","fullName":"a","runId":77}`, http.StatusBadRequest},
+		"a huge number":  {cookie, "", `{"forge":"github","fullName":"alrayyes/a","runId":77,"number":9999999999}`, http.StatusBadRequest},
 		"untracked repo": {cookie, "", `{"forge":"github","fullName":"alrayyes/elsewhere","runId":77}`, http.StatusNotFound},
 	} {
 		status, body := postApproveRun(t, srv.URL, tc.cookie, tc.token, tc.body)

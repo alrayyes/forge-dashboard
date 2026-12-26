@@ -50,7 +50,7 @@ func handleRunWrite[C any](deps Deps, rw runWrite[C]) http.HandlerFunc {
 
 			return
 		}
-		t, ok := validateActionTarget(w, pullRequestActionRequest{Forge: req.Forge, FullName: req.FullName})
+		t, ok := validateActionTarget(w, pullRequestActionRequest{Forge: req.Forge, FullName: req.FullName, Number: req.Number})
 		if !ok {
 			return
 		}
