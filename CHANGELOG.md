@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.9.1](https://github.com/alrayyes/forge-dashboard/compare/v26.9.0...v26.9.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **web:** say Earlier data in a queued action's chip ([#8808](https://github.com/alrayyes/forge-dashboard/issues/8808)) ([d250ab3](https://github.com/alrayyes/forge-dashboard/commit/d250ab3186a83d8812a9f11a4ca95271877104ad))
+
 ## [26.9.0](https://github.com/alrayyes/forge-dashboard/compare/v26.8.0...v26.9.0) (2026-12-26)
 
 
