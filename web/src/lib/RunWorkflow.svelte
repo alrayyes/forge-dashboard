@@ -52,6 +52,8 @@ what each asks for, and the forge checks what is sent.
   let file = $state(initial.workflows[0]?.file ?? "");
   // svelte-ignore state_referenced_locally
   let values = $state<Values>(startValues(initial.workflows[0]?.inputs ?? []));
+  // Apart, because an input may be named "ref" or "workflow" too.
+  let fields = $state<{ workflow?: string; ref?: string }>({});
   let problems = $state<Values>({});
   let failure = $state("");
   let starting = $state(false);
@@ -69,6 +71,7 @@ what each asks for, and the forge checks what is sent.
   function choose(next: string) {
     file = next;
     values = startValues(workflows.find((w) => w.file === next)?.inputs ?? []);
+    fields = {};
     problems = {};
     failure = "";
   }
@@ -85,6 +88,7 @@ what each asks for, and the forge checks what is sent.
       const next = workflows.find((w) => w.file === file) ?? workflows[0];
       file = next?.file ?? "";
       values = keepValues(next?.inputs ?? [], values);
+      fields = {};
       problems = {};
       if (!next)
         failure = `No workflow on ${at} can be run by hand. The branch or tag may not exist.`;
@@ -109,8 +113,9 @@ what each asks for, and the forge checks what is sent.
 
   const asked = () => JSON.stringify([file, selected?.inputs]);
 
-  async function showProblems(found: Values) {
-    problems = found;
+  async function showProblems(own: typeof fields, inputs: Values = {}) {
+    fields = own;
+    problems = inputs;
     await tick();
     form?.querySelector<HTMLElement>("[aria-invalid='true']")?.focus();
   }
@@ -136,9 +141,9 @@ what each asks for, and the forge checks what is sent.
   async function run(workflow: RunnableWorkflow, at: string) {
     failure = "";
     const found = inputProblems(workflow.inputs, values);
-    if (!at) found.ref = "Enter a branch or tag";
-    await showProblems(found);
-    if (Object.keys(found).length) return;
+    const own = at ? {} : { ref: "Enter a branch or tag" };
+    await showProblems(own, found);
+    if (!at || Object.keys(found).length) return;
     const result = await startRun({
       forge,
       fullName,
@@ -150,10 +155,6 @@ what each asks for, and the forge checks what is sent.
     if (result.field === "ref" || result.field === "workflow")
       return showProblems({ [result.field]: result.message });
     failure = refusalText(result, forgeName);
-  }
-
-  function edited(name: string) {
-    delete problems[name];
   }
 
   function describedBy(input: WorkflowInput, id: string): string | undefined {
@@ -173,9 +174,9 @@ what each asks for, and the forge checks what is sent.
   onMount(() => form?.querySelector<HTMLElement>("select, input")?.focus());
 </script>
 
-{#snippet error(name: string, id: string)}
-  {#if problems[name]}
-    <p class="workflow-error" id="{id}-error">{problems[name]}</p>
+{#snippet error(message: string | undefined, id: string)}
+  {#if message}
+    <p class="workflow-error" id="{id}-error">{message}</p>
   {/if}
 {/snippet}
 
@@ -199,10 +200,8 @@ what each asks for, and the forge checks what is sent.
           id="run-workflow"
           class="workflow-control"
           value={file}
-          aria-invalid={problems.workflow ? "true" : undefined}
-          aria-describedby={problems.workflow
-            ? "run-workflow-error"
-            : undefined}
+          aria-invalid={fields.workflow ? "true" : undefined}
+          aria-describedby={fields.workflow ? "run-workflow-error" : undefined}
           onchange={(e) => choose(e.currentTarget.value)}
         >
           {#each workflows as workflow (workflow.file)}
@@ -213,7 +212,7 @@ what each asks for, and the forge checks what is sent.
         <span class="workflow-name">Workflow</span>
         <span>{selected.name}</span>
       {/if}
-      {@render error("workflow", "run-workflow")}
+      {@render error(fields.workflow, "run-workflow")}
     </div>
     <div class="workflow-field">
       <label class="workflow-name" for="run-ref">Branch or tag</label>
@@ -225,13 +224,13 @@ what each asks for, and the forge checks what is sent.
         autocapitalize="off"
         spellcheck="false"
         aria-required="true"
-        aria-invalid={problems.ref ? "true" : undefined}
-        aria-describedby={problems.ref ? "run-ref-error" : undefined}
+        aria-invalid={fields.ref ? "true" : undefined}
+        aria-describedby={fields.ref ? "run-ref-error" : undefined}
         bind:value={ref}
-        oninput={() => edited("ref")}
+        oninput={() => delete fields.ref}
         onchange={() => void follow()}
       />
-      {@render error("ref", "run-ref")}
+      {@render error(fields.ref, "run-ref")}
     </div>
     {#if selected}
       <h3 class="workflow-asks">
@@ -268,7 +267,7 @@ what each asks for, and the forge checks what is sent.
                 aria-invalid={problems[input.name] ? "true" : undefined}
                 aria-describedby={describedBy(input, id)}
                 bind:value={values[input.name]}
-                onchange={() => edited(input.name)}
+                onchange={() => delete problems[input.name]}
               >
                 {#if !input.default}
                   <option value="">Choose one</option>
@@ -288,10 +287,10 @@ what each asks for, and the forge checks what is sent.
                 aria-invalid={problems[input.name] ? "true" : undefined}
                 aria-describedby={describedBy(input, id)}
                 bind:value={values[input.name]}
-                oninput={() => edited(input.name)}
+                oninput={() => delete problems[input.name]}
               />
             {/if}
-            {@render error(input.name, id)}
+            {@render error(problems[input.name], id)}
           </div>
         {/if}
       {/each}

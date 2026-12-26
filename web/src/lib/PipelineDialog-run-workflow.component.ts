@@ -421,6 +421,38 @@ test('keeps a late answer off the next dialog', async () => {
   await expect.element(page.getByText(/Asked Alpha/)).not.toBeInTheDocument();
 });
 
+test('keeps inputs named ref and workflow apart from its own fields', async () => {
+  const named = {
+    ...nightly,
+    inputs: [
+      { name: 'ref', type: 'string', required: true },
+      { name: 'workflow', type: 'string', required: true },
+    ],
+  };
+  await openForm([list([named, deploy]), accepted([])]);
+  await submit().click();
+  const input = page.getByRole('textbox', { name: 'ref', exact: true });
+  await expect
+    .element(input)
+    .toHaveAccessibleDescription('Enter a value for ref');
+  await expect.element(branch()).not.toHaveAttribute('aria-invalid');
+  await expect
+    .element(page.getByRole('combobox', { name: 'Workflow' }))
+    .not.toHaveAttribute('aria-invalid');
+  await branch().fill('');
+  await submit().click();
+  await expect
+    .element(branch())
+    .toHaveAccessibleDescription('Enter a branch or tag');
+  await expect
+    .element(input)
+    .toHaveAccessibleDescription('Enter a value for ref');
+  await input.fill('x');
+  await expect
+    .element(branch())
+    .toHaveAccessibleDescription('Enter a branch or tag');
+});
+
 for (const width of [390, 768, 1280]) {
   test(`fits ${width} pixels`, async () => {
     await openForm([list([deploy, nightly])], {}, width);
