@@ -734,7 +734,7 @@ targets at their own width, and a pressed choice keeps its size when
 high-contrast mode swaps the fill for a border.
 
 A **Refs issue** control beside it has Any, **Has issue**, **Closes**, **Refs
-only** and **No issue**, each with its count. The full wording, such as
+only** and **No issue**, all but Any with its count. The full wording, such as
 "References an issue" or "Refs an issue without closing it", is each button's
 tooltip and the active-filter chip's text. The button's name is its label and
 count. **Has issue** keeps the pull requests that close or reference at least

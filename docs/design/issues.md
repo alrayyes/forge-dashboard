@@ -633,7 +633,7 @@ The issues page filters like the pull request page: forge, repo, title, author,
 label, created and updated, plus Group by. Those filters are shared and saved
 with your other filters, so a filter set on one page is still set on the other.
 A **Refs PR** control adds Any, **Has PR**, **Closes**, **Refs only** and **No
-PR**, each with its count; the full wording is the button's tooltip. **Can
+PR**, all but Any with its count; the full wording is the button's tooltip. **Can
 start**, **Blocked** and **Outside contributors** carry counts in the same way,
 and Any and Anyone carry none. **Has PR** and **No PR** say whether any pull
 request references the issue. A close is the strong form of a ref, so **Has PR**

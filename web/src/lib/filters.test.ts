@@ -911,10 +911,9 @@ function fakeSegment(attr: string, names: string[]) {
   const buttons: Record<string, FakeButton> = Object.fromEntries(
     names.map((name) => [
       name,
-      // Only Refs draws a count on Any.
+      // Any has no count pill.
       Object.assign(fakeChoice(), {
-        querySelector: () =>
-          name === 'any' && attr !== 'ref' ? null : counts[name],
+        querySelector: () => (name === 'any' ? null : counts[name]),
       }),
     ]),
   );
