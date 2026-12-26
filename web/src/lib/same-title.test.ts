@@ -115,9 +115,15 @@ describe('groupSameTitle', () => {
 
 const open = { kind: 'open' as const, id: 'm', press: () => {} };
 
+const green = { ci: 'success', headSha: 'a1' };
+
 describe('mergeBlocker', () => {
+  test('leaves out a pull request with no commit to merge at', () => {
+    expect(mergeBlocker({ ci: 'success' }, open)).toBe('no commit to merge at');
+  });
+
   test('lets a green pull request with a Merge through', () => {
-    expect(mergeBlocker({ ci: 'success' }, open)).toBeNull();
+    expect(mergeBlocker(green, open)).toBeNull();
   });
 
   test.each([
@@ -126,29 +132,29 @@ describe('mergeBlocker', () => {
     ['cancelled', 'checks cancelled'],
     ['none', 'no checks'],
   ])('leaves out %s checks, and says so', (ci, reason) => {
-    expect(mergeBlocker({ ci }, open)).toBe(reason);
+    expect(mergeBlocker({ ci, headSha: 'a1' }, open)).toBe(reason);
   });
 
   test('gives a locked Merge the reason it is locked for', () => {
     const offer = { kind: 'locked' as const, reason: 'Behind main.' };
 
-    expect(mergeBlocker({ ci: 'success' }, offer)).toBe('Behind main.');
+    expect(mergeBlocker(green, offer)).toBe('Behind main.');
   });
 
   test('gives a waiting Merge its words', () => {
     const offer = { kind: 'wait' as const, words: 'Waiting for review' };
 
-    expect(mergeBlocker({ ci: 'success' }, offer)).toBe('Waiting for review');
+    expect(mergeBlocker(green, offer)).toBe('Waiting for review');
   });
 
   test('leaves out a pull request with no Merge', () => {
-    expect(mergeBlocker({ ci: 'success' }, null)).toBe("can't be merged now");
+    expect(mergeBlocker(green, null)).toBe("can't be merged now");
   });
 
   test('leaves out one already merging', () => {
     const offer = { kind: 'merging' as const, id: 'm' };
 
-    expect(mergeBlocker({ ci: 'success' }, offer)).toBe('already merging');
+    expect(mergeBlocker(green, offer)).toBe('already merging');
   });
 });
 

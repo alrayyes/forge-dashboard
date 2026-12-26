@@ -86,11 +86,13 @@ const CI_REASONS: Record<string, string> = {
  * merged: green, with a Merge the server offers. `offer` is the row's own
  * Merge, null where there is none. */
 export function mergeBlocker(
-  item: SnapshotCi,
+  item: SnapshotCi & { headSha?: string },
   offer: MergeOffer | null,
 ): string | null {
   const ci = CI_REASONS[effectiveCi(item, null).status];
   if (ci) return ci;
+  // With no commit to pin to, a merge could take a push nobody has seen.
+  if (!item.headSha) return 'no commit to merge at';
   if (offer?.kind === 'open' || offer?.kind === 'confirm') return null;
   if (offer?.kind === 'merging') return 'already merging';
   if (offer?.kind === 'locked') return offer.reason;
