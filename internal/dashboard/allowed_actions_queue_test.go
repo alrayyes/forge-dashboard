@@ -7,9 +7,8 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// On a merge-queue branch GitHub blocks the direct merge and takes the pull
-// request into the queue instead, so only a reason the board can see locks
-// Merge.
+// On a merge-queue branch a blocked or behind pull request can still be offered
+// to the queue, so only a reason the board can see locks Merge.
 func TestAllowedActions_MergeQueue(t *testing.T) {
 	t.Parallel()
 
@@ -28,7 +27,11 @@ func TestAllowedActions_MergeQueue(t *testing.T) {
 		want   dashboard.ActionCode
 	}{
 		{"blocked by the queue rule alone", func(*dashboard.PullRequest) {}, ""},
-		{"behind, which the queue handles", func(pr *dashboard.PullRequest) { pr.Behind = true }, ""},
+		// GitHub's BEHIND state is read as an unknown merge status plus Behind.
+		{"behind, which the queue handles", func(pr *dashboard.PullRequest) {
+			pr.MergeStatus, pr.Behind = dashboard.MergeUnknown, true
+		}, ""},
+		{"merge state not computed yet", func(pr *dashboard.PullRequest) { pr.MergeStatus = dashboard.MergeUnknown }, dashboard.ActionStatusUnknown},
 		{"approved", func(pr *dashboard.PullRequest) {
 			pr.Review = &dashboard.ReviewState{Decision: dashboard.ReviewApproved}
 		}, ""},

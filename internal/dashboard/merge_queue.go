@@ -36,7 +36,9 @@ func refusalFromMergeQueue(err error) ActionRefusal {
 // GitHub reports a pull request on a queue branch as blocked, or behind, when
 // the queue is exactly what will deal with it.
 func queueCanTake(pr PullRequest) bool {
-	if pr.MergeStatus != MergeBlocked && pr.MergeStatus != MergeMergeable {
+	// GitHub's BEHIND is read as an unknown merge status plus Behind.
+	behind := pr.Behind && pr.MergeStatus == MergeUnknown
+	if pr.MergeStatus != MergeBlocked && pr.MergeStatus != MergeMergeable && !behind {
 		return false
 	}
 	if pr.CI == CIFailure || pr.CI == CICancelled {
