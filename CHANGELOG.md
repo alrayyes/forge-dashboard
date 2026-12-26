@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.11.1](https://github.com/alrayyes/forge-dashboard/compare/v26.11.0...v26.11.1) (2026-12-26)
+
+
+### Performance Improvements
+
+* **web:** keep Insights under 500 ms a task ([#8807](https://github.com/alrayyes/forge-dashboard/issues/8807)) ([9af7642](https://github.com/alrayyes/forge-dashboard/commit/9af7642a4f20b21e2096520d0176ec80aed379f3))
+
 ## [26.11.0](https://github.com/alrayyes/forge-dashboard/compare/v26.10.0...v26.11.0) (2026-12-26)
 
 
