@@ -87,6 +87,7 @@ func forgetReads(ctx context.Context, tx *sql.Tx, forge string) error {
 		`DELETE FROM webhook_fact_counts WHERE forge = ?`,
 		`DELETE FROM details_cache WHERE forge = ?`, `DELETE FROM releases WHERE forge = ?`,
 		`DELETE FROM release_reads WHERE forge = ?`, `DELETE FROM push_mirror_failures WHERE forge = ?`, `DELETE FROM release_delivered WHERE forge = ?`,
+		`DELETE FROM scheduled_runs WHERE forge = ?`,
 		`DELETE FROM milestones WHERE forge = ?`, `DELETE FROM milestone_reads WHERE forge = ?`, `DELETE FROM milestone_delivered WHERE forge = ?`,
 	} {
 		if _, err := tx.ExecContext(ctx, statement, forge); err != nil {
