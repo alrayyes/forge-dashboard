@@ -1,5 +1,12 @@
 # Changelog
 
+## [25.5.1](https://github.com/alrayyes/forge-dashboard/compare/v25.5.0...v25.5.1) (2026-12-26)
+
+
+### Performance Improvements
+
+* **web:** page the milestones on the server ([#8741](https://github.com/alrayyes/forge-dashboard/issues/8741)) ([077321e](https://github.com/alrayyes/forge-dashboard/commit/077321e58fd125e5332500a746118a5ac043db03))
+
 ## [25.5.0](https://github.com/alrayyes/forge-dashboard/compare/v25.4.0...v25.5.0) (2026-12-26)
 
 
