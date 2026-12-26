@@ -12,6 +12,7 @@ import (
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/github"
+	"github.com/alrayyes/forge-dashboard/internal/requestlog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -27,9 +28,13 @@ type approveServer struct {
 	pendingStatus int
 	reviewStatus  int
 
-	// prHead and prBranch are pull request 4's head, the run's own when empty.
+	// prHead, prBranch and prRepo are pull request 4's head, the run's own when
+	// empty.
 	prHead   string
 	prBranch string
+	prRepo   string
+	// refusalHeaders go out with every refusal of the linked user's token.
+	refusalHeaders map[string]string
 
 	mu       sync.Mutex
 	calls    []string
@@ -49,11 +54,16 @@ func (s *approveServer) recorded() []string {
 	return append([]string(nil), s.calls...)
 }
 
-func (s *approveServer) start(t *testing.T) *github.Client {
+func (s *approveServer) start(t *testing.T, recorder ...requestlog.Recorder) *github.Client {
 	t.Helper()
 
-	refuse := func(w http.ResponseWriter, status int, message string) {
+	refuse := func(w http.ResponseWriter, r *http.Request, status int, message string) {
 		w.Header().Set("Content-Type", "application/json")
+		if r.Header.Get("Authorization") == "Bearer user-token" {
+			for header, value := range s.refusalHeaders {
+				w.Header().Set(header, value)
+			}
+		}
 		w.WriteHeader(status)
 		writeJSON(t, w, map[string]any{"message": message})
 	}
@@ -66,13 +76,13 @@ func (s *approveServer) start(t *testing.T) *github.Client {
 		s.record(r)
 		writeJSON(t, w, map[string]any{"number": 4, "head": map[string]any{
 			"sha": cmp.Or(s.prHead, "abc123"), "ref": cmp.Or(s.prBranch, "feature"),
-			"repo": map[string]any{"full_name": "someone/a"},
+			"repo": map[string]any{"full_name": cmp.Or(s.prRepo, "someone/a")},
 		}})
 	})
 	mux.HandleFunc("POST /repos/alrayyes/a/actions/runs/9/approve", func(w http.ResponseWriter, r *http.Request) {
 		s.record(r)
 		if s.approveStatus != 0 {
-			refuse(w, s.approveStatus, "This run is not from a fork pull request")
+			refuse(w, r, s.approveStatus, "This run is not from a fork pull request")
 
 			return
 		}
@@ -82,7 +92,7 @@ func (s *approveServer) start(t *testing.T) *github.Client {
 	mux.HandleFunc("GET /repos/alrayyes/a/actions/runs/9/pending_deployments", func(w http.ResponseWriter, r *http.Request) {
 		s.record(r)
 		if s.pendingStatus != 0 {
-			refuse(w, s.pendingStatus, "Not Found")
+			refuse(w, r, s.pendingStatus, "Not Found")
 
 			return
 		}
@@ -91,7 +101,7 @@ func (s *approveServer) start(t *testing.T) *github.Client {
 	mux.HandleFunc("POST /repos/alrayyes/a/actions/runs/9/pending_deployments", func(w http.ResponseWriter, r *http.Request) {
 		s.record(r)
 		if s.reviewStatus != 0 {
-			refuse(w, s.reviewStatus, "You may not review this deployment")
+			refuse(w, r, s.reviewStatus, "You may not review this deployment")
 
 			return
 		}
@@ -103,7 +113,7 @@ func (s *approveServer) start(t *testing.T) *github.Client {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	return github.NewClient("app-token", srv.URL)
+	return github.NewClient("app-token", srv.URL, recorder...)
 }
 
 func heldRun(id int64) map[string]any {
@@ -210,6 +220,44 @@ func TestApproveRun_DeploymentsTheAppCantRead_KeepsTheFirstReason(t *testing.T) 
 	require.ErrorContains(t, err, "This run is not from a fork pull request")
 }
 
+// The linked user's budget is their own, so a refusal of their call must not
+// be taken for this Client's.
+func TestApproveRun_ARefusalOfTheUsersCall_LeavesThisClientsBudget(t *testing.T) {
+	t.Parallel()
+	cases := map[string]*approveServer{
+		"reading": {pendingStatus: http.StatusNotFound},
+		"review":  {pending: []map[string]any{environment(1, true)}, reviewStatus: http.StatusUnprocessableEntity},
+		"used up": {pendingStatus: http.StatusForbidden},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			remaining := "7"
+			if name == "used up" {
+				remaining = "0"
+			}
+			s := tc
+			s.approveStatus = http.StatusForbidden
+			s.refusalHeaders = map[string]string{
+				"X-RateLimit-Limit": "5000", "X-RateLimit-Remaining": remaining,
+				"X-RateLimit-Reset": "4102444800", "X-RateLimit-Resource": "core",
+			}
+			rec := &fakeRecorder{}
+			client := s.start(t, rec)
+			client.SetCommandBearer(func() (string, error) { return "user-token", nil })
+
+			require.Error(t, client.ApproveRun(t.Context(), "alrayyes", "a", approval(0)))
+
+			entries := rec.all()
+			last := entries[len(entries)-1]
+			assert.Contains(t, last.Endpoint, "pending_deployments")
+			assert.Nil(t, last.RateLimitRemaining)
+			_, rest := client.LatestBudgets("alrayyes", "a")
+			assert.Nil(t, rest)
+		})
+	}
+}
+
 // With no usable link there is nobody to ask as, so the App reads, and the
 // answer says to link an account.
 func TestApproveRun_WithNoUsableLink_SaysToLinkAnAccount(t *testing.T) {
@@ -270,6 +318,7 @@ func TestApproveRun_ForAnotherCommit_ApprovesNothing(t *testing.T) {
 		"the run is for another commit":  {&approveServer{}, dashboard.RunApproval{RunID: 9, HeadSHA: "def456"}},
 		"the pull request has moved on":  {&approveServer{prHead: "def456"}, approval(4)},
 		"the run is for another request": {&approveServer{prBranch: "other"}, approval(4)},
+		"the branch is another fork's":   {&approveServer{prRepo: "other/a"}, approval(4)},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {

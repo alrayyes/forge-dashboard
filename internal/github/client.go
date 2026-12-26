@@ -5176,23 +5176,34 @@ func restErrorReason(errResp *ghsdk.ErrorResponse) string {
 // request_log entry (#482) rather than repeating the same call at every
 // site.
 func (c *Client) restError(ctx context.Context, method, path string, resp *ghsdk.Response, err error) error {
+	return c.restFailure(ctx, method, path, resp, err, true)
+}
+
+// userRestError is restError for a call made with the linked user's token,
+// whose budget is their own: nothing about it is kept as this Client's.
+func (c *Client) userRestError(ctx context.Context, method, path string, resp *ghsdk.Response, err error) error {
+	return c.restFailure(ctx, method, path, resp, err, false)
+}
+
+func (c *Client) restFailure(ctx context.Context, method, path string, resp *ghsdk.Response, err error, ownBudget bool) error {
 	if rateLimitErr, ok := errors.AsType[*ghsdk.RateLimitError](err); ok {
-		c.recordRESTRate(rateLimitErr.Rate)
-		c.recordRequest(ctx, method, path, statusCodeOf(rateLimitErr.Response), string(dashboard.ForgeErrorRateLimited), rateLimitOf(rateLimitErr.Rate))
+		var rl *dashboard.RateLimit
+		if ownBudget {
+			c.recordRESTRate(rateLimitErr.Rate)
+			rl = rateLimitOf(rateLimitErr.Rate)
+		}
+		c.recordRequest(ctx, method, path, statusCodeOf(rateLimitErr.Response), string(dashboard.ForgeErrorRateLimited), rl)
 
 		return &apiError{
 			msg:       fmt.Sprintf("github: %s %s: rate limit exceeded", method, path),
 			kind:      dashboard.ForgeErrorRateLimited,
-			rateLimit: rateLimitOf(rateLimitErr.Rate),
+			rateLimit: rl,
 		}
 	}
 	if abuseErr, ok := errors.AsType[*ghsdk.AbuseRateLimitError](err); ok {
 		var rl *dashboard.RateLimit
 		if abuseErr.Response != nil {
-			if fromHeaders := rateLimitFromHeaders(abuseErr.Response.Header); fromHeaders != nil {
-				rl = fromHeaders
-				c.recordRESTHeaders(abuseErr.Response.Header, rl)
-			}
+			rl = c.keepBudget(abuseErr.Response.Header, ownBudget)
 		}
 		c.recordRequest(ctx, method, path, statusCodeOf(abuseErr.Response), string(dashboard.ForgeErrorRateLimited), rl)
 
@@ -5207,10 +5218,7 @@ func (c *Client) restError(ctx context.Context, method, path string, resp *ghsdk
 		var rl *dashboard.RateLimit
 		if errResp.Response != nil {
 			kind = forgeErrorKindFromStatus(errResp.Response.StatusCode)
-			if fromHeaders := rateLimitFromHeaders(errResp.Response.Header); fromHeaders != nil {
-				rl = fromHeaders
-				c.recordRESTHeaders(errResp.Response.Header, rl)
-			}
+			rl = c.keepBudget(errResp.Response.Header, ownBudget)
 		}
 		c.recordRequest(ctx, method, path, statusCodeOf(errResp.Response), string(kind), rl)
 
@@ -5226,12 +5234,24 @@ func (c *Client) restError(ctx context.Context, method, path string, resp *ghsdk
 	}
 
 	if repliedInFull(resp, err) {
-		return c.unreadableReply(ctx, method, path, resp, err)
+		return c.unreadableReply(ctx, method, path, resp, err, c.keepBudget(resp.Header, ownBudget))
 	}
 	failure := noResponse(fmt.Sprintf("github: %s %s", method, path), err)
 	c.recordRequest(ctx, method, path, 0, string(failure.kind), nil)
 
 	return failure
+}
+
+// keepBudget reads and remembers the budget h reports, when it is this
+// Client's own.
+func (c *Client) keepBudget(h http.Header, own bool) *dashboard.RateLimit {
+	rl := rateLimitFromHeaders(h)
+	if rl == nil || !own {
+		return nil
+	}
+	c.recordRESTHeaders(h, rl)
+
+	return rl
 }
 
 // repliedInFull reports a success reply that arrived whole, so what failed is
@@ -5263,12 +5283,8 @@ func warnUnreadable(ctx context.Context, path string, resp *ghsdk.Response, err 
 // such as a page that is not JSON. The message deliberately does not take the
 // "github: METHOD path: " shape ForgeMessage strips: the decoder's text is not
 // the forge speaking, so it must not be shown to a person as its reason.
-func (c *Client) unreadableReply(ctx context.Context, method, path string, resp *ghsdk.Response, err error) *apiError {
+func (c *Client) unreadableReply(ctx context.Context, method, path string, resp *ghsdk.Response, err error, rl *dashboard.RateLimit) *apiError {
 	forgereply.Warn(ctx, dashboard.ForgeGitHub, method, path, resp.Response, err)
-	rl := rateLimitFromHeaders(resp.Header)
-	if rl != nil {
-		c.recordRESTHeaders(resp.Header, rl)
-	}
 	c.recordRequest(ctx, method, path, resp.StatusCode, string(dashboard.ForgeErrorUnknown), rl)
 	_, requestID := forgeFailure(resp.Response)
 
