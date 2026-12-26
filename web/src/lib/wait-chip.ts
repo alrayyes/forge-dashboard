@@ -13,6 +13,7 @@
 // pure; buildWaitChip() draws one. feedback-ui.ts decides when a chip shows
 // for an action, Dashboard.svelte for an armed auto-merge.
 
+import { EARLIER_DATA_LABEL } from './earlier-data';
 import { forgeLabelOf } from './forges';
 import { tipDismiss } from './tip-dismiss';
 
@@ -555,6 +556,20 @@ export function mergeWaitChip(
           : "Updating from the latest CI results. Still locked after a refresh? The forge counts a check the pipeline doesn't list. Open the pull request on the forge to see it.",
       );
   }
+}
+
+// A row carried over from earlier data waits for the forge too (#6880). The
+// second line says the data is old, and the tooltip says why.
+export function carriedOverChip(why: string): Chip {
+  return {
+    state: 'waiting',
+    icon: 'hourglass',
+    label: 'Waiting for the forge',
+    detail: EARLIER_DATA_LABEL,
+    tooltip: why,
+    showAgo: false,
+    countdown: false,
+  };
 }
 
 // Whether the row draws a chip for this wait (#5886). The CI pill already says

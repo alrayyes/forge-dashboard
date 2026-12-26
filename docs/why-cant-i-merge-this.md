@@ -82,6 +82,10 @@ The checks are done, but GitHub or Forgejo hasn't unlocked Merge yet. If it
 stays locked, open the pull request there. It may want a check the board
 doesn't list.
 
+With **Earlier data** on the chip, the row itself is old because the forge
+hasn't answered. See
+[When a forge can't be reached](when-a-forge-cant-be-reached.md).
+
 ### Status unknown
 
 GitHub or Forgejo hasn't said yet whether it can merge. If this turns into

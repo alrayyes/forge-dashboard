@@ -37,6 +37,12 @@ const QUOTES: [string, string, string, string][] = [
     '**Earlier data** marker',
   ],
   [
+    'the chip on a row',
+    'web/src/lib/wait-chip.ts',
+    "label: 'Waiting for the forge',\n    detail: EARLIER_DATA_LABEL",
+    'one chip, **Waiting for the forge**, with **Earlier data**',
+  ],
+  [
     'the notice after a restart',
     'web/src/lib/earlier-data.ts',
     'is starting up, so rows marked ${EARLIER_DATA_LABEL} are saved',
