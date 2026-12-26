@@ -1,4 +1,9 @@
-import { dayKey, effectiveZone, tickingNow } from '../../time.svelte.js';
+import {
+  dayKey,
+  effectiveZone,
+  formatterFor,
+  tickingNow,
+} from '../../time.svelte.js';
 
 export type DueChip = { label: string; overdue: boolean };
 
@@ -14,11 +19,10 @@ export function dueChip(
   if (!dueOn || Number.isNaN(date.getTime())) return null;
   const today = dayKey(new Date(now), zone);
   const overdue = dueOn < today;
-  const day = date.toLocaleDateString('en-GB', {
-    timeZone: 'UTC',
+  const day = formatterFor('en-GB', 'UTC', {
     day: 'numeric',
     month: 'short',
     year: dueOn.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric',
-  });
+  }).format(date);
   return { label: `${overdue ? 'Overdue since' : 'Due'} ${day}`, overdue };
 }
