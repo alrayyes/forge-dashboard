@@ -188,6 +188,8 @@ func newMCPServer(deps Deps) *mcp.Server {
 			"CheckCounts schema says how cancelled and held runs count. On GitHub the " +
 			"two are read separately, so they can differ briefly. A row does not " +
 			"repeat those jobs as runs: call get_main_branch_checks for them. " +
+			"scheduledFailures names each scheduled workflow whose newest run failed, " +
+			"which status may not reflect. " +
 			"Read-only: this app never writes to either " +
 			"forge through this tool. Reads the snapshot the background refresh " +
 			"already holds, so it costs no forge budget however often you call it.",

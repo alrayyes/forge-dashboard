@@ -226,6 +226,9 @@ type Delivery struct {
 	// Run is the state a workflow run delivery gives the run, for the run
 	// ledger. Nil when the delivery isn't about a run or doesn't name its commit.
 	Run *RunFact
+	// Scheduled is the finished scheduled run a delivery reports. Nil for any
+	// other delivery, and for a run that was cancelled or skipped.
+	Scheduled *ScheduledRun
 }
 
 // InstallationKind is what happened to an app installation.

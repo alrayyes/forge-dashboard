@@ -750,6 +750,25 @@ at once, so a rerun that passed turns its row green without the next poll. If
 that read fails, the row keeps its earlier state. A row the webhook did read
 stays when a slower full refresh that began before it finishes.
 
+### Scheduled runs
+
+A row's status can miss a failed scheduled run: Forgejo posts no commit status
+for one, and on GitHub it only counts while its commit is the newest. So the
+server keeps each workflow's newest finished scheduled run itself. A row lists the
+failed ones under `scheduledFailures`: the workflow's file name, the run's
+page, its commit and when it finished. No page shows them yet.
+
+A later successful run of the same workflow removes the entry, and so does a
+rerun of the failed run that passes. A cancelled or skipped run changes
+nothing. An entry has no age limit: a workflow that's deleted or disabled after
+failing keeps it.
+
+The server learns of these runs without a request of its own. Both forges send
+a delivery when a run finishes, and on Forgejo the runs list a row's read
+already fetches holds them too. GitHub's only source is the webhook, so a
+GitHub repository without one reports none. A delivery that changes only this
+list may send no stream message, so a client sees it on its next read.
+
 ### Forgejo polling
 
 Forgejo sends no webhook when a finished run is rerun or when its jobs move.

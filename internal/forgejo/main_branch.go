@@ -61,6 +61,7 @@ func (c *Client) readBranchRuns(ctx context.Context, repo dashboard.RepoRef) (da
 	if len(listed) == 0 {
 		return row, nil
 	}
+	c.recordScheduledRuns(ctx, repo, listed)
 	row.RunCommits = runCommits(listed)
 	runs := newestCommitRuns(listed)
 
@@ -164,18 +165,20 @@ func (c *Client) ListDefaultBranchChecks(ctx context.Context, owner, name string
 // empty commit and branch and the whole history folded into one verdict
 // (#1264). Forgejo's names are recorded in testdata/actions_runs_master.json.
 type branchRun struct {
-	ID         int64     `json:"id"`
-	Title      string    `json:"title"`
-	WorkflowID string    `json:"workflow_id"`
-	Number     int64     `json:"index_in_repo"`
-	Ref        string    `json:"prettyref"` // the branch, "#N" for a pull request
-	Event      string    `json:"event"`
-	CommitSHA  string    `json:"commit_sha"`
-	Status     string    `json:"status"`
-	StartedAt  time.Time `json:"started"`
-	StoppedAt  time.Time `json:"stopped"`
-	HTMLURL    string    `json:"html_url"`
-	Trigger    *struct {
+	ID         int64  `json:"id"`
+	Title      string `json:"title"`
+	WorkflowID string `json:"workflow_id"`
+	Number     int64  `json:"index_in_repo"`
+	Ref        string `json:"prettyref"` // the branch, "#N" for a pull request
+	Event      string `json:"event"`
+	// TriggerEvent is what started the run.
+	TriggerEvent string    `json:"trigger_event"`
+	CommitSHA    string    `json:"commit_sha"`
+	Status       string    `json:"status"`
+	StartedAt    time.Time `json:"started"`
+	StoppedAt    time.Time `json:"stopped"`
+	HTMLURL      string    `json:"html_url"`
+	Trigger      *struct {
 		Login string `json:"login"`
 	} `json:"trigger_user"`
 	settled bool // read as finished from its jobs, though listed as running
