@@ -1,7 +1,7 @@
 # Connect an AI client
 
 The same API token works on the dashboard's MCP endpoint, so an AI client can
-read your pull requests. Create the token first (see [Use an API
+read and act on your pull requests. Create the token first (see [Use an API
 token](use-an-api-token.md)) and keep it out of the address. It goes in a header
 only.
 
@@ -70,9 +70,11 @@ Connectors. See the
 | `set_repo_default`                                                                              | Sets the Auto-update or Rebase bots default.                 |
 | `set_page_auto_update`                                                                          | Keeps every pull request on a page up to date.               |
 | `request_pull_request_bot_rebase`, `cancel_pull_request_bot_rebase`                             | Asks Dependabot or Renovate to rebase, or takes it back.     |
+| `merge_pull_request`, `close_pull_request`, `reopen_pull_request`                               | Merges, closes or reopens it.                                |
+| `enable_pull_request_auto_merge`, `cancel_pull_request_auto_merge`                              | Arms or cancels auto-merge.                                  |
+| `update_pull_request_branch`, `rerun_pull_request_checks`                                       | Updates the branch, reruns checks.                           |
+| `hide_pull_request`, `unhide_pull_request`                                                      | Hides or shows it.                                           |
 
-Six tools write. The first two change only this app's own settings.
-`set_page_auto_update` changes a setting too, and turning it on writes to the
-forge for every pull request it covers. The retry tool and the two bot rebase
-tools write to the forge and take the same checks as the buttons. Several of the
-reads spend forge request budget.
+Some tools write, with the same checks as the buttons. A merge can't be undone,
+so let your client ask first. `set_page_auto_update` can write to many pull
+requests, and several reads spend forge request budget.
