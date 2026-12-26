@@ -704,6 +704,9 @@ feature's `index.ts` a page doesn't use. A module that does something just by
 being imported (`import "./x"`) has to be listed there, or the build drops it. `web/src/side-effects.test.ts`
 fails when one is missing.
 
+Fonts are declared in `web/src/fonts.css` with a `unicode-range` per subset,
+so a browser fetches Latin Extended only when the page needs it.
+
 Two things to know. Unit tests live under `web/src` (or `scripts/`, for the
 helpers the e2e specs import), not `tests/`, because Playwright picks up any
 `tests/*.test.ts` and a bare `bun test` fails on Playwright specs. And
