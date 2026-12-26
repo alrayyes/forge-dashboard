@@ -4,9 +4,9 @@ import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
-// #4944: a failing-CI row whose auto-merge stopped draws no Merge button, and
-// still says why Merge is blocked without hover, in the row's status block. A
-// failing check is no Stopped chip (#6482): the CI pill says it.
+// #4944: a failing-CI row whose auto-merge stopped draws no Merge button. The
+// Failed pill says why, so there is no Stopped chip and no "Blocked, CI is
+// failing" note beside it (#6482, #4655). The dialog keeps the note.
 
 const REASON = 'Blocked, CI is failing';
 
@@ -33,7 +33,12 @@ const pr = {
   allowedActions: [
     {
       action: 'merge',
-      blocked: { code: 'checks_failing', message: REASON, next: '' },
+      blocked: {
+        code: 'checks_failing',
+        message: REASON,
+        next: '',
+        reason: 'ci_failing',
+      },
     },
     { action: 'close' },
     { action: 'cancel_auto_merge' },
@@ -68,7 +73,7 @@ async function open(page: Page, width: number, mock: object = pr) {
 const row = (page: Page) => page.locator('#pr-rows > .row').first();
 
 for (const width of [390, 1280]) {
-  test(`at ${width}px the row has no Merge button and keeps the reason in its action area`, async ({
+  test(`at ${width}px the row has no Merge button and no Stopped chip`, async ({
     page,
   }) => {
     await open(page, width);
@@ -79,7 +84,7 @@ for (const width of [390, 1280]) {
     await expect(row(page).locator('.row-action-locked')).toHaveCount(0);
     await expect(row(page).locator('.row-action-note')).toHaveCount(0);
     // A failing check is the CI pill's to say, so there is no Stopped chip and
-    // no wait chip (#6482). The reason is the status block's, said once below.
+    // no wait chip (#6482).
     await expect(row(page).locator('.wait-chip')).toHaveCount(0);
     await expect(row(page).locator('.merge-pill.stopped')).toHaveCount(0);
     const results = await new AxeBuilder({ page })
@@ -99,10 +104,14 @@ test('a stop on a failing check draws no chip and the switch keeps the server se
   ).toHaveAccessibleDescription(/Auto-merge stopped: a check failed\./);
 });
 
-// #5088: the server's status block says the same words as the stopped line, so
-// the row shows only one of them. Counted across the whole row, with the
-// `status` the server sends for a blocked Merge.
-const status = { code: 'checks_failing', message: REASON, next: '' };
+// #5088, #4655: the server sends the status block with every blocked Merge. The
+// row leaves it off, so the failure is said once, by the pill.
+const status = {
+  code: 'checks_failing',
+  message: REASON,
+  next: '',
+  reason: 'ci_failing',
+};
 const stopped = { ...pr, status };
 const unarmed = {
   ...stopped,
@@ -113,45 +122,17 @@ const unarmed = {
   ),
 };
 
-// How many copies of "CI is failing" a person can read on the row without
-// hovering. Playwright calls ellipsised and opacity:0 text visible, so each
-// copy has to be opaque, have a size, and be cut by nothing around it.
-const readableCopies = (page: Page) =>
-  row(page).evaluate((root) => {
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    let count = 0;
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const at = node.textContent?.indexOf('CI is failing') ?? -1;
-      if (at < 0) continue;
-      const range = document.createRange();
-      range.setStart(node, at);
-      range.setEnd(node, at + 'CI is failing'.length);
-      const rects = [...range.getClientRects()];
-      let readable = rects.some((r) => r.width > 0 && r.height > 0);
-      for (let el = node.parentElement; el; el = el.parentElement) {
-        const style = getComputedStyle(el);
-        if (style.opacity === '0' || style.visibility !== 'visible')
-          readable = false;
-        if (style.overflowX === 'visible') continue;
-        const box = el.getBoundingClientRect();
-        if (rects.some((r) => r.left < box.left - 1 || r.right > box.right + 1))
-          readable = false;
-      }
-      if (readable) count++;
-    }
-    return count;
-  });
-
 for (const width of [390, 761, 860, 1280]) {
   for (const [name, mock] of [
     ['stopped auto-merge', stopped],
     ['no auto-merge', unarmed],
   ] as const) {
-    test(`at ${width}px a failing row with ${name} says CI is failing once`, async ({
+    test(`at ${width}px a failing row with ${name} says it with the pill alone`, async ({
       page,
     }) => {
       await open(page, width, mock);
-      await expect.poll(() => readableCopies(page)).toBe(1);
+      await expect(row(page).locator('.ci-pill')).toContainText('Failed');
+      await expect(row(page).locator('.status-area')).toHaveCount(0);
       const results = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
         .analyze();
@@ -160,35 +141,15 @@ for (const width of [390, 761, 860, 1280]) {
   }
 }
 
-// The block is the copy a person reads, at any width and text size and without
-// hover.
-for (const [width, fontSize] of [
-  [761, 16],
-  [761, 32],
-  [1191, 16],
-  [1280, 32],
-  [1440, 16],
-] as const) {
-  test(`at ${width}px with a ${fontSize}px root font a stopped row says why without hover`, async ({
-    page,
-  }) => {
-    await open(page, width, stopped);
-    await page.addStyleTag({
-      content: `html { font-size: ${fontSize}px !important; }`,
-    });
-    await expect(row(page).locator('.status-area-message')).toBeVisible();
-    await expect.poll(() => readableCopies(page)).toBe(1);
-  });
-}
-
 test('the dialog of a stopped row says the reason once', async ({ page }) => {
   await open(page, 1280, stopped);
   await row(page).locator("button[id^='details-trigger-']").click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByText(REASON)).toHaveCount(1);
+  // Exact: the note's Help link names the reason too.
+  await expect(dialog.getByText(REASON, { exact: true })).toHaveCount(1);
 });
 
-test('a stopped row with a queued action says the reason once', async ({
+test('a stopped row with a queued action draws no reason note', async ({
   page,
 }) => {
   await open(page, 1280, {
@@ -204,5 +165,5 @@ test('a stopped row with a queued action says the reason once', async ({
       createdAt: new Date().toISOString(),
     },
   });
-  await expect.poll(() => readableCopies(page)).toBe(1);
+  await expect(row(page).locator('.status-area')).toHaveCount(0);
 });

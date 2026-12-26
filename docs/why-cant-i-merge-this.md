@@ -1,6 +1,6 @@
 # Why can't I merge this?
 
-Find the words you see on the pull request's row.
+Find the words you see on the pull request's row, or in its pop-up.
 
 ## You need to do something
 
@@ -32,8 +32,9 @@ on Forgejo.
 
 ### Blocked, CI is failing
 
-Press **Failed** to see what went wrong. Fix it, or press **Rerun failed
-checks** there to try again.
+The row shows **Failed**, and the pop-up adds these words. Press **Failed** to
+see what went wrong. Fix it, or press **Rerun failed checks** there to try
+again.
 
 ### Blocked, the only run was cancelled
 
@@ -61,7 +62,8 @@ is still on the row, and **Rerun failed checks** in the header includes it.
 
 ### Draft pull request
 
-Mark it ready for review on GitHub or Forgejo.
+The row shows the **Draft** label, and the pop-up adds these words. Mark it
+ready for review on GitHub or Forgejo.
 
 ## Wait for it
 

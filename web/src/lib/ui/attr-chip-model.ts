@@ -36,6 +36,10 @@ export type AttrChipModel = {
   /** A label chip's colours, as the row draws them. Absent is neutral. */
   style?: string;
   icon?: AttrIconName;
+  /** The element's id, when something is described by the chip. */
+  id?: string;
+  /** Words after the label for a screen reader only. */
+  more?: string;
   /** A second line of the chip: who holds a Forgejo auto-merge. */
   note?: string;
   /** The "earlier answer" words while the forge can't be asked, else empty. */

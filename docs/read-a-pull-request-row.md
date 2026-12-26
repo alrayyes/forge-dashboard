@@ -55,8 +55,8 @@ why. Escape closes it.
 
 ## On a phone
 
-The row's buttons, Merge when it is offered, are the last tier of the card,
-after a divider, each 44 pixels tall. A locked Merge stays there greyed, and
-the status block above it says why. A confirmed conflict shows its warning and a
-**Resolve** link to the forge instead. An **Update branch**
+The row's buttons, Merge when offered, are the card's last tier, after a
+divider, each 44 pixels tall. A greyed Merge stays there, explained by the
+**Draft** label or a note above it. A confirmed conflict shows its warning and
+a **Resolve** link to the forge instead. An **Update branch**
 button is 44 pixels tall too (30 pixels on a desktop).
