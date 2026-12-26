@@ -59,8 +59,10 @@ export type DashboardReadData = Retyped<
 
 class DashboardRead {
   state = $state<'pending' | 'answered' | 'failed'>('pending');
-  // Replaced whole on each answer and never changed in place. Raw, or every
-  // field a filter reads of every row goes through a proxy (#8702).
+  // Never changed in place: a new answer replaces it, and so does a page that
+  // saved something (RepositoriesSection), since a write to a row of it reaches
+  // no one else. Raw, or every field a filter reads of every row goes through
+  // a proxy (#8702).
   data = $state.raw<DashboardReadData | null>(null);
   status = $state(0);
   latched = $state(false);
