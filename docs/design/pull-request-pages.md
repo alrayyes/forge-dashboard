@@ -277,7 +277,7 @@ over another, each Back closes one.
 ## Finding a pull request by its number
 
 The title box (`Title, #PR or #issue` on Pull requests and Bots,
-`Title or #number` on Releases) also takes a number. `2509` or `#2509` lists
+`Repo, version or title` on Releases) also takes a number. `2509` or `#2509` lists
 the pull requests whose number starts with it, one per repo that has it, and
 `25` lists 25, 250, 2509, and so on. A number also lists the pull requests that
 close or ref an issue starting with it (the "Closes" and "Refs" pills), not ones
@@ -311,8 +311,9 @@ by Last activity", "Sorted by Created" and "Sorted by Repository". Pressing
 the keyboard moves focus to the filter bar, since the button turns off. A polite
 live region says the same "N of M" when a filter or a refresh changes the count;
 it says nothing on first load. The menu pill is not part of this: it keeps the
-unfiltered totals, and its link keeps the numbers in its name. The Issues,
-Releases, and Bots pages draw the same header and bar with their own noun. The
+unfiltered totals, and its link keeps the numbers in its name. The Issues and
+Bots pages draw the same header and bar with their own noun, and Releases has
+its own. The
 header's count is the one count on screen, and it is the count a screen reader
 reads. It stays when a short list draws no filter bar.
 
@@ -347,8 +348,8 @@ is configured.
 A page with one row, or none, draws the same filter bar as a long list, so a
 live update doesn't remove a control under the reader. The bar isn't drawn
 before the first snapshot has arrived, so it appears once the list is known
-instead of showing and then leaving. The same holds for the Issues, Releases,
-and Bots pages.
+instead of showing and then leaving. The same holds for the Issues and Bots
+pages.
 
 **Sort** and **Group** are always drawn. **Sorted by Repository** and the
 grouping options are disabled when they would change nothing over the rows in
@@ -651,24 +652,35 @@ rows stay aligned.
 ## Releases
 
 Release pull requests have their own page, `/releases.html`, reached from the
-**Releases** item in the navigation. It is the pull request board over the pull
-requests the server marks `kind: release` (release-please's, by its
-`autorelease:` label, or by its `release-please--branches--<base>` head branch
-when release-please failed before it could label the pull request, as long as
-the pull request is from the same repository and aimed at that base), with the
-same filters, rows, and actions as the main page. The main pull request page
-lists none of them, and doesn't count them. Each row leads with its forge's
-logo (its name is hidden text for a screen reader, and a forge with no logo keeps
-its name tag) and shows the version being released next to the title, drawn as
-the Main branches rows draw theirs: a tag icon and the version, as a
-button named "Release v1.2.3, open details". It opens the pull request's details,
-as the title does. Merge is offered when the release can merge, or
-greyed out with the reason when it can't. A release that is behind its base
-branch gets Update branch, and, where its repo has auto-update on and the pull
-request's own switch is off, a line saying it follows its own auto-update
-switch, not the repo's. A behind row offers Update branch and draws no pill; it
-has no standing paragraph about release-please. With no release
-pull requests open the page says nothing is waiting to ship.
+**Releases** item in the navigation. It is one panel: **Waiting to ship**, the
+pull request board over the pull requests the server marks `kind: release`
+(release-please's, by its `autorelease:` label, or by its
+`release-please--branches--<base>` head branch when release-please failed before
+it could label the pull request, as long as the pull request is from the same
+repository and aimed at that base), above **Published**, the releases themselves.
+The main pull request page lists none of those pull requests, and doesn't count
+them.
+
+A waiting row is the main page's row, with the same actions, on one page and in
+the order served. Its forge's logo leads it (its name is hidden text for a screen
+reader, and a forge with no logo keeps its name tag), and it shows the version
+being released next to the title, drawn as the Main branches rows draw theirs: a
+tag icon and the version, as a button named "Release v1.2.3, open details". It
+opens the pull request's details, as the title does. Merge is offered when the
+release can merge, or greyed out with the reason when it can't. A release that is
+behind its base branch gets Update branch, and, where its repo has auto-update on
+and the pull request's own switch is off, a line saying it follows its own
+auto-update switch, not the repo's. A behind row offers Update branch and draws
+no pill; it has no standing paragraph about release-please. With no release pull
+requests open the section says so.
+
+The page filters itself: the filter bar and the phone sheet hold Status, Forge,
+Versions, repository and publish date, and the search box. It takes no filter,
+grouping or sort saved on another page, and keeps its own in the address. The
+published rows are filtered, sorted, paged and counted by the server, so the page
+asks for the shown page alone.
+
+## Filter pills
 
 The pills ahead of the list are four labelled groups, **Forge** (GitHub,
 Forgejo), **CI** (Failing, Running, Passing, Cancelled, No checks), **Merge**
@@ -691,8 +703,8 @@ focus but is not picked: pressing or tapping it shows the reason under the
 group. The Forge group is left out only when one forge is configured. A single
 pill saved before the groups existed (`pr.quick`) is ignored, and the next save
 leaves it out. The pills are the only CI filter: the board header has no
-separate CI status dropdown, on this page, Releases, and Bots. When the filters
-leave no row, on this page, Releases, Bots and Issues, the list says what is set
+separate CI status dropdown, on this page and Bots. When the filters
+leave no row, on this page, Bots and Issues, the list says what is set
 and never changes a pick itself. A pill that is the only filter reads as an
 answer ("Nothing is failing."), and a pick whose last row has left stays picked.
 With more set the message names each (`No pull requests match these filters: CI
@@ -707,11 +719,15 @@ named with **Show dependency dashboards**, and a hidden-title pattern with
 page, so its button is **Open Settings**. A rule that hides no issue is not
 named. The other filters stay. When a refresh empties the list, a status region
 says so once and focus does not move. The message goes when a row matches again.
-The **Queued** pill shows the pull requests whose `queuedOnly` is true: every
-unfinished check waits for a runner and none has started. **Running** leaves
-those out, so a pull request with one check running and one queued is under
+The **Queued** pill shows the pull requests whose row reads Queued. Before the
+row's job list is read that is the server's `queuedOnly`: every unfinished check
+waits for a runner and none has started. With the job list, a check nothing has
+reported, or one held where the forge doesn't say the run is waiting, can sit
+beside the queued one and the row still reads Queued. **Running** leaves Queued
+rows out, so a pull request with one check running and one queued is under
 Running only, and a row from a server that sends no `queuedOnly` stays under
-Running. A run held for approval counts as Running, not Failing. The Insights CI
+Running until its job list is read. A run held for approval counts as Running,
+not Failing, unless its row reads Queued. The Insights CI
 status chart draws both pills the same way and has a matching Queued bar, so its
 bars still add up to the number of open pull requests. The **Cancelled** pill
 shows the pull requests whose row reads Cancelled, the ones whose only
@@ -745,9 +761,9 @@ Auto-merge it is saved with your other filters, comes back after a reload, is
 emptied by **Clear filters**, and draws every choice, like Auto-merge and the
 pill groups (see [Choices with no results](#choices-with-no-results)). On a
 phone it is in the Filters sheet with 44px choices. The pick is shared with the
-Bots and Releases pages, which filter by it too, so a pick made here can leave
-those lists empty; the control shows it there, and Any or **Clear filters**
-brings the rows back. A pick the control does not offer is dropped on load, and
+Bots page, which filters by it too, so a pick made here can leave that list
+empty; the control shows it there, and Any or **Clear filters** brings the rows
+back. A pick the control does not offer is dropped on load, and
 so is a closing choice saved before the two controls were merged. The Issues
 page's **Refs PR** control offers Any,
 Has PR, Closes, Refs only and No PR.

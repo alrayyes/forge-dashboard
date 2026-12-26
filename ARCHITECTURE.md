@@ -27,6 +27,8 @@ One Go binary serves all of it. `web/` builds to static files that
 
 ## The parts
 
+- **Workflow files** are read by `internal/workflowfile`, for both adapters:
+  which workflows can be run by hand, and what each asks for.
 - **Adapters** turn a forge's answer into `dashboard.PullRequest`, `Issue` and
   `Repo`. Nothing outside them knows what a GraphQL node looks like.
   They also read a webhook delivery: its signature and ID headers

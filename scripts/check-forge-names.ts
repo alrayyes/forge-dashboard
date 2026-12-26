@@ -88,7 +88,7 @@ export const EXCEPTIONS: { file?: RegExp; allow?: RegExp; why: string }[] = [
   { file: /\.fixture\.json$/, why: 'test data' },
   {
     // Named one by one, so a shipped file can't slip through.
-    file: /^web\/src\/lib\/(forge-labels|milestones-page|features\/rows\/pull-row)-fixture\.ts$/,
+    file: /^web\/src\/lib\/(forge-labels|milestones-page|releases|features\/rows\/pull-row)-fixture\.ts$/,
     why: 'test data',
   },
 ];

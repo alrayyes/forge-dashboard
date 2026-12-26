@@ -139,6 +139,9 @@ func withoutRunFacts(page mainBranchesResponse) mainBranchesResponse {
 func resolveMainBranchesFor(ctx context.Context, deps Deps) mainBranchesResponse {
 	snap, rows := followedSnapshot(ctx, deps)
 	forgetResolvedDeployments(ctx, deps, rows)
+	if addScheduledFailures(ctx, deps.SettingsStore, rows) {
+		resolveScheduledFailures(ctx, deps, rows)
+	}
 
 	return buildMainBranchesResponse(snap.GeneratedAt, snap.Forges, rows, snap.Repos)
 }

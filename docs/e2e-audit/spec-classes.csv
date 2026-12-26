@@ -134,7 +134,7 @@ issue-close.spec.ts,25.376,3,3,A,,0.0
 issue-dialog-closing-pr.spec.ts,9.742,11,8,A,,2.7
 issue-dialog-live.spec.ts,23.7,24,12,A,,11.8
 issue-dialog-refresh-subject.spec.ts,12.972,3,3,A,,0.0
-issue-dialog.spec.ts,8.143,11,4,C,web/src/lib/issue-dialog-actions.test.ts,5.2
+issue-dialog.spec.ts,8.143,12,5,C,web/src/lib/issue-dialog-actions.test.ts,4.8
 issue-hide-title-regex.spec.ts,11.017,13,4,C,,7.6
 issue-milestone-chip.spec.ts,15.816,10,8,A,,3.2
 issue-rows-live.spec.ts,1.233,2,1,A,,0.6
@@ -142,10 +142,11 @@ issue-rows-references.spec.ts,3.099,2,1,A,,1.5
 issue-settings-effect.spec.ts,10.461,16,2,C,web/src/lib/issue-settings.test.ts,9.2
 issues-dialog-close-focus.spec.ts,14.473,11,11,A,,0.0
 issues-group-milestone.spec.ts,9.33,2,1,A,,4.7
+issues-live.spec.ts,,5,3,A,,0.0
 issues-milestone-filter.spec.ts,8.689,7,5,A,,2.5
 issues-number-filter.spec.ts,5.607,9,3,C,,3.7
 issues-page.spec.ts,15.025,8,2,C,,11.3
-issues-steady.spec.ts,9.798,18,7,C,,6.0
+issues-steady.spec.ts,9.798,15,6,C,,5.9
 label-chip-one-line.spec.ts,23.969,1,1,A,,0.0
 label-chip-pill-overlap.spec.ts,9.393,2,2,A,,0.0
 label-filter-chips.spec.ts,9.479,10,5,A,web/src/lib/label-filter.test.ts,4.7
@@ -201,6 +202,7 @@ nav-pills.spec.ts,7.926,20,7,C,,5.2
 nav-public-pages.spec.ts,7.248,5,3,A,,2.9
 nav-telemetry-pills.spec.ts,8.205,12,5,C,,4.8
 nav.spec.ts,9.968,10,6,A,web/src/lib/nav-counts-hint.test.ts;web/src/lib/nav-counts-live.test.ts;web/src/lib/nav-counts-live-server.test.ts;web/src/lib/nav-counts-next.test.ts;web/src/lib/nav-labels.test.ts;web/src/lib/nav-link-shown.test.ts;web/src/lib/nav-pill-contrast.test.ts,4.0
+needs-you-scheduled-run.spec.ts,,1,1,A,,0.0
 one-line-wait.spec.ts,11.664,4,2,A,,5.8
 one-solid-per-row.spec.ts,20.978,1,1,A,,0.0
 out-of-date-filter.spec.ts,13.667,8,2,C,,10.3
@@ -276,11 +278,11 @@ reference-to-pull-request.spec.ts,15.597,19,8,C,,9.0
 refresh-interval.spec.ts,1.215,3,1,C,,0.8
 refresh-on-show.spec.ts,3.987,2,1,A,,2.0
 refresh-queue-focus.spec.ts,4.653,2,2,A,,0.0
-refs-issues-filter.spec.ts,33.95,23,12,A,,16.2
+refs-issues-filter.spec.ts,33.95,22,11,A,,17.0
 refs-pills.spec.ts,4.308,8,6,A,,1.1
 related-band.spec.ts,20.668,22,9,C,web/src/lib/related-band.test.ts;RelatedBand.stories.svelte (proven),12.2
 release-pr-behind.spec.ts,0.979,1,1,A,,0.0
-releases-page.spec.ts,3.877,5,1,C,,3.1
+releases-page.spec.ts,3.877,6,2,C,,2.6
 releases-rows.spec.ts,18.635,7,4,A,,8.0
 renovate-rebase-requested.spec.ts,16.391,18,4,C,web/src/lib/features/actions/renovate.test.ts,12.7
 repo-author-multi-select.spec.ts,25.144,24,6,C,,18.9
@@ -335,7 +337,7 @@ settings-sign-in-opt-in.spec.ts,3.815,1,1,A,,0.0
 settings.spec.ts,23.131,26,7,C,web/src/lib/settings-groups.test.ts;web/src/lib/settings-leave.test.ts,16.9
 shared-dashboard-read.spec.ts,6.117,6,0,C,,6.1
 shipped-pill-opens-release.spec.ts,,6,4,A,,0.0
-show-drafts-by-page.spec.ts,7.094,2,2,A,,0.0
+show-drafts-by-page.spec.ts,7.094,1,1,A,,0.0
 show-drafts.spec.ts,11.828,8,4,A,,5.9
 show-row-clears-filters.spec.ts,1.57,2,0,C,,1.6
 signin-expired-banner.spec.ts,0.516,1,0,C,,0.5

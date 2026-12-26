@@ -78,7 +78,9 @@ async function mockDashboard(page: Page, issue: object = ISSUE) {
       body: JSON.stringify(
         dashboardBody({
           generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
+          forges: [
+            forgeHealth((issue as { forge: 'github' | 'forgejo' }).forge),
+          ],
           pullRequests: [],
           issues: [issue],
         }),
@@ -176,6 +178,42 @@ test.describe('an issue row opens its dialog', () => {
       'Close issue',
       'Close with a comment',
     ]);
+  });
+
+  // The one journey for the logged time (#8766): the wording is the formatter's
+  // unit test; this is the wiring, and where each layout puts it.
+  test('a Forgejo issue says the time spent, in the right column or in the header', async ({
+    page,
+  }) => {
+    await mockDashboard(page, { ...ISSUE, forge: 'forgejo' });
+    await mockDetails(page, 200, { ...details, timeSpentSeconds: 19_200 });
+
+    for (const width of [1280, 768, 390]) {
+      await test.step(`${width}px`, async () => {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto('/issues.html');
+        await titleButton(page).click();
+
+        const section = dialog(page).getByRole('region', {
+          name: 'Time spent',
+        });
+        const place =
+          width === 1280
+            ? section
+            : dialog(page)
+                .locator('.details-header')
+                .getByRole('paragraph')
+                .filter({ hasText: 'Time spent' });
+        await expect(place.getByText('5h 20m')).toBeVisible();
+        await expect(place).toContainText('5 hours 20 minutes');
+        await expect(dialog(page).getByText('Time spent')).toHaveCount(1);
+
+        const results = await new AxeBuilder({ page })
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+          .analyze();
+        expect(results.violations).toEqual([]);
+      });
+    }
   });
 
   test('the header says who filed it, with their avatar', async ({ page }) => {

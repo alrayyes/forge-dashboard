@@ -30,6 +30,7 @@ import (
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/forgereply"
 	"github.com/alrayyes/forge-dashboard/internal/requestlog"
+	"github.com/alrayyes/forge-dashboard/internal/workflowfile"
 	"github.com/bradleyfalzon/ghinstallation/v2"
 	ghsdk "github.com/google/go-github/v75/github"
 )
@@ -105,6 +106,9 @@ type Client struct {
 	// comparisons keeps each repository's last release comparison, so it is
 	// read again only when the release or the branch head moves (#8046).
 	comparisons sync.Map
+
+	// workflows keeps what each version of a workflow file declares.
+	workflows workflowfile.Cache
 
 	// deployments keeps each repository's last deployment read, so the
 	// refresh asks again only after deploymentsTTL (#8052).

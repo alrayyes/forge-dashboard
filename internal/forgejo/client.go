@@ -31,6 +31,7 @@ import (
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/forgereply"
 	"github.com/alrayyes/forge-dashboard/internal/requestlog"
+	"github.com/alrayyes/forge-dashboard/internal/workflowfile"
 )
 
 var (
@@ -72,6 +73,9 @@ type clientState struct {
 	// to requestlog.NoopRecorder{}), so every call site can call it
 	// unconditionally.
 	recorder requestlog.Recorder
+
+	// workflows keeps what each version of a workflow file declares.
+	workflows workflowfile.Cache
 
 	// reviews caches each pull request's review state by its updated_at,
 	// so the per-PR reviews call (see reviewState) only repeats when the
@@ -120,6 +124,8 @@ type clientState struct {
 	// advisories from the default branch's lockfiles; advisories remembers
 	// each repo's last answer.
 	advisoryScanner AdvisoryScanner
+	// scheduledRuns, when set, is told of the scheduled runs a row's read saw.
+	scheduledRuns dashboard.ScheduledRunRecorder
 	// listCalls are the dialog's reads in flight, by repo, so opens that overlap
 	// share one.
 	listMu    sync.Mutex

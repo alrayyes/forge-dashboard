@@ -29,6 +29,9 @@ function build(label: string) {
   return node;
 }
 
+const milestoneDialog = () =>
+  document.querySelector<HTMLDialogElement>('#milestone-dialog');
+
 const shown = (node: HTMLElement) => node.textContent?.trim() ?? '';
 
 test('a header that is only built leaves the one on screen drawn', async () => {
@@ -107,9 +110,9 @@ test('a milestone chip is drawn in the header and opens its dialog', async () =>
   expect(chip?.id).toBe('milestone-chip-pop-up');
 
   chip?.click();
-  await tick();
-  const dialog = document.querySelector<HTMLDialogElement>('#milestone-dialog');
-  expect(dialog?.open).toBe(true);
+  // The first open loads the dialog, so it is not there on the next tick.
+  await expect.poll(() => milestoneDialog()?.open).toBe(true);
+  const dialog = milestoneDialog();
   expect(dialog?.querySelector('#ms-title')?.textContent?.trim()).toBe(
     'Main branches page',
   );
@@ -132,10 +135,9 @@ test('a milestone chip with a way out of its dialog leaves it, then opens the mi
   await tick();
 
   host.querySelector<HTMLButtonElement>('button.milestone-chip')?.click();
-  await tick();
 
-  const dialog = document.querySelector<HTMLDialogElement>('#milestone-dialog');
-  expect(dialog?.open).toBe(true);
+  await expect.poll(() => milestoneDialog()?.open).toBe(true);
+  const dialog = milestoneDialog();
   const back = document.createElement('button');
   back.id = 'row-title';
   document.body.append(back);

@@ -750,6 +750,37 @@ at once, so a rerun that passed turns its row green without the next poll. If
 that read fails, the row keeps its earlier state. A row the webhook did read
 stays when a slower full refresh that began before it finishes.
 
+### Scheduled runs
+
+A row's status can miss a failed scheduled run: Forgejo posts no commit status
+for one, and on GitHub it only counts while its commit is the newest. So the
+server keeps each workflow's newest finished scheduled run itself. A row lists the
+failed ones under `scheduledFailures`: the workflow's file name, the run's
+page, its commit and when it finished. The Branches page draws each entry as a
+line under Needs you.
+
+Each entry can be hidden like the other Needs you items, under the kind
+`scheduledFailure`. The hide names the streak of failures, dated from the first
+one since a run passed, so a nightly that keeps failing stays hidden. A cancelled
+or skipped run doesn't restart the streak. A passing run ends it, the hide is
+forgotten, and the next failure shows.
+
+A run alone moves nothing else on the board, so its delivery republishes, and a
+stream says `needsYou` when the listed runs change.
+
+A later successful run of the same workflow removes the entry, and so does a
+rerun of the failed run that passes. A cancelled or skipped run changes
+nothing. An entry has no age limit: a workflow that's deleted or disabled after
+failing keeps it.
+
+Only the newest finished run of each workflow is kept. So a pass that GitHub
+delivers after a later failure doesn't restart that failure's streak.
+
+The server learns of these runs without a request of its own. Both forges send
+a delivery when a run finishes, and on Forgejo the runs list a row's read
+already fetches holds them too. GitHub's only source is the webhook, so a
+GitHub repository without one reports none.
+
 ### Forgejo polling
 
 Forgejo sends no webhook when a finished run is rerun or when its jobs move.

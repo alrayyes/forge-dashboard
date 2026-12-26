@@ -184,7 +184,7 @@ const CONTROLS: Record<string, string[]> = {
     'button.label-filter-button.col-filter',
   ],
   '/issues.html': ['input.col-filter[data-col="title"]'],
-  '/releases.html': ['input.col-filter[data-col="title"]'],
+  '/releases.html': ['input.col-filter[type="search"]'],
   '/bots.html': ['input.col-filter[data-col="title"]'],
   '/insights.html': ['input.col-filter[data-col="title"]'],
   '/': ['input.mb-search'],

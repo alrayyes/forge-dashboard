@@ -163,14 +163,43 @@ func (s *Store) Init(ctx context.Context) error {
 		armed_at TIMESTAMP NOT NULL,
 		PRIMARY KEY (forge, repo_full_name, number)
 	);
-	` + repoChoiceOffSchema + hiddenPullRequestsSchema + queuedActionsSchema + pullRequestAutoUpdateSchema + oauthTokensSchema + oauthClientsSchema + githubAppSchema + githubAppBindingSchema + installationsSchema + knownInstallationsSchema + hookLedgerSchema + choiceInstancesSchema + factCountsTable + detailsCacheSchema + mergeStackJobsSchema + releasesSchema + milestonesSchema + accessChangesSchema + accessBaselinesSchema + pushMirrorFailuresSchema + hiddenNeedsYouSchema + publishedPackagesSchema + pushSchema + pageAutoUpdateSchema
+	` + repoChoiceOffSchema + hiddenPullRequestsSchema + queuedActionsSchema + pullRequestAutoUpdateSchema + oauthTokensSchema + oauthClientsSchema + githubAppSchema + githubAppBindingSchema + installationsSchema + knownInstallationsSchema + hookLedgerSchema + choiceInstancesSchema + factCountsTable + detailsCacheSchema + mergeStackJobsSchema + releasesSchema + milestonesSchema + accessChangesSchema + accessBaselinesSchema + pushMirrorFailuresSchema + hiddenNeedsYouSchema + publishedPackagesSchema + scheduledRunsSchema + pushSchema + pageAutoUpdateSchema
 	if _, err := s.db.ExecContext(ctx, schema); err != nil {
 		return fmt.Errorf("settings: create schema: %w", err)
 	}
-	for _, step := range []func(context.Context) error{s.initRepoDefaults, s.keepReleaseRefs, s.keepSignInRevoked, s.initCache} {
+	for _, step := range []func(context.Context) error{s.initRepoDefaults, s.keepReleaseRefs, s.keepSignInRevoked, s.dateScheduledFailures, s.initCache} {
 		if err := step(ctx); err != nil {
 			return err
 		}
+	}
+
+	return nil
+}
+
+// addColumn runs stmts, the first of which adds column to table, on a database
+// made before it had one. They all take or none does. what names the column in
+// an error.
+func (s *Store) addColumn(ctx context.Context, table, column, what string, stmts ...string) error {
+	var has int
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?`, table, column).Scan(&has)
+	if err != nil {
+		return fmt.Errorf("settings: look for %s: %w", what, err)
+	}
+	if has > 0 {
+		return nil
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("settings: add %s: %w", what, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	for _, stmt := range stmts {
+		if _, err := tx.ExecContext(ctx, stmt); err != nil {
+			return fmt.Errorf("settings: add %s: %w", what, err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("settings: add %s: %w", what, err)
 	}
 
 	return nil

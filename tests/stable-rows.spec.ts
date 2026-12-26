@@ -133,9 +133,10 @@ test.describe('stable rows', () => {
     await expect(page.locator('#pr-rows .row')).toHaveCount(3);
   });
 
-  // Closing a dialog opened from a row hands focus back to the button that
-  // opened it, so the list stays held on focus until focus moves.
-  test('closing a dialog leaves focus on the row button, and the rows land once it blurs', async ({
+  // Closing a dialog with Escape hands focus back to the button that opened it,
+  // and the key press makes that keyboard focus, so the list stays held until
+  // focus moves.
+  test('closing a dialog with Escape leaves focus on the row button, and the rows land once it blurs', async ({
     page,
   }) => {
     const open = page.locator('#pr-rows .row').first().locator('button.title');
@@ -152,9 +153,9 @@ test.describe('stable rows', () => {
     await expect(page.locator('#pr-rows .row')).toHaveCount(3);
   });
 
-  // A click leaves focus on the button. The pointer leaving the list must not
-  // release a hold that focus still keeps.
-  test('after a click and the pointer moving away, focus alone still holds the list', async ({
+  // Escape is a key press, so the focus the dialog hands back counts as keyboard
+  // focus. The pointer leaving the list must not release that hold.
+  test('after Escape and the pointer moving away, keyboard focus alone still holds the list', async ({
     page,
   }) => {
     const open = page.locator('#pr-rows .row').first().locator('button.title');

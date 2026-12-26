@@ -28,11 +28,11 @@ say.
   import type { PushMirror, PushMirrorSyncResult } from "./push-mirrors.js";
   import type { VulnerabilityReport } from "./vulnerability-reports.js";
   import type { FailedDeployment } from "#lib/main-branches-deployed.js";
+  import type { FailedScheduledRun } from "#lib/main-branches-scheduled.js";
 
   // `ago` words an age the way the rows below do. Leaked secrets come first,
-  // then vulnerability reports, offline runners, failed deployments, access
-  // changes and failing
-  // push mirrors last. `onhide` and `onrestore` say whether the server kept the
+  // then vulnerability reports, offline runners, failed deployments, failed
+  // scheduled runs, access changes and failing push mirrors last. `onhide` and `onrestore` say whether the server kept the
   // answer. `onSync` asks for a repository's mirrors to sync and resolves with
   // how it came out.
   let {
@@ -40,6 +40,7 @@ say.
     reports = [],
     runners = [],
     deployments = [],
+    scheduled = [],
     waitingRuns = () => 0,
     access = [],
     mirrors = [],
@@ -52,6 +53,7 @@ say.
     reports?: VulnerabilityReport[];
     runners?: OfflineRunner[];
     deployments?: FailedDeployment[];
+    scheduled?: FailedScheduledRun[];
     // How many runs wait for a runner that has nothing else online.
     waitingRuns?: (runner: OfflineRunner) => number;
     access?: AccessChange[];
@@ -79,6 +81,7 @@ say.
     | { kind: "report"; key: string; report: VulnerabilityReport }
     | { kind: "runner"; key: string; runner: OfflineRunner }
     | { kind: "deployment"; key: string; deployment: FailedDeployment }
+    | { kind: "scheduled"; key: string; run: FailedScheduledRun }
     | { kind: "access"; key: string; change: AccessChange }
     | { kind: "mirror"; key: string; mirror: PushMirror };
   const lines = $derived<Line[]>([
@@ -101,6 +104,11 @@ say.
       kind: "deployment" as const,
       key: `deployment:${deployment.forge}:${deployment.fullName}/${deployment.environment}`,
       deployment,
+    })),
+    ...scheduled.map((run) => ({
+      kind: "scheduled" as const,
+      key: `scheduled:${run.forge}:${run.fullName}/${run.workflow}`,
+      run,
     })),
     ...access.map((change) => ({
       kind: "access" as const,
@@ -227,6 +235,12 @@ say.
           "failedDeployment",
           line.deployment,
           `failed deployment to ${line.deployment.environment} of ${line.deployment.fullName}`,
+        ];
+      case "scheduled":
+        return [
+          "scheduledFailure",
+          line.run,
+          `failed scheduled run of ${line.run.workflow} in ${line.run.fullName}`,
         ];
       case "access":
         return ["accessChange", line.change, what(line.change)];
@@ -403,6 +417,9 @@ say.
         {:else if line.kind === "deployment"}
           <circle cx="8" cy="8" r="6" />
           <path d="M5.5 5.5l5 5M10.5 5.5l-5 5" />
+        {:else if line.kind === "scheduled"}
+          <circle cx="8" cy="8" r="6" />
+          <path d="M8 4.5V8l2.5 1.5" />
         {:else if line.kind === "runner"}
           <rect x="2" y="2.5" width="12" height="4" rx="1" />
           <rect x="2" y="9.5" width="12" height="4" rx="1" />
@@ -455,6 +472,15 @@ say.
         {#if line.deployment.stillOn}Still on {line.deployment.stillOn}.{/if}
         {#if line.deployment.at}
           <span class="needs-you-age">{ago(line.deployment.at)}</span>
+        {/if}
+      </p>
+    {:else if line.kind === "scheduled"}
+      <p>
+        <strong>
+          Scheduled run of {line.run.workflow} failed for {line.run.fullName}.
+        </strong>
+        {#if line.run.at}
+          <span class="needs-you-age">{ago(line.run.at)}</span>
         {/if}
       </p>
     {:else if line.kind === "access"}
@@ -533,6 +559,16 @@ say.
             <span class="sr-only">
               the failed deployment to {line.deployment.environment} of {line
                 .deployment.fullName}
+            </span>
+          </a>
+        {/if}
+      {:else if line.kind === "scheduled"}
+        {#if line.run.url}
+          <a href={line.run.url} target="_blank" rel="noopener noreferrer">
+            Open run
+            <span class="sr-only">
+              the failed scheduled run of {line.run.workflow} in {line.run
+                .fullName}
             </span>
           </a>
         {/if}

@@ -7,6 +7,7 @@
   import type { OfflineRunner } from "./offline-runners.js";
   import type { SecretAlert } from "./secret-alerts.js";
   import type { FailedDeployment } from "#lib/main-branches-deployed.js";
+  import type { FailedScheduledRun } from "#lib/main-branches-scheduled.js";
   import type { VulnerabilityReport } from "./vulnerability-reports.js";
 
   // The card above the default branches. Dummy data only.
@@ -64,6 +65,15 @@
     stillOn: "v1.12.0",
     at: new Date(Date.now() - 20 * 60_000).toISOString(),
     url: "https://example.com/octo-demo/gadgets/actions/runs/9",
+  });
+
+  const scheduledRun = (workflow: string): FailedScheduledRun => ({
+    forge: "github",
+    fullName: "octo-demo/gadgets",
+    workflow,
+    hideId: `scheduled-${workflow}`,
+    at: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+    url: "https://example.com/octo-demo/gadgets/actions/runs/12",
   });
 
   const runner = (name: string): OfflineRunner => ({
@@ -150,6 +160,14 @@
 <Story
   name="Failed deployment"
   args={{ alerts: [], deployments: [failedDeploy()] }}
+/>
+
+<Story
+  name="Failed scheduled runs"
+  args={{
+    alerts: [],
+    scheduled: [scheduledRun("nightly.yml"), scheduledRun("weekly.yml")],
+  }}
 />
 
 <Story name="Access changes" args={{ alerts: [], access: ACCESS }} />

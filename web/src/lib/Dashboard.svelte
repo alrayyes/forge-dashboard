@@ -17,6 +17,8 @@
   let forgePills = $state(forgePillList());
   let pillClick: (button: HTMLButtonElement) => void = () => {};
   let pillsDrawn: () => void = () => {};
+  // Redraws the Releases page's open release pull requests, once they're made.
+  let releasesRedraw: () => void = () => {};
   function refreshForgePills() {
     const next = forgePillList();
     if (JSON.stringify(next) === JSON.stringify(forgePills)) return;
@@ -91,6 +93,8 @@
   import FilterPill from "#lib/FilterPill.svelte";
 
   import ListHeaderControls from "#lib/ListHeaderControls.svelte";
+  import ListPagination from "#lib/ListPagination.svelte";
+  import ReleasesBoard from "#lib/ReleasesBoard.svelte";
   import IssueHiddenCount from "#lib/IssueHiddenCount.svelte";
   import LiveControl from "#lib/LiveControl.svelte";
   import { createConnection } from "#lib/connection.svelte.js";
@@ -650,6 +654,7 @@
       issueBoard: () => issueBoard,
     });
     bulk = bulkActions;
+    releasesRedraw = renderPRBoard;
 
     // ---- what the lists draw, the filters both boards share and the boards,
     // in wire-rows-filters-boards.ts ----
@@ -1016,8 +1021,10 @@
   {/snippet}
 
   <!-- The phone Filters sheet (#828): controls move in while it's open and
-       back after, so their ids and handlers survive. -->
-  <FilterSheet />
+       back after, so their ids and handlers survive. Releases has its own. -->
+  {#if view !== "releases"}
+    <FilterSheet />
+  {/if}
 
   <span
     class="sr-only"
@@ -1026,62 +1033,63 @@
     aria-live="polite"
   ></span>
 
-  {#if pullsView}
+  {#snippet pullList()}
+    <BulkDialogs bind:this={bulkDialogs} {view} />
+
+    {#if view !== "releases"}
+      <HiddenPanel hidden={hiddenPulls} />
+    {/if}
+
+    <FirstRefreshStatus pending={loadingFirst} subject={loadingSubject} />
+    <div class="list-region" aria-busy={loadingFirst ? "true" : undefined}>
+      {#if loadingFirst}<ListSkeleton />{/if}
+      <div hidden={loadingFirst}>
+        <div id="pr-rows"></div>
+        <p class="empty-state" id="pr-empty" hidden>
+          {view === "releases"
+            ? "No release pull requests are open."
+            : view === "bots"
+              ? "No bot pull requests are open. Nothing to review."
+              : "No open pull requests."}
+        </p>
+        <EmptyResults {...empty.props("pr", view)} />
+        {#if view !== "releases"}
+          <ListPagination prefix="pr" pager={pagers.pr} />
+        {/if}
+      </div>
+    </div>
+  {/snippet}
+
+  {#snippet bulkAndLive()}
+    <BulkButtons
+      bind:this={bulkButtons}
+      {view}
+      onpress={(kind) => bulk?.press(kind)}
+    />
+    {@render liveControl()}
+  {/snippet}
+
+  {#if view === "releases"}
+    <ReleasesBoard
+      waitingPending={loadingFirst}
+      paused={livePaused}
+      onfilters={() => releasesRedraw()}
+      waiting={pullList}
+      actions={bulkAndLive}
+    />
+  {:else if pullsView}
     <section class="board" aria-label="Open pull requests">
       <SectionHeader heading={sectionHeading(view)}>
         {#snippet controls()}
           <ListHeaderControls>
             <HiddenToggle hidden={hiddenPulls} {view} />
           </ListHeaderControls>
-          <BulkButtons
-            bind:this={bulkButtons}
-            {view}
-            onpress={(kind) => bulk?.press(kind)}
-          />
-          {@render liveControl()}
+          {@render bulkAndLive()}
         {/snippet}
       </SectionHeader>
       {@render filterBar()}
 
-      <BulkDialogs bind:this={bulkDialogs} {view} />
-
-      <HiddenPanel hidden={hiddenPulls} />
-
-      <FirstRefreshStatus pending={loadingFirst} subject={loadingSubject} />
-      <div class="list-region" aria-busy={loadingFirst ? "true" : undefined}>
-        {#if loadingFirst}<ListSkeleton />{/if}
-        <div hidden={loadingFirst}>
-          <div id="pr-rows"></div>
-          <p class="empty-state" id="pr-empty" hidden>
-            {view === "releases"
-              ? "No release pull requests are open. Nothing is waiting to ship."
-              : view === "bots"
-                ? "No bot pull requests are open. Nothing to review."
-                : "No open pull requests."}
-          </p>
-          <EmptyResults {...empty.props("pr", view)} />
-          <div class="pagination" id="pr-pagination" hidden>
-            <div class="pagination-pages" id="pr-pagination-pages">
-              <ListPager {...pagers.pr} />
-            </div>
-            <span
-              class="sr-only"
-              id="pr-pagination-live"
-              role="status"
-              aria-live="polite"
-            ></span>
-            <label class="pagination-size">
-              Per page
-              <select id="pr-page-size" aria-label="Results per page">
-                <option value="10">10</option>
-                <option value="25" selected>25</option>
-                <option value="50">50</option>
-                <option value="100">100</option>
-              </select>
-            </label>
-          </div>
-        </div>
-      </div>
+      {@render pullList()}
     </section>
   {:else}
     <section class="board" aria-label="Open issues">
@@ -1137,26 +1145,7 @@
           <div id="issue-rows"></div>
           <p class="empty-state" id="issue-empty" hidden>No open issues.</p>
           <EmptyResults {...empty.props("issue", view)} />
-          <div class="pagination" id="issue-pagination" hidden>
-            <div class="pagination-pages" id="issue-pagination-pages">
-              <ListPager {...pagers.issue} />
-            </div>
-            <span
-              class="sr-only"
-              id="issue-pagination-live"
-              role="status"
-              aria-live="polite"
-            ></span>
-            <label class="pagination-size">
-              Per page
-              <select id="issue-page-size" aria-label="Results per page">
-                <option value="10">10</option>
-                <option value="25" selected>25</option>
-                <option value="50">50</option>
-                <option value="100">100</option>
-              </select>
-            </label>
-          </div>
+          <ListPagination prefix="issue" pager={pagers.issue} />
         </div>
       </div>
     </section>

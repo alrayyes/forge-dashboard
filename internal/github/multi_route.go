@@ -110,6 +110,26 @@ func (m *Multi) CancelRun(ctx context.Context, owner, name string, runID int64) 
 	return t.CancelRun(ctx, owner, name, runID)
 }
 
+// ListRunnableWorkflows implements dashboard.WorkflowRunner.
+func (m *Multi) ListRunnableWorkflows(ctx context.Context, owner, name, ref string) ([]dashboard.RunnableWorkflow, error) {
+	t, err := routeWrite[dashboard.WorkflowRunner](m, owner, name)
+	if err != nil {
+		return nil, err
+	}
+
+	return t.ListRunnableWorkflows(ctx, owner, name, ref)
+}
+
+// RunWorkflow implements dashboard.WorkflowRunner.
+func (m *Multi) RunWorkflow(ctx context.Context, owner, name string, dispatch dashboard.WorkflowDispatch) error {
+	t, err := routeWrite[dashboard.WorkflowRunner](m, owner, name)
+	if err != nil {
+		return err
+	}
+
+	return t.RunWorkflow(ctx, owner, name, dispatch)
+}
+
 // ListAdvisories implements dashboard.AdvisoryLister.
 func (m *Multi) ListAdvisories(ctx context.Context, owner, name string) (dashboard.AdvisoryList, error) {
 	t, err := routeTo[dashboard.AdvisoryLister](m, owner, name)

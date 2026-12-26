@@ -975,3 +975,14 @@ test('underHeading moves headings below h3 and keeps their size class', async ()
   expect(html).toContain('<h5 class="md-h2">B</h5>');
   expect(html).toContain('<h6 class="md-h3">C</h6>');
 });
+
+// Release notes open at "##" with no "#" above them: a heading takes the next
+// level under its parent, so none is skipped (#8065).
+test('underHeading skips no level', async () => {
+  const html = await renderMarkdown('## 1.2.0\n\n### Features\n\n## 1.1.0', {
+    underHeading: true,
+  });
+  expect(html).toContain('<h4 class="md-h2">1.2.0</h4>');
+  expect(html).toContain('<h5 class="md-h3">Features</h5>');
+  expect(html).toContain('<h4 class="md-h2">1.1.0</h4>');
+});

@@ -430,13 +430,14 @@ To use it:
    alerts (Read-only)** for code scanning findings (optional), plus
    **Deployments (Read and write)**, optional: read gives the **Deployed**
    line. Write is only for approving a waiting deployment (see below), plus
-   **Actions (Read and write)** for "Rerun failed checks", "Cancel run" and for
-   listing and approving workflow runs held for approval; plus **Checks
-   (Read-only)** and **Commit statuses (Read-only)** for CI results. Approving a
-   waiting deployment through the API needs **Deployments (Read and write)** and
-   a linked user who is a required reviewer; that level also lets the App create
-   deployments. Without it, keep read-only: everything else works, and nothing
-   changes an App you already have. Plus
+   **Actions (Read and write)** for "Rerun failed checks", "Cancel run",
+   running a workflow through the API or MCP, and for listing and approving
+   workflow runs held for approval; plus **Checks (Read-only)** and **Commit
+   statuses (Read-only)** for CI results. Approving a waiting deployment through
+   the API needs **Deployments (Read and write)** and a linked user who is a
+   required reviewer; that level also lets the App create deployments. Without
+   it, keep read-only: everything else works, and nothing changes an App you
+   already have. Plus
    **Administration (Read-only)** for the events that report a branch rule
    changing; plus **Workflows (Read and write)**, optional, for
    **Update branch** on a pull request that changes files under
