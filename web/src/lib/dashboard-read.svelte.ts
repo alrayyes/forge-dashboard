@@ -57,26 +57,22 @@ export type DashboardReadData = Retyped<
   hideDependencyDashboard?: boolean;
 };
 
-export const dashboardRead = $state<{
-  state: 'pending' | 'answered' | 'failed';
-  data: DashboardReadData | null;
-  status: number;
-  latched: boolean;
-  lastError: string | null;
+class DashboardRead {
+  state = $state<'pending' | 'answered' | 'failed'>('pending');
+  // Replaced whole on each answer and never changed in place. Raw, or every
+  // field a filter reads of every row goes through a proxy (#8702).
+  data = $state.raw<DashboardReadData | null>(null);
+  status = $state(0);
+  latched = $state(false);
+  lastError = $state<string | null>(null);
   // The status behind `lastError`, 0 for a read that got no answer. Kept for
   // the error page's Copy (#6937); it settles nothing either.
-  lastErrorStatus: number;
+  lastErrorStatus = $state(0);
   // The dashboard's X-Request-Id on that answer, when it had one (#6937).
-  lastErrorRequestId: string | undefined;
-}>({
-  state: 'pending',
-  data: null,
-  status: 0,
-  latched: false,
-  lastError: null,
-  lastErrorStatus: 0,
-  lastErrorRequestId: undefined,
-});
+  lastErrorRequestId = $state<string | undefined>(undefined);
+}
+
+export const dashboardRead = new DashboardRead();
 
 // The layout owns the read; it registers how to run it again so a page's Retry
 // button can ask for one.
