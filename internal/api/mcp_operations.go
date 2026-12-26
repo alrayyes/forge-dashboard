@@ -46,6 +46,14 @@ var mcpToolOperations = map[string]string{
 
 	"queue_action":         "queueAction",
 	"cancel_queued_action": "cancelQueuedAction",
+
+	"ignore_repo":                "ignoreRepo",
+	"unignore_repo":              "unignoreRepo",
+	"enable_auto_update_branch":  "enableAutoUpdateBranch",
+	"disable_auto_update_branch": "disableAutoUpdateBranch",
+	"enable_rebase_bots":         "enableRebaseBots",
+	"disable_rebase_bots":        "disableRebaseBots",
+	"refresh_dashboard":          "refreshDashboard",
 }
 
 // mcpStreamTools are the tools that read a job list. The list rides the
@@ -69,12 +77,6 @@ var mcpPending = []string{
 	"setTheme",
 	"getTimezone",
 	"setTimezone",
-	"ignoreRepo",
-	"unignoreRepo",
-	"enableAutoUpdateBranch",
-	"disableAutoUpdateBranch",
-	"enableRebaseBots",
-	"disableRebaseBots",
 	"mergePullRequest",
 	"enablePullRequestAutoMerge",
 	"cancelPullRequestAutoMerge",
@@ -84,5 +86,4 @@ var mcpPending = []string{
 	"hidePullRequest",
 	"unhidePullRequest",
 	"updatePullRequestBranch",
-	"refreshDashboard",
 }

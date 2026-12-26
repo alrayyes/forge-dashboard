@@ -25,10 +25,15 @@ The dashboard's MCP endpoint offers these tools. To reach them,
 | `close_issue`, `reopen_issue`, `comment_on_issue`                                               | Closes, reopens or comments on an issue.                     |
 | `rerun_main_branch_checks`, `cancel_workflow_run`                                               | Reruns failed default branch checks, or cancels a run.       |
 | `queue_action`, `cancel_queued_action`                                                          | Queues an action for a rate limited forge, or removes it.    |
+| `ignore_repo`, `unignore_repo`                                                                  | Hides a repository from the board, or shows it again.        |
+| `enable_auto_update_branch`, `disable_auto_update_branch`                                       | Turns Auto-update on or off for one repository.              |
+| `enable_rebase_bots`, `disable_rebase_bots`                                                     | Turns Rebase bots on or off for one repository.              |
+| `refresh_dashboard`                                                                             | Fetches the board from the forges now.                       |
 
 The first two setting tools change only this app's own settings.
 `set_page_auto_update` changes a setting too, and turning it on writes to the
 forge for every pull request it covers. The retry tool, the two bot rebase tools,
 the issue tools and the run tools write to the forge and take the same checks as
-the buttons. An action `queue_action` stores writes to the forge later. Several
-of the reads spend forge request budget.
+the buttons. An action `queue_action` stores writes to the forge later, and
+Auto-update and Rebase bots write to it once they are on. Several of the reads
+spend forge request budget, as does `refresh_dashboard`.
