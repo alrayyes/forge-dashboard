@@ -3483,7 +3483,6 @@ paths:
   /api/v1/issues/closed:
     get:
       operationId: listClosedIssues
-      x-mcp-excluded: "Not offered to MCP clients yet: the Insights page is its only reader."
       summary: List the issues closed in the last 90 days
       description: |
         Every issue the dashboard has read that closed within `windowDays`
@@ -3530,7 +3529,6 @@ paths:
   /api/v1/pull-requests/closed:
     get:
       operationId: listClosedPullRequests
-      x-mcp-excluded: "Not offered to MCP clients yet: the Insights page is its only reader."
       summary: List the pull requests closed in the last 90 days
       description: |
         Every pull request the dashboard has read that was merged or closed
@@ -3635,7 +3633,6 @@ paths:
   /api/v1/milestones/{forge}/{owner}/{repo}/{number}/issues:
     get:
       operationId: getMilestoneIssues
-      x-mcp-excluded: "Not offered to MCP clients yet: only the milestone dialog reads it. The pull request one (get_pull_request_details) is the model if that changes."
       summary: Read one milestone's issues, open and closed, on demand
       description: |
         What the milestone dialog lists: the issues in one milestone of one

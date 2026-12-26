@@ -58,7 +58,8 @@ Connectors. See the
 | `get_pull_request_details`, `get_pull_request_checks`, `get_pull_request_merge_state`                               | One pull request's description, checks and merge state.                  |
 | `get_issue_details`, `get_release_details`                                                                          | One issue's conversation, and one release's notes.                       |
 | `list_releases`                                                                                                     | Every published release, filtered, sorted and paged.                     |
-| `list_milestones`                                                                                                   | Every milestone, open and closed, with counts and due date.              |
+| `list_milestones`, `get_milestone_issues`                                                                           | Every milestone with its counts, and the issues in one.                  |
+| `list_closed_issues`, `list_closed_pull_requests`                                                                   | What closed or merged in the last 90 days.                               |
 | `get_main_branch_checks`, `get_check_log`                                                                           | A branch's jobs, and one job's output.                                   |
 | `get_repository_advisories`                                                                                         | A GitHub repository's open advisories.                                   |
 | `list_queued_actions`                                                                                               | Actions waiting on a rate-limited forge.                                 |
