@@ -23,7 +23,8 @@ const maxTimePages = 10
 // only. It is zero where the total can't be had whole, since part of it would
 // read as all of it: the read failed, the entries go past maxTimePages, or the
 // repository has time tracking off, which Forgejo answers with a 404. The time
-// is an addition to the thread, so none of those fail the read.
+// is an addition to the thread, so none of those fail the read. Forgejo takes
+// negative entries, so a total of zero or less is zero too.
 func (c *Client) timeSpent(ctx context.Context, owner, name string, number int) int64 {
 	var seconds int64
 	seen := 0
@@ -56,7 +57,7 @@ func (c *Client) timeSpent(ctx context.Context, owner, name string, number int) 
 		// entries says when to stop, and an empty page does where it is absent.
 		total, err := strconv.Atoi(resp.Header.Get("X-Total-Count"))
 		if len(batch) == 0 || (err == nil && seen >= total) {
-			return seconds
+			return max(seconds, 0)
 		}
 	}
 

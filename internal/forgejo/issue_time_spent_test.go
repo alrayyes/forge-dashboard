@@ -115,6 +115,69 @@ func TestGetIssueDetails_AsksForTimesWhereTheTimelineWasCutShort(t *testing.T) {
 	assert.EqualValues(t, 120, got.TimeSpentSeconds)
 }
 
+// Forgejo takes a negative entry to correct the time, so a total can come to
+// nothing or less, which is no time spent.
+func TestGetIssueDetails_LeavesOutATotalOfZeroOrLess(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string][]int{"below zero": {60, -120}, "zero": {60, -60}}
+	for name, seconds := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			srv, _ := timedIssue(t, []any{timeEvent("add_time_manual")}, func(w http.ResponseWriter, _ *http.Request) {
+				entries := []any{}
+				for i, s := range seconds {
+					entries = append(entries, map[string]any{"id": i + 1, "time": s})
+				}
+				w.Header().Set("X-Total-Count", strconv.Itoa(len(entries)))
+				writeJSON(t, w, entries)
+			})
+
+			got, err := forgejo.NewClient(srv.URL, "test-token").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
+
+			require.NoError(t, err)
+			assert.Zero(t, got.TimeSpentSeconds)
+		})
+	}
+}
+
+// Time spent is an issue's, so a number that is a pull request asks for none,
+// even where its timeline shows time logged.
+func TestGetIssueDetails_AsksForNoTimesForAPullRequest(t *testing.T) {
+	t.Parallel()
+
+	mux := http.NewServeMux()
+	var asked atomic.Int32
+	mux.HandleFunc("/api/v1/repos/alrayyes/a/issues/5", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, map[string]any{"number": 5, "body": "Body.", "state": "open", "pull_request": map[string]any{"merged": false}})
+	})
+	mux.HandleFunc("/api/v1/repos/alrayyes/a/issues/5/reactions", func(w http.ResponseWriter, _ *http.Request) { writeJSON(t, w, []any{}) })
+	mux.HandleFunc("/api/v1/repos/alrayyes/a/issues/5/comments", func(w http.ResponseWriter, _ *http.Request) { writeJSON(t, w, []any{}) })
+	mux.HandleFunc("/api/v1/repos/alrayyes/a/pulls/5/reviews", func(w http.ResponseWriter, _ *http.Request) { writeJSON(t, w, []any{}) })
+	mux.HandleFunc("/api/v1/repos/alrayyes/a/issues/5/timeline", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("page") == "1" {
+			writeJSON(t, w, []any{timeEvent("add_time_manual")})
+
+			return
+		}
+		writeJSON(t, w, []any{})
+	})
+	mux.HandleFunc("/api/v1/repos/alrayyes/a/issues/5/times", func(w http.ResponseWriter, r *http.Request) {
+		asked.Add(1)
+		pagedTimes(t, 1, 50)(w, r)
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	got, err := forgejo.NewClient(srv.URL, "test-token").GetIssueDetails(t.Context(), "alrayyes", "a", 5)
+
+	require.NoError(t, err)
+	require.NotNil(t, got.PullRequest)
+	assert.Zero(t, got.TimeSpentSeconds)
+	assert.Zero(t, asked.Load())
+}
+
 // A total that is only part of the time would be wrong, and so would failing
 // the whole dialog over it.
 func TestGetIssueDetails_LeavesTheTimeOutWhereItCannotBeRead(t *testing.T) {
