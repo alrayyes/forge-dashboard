@@ -38,7 +38,8 @@ func (s *Store) dateScheduledFailures(ctx context.Context) error {
 }
 
 // keepAnnouncedFailures adds the column that says a streak has been told to a
-// database made before it existed. The failures already kept are not news.
+// database made before it existed. The failures already kept are not news. A
+// database that kept none has nothing to mark, so what it reads next is told.
 func (s *Store) keepAnnouncedFailures(ctx context.Context) error {
 	return s.addColumn(ctx, "scheduled_runs", "announced", "scheduled failure notices",
 		`ALTER TABLE scheduled_runs ADD COLUMN announced INTEGER NOT NULL DEFAULT 0`,

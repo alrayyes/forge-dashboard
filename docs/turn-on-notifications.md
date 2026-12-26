@@ -29,7 +29,7 @@ Under **Tell me when**, each switch saves as you press it:
 - **A run waits for approval.**
 - **A scheduled run fails.** On by default, once until it passes. Nothing for a
   [hidden line](failed-scheduled-runs-under-needs-you.md), an ignored
-  repository or a failure from before you upgraded.
+  repository or a failure recorded before upgrading.
 
 These choices cover every device. A notice names the repository and what
 happened, never a commit, pull request or alert title. Tap it for that
@@ -38,7 +38,7 @@ news, or the pull request to review.
 
 **The dashboard estimates this.** It compares one read with the next, so a quickly
 reverted change can be missed. A webhook redelivered after a
-restart notifies again.
+restart notifies again, except for scheduled runs.
 
 ## On an iPhone or iPad
 
