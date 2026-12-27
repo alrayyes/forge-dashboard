@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.24.0](https://github.com/alrayyes/forge-dashboard/compare/v26.23.0...v26.24.0) (2026-12-27)
+
+
+### Features
+
+* **push:** notify when a deployment fails ([#8851](https://github.com/alrayyes/forge-dashboard/issues/8851)) ([6439ecc](https://github.com/alrayyes/forge-dashboard/commit/6439ecc6e9a70543994b9f258a357e5fb6670692))
+
 ## [26.23.0](https://github.com/alrayyes/forge-dashboard/compare/v26.22.0...v26.23.0) (2026-12-27)
 
 
