@@ -2930,6 +2930,7 @@ const everyState = [
     usedMinutes: 1240,
   },
   { account: 'demo-refused', status: 'not_allowed' },
+  { account: 'demo-owner', status: 'not_allowed', approvalNeeded: true },
   { account: 'demo-old', status: 'older_billing' },
   { account: 'demo-quiet', status: 'no_answer' },
   { account: 'demo-user', status: 'personal_account' },
@@ -2985,6 +2986,10 @@ test('the allowance card says why a figure is missing, never zero', async () => 
     'Unavailable. GitHub only shows this for a personal account when that account is linked.',
   );
   expect(link('demo-user')).toBe('/account.html#linked-accounts');
+  expect(allowanceItem('demo-owner').textContent).toContain(
+    "Approve the GitHub App's new permission",
+  );
+  expect(link('demo-owner')).toBe('/account.html#linked-accounts');
   expect(link('demo-old')).toBeUndefined();
   expect(link('demo-quiet')).toBeUndefined();
 });

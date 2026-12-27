@@ -238,6 +238,8 @@ func addActionsAllowanceTool(server *mcp.Server, deps Deps) {
 			"used and remaining dollars and the minutes behind them, or why a figure is " +
 			"unknown. A personal account is read only when it is the linked GitHub account. " +
 			"A figure left out is unknown, not zero. " +
+			"approvalNeeded means the linked account's owner has yet to approve the " +
+			"App's Plan permission, or to link the account again. " +
 			"Read-only; a reading is kept for 15 minutes.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, actionsAllowance, error) {
 		body, err := resolveActionsAllowanceFor(ctx, deps)

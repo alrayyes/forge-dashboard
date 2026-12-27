@@ -42,6 +42,7 @@ A missing figure is never shown as zero.
 | ----------------------------- | -------------------------------------------- |
 | An amount used, and no bar    | The plan is unknown. The row says why.       |
 | Isn't allowed to read         | GitHub refused. Check the permissions above. |
+| Approve the App's permission  | GitHub emailed you. Approved? Link again.    |
 | GitHub's older billing system | That system reports no usage.                |
 | GitHub didn't answer          | The server asks again after a minute.        |
 | Only when that account linked | Link that account, or sign in again.         |

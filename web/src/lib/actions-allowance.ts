@@ -45,6 +45,11 @@ const PERMISSIONS = {
   href: '/settings.html#connections',
 };
 
+const LINK_ACCOUNT = {
+  text: 'Link GitHub in Account',
+  href: '/account.html#linked-accounts',
+};
+
 const usd = (amount: number) =>
   amount.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
 
@@ -97,11 +102,14 @@ const UNAVAILABLE: Partial<
   },
   personal_account: {
     why: 'Unavailable. GitHub only shows this for a personal account when that account is linked.',
-    link: {
-      text: 'Link GitHub in Account',
-      href: '/account.html#linked-accounts',
-    },
+    link: LINK_ACCOUNT,
   },
+};
+
+// The App asks for Plan and GitHub still refuses, so the person has a step left.
+const APPROVAL_NEEDED = {
+  why: "Unavailable. Approve the GitHub App's new permission (GitHub emails the request). Already approved it? Link the account again.",
+  link: LINK_ACCOUNT,
 };
 
 const NOTHING = {
@@ -139,6 +147,9 @@ export function allowanceRow(account: AllowanceAccount): AllowanceRow {
       minutes,
       ...PLAN_UNKNOWN[account.planReason ?? 'unrecognized'],
     };
+  }
+  if (status === 'not_allowed' && account.approvalNeeded) {
+    return { ...NOTHING, ...APPROVAL_NEEDED };
   }
   return {
     ...NOTHING,
