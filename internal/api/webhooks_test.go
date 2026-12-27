@@ -5,12 +5,10 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/hex"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -20,7 +18,6 @@ import (
 	"github.com/alrayyes/forge-dashboard/internal/api"
 	authpkg "github.com/alrayyes/forge-dashboard/internal/auth"
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
-	"github.com/alrayyes/forge-dashboard/internal/dbdsn"
 	settingspkg "github.com/alrayyes/forge-dashboard/internal/settings"
 	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/stretchr/testify/assert"
@@ -209,12 +206,9 @@ func newTestServerWrapped(t *testing.T, source dashboard.Source, after dashboard
 		return []dashboard.Source{source}
 	}
 
-	db, err := sql.Open("sqlite", dbdsn.For(filepath.Join(t.TempDir(), "app.db")))
-	require.NoError(t, err)
-	t.Cleanup(func() { closeDatabase(t, db) })
+	db := openMigratedDatabase(t)
 
 	authStore := authpkg.NewStore(db)
-	require.NoError(t, authStore.Init(t.Context()))
 
 	wa, err := webauthn.New(&webauthn.Config{
 		RPID:          testRPID,
@@ -227,7 +221,6 @@ func newTestServerWrapped(t *testing.T, source dashboard.Source, after dashboard
 	cipher, err := settingspkg.NewCipher(testEncryptionKey(t))
 	require.NoError(t, err)
 	settingsStore := settingspkg.NewStore(db, cipher)
-	require.NoError(t, settingsStore.Init(t.Context()))
 
 	service = dashboard.NewService(time.Hour)
 	service.SetWebhookDebounceTimer(after)
