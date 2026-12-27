@@ -13,6 +13,16 @@ left to do." or "Already closed. Nothing left to do." The text goes away on
 the next refresh, when the row leaves the board. This happens whichever button
 you clicked.
 
+## Nothing left to merge
+
+A Forgejo pull request whose change is already on its base branch can't be
+squash merged: Forgejo answers with a server error. After such a failed merge
+the dashboard compares the files the pull request changes on both branches. If
+none of them differs, the row reads "Nothing left to merge: the change is
+already on the base branch. Close this pull request." Merge locks, and
+auto-merge stops with the same reason. If the files differ, or the dashboard
+can't read them all, you see the usual server error line.
+
 ## Refusals that lock the action
 
 Most refusals lock that action on that pull request, and no Retry is
