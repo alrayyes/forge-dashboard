@@ -134,8 +134,10 @@
 
   // The form for an app entered by hand. The secrets are write-only: they
   // are cleared once saved and never come back from the server.
-  const empty = (): AppFields => ({
-    appId: "",
+  // Only replacing the secret or key, or trying the webhook again, asks for the
+  // App ID; GitHub says it for any other app (#8409).
+  const empty = (appId?: string): AppFields => ({
+    appId,
     clientId: "",
     clientSecret: "",
     privateKey: "",
@@ -214,7 +216,7 @@
   }
 
   async function retryHook() {
-    fields = { ...empty(), webhook: true };
+    fields = { ...empty(""), webhook: true };
     fieldErrors = {};
     formError = "";
     done = "";
@@ -224,7 +226,7 @@
   }
 
   async function replaceSecret() {
-    fields = empty();
+    fields = empty("");
     fieldErrors = {};
     formError = "";
     error = "";
@@ -415,6 +417,8 @@
       return;
     }
     hookFailure = "";
+    // A form left open was about the app that is gone.
+    formFor = "";
     view = result.view;
     onapp?.(result.view);
     done = removedNotice(result);
@@ -513,12 +517,16 @@
         secret or private key. Saving keeps the app's sign-in and installations.
       </p>
     {/if}
-    {@render input(
-      "appId",
-      "App ID",
-      "The number at the top of the app's settings page on GitHub.",
-      "text",
-    )}
+    {#if retrying || replacing}
+      {@render input(
+        "appId",
+        "App ID",
+        "The number at the top of the app's settings page on GitHub.",
+        "text",
+      )}
+    {:else}
+      <p>The board reads the App ID, name and permissions from GitHub.</p>
+    {/if}
     {@render input(
       "clientId",
       "Client ID",
@@ -572,8 +580,8 @@
       <p class="field-hint" id="github-app-hook-hint">
         {#if view?.publicAddress}
           GitHub tells the board about changes as they happen. The board sets
-          the app's webhook for you. Leave this empty and nothing changes on
-          GitHub.
+          the app's webhook and makes its secret, which is never shown. Leave
+          this empty and nothing changes on GitHub.
         {:else}
           This board's address is one GitHub can't reach, so instant updates are
           off. The board checks for changes on its own schedule instead.
@@ -680,6 +688,15 @@
     {#if view.app}
       <p class="connection-status app-name">
         <strong>{view.app.name}</strong>
+      </p>
+      <p>
+        Read from GitHub: App ID {view.app.appId}{view.app.slug
+          ? `, slug ${view.app.slug}`
+          : ""}.{view.app.checked &&
+        missing.length === 0 &&
+        optional.length === 0
+          ? " The app asks for every permission the board needs."
+          : ""}
       </p>
       {#if view.app.settingsUrl}
         <p>

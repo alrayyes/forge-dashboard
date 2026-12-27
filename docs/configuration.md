@@ -469,8 +469,8 @@ To use it:
    made without one of these, Administration say, has to add and approve it, as
    in step 1.
 2. Generate a client secret and a private key on the App's own settings page.
-3. Save the App in Settings with its App ID, client ID, client secret and
-   private key. It applies at once.
+3. Save the App in Settings with its client ID, client secret, and private key.
+   It applies at once.
 4. Install the App. It needs [GitHub account sign-in](#github-account-sign-in):
    set the **Setup URL** with **Redirect on update** on, as it describes under
    **Installations**. Then choose **Link GitHub** on the **Account** page, sign
