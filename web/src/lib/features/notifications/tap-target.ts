@@ -54,3 +54,15 @@ export function parseNoticeTarget(search: string): NoticeTarget | null {
   if (!isKnownForge(forge) || !fullName) return null;
   return { forge, fullName, number: Number(number) };
 }
+
+/**
+ * Where an address that asks for a line of Needs you belongs. A push delivered
+ * before the lines had a page of their own asks `/` for one.
+ */
+export function movedTapAddress(search: string): string | null {
+  const asked =
+    parseNoticeTarget(search) ??
+    parseLineTarget(search) ??
+    parseAccessTarget(search);
+  return asked ? `/needs-you.html${search}` : null;
+}

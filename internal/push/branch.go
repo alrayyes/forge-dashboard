@@ -156,6 +156,10 @@ func branchTag(c dashboard.BranchStatusChange) string {
 	return "branch:" + string(c.Forge) + ":" + c.Repo
 }
 
+// needsYouURL opens the page of what needs the person, where a line with no
+// place on the Branches page is.
+const needsYouURL = "/needs-you.html"
+
 // branchURL opens the Branches page filtered to the repository's row. The
 // page's address filter ignores a repository named without its forge.
 func branchURL(forge dashboard.Forge, repo string) string {

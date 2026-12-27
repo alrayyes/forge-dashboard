@@ -12,6 +12,7 @@
   import "#lib/install-prompt.svelte.js";
   import type { DashboardReadData } from "#lib/dashboard-read.svelte.js";
   import {
+    dashboardRead,
     renewDashboardRead,
     resetDashboardRead,
     setDashboardRereader,
@@ -39,6 +40,7 @@
   } from "#lib/presence-browser.js";
   import NavPills from "#lib/NavPills.svelte";
   import AccountMenu from "#lib/AccountMenu.svelte";
+  import NeedsYouLink from "#lib/NeedsYouLink.svelte";
   import type { Identity } from "#lib/account.js";
   import BottomNav from "#lib/BottomNav.svelte";
   import { backClosesDialogs } from "#lib/ui/back-closes-dialog.js";
@@ -163,6 +165,13 @@
   const releases = $derived(navCounts.value?.releases ?? null);
   const bots = $derived(navCounts.value?.bots ?? null);
   const milestones = $derived(navCounts.value?.milestones ?? null);
+
+  // The bell (#8875) shows what was last known. A failed read says so where
+  // that leaves no line to show, rather than the pending dash or "nothing".
+  const needsYou = $derived(navCounts.value?.needsYou);
+  const needsYouFailed = $derived(
+    dashboardRead.state === "failed" || dashboardRead.lastError !== null,
+  );
 
   const branchesLabel = $derived(headerLabel("Branches", branches));
   const pullsLabel = $derived(headerLabel("Pull requests", pulls));
@@ -702,6 +711,11 @@
             <span class="nav-label">Insights</span>
           </a>
         </nav>
+        <NeedsYouLink
+          count={needsYou}
+          failed={needsYouFailed}
+          current={isCurrentRoute("/needs-you")}
+        />
         <AccountMenu {identity} current={accountPage} onsignout={signOut} />
       </div>
     {/if}

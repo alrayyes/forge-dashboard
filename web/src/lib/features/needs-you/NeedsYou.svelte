@@ -1,16 +1,17 @@
 <!--
 @component
-What needs the person now, one line each, above the default branches. Lines can
+What needs the person now, one line each, on the Needs you page. Lines can
 be hidden and brought back (#8463). It draws nothing where there is nothing to
 say.
 -->
 <script lang="ts">
-  import { onDestroy, tick, untrack } from "svelte";
-  import { MediaQuery } from "svelte/reactivity";
+  import { onDestroy, onMount, tick, untrack } from "svelte";
   import { CopyFlow } from "#lib/copy-flow.svelte.js";
   import { forgeLabelOf } from "#lib/forges.js";
   import ActionsMenu from "#lib/ui/ActionsMenu.svelte";
   import FilterToggle from "#lib/ui/FilterToggle.svelte";
+  import { missingSentence, type NeedsYouList } from "./missing.js";
+  import type { Component } from "svelte";
   import type { ActionsMenuItem } from "#lib/ui/actions-menu-types.js";
   import {
     backIn,
@@ -45,6 +46,9 @@ say.
   // and `onrestore` say whether the server kept the answer. `onSync` asks for a repository's mirrors to sync and resolves with
   // how it came out.
   let {
+    typeBar: TypeBar,
+    unread = [],
+    onretry = () => {},
     alerts,
     reports = [],
     runners = [],
@@ -62,6 +66,19 @@ say.
     onhide = async () => true,
     onrestore = async () => true,
   }: {
+    // Draws the type filter. The page passes it in: it belongs to filters.
+    typeBar?: Component<{
+      label: string;
+      name: string;
+      groupId: string;
+      options: { value: string; label: string; n: number }[];
+      picked: string;
+      results: number;
+      onpick: (value: string) => void;
+    }>;
+    // The lists the server couldn't read, and what asks for them again.
+    unread?: NeedsYouList[];
+    onretry?: () => void;
     alerts: SecretAlert[];
     reports?: VulnerabilityReport[];
     runners?: OfflineRunner[];
@@ -406,23 +423,77 @@ say.
     overrides = next;
   });
 
-  const openRows = $derived(rows.filter((r) => !r.hidden));
-  const hiddenRows = $derived(rows.filter((r) => r.hidden));
+  type Type = "pull" | "issue" | "branch" | "repo";
+  const TYPES: { value: Type; label: string }[] = [
+    { value: "pull", label: "Pull requests" },
+    { value: "issue", label: "Issues" },
+    { value: "branch", label: "Branches" },
+    { value: "repo", label: "Repositories" },
+  ];
+  const typeOf = (line: Line): Type => {
+    if (line.kind === "notification")
+      return line.notification.isPullRequest ? "pull" : "issue";
+    return line.kind === "deployment" || line.kind === "scheduled"
+      ? "branch"
+      : "repo";
+  };
+  let picked = $state<Type | "">("");
+  const everyOpen = $derived(rows.filter((r) => !r.hidden));
+  const offered = $derived(
+    TYPES.map((t) => ({
+      ...t,
+      n: everyOpen.filter((r) => typeOf(r.line) === t.value).length,
+    })).filter((t) => t.n > 0),
+  );
+  // A type whose last line went is not offered, so it can't stay picked.
+  const type = $derived(offered.some((t) => t.value === picked) ? picked : "");
+  const ofType = (r: { line: Line }) => type === "" || typeOf(r.line) === type;
+  const openRows = $derived(everyOpen.filter(ofType));
+  const hiddenRows = $derived(rows.filter((r) => r.hidden && ofType(r)));
+
+  const LIST_OF: Record<Line["kind"], NeedsYouList> = {
+    secret: "leaked-secrets",
+    report: "vulnerability-reports",
+    runner: "offline-runners",
+    access: "access-changes",
+    mirror: "push-mirrors",
+    notification: "forge-notifications",
+    deployment: "main-branches",
+    scheduled: "main-branches",
+    token: "access-tokens",
+  };
+  const missing = $derived(
+    missingSentence(
+      unread,
+      (list) => everyOpen.some((r) => LIST_OF[r.line.kind] === list),
+      everyOpen.length > 0,
+    ),
+  );
+  // A live region is announced only for what changes in it, and a list can be
+  // unread before this card is drawn: the sentence goes in a frame later.
+  let announcing = $state(false);
+  onMount(() => {
+    const frame = requestAnimationFrame(() => (announcing = true));
+    return () => cancelAnimationFrame(frame);
+  });
+  // With a list unread and no line known, a number would claim too much.
+  const count = $derived.by(() => {
+    if (unread.length > 0 && everyOpen.length === 0) return "";
+    return type === ""
+      ? `${openRows.length}`
+      : `${openRows.length} of ${everyOpen.length}`;
+  });
+
   const open = $derived(openRows.length);
   // Only people asking or a token running out, nothing broken: the card warns
   // rather than alarms.
   const onlyWarnings = $derived(
-    open > 0 &&
-      openRows.every(
+    everyOpen.length > 0 &&
+      everyOpen.every(
         (r) => r.kind === "notification" || r.kind === "expiringToken",
       ),
   );
 
-  const phone = new MediaQuery("max-width: 760px");
-  const kept = $derived(phone.current ? 2 : 3);
-  let all = $state(false);
-  const shown = $derived(all ? openRows : openRows.slice(0, kept));
-  const more = $derived(open - kept);
   let showHidden = $state(false);
   const showingHidden = $derived(showHidden && hiddenRows.length > 0);
 
@@ -446,8 +517,7 @@ say.
     }
   };
 
-  // The line a tapped notification asked for is opened up, scrolled to and
-  // focused, once.
+  // The line a tapped notification asked for is scrolled to and focused, once.
   $effect(() => {
     if (!asked) return;
     const ref =
@@ -459,8 +529,8 @@ say.
     const row = rows.find((r) => askable(r.line) === ref);
     if (!row) return;
     untrack(() => {
+      picked = "";
       if (row.hidden) showHidden = true;
-      else all = true;
       onasked();
       void tick().then(() => {
         const found = document.querySelector<HTMLElement>(
@@ -872,74 +942,86 @@ say.
   </li>
 {/snippet}
 
-{#if open > 0 || hiddenRows.length > 0 || told.text}
-  <section
-    class="needs-you"
-    class:needs-you-quiet={open === 0}
-    class:needs-you-people={onlyWarnings}
-    aria-labelledby="needs-you-heading"
-  >
-    <div class="needs-you-head">
-      <h2 id="needs-you-heading" tabindex="-1" bind:this={heading}>
-        Needs you <span class="needs-you-count">{open}</span>
-      </h2>
-      {#if hiddenRows.length > 0}
-        <FilterToggle
-          pressed={showingHidden}
-          onclick={() => (showHidden = !showingHidden)}
-        >
-          {hiddenRows.length} hidden
-        </FilterToggle>
-      {/if}
-      {#if hideable.length > 1}
-        <ActionsMenu
-          label="More actions for Needs you"
-          groups={[headingMenu]}
-        />
-      {/if}
-    </div>
-    <div class="needs-you-told" class:needs-you-told-empty={!told.text}>
-      <span class="needs-you-said-hidden" role="status">{told.text}</span>
-      {#if told.undo}
-        {@const undo = told.undo}
-        <button
-          type="button"
-          bind:this={undoButton}
-          onclick={() => restore(undo)}
-        >
-          Undo
-          <span class="sr-only">hiding</span>
-        </button>
-      {/if}
-    </div>
-    {#if showingHidden}
-      <h3>Hidden ({hiddenRows.length})</h3>
-      <ul>
-        {#each hiddenRows as row (row.key)}
-          {@render item(row)}
-        {/each}
-      </ul>
-      {#if open > 0}<h3>Open ({open})</h3>{/if}
+<section
+  class="needs-you"
+  class:needs-you-quiet={open === 0}
+  class:needs-you-people={onlyWarnings}
+  aria-labelledby="needs-you-heading"
+>
+  <div class="needs-you-head">
+    <h1 id="needs-you-heading" tabindex="-1" bind:this={heading}>
+      Needs you <span class="needs-you-count">{count}</span>
+    </h1>
+    {#if hiddenRows.length > 0}
+      <FilterToggle
+        pressed={showingHidden}
+        onclick={() => (showHidden = !showingHidden)}
+      >
+        {hiddenRows.length} hidden
+      </FilterToggle>
     {/if}
-    {#if open > 0}
-      <ul>
-        {#each shown as row (row.key)}
-          {@render item(row)}
-        {/each}
-      </ul>
+    {#if hideable.length > 1}
+      <ActionsMenu label="More actions for Needs you" groups={[headingMenu]} />
     {/if}
-    {#if more > 0}
+  </div>
+  {#if TypeBar && offered.length > 1}
+    <TypeBar
+      label="Filter what needs you"
+      name="Type"
+      groupId="needs-you-type"
+      options={offered}
+      picked={type}
+      results={openRows.length}
+      onpick={(value) => (picked = value as Type | "")}
+    />
+  {/if}
+  <!-- The live region stays, and is filled, so that it is announced. -->
+  <div class="needs-you-missing" class:needs-you-missing-empty={!missing}>
+    <p role="status">{announcing ? missing : ""}</p>
+    {#if missing}
+      <button type="button" onclick={onretry}>Retry</button>
+    {/if}
+  </div>
+  <div class="needs-you-told" class:needs-you-told-empty={!told.text}>
+    <span class="needs-you-said-hidden" role="status">{told.text}</span>
+    {#if told.undo}
+      {@const undo = told.undo}
       <button
         type="button"
-        class="needs-you-more"
-        aria-expanded={all}
-        onclick={() => (all = !all)}
+        bind:this={undoButton}
+        onclick={() => restore(undo)}
       >
-        {all ? "Show fewer" : `Show ${more} more`}
+        Undo
+        <span class="sr-only">hiding</span>
       </button>
     {/if}
-  </section>
-{/if}
+  </div>
+  {#if showingHidden}
+    <h2>Hidden ({hiddenRows.length})</h2>
+    <ul>
+      {#each hiddenRows as row (row.key)}
+        {@render item(row)}
+      {/each}
+    </ul>
+    {#if open > 0}<h2>Open ({open})</h2>{/if}
+  {/if}
+  {#if open > 0}
+    <ul>
+      {#each openRows as row (row.key)}
+        {@render item(row)}
+      {/each}
+    </ul>
+  {:else}
+    <p class="needs-you-none">
+      {#if unread.length > 0}
+        Nothing else needs you right now.
+      {:else}
+        Nothing needs you right now. Problems in your repositories, and issues
+        and pull requests where someone waits for you, show up here.
+      {/if}
+    </p>
+  {/if}
+</section>
 
 <style>
   .needs-you {
@@ -948,6 +1030,39 @@ say.
     border-radius: var(--radius);
     box-shadow: var(--shadow);
     margin-bottom: 14px;
+  }
+  .needs-you > :global(.filter-bar) {
+    margin: 0;
+    background: none;
+    border-width: 0 0 1px;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  /* One group only, so Clear filters shares its line. */
+  @media (width > 760px) {
+    .needs-you > :global(.filter-bar > .filter-controls) {
+      flex: 1 1 0 !important;
+    }
+    .needs-you > :global(.filter-bar > .result-bar) {
+      flex: 0 0 auto !important;
+      width: auto;
+    }
+  }
+  .needs-you-missing:not(.needs-you-missing-empty) {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 18px;
+    border-bottom: 1px solid var(--border);
+    background: var(--warning-bg);
+    color: var(--warning);
+  }
+  .needs-you-missing-empty p {
+    margin: 0;
+  }
+  .needs-you-none {
+    padding: 14px 18px;
+    color: var(--ink-2);
   }
   .needs-you-quiet {
     border-color: var(--border);
@@ -968,7 +1083,7 @@ say.
   .needs-you-head:has(+ .needs-you-told-empty:last-child) {
     border-bottom: 0;
   }
-  h2 {
+  h1 {
     flex: 1;
     margin: 0;
     font-size: 0.875rem;
@@ -976,7 +1091,7 @@ say.
     letter-spacing: 0.06em;
     color: var(--ink-2);
   }
-  h3 {
+  h2 {
     margin: 0;
     padding: 8px 18px;
     border-top: 1px solid var(--border);
@@ -993,7 +1108,7 @@ say.
   .needs-you-told-empty {
     padding: 0;
   }
-  h3 + ul,
+  h2 + ul,
   .needs-you-told:not(.needs-you-told-empty) + ul {
     border-top: 1px solid var(--border);
   }
@@ -1113,13 +1228,12 @@ say.
     border-radius: var(--radius);
     background: var(--surface);
   }
-  .needs-you-more {
-    margin: 0 18px 12px;
-  }
   @media (max-width: 760px) {
     .needs-you-head,
+    .needs-you-missing:not(.needs-you-missing-empty),
+    .needs-you-none,
     .needs-you-told:not(.needs-you-told-empty),
-    h3 {
+    h2 {
       padding-inline: 12px;
     }
     li {
@@ -1130,9 +1244,6 @@ say.
     button {
       min-width: 44px;
       min-height: 44px;
-    }
-    .needs-you-more {
-      margin: 0 12px 12px;
     }
   }
   @media (width <= 480px) {

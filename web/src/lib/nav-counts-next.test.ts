@@ -46,6 +46,20 @@ const failedRow = {
 } as MainBranch;
 
 describe('nextNavCounts', () => {
+  // #8875: the bell's count is the server's, carried like the other parts.
+  const needsYou = { total: 7, urgent: 4, unread: [] };
+
+  test('a snapshot with what needs the account carries it', () => {
+    const next = nextNavCounts(null, { ...raw, needsYou }, true, [], null);
+    expect(next?.needsYou).toEqual(needsYou);
+  });
+
+  // The server leaves it out until it has read every list once.
+  test('a snapshot without it keeps what was known', () => {
+    const next = nextNavCounts({ ...known, needsYou }, raw, true, [], null);
+    expect(next?.needsYou).toEqual(needsYou);
+  });
+
   test('a snapshot with counts replaces what was known', () => {
     const older: NavCounts = {
       ...known,

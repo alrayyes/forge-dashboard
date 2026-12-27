@@ -5,7 +5,7 @@ import { forgeHealth } from './forge-health-helper';
 import { mainBranchesBody } from './main-branches-body-helper';
 import { test } from './server-fixture';
 
-// Forge notifications on the real pages (#8763): the line under Needs you, the
+// Forge notifications on the real pages (#8763): the line on the Needs you page, the
 // two steps in Account and what Settings says about each forge. The states of
 // each are component tests.
 // Why a browser: the three pages have to compose the new parts and hold up at
@@ -114,11 +114,8 @@ for (const [width, scheme] of [
       .context()
       .route(`${FORGE}/**`, (route) => route.fulfill({ body: 'Forgejo' }));
 
-    await page.goto('/');
+    await page.goto('/needs-you.html');
     const card = page.getByRole('region', { name: /Needs you/ });
-    // A phone folds the card after two lines.
-    if (width === 390)
-      await card.getByRole('button', { name: 'Show 1 more' }).click();
     await expect(card).toContainText(
       'You were mentioned in demo-org/infra#97.',
     );

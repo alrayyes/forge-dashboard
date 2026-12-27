@@ -27,8 +27,22 @@ const part = (total: number, failed: number) => ({
   inConflict: 0,
 });
 
-async function open(page: Page, width: number) {
+async function open(
+  page: Page,
+  width: number,
+  needsYou = { total: 0, urgent: 0, unread: [] as string[] },
+) {
   const branches = mainBranchPageFor(112, 13);
+  const counts = countFields(
+    {
+      pullRequests: part(127, 15),
+      issues: { total: 309 },
+      releases: part(22, 3),
+      bots: part(114, 11),
+    },
+    0,
+    48,
+  );
   const body = JSON.stringify(
     dashboardBody({
       generatedAt: new Date().toISOString(),
@@ -37,16 +51,8 @@ async function open(page: Page, width: number) {
       issues: [],
       openIssueCount: 309,
       firstRefreshDone: true,
-      ...countFields(
-        {
-          pullRequests: part(127, 15),
-          issues: { total: 309 },
-          releases: part(22, 3),
-          bots: part(114, 11),
-        },
-        0,
-        48,
-      ),
+      ...counts,
+      countsByKind: { ...counts.countsByKind, needsYou },
       ...branchFields({
         ...branches,
         branches: branches.branches.map((b) => ({
@@ -116,7 +122,10 @@ for (const width of [768, 820, 900]) {
 // The Milestones icon is in the header at every width from 761px, with the
 // navigation still on one row beside the mark (#8259). A phone has it in the
 // More sheet.
-for (const width of [761, 768, 820, 900, 1024, 1139, 1280, 1439, 1440]) {
+// The bell takes room beside the avatar (#8875): at zero it is a bare icon.
+for (const width of [
+  761, 768, 820, 900, 1024, 1139, 1180, 1209, 1210, 1280, 1439, 1440,
+]) {
   test(`at ${width}px the Milestones icon is shown and the navigation is one row`, async ({
     page,
   }) => {
@@ -130,6 +139,22 @@ for (const width of [761, 768, 820, 900, 1024, 1139, 1280, 1439, 1440]) {
     await expect(
       page.locator('.app-nav .milestones-link'),
     ).toHaveAccessibleName('48, Milestones, 48 total');
+    const brand = await box(page, 'header .brand');
+    const nav = await box(page, '.app-nav');
+    expect(brand.x + brand.width).toBeLessThanOrEqual(nav.x);
+    expect(nav.height).toBeLessThanOrEqual(44);
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+  });
+}
+
+// The widest the bell gets must not push the menu to a second row (#8875).
+for (const width of [761, 1024, 1139, 1180, 1209, 1210, 1280]) {
+  test(`at ${width}px a bell reading 99+ leaves the navigation on one row`, async ({
+    page,
+  }) => {
+    await open(page, width, { total: 120, urgent: 120, unread: [] });
+
+    await expect(page.locator('.needs-you-link .nav-total')).toHaveText('99+');
     const brand = await box(page, 'header .brand');
     const nav = await box(page, '.app-nav');
     expect(brand.x + brand.width).toBeLessThanOrEqual(nav.x);

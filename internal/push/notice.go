@@ -25,7 +25,7 @@ func NoticePayload(n dashboard.ForgeNotice) Payload {
 		Title: n.Repo + ": you were " + what,
 		Body:  fmt.Sprintf("%s #%d", item, n.Number),
 		Tag:   "notice:" + ref,
-		URL:   "/?" + url.Values{"notice": {ref}}.Encode(),
+		URL:   "/needs-you.html?" + url.Values{"notice": {ref}}.Encode(),
 	}
 }
 

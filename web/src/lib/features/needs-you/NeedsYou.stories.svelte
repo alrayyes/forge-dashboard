@@ -12,9 +12,9 @@
   import type { FailedScheduledRun } from "#lib/main-branches-scheduled.js";
   import type { VulnerabilityReport } from "./vulnerability-reports.js";
 
-  // The card above the default branches. Dummy data only.
+  // The list on the Needs you page. Dummy data only.
   const { Story } = defineMeta({
-    title: "Needs you/Card",
+    title: "Needs you/Page",
     component: NeedsYou,
     args: { ago: () => "2h ago" },
   });
@@ -155,13 +155,10 @@
 <Story name="One leaked secret" args={{ alerts: ONE }} />
 
 <Story
-  name="More than three"
+  name="Every line at once"
   args={{ alerts: MANY }}
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(
-      canvas.getByRole("button", { name: /Show \d+ more/ }),
-    );
     await expect(canvas.getAllByRole("listitem")).toHaveLength(5);
   }}
 />
@@ -228,9 +225,9 @@
       }),
     );
     await userEvent.click(canvas.getByRole("menuitem", { name: "Hide this" }));
-    await expect(canvas.getByRole("status")).toHaveTextContent(
-      "Hid leaked secret in acme/auth-service.",
-    );
+    await expect(
+      canvas.getByText("Hid leaked secret in acme/auth-service."),
+    ).toBeInTheDocument();
     await expect(canvas.getByRole("button", { name: /Undo/ })).toHaveFocus();
   }}
 />
@@ -272,3 +269,13 @@
 />
 
 <Story name="Nothing" args={{ alerts: [] }} />
+
+<Story
+  name="Some lists unread"
+  args={{ alerts: ONE, unread: ["leaked-secrets", "main-branches"] }}
+/>
+
+<Story
+  name="Nothing known, one list unread"
+  args={{ alerts: [], unread: ["push-mirrors"] }}
+/>

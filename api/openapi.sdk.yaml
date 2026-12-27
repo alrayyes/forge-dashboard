@@ -12045,7 +12045,8 @@ components:
         each is shown. Pull requests are grouped by their `kind`, and leave out
         ignored repos, drafts and hidden pull requests whatever `includeDrafts`
         and `includeHidden` ask for. Always present, with zeros when there is
-        nothing. Main branches aren't counted: a client counts the rows.
+        nothing. Main branches aren't counted: a client counts the rows,
+        apart from the failed runs and deployments in `needsYou`.
         `leakedSecrets` is the one fact about them: how many open leaked
         secrets the followed repositories have, for the key on the Branches
         link. It is a count only; the alerts are served to a signed-in session
@@ -12053,6 +12054,8 @@ components:
         milestones are open.
       required: [regular, dependency, release, issues, leakedSecrets]
       properties:
+        needsYou:
+          $ref: "#/components/schemas/NeedsYouCount"
         regular:
           $ref: "#/components/schemas/NavPullRequestCount"
         dependency:
@@ -12079,6 +12082,44 @@ components:
             it costs the forge nothing. Absent while some repository is still
             unread and no open milestone is known, so a client shows no number
             rather than a zero it would have to take back.
+    NeedsYouCount:
+      type: object
+      description: |
+        How much needs the account, for the number beside the avatar. Left out
+        until every list has been read once, so an unread list never looks like
+        nothing to do. MCP's `get_dashboard` leaves it out, like the lists it
+        counts.
+      required: [total, urgent, unread]
+      properties:
+        total:
+          type: integer
+          minimum: 0
+          description: Open lines, hidden and dismissed ones left out.
+        urgent:
+          type: integer
+          minimum: 0
+          description: >-
+            The open lines that report something broken or exposed. A forge
+            notification and an access token running out only warn.
+        unread:
+          type: array
+          description: |
+            The lists that could not be read in full. Their last lines are still
+            counted, so `total` covers what is known. A list the forge refuses,
+            for a missing permission or a feature that is off, is not named.
+          items:
+            $ref: "#/components/schemas/NeedsYouList"
+    NeedsYouList:
+      type: string
+      enum:
+        - leaked-secrets
+        - vulnerability-reports
+        - offline-runners
+        - access-changes
+        - push-mirrors
+        - forge-notifications
+        - main-branches
+        - access-tokens
     HiddenDraftsByKind:
       type: object
       description: |

@@ -143,7 +143,22 @@ func noticeFollows(ctx context.Context, deps Deps) ([]string, func(string, bool)
 }
 
 // readForgeNotifications is the one read the endpoint and the MCP tool share.
+// It records what it found for the Needs you count.
 func readForgeNotifications(ctx context.Context, deps Deps) (forgeNotifications, *statusError) {
+	res, serr := listForgeNotifications(ctx, deps)
+	if serr != nil {
+		noteNeeds(ctx, deps, listNotifications, nil, true)
+
+		return res, serr
+	}
+	noteNeeds(ctx, deps, listNotifications, hiddenItems(settings.HiddenNotification, res.Notifications, func(n dashboard.ForgeNotice) (dashboard.Forge, string, string) {
+		return dashboard.ForgeForgejo, n.Repo, n.HideID
+	}), false)
+
+	return res, serr
+}
+
+func listForgeNotifications(ctx context.Context, deps Deps) (forgeNotifications, *statusError) {
 	res := forgeNotifications{Forgejo: noticesOff, Notifications: []dashboard.ForgeNotice{}}
 
 	creds, err := loadSettings(ctx, deps.SettingsStore)

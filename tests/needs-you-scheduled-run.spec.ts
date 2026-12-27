@@ -9,7 +9,7 @@ import { forgeHealth } from './forge-health-helper';
 import { mainBranchesBody } from './main-branches-body-helper';
 import { test } from './server-fixture';
 
-// A failed scheduled run is a line under Needs you (#8760).
+// A failed scheduled run is a line on the Needs you page (#8760).
 // Why a browser: the hide the page builds has to be accepted by the real
 // server, and the line has to go when the stream says the row no longer lists
 // the run. The line's own states are component tests.
@@ -84,7 +84,7 @@ test('a failed scheduled run can be hidden and goes when the server drops it', a
       body: JSON.stringify(body()),
     }),
   );
-  await page.goto('/');
+  await page.goto('/needs-you.html');
 
   const card = page.getByRole('region', { name: /Needs you/ });
   await expect(card).toContainText(
@@ -94,7 +94,6 @@ test('a failed scheduled run can be hidden and goes when the server drops it', a
     'href',
     failing.scheduledFailures[0]?.url ?? '',
   );
-  await expect(page.getByTestId('all-green')).toHaveCount(0);
   const axe = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();

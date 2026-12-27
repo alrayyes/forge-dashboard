@@ -90,6 +90,8 @@ type watchedRepo struct {
 	// listed is whether seen comes from a list of the repository's runners, not
 	// from nothing read yet or a refusal.
 	listed bool
+	// failed is whether the last read went wrong.
+	failed bool
 }
 
 // RunnerWatch remembers, in memory, which runners the last reads saw offline.
@@ -137,12 +139,15 @@ func (w *RunnerWatch) Read(ctx context.Context, reader RunnerReader, forge Forge
 				w.record(key, nil, false)
 				w.unlisted(key)
 				w.askNextAfter(key, runnerRefusedFor)
+				w.setFailed(key, false)
 			case errors.Is(err, ErrOrgRunnersUnknown):
 				w.record(key, runners, true)
 			case err != nil:
 				// A read the caller gave up on says nothing about the forge.
 				if ctx.Err() != nil {
 					w.askNextAfter(key, 0)
+				} else {
+					w.setFailed(key, true)
 				}
 			default:
 				w.record(key, runners, false)
@@ -227,6 +232,7 @@ func (w *RunnerWatch) record(key string, runners []Runner, orgUnknown bool) {
 	}
 	r.seen = seen
 	r.listed = true
+	r.failed = false
 }
 
 func (w *RunnerWatch) unlisted(key string) {
@@ -234,6 +240,38 @@ func (w *RunnerWatch) unlisted(key string) {
 	defer w.mu.Unlock()
 	if r := w.repos[key]; r != nil {
 		r.listed = false
+	}
+}
+
+func (w *RunnerWatch) setFailed(key string, failed bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if r := w.repos[key]; r != nil {
+		r.failed = failed
+	}
+}
+
+// Failed says whether the last read of any of repos went wrong.
+func (w *RunnerWatch) Failed(forge Forge, repos []string) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	return slices.ContainsFunc(repos, func(repo string) bool {
+		r := w.repos[string(forge)+"/"+repo]
+
+		return r != nil && r.failed
+	})
+}
+
+// RetryFailed has the next Read ask again for every repository whose last read
+// went wrong, without waiting out the minute.
+func (w *RunnerWatch) RetryFailed() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	for _, r := range w.repos {
+		if r.failed {
+			r.nextAt = time.Time{}
+		}
 	}
 }
 

@@ -41,6 +41,9 @@ see [Configuration](docs/configuration.md).
 
 The pages:
 
+- **Needs you**. One list of what waits for you, behind a bell next to your
+  picture that says how many. See
+  [Open what needs you](docs/open-what-needs-you.md).
 - **Branches**. The CI status of every default branch, latest commit first, and
   the GitHub ones with merged work that isn't released yet. A scheduled
   workflow whose last run failed shows under **Needs you**, and the API and MCP
@@ -125,6 +128,8 @@ the history of `main`.
 | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Branches                                 | ![Screenshot of Branches in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/branches-light.png)                                      | ![Screenshot of Branches in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/branches-dark.png)                                      |
 | Branches on a phone                      | ![Screenshot of Branches on a phone in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/branches-phone-light.png)                     | ![Screenshot of Branches on a phone in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/branches-phone-dark.png)                     |
+| Needs you                                | ![Screenshot of Needs you in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/needs-you-light.png)                                    | ![Screenshot of Needs you in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/needs-you-dark.png)                                    |
+| Needs you on a phone                     | ![Screenshot of Needs you on a phone in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/needs-you-phone-light.png)                   | ![Screenshot of Needs you on a phone in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/needs-you-phone-dark.png)                   |
 | Pull requests                            | ![Screenshot of Pull requests in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/pull-requests-light.png)                            | ![Screenshot of Pull requests in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/pull-requests-dark.png)                            |
 | Pull request details                     | ![Screenshot of Pull request details in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/pull-request-dialog-light.png)               | ![Screenshot of Pull request details in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/pull-request-dialog-dark.png)               |
 | Phone sheet                              | ![Screenshot of Phone sheet in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/pull-request-sheet-light.png)                         | ![Screenshot of Phone sheet in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/pull-request-sheet-dark.png)                         |
@@ -208,7 +213,7 @@ notifications; it caches nothing. To turn them on, see
   set it in the [configuration](docs/configuration.md), or create one from
   Settings.
 - **Optional: leaked secrets.** With **`Secret scanning alerts: Read-only`**,
-  the Branches page lists open secret scanning alerts under **Needs you**. The
+  the **Needs you** page lists open secret scanning alerts. The
   dashboard never asks for the secret. Without the permission, or with secret
   scanning off, nothing is drawn. See
   [Leaked secrets under Needs you](docs/leaked-secrets-under-needs-you.md).
