@@ -236,7 +236,8 @@ notifications; it caches nothing. To turn them on, see
 - **Optional: mentions and review requests.** An unread Forgejo notification
   that mentions you, is assigned to you or asks for your review shows under
   **Needs you** until you read it there. Turn it on from **Account**. GitHub
-  notifications aren't shown. See
+  notifications aren't shown. A new mention or assignment can notify your
+  devices too. See
   [Mentions and review requests under Needs you](docs/mentions-and-review-requests-under-needs-you.md).
 - **Optional: offline runners.** A self-hosted runner on a followed repository,
   on GitHub or Forgejo, that two checks in a row saw offline shows under **Needs

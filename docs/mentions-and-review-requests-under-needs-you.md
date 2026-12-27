@@ -16,6 +16,13 @@ it read for a minute, so give it that long.
 The **…** menu hides a line, as for the
 [other lines](leaked-secrets-under-needs-you.md). A later mention shows again.
 
+## Notifications
+
+A new mention or assignment can also
+[notify your devices](turn-on-notifications.md). A review request has its own
+switch there. Each is sent once, and nothing for one already unread at the first
+check.
+
 ## Turn it on
 
 It is off until you allow it. Forgejo adds a permission only to a new

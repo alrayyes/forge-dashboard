@@ -51,17 +51,23 @@ type keptNotices struct {
 	whole   []string
 }
 
-// noticeReads remembers what Forgejo said of each linked account. Reads that
+// NoticeReads remembers what Forgejo said of each linked account. Reads that
 // overlap share one request. A read that failed is never kept.
-type noticeReads struct {
+type NoticeReads struct {
+	// Now is the clock a read ages by.
+	Now func() time.Time
+
 	mu    sync.Mutex
 	seen  map[string]noticeRead
 	group singleflight.Group
 }
 
-func newNoticeReads() *noticeReads { return &noticeReads{seen: map[string]noticeRead{}} }
+// NewNoticeReads is an empty set of kept reads.
+func NewNoticeReads() *NoticeReads {
+	return &NoticeReads{Now: time.Now, seen: map[string]noticeRead{}}
+}
 
-func (n *noticeReads) read(
+func (n *NoticeReads) read(
 	ctx context.Context, reader dashboard.NotificationReader, account string, follows func(string, bool) bool, whole []string,
 ) (keptNotices, error) {
 	n.mu.Lock()
@@ -69,9 +75,9 @@ func (n *noticeReads) read(
 	n.mu.Unlock()
 
 	switch {
-	case ok && kept.refused && time.Since(kept.at) < noticeRefusedFor:
+	case ok && kept.refused && n.Now().Sub(kept.at) < noticeRefusedFor:
 		return keptNotices{}, dashboard.ErrNotificationsUnavailable
-	case ok && !kept.refused && time.Since(kept.at) < noticeReadFor:
+	case ok && !kept.refused && n.Now().Sub(kept.at) < noticeReadFor:
 		return kept.list, nil
 	}
 
@@ -89,7 +95,7 @@ func (n *noticeReads) read(
 
 		if err == nil || refused {
 			n.mu.Lock()
-			n.seen[account] = noticeRead{at: time.Now(), list: list, refused: refused}
+			n.seen[account] = noticeRead{at: n.Now(), list: list, refused: refused}
 			n.mu.Unlock()
 		}
 
@@ -170,7 +176,7 @@ func readForgeNotifications(ctx context.Context, deps Deps) (forgeNotifications,
 
 	repos, follows := noticeFollows(ctx, deps)
 
-	list, err := deps.notices.read(ctx, reader, creds.ForgejoURL+"\x00"+creds.ForgejoAccount, follows, repos)
+	list, err := deps.NoticeReads.read(ctx, reader, creds.ForgejoURL+"\x00"+creds.ForgejoAccount, follows, repos)
 	switch {
 	case errors.Is(err, dashboard.ErrNotificationsUnavailable):
 		res.Forgejo = noticesUnavailable

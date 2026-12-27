@@ -100,6 +100,7 @@ func TestNotificationsPut_ThenGet_RoundTrips(t *testing.T) {
 		// Not in the body, so left as they were.
 		RunnerOffline: true, MirrorFailed: true,
 		OwnChangesRequested: true, OwnChecksFailed: true, OwnConflict: true,
+		MentionedOrAssigned: true,
 	}, got.Events)
 }
 

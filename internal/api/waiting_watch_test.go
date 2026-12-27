@@ -96,6 +96,7 @@ type watched struct {
 	push   *push.Service
 	store  *settings.Store
 	clock  *runnerClock
+	deps   api.Deps
 }
 
 // check is one round of the background watcher, long enough after the last
@@ -117,10 +118,13 @@ func newWatched(t *testing.T, forge dashboard.Forge, source dashboard.Source, mo
 		d.RunnerWatch = &dashboard.RunnerWatch{Now: w.clock.read}
 		d.MirrorReads = api.NewMirrorReads()
 		d.MirrorReads.Now = w.clock.read
+		d.NoticeReads = api.NewNoticeReads()
+		d.NoticeReads.Now = w.clock.read
 		deps = *d
 	})
 	newTestServerWithForgeSource(t, forge, source, mods...)
 	w.watch, w.push, w.store = api.NewWaitingWatch(deps), deps.Push, deps.SettingsStore
+	w.deps = deps
 	require.NoError(t, w.push.Subscribe(t.Context(), push.Subscription{Endpoint: "https://push.example/phone", P256dh: "k1", Auth: "a1"}))
 
 	return w

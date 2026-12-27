@@ -22,6 +22,7 @@ const CHOICES = {
   ownChangesRequested: true,
   ownChecksFailed: true,
   ownConflict: true,
+  mentionedOrAssigned: true,
 };
 const SUB = {
   endpoint: 'https://push.example.test/abc',
@@ -298,6 +299,7 @@ test('the newer switches show what is saved and turn off', async () => {
     'Changes are requested on your pull request',
     'Checks fail on your pull request',
     'Your pull request gets a merge conflict',
+    'Someone mentions or assigns you',
   ]) {
     expect(named(label).getAttribute('aria-checked')).toBe('true');
     named(label).click();
@@ -314,6 +316,7 @@ test('the newer switches show what is saved and turn off', async () => {
     ownChangesRequested: false,
     ownChecksFailed: false,
     ownConflict: false,
+    mentionedOrAssigned: false,
   });
   await clean();
 });
