@@ -113,11 +113,7 @@ func newTestServerWithSettingsStore(tb testing.TB, buildSources func(settingspkg
 func newTestServerWithDatabase(tb testing.TB, buildSources func(settingspkg.Credentials) []dashboard.Source, autoMerge bool, firstLoadWait time.Duration, opts ...func(*api.Deps)) (*httptest.Server, *dashboard.Service, *authpkg.Store, *settingspkg.Store, *sql.DB) {
 	tb.Helper()
 
-	dbPath := filepath.Join(tb.TempDir(), "app.db")
-	require.NoError(tb, os.WriteFile(dbPath, migratedDatabaseTemplate(tb), 0o600))
-	db, err := sql.Open("sqlite", dbdsn.For(dbPath))
-	require.NoError(tb, err)
-	tb.Cleanup(func() { closeDatabase(tb, db) })
+	db := openMigratedDatabase(tb)
 
 	authStore := authpkg.NewStore(db)
 
