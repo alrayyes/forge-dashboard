@@ -4,14 +4,25 @@
   // show in it and what the line reads.
   import { flushSync } from "svelte";
   import { PAGE_LINE_ID, pageSwitchLabel } from "#lib/auto-update.js";
-  import type { KeepKind, KeepOffer } from "./bulk-actions.js";
-  import RebaseAllDialog, {
-    type RebaseAllLines,
-  } from "./RebaseAllDialog.svelte";
-  import RerunAllDialog from "./RerunAllDialog.svelte";
-  import UpdateAllDialog, { type UpdateAllRow } from "./UpdateAllDialog.svelte";
+  import {
+    type KeepKind,
+    type KeepOffer,
+    OPEN_FAILED,
+  } from "./bulk-actions.js";
+  import type RebaseAllDialog from "./RebaseAllDialog.svelte";
+  import type { RebaseAllLines } from "./RebaseAllDialog.svelte";
+  import type RerunAllDialog from "./RerunAllDialog.svelte";
+  import type UpdateAllDialog from "./UpdateAllDialog.svelte";
+  import type { UpdateAllRow } from "./UpdateAllDialog.svelte";
 
   let { view }: { view: "pulls" | "issues" | "releases" | "bots" } = $props();
+
+  // Fetched when a page with bulk buttons is drawn, not with the page itself.
+  const confirms = $derived(
+    view === "bots" || view === "pulls"
+      ? import("./bulk-confirms.js")
+      : undefined,
+  );
 
   let updateAll = $state<{ open: UpdateAllDialog<UpdateAllRow>["open"] }>();
 
@@ -37,13 +48,26 @@
     document.getElementById(`${kind}-all-status`)?.focus();
   }
 
+  // What to wait for before a dialog can be opened, or nothing once they are
+  // drawn and on a page that has none. `rerunAll` is on both pages that do.
+  export function ready() {
+    return rerunAll ? undefined : confirms?.then(() => flushSync());
+  }
+
+  // A press on a button whose dialog never arrived says so on its line.
+  function whenDrawn(kind: "update" | "rebase", open: () => void) {
+    const wait = ready();
+    if (!wait) return open();
+    void wait.then(open, () => say(kind, OPEN_FAILED));
+  }
+
   // Nothing opens on a page that draws no Rebase all.
   export function openRebaseAll(
     lines: RebaseAllLines,
     onconfirm: () => void,
     keep?: KeepOffer,
   ) {
-    rebaseAll?.open(lines, onconfirm, keep);
+    whenDrawn("rebase", () => rebaseAll?.open(lines, onconfirm, keep));
   }
 
   // Nothing on a page that draws no Rerun.
@@ -57,10 +81,12 @@
     onconfirm: (shown: Row[], unticked: Row[]) => void,
     keep?: KeepOffer,
   ) {
-    updateAll?.open(
-      rows,
-      onconfirm as (shown: UpdateAllRow[], unticked: UpdateAllRow[]) => void,
-      keep,
+    whenDrawn("update", () =>
+      updateAll?.open(
+        rows,
+        onconfirm as (shown: UpdateAllRow[], unticked: UpdateAllRow[]) => void,
+        keep,
+      ),
     );
   }
 </script>
@@ -76,18 +102,28 @@
 {#if view === "bots"}
   <span class="bulk-summary" id="rebase-all-status" role="status" tabindex="-1"
   ></span>
-  <RebaseAllDialog bind:this={rebaseAll} />
 {:else if view === "pulls"}
   <span class="bulk-summary" id="update-all-status" role="status" tabindex="-1"
   ></span>
-  <UpdateAllDialog bind:this={updateAll} />
 {/if}
 
 {#if view === "bots" || view === "pulls"}
   <span class="bulk-summary" id="rerun-all-status" role="status" tabindex="-1"
   ></span>
-  <RerunAllDialog bind:this={rerunAll} />
 {/if}
+
+{#await confirms then loaded}
+  {#if loaded}
+    {#if view === "bots"}
+      <loaded.RebaseAllDialog bind:this={rebaseAll} />
+    {:else}
+      <loaded.UpdateAllDialog bind:this={updateAll} />
+    {/if}
+    <loaded.RerunAllDialog bind:this={rerunAll} />
+  {/if}
+{:catch}
+  <!-- The page stands without them; a press says why nothing opened. -->
+{/await}
 
 <style>
   /* Above the rows while the page is kept up to date (#8611), and only where

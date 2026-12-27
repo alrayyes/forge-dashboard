@@ -46,6 +46,9 @@ import {
 
 export type BulkKind = 'update' | 'rebase' | 'rerun';
 
+// For a press whose dialog's chunk never arrived (#8830).
+export const OPEN_FAILED = "Couldn't open. Reload the page.";
+
 // What a refusal left on a row's action.
 type RowLock = { phase?: string; reason?: string; code?: string };
 
@@ -113,6 +116,8 @@ type Dialogs<Row extends BulkRow> = {
     onconfirm: (shown: Row[], unticked: Row[]) => void,
     keep: KeepOffer,
   ) => void;
+  // What to wait for while the dialogs are still being fetched.
+  ready?: () => Promise<void> | undefined;
   // Shows or hides the line above the rows that says their switches are locked.
   keptLine: (kind: KeepKind, on: boolean) => void;
   rerunDialog: () =>
@@ -567,7 +572,15 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
     if (stillOpen || !('unknown' in answer)) probes.set(probeKey(item), answer);
   }
 
-  async function openRerun() {
+  // Waits only while the dialogs are on their way: a press on a drawn one
+  // opens it at once.
+  function openRerun() {
+    const loading = page.dialogs()?.ready?.();
+    if (!loading) return void checkRerun();
+    void loading.then(checkRerun, () => page.say('rerun', OPEN_FAILED));
+  }
+
+  async function checkRerun() {
     const dialog = page.dialogs()?.rerunDialog();
     if (!dialog || dialog.isOpen() || runs.rerun.active()) return;
     const first = rerunPlan();
@@ -648,7 +661,7 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
   const open = {
     update: openUpdate,
     rebase: openRebase,
-    rerun: () => void openRerun(),
+    rerun: openRerun,
   };
 
   return {

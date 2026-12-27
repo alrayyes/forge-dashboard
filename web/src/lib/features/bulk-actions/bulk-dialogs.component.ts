@@ -22,19 +22,26 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+// The dialogs are fetched once the page is drawn.
+async function drawWithDialogs(view: 'pulls' | 'bots') {
+  const el = draw(view);
+  await expect.poll(() => el.querySelector('#rerun-all-dialog')).not.toBeNull();
+  return el;
+}
+
 function dialogs(el: HTMLElement) {
   return [...el.querySelectorAll('dialog')].map((d) => d.id);
 }
 
-test('the pull requests page draws the Update and Rerun dialogs', () => {
-  expect(dialogs(draw('pulls'))).toEqual([
+test('the pull requests page draws the Update and Rerun dialogs', async () => {
+  expect(dialogs(await drawWithDialogs('pulls'))).toEqual([
     'update-all-dialog',
     'rerun-all-dialog',
   ]);
 });
 
-test('the bot page draws the Rebase and Rerun dialogs', () => {
-  expect(dialogs(draw('bots'))).toEqual([
+test('the bot page draws the Rebase and Rerun dialogs', async () => {
+  expect(dialogs(await drawWithDialogs('bots'))).toEqual([
     'rebase-all-dialog',
     'rerun-all-dialog',
   ]);
@@ -117,8 +124,8 @@ test('the other pages draw none', () => {
   expect(dialogs(draw('issues'))).toEqual([]);
 });
 
-test('each dialog has a status line and a title that names it', () => {
-  const el = draw('bots');
+test('each dialog has a status line and a title that names it', async () => {
+  const el = await drawWithDialogs('bots');
 
   for (const verb of ['rebase-all', 'rerun-all']) {
     const status = el.querySelector(`#${verb}-status`);
@@ -131,8 +138,8 @@ test('each dialog has a status line and a title that names it', () => {
   }
 });
 
-test('each dialog has its buttons and lists', () => {
-  const pulls = draw('pulls');
+test('each dialog has its buttons and lists', async () => {
+  const pulls = await drawWithDialogs('pulls');
   for (const id of [
     'update-all-cancel',
     'update-all-confirm',
@@ -150,7 +157,7 @@ test('each dialog has its buttons and lists', () => {
   );
   expect(pulls.querySelector('ul#update-all-list')?.children.length).toBe(0);
 
-  const bots = draw('bots');
+  const bots = await drawWithDialogs('bots');
   expect(bots.querySelector('#rebase-all-confirm')?.textContent).toBe('Rebase');
   expect(bots.querySelector('#rebase-all-cancel')?.textContent).toBe('Cancel');
   expect(bots.querySelector('ul#rebase-all-list')?.children.length).toBe(0);
@@ -164,8 +171,8 @@ test('each dialog has its buttons and lists', () => {
   ).toBe('rebase-all-left-out-title');
 });
 
-test('Rerun has its intro, checking line, plan and result before it opens', () => {
-  const el = draw('bots');
+test('Rerun has its intro, checking line, plan and result before it opens', async () => {
+  const el = await drawWithDialogs('bots');
 
   expect(el.querySelector('#rerun-all-intro')?.textContent?.trim()).toBe(
     'Restarts only the failed jobs of each pull request, on its own forge.',
@@ -188,4 +195,17 @@ test('Rerun has its intro, checking line, plan and result before it opens', () =
       .querySelector('#rerun-all-dialog')
       ?.classList.contains('rebase-all-dialog'),
   ).toBe(true);
+});
+
+test('an Update all asked for before the dialogs arrive still opens', async () => {
+  draw('pulls');
+  const part = mounted.at(-1) as unknown as {
+    openUpdateAll: (rows: [], onconfirm: () => void) => void;
+  };
+
+  part.openUpdateAll([], () => {});
+
+  await expect
+    .poll(() => document.querySelector('#update-all-dialog[open]'))
+    .not.toBeNull();
 });
