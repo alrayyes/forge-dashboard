@@ -101,7 +101,7 @@ func TestNotificationsPut_ThenGet_RoundTrips(t *testing.T) {
 		RunnerOffline: true, MirrorFailed: true,
 		OwnChangesRequested: true, OwnChecksFailed: true, OwnConflict: true,
 		MentionedOrAssigned: true,
-		ActionsAllowanceLow: true,
+		ActionsAllowanceLow: true, VulnerabilityReported: true,
 	}, got.Events)
 }
 

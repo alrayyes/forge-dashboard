@@ -60,6 +60,9 @@ type Preferences struct {
 	// ActionsAllowanceLow is less than a fifth of an account's included GitHub
 	// Actions use left.
 	ActionsAllowanceLow bool `json:"actionsAllowanceLow"`
+	// VulnerabilityReported is a vulnerability privately reported to a
+	// repository.
+	VulnerabilityReported bool `json:"vulnerabilityReported"`
 }
 
 // DefaultPreferences is what the owner hears about until they choose: all but
@@ -70,7 +73,7 @@ func DefaultPreferences() Preferences {
 		ScheduledRunFailed: true, RunnerOffline: true, MirrorFailed: true,
 		OwnChangesRequested: true, OwnChecksFailed: true, OwnConflict: true,
 		MentionedOrAssigned: true,
-		ActionsAllowanceLow: true,
+		ActionsAllowanceLow: true, VulnerabilityReported: true,
 	}
 }
 

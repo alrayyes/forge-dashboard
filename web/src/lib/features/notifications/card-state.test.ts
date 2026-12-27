@@ -61,7 +61,7 @@ describe('cardState', () => {
 });
 
 describe('EVENT_CHOICES', () => {
-  test('names the thirteen choices, the alert one as the ticket words it', () => {
+  test('names the fourteen choices, the alert one as the ticket words it', () => {
     expect(EVENT_CHOICES.map((c) => c.key)).toEqual([
       'branchRed',
       'branchGreen',
@@ -76,6 +76,7 @@ describe('EVENT_CHOICES', () => {
       'ownConflict',
       'mentionedOrAssigned',
       'actionsAllowanceLow',
+      'vulnerabilityReported',
     ]);
     expect(EVENT_CHOICES.find((c) => c.key === 'securityAlert')?.label).toBe(
       'A new security alert opens',
