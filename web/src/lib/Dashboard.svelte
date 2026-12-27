@@ -68,7 +68,7 @@
   import { DashboardStore } from "#lib/data/dashboard-store.svelte.js";
   import PullRequestDetailsDialog from "#lib/PullRequestDetailsDialog.svelte";
   import { fitArmedChips } from "#lib/armed-chip-fit.js";
-  import PipelineDialog from "#lib/PipelineDialog.svelte";
+  import { lazyPipelineDialog } from "#lib/lazy-pipeline-dialog.svelte.js";
   import {
     BulkButtons,
     BulkDialogs,
@@ -172,7 +172,7 @@
 
   // The read-only details dialog (#943); a pull request's title button opens it.
   let detailsDialog = $state<PullRequestDetailsDialog>();
-  let pipelineDialog = $state<PipelineDialog>();
+  const pipeline = lazyPipelineDialog(() => pullsView);
   let bulkDialogs = $state<BulkDialogs>();
   let bulkButtons = $state<BulkButtons>();
   // Made by startDashboard, which knows the rows.
@@ -327,7 +327,7 @@
       idScope: () => ids.current(),
       forges: () => dashboard.forges,
       statusAreaId: (item) => ids.statusAreaId(item),
-      openPipelineDialog: (item) => pullChecks.open(item),
+      openPipelineDialog: (item) => pipeline.ready(() => pullChecks.open(item)),
       proactiveActionLockReason: (item) =>
         locks.proactiveActionLockReason(item),
       updateRequested: (item) => updateRequested(item),
@@ -647,7 +647,7 @@
       doUpdateBranch,
       bulkButtons: () => bulkButtons,
       bulkDialogs: () => bulkDialogs,
-      pipelineDialog: () => pipelineDialog,
+      pipelineDialog: () => pipeline.dialog,
       view: () => view,
       livePaused: () => livePaused,
       prBoard: () => prBoard,
@@ -714,7 +714,7 @@
           rowFolds,
           empty,
           announcer,
-          resume: [() => dashboard.resume(), () => pipelineDialog?.resume()],
+          resume: [() => dashboard.resume(), () => pipeline.dialog?.resume()],
           setPaused: (paused) => {
             livePaused = paused;
           },
@@ -1169,8 +1169,8 @@
   trackedRepo={(forge, repo) => dialogHooks.repoTracked(forge, repo)}
 />
 
-{#if pullsView}
-  <PipelineDialog bind:this={pipelineDialog} />
+{#if pipeline.view}
+  <pipeline.view bind:this={pipeline.dialog} />
 {/if}
 
 <!-- #714: the one polite live region for per-pull-request feedback, and

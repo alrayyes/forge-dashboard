@@ -35,3 +35,39 @@ test('the bulk confirms are loaded by the pages that have them', () => {
     /^\s*import (?!type )[^;]*from "\.\/(RebaseAll|RerunAll|UpdateAll)Dialog\.svelte"/m,
   );
 });
+
+// Only the pages that list pull requests draw a checks pill, so only they have
+// a pipeline dialog to fetch.
+// https://github.com/alrayyes/forge-dashboard/issues/8706
+
+test('the pipeline dialog is loaded by the pages that have it', () => {
+  const source = readFileSync(
+    join(import.meta.dir, 'lib/lazy-pipeline-dialog.svelte.ts'),
+    'utf8',
+  );
+  const dashboard = readFileSync(
+    join(import.meta.dir, 'lib/Dashboard.svelte'),
+    'utf8',
+  );
+
+  expect(source).toContain("import('./PipelineDialog.svelte')");
+  expect(dashboard).not.toMatch(
+    /^\s*import (?!type )[^;]*from "#lib\/PipelineDialog\.svelte"/m,
+  );
+});
+
+// The logos of every package type are the largest script on a board, and only a
+// row with a package draws one.
+// https://github.com/alrayyes/forge-dashboard/issues/8706
+
+test('the package logos are loaded when a pill is first drawn', () => {
+  const source = readFileSync(
+    join(import.meta.dir, 'lib/ui/package-marks-loaded.svelte.ts'),
+    'utf8',
+  );
+
+  expect(source).toContain("import('../package-marks.js')");
+  expect(source).not.toMatch(
+    /^import (?!type )[^;]*from '\.\.\/package-marks\.js'/m,
+  );
+});

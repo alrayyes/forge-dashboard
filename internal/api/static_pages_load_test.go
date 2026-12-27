@@ -20,8 +20,8 @@ func TestStaticPages_FirstLoadScriptsStayWithinBudget(t *testing.T) {
 	t.Parallel()
 
 	budgets := map[string]struct{ scripts, bytes int }{
-		"index.html":     {scripts: 46, bytes: 730_000},
-		"issues.html":    {scripts: 49, bytes: 970_000},
+		"index.html":     {scripts: 46, bytes: 680_000},
+		"issues.html":    {scripts: 47, bytes: 860_000},
 		"settings.html":  {scripts: 38, bytes: 650_000},
 		"changelog.html": {scripts: 31, bytes: 420_000},
 	}
