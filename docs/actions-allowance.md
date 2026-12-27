@@ -27,10 +27,10 @@ installation's page:
 
 For your own account:
 
-1. Under **Account permissions**, set **Plan** to **Read-only** and save. The
-   App made from Settings doesn't ask for it, so it's yours to add.
-2. Approve the new permission. GitHub asks each person who signed in with the
-   App, by email. Until then, it has no effect.
+1. Under **Account permissions**, set **Plan** to **Read-only** and save.
+   An App made from Settings already asks for it.
+2. If you added it, approve the new permission. GitHub asks each person who
+   signed in with the App, by email. Until then, it has no effect.
 3. Install the App on your account, and
    [link that account](connect-github.md#link-your-account).
 

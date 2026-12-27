@@ -54,7 +54,10 @@ describe('webhookChoice', () => {
 });
 
 test('the permissions asked for are listed in words', () => {
-  expect(manifestPermissions().join(' ')).toMatch(/read and write/i);
+  const words = manifestPermissions().join(' ');
+  expect(words).toMatch(/read and write/i);
+  expect(words).toMatch(/approve.*deployments/i);
+  expect(words).toMatch(/your account's plan/i);
 });
 
 describe('startManifest', () => {
