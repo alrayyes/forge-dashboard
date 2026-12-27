@@ -1,7 +1,7 @@
 import axe from 'axe-core';
 import { flushSync, mount, unmount } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import type { FailedDeployment } from '../../main-branches-deployed.js';
 import type { FailedScheduledRun } from '../../main-branches-scheduled.js';
@@ -136,6 +136,7 @@ const titles = (el: Element) =>
   [...el.querySelectorAll('li strong')].map((n) => n.textContent);
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   for (const part of mounted.splice(0)) void unmount(part);
   document.body.replaceChildren();
   document.documentElement.removeAttribute('data-theme');
@@ -907,6 +908,7 @@ const scheduledRun = (
   hideId: `scheduled-${workflow}`,
   at: new Date(Date.now() - 2 * 3600_000).toISOString(),
   url: 'https://forge.example/octo-demo/gadgets/actions/runs/9',
+  commit: '0123456789abcdef0123456789abcdef01234567',
   ...over,
 });
 
@@ -993,6 +995,124 @@ for (const theme of ['light', 'dark']) {
     expect(found.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
   });
 }
+
+// The server's two answers behind the copy button.
+function answerWithOutput() {
+  vi.spyOn(window, 'fetch').mockImplementation(async (input) =>
+    Response.json(
+      String(input).startsWith('/api/v1/checks/log')
+        ? { text: 'boom', truncated: false }
+        : { jobs: [{ jobId: 7, name: 'test' }] },
+    ),
+  );
+}
+
+const copyButton = () =>
+  page.getByRole('button', {
+    name: 'Copy error details: scheduled run of nightly.yml in octo-demo/gadgets',
+  });
+
+const copyStatusOf = (el: Element) =>
+  flat(el.querySelector('.needs-you-said[role="status"]'));
+
+function refuseTheClipboard() {
+  vi.spyOn(navigator.clipboard, 'write').mockRejectedValue(new Error('no'));
+  vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('no'));
+  vi.spyOn(document, 'execCommand').mockReturnValue(false);
+}
+
+test('one press copies the failed run with its job output and says Copied', async () => {
+  answerWithOutput();
+  const written: Promise<string>[] = [];
+  vi.spyOn(navigator.clipboard, 'write').mockImplementation(async ([item]) => {
+    written.push((await item.getType('text/plain')).text());
+  });
+  const el = draw([], [], [], { scheduled: [scheduledRun('nightly.yml')] });
+
+  await copyButton().click();
+
+  await expect.poll(() => copyStatusOf(el)).toBe('Copied');
+  const text = await written[0];
+  expect(text).toContain('Repository: octo-demo/gadgets');
+  expect(text).toContain('Job: test\nboom');
+});
+
+test('a refused clipboard shows the details selected, on their own line', async () => {
+  answerWithOutput();
+  refuseTheClipboard();
+  const el = draw([], [], [], { scheduled: [scheduledRun('nightly.yml')] });
+
+  await copyButton().click();
+
+  const field = page.getByRole('textbox', {
+    name: 'Details to copy: scheduled run of nightly.yml in octo-demo/gadgets',
+  });
+  await expect.element(field).toHaveFocus();
+  const box = el.querySelector('textarea') as HTMLTextAreaElement;
+  expect(box.value.slice(box.selectionStart, box.selectionEnd)).toContain(
+    'Job: test\nboom',
+  );
+  expect(copyStatusOf(el)).toContain("Couldn't copy automatically.");
+  expect(box.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    (el.querySelector('.needs-you-actions') as Element).getBoundingClientRect()
+      .bottom,
+  );
+});
+
+test('a later failed run of the workflow drops what was copied for the last one', async () => {
+  answerWithOutput();
+  refuseTheClipboard();
+  const runs = new SvelteMap([['now', [scheduledRun('nightly.yml')]]]);
+  const el = document.body.appendChild(document.createElement('main'));
+  mounted.push(
+    mount(NeedsYou, {
+      target: el,
+      props: {
+        alerts: [],
+        get scheduled() {
+          return runs.get('now');
+        },
+        ago: () => '2h ago',
+      },
+    }),
+  );
+  flushSync();
+  await copyButton().click();
+  await expect.poll(() => el.querySelector('textarea')).not.toBeNull();
+
+  runs.set('now', [
+    scheduledRun('nightly.yml', { at: '2030-01-01T00:00:00Z' }),
+  ]);
+  flushSync();
+
+  expect(el.querySelector('textarea')).toBeNull();
+  expect(copyStatusOf(el)).toBe('');
+});
+
+for (const width of [390, 768, 1280])
+  for (const theme of ['light', 'dark'])
+    test(`the details to copy by hand fit ${width}px with no axe findings in ${theme}`, async () => {
+      await page.viewport(width, 800);
+      document.documentElement.setAttribute('data-theme', theme);
+      answerWithOutput();
+      refuseTheClipboard();
+      const el = draw([], [], [], {
+        scheduled: [
+          scheduledRun('nightly.yml'),
+          scheduledRun('nightly-integration-and-mirroring.yml', {
+            fullName: 'octo-demo/a-repository-with-a-rather-long-name',
+          }),
+        ],
+      });
+      await copyButton().click();
+      await expect.poll(() => el.querySelector('textarea')).not.toBeNull();
+
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+      const found = await axe.run(document.body, {
+        runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
+      });
+      expect(found.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+    });
 
 const mention = (number: number, hidden = false): ForgeNotification => ({
   forge: 'forgejo',

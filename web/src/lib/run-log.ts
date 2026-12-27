@@ -12,7 +12,7 @@ const KEPT_KB = 256;
 // How long a read for Copy log may take, answer and body, before it counts as
 // failed. Without a bound a stalled read would leave a copy waiting for good.
 // Show output sets none: it shows its own loading state and can be closed.
-const COPY_LOG_TIMEOUT_MS = 30_000;
+export const COPY_LOG_TIMEOUT_MS = 30_000;
 
 // How long a log read for Copy log is reused before it is read again. The
 // server waits a while after a job finishes because a read just then can miss
@@ -66,6 +66,37 @@ export function logUrl(
 // beside it, so the sentence names no forge.
 export function notePlaces(): string {
   return `Showing the last ${KEPT_KB} KB of this output.`;
+}
+
+// The failure a read's status earns. `missing` words a 404, which each read
+// means differently.
+export function failedRead(
+  status: number,
+  forgeName: string,
+  missing: string,
+): Extract<LogResult, { ok: false }> {
+  switch (status) {
+    case 403:
+      return {
+        ok: false,
+        kind: 'forbidden',
+        message: `The ${forgeName} credential can't read this output.`,
+      };
+    case 404:
+      return { ok: false, kind: 'missing', message: missing };
+    case 429:
+      return {
+        ok: false,
+        kind: 'other',
+        message: `${forgeName} is limiting requests right now. Wait a moment and try again.`,
+      };
+    default:
+      return {
+        ok: false,
+        kind: 'other',
+        message: `Couldn't load the output: ${forgeName} didn't answer (${status}).`,
+      };
+  }
 }
 
 // Reads one job's output. A refusal is a sentence a person can use, never the
@@ -140,32 +171,11 @@ async function readRunLog(
       message: "Couldn't read the answer for this output.",
     };
   }
-  switch (res.status) {
-    case 403:
-      return {
-        ok: false,
-        kind: 'forbidden',
-        message: `The ${forgeName} credential can't read this output.`,
-      };
-    case 404:
-      return {
-        ok: false,
-        kind: 'missing',
-        message: `${forgeName} has no output for this check. It may have expired.`,
-      };
-    case 429:
-      return {
-        ok: false,
-        kind: 'other',
-        message: `${forgeName} is limiting requests right now. Wait a moment and try again.`,
-      };
-    default:
-      return {
-        ok: false,
-        kind: 'other',
-        message: `Couldn't load the output: ${forgeName} didn't answer (${res.status}).`,
-      };
-  }
+  return failedRead(
+    res.status,
+    forgeName,
+    `${forgeName} has no output for this check. It may have expired.`,
+  );
 }
 
 export type CopyDeps = {

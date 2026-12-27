@@ -1331,6 +1331,11 @@ and the cost are in
   one request on Forgejo and one plus a short-lived download on GitHub. It refuses
   a repository you don't track with a 404, before any forge call, and answers
   503 while your repositories haven't loaded yet.
+  `get_scheduled_run_failed_jobs` mirrors `GET /api/v1/checks/scheduled-run` (the
+  failed jobs of one workflow's failed scheduled run). It finds the run from
+  what webhooks recorded, so a workflow or repository that isn't listed costs no
+  forge call, then spends one request per page of jobs. A run with no readable
+  job list answers 200 with a reason.
   `list_queued_actions` mirrors `GET /api/v1/queued-actions` (your actions
   waiting on a rate-limited forge, and the finished ones from the last 24
   hours, under a `queuedActions` key). It costs no forge budget.

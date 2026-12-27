@@ -10,6 +10,7 @@ export type FailedScheduledRun = {
   workflow: string;
   at: string | null;
   url: string | null;
+  commit: string;
   hideId: string;
   hidden?: boolean;
   hiddenUntil?: string | null;
@@ -25,6 +26,7 @@ export function failedScheduledRuns(
       workflow: r.workflow,
       at: r.finishedAt,
       url: httpHref(r.url),
+      commit: r.commit,
       hideId: r.hideId,
       hidden: r.hidden,
       hiddenUntil: r.hiddenUntil,

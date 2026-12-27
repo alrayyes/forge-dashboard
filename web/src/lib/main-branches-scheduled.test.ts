@@ -48,6 +48,7 @@ describe('failed scheduled runs', () => {
       at: '2026-12-26T03:00:00Z',
       url: 'https://example.com/run/9',
       hideId: 'hide-nightly.yml',
+      commit: 'd98f3c2',
       hidden: true,
       hiddenUntil: '2027-01-02T03:00:00Z',
     });

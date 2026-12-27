@@ -751,6 +751,21 @@ func (s *GenericSource) JobLog(ctx context.Context, owner, name string, jobID in
 	return log, nil
 }
 
+// FailedRunJobs implements FailedRunJobsReader at the Source level by
+// delegating to the underlying client, like JobLog.
+func (s *GenericSource) FailedRunJobs(ctx context.Context, owner, name string, runID int64) ([]FailedJob, error) {
+	reader, ok := s.client.(FailedRunJobsReader)
+	if !ok {
+		return nil, fmt.Errorf("dashboard: %s's client can't list a run's jobs: %w", s.forge, errUnsupportedByClient)
+	}
+	jobs, err := reader.FailedRunJobs(ctx, owner, name, runID)
+	if err != nil {
+		return nil, fmt.Errorf("dashboard: list failed jobs: %w", err)
+	}
+
+	return jobs, nil
+}
+
 // JobExcerpt implements JobExcerptReader at the Source level by delegating to
 // the underlying client, like JobLog.
 func (s *GenericSource) JobExcerpt(ctx context.Context, owner, name string, jobID int64) (string, error) {
