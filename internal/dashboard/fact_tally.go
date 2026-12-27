@@ -70,8 +70,11 @@ var forgeComparisonRevisions = map[comparisonKey]int{
 	// The read's newest comment was the oldest one (#8233).
 	{ForgeForgejo, FactComment}: 1,
 	// A newer push is taken back, and a read at the commit before the push
-	// is no longer a difference (#8317, #8581).
-	{ForgeForgejo, FactPush}: 1,
+	// is no longer a difference (#8317, #8581). Then several newer pushes are
+	// taken back too (#8824).
+	{ForgeForgejo, FactPush}: 2,
+	// Several newer pushes are taken back too (#8824).
+	{ForgeGitHub, FactPush}: 1,
 }
 
 type comparisonKey struct {
@@ -362,7 +365,8 @@ func comparedField(c Comparison) string {
 }
 
 // pushField names the row a push was set against, and the cause when one is
-// known: a read still at the commit before the push is behind it.
+// known: a read still at the commit before the push is behind it, and one at a
+// tip further back holds an earlier one.
 func pushField(c Comparison) string {
 	field := "head commit"
 	switch {
@@ -371,8 +375,11 @@ func pushField(c Comparison) string {
 	case c.Base:
 		field = "base commit"
 	}
-	if c.Behind {
+	switch {
+	case c.Behind:
 		field += " behind"
+	case c.Earlier:
+		field += " earlier"
 	}
 
 	return field

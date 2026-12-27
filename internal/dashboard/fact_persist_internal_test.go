@@ -124,16 +124,15 @@ func TestFactCounts_AKindComparedByAnotherRuleStartsFromZero(t *testing.T) {
 	assert.Equal(t, FactComparisonCount{}, after.FactComparisons(ForgeGitHub, FactPush))
 }
 
-// Forgejo's push counts held differences made before a newer push was taken
-// back and before a read at the old commit counted as nothing (#8317, #8581).
-// Proof allows none, so those counts are not used. GitHub's stand (#8234).
-func TestFactCounts_ForgejoPushesComparedByTheOldRulesStartFromZero(t *testing.T) {
+// Push counts made before several newer pushes were taken back can hold a
+// difference the rule in use would have withdrawn (#8824). Proof allows none,
+// so those counts are not used, on either forge.
+func TestFactCounts_PushesComparedByTheOldRulesStartFromZero(t *testing.T) {
 	t.Parallel()
 	store := &memoryFactStore{}
-	old := FactCount{Agreed: trustedAgreements, Differed: 1, Since: t0}
-	for _, forge := range []Forge{ForgeForgejo, ForgeGitHub} {
+	for forge, rule := range map[Forge]int{ForgeForgejo: 1, ForgeGitHub: 0} {
 		for _, kind := range []FactKind{FactPush, factPushHead, factPushBase} {
-			old.Kind = kind
+			old := FactCount{Kind: kind, Rule: rule, Agreed: trustedAgreements, Differed: 1, Since: t0}
 			require.NoError(t, store.SaveFactCount(t.Context(), forge, "token:a", old))
 		}
 	}
@@ -141,9 +140,10 @@ func TestFactCounts_ForgejoPushesComparedByTheOldRulesStartFromZero(t *testing.T
 	log := newComparisonLog(t0, store)
 	log.use(t.Context(), map[Forge]string{ForgeForgejo: "token:a", ForgeGitHub: "token:a"})
 
-	for _, kind := range []FactKind{FactPush, factPushHead, factPushBase} {
-		assert.Equal(t, FactComparisonCount{}, log.count(ForgeForgejo, kind), kind)
-		assert.Equal(t, FactComparisonCount{Agreed: trustedAgreements, Differed: 1}, log.count(ForgeGitHub, kind), kind)
+	for _, forge := range []Forge{ForgeForgejo, ForgeGitHub} {
+		for _, kind := range []FactKind{FactPush, factPushHead, factPushBase} {
+			assert.Equal(t, FactComparisonCount{}, log.count(forge, kind), "%s %s", forge, kind)
+		}
 	}
 }
 
