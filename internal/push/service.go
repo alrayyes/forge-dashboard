@@ -54,6 +54,9 @@ type Preferences struct {
 	OwnChecksFailed bool `json:"ownChecksFailed"`
 	// OwnConflict is a merge conflict on the owner's pull request.
 	OwnConflict bool `json:"ownConflict"`
+	// MentionedOrAssigned is a forge notification of a mention or an
+	// assignment. A review request is ReviewRequested's.
+	MentionedOrAssigned bool `json:"mentionedOrAssigned"`
 	// DeploymentFailed is a deployment that fails.
 	DeploymentFailed bool `json:"deploymentFailed"`
 }
@@ -65,7 +68,8 @@ func DefaultPreferences() Preferences {
 		BranchRed: true, ReviewRequested: true, SecurityAlert: true, RunHeld: true,
 		ScheduledRunFailed: true, RunnerOffline: true, MirrorFailed: true,
 		OwnChangesRequested: true, OwnChecksFailed: true, OwnConflict: true,
-		DeploymentFailed: true,
+		MentionedOrAssigned: true,
+		DeploymentFailed:    true,
 	}
 }
 

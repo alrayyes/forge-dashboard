@@ -22,6 +22,7 @@ const CHOICES = {
   ownChangesRequested: true,
   ownChecksFailed: true,
   ownConflict: true,
+  mentionedOrAssigned: true,
   deploymentFailed: true,
 };
 const SUB = {
@@ -299,6 +300,7 @@ test('the newer switches show what is saved and turn off', async () => {
     'Changes are requested on your pull request',
     'Checks fail on your pull request',
     'Your pull request gets a merge conflict',
+    'Someone mentions or assigns you',
     'A deployment fails',
   ]) {
     expect(named(label).getAttribute('aria-checked')).toBe('true');
@@ -316,6 +318,7 @@ test('the newer switches show what is saved and turn off', async () => {
     ownChangesRequested: false,
     ownChecksFailed: false,
     ownConflict: false,
+    mentionedOrAssigned: false,
     deploymentFailed: false,
   });
   await clean();

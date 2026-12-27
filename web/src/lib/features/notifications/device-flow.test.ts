@@ -22,6 +22,7 @@ const CHOICES: Choices = {
   ownChangesRequested: true,
   ownChecksFailed: true,
   ownConflict: true,
+  mentionedOrAssigned: true,
   deploymentFailed: true,
 };
 const SUB = {

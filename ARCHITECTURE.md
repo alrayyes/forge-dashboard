@@ -662,11 +662,12 @@ One Go binary serves all of it. `web/` builds to static files that
 
 `internal/push` tells the owner's devices about what needs them. A browser
 subscribes with the server's VAPID public key and `PUT`s the subscription to
-`/api/v1/settings/notifications/subscription`. The twelve choices (a main branch
+`/api/v1/settings/notifications/subscription`. The thirteen choices (a main branch
 goes red, it is green again, a review is requested, a security alert opens, a
 run waits for approval, a scheduled run fails, a runner goes offline, a push
-mirror starts failing, a deployment fails, and your own pull request gets changes
-requested, fails its checks or conflicts) apply to every device alike.
+mirror starts failing, a deployment fails, your own pull request gets changes
+requested, fails its checks or conflicts, a mention or assignment) apply to
+every device alike.
 `GET` and `PUT` on `/api/v1/settings/notifications` read and save them. The
 routes take a browser session only. `internal/settings` keeps the devices, the
 choices and the key pair, with the private key sealed with `ENCRYPTION_KEY`.
@@ -974,6 +975,14 @@ with the pages: a second mirror cache could clear the failure record the first
 had written, and with it a hide. What it has seen is kept in memory. The first
 answer from a repository is silent, and so is anything hidden under Needs you or
 on a repository ignored for pull requests.
+
+The same watch reads the unread Forgejo notifications for mentions and
+assignments (`internal/api/notice_watch.go`), through the cache the page reads,
+so a tapped notice finds its line. A review request is skipped. What was told is
+kept in the database, so a restart repeats nothing and still tells what arrived
+while it was down. An account's first read is silent, and so is the first one
+after the switch, the last device or the permission went away. The notice opens
+`/?notice=forge:owner/name#number`.
 
 ### Notices about failed deployments
 

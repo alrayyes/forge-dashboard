@@ -51,6 +51,7 @@ export type EventKey =
   | 'ownChangesRequested'
   | 'ownChecksFailed'
   | 'ownConflict'
+  | 'mentionedOrAssigned'
   | 'deploymentFailed';
 
 export interface EventChoice {
@@ -126,6 +127,12 @@ export const EVENT_CHOICES: readonly EventChoice[] = [
     key: 'ownConflict',
     label: 'Your pull request gets a merge conflict',
     hint: 'Once, until it can be merged again.',
+    heard: true,
+  },
+  {
+    key: 'mentionedOrAssigned',
+    label: 'Someone mentions or assigns you',
+    hint: 'Once each. Needs mention notifications, on from Account.',
     heard: true,
   },
   {

@@ -57,6 +57,9 @@ type Deps struct {
 	// MirrorReads keeps what the forge last said of push mirrors. Nil gets a
 	// fresh one when the mux is built.
 	MirrorReads *MirrorReads
+	// NoticeReads keeps what Forgejo last said of the unread notifications. Nil
+	// gets a fresh one.
+	NoticeReads *NoticeReads
 
 	// Version is the release tag this binary was built from ("dev" for a
 	// build outside the release pipeline) — see cmd/forge-dashboard's own
@@ -139,9 +142,6 @@ type Deps struct {
 	// memory is what the memory stats ask, set by NewMux; the stores built
 	// after it add themselves.
 	memory *memstats.Registry
-	// notices keeps what Forgejo last said of the unread notifications, set by
-	// NewMux.
-	notices *noticeReads
 	// jobLogs keeps the logs of finished jobs, set by NewMux.
 	jobLogs *jobLogCache
 	// manifests holds the App creations waiting for GitHub's redirect, set by NewMux.
@@ -384,7 +384,9 @@ func NewMux(deps Deps) http.Handler {
 	deps.skipped = newSkippedAvatars(deps.SkippedAvatarTTL, skippedNow)
 	deps.degraded = newDegradedEvents(deps.ServerEvents, time.Now)
 	deps.jobLogs = newJobLogCache(jobLogCacheBytes)
-	deps.notices = newNoticeReads()
+	if deps.NoticeReads == nil {
+		deps.NoticeReads = NewNoticeReads()
+	}
 	deps.memory = memorySources(deps)
 	deps.memory.Add(deps.jobLogs)
 	deps.installationsPending = &atomic.Bool{}

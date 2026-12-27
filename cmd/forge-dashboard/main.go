@@ -538,6 +538,7 @@ func run() error {
 func startWaitingWatch(ctx context.Context, deps *api.Deps) {
 	deps.RunnerWatch = &dashboard.RunnerWatch{}
 	deps.MirrorReads = api.NewMirrorReads()
+	deps.NoticeReads = api.NewNoticeReads()
 	go api.NewWaitingWatch(*deps).Run(ctx)
 }
 
