@@ -132,7 +132,9 @@ func (l *checkLedger) since(forge Forge, repo, commit string, since time.Time) (
 // and says whether it could: false where f names no check, several, or one it
 // can't move forward. A fact that says what the check already is changes nothing.
 func applyFact(checks []Check, f CheckFact) bool {
-	if !f.Status.known() {
+	// Waiting is a deployment review or a wait timer, which only a read tells
+	// apart.
+	if !f.Status.known() || f.Status == CheckStatusWaiting {
 		return false
 	}
 	at := checkOf(checks, f)

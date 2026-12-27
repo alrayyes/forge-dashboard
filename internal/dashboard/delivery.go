@@ -229,6 +229,9 @@ type Delivery struct {
 	// Scheduled is the finished scheduled run a delivery reports. Nil for any
 	// other delivery, and for a run that was cancelled or skipped.
 	Scheduled *ScheduledRun
+	// Approval is what the delivery says about a run that may need approving.
+	// Nil for any other delivery.
+	Approval *ApprovalSignal
 }
 
 // InstallationKind is what happened to an app installation.

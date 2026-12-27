@@ -66,7 +66,9 @@ func (w *branchWatch) observe(c dashboard.BranchStatusChange) (branchEvent, time
 	case dashboard.MainBranchPassed:
 		return w.passed(k, prior, c.At)
 	case dashboard.MainBranchAwaitingApproval:
-		if !w.held[k] {
+		// A deployment review is announced from its delivery, which can tell
+		// whose it is.
+		if !c.Review && !w.held[k] {
 			w.held[k] = true
 
 			return branchRunHeld, 0

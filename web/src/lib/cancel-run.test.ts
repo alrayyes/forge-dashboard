@@ -47,6 +47,20 @@ describe('activeRuns', () => {
     ]);
   });
 
+  test('offers to cancel a job waiting for a deployment review', () => {
+    const waiting = job({ status: 'waiting', runId: 7, runName: 'deploy' });
+    const [run] = activeRuns([waiting]);
+
+    expect(run.jobs).toEqual(['build']);
+    expect(runStopped(run, [waiting])).toBe(false);
+  });
+
+  test('offers nothing for a held run, which has no job yet', () => {
+    expect(
+      activeRuns([job({ status: 'waiting', runId: 7, jobId: undefined })]),
+    ).toEqual([]);
+  });
+
   test('offers nothing for a job without a run (external CI, finished)', () => {
     expect(
       activeRuns([

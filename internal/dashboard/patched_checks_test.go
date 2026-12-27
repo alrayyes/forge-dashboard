@@ -197,6 +197,18 @@ func TestPatchedChecks_MissesWhenAFactNamesACheckTheReadLacks(t *testing.T) {
 	assert.False(t, ok)
 }
 
+// A waiting job may be a deployment review or a wait timer, which only a read
+// of the run's deployments tells apart.
+func TestPatchedChecks_MissesWhenAJobStartsWaiting(t *testing.T) {
+	t.Parallel()
+	agg, now := patchedFixture(t, dashboard.ForgeGitHub)
+	deliverChecks(agg, now, jobFact("lint", 22, dashboard.CheckStatusWaiting, ""))
+
+	_, ok := patchedList(agg)
+
+	assert.False(t, ok)
+}
+
 func TestPatchedChecks_MissesWhenAFactIsALaterAttempt(t *testing.T) {
 	t.Parallel()
 	agg, now := patchedFixture(t, dashboard.ForgeGitHub)
