@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.21.0](https://github.com/alrayyes/forge-dashboard/compare/v26.20.1...v26.21.0) (2026-12-27)
+
+
+### Features
+
+* **notifications:** push a new mention or assignment ([#8847](https://github.com/alrayyes/forge-dashboard/issues/8847)) ([af7f04b](https://github.com/alrayyes/forge-dashboard/commit/af7f04b707bbf8df95a5835d1e4c765ee04066da))
+
 ## [26.20.1](https://github.com/alrayyes/forge-dashboard/compare/v26.20.0...v26.20.1) (2026-12-27)
 
 
