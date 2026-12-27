@@ -107,7 +107,8 @@ each; their specs are written when the ticket starts.
       from the read on the `commit` field, so the kind is not proven and a push
       still has its rows read. The differences left are classified in
       `docs/design/webhooks.md` (#8310): none is allowed, and both forges have
-      some, so no tip is proven. Left: show a tip from a push once proven. A
+      some, so no tip is proven. Forgejo's counts start over (#8234), as theirs
+      were made by older rules. Left: show a tip from a push once proven. A
       repeated push, or one that follows the push just before the one
       compared, is not compared again, so a delivery counts once. A push two
       or more back is taken as new, and so is a branch made again at an

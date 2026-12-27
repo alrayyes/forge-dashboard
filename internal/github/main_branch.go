@@ -129,6 +129,9 @@ type graphqlBranchRef struct {
 	// startup_failure, which created no check run (#3582). Not part of the
 	// response.
 	failedRuns []dashboard.Check
+	// reviewRunURL is the page of a run of the newest commit with a deployment
+	// waiting for review, set by withReviewWaits. Not part of the response.
+	reviewRunURL string
 }
 
 // graphqlRelease is a repository's latestRelease.
@@ -295,6 +298,7 @@ func mainBranchFrom(fullName, repoURL string, release *graphqlRelease, ref *grap
 	if !leftToRun(row, target) {
 		row.FinishedAt, row.DurationSeconds = branchTimes(checks)
 	}
+	markAwaitingReview(&row, ref)
 
 	return row
 }
@@ -401,6 +405,18 @@ func markAwaitingApproval(row *dashboard.MainBranch, ref *graphqlBranchRef) {
 	}
 	row.Status = dashboard.MainBranchAwaitingApproval
 	row.RunURL = ref.heldRunURL
+}
+
+// markAwaitingReview gives a running row the awaiting-approval status when one
+// of its runs has a deployment waiting for review. A branch that already failed
+// keeps saying so.
+func markAwaitingReview(row *dashboard.MainBranch, ref *graphqlBranchRef) {
+	if ref.reviewRunURL == "" || row.Status != dashboard.MainBranchRunning {
+		return
+	}
+	row.Status = dashboard.MainBranchAwaitingApproval
+	row.RunURL = ref.reviewRunURL
+	row.AwaitingReview = true
 }
 
 // markStartupFailed gives the row the failed status when the newest commit has
@@ -844,6 +860,7 @@ func (c *Client) FetchMainBranch(ctx context.Context, owner, name, fullName stri
 	repo.Owner.Login = owner
 	c.withCheckedCommits(ctx, []graphqlRepo{repo})
 	c.withNewestRuns(ctx, []graphqlRepo{repo})
+	c.withReviewWaits(ctx, []graphqlRepo{repo})
 	c.noteBranchStatuses(fullName, repo.DefaultBranchRef)
 
 	row := mainBranchFrom(fullName, resp.Repository.URL, resp.Repository.LatestRelease, repo.DefaultBranchRef)

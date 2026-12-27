@@ -797,7 +797,9 @@ described by one line above the list, and the dialog carries its own note. A
 refused save is said on the page and the switch shows the saved state.
 
 The button stays while the page lists any pull request. With nothing to do it
-has no count, and **Once, now** is disabled with **Keep updating** chosen.
+has no count, **Once, now** is disabled and neither choice is chosen, so one
+press can't turn on the setting. The confirm is `aria-disabled`, described by a
+line saying to choose **Keep updating** (**Keep rebasing**).
 
 While it is on, it overrides repositories whose auto-update is off and each pull
 request's own choice, and the pull request says `page` in `autoUpdate.source`.

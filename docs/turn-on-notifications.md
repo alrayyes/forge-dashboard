@@ -1,8 +1,7 @@
 # Turn on notifications
 
-Notifications tell you about things that need you while the board is closed: a
-main branch going red, a review request, a new security alert, a run waiting
-for approval, a failed scheduled run. Each device has a switch.
+Notifications tell you about things that need you while the board is closed.
+Each device has a switch.
 
 ## Turn them on
 
@@ -26,7 +25,9 @@ Under **Tell me when**, each switch saves as you press it:
   alert gives the repository, the count and the severity when known. A GitHub
   secret or code scanning alert arrives by webhook and names the repository,
   never the secret.
-- **A run waits for approval.**
+- **A run waits for approval.** A held pull request run or a deployment
+  awaiting your review, once. GitHub Apps need a
+  [linked account](sign-in-with-a-forge-account.md) for deployments.
 - **A scheduled run fails.** On by default, once until it passes. Nothing for a
   [hidden line](failed-scheduled-runs-under-needs-you.md), an ignored
   repository or a failure recorded before upgrading.
@@ -34,11 +35,11 @@ Under **Tell me when**, each switch saves as you press it:
 These choices cover every device. A notice names the repository and what
 happened, never a commit, pull request or alert title. Tap it for that
 repository on **Branches**, with its alerts or pipeline open if that's the
-news, or the pull request to review.
+news, or the pull request it's about.
 
-**The dashboard estimates this.** It compares one read with the next, so a quickly
+**The dashboard estimates this.** It compares reads, so a quickly
 reverted change can be missed. A webhook redelivered after a
-restart notifies again, except for scheduled runs.
+restart notifies again, except scheduled runs and approvals.
 
 ## On an iPhone or iPad
 

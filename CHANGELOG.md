@@ -1,5 +1,26 @@
 # Changelog
 
+## [26.14.1](https://github.com/alrayyes/forge-dashboard/compare/v26.14.0...v26.14.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **web:** load the bulk confirm dialogs only where they're used ([#8832](https://github.com/alrayyes/forge-dashboard/issues/8832)) ([59da996](https://github.com/alrayyes/forge-dashboard/commit/59da99649ed9fc1fa1f67646e113286d7d8dced8))
+
+## [26.14.0](https://github.com/alrayyes/forge-dashboard/compare/v26.13.1...v26.14.0) (2026-12-27)
+
+
+### Features
+
+* **push:** notify when a run waits for your approval ([#8817](https://github.com/alrayyes/forge-dashboard/issues/8817)) ([8057fa4](https://github.com/alrayyes/forge-dashboard/commit/8057fa4a45921ac5e173cf9c844b8c39a57b5270))
+
+## [26.13.1](https://github.com/alrayyes/forge-dashboard/compare/v26.13.0...v26.13.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **dashboard:** restart Forgejo push counts made by older rules ([#8825](https://github.com/alrayyes/forge-dashboard/issues/8825)) ([c59080b](https://github.com/alrayyes/forge-dashboard/commit/c59080bc0a68b14e87654335a53380e6c95223a6))
+
 ## [26.13.0](https://github.com/alrayyes/forge-dashboard/compare/v26.12.0...v26.13.0) (2026-12-27)
 
 

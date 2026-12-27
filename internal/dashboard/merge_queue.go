@@ -41,7 +41,8 @@ func queueCanTake(pr PullRequest) bool {
 	if pr.MergeStatus != MergeBlocked && pr.MergeStatus != MergeMergeable && !behind {
 		return false
 	}
-	if pr.CI == CIFailure || pr.CI == CICancelled {
+	// A deployment review alone isn't a failure the queue would trip on.
+	if (pr.CI == CIFailure && (!pr.DeploymentWaitOnly || !pr.FailingOnlyForApproval)) || pr.CI == CICancelled {
 		return false
 	}
 

@@ -4,7 +4,8 @@ import type { KeepOffer } from './bulk-actions.js';
 
 export function createKeepChoice() {
   let offer = $state.raw<KeepOffer>();
-  let keeping = $state(false);
+  // Undefined while neither is chosen: only the person chooses to keep (#8821).
+  let choice = $state<boolean | undefined>(false);
   let saving = $state(false);
   let failed = $state(false);
   // Bumped on each opening, so a slow answer can't write on the next one.
@@ -14,8 +15,11 @@ export function createKeepChoice() {
     get offered() {
       return offer !== undefined;
     },
+    get choice() {
+      return choice;
+    },
     get keeping() {
-      return keeping;
+      return choice === true;
     },
     get saving() {
       return saving;
@@ -23,16 +27,16 @@ export function createKeepChoice() {
     get failed() {
       return failed;
     },
-    // With nothing to do once, keeping is the only choice left.
+    // With nothing to do once, neither is chosen for them.
     reset(next: KeepOffer | undefined, nothing: boolean) {
       opening++;
       offer = next;
-      keeping = next !== undefined && nothing;
+      choice = next !== undefined && nothing ? undefined : false;
       saving = false;
       failed = false;
     },
     pick(keep: boolean) {
-      keeping = keep;
+      choice = keep;
       failed = false;
     },
     async save(close: () => void) {

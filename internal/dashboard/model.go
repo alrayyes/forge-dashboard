@@ -465,6 +465,10 @@ type PullRequest struct {
 	// request in the total but not as failed. Server-side only, so the API shape
 	// is unchanged.
 	FailingOnlyForApproval bool `json:"-"`
+	// DeploymentWaitOnly is true when AwaitingWorkflowApproval is set by a
+	// deployment review alone. No run is held, so a new head isn't either, and
+	// the rules that hold one back leave it out. Server-side only.
+	DeploymentWaitOnly bool `json:"-"`
 	// MergeRaw is what the forge said about mergeability before it became
 	// MergeStatus. Server-side only: MergeStateLog reads it to explain a wait
 	// chip.

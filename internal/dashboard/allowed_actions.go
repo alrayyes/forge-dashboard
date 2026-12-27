@@ -380,9 +380,9 @@ func botRebaseWorthOffering(pr PullRequest) bool {
 // Merge is closed: the forge says blocked or hasn't said yet, and the checks
 // aren't running. Merge gives that as its reason, ahead of being behind, since
 // a new head would be held again. Pending checks are a plain wait and stay
-// their own reason.
+// their own reason. A deployment review holds no run, so it is left out.
 func heldForApproval(pr PullRequest) bool {
-	return pr.AwaitingWorkflowApproval && pr.CI != CIPending &&
+	return pr.AwaitingWorkflowApproval && !pr.DeploymentWaitOnly && pr.CI != CIPending &&
 		(pr.MergeStatus == MergeBlocked || pr.MergeStatus == MergeUnknown)
 }
 
@@ -486,7 +486,7 @@ func mergeBlocked(code ActionCode, message, next string, reason BlockedReason) A
 // CI or behind.
 func forgeMergeAvailability(pr PullRequest) ActionAvailability {
 	switch {
-	case pr.MergeStatus == MergeBlocked && pr.CI == CIFailure:
+	case pr.MergeStatus == MergeBlocked && IsFailingCI(pr):
 		return mergeBlocked(ActionChecksFailing, "Blocked, CI is failing", "", ReasonCIFailing)
 	case pr.MergeStatus == MergeBlocked && pr.CI == CICancelled:
 		return mergeBlocked(ActionBlockedByProtection, "Blocked, the only run was cancelled", "Run the checks again to unlock Merge", ReasonRunCancelled)
