@@ -8,6 +8,7 @@ export function lazyPipelineDialog(wanted: () => boolean) {
   let view = $state.raw<typeof PipelineDialog>();
   let dialog = $state<PipelineDialog>();
   let loading: Promise<void> | undefined;
+  let waiting: (() => void) | undefined;
 
   // Resolves once the page has drawn the dialog.
   function load() {
@@ -38,10 +39,15 @@ export function lazyPipelineDialog(wanted: () => boolean) {
     set dialog(drawn) {
       dialog = drawn;
     },
-    // A press that beats the dialog waits for it.
-    ready<A extends unknown[]>(open: (...args: A) => void, ...args: A) {
-      if (dialog) open(...args);
-      else void load().then(() => open(...args));
+    // A press that beats the dialog waits for it, and only the last one
+    // opens: each open names the row that rerun and cancel act on.
+    async ready<A extends unknown[]>(open: (...args: A) => void, ...args: A) {
+      if (dialog) return open(...args);
+      waiting = () => open(...args);
+      await load();
+      const last = waiting;
+      waiting = undefined;
+      last?.();
     },
   };
 }

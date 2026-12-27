@@ -227,8 +227,13 @@ export function wireBulkQueueChecks(page: BulkQueueChecksPage) {
   });
 
   // Whatever opens a row's checks waits for the dialog, which loads late.
-  const open: typeof checks.open = (...of) =>
-    page.pipeline.ready(checks.open, ...of);
+  const open = (...of: Parameters<typeof checks.open>) =>
+    page.pipeline.ready(checks.open, ...of).catch((error: unknown) => {
+      const message = "Couldn't load the checks. Reload the page to try again.";
+      page.feedback.notify({ title: 'Checks', message, announce: message });
+      // Rethrown for the chunk-reload guard.
+      throw error;
+    });
   const pullChecks = { ...checks, open };
 
   return {

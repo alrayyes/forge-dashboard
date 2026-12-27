@@ -98,7 +98,7 @@ function setup() {
   };
   const page = {
     feedback: {
-      notify: note('notify'),
+      notify: vi.fn(note('notify')),
       announce: note('announce'),
       quietly: note('quietly', 'quiet'),
     },
@@ -147,7 +147,10 @@ function setup() {
     bulkDialogs: () => ({ say: note('say') }) as Rec | undefined,
     pipeline: {
       dialog: { name: 'dialog' } as Rec,
-      ready: vi.fn((open: Fn, ...args: unknown[]) => open(...args)),
+      ready: vi.fn((open: Fn, ...args: unknown[]) => {
+        open(...args);
+        return Promise.resolve();
+      }),
     },
     view: () => 'pulls',
     livePaused: () => false,
@@ -451,4 +454,16 @@ test("opening a row's checks waits for the dialog", () => {
 
   expect(page.pipeline.ready).toHaveBeenCalledWith(made.checksApi.open, item);
   expect(made.checksApi.open).toHaveBeenCalledWith(item);
+});
+
+test('a dialog that fails to load says so', async () => {
+  const { page, wired } = setup();
+  page.pipeline.ready.mockImplementationOnce(() =>
+    Promise.reject(new Error('load failed')),
+  );
+  const item = { number: 7 } as Parameters<typeof wired.pullChecks.open>[0];
+
+  await expect(wired.pullChecks.open(item)).rejects.toThrow('load failed');
+
+  expect(page.feedback.notify).toHaveBeenCalledOnce();
 });
