@@ -10,9 +10,14 @@ import PipelineDialog, { type PipelineTarget } from './PipelineDialog.svelte';
 
 test('a kept read that lands after the dialog is gone watches and draws nothing', async () => {
   let answer: (response: Response) => void = () => {};
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))),
+  // Only the read of the checks is held; the list of workflows is answered.
+  const checks = vi.fn(
+    () => new Promise<Response>((resolve) => (answer = resolve)),
+  );
+  vi.stubGlobal('fetch', (input: RequestInfo | URL) =>
+    String(input).includes('/api/v1/workflows')
+      ? Promise.resolve(Response.json({ workflows: [], canRun: false }))
+      : checks(),
   );
   const watch = vi.spyOn(checkFeed, 'watch');
   const errors: unknown[] = [];
@@ -33,7 +38,7 @@ test('a kept read that lands after the dialog is gone watches and draws nothing'
     errorText: 'failed',
   };
   screen.component.open(target);
-  await expect.poll(() => vi.mocked(fetch).mock.calls.length).toBe(1);
+  await expect.poll(() => checks.mock.calls.length).toBe(1);
 
   cleanup();
   answer(

@@ -174,7 +174,7 @@ const PERMISSIONS: Record<string, { label: string; gives: string }> = {
     gives: 'Merge and close pull requests',
   },
   repository_hooks: { label: 'Webhooks', gives: 'Instant updates' },
-  actions: { label: 'Actions', gives: 'See, rerun and cancel runs' },
+  actions: { label: 'Actions', gives: 'See, start, rerun and cancel runs' },
   workflows: {
     label: 'Workflows',
     gives: 'Update a branch that changes workflow files',
