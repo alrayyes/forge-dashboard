@@ -45,6 +45,8 @@ function setup(
     code?: string;
     // What the server says when asked whether a row has a job to restart.
     probe?: (number: number) => Promise<{ unknown: true }>;
+    // The dialogs' chunk, when it is still to arrive or never does.
+    dialogsReady?: () => Promise<void>;
   } = {},
 ) {
   const queuedRows: number[] = [];
@@ -91,6 +93,7 @@ function setup(
       },
     }),
     dialogs: () => ({
+      ready: forge.dialogsReady,
       focusSummary: (kind) => {
         focused.push(`${kind} summary: ${said.at(-1)}`);
       },
@@ -436,6 +439,19 @@ describe('the rerun check behind the dialog', () => {
     await settle();
     // The first row again: nothing was kept from the closed dialog.
     expect(probed).toEqual([1, 1]);
+  });
+});
+
+describe('when the dialogs cannot be loaded', () => {
+  test('pressing Rerun says so and asks the forge nothing', async () => {
+    const t = setup(['rerun'], {
+      dialogsReady: () => Promise.reject(new TypeError('import failed')),
+    });
+    t.bulk.setRows([row(1)]);
+    t.bulk.press('rerun');
+    await settle();
+    expect(t.said).toEqual(["Couldn't open. Reload the page."]);
+    expect(t.probes()).toBe(0);
   });
 });
 
