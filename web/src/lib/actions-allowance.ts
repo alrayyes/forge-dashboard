@@ -108,7 +108,7 @@ const UNAVAILABLE: Partial<
 
 // The App asks for Plan and GitHub still refuses, so the person has a step left.
 const APPROVAL_NEEDED = {
-  why: "Unavailable. Approve the GitHub App's new permission (GitHub emails the request). Already approved it? Link the account again.",
+  why: "Unavailable. Authorize the GitHub App's new permission: in Account, disconnect GitHub, then link it again.",
   link: LINK_ACCOUNT,
 };
 

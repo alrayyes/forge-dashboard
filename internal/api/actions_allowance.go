@@ -67,7 +67,7 @@ type actionsAllowanceAccount struct {
 	RemainingUSD *float64 `json:"remainingUsd,omitempty"`
 	UsedMinutes  *float64 `json:"usedMinutes,omitempty"`
 	// ApprovalNeeded is a refused read of the linked account where the App
-	// asks for Plan, so what is left is the person's approval.
+	// asks for Plan, so what is left is the person authorizing it.
 	ApprovalNeeded bool `json:"approvalNeeded,omitempty"`
 }
 

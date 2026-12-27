@@ -125,7 +125,7 @@ describe('allowanceRow', () => {
 });
 
 describe('allowanceRow for a linked account GitHub refuses', () => {
-  test('says to approve the new permission or link again', () => {
+  test('says to link the account again to authorize the permission', () => {
     expect(
       allowanceRow({
         account: 'demo-user',
@@ -137,7 +137,7 @@ describe('allowanceRow for a linked account GitHub refuses', () => {
       share: null,
       level: null,
       minutes: null,
-      why: "Unavailable. Approve the GitHub App's new permission (GitHub emails the request). Already approved it? Link the account again.",
+      why: "Unavailable. Authorize the GitHub App's new permission: in Account, disconnect GitHub, then link it again.",
       link: {
         text: 'Link GitHub in Account',
         href: '/account.html#linked-accounts',

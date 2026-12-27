@@ -2987,7 +2987,7 @@ test('the allowance card says why a figure is missing, never zero', async () => 
   );
   expect(link('demo-user')).toBe('/account.html#linked-accounts');
   expect(allowanceItem('demo-owner').textContent).toContain(
-    "Approve the GitHub App's new permission",
+    "Authorize the GitHub App's new permission",
   );
   expect(link('demo-owner')).toBe('/account.html#linked-accounts');
   expect(link('demo-old')).toBeUndefined();
