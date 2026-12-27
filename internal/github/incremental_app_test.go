@@ -45,6 +45,9 @@ type appIncrementalServer struct {
 	// client gives up.
 	stall   func(names []string) bool
 	stalled [][]string
+	// queueRefused gives each repo one pull request whose merge queue entry
+	// the installation may not read.
+	queueRefused bool
 }
 
 func newAppIncrementalServer(t *testing.T, repos ...string) *appIncrementalServer {
@@ -177,7 +180,29 @@ func (s *appIncrementalServer) graphql(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	writeJSON(s.t, w, map[string]any{"data": data})
+	writeJSON(s.t, w, s.answer(data, names, strings.Contains(body.Query, "pushedAt")))
+}
+
+// answer is the reply to a read of names, with the refusals queueRefused asks for.
+func (s *appIncrementalServer) answer(data map[string]any, names []string, probe bool) map[string]any {
+	if probe || !s.queueRefused {
+		return map[string]any{"data": data}
+	}
+	var errs []map[string]any
+	for i := range names {
+		alias := "r" + itoa(i)
+		repo, ok := data[alias].(map[string]any)
+		if !ok {
+			continue
+		}
+		repo["pullRequests"] = map[string]any{"nodes": []map[string]any{{
+			"number": 7, "title": "feature", "state": "OPEN", "isMergeQueueEnabled": true, "mergeQueueEntry": nil,
+			"createdAt": "2026-10-12T12:27:00Z", "updatedAt": "2026-10-12T12:28:00Z",
+		}}}
+		errs = append(errs, refusedAt(alias, "pullRequests", "nodes", 0, "mergeQueueEntry"))
+	}
+
+	return map[string]any{"data": data, "errors": errs}
 }
 
 func (s *appIncrementalServer) client() *github.Client {

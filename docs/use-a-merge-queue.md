@@ -11,6 +11,9 @@ The row says **In merge queue** with its position. It has no **Merge** button,
 auto-merge or **Update branch**: GitHub merges it when its turn comes and its
 checks pass there.
 
+If your App isn't allowed to read the queue, the board still lists the pull
+request, without that note.
+
 ## If the queue drops it
 
 The queue let it go without merging. The row says **Stopped** and why, and its
