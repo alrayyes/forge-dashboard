@@ -29,9 +29,8 @@ For your own account:
 
 1. Under **Account permissions**, set **Plan** to **Read-only** and save. The
    App made from Settings doesn't ask for it, so it's yours to add.
-2. Authorize the App again. GitHub sends no email for a new account
-   permission, and until you authorize it, it has no effect. If your account is
-   already linked, disconnect GitHub on **Account**, then link it.
+2. Authorize the App again, or the permission has no effect. GitHub sends no
+   email. Already linked? Disconnect GitHub on **Account**, then link it.
 3. Install the App on your account, and
    [link that account](connect-github.md#link-your-account).
 
