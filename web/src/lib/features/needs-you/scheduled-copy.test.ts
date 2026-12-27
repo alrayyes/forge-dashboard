@@ -78,8 +78,12 @@ describe('every failed job read', () => {
     expect(got.said).toBe('Copied');
   });
 
-  test('asks for the run by forge, repository and workflow', () => {
-    expect(s.asked[0]).toBe(
+  test('asks for the run by forge, repository and workflow', async () => {
+    const own = server({ body: { jobs: [] } });
+
+    await copied(own);
+
+    expect(own.asked[0]).toBe(
       '/api/v1/checks/scheduled-run?forge=github&fullName=octo-demo%2Fgadgets&workflow=nightly.yml',
     );
   });

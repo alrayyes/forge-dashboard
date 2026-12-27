@@ -15,6 +15,7 @@ type HidingFields = {
 };
 export type Hiding = Retyped<'SecretAlert', HidingFields> &
   Retyped<'AccessChange', HidingFields> &
+  Retyped<'ExpiringAccessToken', HidingFields> &
   Retyped<'VulnerabilityReport', HidingFields> &
   Retyped<'PushMirror', HidingFields> &
   Retyped<'ForgeNotification', HidingFields> &
@@ -100,6 +101,7 @@ export const KIND_PLURALS: Record<HideKind, string> = {
   pushMirror: 'failing push mirrors',
   scheduledFailure: 'failed scheduled runs',
   notification: 'forge notifications',
+  expiringToken: 'expiring access tokens',
 };
 
 // What a hide is told as. `kind` is given when the items are all of one kind.

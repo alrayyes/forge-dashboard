@@ -1137,8 +1137,9 @@ paths:
         notifications on. `runnerOffline`, `mirrorFailed`,
         `ownChangesRequested`, `ownChecksFailed`, `ownConflict`,
         `mentionedOrAssigned`, `deploymentFailed`, `actionsAllowanceLow`,
-        `vulnerabilityReported` and `accessChanged` may be left out, and then keep
-        their saved value. A signed-in browser session only.
+        `vulnerabilityReported`, `accessTokenExpiring` and `accessChanged` may
+        be left out, and then keep their saved value. A signed-in browser
+        session only.
       tags: [settings]
       security: [{ cookieAuth: [] }]
       requestBody:
@@ -2375,7 +2376,8 @@ paths:
         `vulnerability_alerts`, `secret_scanning_alerts`,
         `repository_advisories`, `security_events`, `deployments` and `metadata`. Its organization permissions are
         `organization_self_hosted_runners`, `members`,
-        `organization_administration` and `organization_plan`, all read. The
+        `organization_administration`, `organization_plan` and
+        `organization_personal_access_tokens`, all read. The
         suggested `name` is
         unique and at most 34 characters; the person can change it on GitHub.
 
@@ -8014,6 +8016,62 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /api/v1/expiring-access-tokens:
+    get:
+      operationId: listExpiringAccessTokens
+      x-mcp-excluded: "Cookie-session only: a token's name is its owner's own words and is for the signed-in person, so the spec refuses a personal API token with 403."
+      x-sdk-excluded: "Cookie-session only: the spec refuses a personal API token with 403."
+      summary: The organization access tokens that are about to expire, or just have
+      description: |
+        What the "Needs you" card on the Main branches page lists last: each
+        fine-grained personal access token an organization approved that
+        expires within 7 days, or expired up to 7 days ago. The token itself
+        is never read.
+
+        Only an organization whose installation of the app has the
+        "Personal access tokens" read permission is asked. It is read at most
+        every 6 hours, so a renewed or removed token can take that long to
+        leave the list; a failed read is tried again after 15 minutes. The
+        server remembers each token's name, owner and expiry, since GitHub
+        isn't relied on to list an expired one: one that disappears after its
+        expiry stays as expired, and one that disappears before it was
+        removed. An expired one is dropped once its owner has a same-named
+        token with a later expiry.
+
+        The list is never in the dashboard snapshot or the stream. A signed-in
+        browser session only: a personal API token is refused with 403, and
+        the answer is sent with `Cache-Control: no-store`.
+      tags: [dashboard]
+      security: [{ cookieAuth: [] }]
+      responses:
+        "200":
+          description: The tokens, the soonest expiry first. Empty where there are none.
+          headers:
+            Cache-Control:
+              schema: { type: string, enum: [no-store] }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExpiringAccessTokens"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: A personal API token was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The board's own settings could not be read.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /api/v1/forge-notifications:
     get:
       operationId: listForgeNotifications
@@ -10874,6 +10932,12 @@ components:
             every 15 minutes and on a `repository_advisory` delivery, and needs
             the "Repository security advisories" read permission. Left out of a
             request, the saved choice stays.
+        accessTokenExpiring:
+          type: boolean
+          description: |
+            An organization's access token expires within 7 days, told once per
+            token and expiry. Needs the organization "Personal access tokens"
+            read permission. Left out of a request, the saved choice stays.
         accessChanged:
           type: boolean
           description: |
@@ -11350,13 +11414,16 @@ components:
               pushMirror,
               scheduledFailure,
               notification,
+              expiringToken,
             ]
         forge:
           $ref: "#/components/schemas/Forge"
         fullName:
           type: string
           maxLength: 255
-          description: The repository, as owner/name, as the item's list gave it.
+          description: |
+            The repository, as owner/name, as the item's list gave it. For an
+            `expiringToken`, the organization's login.
         id:
           type: string
           minLength: 1
@@ -17626,6 +17693,55 @@ components:
         url:
           type: string
           description: The alert's page on the forge.
+
+    ExpiringAccessTokens:
+      type: object
+      required: [tokens]
+      properties:
+        tokens:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExpiringAccessToken"
+
+    ExpiringAccessToken:
+      type: object
+      description: |
+        One organization access token about to expire or just expired. It
+        never holds the token or any part of it.
+      required: [forge, organization, name, owner, expiresAt, expired, url]
+      properties:
+        hideId:
+          type: string
+          description: |
+            Names this token and its expiry to POST /api/v1/needs-you/hide and
+            /unhide, with the organization as `fullName`. Send it back as it
+            is, and don't read anything into it.
+        hidden:
+          type: boolean
+          description: True while this item is hidden. Absent otherwise.
+        hiddenUntil:
+          type: string
+          format: date-time
+          description: When the hide ends by itself. Absent when it has no end.
+        forge:
+          $ref: "#/components/schemas/Forge"
+        organization:
+          type: string
+          description: The organization's login.
+        name:
+          type: string
+          description: The name its owner gave the token, as plain text.
+        owner:
+          type: string
+          description: The login of the token's owner.
+        expiresAt:
+          type: string
+          format: date-time
+        expired:
+          type: boolean
+        url:
+          type: string
+          description: The organization's token list on the forge.
 
     VulnerabilityReports:
       type: object

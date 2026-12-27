@@ -24,9 +24,10 @@ const (
 // WaitingWatch notifies of a self-hosted runner that goes offline, of a push
 // mirror that starts failing, of a new mention or assignment, of an account
 // whose included Actions use runs low and of a new private vulnerability
-// report. It also asks for the access read. All are otherwise read only while a page is open. The runners and
-// mirrors it has seen are kept in memory, so whatever is already open on the
-// first read after a start is never notified. An allowance notice is recorded
+// report, and of an organization's access token about to expire. It also asks
+// for the access read. All are otherwise read only while a page is open. The
+// runners and mirrors it has seen are kept in memory, so whatever is already
+// open on the first read after a start is never notified. An allowance notice is recorded
 // in the settings store instead, so one already low at a start is told unless it
 // was this month. It is for one goroutine.
 type WaitingWatch struct {
@@ -57,6 +58,10 @@ func NewWaitingWatch(deps Deps) *WaitingWatch {
 
 	if deps.allowanceReadings == nil {
 		deps.allowanceReadings = newAllowanceReadings(deps.ManifestNow)
+	}
+
+	if deps.TokenReads == nil {
+		deps.TokenReads = NewTokenReads()
 	}
 
 	return &WaitingWatch{deps: deps, runners: seenOpen{}, mirrors: seenOpen{}}
@@ -95,6 +100,7 @@ func (w *WaitingWatch) Check(ctx context.Context) {
 	w.checkAllowance(ctx, prefs, listening)
 	w.checkReports(ctx, prefs, listening)
 	w.checkAccess(ctx, prefs, listening)
+	w.checkAccessTokens(ctx, prefs, listening)
 }
 
 // checkAccess asks for the hourly access read: Forgejo sends no event for a

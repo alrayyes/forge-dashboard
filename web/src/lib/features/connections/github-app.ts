@@ -212,6 +212,10 @@ const PERMISSIONS: Record<string, { label: string; gives: string }> = {
     label: 'Organization administration',
     gives: 'Included Actions use on Insights',
   },
+  organization_personal_access_tokens: {
+    label: 'Personal access tokens (organization)',
+    gives: 'Expiring access tokens under Needs you',
+  },
   organization_plan: {
     label: 'Organization plan',
     gives: "The organization's plan, for what is left of that use",

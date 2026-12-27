@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -39,6 +40,7 @@ var hiddenKinds = []settings.HiddenKind{
 	settings.HiddenSecretAlert, settings.HiddenVulnerabilityReport, settings.HiddenOfflineRunner,
 	settings.HiddenFailedDeployment, settings.HiddenAccessChange, settings.HiddenPushMirror,
 	settings.HiddenScheduledFailure, settings.HiddenNotification,
+	settings.HiddenExpiringToken,
 }
 
 // readNeedsYouItems reads and checks which items are asked about, and answers
@@ -75,9 +77,7 @@ func checkNeedsYouItem(w http.ResponseWriter, it needsYouItem) bool {
 	if overBound(w, bound{"fullName", it.FullName, maxRepoFullNameLen}, bound{"id", it.ID, maxHideIDLen}) {
 		return false
 	}
-	if _, _, ok := splitFullName(it.FullName); !ok {
-		writeJSON(w, http.StatusBadRequest, errorBody(`fullName must be "owner/repo"`))
-
+	if !checkNeedsYouOwner(w, it) {
 		return false
 	}
 	if it.ID == "" {
@@ -87,6 +87,27 @@ func checkNeedsYouItem(w http.ResponseWriter, it needsYouItem) bool {
 	}
 
 	return !refuseUnknownForge(w, it.Forge)
+}
+
+// checkNeedsYouOwner checks what an item belongs to: a repository, or for an
+// access token the organization.
+func checkNeedsYouOwner(w http.ResponseWriter, it needsYouItem) bool {
+	if it.Kind == settings.HiddenExpiringToken {
+		if it.FullName == "" || strings.Contains(it.FullName, "/") {
+			writeJSON(w, http.StatusBadRequest, fieldErrorBody("fullName", "fullName must be the organization's login"))
+
+			return false
+		}
+
+		return true
+	}
+	if _, _, ok := splitFullName(it.FullName); !ok {
+		writeJSON(w, http.StatusBadRequest, errorBody(`fullName must be "owner/repo"`))
+
+		return false
+	}
+
+	return true
 }
 
 // handleNeedsYouHide implements POST /api/v1/needs-you/hide (#8462). A repeat

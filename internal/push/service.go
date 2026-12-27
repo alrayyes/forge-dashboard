@@ -68,6 +68,8 @@ type Preferences struct {
 	// AccessChanged is a new deploy key or collaborator, or a repository made
 	// public.
 	AccessChanged bool `json:"accessChanged"`
+	// AccessTokenExpiring is an organization's access token about to expire.
+	AccessTokenExpiring bool `json:"accessTokenExpiring"`
 }
 
 // DefaultPreferences is what the owner hears about until they choose: all but
@@ -80,7 +82,8 @@ func DefaultPreferences() Preferences {
 		MentionedOrAssigned: true,
 		DeploymentFailed:    true,
 		ActionsAllowanceLow: true, VulnerabilityReported: true,
-		AccessChanged: true,
+		AccessChanged:       true,
+		AccessTokenExpiring: true,
 	}
 }
 

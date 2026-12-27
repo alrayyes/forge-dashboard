@@ -27,6 +27,7 @@ const CHOICES = {
   actionsAllowanceLow: true,
   vulnerabilityReported: true,
   accessChanged: true,
+  accessTokenExpiring: true,
 };
 const SUB = {
   endpoint: 'https://push.example.test/abc',
@@ -308,6 +309,7 @@ test('the newer switches show what is saved and turn off', async () => {
     'Included Actions use runs low',
     'A vulnerability is reported privately',
     'A deploy key or collaborator is added, or a repository goes public',
+    'An organization’s access token is about to expire',
   ]) {
     expect(named(label).getAttribute('aria-checked')).toBe('true');
     named(label).click();
@@ -329,6 +331,7 @@ test('the newer switches show what is saved and turn off', async () => {
     actionsAllowanceLow: false,
     vulnerabilityReported: false,
     accessChanged: false,
+    accessTokenExpiring: false,
   });
   await clean();
 });
