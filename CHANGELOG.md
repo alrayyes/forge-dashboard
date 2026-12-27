@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.25.1](https://github.com/alrayyes/forge-dashboard/compare/v26.25.0...v26.25.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **api:** keep internal/api clear of the race job's test timeout ([#8872](https://github.com/alrayyes/forge-dashboard/issues/8872)) ([12d63c5](https://github.com/alrayyes/forge-dashboard/commit/12d63c5e75c99c62d3bbf74a11156eb8581cbc01))
+
 ## [26.25.0](https://github.com/alrayyes/forge-dashboard/compare/v26.24.2...v26.25.0) (2026-12-27)
 
 
