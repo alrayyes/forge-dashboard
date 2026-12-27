@@ -1,5 +1,17 @@
 # Changelog
 
+## [26.26.0](https://github.com/alrayyes/forge-dashboard/compare/v26.25.3...v26.26.0) (2026-12-27)
+
+
+### Features
+
+* show the Actions allowance of the linked personal account ([#8881](https://github.com/alrayyes/forge-dashboard/issues/8881)) ([34bdcb2](https://github.com/alrayyes/forge-dashboard/commit/34bdcb2a7e8761d9b9bce5a16dcabbb6834e13cc))
+
+
+### Bug Fixes
+
+* **push:** tell of a deployment that failed since the server started ([#8871](https://github.com/alrayyes/forge-dashboard/issues/8871)) ([9a10c14](https://github.com/alrayyes/forge-dashboard/commit/9a10c1432375c1b3814e7100badc1d8df552c6b1))
+
 ## [26.25.3](https://github.com/alrayyes/forge-dashboard/compare/v26.25.2...v26.25.3) (2026-12-27)
 
 
