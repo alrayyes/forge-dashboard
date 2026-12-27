@@ -68,6 +68,7 @@ describe('EVENT_CHOICES', () => {
       'reviewRequested',
       'securityAlert',
       'runHeld',
+      'accessTokenExpiring',
       'scheduledRunFailed',
       'runnerOffline',
       'mirrorFailed',
@@ -83,6 +84,16 @@ describe('EVENT_CHOICES', () => {
     expect(EVENT_CHOICES.find((c) => c.key === 'securityAlert')?.label).toBe(
       'A new security alert opens',
     );
+  });
+
+  test('the access token switch is on the card under its own words', () => {
+    expect(
+      EVENT_CHOICES.find((c) => c.key === 'accessTokenExpiring'),
+    ).toMatchObject({
+      label: 'An organization’s access token is about to expire',
+      hint: 'Once per token, 7 days before.',
+      heard: true,
+    });
   });
 
   test('green again is the one not listed as something you would hear', () => {

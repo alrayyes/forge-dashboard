@@ -103,6 +103,7 @@ func TestNotificationsPut_ThenGet_RoundTrips(t *testing.T) {
 		MentionedOrAssigned: true,
 		DeploymentFailed:    true,
 		ActionsAllowanceLow: true, VulnerabilityReported: true,
+		AccessTokenExpiring: true,
 	}, got.Events)
 }
 

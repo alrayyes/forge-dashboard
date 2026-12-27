@@ -104,6 +104,8 @@ var requiredAppPermissions = []requiredPermission{
 	{"secret_scanning_alerts", "read", true, false},
 	{"repository_advisories", "read", true, false},
 	{"security_events", "read", true, false},
+	// Warns before an organization's token expires (#8767). Organizations only.
+	{"organization_personal_access_tokens", "read", true, false},
 	{"deployments", "read", true, false},
 	{"deployments", "write", true, true},
 	// What is left of the included Actions use (#8764). Organizations only.

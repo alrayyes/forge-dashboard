@@ -26,6 +26,7 @@ const CHOICES = {
   deploymentFailed: true,
   actionsAllowanceLow: true,
   vulnerabilityReported: true,
+  accessTokenExpiring: true,
   ownDequeued: true,
 };
 const SUB = {
@@ -307,6 +308,7 @@ test('the newer switches show what is saved and turn off', async () => {
     'A deployment fails',
     'Included Actions use runs low',
     'A vulnerability is reported privately',
+    'An organization’s access token is about to expire',
     'Your pull request drops out of the merge queue',
   ]) {
     expect(named(label).getAttribute('aria-checked')).toBe('true');
@@ -328,6 +330,7 @@ test('the newer switches show what is saved and turn off', async () => {
     deploymentFailed: false,
     actionsAllowanceLow: false,
     vulnerabilityReported: false,
+    accessTokenExpiring: false,
     ownDequeued: false,
   });
   await clean();

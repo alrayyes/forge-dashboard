@@ -68,6 +68,8 @@ type Preferences struct {
 	// VulnerabilityReported is a vulnerability privately reported to a
 	// repository.
 	VulnerabilityReported bool `json:"vulnerabilityReported"`
+	// AccessTokenExpiring is an organization's access token about to expire.
+	AccessTokenExpiring bool `json:"accessTokenExpiring"`
 }
 
 // DefaultPreferences is what the owner hears about until they choose: all but
@@ -80,6 +82,7 @@ func DefaultPreferences() Preferences {
 		MentionedOrAssigned: true,
 		DeploymentFailed:    true,
 		ActionsAllowanceLow: true, VulnerabilityReported: true,
+		AccessTokenExpiring: true,
 	}
 }
 

@@ -993,6 +993,14 @@ only while a device is subscribed and the switch is on, and only for accounts
 not yet told this UTC month. It waits until GitHub has been read, since an
 unknown repository counts as private. What was told is kept in SQLite.
 
+The watch warns of an organization's expiring access tokens too
+(`internal/api/access_token_watch.go`), only while a device is subscribed and
+the switch is on. It shares `TokenReads` with
+`GET /api/v1/expiring-access-tokens`, which reads each organization's approved
+tokens at most every 6 hours. What was seen is kept in SQLite, because a token
+may drop off GitHub's list once it expires, and so is what was told. A token
+already expired tells nothing.
+
 It reads the private vulnerability reports too (`internal/api/report_watch.go`),
 and again when a `repository_advisory` delivery nudges it, after the delivery
 dropped what was cached. Told reports and the repositories already read are kept
