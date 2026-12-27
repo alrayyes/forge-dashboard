@@ -29,6 +29,8 @@ type WaitingWatch struct {
 	deps    Deps
 	runners seenOpen
 	mirrors seenOpen
+	// allowanceNext is when the billing may be read again.
+	allowanceNext time.Time
 }
 
 // NewWaitingWatch builds a watch over what deps reads. Give it the same
@@ -40,6 +42,10 @@ func NewWaitingWatch(deps Deps) *WaitingWatch {
 	}
 	if deps.MirrorReads == nil {
 		deps.MirrorReads = NewMirrorReads()
+	}
+
+	if deps.allowanceReadings == nil {
+		deps.allowanceReadings = newAllowanceReadings(deps.ManifestNow)
 	}
 
 	return &WaitingWatch{deps: deps, runners: seenOpen{}, mirrors: seenOpen{}}
@@ -75,6 +81,7 @@ func (w *WaitingWatch) Check(ctx context.Context) {
 	ctx = apistats.WithKind(ctx, apistats.KindAdvisories)
 	w.checkRunners(ctx, prefs, listening)
 	w.checkMirrors(ctx, prefs, listening)
+	w.checkAllowance(ctx, prefs, listening)
 }
 
 func (w *WaitingWatch) checkRunners(ctx context.Context, prefs push.Preferences, listening bool) {

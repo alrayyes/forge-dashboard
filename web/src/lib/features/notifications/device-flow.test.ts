@@ -22,6 +22,7 @@ const CHOICES: Choices = {
   ownChangesRequested: true,
   ownChecksFailed: true,
   ownConflict: true,
+  actionsAllowanceLow: true,
 };
 const SUB = {
   endpoint: 'https://push.example.test/abc',

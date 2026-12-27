@@ -29,6 +29,17 @@ GitHub sends the usage but not what's left, so the server does the subtraction:
   month and its earlier use drops out. That overstates what's left.
 - A reading is kept for 15 minutes, and GitHub's own report lags behind that.
 
+## The notification
+
+With notifications on and **Included Actions use runs low** switched on (it is by
+default), one notice goes out when an account has less than 20% left. It names
+the account, once per calendar month (UTC), and a restart doesn't repeat it. No
+figure means no notice.
+
+It costs little. The billing is read every 6 hours, up to three requests for
+each organization, and not at all for one already told this month. With no
+device subscribed or the switch off, nothing is read.
+
 ## When there is no figure
 
 A missing figure is never zero. Each account has a status:

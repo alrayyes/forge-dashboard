@@ -152,6 +152,12 @@ func handleActionsAllowance(deps Deps) http.HandlerFunc {
 // Actions use. Shared by the HTTP handler and the MCP get_actions_allowance
 // tool so the two can't drift.
 func resolveActionsAllowanceFor(ctx context.Context, deps Deps) (actionsAllowance, error) {
+	return resolveActionsAllowanceExcept(ctx, deps, func(string) bool { return false })
+}
+
+// resolveActionsAllowanceExcept is resolveActionsAllowanceFor without the
+// accounts skip names, which GitHub isn't asked about.
+func resolveActionsAllowanceExcept(ctx context.Context, deps Deps, skip func(account string) bool) (actionsAllowance, error) {
 	now := time.Now
 	if deps.ManifestNow != nil {
 		now = deps.ManifestNow
@@ -176,7 +182,7 @@ func resolveActionsAllowanceFor(ctx context.Context, deps Deps) (actionsAllowanc
 
 	shown := make([]settings.Installation, 0, len(stored))
 	for _, in := range stored {
-		if in.Enabled && !in.Hidden && in.Status == settings.InstallationConnected {
+		if in.Enabled && !in.Hidden && in.Status == settings.InstallationConnected && !skip(allowanceAccountName(in)) {
 			shown = append(shown, in)
 		}
 	}
@@ -185,10 +191,7 @@ func resolveActionsAllowanceFor(ctx context.Context, deps Deps) (actionsAllowanc
 	var wg sync.WaitGroup
 	for i, in := range shown {
 		wg.Go(func() {
-			account := in.AccountLogin
-			if account == "" {
-				account = "Installation " + strconv.FormatInt(in.ID, 10)
-			}
+			account := allowanceAccountName(in)
 			reading := deps.allowanceReadings.read(allowanceKey{appID, in.ID, out.Month}, func() allowanceReading {
 				// On its own clock: a client that leaves must not leave a
 				// failure behind for the next reader.
@@ -203,6 +206,15 @@ func resolveActionsAllowanceFor(ctx context.Context, deps Deps) (actionsAllowanc
 	wg.Wait()
 
 	return out, nil
+}
+
+// allowanceAccountName is the name an installation's figures go by.
+func allowanceAccountName(in settings.Installation) string {
+	if in.AccountLogin == "" {
+		return "Installation " + strconv.FormatInt(in.ID, 10)
+	}
+
+	return in.AccountLogin
 }
 
 // installationBilling says whose billing to read, and for which month.

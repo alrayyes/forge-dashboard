@@ -662,11 +662,12 @@ One Go binary serves all of it. `web/` builds to static files that
 
 `internal/push` tells the owner's devices about what needs them. A browser
 subscribes with the server's VAPID public key and `PUT`s the subscription to
-`/api/v1/settings/notifications/subscription`. The eleven choices (a main branch
+`/api/v1/settings/notifications/subscription`. The twelve choices (a main branch
 goes red, it is green again, a review is requested, a security alert opens, a
 run waits for approval, a scheduled run fails, a runner goes offline, a push
-mirror starts failing, and your own pull request gets changes requested, fails
-its checks or conflicts) apply to every device alike.
+mirror starts failing, your own pull request gets changes requested, fails
+its checks or conflicts, and an account's included Actions use runs low)
+apply to every device alike.
 `GET` and `PUT` on `/api/v1/settings/notifications` read and save them. The
 routes take a browser session only. `internal/settings` keeps the devices, the
 choices and the key pair, with the private key sealed with `ENCRYPTION_KEY`.
@@ -974,6 +975,11 @@ with the pages: a second mirror cache could clear the failure record the first
 had written, and with it a hide. What it has seen is kept in memory. The first
 answer from a repository is silent, and so is anything hidden under Needs you or
 on a repository ignored for pull requests.
+
+The same watch reads the billing for the low-allowance notice, every 6 hours,
+only while a device is subscribed and the switch is on, and only for accounts
+not yet told this UTC month. It waits until GitHub has been read, since an
+unknown repository counts as private. What was told is kept in SQLite.
 
 ### Notices about your own pull requests
 

@@ -50,7 +50,8 @@ export type EventKey =
   | 'mirrorFailed'
   | 'ownChangesRequested'
   | 'ownChecksFailed'
-  | 'ownConflict';
+  | 'ownConflict'
+  | 'actionsAllowanceLow';
 
 export interface EventChoice {
   key: EventKey;
@@ -125,6 +126,12 @@ export const EVENT_CHOICES: readonly EventChoice[] = [
     key: 'ownConflict',
     label: 'Your pull request gets a merge conflict',
     hint: 'Once, until it can be merged again.',
+    heard: true,
+  },
+  {
+    key: 'actionsAllowanceLow',
+    label: 'Included Actions use runs low',
+    hint: 'Once a month for each account, under 20% left.',
     heard: true,
   },
 ];

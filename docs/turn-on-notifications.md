@@ -10,7 +10,7 @@ Each device has a switch.
    **Allow**.
 3. Press **Send a test**.
 
-Press the switch again to stop.
+Press it again to stop.
 
 ## Choose what you hear about
 
@@ -30,6 +30,7 @@ Press the switch again to stop.
   repository or a failure recorded before upgrading.
 - **A self-hosted runner goes offline.** Once per runner until it's back.
 - **A push mirror starts failing** (Forgejo). Once per failure.
+- **Included Actions use runs low.** Organizations under 20%, once a month.
 - **Changes are requested on your pull request.**
 - **Checks fail on your pull request.** Once until they pass.
 - **Your pull request gets a merge conflict.**
@@ -50,7 +51,7 @@ except scheduled runs and approvals.
 
 ## On an iPhone or iPad
 
-Both only notify from a web app on the Home Screen.
+Both only notify from a Home Screen web app.
 
 1. In Safari, choose Share, **Add to Home Screen**.
 2. Open Forge Board from there and sign in. It signs in separately from Safari.
@@ -67,10 +68,9 @@ settings, usually from the icon left of the address, then press the switch.
 - **Couldn't turn notifications on**: press the switch again.
 - **Your browser couldn't register this device with its push service**: the
   line under it names the error. Chromium browsers need Google Play Services;
-  Firefox on Android doesn't. Try again or use another browser.
+  Firefox on Android doesn't. Use another browser.
 - **Twenty devices already have notifications on**: turn an unused one off.
 - **This browser can't show notifications**: use a current Chrome, Edge,
   Firefox or Safari.
-- Notices stop on a device you haven't used for a long time: turn the switch on
-  again there.
+- Notices stop on long-unused devices: turn the switch on there again.
 - System settings can silence browsers.
