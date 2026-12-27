@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.29.0](https://github.com/alrayyes/forge-dashboard/compare/v26.28.1...v26.29.0) (2026-12-27)
+
+
+### Features
+
+* show a pull request's place in the merge queue ([#8891](https://github.com/alrayyes/forge-dashboard/issues/8891)) ([45c8c99](https://github.com/alrayyes/forge-dashboard/commit/45c8c9957780f13e80dd6bdffa80024c6ac229a8))
+
 ## [26.28.1](https://github.com/alrayyes/forge-dashboard/compare/v26.28.0...v26.28.1) (2026-12-27)
 
 
