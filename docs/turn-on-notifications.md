@@ -10,7 +10,7 @@ Each device has a switch.
    **Allow**.
 3. Press **Send a test**.
 
-Press the switch again to stop.
+Press it again to stop.
 
 ## Choose what you hear about
 
@@ -30,6 +30,7 @@ Press the switch again to stop.
   repository or a failure recorded before upgrading.
 - **A self-hosted runner goes offline.** Once per runner until it's back.
 - **A push mirror starts failing** (Forgejo). Once per failure.
+- **A deployment fails.** Once until that environment succeeds.
 - **Changes are requested on your pull request.**
 - **Checks fail on your pull request.** Once until they pass.
 - **Your pull request gets a merge conflict.**
@@ -37,23 +38,24 @@ Press the switch again to stop.
 These three skip drafts, dependency updates, hidden pull requests, and anything
 already open. On GitHub, they need a linked account.
 
-Runners and mirrors are checked every 15 minutes, so allow half an hour.
-Nothing for one hidden under **Needs you**, a repository ignored for pull
-requests, or already broken at start-up.
+Runners and mirrors are checked every 15 minutes, so allow half an hour. These
+and deployments skip anything hidden under **Needs you**, on a repository ignored
+for pull requests, or already broken at start-up.
 
 A notice names the repository and what happened, never a title. Tap it for the
 pull request, or the repository on **Branches**.
 
 **The dashboard estimates this.** It compares reads, so a quickly reverted
 change can be missed. A webhook redelivered after a restart notifies again,
-except scheduled runs and approvals.
+except scheduled runs, approvals
+and deployments.
 
 ## On an iPhone or iPad
 
 Both only notify from a web app on the Home Screen.
 
 1. In Safari, choose Share, **Add to Home Screen**.
-2. Open Forge Board from there and sign in. It signs in separately from Safari.
+2. Open Forge Board from there and sign in, separately from Safari.
 3. Turn notifications on in **Settings**, then **Notifications**.
 
 ## If the browser is blocking them
@@ -71,6 +73,5 @@ settings, usually from the icon left of the address, then press the switch.
 - **Twenty devices already have notifications on**: turn an unused one off.
 - **This browser can't show notifications**: use a current Chrome, Edge,
   Firefox or Safari.
-- Notices stop on a device you haven't used for a long time: turn the switch on
-  again there.
+- Long-unused devices stop getting notices: turn the switch on again.
 - System settings can silence browsers.

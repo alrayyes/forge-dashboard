@@ -502,8 +502,13 @@ func run() error {
 	ownPRs := newOwnPRNotify(settingsStore, pushService, func(ctx context.Context, forge dashboard.Forge) string {
 		return api.OwnLogin(ctx, deps, forge)
 	})
-	service.SetSnapshotObserver(ownPRs.Observe)
+	deployments := newDeploymentNotify(settingsStore, pushService)
+	service.SetSnapshotObserver(func(snap dashboard.Snapshot) {
+		ownPRs.Observe(snap)
+		deployments.Observe(snap)
+	})
 	go ownPRs.Run(ctx)
+	go deployments.Run(ctx)
 	// The reader builds its source at each call, from what deps holds by then.
 	deps.Approvals = newApprovalNotify(settingsStore, pushService,
 		func(ctx context.Context, forge dashboard.Forge) (dashboard.ApprovalReader, bool) {

@@ -217,6 +217,9 @@ type MainBranch struct {
 	// environment, failed ones first. Absent when it has none, when the forge
 	// wasn't asked (Forgejo) or when the read was refused.
 	Deployments []MainBranchDeployment `json:"deployments,omitempty"`
+	// DeploymentsRead says the forge answered for Deployments, so an empty list
+	// is an answer. Never sent.
+	DeploymentsRead bool `json:"-"`
 	// RegistryReleases are releases inferred, from a successful deployment, to
 	// be published to PyPI or Packagist, which send no package event (#8442).
 	RegistryReleases []PublishedPackage `json:"registryReleases,omitempty"`

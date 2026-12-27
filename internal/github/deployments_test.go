@@ -218,6 +218,25 @@ const (
 	shaHead = "0123456789abcdef0123456789abcdef01234567"
 )
 
+func TestFetch_MainBranch_DeploymentsRead(t *testing.T) {
+	t.Parallel()
+
+	t.Run("an answer counts as read, even an empty one", func(t *testing.T) {
+		t.Parallel()
+		_, c := newDeploymentForge(t)
+
+		assert.True(t, sweptRow(t, c).DeploymentsRead)
+	})
+
+	t.Run("a refused read does not", func(t *testing.T) {
+		t.Parallel()
+		f, c := newDeploymentForge(t)
+		f.set(func() { f.refuse = true })
+
+		assert.False(t, sweptRow(t, c).DeploymentsRead)
+	})
+}
+
 func TestFetch_MainBranch_Deployments(t *testing.T) {
 	t.Parallel()
 

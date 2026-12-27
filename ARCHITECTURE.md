@@ -662,11 +662,11 @@ One Go binary serves all of it. `web/` builds to static files that
 
 `internal/push` tells the owner's devices about what needs them. A browser
 subscribes with the server's VAPID public key and `PUT`s the subscription to
-`/api/v1/settings/notifications/subscription`. The eleven choices (a main branch
+`/api/v1/settings/notifications/subscription`. The twelve choices (a main branch
 goes red, it is green again, a review is requested, a security alert opens, a
 run waits for approval, a scheduled run fails, a runner goes offline, a push
-mirror starts failing, and your own pull request gets changes requested, fails
-its checks or conflicts) apply to every device alike.
+mirror starts failing, a deployment fails, and your own pull request gets changes
+requested, fails its checks or conflicts) apply to every device alike.
 `GET` and `PUT` on `/api/v1/settings/notifications` read and save them. The
 routes take a browser session only. `internal/settings` keeps the devices, the
 choices and the key pair, with the private key sealed with `ENCRYPTION_KEY`.
@@ -974,6 +974,13 @@ with the pages: a second mirror cache could clear the failure record the first
 had written, and with it a hide. What it has seen is kept in memory. The first
 answer from a repository is silent, and so is anything hidden under Needs you or
 on a repository ignored for pull requests.
+
+### Notices about failed deployments
+
+The same snapshots carry each default-branch row's deployments, so this asks no
+forge anything either. An environment is told once, kept in SQLite until a
+deployment to it succeeds. A row on saved data, or whose deployments weren't
+read, says nothing, and the first read of a repository after a start is silent.
 
 ### Notices about your own pull requests
 
