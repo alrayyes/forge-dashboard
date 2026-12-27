@@ -49,6 +49,7 @@ const pull = (over: Record<string, unknown> = {}) =>
     forge: 'alpha',
     repo: 'example/app',
     number: 7,
+    url: 'https://alpha.example/example/app/pull/7',
     ci: 'success',
     labels: [],
     runAwaitingApproval: 'not_waiting',

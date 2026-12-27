@@ -822,6 +822,34 @@ test('optional permissions not granted are a quiet note, not a warning', async (
     .not.toBeInTheDocument();
 });
 
+test('writing deployments is offered as its own line, over the read', async () => {
+  server(
+    status({
+      app: {
+        ...app,
+        missingPermissions: [
+          {
+            name: 'deployments',
+            required: 'write',
+            granted: 'read',
+            optional: true,
+          },
+        ],
+      },
+    }),
+  );
+  const screen = await render(GitHubAppCard, {});
+  await expect
+    .element(screen.getByRole('listitem'))
+    .toMatchTextContent(
+      /Deployments.*Approve waiting deployments.*Needs write/,
+    );
+  // The permission is there already, so the way to turn it on says so.
+  await expect
+    .element(screen.getByText(/add it or raise its level/))
+    .toBeVisible();
+});
+
 const APP_PAGE =
   'https://github.com/settings/apps/demo-forge-board/permissions';
 const INSTALLATION_PAGE =

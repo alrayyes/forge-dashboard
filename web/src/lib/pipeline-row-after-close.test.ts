@@ -30,6 +30,7 @@ const snapshot = (over: Record<string, unknown> = {}) =>
     forge: 'alpha',
     repo: 'example/app',
     number: 7,
+    url: 'https://alpha.example/example/app/pull/7',
     ci: 'failure',
     checks: { passed: 0, running: 0, waiting: 0, failed: 9, skipped: 2 },
     labels: [],

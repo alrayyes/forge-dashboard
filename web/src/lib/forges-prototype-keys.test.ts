@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { forgeWords, unreadableText } from './advisories-dialog';
-import { approveLinkCopy } from './forge-copy';
 import {
   advisoryFactsOf,
   autoMergeManagerOf,
@@ -34,7 +33,6 @@ describe.each(PROTOTYPE_KEYS)('a forge named %s', (forge) => {
 
   test('is labelled by its own name', () => {
     expect(forgeLabelOf(forge)).toBe(forge);
-    expect(approveLinkCopy(forge).text).toBe(`Approve on ${forge}`);
   });
 
   test('has no badge class', () => {

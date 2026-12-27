@@ -1,4 +1,5 @@
 <script module lang="ts">
+  import type { ApproveOffer } from "#lib/approve-run.js";
   // What a board hands the dialog to open it: a pull request, a bot's pull
   // request or a branch. The dialog owns the loading and error states, the
   // steps list, the live updates, the close and the way back to the opener; the
@@ -60,6 +61,8 @@
     cancel?: { forge: string; fullName: string; allowed?: () => boolean };
     // The branch a workflow run by hand starts from.
     runRef?: string;
+    // Offers Approve run for each run the server marks approvable.
+    approve?: ApproveOffer;
   };
 
   // Repositories whose token was refused permission to cancel, with the forge's
@@ -152,6 +155,22 @@
   // What the forge said about the runs the checks belong to, as last sent.
   let runFacts = $state.raw<RunFacts[]>([]);
   let message = $state("");
+  // The approve buttons load with the first held run, which keeps them out of a
+  // page's first load. Kept from then on, with what was said about each run.
+  // No {#await}: it would pull Svelte's await runtime into that first load.
+  type Approve = typeof import("#lib/features/pipeline/ApproveRuns.svelte");
+  let ApproveRuns = $state.raw<Approve["default"]>();
+  $effect(() => {
+    if (ApproveRuns || !checks.some((c) => c.approvable)) return;
+    import("#lib/features/pipeline/ApproveRuns.svelte").then(
+      (module) => {
+        ApproveRuns = module.default;
+      },
+      () => {
+        staleNote = "Couldn't load the approve button. Reload to approve here.";
+      },
+    );
+  });
   // Stops following the row's list.
   let unwatch: (() => void) | null = null;
   // A dialog that is removed while open (a route change, a story torn down)
@@ -1188,6 +1207,19 @@
     {:else if checks.length === 0}
       <p class="pipeline-status">{target?.emptyText ?? ""}</p>
     {:else}
+      {#if target?.approve && ApproveRuns}
+        <!-- Another row starts with no question and nothing said. -->
+        {#key target}
+          <ApproveRuns
+            {checks}
+            offer={target.approve}
+            branch={target.branch}
+            forge={forgeLabel(target)}
+            {speak}
+            reread={() => target && void reread(target)}
+          />
+        {/key}
+      {/if}
       <div class="pipeline-controls" {@attach controls}></div>
       {#if skippedCount || cancellable || lockedText}
         <div class="pipeline-toolbar">

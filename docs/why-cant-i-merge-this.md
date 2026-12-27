@@ -42,8 +42,8 @@ Open the pull request on GitHub or Forgejo and run the checks again there.
 
 ### Approval
 
-GitHub won't run the checks until someone allows it. Press **Approve on
-GitHub**.
+GitHub won't run the checks until someone allows it. Press **Approve** on the
+row, check the changes, and approve the runs.
 
 ### Blocked by the forge
 

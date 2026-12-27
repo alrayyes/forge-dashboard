@@ -17,9 +17,8 @@ the run finished and how long it ran, or, until then, when the commit was made.
 Failing jobs show as chips that open the pipeline.
 
 - On GitHub, the newest commit whose workflow runs wait for someone to approve
-  them reads **Waiting for approval**. The pipeline panel links to GitHub's
-  approve button. See [When a run is held or doesn't
-start](when-a-run-is-held-or-doesnt-start.md).
+  them reads **Waiting for approval**, with an **Approve** button. See [When a
+run is held or doesn't start](when-a-run-is-held-or-doesnt-start.md).
 - A repo with a published release shows its tag as a pill. Press it for
   notes and a link. Drafts and pre-releases don't count.
 - A GitHub repo with unreleased work gets an **Unreleased** line.

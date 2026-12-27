@@ -1,8 +1,9 @@
 <!--
 @component
 A pull request row's status cell: the CI pill and its counts, the attribute chip cluster, the
-link that approves a held run, the merge-state chip (a stopped
-auto-merge's Stopped among them), the status block, the wait chip's slot, the action bar and
+button that opens a held run's approval, the merge-state chip (a stopped
+auto-merge's Stopped among them), the status block, the wait chip's slot, the action bar (with
+Approve last in it, on a row waiting for approval) and
 the cue for a locked Close, and the queue button. Merge, Close, the Renovate and
 Dependabot controls and Update branch are drawn here, in the bar or the status
 block's fix slot;
@@ -14,11 +15,7 @@ values.
 -->
 <script lang="ts">
   import type { ComponentProps } from "svelte";
-  import {
-    approveLinkCopy,
-    openLinkCopy,
-    resolveLinkCopy,
-  } from "#lib/forge-copy.js";
+  import { openLinkCopy, resolveLinkCopy } from "#lib/forge-copy.js";
   import type { AttrChipModel } from "#lib/ui/attr-chip-model.js";
   import AttrChips from "#lib/ui/AttrChips.svelte";
   import CiPill from "#lib/ui/CiPill.svelte";
@@ -49,6 +46,8 @@ values.
     item: {
       forge: string;
       url: string;
+      repo?: string;
+      number?: number;
       runAwaitingApproval?: string | null;
     };
     /** Auto-merge is on, so the cell is laid out around its Cancel. */
@@ -150,15 +149,11 @@ values.
     openShown ? { ...openLinkCopy(item.forge), href: item.url } : null,
   );
 
-  // A link out to the checks page, where GitHub's own button approves the
-  // held runs (#1280). Nothing here approves anything.
-  const approve = $derived(
-    parseRunAwaitingApproval(item.runAwaitingApproval) === "waiting"
-      ? {
-          ...approveLinkCopy(item.forge),
-          href: `${item.url.replace(/\/+$/, "")}/checks`,
-        }
-      : null,
+  // The server says a run is held for someone to approve. The button only
+  // opens the pipeline panel, where the runs are approved (#8762).
+  const approvable = $derived(
+    parseRunAwaitingApproval(item.runAwaitingApproval) === "waiting" &&
+      ci.onopen !== undefined,
   );
 </script>
 
@@ -175,13 +170,7 @@ values.
      pop-up, so the row says so in words. -->
 <!-- prettier-ignore -->
 <div class={armed ? "status-cell status-cell-armed" : "status-cell"}>
-  <div class="state-group"><div class="ci-slot"><CiPill {...ci} /><CiTally tally={ci.model.tally} onopen={ci.onopen} /></div><div class="attr-cluster"><AttrChips {chips} /></div></div>{#if approve}<a
-      class="approve-link"
-      href={approve.href}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={approve.ariaLabel}
-    >{approve.text}</a>{/if}{#if mergeState?.pill || mergeState?.where}<div class="status-flags"><MergeState
+  <div class="state-group"><div class="ci-slot"><CiPill {...ci} /><CiTally tally={ci.model.tally} onopen={ci.onopen} /></div><div class="attr-cluster"><AttrChips {chips} /></div></div>{#if mergeState?.pill || mergeState?.where}<div class="status-flags"><MergeState
           merge={mergeState}
         /></div>{:else if mergeState}<MergeState
       merge={mergeState}
@@ -195,7 +184,7 @@ values.
         next={status.next}
         fix={status.fix}
         button={renovateFix || dependabotFix ? fixButton : undefined}
-      />{#if status.earlier}<span class="sr-only">{` ${status.earlier}`}</span>{/if}</div>{/if}<div class="wait-slot"></div>{#if actions || autoMerge || autoUpdate || mergeAction || close || renovate || dependabot || update || resolveLink || openLink}<div
+      />{#if status.earlier}<span class="sr-only">{` ${status.earlier}`}</span>{/if}</div>{/if}<div class="wait-slot"></div>{#if actions || autoMerge || autoUpdate || mergeAction || close || renovate || dependabot || update || resolveLink || openLink || approvable}<div
       class="row-action-bar"
     >{#if autoMerge}<AutoMergeButton offer={autoMerge} />{/if}{#if autoUpdate}<AutoUpdateButton offer={autoUpdate} />{/if}{#if renovate?.secondary}<RenovateButton offer={renovate} />{/if}{#if secondaryBot}<DependabotButton offer={secondaryBot} />{/if}{#if mergeAction && !mergeLast}<MergeButton offer={mergeAction} />{/if}{#if update}<UpdateBranchButton offer={update} />{/if}{#if close}<CloseButton offer={close} />{/if}{#if renovate && !renovate.secondary}<RenovateButton offer={renovate} outlined={botOutlined} />{/if}{#if dependabot && !secondaryBot}<DependabotButton offer={dependabot} outlined={botOutlined} />{/if}{#if mergeAction && mergeLast}<MergeButton offer={mergeAction} />{/if}{#if resolveLink}<a
           class="row-action row-action-resolve"
@@ -209,7 +198,13 @@ values.
           target="_blank"
           rel="noopener noreferrer"
           aria-label={openLink.ariaLabel}
-        >{openLink.text}<span aria-hidden="true">{" ↗"}</span></a>{/if}</div>{/if}{#if closeLock}<span
+        >{openLink.text}<span aria-hidden="true">{" ↗"}</span></a>{/if}{#if approvable}<button
+        type="button"
+        class="row-action row-action-outlined row-action-approve"
+        aria-haspopup="dialog"
+        aria-label={`Approve held runs of ${item.repo}#${item.number}`}
+        onclick={(event) => ci.onopen?.(event.currentTarget)}>Approve</button
+      >{/if}</div>{/if}{#if closeLock}<span
       class="row-lock-cue row-action-note"
     >
       <span class="row-action-note-reason">Close locked</span
@@ -233,27 +228,6 @@ values.
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
-  }
-  :global(.approve-link):where(*) {
-    position: relative;
-    z-index: 1;
-    display: inline-flex;
-    align-items: center;
-    min-height: 24px;
-    font-size: 0.75rem;
-    color: var(--accent);
-    text-decoration: underline;
-    white-space: nowrap;
-  }
-  :global(.approve-link:focus-visible):where(*) {
-    outline: 2px solid var(--accent);
-    outline-offset: 1px;
-  }
-  @media (width <= 760px) {
-    :global(.approve-link):where(*) {
-      min-height: 44px;
-      min-width: 44px;
-    }
   }
   /* The merge-state chip's slot, after the CI pill. */
   :global(.status-flags):where(*) {

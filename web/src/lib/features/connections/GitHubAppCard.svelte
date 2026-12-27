@@ -758,8 +758,8 @@
           <p>Everything else works without these.</p>
           <PermissionRows items={optional} />
           <p>
-            To turn one on, add it in the app's settings on GitHub, then accept
-            it where the app is installed.
+            To turn one on, add it or raise its level in the app's settings on
+            GitHub, then accept it where the app is installed.
           </p>
           {#if view.app.permissionsUrl}
             <p class="guide-link">
