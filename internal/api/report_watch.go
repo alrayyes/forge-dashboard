@@ -47,7 +47,12 @@ func (w *WaitingWatch) checkReports(ctx context.Context, prefs push.Preferences,
 	if serr != nil {
 		return
 	}
-	w.keepReports(ctx, followed)
+	keep := followed
+	// Either read of the board may be the one the followed list came from.
+	if partlyRead(snap, dashboard.ForgeGitHub) || partlyRead(w.deps.Service.Get(), dashboard.ForgeGitHub) {
+		keep = w.alsoWatchedReportRepos(ctx, followed)
+	}
+	w.keepReports(ctx, keep)
 	reports, read, serr := readFollowedReports(ctx, w.deps)
 	if serr != nil {
 		return
@@ -96,6 +101,33 @@ func (w *WaitingWatch) tellReports(ctx context.Context, reports []dashboard.Vuln
 	}
 
 	return nil
+}
+
+// partlyRead reports whether forge did not fully answer, so a repository
+// missing from snap may still be followed.
+func partlyRead(snap dashboard.Snapshot, forge dashboard.Forge) bool {
+	return slices.ContainsFunc(snap.Forges, func(h dashboard.ForgeHealth) bool {
+		return h.Forge == forge && (!h.Reachable || h.Starting || len(h.FailedInstallations) > 0)
+	})
+}
+
+// alsoWatchedReportRepos is followed and every watched repository not ignored.
+func (w *WaitingWatch) alsoWatchedReportRepos(ctx context.Context, followed []string) []string {
+	watched, err := w.deps.SettingsStore.WatchedVulnerabilityReportRepos(ctx)
+	if err != nil {
+		slog.WarnContext(ctx, "waiting watch: could not read the watched vulnerability reports", "error", err)
+
+		return followed
+	}
+	ignored := loadBoardSettings(ctx, w.deps).ignored
+	keep := slices.Clone(followed)
+	for repo := range watched {
+		if !ignored[settings.WebhookDeliveryKey(string(dashboard.ForgeGitHub), repo)].PRs {
+			keep = append(keep, repo)
+		}
+	}
+
+	return keep
 }
 
 func (w *WaitingWatch) keepReports(ctx context.Context, repos []string) {

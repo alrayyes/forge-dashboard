@@ -988,8 +988,9 @@ It reads the private vulnerability reports too (`internal/api/report_watch.go`),
 and again when a `repository_advisory` delivery nudges it, after the delivery
 dropped what was cached. Told reports and the repositories already read are kept
 in the database. A repository's first answer is silent, a refused or failed read
-says nothing, and a hidden report is marked told. The notice opens the
-repository's security alerts.
+says nothing, and a hidden report is marked told. While GitHub is starting,
+unreachable or missing an installation, only an ignored repository is forgotten.
+The notice opens the repository's security alerts.
 
 ### Notices about your own pull requests
 

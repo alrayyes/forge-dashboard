@@ -26,6 +26,30 @@ type watchedReports struct {
 	open    []string
 	readErr error
 	reads   int
+	// degraded, when set, is the health of a fetch that lost o/r's row.
+	degraded *dashboard.ForgeHealth
+}
+
+func (f *watchedReports) Fetch(ctx context.Context) dashboard.Result {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.degraded == nil {
+		return f.fakeSecretSource.Fetch(ctx)
+	}
+
+	return dashboard.Result{
+		Health:    *f.degraded,
+		Repos:     []dashboard.Repo{{Forge: f.forge, FullName: "p/other"}},
+		Unchanged: []string{"o/r"},
+	}
+}
+
+func (f *watchedReports) degrade(t *testing.T, w watched, health *dashboard.ForgeHealth) {
+	t.Helper()
+	f.mu.Lock()
+	f.degraded = health
+	f.mu.Unlock()
+	require.True(t, w.deps.Service.RefreshNow(t.Context()))
 }
 
 func (f *watchedReports) ReadVulnerabilityReports(_ context.Context, owner, name string) ([]dashboard.VulnerabilityReport, error) {
@@ -33,7 +57,11 @@ func (f *watchedReports) ReadVulnerabilityReports(_ context.Context, owner, name
 	defer f.mu.Unlock()
 	f.reads++
 	var out []dashboard.VulnerabilityReport
-	for _, id := range f.open {
+	open := f.open
+	if name != "r" {
+		open = nil
+	}
+	for _, id := range open {
 		out = append(out, dashboard.VulnerabilityReport{
 			Forge: dashboard.ForgeGitHub, Repo: owner + "/" + name, ID: id, Title: "demo report title",
 		})
@@ -155,6 +183,51 @@ func TestReportWatch_ARepositoryIgnoredForPullRequestsIsQuiet(t *testing.T) {
 	require.NoError(t, w.store.IgnoreRepo(t.Context(), "github", "o/r", false, false))
 	w.check(t, 2)
 	assert.Empty(t, w.sender.sent(), "followed again is a first read")
+}
+
+// A forge that did not fully answer may list fewer repositories than are
+// followed, so they stay watched and tell what arrived meanwhile.
+func TestReportWatch_ARepositoryMissingFromADegradedForgeStaysWatched(t *testing.T) {
+	t.Parallel()
+
+	failed := []dashboard.FailedInstallation{{InstallationID: 1, ErrorKind: dashboard.ForgeErrorUpstream}}
+	for name, health := range map[string]dashboard.ForgeHealth{
+		"failed installation": {Reachable: true, FailedInstallations: failed},
+		"starting":            {Starting: true},
+		"unreachable":         {ErrorKind: dashboard.ForgeErrorUpstream, Error: "boom"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			health.Forge = dashboard.ForgeGitHub
+			w, src := newWatchedReports(t, nil)
+			w.check(t, 1)
+
+			src.degrade(t, w, &health)
+			w.check(t, 1)
+			src.set(nil, "GHSA-demo-1")
+			src.degrade(t, w, nil)
+			w.check(t, 1)
+
+			assert.Equal(t, []string{reportTitle}, w.sender.sent())
+		})
+	}
+}
+
+func TestReportWatch_AnIgnoredRepositoryIsDroppedWhileTheForgeIsDegraded(t *testing.T) {
+	t.Parallel()
+	w, src := newWatchedReports(t, nil)
+	w.check(t, 1)
+	src.degrade(t, w, &dashboard.ForgeHealth{
+		Forge: dashboard.ForgeGitHub, Reachable: true,
+		FailedInstallations: []dashboard.FailedInstallation{{InstallationID: 1, ErrorKind: dashboard.ForgeErrorUpstream}},
+	})
+	require.NoError(t, w.store.IgnoreRepo(t.Context(), "github", "o/r", true, false))
+
+	w.check(t, 1)
+
+	repos, err := w.store.WatchedVulnerabilityReportRepos(t.Context())
+	require.NoError(t, err)
+	assert.False(t, repos["o/r"])
 }
 
 func TestReportWatch_NothingIsReadWithTheKindOffAndTurningItOnIsQuiet(t *testing.T) {

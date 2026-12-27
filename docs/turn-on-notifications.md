@@ -5,8 +5,7 @@ Notifications reach you while the board is closed.
 ## Turn them on
 
 1. Open **Settings**, then **Notifications**.
-2. Press **Notifications on this device**. When your browser asks, choose
-   **Allow**.
+2. Press **Notifications on this device**. Choose **Allow** when asked.
 3. Press **Send a test**.
 
 Press it again to stop.
@@ -40,8 +39,9 @@ The three about your pull request skip drafts, dependency updates, hidden pull
 requests, and anything already open. On GitHub, they need a linked account.
 
 Runners, mirrors, mentions and reports are checked every 15 minutes, so allow
-half an hour. Runners and mirrors stay quiet when hidden under **Needs you**,
-in a repository ignored for pull requests, or already broken at start-up.
+half an hour. Runners, mirrors and reports stay quiet when hidden under
+**Needs you** or ignored for pull requests; runners and mirrors also when
+broken at start-up.
 
 A notice names the repository and what happened, never a title. Tap it for the
 pull request, a mention's line under **Needs you**, or the repository on
@@ -56,7 +56,7 @@ except scheduled runs, approvals and reports.
 Both only notify from a web app on the Home Screen.
 
 1. In Safari, choose Share, **Add to Home Screen**.
-2. Open Forge Board from there and sign in again.
+2. Open Forge Board there and sign in.
 3. Turn notifications on in **Settings**, then **Notifications**.
 
 ## If the browser is blocking them
