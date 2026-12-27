@@ -47,7 +47,7 @@ export function wireRowChips(page: RowChipsPage) {
     rowFolds: () => page.rowFolds(),
     idScope: () => page.idScope(),
     stateClaim: (item) => stateClaim(item),
-    openPipelineDialog: (item) => page.openPipelineDialog(item),
+    openPipelineDialog: (item, opener) => page.openPipelineDialog(item, opener),
     proactiveActionLockReason: (item) => page.proactiveActionLockReason(item),
     isSettled: (item) => page.isSettled(item),
     updateRequested: (item) => page.updateRequested(item),

@@ -462,3 +462,33 @@ for (const width of [390, 768, 1280]) {
     expect(box.height).toBeGreaterThanOrEqual(width < 761 ? 44 : 24);
   });
 }
+
+test('Escape over the form closes the dialog, not the hidden cancel list', async () => {
+  restore = mockFeed(
+    () => ({
+      checks: [
+        {
+          name: 'lint',
+          status: 'in_progress',
+          url: 'https://alpha.example/r/1',
+          jobId: 1,
+          runId: 7,
+          runName: 'ci',
+        },
+      ],
+    }),
+    [list([deploy])],
+  );
+  const screen = await render(PipelineDialog);
+  screen.component.open({
+    ...target,
+    cancel: { forge: 'alpha', fullName: 'example/app', allowed: () => true },
+  });
+  await page.getByRole('button', { name: 'Cancel run…' }).click();
+  await runButton().click();
+  await expect.element(branch()).toBeVisible();
+
+  await userEvent.keyboard('{Escape}');
+
+  await expect.poll(() => dialog().open).toBe(false);
+});

@@ -17,6 +17,7 @@ export type Hiding = Retyped<'SecretAlert', HidingFields> &
   Retyped<'AccessChange', HidingFields> &
   Retyped<'VulnerabilityReport', HidingFields> &
   Retyped<'PushMirror', HidingFields> &
+  Retyped<'ForgeNotification', HidingFields> &
   Retyped<'OfflineRunner', HidingFields> &
   Retyped<'MainBranchDeployment', HidingFields>;
 

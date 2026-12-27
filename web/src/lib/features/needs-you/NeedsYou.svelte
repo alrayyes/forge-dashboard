@@ -24,6 +24,7 @@ say.
   } from "./hiding.js";
   import type { AccessChange } from "./access-changes.js";
   import { type SecretAlert, SECRET_WORKS } from "./secret-alerts.js";
+  import type { ForgeNotification } from "./forge-notifications.js";
   import type { OfflineRunner } from "./offline-runners.js";
   import type { PushMirror, PushMirrorSyncResult } from "./push-mirrors.js";
   import type { VulnerabilityReport } from "./vulnerability-reports.js";
@@ -32,8 +33,9 @@ say.
 
   // `ago` words an age the way the rows below do. Leaked secrets come first,
   // then vulnerability reports, offline runners, failed deployments, failed
-  // scheduled runs, access changes and failing push mirrors last. `onhide` and `onrestore` say whether the server kept the
-  // answer. `onSync` asks for a repository's mirrors to sync and resolves with
+  // scheduled runs, access changes, failing push mirrors and, last, the forge
+  // notifications that need the account, as the server ordered them. `onhide`
+  // and `onrestore` say whether the server kept the answer. `onSync` asks for a repository's mirrors to sync and resolves with
   // how it came out.
   let {
     alerts,
@@ -44,6 +46,7 @@ say.
     waitingRuns = () => 0,
     access = [],
     mirrors = [],
+    notifications = [],
     ago,
     onSync = async () => ({ result: "failed" }),
     onhide = async () => true,
@@ -58,6 +61,7 @@ say.
     waitingRuns?: (runner: OfflineRunner) => number;
     access?: AccessChange[];
     mirrors?: PushMirror[];
+    notifications?: ForgeNotification[];
     ago: (iso: string) => string;
     onSync?: (fullName: string) => Promise<PushMirrorSyncResult>;
     onhide?: (items: HideItem[], days?: number) => Promise<boolean>;
@@ -83,7 +87,8 @@ say.
     | { kind: "deployment"; key: string; deployment: FailedDeployment }
     | { kind: "scheduled"; key: string; run: FailedScheduledRun }
     | { kind: "access"; key: string; change: AccessChange }
-    | { kind: "mirror"; key: string; mirror: PushMirror };
+    | { kind: "mirror"; key: string; mirror: PushMirror }
+    | { kind: "notification"; key: string; notification: ForgeNotification };
   const lines = $derived<Line[]>([
     ...alerts.map((alert) => ({
       kind: "secret" as const,
@@ -116,7 +121,18 @@ say.
       change,
     })),
     ...mirrorLines(mirrors),
+    ...notifications.map((notification) => ({
+      kind: "notification" as const,
+      key: `notification:${notification.forge}:${notification.fullName}#${notification.number}:${notification.kind}`,
+      notification,
+    })),
   ]);
+  const itemRef = (n: ForgeNotification) => `${n.fullName}#${n.number}`;
+  const NOTIFIED: Record<ForgeNotification["kind"], string> = {
+    mention: "You were mentioned in",
+    assigned: "You’re assigned to",
+    reviewRequest: "Your review is requested on",
+  };
   // Two failing mirrors of one repository can push to the same host and fail
   // at the same moment, and the server gives them no name, so the count of
   // lines already seen for that repository and host keeps each key its own.
@@ -250,6 +266,12 @@ say.
           line.mirror,
           `failing push mirror of ${line.mirror.fullName}${forTheHost(line.mirror.host)}`,
         ];
+      case "notification":
+        return [
+          "notification",
+          line.notification,
+          `notification about ${itemRef(line.notification)}`,
+        ];
     }
   }
 
@@ -296,6 +318,10 @@ say.
   const openRows = $derived(rows.filter((r) => !r.hidden));
   const hiddenRows = $derived(rows.filter((r) => r.hidden));
   const open = $derived(openRows.length);
+  // Only people asking, nothing broken: the card warns rather than alarms.
+  const onlyPeople = $derived(
+    open > 0 && openRows.every((r) => r.kind === "notification"),
+  );
 
   const phone = new MediaQuery("max-width: 760px");
   const kept = $derived(phone.current ? 2 : 3);
@@ -405,7 +431,10 @@ say.
 
 {#snippet item(row: Row)}
   {@const line = row.line}
-  <li class:needs-you-hidden={row.hidden}>
+  <li
+    class:needs-you-hidden={row.hidden}
+    class:needs-you-notified={line.kind === "notification"}
+  >
     <span class="needs-you-icon" aria-hidden="true">
       <svg viewBox="0 0 16 16" focusable="false">
         {#if line.kind === "secret"}
@@ -436,6 +465,17 @@ say.
             <path
               d="M1.5 14c0-2.7 2-4.5 4.5-4.5s4.5 1.8 4.5 4.5M13 4v4M11 6h4"
             />
+          {/if}
+        {:else if line.kind === "notification"}
+          {#if line.notification.kind === "mention"}
+            <circle cx="8" cy="8" r="2.5" />
+            <path d="M10.5 8v1a2 2 0 0 0 4 0V8a6.5 6.5 0 1 0-3 5.5" />
+          {:else if line.notification.kind === "assigned"}
+            <circle cx="8" cy="5" r="2.5" />
+            <path d="M3 14c0-2.8 2.2-4.5 5-4.5s5 1.7 5 4.5" />
+          {:else}
+            <path d="M1 8s2.5-4.5 7-4.5S15 8 15 8s-2.5 4.5-7 4.5S1 8 1 8z" />
+            <circle cx="8" cy="8" r="2" />
           {/if}
         {:else}
           <path
@@ -518,6 +558,15 @@ say.
           </span>
         {/if}
       </p>
+    {:else if line.kind === "notification"}
+      <p>
+        <strong>
+          {NOTIFIED[line.notification.kind]}
+          {itemRef(line.notification)}.
+        </strong>
+        {line.notification.title}
+        <span class="needs-you-age">{ago(line.notification.at)}</span>
+      </p>
     {:else}
       <p>
         <strong>
@@ -598,6 +647,15 @@ say.
             the push mirror of {line.mirror.fullName}
           </span>
         </button>
+      {:else if line.kind === "notification"}
+        <a
+          href={line.notification.url}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Open
+          <span class="sr-only">{itemRef(line.notification)}</span>
+        </a>
       {:else}
         <a href={line.report.url} target="_blank" rel="noopener noreferrer">
           Show
@@ -630,6 +688,7 @@ say.
   <section
     class="needs-you"
     class:needs-you-quiet={open === 0}
+    class:needs-you-people={onlyPeople}
     aria-labelledby="needs-you-heading"
   >
     <div class="needs-you-head">
@@ -704,6 +763,9 @@ say.
   }
   .needs-you-quiet {
     border-color: var(--border);
+  }
+  .needs-you-people {
+    border-color: var(--warning);
   }
   .needs-you-head {
     display: flex;
@@ -836,6 +898,9 @@ say.
   }
   .needs-you-hidden p {
     color: var(--ink-2);
+  }
+  .needs-you-notified .needs-you-icon {
+    background: var(--warning);
   }
   .needs-you-hidden .needs-you-icon {
     background: var(--surface-sunken);

@@ -122,7 +122,6 @@ test('keeps every part in its place, with the board appending last', () => {
   );
   expect([...cell.children].map((c) => c.classList[0])).toEqual([
     'state-group',
-    'approve-link',
     'status-flags',
     'status-area',
     'wait-slot',
@@ -134,42 +133,54 @@ test('keeps every part in its place, with the board appending last', () => {
   expect(bar?.childElementCount).toBe(0);
 });
 
-test('links out to the checks page while a run waits for approval', () => {
-  const { cell } = draw({
-    item: {
-      forge: 'github',
-      url: 'https://example.com/pull/7//',
-      runAwaitingApproval: 'waiting',
+const waitingItem = {
+  ...item,
+  repo: 'demo-owner/demo-repo',
+  number: 7,
+  runAwaitingApproval: 'waiting',
+};
+
+test('a row waiting for approval ends its action bar with an Approve button that opens the pipeline', () => {
+  const opened: HTMLElement[] = [];
+  const { bar, cell } = draw({
+    item: waitingItem,
+    ci: {
+      model: ciPillModel({ cls: 'none', glyph: '', word: 'Approval' }),
+      onopen: (button) => opened.push(button),
     },
   });
 
-  const link = cell.querySelector('a') as HTMLElement;
+  const button = bar?.lastElementChild as HTMLButtonElement;
+  button.click();
 
-  expect(
-    Object.fromEntries(
-      [...link.attributes].map((a) => [
-        a.name,
-        a.value.replace(/ svelte-\w+/, ''),
-      ]),
-    ),
-  ).toEqual({
-    class: 'approve-link',
-    href: 'https://example.com/pull/7/checks',
-    target: '_blank',
-    rel: 'noopener noreferrer',
-    'aria-label': 'Approve on GitHub (opens the checks page in a new tab)',
-  });
-  expect(link.textContent).toBe('Approve on GitHub');
+  expect(button.tagName).toBe('BUTTON');
+  expect(button.textContent).toBe('Approve');
+  expect(button.getAttribute('aria-label')).toBe(
+    'Approve held runs of demo-owner/demo-repo#7',
+  );
+  expect(button.getAttribute('aria-haspopup')).toBe('dialog');
+  expect(opened).toEqual([button]);
+  expect(cell.querySelector('a')).toBeNull();
+});
+
+test('draws no Approve button where the row has no pipeline to open', () => {
+  const { bar } = draw({ item: waitingItem });
+
+  expect(bar).toBeNull();
 });
 
 test.each([null, undefined, 'not_waiting', 'unknown', 'yes'] as const)(
-  'draws no approve link when the run answer is %s',
+  'draws no Approve button when the run answer is %s',
   (waiting) => {
     const { cell } = draw({
-      item: { ...item, runAwaitingApproval: waiting },
+      item: { ...waitingItem, runAwaitingApproval: waiting },
+      ci: {
+        model: ciPillModel({ cls: 'none', glyph: '', word: 'No checks' }),
+        onopen: () => {},
+      },
     });
 
-    expect(cell.querySelector('a')).toBeNull();
+    expect(cell.querySelector('.row-action-approve')).toBeNull();
   },
 );
 
@@ -265,7 +276,6 @@ test('brings its own look', async () => {
   expect(style(cell.querySelector('.status-flags')).flexDirection).toBe(
     'column',
   );
-  expect(style(cell.querySelector('.approve-link')).whiteSpace).toBe('nowrap');
   expect(style(waitSlot).zIndex).toBe('1');
   // Beside the status the bar has no box of its own.
   expect(style(bar).display).toBe('contents');
@@ -483,4 +493,22 @@ test('an unavailable Auto-update is aria-disabled, focusable, and presses nothin
   expect(toggle.getAttribute('aria-disabled')).toBe('true');
   expect(toggle.disabled).toBe(false);
   expect(toggle.title).toBe('Not allowed.');
+});
+
+test('a held run is amber with no failure edge or weight', () => {
+  const { cell } = draw({
+    ci: {
+      model: ciPillModel({
+        cls: 'failure',
+        glyph: 'awaiting_approval',
+        word: 'Approval',
+        awaiting: true,
+      }),
+    },
+  });
+  const style = (selector: string) =>
+    getComputedStyle(cell.querySelector(selector) as Element);
+
+  expect(style('.ci-pill').fontWeight).toBe('500');
+  expect(style('.ci-track').borderTopColor).toBe('rgba(0, 0, 0, 0)');
 });

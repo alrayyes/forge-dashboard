@@ -232,6 +232,11 @@ notifications; it caches nothing. To turn them on, see
   long it has failed, never the mirror's address. **Sync now** asks Forgejo to
   sync it. Your account must own or administer the repository. See
   [Failing push mirrors under Needs you](docs/failing-push-mirrors-under-needs-you.md).
+- **Optional: mentions and review requests.** An unread Forgejo notification
+  that mentions you, is assigned to you or asks for your review shows under
+  **Needs you** until you read it there. Turn it on from **Account**. GitHub
+  notifications aren't shown. See
+  [Mentions and review requests under Needs you](docs/mentions-and-review-requests-under-needs-you.md).
 - **Optional: offline runners.** A self-hosted runner on a followed repository,
   on GitHub or Forgejo, that two checks in a row saw offline shows under **Needs
   you**. GitHub needs **Administration: Read-only**, which the App already asks

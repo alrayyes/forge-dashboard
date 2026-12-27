@@ -207,6 +207,7 @@
     unhideNeedsYou,
     type HideItem,
     createAccessChanges,
+    createForgeNotifications,
     createOfflineRunners,
     createPushMirrors,
     createSecretAlerts,
@@ -227,6 +228,7 @@
     waitingRunCount,
     waitingSince,
     type AccessChange,
+    type ForgeNotification,
     type OfflineRunner,
     type PushMirror,
     type SecretAlert,
@@ -287,7 +289,12 @@
   const readPushMirrors = createPushMirrors(
     (mirrors) => (pushMirrors = mirrors),
   );
+  let notifications = $state.raw<ForgeNotification[]>([]);
+  const readForgeNotifications = createForgeNotifications(
+    (list) => (notifications = list),
+  );
   const readNeedsYou = () => {
+    readForgeNotifications();
     readSecretAlerts();
     readVulnerabilityReports();
     readCodeAlerts();
@@ -775,6 +782,8 @@
         const row = latest(b);
         return row.status === "failed" ? row.runUrl : undefined;
       },
+      // Held runs are the ones the checks mark approvable.
+      approve: { forge: b.forge, fullName: b.fullName, repoUrl: b.url },
       // A branch has no allowed-actions list: Cancel run is offered for each
       // run the checks name as going.
       cancel: { forge: b.forge, fullName: b.fullName },
@@ -1260,6 +1269,8 @@
   });
 
   $effect(() => pollWhileVisible(readOfflineRunners));
+  // Reading one on the forge is what takes its line away, and no event says so.
+  $effect(() => pollWhileVisible(readForgeNotifications));
 
   // A plain click opens the item here; a modified or middle one is the
   // browser's (#6150). A row redrawn while the dialog is open can lose the
@@ -1560,6 +1571,10 @@
     .mb-meta {
       min-width: 0;
       max-width: 100%;
+    }
+    .mb-approve {
+      margin-left: auto;
+      align-self: center;
     }
     .mb-who {
       grid-area: who;
@@ -1971,6 +1986,7 @@
     waitingRuns={(runner) => waitingRunCount(runner, branches)}
     access={accessChanges}
     mirrors={pushMirrors}
+    {notifications}
     onSync={syncMirrors}
     ago={relativeTime}
     onhide={(items: HideItem[], days?: number) =>
@@ -2079,7 +2095,7 @@
         </div>
       {/if}
     {:else}
-      {#if allGreen && secretAlerts.length === 0 && vulnerabilityReports.length === 0 && offlineRunners.length === 0 && failedDeploys.length === 0 && failedSchedules.length === 0 && accessChanges.length === 0 && pushMirrors.length === 0}
+      {#if allGreen && secretAlerts.length === 0 && vulnerabilityReports.length === 0 && offlineRunners.length === 0 && failedDeploys.length === 0 && failedSchedules.length === 0 && accessChanges.length === 0 && pushMirrors.length === 0 && notifications.length === 0}
         <div class="mb-note good" data-testid="all-green">
           <p>Every default branch is passing.</p>
         </div>
@@ -2562,6 +2578,17 @@
                   </p>
                   {@render unreleasedNote(b)}
                   {@render deployedNote(b)}
+                  {#if b.status === "awaiting_approval" && model}
+                    <button
+                      type="button"
+                      class="row-action row-action-outlined mb-approve"
+                      aria-haspopup="dialog"
+                      aria-label="Approve held runs of {b.fullName}"
+                      onclick={(event) => openPipeline(b, event.currentTarget)}
+                    >
+                      Approve
+                    </button>
+                  {/if}
                 </div>
               </div>
               <div class="mb-who">{@render whoAndWhen(b)}</div>

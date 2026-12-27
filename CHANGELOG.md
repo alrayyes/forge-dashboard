@@ -1,5 +1,43 @@
 # Changelog
 
+## [26.19.0](https://github.com/alrayyes/forge-dashboard/compare/v26.18.0...v26.19.0) (2026-12-27)
+
+
+### Features
+
+* **web:** approve a held run from the dashboard ([#8811](https://github.com/alrayyes/forge-dashboard/issues/8811)) ([d301af3](https://github.com/alrayyes/forge-dashboard/commit/d301af38d88f412a3bd4d76295a832f78a8571a7))
+
+## [26.18.0](https://github.com/alrayyes/forge-dashboard/compare/v26.17.0...v26.18.0) (2026-12-27)
+
+
+### Features
+
+* **web:** pick the run to cancel from one button ([#8831](https://github.com/alrayyes/forge-dashboard/issues/8831)) ([833775b](https://github.com/alrayyes/forge-dashboard/commit/833775b66c11d04dd8f79384d0fd8ca0dacced4f))
+
+## [26.17.0](https://github.com/alrayyes/forge-dashboard/compare/v26.16.0...v26.17.0) (2026-12-27)
+
+
+### Features
+
+* **web:** show Forgejo mentions and review requests under Needs you ([#8837](https://github.com/alrayyes/forge-dashboard/issues/8837)) ([5918caa](https://github.com/alrayyes/forge-dashboard/commit/5918caa03eec490ed65fe141e896572ab22add86))
+
+## [26.16.0](https://github.com/alrayyes/forge-dashboard/compare/v26.15.0...v26.16.0) (2026-12-27)
+
+
+### Features
+
+* **api:** report what is left of included GitHub Actions use ([#8827](https://github.com/alrayyes/forge-dashboard/issues/8827)) ([dd3c778](https://github.com/alrayyes/forge-dashboard/commit/dd3c778496ef8face380e8472bef3bb438fe084f))
+
+
+### Bug Fixes
+
+* **dashboard:** take back a difference several newer pushes explain ([#8836](https://github.com/alrayyes/forge-dashboard/issues/8836)) ([aeb7c09](https://github.com/alrayyes/forge-dashboard/commit/aeb7c093edcc8557dc903b8c7145ebc32009b7fa))
+
+
+### Performance Improvements
+
+* **web:** keep closed items' times as numbers ([#8835](https://github.com/alrayyes/forge-dashboard/issues/8835)) ([188440d](https://github.com/alrayyes/forge-dashboard/commit/188440d309b10a5ce89931450fdc374ab4aca005))
+
 ## [26.15.0](https://github.com/alrayyes/forge-dashboard/compare/v26.14.1...v26.15.0) (2026-12-27)
 
 

@@ -485,7 +485,6 @@
     "GET /api/v1/dashboard 200 schema /pullRequests/*/authorAvatarUrl required",
     "GET /api/v1/dashboard 200 schema /pullRequests/*/authorUrl required",
     "GET /api/v1/dashboard 200 schema /pullRequests/*/autoUpdate required",
-    "GET /api/v1/dashboard 200 schema /pullRequests/*/baseBranch required",
     "GET /api/v1/dashboard 200 schema /pullRequests/*/behind required",
     "GET /api/v1/dashboard 200 schema /pullRequests/*/checks required",
     "GET /api/v1/dashboard 200 schema /pullRequests/*/checksIncomplete required",

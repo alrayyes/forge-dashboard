@@ -51,8 +51,8 @@ buttons aren't drawn at all. A banner at the top says when they come back.
 
 A pull request whose runs are held until someone allows them doesn't read
 Failed. The pill says **Waiting for workflow approval**. In the pipeline panel,
-press **Approve on** and the forge's name to open the run. The dashboard doesn't
-approve anything itself.
+press **Approve run**, check the changes and confirm. The **Approve**
+button on the row opens the same panel.
 
 A workflow can also fail to start. The panel lists it as a failed row with "The
 workflow didn't start, so it ran no jobs." and a link to the run. Start it again
