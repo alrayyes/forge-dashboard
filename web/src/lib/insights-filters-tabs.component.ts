@@ -245,10 +245,13 @@ test('the title box filters after a pause, and on Enter at once', async () => {
 
     type('Item 1');
     box.dispatchEvent(new Event('change'));
+    // No pause: only the task of their own that the choices follow the cards in.
+    vi.advanceTimersByTime(0);
     flushSync();
     expect(listed('author')).toEqual(['iris']);
 
     type('');
+    vi.advanceTimersByTime(0);
     expect(listed('author')).toEqual(['ida', 'iris', 'ivan']);
   } finally {
     vi.useRealTimers();

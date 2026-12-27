@@ -1,4 +1,5 @@
 import axe from 'axe-core';
+import { flushSync } from 'svelte';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
@@ -228,3 +229,30 @@ for (const theme of ['light', 'dark']) {
     });
   }
 }
+
+// Rebuilding the choices walks every open and closed item, so it is a task of
+// its own and does not lengthen the one that draws the cards (#8710).
+test('emptying the title box draws the cards before the choices', async () => {
+  await open();
+  const box = document.querySelector<HTMLInputElement>(
+    '#insights-title-filter',
+  ) as HTMLInputElement;
+  const type = (value: string) => {
+    box.value = value;
+    box.dispatchEvent(new Event('input'));
+    box.dispatchEvent(new Event('change'));
+  };
+  const repos = () =>
+    document.querySelectorAll('#shared-repo-filter input[type="checkbox"]')
+      .length;
+  await expect.poll(repos).toBe(2);
+  type('pull 3');
+  await expect.poll(() => figure('Backlog', 'Open now')).toContain('1');
+  await expect.poll(repos).toBe(1);
+
+  type('');
+  flushSync();
+  expect(figure('Backlog', 'Open now')).toContain('3');
+  expect(repos()).toBe(1);
+  await expect.poll(repos).toBe(2);
+});

@@ -339,6 +339,11 @@ export function parsePullRequestAddress(
   return { forge, repo: `${owner}/${name}`, number };
 }
 
+/** Whether a `?pr=` address asks for the pull request's checks dialog. */
+export function opensPullChecks(search: string): boolean {
+  return new URLSearchParams(search).get('open') === 'pipeline';
+}
+
 /**
  * The plain note for an address whose pull request is nowhere to be found,
  * even with drafts and hidden ones asked for: it merged or closed since the

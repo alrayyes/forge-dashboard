@@ -187,6 +187,7 @@ export function createDetailsPage(
       pullsView: now.pullsView,
       search: now.search,
       linkedCi: (...args) => now.linkedCi(...args),
+      openChecks: (item, opener) => late().pullChecks.open(item, opener),
       hidden: now.hiddenPulls,
       announce: (text) => now.feedback.announce(text),
       refresh: () => now.reads.refreshNow(),
