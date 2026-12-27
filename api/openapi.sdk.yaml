@@ -5207,9 +5207,11 @@ paths:
         `accounts` is empty with no GitHub App in use.
 
         `usedUsd` is the discounted amount of the month's Actions and Copilot
-        sandbox compute on repositories that aren't public. Storage and public
-        repositories are left out. A repository the board hasn't read counts
-        as private, so the figure can only overstate. `includedUsd` comes from
+        sandbox compute on repositories that aren't public. Storage, self-hosted
+        runners and public repositories are left out. A repository the board
+        hasn't read counts as private, which can overstate the figure. One made
+        public during the month takes its earlier use out, which understates
+        it. `includedUsd` comes from
         the organization's plan and
         [GitHub's published amounts](https://docs.github.com/en/billing/concepts/product-billing/github-actions),
         and `remainingUsd` is the difference, never below zero. A figure that
@@ -6549,7 +6551,7 @@ components:
           type: number
         usedMinutes:
           type: number
-          description: Minutes behind `usedUsd`.
+          description: The month's compute minutes on the same repositories, paid ones included.
     GitHubApp:
       type: object
       required:

@@ -21,10 +21,12 @@ GitHub sends the usage but not what's left, so the server does the subtraction:
 - The included amount comes from GitHub's
   [published amounts per plan](https://docs.github.com/en/billing/concepts/product-billing/github-actions).
 - The used amount is what GitHub discounted this month, in UTC, on Actions
-  compute. Storage doesn't count.
+  compute. Storage and self-hosted runners don't count.
 - A public repository's standard runners are free, so their discounts don't
   count. A repository the board doesn't follow, or hasn't read since a restart,
-  counts as private. So the figure can show less left than there is, never more.
+  counts as private, so less can show as left than there is.
+- A repository's visibility is read as it is now. Make one public during the
+  month and its earlier use drops out. That overstates what's left.
 - A reading is kept for 15 minutes, and GitHub's own report lags behind that.
 
 ## When there is no figure
