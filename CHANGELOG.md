@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.27.0](https://github.com/alrayyes/forge-dashboard/compare/v26.26.0...v26.27.0) (2026-12-27)
+
+
+### Features
+
+* warn before an organization's access token expires ([#8890](https://github.com/alrayyes/forge-dashboard/issues/8890)) ([8c2904f](https://github.com/alrayyes/forge-dashboard/commit/8c2904f6dd09400dd52c306790c5d78a6a55ee91))
+
 ## [26.26.0](https://github.com/alrayyes/forge-dashboard/compare/v26.25.3...v26.26.0) (2026-12-27)
 
 
