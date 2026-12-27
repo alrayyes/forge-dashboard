@@ -30,7 +30,7 @@ func TestService_AHeldPullRequestRunNamesTheRepoAndTheNumber(t *testing.T) {
 	assert.Equal(t, "octo-demo/widgets: a run needs your approval", got.Title)
 	assert.Equal(t, "Pull request #7", got.Body)
 	assert.Equal(t, "held:github:octo-demo/widgets#7", got.Tag)
-	assert.Equal(t, "/pull-requests.html?pr=github/octo-demo/widgets/7", got.URL)
+	assert.Equal(t, "/pull-requests.html?pr=github/octo-demo/widgets/7&open=pipeline", got.URL)
 }
 
 func TestService_AWaitingDeploymentOfABranchOpensItsChecks(t *testing.T) {

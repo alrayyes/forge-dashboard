@@ -22,8 +22,8 @@ Press the switch again to stop.
 - **A new security alert opens.** Not for alerts already open. A dependency
   alert gives the count and the severity when known. A GitHub secret or code
   scanning alert names the repository, never the secret.
-- **A run waits for approval.** A held pull request run or a deployment
-  awaiting your review, once. GitHub Apps need a
+- **A run waits for approval.** A held run or a waiting deployment,
+  once; opens its checks. GitHub Apps need a
   [linked account](sign-in-with-a-forge-account.md) for deployments.
 - **A scheduled run fails.** Once until it passes. Nothing for a
   [hidden line](failed-scheduled-runs-under-needs-you.md), an ignored
