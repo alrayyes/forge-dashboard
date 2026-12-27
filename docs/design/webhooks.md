@@ -437,10 +437,21 @@ A newer push that lands between a delivery and its read, and whose own delivery
 arrives later, is taken back and so appears in no count. How often that happened
 is not recorded.
 
-Both forges' push counts hold a difference, and proof allows none, so no push
-tip is proven: a push sets no commit on any row, and its rows are still read.
-The counts last as long as the connection, so more agreements don't change that.
-Marking a pull request rests on its own head and base counts, described under
+Those Forgejo differences were counted by rules that have since changed, so
+Forgejo's push counts, head and base counts included, start from zero with the
+release that says so (`forgeComparisonRevisions`). GitHub's stand: its
+`head commit` difference was counted by the rules still in use.
+
+The record read on 2026-12-27, before that restart:
+
+| Forge   | Agreed | Differed | Counted under                                       |
+| ------- | ------ | -------- | --------------------------------------------------- |
+| GitHub  | 3952   | 2        | `head commit` 1, `main commit behind` 1             |
+| Forgejo | 1032   | 65       | `commit` 53, `main commit behind` 12, both as above |
+
+Proof allows no difference, and no push tip is shown: a push sets no commit on
+any row, and its rows are still read. Marking a pull request rests on its own
+head and base counts, described under
 [The rechecking cue](#the-rechecking-cue).
 
 ## Pull requests and issues that change state
