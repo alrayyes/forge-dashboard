@@ -213,7 +213,6 @@ func (n *ownPRNotify) note(ctx context.Context, pr dashboard.PullRequest, told s
 	if !open {
 		if err := n.store.ForgetOwnPullRequest(ctx, told); err != nil {
 			slog.WarnContext(ctx, "forgetting a told pull request failed", "repo", pr.Repo, "error", err)
-
 		}
 
 		return
