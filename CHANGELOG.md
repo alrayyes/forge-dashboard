@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.28.0](https://github.com/alrayyes/forge-dashboard/compare/v26.27.1...v26.28.0) (2026-12-27)
+
+
+### Features
+
+* notify when a repository's access grows ([#8882](https://github.com/alrayyes/forge-dashboard/issues/8882)) ([1220b67](https://github.com/alrayyes/forge-dashboard/commit/1220b67c95077a06a903d8ecb326145798c2a434))
+
 ## [26.27.1](https://github.com/alrayyes/forge-dashboard/compare/v26.27.0...v26.27.1) (2026-12-27)
 
 
