@@ -207,7 +207,9 @@ export default defineConfig({
       // (#1069). style.css stays a separate file: inlining it would resend its
       // 45 KB with every no-cache HTML response, where today a repeat
       // visit revalidates it with a 304, for no measurable gain (#1288).
-      inlineStyleThreshold: 8192,
+      // The limit stays under the dashboard's own stylesheet: inlined, it
+      // pushed the Issues document past the first round trip (#8706).
+      inlineStyleThreshold: 6144,
 
       // The layout's own links (nav, footer, brand) all resolve inside this
       // app's own route tree, so a broken one is a real error. The exception

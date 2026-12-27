@@ -2,6 +2,8 @@ package api_test
 
 import (
 	"io/fs"
+	"net/http"
+	"net/http/httptest"
 	"regexp"
 	"testing"
 
@@ -52,6 +54,39 @@ func TestStaticPages_FirstLoadScriptsStayWithinBudget(t *testing.T) {
 				t.Parallel()
 				assert.LessOrEqual(t, total, budget.bytes)
 			})
+		})
+	}
+}
+
+// A new connection sends about ten packets, some 14,600 bytes, before it waits
+// for the browser to answer. A page whose headers and body don't fit costs
+// another round trip before first paint, so the body is held well under that.
+// Inlined component CSS is what grows it (#8706).
+func TestStaticPages_DocumentFitsTheFirstRoundTrip(t *testing.T) {
+	t.Parallel()
+
+	const budget = 13_500
+
+	static, err := fs.Sub(api.StaticFiles, "static")
+	require.NoError(t, err)
+
+	handler := api.NewStaticHandler(static, false)
+
+	// Overview and Settings are over it already, so they aren't listed.
+	for _, path := range []string{"/issues.html", "/changelog.html"} {
+		t.Run(path, func(t *testing.T) {
+			t.Parallel()
+
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)
+			req.Header.Set("Accept-Encoding", "br")
+
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, req)
+
+			require.Equal(t, http.StatusOK, rec.Code)
+			require.Equal(t, "br", rec.Header().Get("Content-Encoding"))
+			t.Log(path, rec.Body.Len())
+			assert.LessOrEqual(t, rec.Body.Len(), budget)
 		})
 	}
 }
