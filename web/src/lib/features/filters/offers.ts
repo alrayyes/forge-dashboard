@@ -173,8 +173,8 @@ export function ageRanges(
   return AGE_RANGES.filter((r) => matching.has(r.value) || r.value === picked);
 }
 
-// The items the Forge filter is judged over: what the title and the repo
-// filter leave (and `extra`, the board's own filters). The forge, author, label
+// The items the Forge filter is judged over: what the title, the repo and From
+// filters leave (and `extra`, the board's own filters). The forge, author, label
 // and age picks are left out, since choosing a forge clears the ones that no
 // longer match. The one place the Forge filter's scope is decided (#4273).
 export function forgeScope<T extends FilterRow>(
@@ -186,7 +186,11 @@ export function forgeScope<T extends FilterRow>(
   return optionPool(
     items,
     isPR,
-    { title: shared.title ?? '', repo: shared.repo ?? '' },
+    {
+      title: shared.title ?? '',
+      repo: shared.repo ?? '',
+      from: shared.from ?? '',
+    },
     '',
     extra,
   );
