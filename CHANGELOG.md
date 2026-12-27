@@ -1,5 +1,14 @@
 # Changelog
 
+## [26.28.1](https://github.com/alrayyes/forge-dashboard/compare/v26.28.0...v26.28.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* delete Forgejo's access lines on a disconnect or move ([#8901](https://github.com/alrayyes/forge-dashboard/issues/8901)) ([d64e478](https://github.com/alrayyes/forge-dashboard/commit/d64e4785e66a7b8534dd05cc551e153565c5815f))
+* open the item a runner, mirror or deployment notice names ([#8898](https://github.com/alrayyes/forge-dashboard/issues/8898)) ([f434313](https://github.com/alrayyes/forge-dashboard/commit/f434313ca935f0f613092d91001881f4bdb68239))
+* say a merge has nothing left to do when the change is on the base ([#8899](https://github.com/alrayyes/forge-dashboard/issues/8899)) ([6a2929b](https://github.com/alrayyes/forge-dashboard/commit/6a2929b2823351d1325e1f425b3e9e7bdead1ded))
+
 ## [26.28.0](https://github.com/alrayyes/forge-dashboard/compare/v26.27.1...v26.28.0) (2026-12-27)
 
 
