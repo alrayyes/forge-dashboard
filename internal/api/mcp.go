@@ -174,6 +174,7 @@ func newMCPServer(deps Deps) *mcp.Server {
 		res.MainBranches = withoutRunFacts(res.MainBranches)
 		// A count of leaked secrets is for a session; MCP never sees a secret alert.
 		res.CountsByKind.LeakedSecrets = 0
+		res.CountsByKind.NeedsYou = nil
 
 		return nil, res, nil
 	})

@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -92,6 +93,8 @@ type tokenBoard struct {
 	sender *titleSender
 	push   *push.Service
 	watch  func() *api.WaitingWatch
+	// down makes the read of an installation's permissions fail.
+	down *atomic.Bool
 }
 
 func (b tokenBoard) wait(d time.Duration) {
@@ -115,14 +118,14 @@ func (b tokenBoard) read(t *testing.T) tokenReply {
 // and a personal account.
 func newTokenBoard(t *testing.T, tokens ...dashboard.AccessToken) tokenBoard {
 	t.Helper()
-	b := tokenBoard{tokens: &fakeTokens{}, clock: &runnerClock{now: tokenStart}, sender: &titleSender{}}
+	b := tokenBoard{tokens: &fakeTokens{}, clock: &runnerClock{now: tokenStart}, sender: &titleSender{}, down: &atomic.Bool{}}
 	b.tokens.set(nil, tokens...)
 
 	person := tokenGrant()
 	person.AccountType = "User"
 	verifier := grantVerifier{fakeAppVerifier: &fakeAppVerifier{}, grants: map[int64]api.InstallationGrant{
 		1: tokenGrant(), 2: {AccountType: "Organization"}, 3: person,
-	}}
+	}, down: b.down}
 	var deps api.Deps
 	srv, _, _, store := newTestServerWithSettingsStore(t, noSources, false, 0, inUse(verifier), func(d *api.Deps) {
 		d.AccessTokens = b.tokens
@@ -274,4 +277,45 @@ func TestAccessTokenWatch_NothingIsReadWithTheSwitchOff(t *testing.T) {
 
 	assert.Empty(t, b.tokens.calls())
 	assert.Empty(t, b.sender.sent())
+}
+
+func TestDashboard_NeedsYouCountsAnExpiringAccessToken(t *testing.T) {
+	t.Parallel()
+	b := newTokenBoard(t, expiring(1, "deploy", 48*time.Hour))
+
+	waitForNeedsYou(t, b.url, b.cookie, needsYouCount{Total: 1, Urgent: 1, Unread: []string{}})
+}
+
+func TestNeedsYouRefresh_NamesTheAccessTokensItCouldNotRead(t *testing.T) {
+	t.Parallel()
+	b := newTokenBoard(t, expiring(1, "deploy", 48*time.Hour))
+	waitForNeedsYou(t, b.url, b.cookie, needsYouCount{Total: 1, Urgent: 1, Unread: []string{}})
+	b.tokens.set(errors.New("forge down"))
+	b.wait(7 * time.Hour)
+	refresh := func() needsYouCount {
+		resp := doJSON(t, http.MethodPost, b.url+"/api/v1/needs-you/refresh", "", b.cookie)
+		require.NoError(t, resp.Body.Close())
+		require.Equal(t, http.StatusNoContent, resp.StatusCode)
+		got, _ := needsYouOf(fetchDashboard(t, b.url, b.cookie))
+
+		return got
+	}
+
+	assert.Equal(t, needsYouCount{Total: 1, Urgent: 1, Unread: []string{"access-tokens"}}, refresh())
+
+	b.tokens.set(nil, expiring(1, "deploy", 48*time.Hour))
+
+	assert.Equal(t, needsYouCount{Total: 1, Urgent: 1, Unread: []string{}}, refresh(), "a refresh retries a failed read")
+}
+
+func TestNeedsYouRefresh_KeepsAccessTokensWhenThePermissionCannotBeRead(t *testing.T) {
+	t.Parallel()
+	b := newTokenBoard(t, expiring(1, "deploy", 48*time.Hour))
+	waitForNeedsYou(t, b.url, b.cookie, needsYouCount{Total: 1, Unread: []string{}})
+	b.down.Store(true)
+	b.wait(7 * time.Hour)
+
+	assert.Equal(t, []string{"deploy"}, b.read(t).names())
+	got, _ := needsYouOf(fetchDashboard(t, b.url, b.cookie))
+	assert.Equal(t, needsYouCount{Total: 1, Unread: []string{"access-tokens"}}, got)
 }

@@ -50,10 +50,13 @@ type issueCount struct {
 // client decides where each kind is shown. Matches
 // components.schemas.CountsByKind.
 type countsByKind struct {
-	Regular    kindCount  `json:"regular"`
-	Dependency kindCount  `json:"dependency"`
-	Release    kindCount  `json:"release"`
-	Issues     issueCount `json:"issues"`
+	// NeedsYou is how much needs the account, left out until every list has
+	// been read once.
+	NeedsYou   *needsYouCount `json:"needsYou,omitempty"`
+	Regular    kindCount      `json:"regular"`
+	Dependency kindCount      `json:"dependency"`
+	Release    kindCount      `json:"release"`
+	Issues     issueCount     `json:"issues"`
 	// LeakedSecrets is how many open leaked secrets the followed repositories
 	// have (#8321), a fact beside the pull request counts that the client draws
 	// as the key on its Branches link. Zero where the forge has no secret

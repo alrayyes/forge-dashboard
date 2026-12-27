@@ -3,7 +3,9 @@ package api
 import (
 	"context"
 	"log/slog"
+	"maps"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -57,20 +59,55 @@ func (r *TokenReads) entry(key allowanceKey) *tokenRead {
 	return e
 }
 
+// RetryFailed forgets the reads that weren't answered, so the next one asks
+// again at once. A nil receiver holds none.
+func (r *TokenReads) RetryFailed() {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	entries := slices.Collect(maps.Values(r.entries))
+	r.mu.Unlock()
+	for _, e := range entries {
+		e.mu.Lock()
+		if e.granted && !e.read {
+			e.until = time.Time{}
+		}
+		e.mu.Unlock()
+	}
+}
+
 // readExpiringAccessTokens is the tokens about to expire, or just expired, of
 // each organization that granted the permission. read is the organizations
 // GitHub answered for, the only ones whose list says what is gone. One whose
 // read fails keeps what was seen before. Token names and owners are never
 // logged.
 func readExpiringAccessTokens(ctx context.Context, deps Deps) (tokens []dashboard.ExpiringAccessToken, read []string, err error) {
+	tokens, read, failed, err := listExpiringAccessTokens(ctx, deps)
+	if err != nil {
+		noteNeeds(ctx, deps, listAccessTokens, nil, true)
+
+		return nil, nil, err
+	}
+	noteNeeds(ctx, deps, listAccessTokens, hiddenItems(settings.HiddenExpiringToken, tokens,
+		func(t dashboard.ExpiringAccessToken) (dashboard.Forge, string, string) {
+			return dashboard.ForgeGitHub, t.Org, t.HideID
+		}), failed)
+
+	return tokens, read, nil
+}
+
+// listExpiringAccessTokens does the reading for readExpiringAccessTokens.
+// failed is set when a granted organization wasn't answered for.
+func listExpiringAccessTokens(ctx context.Context, deps Deps) (tokens []dashboard.ExpiringAccessToken, read []string, failed bool, err error) {
 	grants, canRead := deps.GitHubAppVerifier.(InstallationPermissionReader)
 	appID, key, inUse := appKeyInUse(ctx, deps)
 	if deps.AccessTokens == nil || deps.TokenReads == nil || !canRead || !inUse {
-		return []dashboard.ExpiringAccessToken{}, nil, nil
+		return []dashboard.ExpiringAccessToken{}, nil, false, nil
 	}
 	stored, err := deps.SettingsStore.Installations(ctx)
 	if err != nil {
-		return nil, nil, err //nolint:wrapcheck // the store already says what failed
+		return nil, nil, false, err //nolint:wrapcheck // the store already says what failed
 	}
 	now := time.Now
 	if deps.ManifestNow != nil {
@@ -89,15 +126,17 @@ func readExpiringAccessTokens(ctx context.Context, deps Deps) (tokens []dashboar
 		}
 		remembered, err := deps.SettingsStore.AccessTokens(ctx, org)
 		if err != nil {
-			return nil, nil, err //nolint:wrapcheck // the store already says what failed
+			return nil, nil, false, err //nolint:wrapcheck // the store already says what failed
 		}
 		seen = append(seen, remembered...)
 		if answered {
 			read = append(read, org)
+		} else {
+			failed = true
 		}
 	}
 
-	return dashboard.ExpiringAccessTokens(seen, now()), read, nil
+	return dashboard.ExpiringAccessTokens(seen, now()), read, failed, nil
 }
 
 // refreshedAccessTokens refreshes what is remembered of org's tokens once the
@@ -119,7 +158,8 @@ func refreshedAccessTokens(ctx context.Context, deps Deps, grants InstallationPe
 
 // refreshAccessTokens asks GitHub for org's tokens and saves what to remember
 // of them. granted is false where the installation can't be asked, and read
-// where it wasn't answered.
+// where it wasn't answered. A permission that couldn't be read counts as
+// granted, unanswered.
 func refreshAccessTokens(ctx context.Context, deps Deps, grants InstallationPermissionReader, appID int64, key string, installationID int64, org string, now time.Time) (granted, read bool) {
 	// On its own clock: a client that leaves must not leave a failure behind
 	// for the next reader.
@@ -130,7 +170,8 @@ func refreshAccessTokens(ctx context.Context, deps Deps, grants InstallationPerm
 	if err != nil {
 		slog.WarnContext(ctx, "access tokens: could not read the installation's permissions", "installation", installationID, "error", err)
 
-		return false, false
+		// Not knowing is a failed read, so what was seen is kept and named.
+		return true, false
 	}
 	if grant.AccountType == accountPerson || permissionRank[grant.Permissions["organization_personal_access_tokens"]] < permissionRank["read"] {
 		return false, false
