@@ -166,7 +166,7 @@ test.describe('insights page', () => {
     });
     await expect(card).toContainText('$0.00 of $12.00 left');
     await expect(card).toContainText(
-      "Unavailable. The board doesn't read personal accounts yet.",
+      'Unavailable. GitHub only shows this for a personal account when that account is linked.',
     );
 
     const scan = await new AxeBuilder({ page })

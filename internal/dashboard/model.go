@@ -801,6 +801,18 @@ type ForgeFailure struct {
 	Fault Fault `json:"fault,omitempty"`
 }
 
+// StartingReason matches components.schemas.ForgeHealth.startingReason.
+type StartingReason string
+
+const (
+	// StartingServerStart means the server has just started and has not heard
+	// from the forge yet.
+	StartingServerStart StartingReason = "server_start"
+	// StartingReconnect means the server kept running and is reading the forge
+	// again, after a forge was connected or its settings changed.
+	StartingReconnect StartingReason = "reconnect"
+)
+
 // ForgeHealth matches components.schemas.ForgeHealth.
 type ForgeHealth struct {
 	Forge     Forge          `json:"forge"`
@@ -818,6 +830,9 @@ type ForgeHealth struct {
 	// replaces this entry; ForgeFailureThreshold passes in a row with no
 	// answer end it as unreachable.
 	Starting bool `json:"starting,omitempty"`
+	// StartingReason says why the forge has not been heard from, set only with
+	// Starting. The client words it.
+	StartingReason StartingReason `json:"startingReason,omitempty"`
 	// Cause says why the rows are not from the latest read while the forge is
 	// not down: ForgeCauseStarting with Starting, or ForgeCauseSlow when the
 	// forge has not answered yet and its last good rows are held (#4998). The

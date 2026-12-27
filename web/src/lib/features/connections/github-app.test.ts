@@ -1059,3 +1059,10 @@ test('the organization permissions say what they are for (#8764)', () => {
     gives: "The organization's plan, for what is left of that use",
   });
 });
+
+test('the account plan permission says where it is and what it is for (#8764)', () => {
+  expect(permissionInfo('plan')).toEqual({
+    label: 'Plan (account permission)',
+    gives: 'Included Actions use of your own account on Insights',
+  });
+});

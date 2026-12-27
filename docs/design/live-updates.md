@@ -827,8 +827,12 @@ pill, no notice above the list, no "Earlier data" chip, "Live" in the list
 control, nothing for a screen reader, and no "starting up" banner on the Main
 branches page. It decides this itself from `staleSince`, so the API sends
 nothing extra, and the actions on those rows stay locked until the forge
-answers. At five minutes and older the wording is as above, since the rows may
-really be old, and a forge past `ForgeFailureThreshold` keeps its unreachable
+answers. A settings change rebuilds the forges without a restart and restores
+the saved rows the same way. Each health then carries `startingReason:
+"reconnect"` instead of `"server_start"`, and the web says the forge is being
+read again ("Reading again"). The server only states the reason. At five minutes
+and older the wording is as above, since the rows may really be old, and a forge
+past `ForgeFailureThreshold` keeps its unreachable
 state whatever the age of its rows. A first fetch that hits its
 three minutes, and a pass skipped behind it, don't change that at first: no error
 kind and no banner. Its late answer is dropped. When `ForgeFailureThreshold` (3)

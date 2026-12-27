@@ -108,6 +108,7 @@ export function earlierDataNotice(
     label: string;
     staleSince?: string;
     starting?: boolean;
+    reconnecting?: boolean;
     refused?: boolean;
   }[],
   ago: (iso: string) => string,
@@ -120,7 +121,10 @@ export function earlierDataNotice(
   const asked = forges.filter((f) => !f.starting && !f.refused);
   const refused = forges.filter((f) => !f.starting && f.refused);
   const missed = `${named(asked)} ${asked.length === 1 ? "isn't" : "aren't"} answering yet`;
-  const started = `${named(starting)} ${starting.length === 1 ? 'is' : 'are'} still starting up`;
+  const reconnecting =
+    starting.length > 0 && starting.every((f) => f.reconnecting);
+  const verb = starting.length === 1 ? 'is' : 'are';
+  const started = `${named(starting)} ${verb} ${reconnecting ? 'being read again' : 'still starting up'}`;
   // The oldest rows on screen are the ones to be careful with.
   const since = forges
     .map((f) => f.staleSince)
@@ -136,6 +140,7 @@ export function earlierDataNotice(
     started,
     since,
     one,
+    reconnecting,
   };
   const { before, after } =
     refused.length > 0 ? refusedNotice(c) : ownNotice(c);
@@ -156,6 +161,8 @@ type NoticeFacts = {
   started: string;
   since: string | undefined;
   one: boolean;
+  // Every starting forge is being read again by a running server.
+  reconnecting: boolean;
 };
 
 // A forge was refused for its rate limit: its actions are open, so nothing
@@ -177,8 +184,11 @@ function ownNotice(c: NoticeFacts) {
   const rowsAre = `rows marked ${EARLIER_DATA_LABEL} may be an earlier answer${c.since ? ' from ' : ''}`;
   if (c.asked.length === 0) {
     // The page is the subject, so the forges are not read as at fault.
+    const before = c.reconnecting
+      ? `${PRODUCT_NAME} is reading ${named(c.starting)} again, so rows marked ${EARLIER_DATA_LABEL} are saved`
+      : `${PRODUCT_NAME} is starting up, so rows marked ${EARLIER_DATA_LABEL} are saved`;
     return {
-      before: `${PRODUCT_NAME} is starting up, so rows marked ${EARLIER_DATA_LABEL} are saved${c.since ? ' from ' : ''}`,
+      before: `${before}${c.since ? ' from ' : ''}`,
       after: ` until ${named(c.starting)} ${c.one ? 'answers' : 'answer'}, and no action can run on them until then.`,
     };
   }

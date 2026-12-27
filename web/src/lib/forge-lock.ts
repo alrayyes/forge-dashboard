@@ -9,7 +9,7 @@ import {
   findAction,
 } from './allowed-actions';
 import type { Retyped, Schema } from './data/api.js';
-import { isUnreachable } from './forge-starting';
+import { isReconnecting, isUnreachable } from './forge-starting';
 import { forgeLabelOf } from './forges';
 import {
   budgetNamed,
@@ -26,6 +26,7 @@ export type ForgeHealthEntry = Pick<Schema<'ForgeHealth'>, 'reachable'> &
     Pick<
       Schema<'ForgeHealth'>,
       | 'starting'
+      | 'startingReason'
       | 'cause'
       | 'rowsReadAt'
       | 'staleSince'
@@ -53,7 +54,9 @@ function startingLock(health: ForgeHealthEntry): ForgeLock | null {
   if (health.starting)
     return {
       code: 'forge_starting',
-      reason: 'Still loading from this forge since the app started.',
+      reason: isReconnecting(health)
+        ? 'Still reading this forge again.'
+        : 'Still loading from this forge since the app started.',
     };
   // Slow with nothing read before: its lack of rows says nothing yet.
   if (health.cause === 'slow' && !health.rowsReadAt)

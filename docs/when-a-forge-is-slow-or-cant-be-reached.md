@@ -22,7 +22,8 @@ answers.
 
 ## Starting up and unreachable
 
-A forge still starting up after a restart stays **Starting up**. One that was
+A forge still starting up after a restart stays **Starting up**, and one being
+read again after a settings change reads **Reading again**. One that was
 unreachable stays unreachable, with its error shown and its controls off,
 until a read succeeds.
 

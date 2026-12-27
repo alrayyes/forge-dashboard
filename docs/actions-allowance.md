@@ -1,37 +1,50 @@
 # Read the GitHub Actions allowance
 
 The **Limits** tab of Insights has a **GitHub Actions allowance** card. It shows
-what's left of the Actions use that comes free with each organization's GitHub
-plan, for each organization the GitHub App is installed on. GitHub counts it in
+what's left of the Actions use that comes free with a GitHub plan, for each
+account the GitHub App is installed on. GitHub counts it in
 dollars. It isn't the API request budget in the card above.
 
 The bar turns amber under 20% left and red under 5%. At zero, the account gets a
 red box: runs in private repositories stop unless it pays for more. The minutes
 used this month are under the bar.
 
-Personal accounts have no figures yet, even when linked. Their row says
-**Unavailable**. With no GitHub App, there's no card.
+GitHub shows a personal account's use only to its owner, so that row has figures
+only when it's your [linked account](connect-github.md#link-your-account). With
+no GitHub App, there's no card.
 
 ## Permissions
 
-Both are optional and read-only. Add them under **Organization permissions** on
-the App's settings page, then accept them on each installation's page.
+All are optional and read-only. Add them on the App's settings page, under
+**Permissions & events**.
+
+For organizations, under **Organization permissions**, then accept them on each
+installation's page:
 
 - **Administration** reads the organization's usage.
 - **Organization plan** reads the plan's name. Without it, you get what was used,
   and no remaining amount.
 
+For your own account:
+
+1. Under **Account permissions**, set **Plan** to **Read-only** and save. The
+   App made from Settings doesn't ask for it, so it's yours to add.
+2. Approve the new permission. GitHub asks each person who signed in with the
+   App, by email. Until then, it has no effect.
+3. Install the App on your account, and
+   [link that account](connect-github.md#link-your-account).
+
 ## When there is no figure
 
 A missing figure is never shown as zero.
 
-| The card says                 | Why, and what to do                                      |
-| ----------------------------- | -------------------------------------------------------- |
-| An amount used, and no bar    | The plan is unknown. The row says why.                   |
-| Isn't allowed to read         | GitHub refused. Check the **Administration** permission. |
-| GitHub's older billing system | That system reports no usage.                            |
-| GitHub didn't answer          | The server asks again after a minute.                    |
-| Doesn't read personal ones    | Only organizations have figures for now.                 |
+| The card says                 | Why, and what to do                          |
+| ----------------------------- | -------------------------------------------- |
+| An amount used, and no bar    | The plan is unknown. The row says why.       |
+| Isn't allowed to read         | GitHub refused. Check the permissions above. |
+| GitHub's older billing system | That system reports no usage.                |
+| GitHub didn't answer          | The server asks again after a minute.        |
+| Only when that account linked | Link that account, or sign in again.         |
 
 ## How the figure is worked out
 

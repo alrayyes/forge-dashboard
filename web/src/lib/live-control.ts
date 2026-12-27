@@ -38,6 +38,7 @@ type CausedForge = Retyped<
   'ForgeHealth',
   {
     cause?: ForgeCause;
+    startingReason?: Schema<'ForgeHealth'>['startingReason'];
     forge?: string;
     reachable?: boolean;
     starting?: boolean;
@@ -147,7 +148,11 @@ export function liveStatus(
   );
   if (fault) return fault;
   if (gap.length > 0) return 'Starting up';
-  if (forges.some((f) => f.cause === 'starting')) return 'Starting up';
+  const starting = forges.filter((f) => f.cause === 'starting');
+  if (starting.length > 0)
+    return starting.every((f) => f.startingReason === 'reconnect')
+      ? 'Reading again'
+      : 'Starting up';
   if (forges.some((f) => f.cause === 'slow')) return 'Slow to answer';
   return 'Live';
 }

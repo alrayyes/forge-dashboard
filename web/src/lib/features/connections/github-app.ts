@@ -216,6 +216,10 @@ const PERMISSIONS: Record<string, { label: string; gives: string }> = {
     label: 'Organization plan',
     gives: "The organization's plan, for what is left of that use",
   },
+  plan: {
+    label: 'Plan (account permission)',
+    gives: 'Included Actions use of your own account on Insights',
+  },
   metadata: { label: 'Metadata', gives: 'The list of your repositories' },
 };
 

@@ -30,6 +30,13 @@ type cachedRepoRows struct {
 	Pulls []savedPull `json:"pulls,omitempty"`
 }
 
+// WithReconnect marks an Aggregator that replaces or follows another in a
+// running server, so the forges it has not heard from say they are being read
+// again rather than that the server started.
+func WithReconnect() AggregatorOption {
+	return func(a *Aggregator) { a.reconnect = true }
+}
+
 // restoreSnapshot loads what the last run saved and shows it as the current
 // snapshot, every row stamped with when it was fetched so a client can tell it
 // is old. Each forge is reported as Starting with that time as its StaleSince, not
@@ -39,6 +46,10 @@ type cachedRepoRows struct {
 // clears the mark.
 func (a *Aggregator) restoreSnapshot(ctx context.Context) {
 	snap := newEmptySnapshot()
+	reason := StartingServerStart
+	if a.reconnect {
+		reason = StartingReconnect
+	}
 	for _, src := range a.sources {
 		forge := src.Forge()
 		rows, err := a.snapCache.LoadSnapshotRepos(ctx, forge, a.credentialFor(forge))
@@ -61,12 +72,13 @@ func (a *Aggregator) restoreSnapshot(ctx context.Context) {
 			newest = readAt.UTC()
 		}
 		snap.Forges = append(snap.Forges, ForgeHealth{
-			Forge:      forge,
-			Reachable:  false,
-			Starting:   true,
-			Cause:      ForgeCauseStarting,
-			RepoCount:  repos,
-			StaleSince: &newest,
+			Forge:          forge,
+			Reachable:      false,
+			Starting:       true,
+			StartingReason: reason,
+			Cause:          ForgeCauseStarting,
+			RepoCount:      repos,
+			StaleSince:     &newest,
 		})
 		a.lastGood[forge] = newest
 		a.offerStamps(src, saved, newest)

@@ -604,7 +604,8 @@ func (s *Service) swapLocked(ctx context.Context, n uint64, sources []Source) {
 		s.drainLocked(s.current.agg)
 	}
 
-	s.startLocked(ctx, sources)
+	// Only a settings change swaps, so the server is running: say so to a page.
+	s.startLocked(ctx, sources, WithReconnect())
 }
 
 // EnsureIfAbsent is Ensure, but only takes effect if no Aggregator is running
@@ -644,8 +645,9 @@ func (s *Service) StartAtBoot(ctx context.Context, sources []Source) {
 }
 
 // startLocked builds the Aggregator from sources, with every hook this
-// Service has been given, and starts its background loops. The caller holds s.mu.
-func (s *Service) startLocked(ctx context.Context, sources []Source) {
+// Service has been given and then extra, and starts its background loops. The
+// caller holds s.mu.
+func (s *Service) startLocked(ctx context.Context, sources []Source, extra ...AggregatorOption) {
 	runCtx, cancel := context.WithCancel(ctx)
 	opts := []AggregatorOption{WithDebounceOwner(runCtx), WithActivity(s.activity), WithWebhookMinInterval(s.webhookMinInterval), withComparisonLog(s.facts)}
 	if s.debounceTimer != nil {
@@ -678,7 +680,7 @@ func (s *Service) startLocked(ctx context.Context, sources []Source) {
 		opts = append(opts, WithAutomationWriteRecorder(s.automationWrites))
 	}
 	opts = append(opts, WithMergesInFlight(s.merges), WithScheduledMergeWatch(s.scheduled))
-	agg := NewAggregator(sources, opts...)
+	agg := NewAggregator(sources, append(opts, extra...)...)
 	if s.autoUpdateBranchLister != nil {
 		agg.EnableAutoUpdateBranch(scopeAutoUpdateBranch(s.autoUpdateBranchLister, sources))
 	}

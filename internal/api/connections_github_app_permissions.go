@@ -109,6 +109,9 @@ var requiredAppPermissions = []requiredPermission{
 	// What is left of the included Actions use (#8764). Organizations only.
 	{"organization_administration", "read", true, false},
 	{"organization_plan", "read", true, false},
+	// The same for a person's own account. It isn't in the manifest: GitHub
+	// publishes no manifest name for it.
+	{accountPlanPermission, "read", true, false},
 	{"metadata", "read", false, false},
 }
 
@@ -136,20 +139,22 @@ func missingAppPermissions(granted map[string]string) []GitHubAppPermission {
 // accountPerson is GitHub's type of a person's account.
 const accountPerson = "User"
 
-// acceptedPermissions is what an installation is taken to have accepted. A
-// person's account can't hold an organization permission, so it has nothing of
-// that kind left to accept.
+// accountPlanPermission is the account permission "Plan". The person who
+// linked their account grants it, never an installation.
+const accountPlanPermission = "plan"
+
+// acceptedPermissions is what an installation is taken to have accepted. No
+// installation holds an account permission, and a person's account can't hold
+// an organization one, so neither is left to accept.
 func acceptedPermissions(grant InstallationGrant) map[string]string {
-	if grant.AccountType != accountPerson {
-		return grant.Permissions
-	}
+	person := grant.AccountType == accountPerson
 
 	out := maps.Clone(grant.Permissions)
 	if out == nil {
 		out = map[string]string{}
 	}
 	for _, want := range requiredAppPermissions {
-		if strings.HasPrefix(want.name, "organization_") {
+		if want.name == accountPlanPermission || person && strings.HasPrefix(want.name, "organization_") {
 			out[want.name] = want.level
 		}
 	}

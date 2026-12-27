@@ -276,9 +276,10 @@ notifications; it caches nothing. To turn them on, see
   [Read the Branches page](docs/read-the-branches-page.md) and
   [Read the Deployed line](docs/read-the-deployed-line.md).
 - **Optional: included Actions use.** With the **`Administration: Read-only`**
-  and **`Organization plan: Read-only`** organization permissions, the API and
-  Insights, the API and MCP report what an organization has left of this month's
-  included GitHub Actions use. Personal accounts aren't read yet. See
+  and **`Organization plan: Read-only`** organization permissions, Insights, the
+  API and MCP report what an organization has left of this month's
+  included GitHub Actions use. The **`Plan: Read-only`** account permission does
+  the same for your linked personal account. See
   [Read the GitHub Actions allowance](docs/actions-allowance.md).
 - **Optional: advisories.** Read-only access is enough. The GitHub App reads
   Dependabot alerts with **`Dependabot alerts: Read-only`**. Alerts must also be
