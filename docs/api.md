@@ -129,6 +129,11 @@ merged, and its branch is kept. A merge stack job stops at a queued member. If
 that member is the last one, the job is `done` with `merged` one short and a
 `message` saying it's in the queue.
 
+A pull request's `mergeQueuePlace` says where it stands: `queued` with a
+`position`, or `dropped` with a `reason` once it left without merging. It's
+absent otherwise. Neither state lists `merge` or `auto_merge` in
+`allowedActions`.
+
 `GET/POST/DELETE /api/v1/mcp` sits outside this contract — it's the MCP
 Streamable HTTP transport (JSON-RPC over HTTP, not a REST resource
 `redocly`/OpenAPI describes), not a plain request/response endpoint. See

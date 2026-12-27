@@ -223,7 +223,8 @@ func (a *Aggregator) runAutoUpdateBranch(ctx context.Context, snap Snapshot) {
 		}
 		// Nothing can be done with a draft (#791), and its branch is still
 		// being worked on.
-		if !pr.Behind || pr.Draft {
+		// A queued one is left alone: a new commit takes it out of the queue.
+		if !pr.Behind || pr.Draft || pr.queued() {
 			continue
 		}
 		// Both leave a release-please pull request to its own switch.

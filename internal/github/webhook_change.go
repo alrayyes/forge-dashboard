@@ -126,7 +126,16 @@ type webhookBody struct {
 	} `json:"deployment_status"`
 
 	WorkflowRun *webhookRun `json:"workflow_run"`
+	// Reason is why a dequeued delivery's pull request left its merge queue, and
+	// Sender who caused the delivery.
+	Reason string `json:"reason"`
+	Sender struct {
+		Login string `json:"login"`
+	} `json:"sender"`
 	PullRequest *struct {
+		Head struct {
+			SHA string `json:"sha"`
+		} `json:"head"`
 		Number    int            `json:"number"`
 		Merged    *bool          `json:"merged"`
 		Title     string         `json:"title"`
@@ -467,6 +476,7 @@ func (p *webhookBody) addItem(c *dashboard.RepoChange, body []byte) bool {
 	c.MilestonesStale = p.Issue != nil && p.PullRequest == nil && slices.Contains(milestoneCountActions, p.Action)
 	p.addStates(c, number, s)
 	p.carryItem(c)
+	p.addQueueMove(c)
 	if p.PullRequest != nil && p.Action == "closed" {
 		c.ClosedPullRequest = pulldelivery.Closed(c.Forge, c.Repo, body)
 	}

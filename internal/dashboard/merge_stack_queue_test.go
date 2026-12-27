@@ -31,5 +31,5 @@ func TestStackMerger_AQueuedLastMemberEndsTheJobDone(t *testing.T) {
 
 	assert.Equal(t, dashboard.MergeStackDone, job.Status)
 	assert.Equal(t, 2, job.Merged())
-	assert.Equal(t, "#3 was added to the merge queue and merges when the queue gets to it.", job.Message)
+	assert.Equal(t, "#3 was added to the merge queue. It merges if its checks pass there, and its row says so if the queue drops it.", job.Message)
 }

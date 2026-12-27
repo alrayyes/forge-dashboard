@@ -52,9 +52,9 @@ request on GitHub or Forgejo to see which one.
 
 ### A repository with a merge queue
 
-**Merge** adds the pull request to the queue. It stays on the board until the
-queue merges it, and its branch is kept. When GitHub refuses it, the board shows
-GitHub's own reason.
+**Merge** adds the pull request to the queue. A queued row has no **Merge**, and
+one the queue dropped says **Stopped** and why. See
+[Use a merge queue](use-a-merge-queue.md).
 
 ### Stopped
 

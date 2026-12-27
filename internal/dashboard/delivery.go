@@ -57,6 +57,12 @@ type RepoChange struct {
 	// the list of recently closed ones. Nil for any other delivery, and for one
 	// that says too little to list.
 	ClosedPullRequest *ClosedPullRequest
+	// QueueExit is a pull request leaving its merge queue without merging. Nil
+	// for any other delivery.
+	QueueExit *QueueExit
+	// QueueMoved says the repository's merge queue changed, so the places the
+	// other queued pull requests hold may have too.
+	QueueMoved bool
 }
 
 // OnlyMilestone says the change carries a milestone and names no row, so the
@@ -95,6 +101,9 @@ func (a *Aggregator) Delivered(c RepoChange) bool {
 	}
 	for _, f := range c.Facts {
 		a.reportDelivered(f)
+	}
+	if c.QueueExit != nil {
+		a.queueExited(c.Forge, c.Repo, *c.QueueExit)
 	}
 	a.recordOpenedAlert(c)
 	if a.announceSecretAlerts(c.Facts, c.Access != nil || c.AccessGone != "" || c.Package != nil || c.Release != nil) {

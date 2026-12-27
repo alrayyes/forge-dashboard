@@ -56,6 +56,7 @@ export type EventKey =
   | 'actionsAllowanceLow'
   | 'accessTokenExpiring'
   | 'vulnerabilityReported'
+  | 'ownDequeued'
   | 'accessChanged';
 
 export interface EventChoice {
@@ -167,6 +168,12 @@ export const EVENT_CHOICES: readonly EventChoice[] = [
     key: 'accessChanged',
     label: 'A deploy key or collaborator is added, or a repository goes public',
     hint: 'Once each. Not for what was already there.',
+    heard: true,
+  },
+  {
+    key: 'ownDequeued',
+    label: 'Your pull request drops out of the merge queue',
+    hint: 'When it leaves without merging. Not when it moves up or merges.',
     heard: true,
   },
 ];

@@ -15,14 +15,13 @@ Press again to stop.
 - **A main branch goes red.** Once while it stays red.
 - **It's green again.** Off by default. Replaces the red notice.
 - **Someone requests your review.**
-- **A new security alert opens.** Not for alerts already open. A dependency
+- **A new security alert opens.** Not for open ones. A dependency
   alert gives the count and the severity when known. A GitHub secret or code
   scanning alert names the repository, never the secret.
 - **A run waits for approval.** A held run or a waiting deployment,
   once; opens its checks. GitHub Apps need a
   [linked account](sign-in-with-a-forge-account.md) for deployments.
 - **[An access token expires soon](expiring-access-tokens-under-needs-you.md).**
-  On by default.
 - **A scheduled run fails.** Once until it passes. Nothing for a
   [hidden line](failed-scheduled-runs-under-needs-you.md), an ignored
   repository or a failure recorded before upgrading.
@@ -33,13 +32,14 @@ Press again to stop.
 - **Changes are requested on your pull request.**
 - **Checks fail on your pull request.** Once until they pass.
 - **Your pull request gets a merge conflict.**
+- **It drops out of the [merge queue](use-a-merge-queue.md)** (GitHub).
 - **Someone [mentions or assigns you](mentions-and-review-requests-under-needs-you.md#notifications)**
   (Forgejo).
 - **A vulnerability is reported privately** (GitHub).
 - **[Access grows](review-new-access.md).** A new deploy key or collaborator, or
   a repository made public.
 
-The three about your pull request skip drafts, dependency updates, hidden pull
+The four about your pull request skip drafts, dependency updates, hidden pull
 requests, and anything already open. On GitHub, they need a linked account.
 
 Runners, mirrors, mentions and reports are checked every 15 minutes, Forgejo
@@ -59,8 +59,8 @@ except scheduled runs, approvals, deployments, reports and access.
 Both notify only from Home Screen apps.
 
 1. In Safari, choose Share, **Add to Home Screen**.
-2. Open Forge Board there and sign in.
-3. Turn notifications on there.
+2. Open it and sign in.
+3. Turn notifications on.
 
 ## If the browser is blocking them
 

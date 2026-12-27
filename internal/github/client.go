@@ -2319,6 +2319,8 @@ type graphqlPullRequest struct {
 	ViewerCanEnableAutoMerge *bool `json:"viewerCanEnableAutoMerge"`
 	// IsMergeQueueEnabled says the base branch merges through a queue.
 	IsMergeQueueEnabled bool `json:"isMergeQueueEnabled"`
+	// MergeQueueEntry is null unless the pull request is in the queue.
+	MergeQueueEntry *graphqlMergeQueueEntry `json:"mergeQueueEntry"`
 	// The three review fields ride on the existing query, so review state
 	// costs no per-PR calls (#683). ReviewDecision is null when no review
 	// is required by branch protection; the two pointers being nil means
@@ -2674,6 +2676,7 @@ query($cursor: String, $since: DateTime) {
             }
             viewerCanEnableAutoMerge
             isMergeQueueEnabled
+            mergeQueueEntry { position state }
             reviewDecision
             reviewRequests(first: 20) {
               totalCount
@@ -2858,6 +2861,7 @@ const appRepoFieldsTemplate = `
         }
         viewerCanEnableAutoMerge
         isMergeQueueEnabled
+        mergeQueueEntry { position state }
         reviewDecision
         reviewRequests(first: 20) {
           totalCount
@@ -3194,6 +3198,19 @@ func (e graphqlErrorEntry) isBranchFailure(ctx context.Context, partial map[stri
 	return !onlyPermanentPartial(ctx) || e.permanent()
 }
 
+// refusedQueueEntry reports whether the error is GitHub not letting the caller
+// read a pull request's merge queue entry. The field is nullable, so the data
+// beside it is whole and the row goes without its queue chip. No App permission
+// is documented for it, so a refusal can't be ruled out.
+func (e graphqlErrorEntry) refusedQueueEntry(header http.Header) bool {
+	if !slices.Contains(e.Path, any("mergeQueueEntry")) || e.throttled(header) {
+		return false
+	}
+
+	return graphqlErrorKind(cmp.Or(e.Type, e.Extensions.Type)) == dashboard.ForgeErrorUnauthorized ||
+		strings.Contains(e.Message, integrationRefusal)
+}
+
 // permanent reports whether the error is GitHub saying the thing is not there
 // or not reachable for this caller, which it says the same way every time.
 func (e graphqlErrorEntry) permanent() bool {
@@ -3433,12 +3450,9 @@ func (c *Client) graphqlSend(ctx context.Context, query string, variables map[st
 		return nil, c.graphqlDecodeError(ctx, resp, err)
 	}
 	c.countGraphQLCost(ctx, envelope.Data)
-	failed := make(map[string]struct{})
-	for _, entry := range envelope.Errors {
-		if !entry.isBranchFailure(ctx, partial, resp.Header) {
-			return nil, c.graphqlQueryError(ctx, resp, entry)
-		}
-		failed[entry.alias()] = struct{}{}
+	failed, err := c.branchFailures(ctx, resp, partial, envelope.Errors)
+	if err != nil {
+		return nil, err
 	}
 	c.recordRequest(ctx, http.MethodPost, c.graphqlURL, resp.StatusCode, requestlog.OutcomeSuccess, rateLimitFromHeaders(resp.Header))
 	if out = target(out, resp); out == nil {
@@ -3450,6 +3464,24 @@ func (c *Client) graphqlSend(ctx context.Context, query string, variables map[st
 		forgereply.Warn(ctx, dashboard.ForgeGitHub, http.MethodPost, "/graphql", resp, err)
 
 		return nil, fmt.Errorf("github: decode graphql data: %w", err)
+	}
+
+	return failed, nil
+}
+
+// branchFailures sorts the errors of a 200 reply: the aliases that failed
+// alone, or the error that fails the whole request. A refused queue entry is
+// neither.
+func (c *Client) branchFailures(ctx context.Context, resp *http.Response, partial map[string]struct{}, entries []graphqlErrorEntry) (map[string]struct{}, error) {
+	failed := make(map[string]struct{})
+	for _, entry := range entries {
+		if entry.refusedQueueEntry(resp.Header) {
+			continue
+		}
+		if !entry.isBranchFailure(ctx, partial, resp.Header) {
+			return nil, c.graphqlQueryError(ctx, resp, entry)
+		}
+		failed[entry.alias()] = struct{}{}
 	}
 
 	return failed, nil
@@ -4907,6 +4939,7 @@ const pullRequestFields = `        number
         }
         viewerCanEnableAutoMerge
         isMergeQueueEnabled
+        mergeQueueEntry { position state }
         reviewDecision
         reviewRequests(first: 20) {
           totalCount

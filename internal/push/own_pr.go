@@ -15,6 +15,7 @@ const (
 	OwnChangesRequested OwnPullRequestKind = "own-changes"
 	OwnChecksFailed     OwnPullRequestKind = "own-checks"
 	OwnConflict         OwnPullRequestKind = "own-conflict"
+	OwnDequeued         OwnPullRequestKind = "own-dequeued"
 )
 
 // OwnPullRequest says the owner's pull request repo#number waits on them. It
@@ -29,6 +30,8 @@ func (s *Service) OwnPullRequest(ctx context.Context, forge dashboard.Forge, rep
 		what, wanted = "checks failed on your pull request", func(p Preferences) bool { return p.OwnChecksFailed }
 	case OwnConflict:
 		what, wanted = "your pull request has a merge conflict", func(p Preferences) bool { return p.OwnConflict }
+	case OwnDequeued:
+		what, wanted = "your pull request dropped out of the merge queue", func(p Preferences) bool { return p.OwnDequeued }
 	default:
 		return
 	}

@@ -7049,6 +7049,38 @@ components:
           format: int64
         showOnBoard:
           type: boolean
+    MergeQueuePlace:
+      type: object
+      description: |
+        A pull request's place in its GitHub merge queue, or why it left the
+        queue without merging. Absent on every other pull request.
+      required: [state]
+      properties:
+        state:
+          type: string
+          enum: [queued, dropped]
+        position:
+          type: integer
+          description: The position GitHub gives a queued pull request.
+        unmergeable:
+          type: boolean
+          description: GitHub says the queued pull request can't merge as it is.
+        reason:
+          type: string
+          x-extensible-enum:
+            [
+              checks_failed,
+              timeout,
+              conflict,
+              branch_rule,
+              cleared,
+              removed,
+              none,
+              other,
+            ]
+          description: |
+            Why a dropped pull request left. `none` is GitHub giving no reason,
+            `other` one this service doesn't know.
     WebhookEnsureRequest:
       type: object
       required: [forge, fullName]
@@ -10256,6 +10288,8 @@ components:
           oneOf:
             - type: "null"
             - $ref: "#/components/schemas/StackPosition"
+        mergeQueuePlace:
+          $ref: "#/components/schemas/MergeQueuePlace"
         stackedOn:
           description: |
             The open pull request this one is stacked on, or null when its

@@ -50,6 +50,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'merge',
   },
   {
+    slug: 'use-a-merge-queue',
+    title: 'Use a merge queue',
+    description: 'What a queued row says, and what happens when it drops out.',
+    group: 'merge',
+  },
+  {
     slug: 'bring-a-branch-up-to-date',
     title: 'Bring a branch up to date',
     description: 'Update a branch that is behind, or ask a bot to rebase it.',

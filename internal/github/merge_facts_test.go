@@ -25,6 +25,8 @@ type mergeRepo struct {
 	linear http.HandlerFunc
 	// classic answers the classic protection read; nil refuses it.
 	classic http.HandlerFunc
+	// errors are sent beside the data, as GitHub does for a refused field.
+	errors  []map[string]any
 	reads   atomic.Int32
 	queries []string
 }
@@ -76,7 +78,7 @@ func (m *mergeRepo) server(t *testing.T) *httptest.Server {
 		default:
 			data["repository"] = repo
 		}
-		writeJSON(t, w, map[string]any{"data": data})
+		writeJSON(t, w, map[string]any{"data": data, "errors": m.errors})
 	})
 	mux.HandleFunc("/repos/alrayyes/a/branches/main/protection", func(w http.ResponseWriter, r *http.Request) {
 		m.reads.Add(1)

@@ -28,6 +28,27 @@ test('an unarmed row with nothing to wait on has no chip', () => {
   expect(chips.autoMergeWaitChip(pr())).toBeNull();
 });
 
+test('a queued row draws where it stands, over an armed auto-merge', () => {
+  const place = { mergeQueuePlace: { state: 'queued', position: 3 } };
+  const chips = setUp();
+  const row = { ...armed('waiting', 'checks_pending'), ...place };
+  expect(chips.autoMergeWaitChip(row as PullRequestItem)).toBeNull();
+  const chip = chips.unarmedWaitChip(pr(place as Partial<PullRequestItem>));
+  expect(chip?.textContent).toContain('In merge queue');
+  expect(chip?.textContent).toContain('Position 3');
+  expect(tipOf(chip ?? null)).toContain('when its turn comes');
+});
+
+test('a dropped row draws no wait chip', () => {
+  const chips = setUp({ rowWaitOf: () => null });
+  const row = {
+    ...armed('waiting', 'checks_pending'),
+    mergeQueuePlace: { state: 'dropped' },
+  } as PullRequestItem;
+  expect(chips.autoMergeWaitChip(row)).toBeNull();
+  expect(chips.unarmedWaitChip(row)).toBeNull();
+});
+
 test('a wait on the forge draws a chip named for the row', () => {
   const chip = setUp({ rowWaitOf: () => 'conflict-check' }).unarmedWaitChip(
     pr(),

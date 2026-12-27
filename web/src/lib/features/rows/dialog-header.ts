@@ -3,6 +3,9 @@
 // two cannot drift: the CI slot and the merge state first, the attributes (the
 // row's cluster, then labels and the release version) below the title.
 import type { PullRequestItem } from '#lib/data/wire.js';
+import { forgeLabelOf } from '#lib/forges.js';
+import { queuedDetails } from '#lib/merge-queue.js';
+import { isQueued } from '#lib/row-state.js';
 import { shippedModel } from '#lib/shipped-in.js';
 import { labelChips } from '#lib/ui/attr-chip-model.js';
 import { el } from '#lib/ui/dom.js';
@@ -140,6 +143,9 @@ export function createDialogHeader<Related>(page: DialogHeaderPage<Related>) {
 
   function dialogStatus(item: PullRequestItem): HTMLElement | null {
     if (page.isSettled(item)) return null;
+    // Nothing else is waited on while the merge queue has it (#8765).
+    if (item.mergeQueuePlace && isQueued(item))
+      return queuedDetails(item.mergeQueuePlace, forgeLabelOf(item.forge));
     const status = statusArea(item);
     if (page.hasAutoMergeSwitch(item)) return status;
     const armed = autoMergeDetails(item, status);

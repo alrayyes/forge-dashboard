@@ -6,6 +6,7 @@ if one goes missing. A missing event slows part of the board.
 | What changes                                      | GitHub events                                      | Forgejo events                                     |
 | ------------------------------------------------- | -------------------------------------------------- | -------------------------------------------------- |
 | A pull request opens, closes or changes labels    | Pull requests                                      | Pull Request                                       |
+| A pull request joins or leaves a merge queue      | Pull requests                                      | not tracked                                        |
 | An issue opens or closes                          | Issues                                             | Issue                                              |
 | A milestone changes                               | Milestones                                         | none: waits for the next poll                      |
 | A sub-issue or blocker is added or removed        | Sub-issues, Issue dependencies                     | none                                               |
@@ -32,14 +33,13 @@ if one goes missing. A missing event slows part of the board.
 
 ## CI is two events on GitHub
 
-**Statuses** is the older commit-status API, which most third-party CI still
-posts to. **Check runs** cover GitHub Actions and any App-based check. Without
+**Statuses** is the older API most third-party CI posts to. **Check runs** cover
+GitHub Actions and any App-based check. Without
 one, a pull request whose checks come from the other won't update its CI colour
 until the next poll. Everything else still updates live.
 
-A workflow run held for approval creates no check run, so the hook also
-subscribes to **Workflow runs**. Check suites and workflow jobs are left out,
-because check runs already report what they would.
+A held workflow run creates no check run, hence **Workflow runs**. Check suites
+and workflow jobs are left out: check runs report the same.
 
 ## CI on Forgejo
 

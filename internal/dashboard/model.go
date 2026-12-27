@@ -490,6 +490,9 @@ type PullRequest struct {
 	// MergeQueue says the base branch merges through a queue, so a merge adds
 	// the pull request to it. Server-side only.
 	MergeQueue bool `json:"-"`
+	// MergeQueuePlace is the pull request's place in the merge queue, or why it
+	// left the queue without merging. Nil for every other pull request.
+	MergeQueuePlace *MergeQueuePlace `json:"mergeQueuePlace,omitempty"`
 	// AutoUpdateFailure is why the last automatic update of this branch
 	// didn't go through, nil when none failed. Server-side only: the API
 	// serves it under autoUpdate.
