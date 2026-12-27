@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.27.1](https://github.com/alrayyes/forge-dashboard/compare/v26.27.0...v26.27.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **web:** dash a forge with nothing from outside contributors ([#8885](https://github.com/alrayyes/forge-dashboard/issues/8885)) ([8377fa7](https://github.com/alrayyes/forge-dashboard/commit/8377fa7c3088752ef099624d3e6d8fcc4d377328))
+
 ## [26.27.0](https://github.com/alrayyes/forge-dashboard/compare/v26.26.0...v26.27.0) (2026-12-27)
 
 
