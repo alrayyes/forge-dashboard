@@ -28,7 +28,7 @@ installation's page:
 For your own account:
 
 1. Under **Account permissions**, set **Plan** to **Read-only** and save.
-   An App made from Settings already asks for it.
+   An App made from Settings already asks for it; add it by hand on an older one.
 2. If you added it, authorize the App again, or the permission has no effect.
    GitHub sends no email. Already linked? Disconnect GitHub on **Account**,
    then link it.
