@@ -46,11 +46,7 @@ func (w *WaitingWatch) checkAllowance(ctx context.Context, prefs push.Preference
 	}
 	w.allowanceNext = at.Add(allowanceWatchEvery)
 
-	allowance, err := resolveActionsAllowanceExcept(ctx, w.deps, func(in settings.Installation) bool {
-		// A failed installation's repositories are missing from the board too.
-		return told[allowanceAccountName(in)] || slices.ContainsFunc(github.FailedInstallations,
-			func(f dashboard.FailedInstallation) bool { return f.InstallationID == in.ID })
-	})
+	allowance, err := resolveActionsAllowanceExcept(ctx, w.deps, unaskedAccounts(told, github))
 	if err != nil {
 		slog.WarnContext(ctx, "allowance watch: could not read the allowance", "error", err)
 
@@ -71,6 +67,16 @@ func (w *WaitingWatch) checkAllowance(ctx context.Context, prefs push.Preference
 			w.deps.Push.ActionsAllowanceLow(sendCtx, a.Account)
 			cancel()
 		}
+	}
+}
+
+// unaskedAccounts picks the installations the watch doesn't ask about: the ones
+// already told of this month, and the failed ones, whose repositories are
+// missing from the board.
+func unaskedAccounts(told map[string]bool, github dashboard.ForgeHealth) func(settings.Installation) bool {
+	return func(in settings.Installation) bool {
+		return told[allowanceAccountName(in)] || slices.ContainsFunc(github.FailedInstallations,
+			func(f dashboard.FailedInstallation) bool { return f.InstallationID == in.ID })
 	}
 }
 
