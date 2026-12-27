@@ -25,6 +25,7 @@ const CHOICES = {
   mentionedOrAssigned: true,
   deploymentFailed: true,
   actionsAllowanceLow: true,
+  vulnerabilityReported: true,
 };
 const SUB = {
   endpoint: 'https://push.example.test/abc',
@@ -304,6 +305,7 @@ test('the newer switches show what is saved and turn off', async () => {
     'Someone mentions or assigns you',
     'A deployment fails',
     'Included Actions use runs low',
+    'A vulnerability is reported privately',
   ]) {
     expect(named(label).getAttribute('aria-checked')).toBe('true');
     named(label).click();
@@ -323,6 +325,7 @@ test('the newer switches show what is saved and turn off', async () => {
     mentionedOrAssigned: false,
     deploymentFailed: false,
     actionsAllowanceLow: false,
+    vulnerabilityReported: false,
   });
   await clean();
 });

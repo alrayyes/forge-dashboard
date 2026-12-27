@@ -25,6 +25,7 @@ const CHOICES: Choices = {
   mentionedOrAssigned: true,
   deploymentFailed: true,
   actionsAllowanceLow: true,
+  vulnerabilityReported: true,
 };
 const SUB = {
   endpoint: 'https://push.example.test/abc',

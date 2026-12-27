@@ -53,7 +53,8 @@ export type EventKey =
   | 'ownConflict'
   | 'mentionedOrAssigned'
   | 'deploymentFailed'
-  | 'actionsAllowanceLow';
+  | 'actionsAllowanceLow'
+  | 'vulnerabilityReported';
 
 export interface EventChoice {
   key: EventKey;
@@ -146,6 +147,12 @@ export const EVENT_CHOICES: readonly EventChoice[] = [
     key: 'actionsAllowanceLow',
     label: 'Included Actions use runs low',
     hint: 'Once a month for each account, under 20% left.',
+    heard: true,
+  },
+  {
+    key: 'vulnerabilityReported',
+    label: 'A vulnerability is reported privately',
+    hint: 'Once per report. Not for the ones already waiting.',
     heard: true,
   },
 ];

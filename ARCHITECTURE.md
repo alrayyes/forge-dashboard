@@ -662,12 +662,13 @@ One Go binary serves all of it. `web/` builds to static files that
 
 `internal/push` tells the owner's devices about what needs them. A browser
 subscribes with the server's VAPID public key and `PUT`s the subscription to
-`/api/v1/settings/notifications/subscription`. The fourteen choices (a main branch
+`/api/v1/settings/notifications/subscription`. The fifteen choices (a main branch
 goes red, it is green again, a review is requested, a security alert opens, a
 run waits for approval, a scheduled run fails, a runner goes offline, a push
 mirror starts failing, a deployment fails, your own pull request gets changes
-requested, fails its checks or conflicts, a mention or assignment, and an
-account's included Actions use runs low) apply to every device alike.
+requested, fails its checks or conflicts, a mention or assignment, an
+account's included Actions use running low, a private vulnerability report)
+apply to every device alike.
 `GET` and `PUT` on `/api/v1/settings/notifications` read and save them. The
 routes take a browser session only. `internal/settings` keeps the devices, the
 choices and the key pair, with the private key sealed with `ENCRYPTION_KEY`.
@@ -989,10 +990,18 @@ only while a device is subscribed and the switch is on, and only for accounts
 not yet told this UTC month. It waits until GitHub has been read, since an
 unknown repository counts as private. What was told is kept in SQLite.
 
+It reads the private vulnerability reports too (`internal/api/report_watch.go`),
+and again when a `repository_advisory` delivery nudges it, after the delivery
+dropped what was cached. Told reports and the repositories already read are kept
+in the database. A repository's first answer is silent, a refused or failed read
+says nothing, and a hidden report is marked told. While GitHub is starting,
+unreachable or missing an installation, only an ignored repository is forgotten.
+The notice opens the repository's security alerts.
+
 ### Notices about failed deployments
 
-The same snapshots carry each default-branch row's deployments, so this asks no
-forge anything either. A `deployment_status` delivery drops the repository's
+The board's snapshots carry each default-branch row's deployments, so this asks
+no forge anything. A `deployment_status` delivery drops the repository's
 kept answer and has the repository fetched, and that fetch reads its
 deployments again, whether or not a page is open. An environment is told once,
 kept in SQLite until a deployment to it succeeds. A row on saved data, or whose

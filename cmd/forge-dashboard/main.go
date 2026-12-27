@@ -539,6 +539,7 @@ func startWaitingWatch(ctx context.Context, deps *api.Deps) {
 	deps.RunnerWatch = &dashboard.RunnerWatch{}
 	deps.MirrorReads = api.NewMirrorReads()
 	deps.NoticeReads = api.NewNoticeReads()
+	deps.ReportDelivered = api.NewNudge()
 	go api.NewWaitingWatch(*deps).Run(ctx)
 }
 
