@@ -7,6 +7,10 @@ export {
   codeAlertsOf,
   createCodeScanningAlerts,
 } from './code-scanning-alerts.js';
+export {
+  createForgeNotifications,
+  type ForgeNotification,
+} from './forge-notifications.js';
 export { type HideItem, hideNeedsYou, unhideNeedsYou } from './hiding.js';
 export { default as NeedsYou } from './NeedsYou.svelte';
 export {

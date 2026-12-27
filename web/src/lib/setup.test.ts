@@ -132,6 +132,12 @@ describe('error codes', () => {
   });
 });
 
+test('a forge that kept the old access says to revoke it first', () => {
+  expect(setupErrorMessage('grant_exists')).toBe(
+    'Forgejo still has the board’s old access, so nothing changed. Revoke the board’s access in Forgejo first, then sign in again.',
+  );
+});
+
 describe('GitHub steps', () => {
   test('no app anywhere: setting one up is step 1, and there are four steps', () => {
     const v = githubView(withGitHub({ configured: false }));

@@ -16,7 +16,7 @@ const flat = readFileSync(join(root, 'docs', `${SLUG}.md`), 'utf8').replace(
 const source = (path: string) => readFileSync(join(root, path), 'utf8');
 
 const CHIPS = 'web/src/lib/features/rows/row-chips.ts';
-const COPY = 'web/src/lib/forge-copy.ts';
+const APPROVE = 'web/src/lib/features/pipeline/ApproveRuns.svelte';
 const CHECKS = 'web/src/lib/pipeline-checks.ts';
 const LOG = 'web/src/lib/run-log.ts';
 const ALLOWED = 'internal/dashboard/allowed_actions.go';
@@ -31,12 +31,8 @@ const QUOTES: [string, string, string, string][] = [
     "'Waiting for workflow approval'",
     '`Waiting for workflow approval`',
   ],
-  [
-    'the approve link',
-    COPY,
-    '`Approve on ${name(forge)}`',
-    '**Approve on {forge}**',
-  ],
+  ['the confirm button', APPROVE, 'Yes, approve run', '**Yes, approve run**'],
+  ['the button that steps back', APPROVE, 'Not now', '**Not now**'],
   [
     'the locked Merge button',
     ALLOWED,

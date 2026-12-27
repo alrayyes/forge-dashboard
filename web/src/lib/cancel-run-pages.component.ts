@@ -189,7 +189,7 @@ test('the board offers Cancel run when the server lists cancel_run for the row',
   await boardDialog([{ action: 'cancel_run' }]);
 
   await expect
-    .element(page.getByRole('button', { name: 'Cancel run: ci' }))
+    .element(page.getByRole('button', { name: 'Cancel run…' }))
     .toBeVisible();
 });
 
@@ -266,6 +266,6 @@ test('the Main branches dialog offers it too, with no allowed-actions list to as
     .click();
 
   await expect
-    .element(page.getByRole('button', { name: 'Cancel run: ci' }))
+    .element(page.getByRole('button', { name: 'Cancel run…' }))
     .toBeVisible();
 });

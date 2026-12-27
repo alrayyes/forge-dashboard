@@ -14,12 +14,13 @@ import (
 // compared releases.
 const maxComparedFacts = 1000
 
-// rememberCompared keeps p, the newest per branch, and forgets what has
+// rememberCompared keeps p, the newest per branch, beside those of its branch
+// whose difference a later delivery may still explain, and forgets what has
 // expired.
 func (b *board) rememberCompared(p pendingFact, at time.Time) {
 	f := p.fact
 	kept := slices.DeleteFunc(slices.Clone(b.compared), func(o pendingFact) bool {
-		return at.Sub(o.at) >= pendingLife || o.fact.Forge == f.Forge && o.fact.Repo == f.Repo && o.fact.Branch == f.Branch
+		return at.Sub(o.at) >= pendingLife || len(o.differed) == 0 && o.fact.sameBranch(f)
 	})
 	if len(kept) >= maxComparedFacts {
 		kept = kept[len(kept)-maxComparedFacts+1:]
@@ -28,12 +29,22 @@ func (b *board) rememberCompared(p pendingFact, at time.Time) {
 }
 
 // alreadyCompared says whether f is a push that was compared, or one the
-// compared push of its branch followed.
+// compared push of its branch followed. Only the newest of a branch is asked
+// what it followed: an older one kept for its difference says nothing of where
+// the branch has been since.
 func (b *board) alreadyCompared(f Fact, at time.Time) bool {
-	return slices.ContainsFunc(b.compared, func(o pendingFact) bool {
-		return at.Sub(o.at) < pendingLife && o.fact.Forge == f.Forge && o.fact.Repo == f.Repo && o.fact.Branch == f.Branch &&
-			(o.fact == f || o.fact.followed(f))
-	})
+	newest := true
+	for _, o := range slices.Backward(b.compared) {
+		if at.Sub(o.at) >= pendingLife || !o.fact.sameBranch(f) {
+			continue
+		}
+		if o.fact == f || newest && o.fact.followed(f) {
+			return true
+		}
+		newest = false
+	}
+
+	return false
 }
 
 // followed says whether f is a push the push o came after, that arrived late.

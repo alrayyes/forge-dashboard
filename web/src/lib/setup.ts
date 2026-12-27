@@ -27,6 +27,8 @@ const ERROR_MESSAGES: Record<string, string> = {
     'Linking was cancelled or denied, so nothing was saved. Start again when you are ready.',
   invalid_state:
     'That sign-in link had expired or was not started here, so nothing was saved. Start again.',
+  grant_exists:
+    'Forgejo still has the board’s old access, so nothing changed. Revoke the board’s access in Forgejo first, then sign in again.',
   exchange_failed:
     'The forge did not accept the sign-in, so nothing was saved. Check the Client ID and the redirect URI, then try again.',
   account_unreadable:

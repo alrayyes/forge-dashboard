@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import {
   appConnectionCopy,
-  approveLinkCopy,
   autoMergeGroupNote,
   connectionsCaption,
   forgeNameList,
@@ -22,22 +21,6 @@ beforeEach(teachShippedForges);
 afterEach(resetForgeCapabilities);
 
 describe('forge copy comes from the label', () => {
-  test('the approve link names the forge it opens', () => {
-    registerForgeCapabilities([
-      { forge: 'gitea', capabilities: { label: 'Gitea' } },
-    ]);
-
-    expect(approveLinkCopy('gitea')).toEqual({
-      text: 'Approve on Gitea',
-      ariaLabel: 'Approve on Gitea (opens the checks page in a new tab)',
-    });
-    expect(approveLinkCopy('github').text).toBe('Approve on GitHub');
-  });
-
-  test('a forge with no label falls back to its id', () => {
-    expect(approveLinkCopy('mystery').text).toBe('Approve on mystery');
-  });
-
   test('the scheduled-on strings use the label', () => {
     registerForgeCapabilities([
       { forge: 'forgejo', capabilities: { label: 'Codeberg' } },

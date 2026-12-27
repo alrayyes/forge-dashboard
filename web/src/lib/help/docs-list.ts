@@ -441,6 +441,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'understand',
   },
   {
+    slug: 'mentions-and-review-requests-under-needs-you',
+    title: 'Mentions and review requests under Needs you',
+    description: 'Turn on Forgejo notifications, and when a line goes.',
+    group: 'understand',
+  },
+  {
     slug: 'review-new-access',
     title: 'Review new access',
     description:

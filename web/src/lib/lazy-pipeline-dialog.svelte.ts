@@ -39,9 +39,9 @@ export function lazyPipelineDialog(wanted: () => boolean) {
       dialog = drawn;
     },
     // A press that beats the dialog waits for it.
-    ready(open: () => void) {
-      if (dialog) open();
-      else void load().then(open);
+    ready<A extends unknown[]>(open: (...args: A) => void, ...args: A) {
+      if (dialog) open(...args);
+      else void load().then(() => open(...args));
     },
   };
 }

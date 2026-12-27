@@ -1,4 +1,5 @@
 <script module lang="ts">
+  import type { ApproveOffer } from "#lib/approve-run.js";
   // What a board hands the dialog to open it: a pull request, a bot's pull
   // request or a branch. The dialog owns the loading and error states, the
   // steps list, the live updates, the close and the way back to the opener; the
@@ -60,6 +61,8 @@
     cancel?: { forge: string; fullName: string; allowed?: () => boolean };
     // The branch a workflow run by hand starts from.
     runRef?: string;
+    // Offers Approve run for each run the server marks approvable.
+    approve?: ApproveOffer;
   };
 
   // Repositories whose token was refused permission to cancel, with the forge's
@@ -88,6 +91,7 @@
     type Subject,
   } from "#lib/check-feed.js";
   import CheckRunOutput from "#lib/CheckRunOutput.svelte";
+  import type CancelRunPicker from "./CancelRunPicker.svelte";
   import CiPill from "#lib/ui/CiPill.svelte";
   import DialogHeader from "#lib/ui/DialogHeader.svelte";
   import type { CiPillModel } from "#lib/ui/ci-pill-model.js";
@@ -111,7 +115,6 @@
   import {
     activeRuns,
     cancelLocksRepo,
-    cancelText,
     cancelRun,
     runStopped,
     runLabel,
@@ -152,6 +155,22 @@
   // What the forge said about the runs the checks belong to, as last sent.
   let runFacts = $state.raw<RunFacts[]>([]);
   let message = $state("");
+  // The approve buttons load with the first held run, which keeps them out of a
+  // page's first load. Kept from then on, with what was said about each run.
+  // No {#await}: it would pull Svelte's await runtime into that first load.
+  type Approve = typeof import("#lib/features/pipeline/ApproveRuns.svelte");
+  let ApproveRuns = $state.raw<Approve["default"]>();
+  $effect(() => {
+    if (ApproveRuns || !checks.some((c) => c.approvable)) return;
+    import("#lib/features/pipeline/ApproveRuns.svelte").then(
+      (module) => {
+        ApproveRuns = module.default;
+      },
+      () => {
+        staleNote = "Couldn't load the approve button. Reload to approve here.";
+      },
+    );
+  });
   // Stops following the row's list.
   let unwatch: (() => void) | null = null;
   // A dialog that is removed while open (a route change, a story torn down)
@@ -220,6 +239,10 @@
     message?: string;
   };
   let runStates = $state<Record<number, RunState>>({});
+  // The list of runs to cancel is open under the toolbar.
+  let pickerOpen = $state(false);
+  let Picker = $state.raw<typeof CancelRunPicker | null>(null);
+  let pickerProblem = $state("");
   // Bumped when a repository is locked, so the lock redraws.
   let lockTick = $state(0);
   // Bumped to draw the board's control again.
@@ -271,22 +294,94 @@
     return rows;
   });
 
-  function startCancel(run: ActiveRun) {
-    runStates[run.runId] = { phase: "confirm", run };
+  // The runs the button offers: not yet asked for, or still going after it was.
+  const cancellableRuns = $derived(
+    cancelLock
+      ? []
+      : runEntries.filter(
+          ({ state }) =>
+            !state || state.phase === "confirm" || state.phase === "stalled",
+        ),
+  );
+  const cancellable = $derived(cancellableRuns.length);
+  const pickerShown = $derived(pickerOpen && runEntries.length > 0);
+  // With the token refused and the list shut, the reason stands where the
+  // button was.
+  const lockedText = $derived(
+    cancelLock && !pickerShown && runs.length
+      ? `Cancel run${runs.length === 1 ? "" : "s"} isn't available. ${cancelLock}`
+      : "",
+  );
+
+  function focusIn(selector: string) {
     void tick().then(() =>
       dialog
-        .querySelector<HTMLElement>(`[data-cancel-confirm="${run.runId}"]`)
+        .querySelector<HTMLElement>(selector)
         ?.focus({ preventScroll: true }),
     );
   }
 
-  function keepRunning(run: ActiveRun) {
-    delete runStates[run.runId];
+  // Only one run is asked about at a time.
+  function dropQuestions() {
+    for (const [id, state] of Object.entries(runStates)) {
+      if (state.phase === "confirm") delete runStates[Number(id)];
+    }
+  }
+
+  function startCancel(run: ActiveRun, focus: boolean) {
+    dropQuestions();
+    runStates[run.runId] = { phase: "confirm", run };
+    if (focus) focusIn(`[data-cancel-confirm="${run.runId}"]`);
+  }
+
+  // With one run there is nothing to pick, so it opens on the question and
+  // focus stays on the button that opened it.
+  function togglePicker() {
+    if (pickerShown) return closePicker();
+    pickerOpen = true;
+    void loadPicker();
+    const [only, another] = cancellableRuns;
+    if (only && !another) startCancel(only.run, false);
+  }
+
+  // Loaded on the press: most dialogs are only read.
+  async function loadPicker() {
+    const row = target;
+    pickerProblem = "";
+    try {
+      Picker ??= (await import("./CancelRunPicker.svelte")).default;
+    } catch {
+      // Pressed in an earlier visit: nothing to say about this one.
+      if (row !== target) return;
+      pickerProblem = "Couldn't open the list. Reload the page.";
+      pickerOpen = false;
+      dropQuestions();
+    }
+  }
+
+  function closePicker() {
+    dropQuestions();
+    pickerOpen = false;
     void tick().then(() =>
-      dialog
-        .querySelector<HTMLElement>(`[data-cancel-run="${run.runId}"]`)
-        ?.focus({ preventScroll: true }),
+      (
+        dialog.querySelector<HTMLElement>("[data-cancel-toggle]") ??
+        dialog.querySelector<HTMLElement>(".pipeline-dialog-close")
+      )?.focus({ preventScroll: true }),
     );
+  }
+
+  function keepRunning(run: ActiveRun) {
+    if (runEntries.length === 1) return closePicker();
+    delete runStates[run.runId];
+    focusIn(`[data-cancel-run="${run.runId}"]`);
+  }
+
+  // Escape shuts the list first and the dialog second.
+  function escaped(event: Event) {
+    // The form hides the list, so Escape is the dialog's again.
+    if (event.target !== dialog || !pickerShown || form) return;
+    event.preventDefault();
+    closePicker();
   }
 
   async function confirmCancel(run: ActiveRun) {
@@ -329,6 +424,12 @@
     settle(row, SETTLE_TRIES);
   }
 
+  // Said aloud for every run given up on, and shown on each one's row.
+  const gaveUp = (list: ActiveRun[]) =>
+    settleRead
+      ? `${runsPhrase(list)} still running. The forge hasn't stopped ${list.length === 1 ? "it" : "them"} yet.`
+      : `Couldn't check whether ${runsPhrase(list, "or")} has stopped.`;
+
   // The forge takes a moment to stop a run, and the board's own snapshot may be
   // slower still, so read the checks again a few times until the run is gone.
   function settle(row: PipelineTarget | null, left: number) {
@@ -346,16 +447,10 @@
         runStates[state.run.runId] = {
           ...state,
           phase: "stalled",
-          message: settleRead
-            ? `${runsPhrase([state.run])} still running. The forge hasn't stopped it yet.`
-            : `Couldn't check whether ${runLabel(state.run)} has stopped.`,
+          message: gaveUp([state.run]),
         };
       }
-      speak(
-        settleRead
-          ? `${runsPhrase(runs)} still running. The forge hasn't stopped ${runs.length === 1 ? "it" : "them"} yet.`
-          : `Couldn't check whether ${runsPhrase(runs, "or")} stopped.`,
-      );
+      speak(gaveUp(runs));
       return;
     }
     settleTimer = setTimeout(async () => {
@@ -385,6 +480,8 @@
         finished.push(runLabel(state.run));
       }
     }
+    // With nothing left to list, the next run finds the list shut.
+    if (!runEntries.length) pickerOpen = false;
     const lines: string[] = [];
     if (stopped.length) {
       lines.push(
@@ -474,6 +571,8 @@
     excerpts = { ...next.warm?.excerpts };
     reads = next.warm?.reads ?? newExcerptReads();
     runStates = {};
+    pickerOpen = false;
+    pickerProblem = "";
     showSkipped = tabStorage()?.getItem(SKIPPED_KEY) === "1";
     passedChoice = undefined;
     clearTimeout(settleTimer);
@@ -1025,86 +1124,13 @@
   </ul>
 {/snippet}
 
-{#snippet cancelRow(run: ActiveRun, state: RunState | undefined)}
-  <div class="pipeline-run-cancel" data-testid="cancel-run-{run.runId}">
-    {#if state?.phase === "confirm"}
-      <div
-        class="pipeline-cancel-confirm"
-        role="group"
-        aria-label="Confirm cancelling {runLabel(run)}"
-      >
-        <p>
-          Cancel the whole run <strong>{runLabel(run)}</strong>? It stops
-          {run.jobs.length === 0
-            ? "everything still going in it."
-            : run.jobs.length === 1
-              ? `its one unfinished job: ${run.jobs[0]}.`
-              : `all ${run.jobs.length} of its unfinished jobs: ${run.jobs.join(", ")}.`}
-          This can't be undone.
-        </p>
-        <button
-          type="button"
-          class="row-action confirm"
-          data-cancel-confirm={run.runId}
-          onclick={() => confirmCancel(run)}
-        >
-          Yes, cancel run
-        </button>
-        <button
-          type="button"
-          class="row-action row-action-outlined"
-          onclick={() => keepRunning(run)}
-        >
-          Keep running
-        </button>
-      </div>
-    {:else if state?.phase === "cancelling"}
-      <p class="pipeline-rerun-status" role="status">
-        Cancelling {runLabel(run)}…
-      </p>
-    {:else if state?.phase === "stalled"}
-      <p class="pipeline-rerun-status" role="status">
-        {state.message}
-      </p>
-      <button
-        type="button"
-        class="row-action row-action-outlined"
-        data-cancel-run={run.runId}
-        onclick={() => startCancel(run)}
-      >
-        {cancelText(run)}
-      </button>
-    {:else if state?.phase === "cancelled"}
-      <p class="pipeline-rerun-status" role="status">
-        {runLabel(run)} was cancelled.
-      </p>
-    {:else if state?.phase === "refused"}
-      <p class="pipeline-cancel-refused" role="alert">
-        Couldn't cancel {runLabel(run)}: {state.message}
-      </p>
-    {:else if cancelLock}
-      <p class="pipeline-rerun-status">
-        {cancelText(run)} isn't available. {cancelLock}
-      </p>
-    {:else}
-      <button
-        type="button"
-        class="row-action row-action-outlined"
-        data-cancel-run={run.runId}
-        onclick={() => startCancel(run)}
-      >
-        {cancelText(run)}
-      </button>
-    {/if}
-  </div>
-{/snippet}
-
 <dialog
   bind:this={dialog}
   id="pipeline-dialog"
   class="pipeline-dialog"
   aria-labelledby="pipeline-dialog-title"
   onclose={closed}
+  oncancel={escaped}
   onclick={outside}
 >
   <DialogHeader
@@ -1181,25 +1207,66 @@
     {:else if checks.length === 0}
       <p class="pipeline-status">{target?.emptyText ?? ""}</p>
     {:else}
+      {#if target?.approve && ApproveRuns}
+        <!-- Another row starts with no question and nothing said. -->
+        {#key target}
+          <ApproveRuns
+            {checks}
+            offer={target.approve}
+            branch={target.branch}
+            forge={forgeLabel(target)}
+            {speak}
+            reread={() => target && void reread(target)}
+          />
+        {/key}
+      {/if}
       <div class="pipeline-controls" {@attach controls}></div>
-      {#if runEntries.length}
-        <div class="pipeline-runs">
-          {#each runEntries as { run, state } (run.runId)}
-            {@render cancelRow(run, state)}
-          {/each}
+      {#if skippedCount || cancellable || lockedText}
+        <div class="pipeline-toolbar">
+          {#if skippedCount}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={showSkipped}
+              class="pipeline-skip-switch"
+              onclick={toggleSkipped}
+            >
+              <span class="pipeline-skip-track" aria-hidden="true"></span>
+              Show skipped ({skippedCount})
+            </button>
+          {/if}
+          {#if cancellable}
+            <button
+              type="button"
+              class="row-action row-action-outlined pipeline-cancel-toggle"
+              data-cancel-toggle
+              aria-expanded={pickerShown}
+              aria-controls={pickerShown && Picker
+                ? "pipeline-cancel-picker"
+                : undefined}
+              onclick={togglePicker}
+            >
+              Cancel run{cancellable === 1 ? "" : `s (${cancellable})`}…
+            </button>
+          {/if}
+          {#if lockedText}
+            <p class="pipeline-rerun-status">{lockedText}</p>
+          {/if}
+          {#if pickerProblem}
+            <p class="pipeline-rerun-status" role="alert">{pickerProblem}</p>
+          {/if}
         </div>
       {/if}
-      {#if skippedCount}
-        <button
-          type="button"
-          role="switch"
-          aria-checked={showSkipped}
-          class="pipeline-skip-switch"
-          onclick={toggleSkipped}
-        >
-          <span class="pipeline-skip-track" aria-hidden="true"></span>
-          Show skipped ({skippedCount})
-        </button>
+      {#if Picker && runEntries.length}
+        <Picker
+          shut={!pickerShown}
+          entries={runEntries}
+          lock={pickerShown ? cancelLock : lockedText}
+          onchoose={(run) => startCancel(run, true)}
+          onkeep={keepRunning}
+          onconfirm={confirmCancel}
+          onclose={closePicker}
+        />
       {/if}
       {#each shownGroups as group (group.id)}
         {@const titleId = `pipeline-group-${group.id}`}
@@ -1341,26 +1408,19 @@
       flex: 0 0 auto;
     }
   }
-  .pipeline-runs {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    margin-bottom: 12px;
-  }
-  .pipeline-cancel-confirm {
+  .pipeline-toolbar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
+    margin-bottom: 8px;
   }
-  .pipeline-cancel-confirm p,
-  .pipeline-cancel-refused {
+  .pipeline-toolbar p {
     margin: 0;
-    flex-basis: 100%;
-    font-size: 0.78125rem;
   }
-  .pipeline-cancel-refused {
-    color: var(--critical);
+  .pipeline-cancel-toggle {
+    min-height: 44px;
+    margin-left: auto;
   }
   .pipeline-skip-switch,
   .pipeline-group-toggle {
@@ -1376,7 +1436,6 @@
     cursor: pointer;
   }
   .pipeline-skip-switch {
-    margin-bottom: 8px;
     font-size: 0.8125rem;
     color: var(--ink);
   }

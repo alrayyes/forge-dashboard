@@ -66,6 +66,48 @@ let rows: (typeof branch)[] = [branch];
 let alerts: (typeof alert & { hideId?: string; hidden?: boolean })[] = [];
 let reports: (typeof vulnerabilityReport)[] = [];
 let mirrors: unknown[] = [];
+let notices: Record<string, unknown>[] = [];
+let noticeStatus = 200;
+
+const notice = (over: Record<string, unknown> = {}) => ({
+  forge: 'forgejo',
+  fullName: 'demo-org/infra',
+  number: 97,
+  title: 'Update terraform to v1.12.3',
+  url: 'https://forge.example.test/demo-org/infra/pulls/97',
+  kind: 'mention',
+  isPullRequest: true,
+  at: new Date().toISOString(),
+  ...over,
+});
+
+// Hiding or restoring, as the server answers it.
+function answerHide(url: string, init?: RequestInit) {
+  asked.push([url, JSON.parse(String(init?.body))]);
+  const hidden = url.endsWith('/hide');
+  alerts = alerts.map((a) => ({ ...a, hidden }));
+  notices = notices.map((n) => ({ ...n, hidden }));
+  return new Response(null, { status: 204 });
+}
+
+// What each read of the page answers with, as things stand.
+const reads: Record<string, () => Response> = {
+  '/api/v1/secret-alerts': () => Response.json({ alerts }),
+  '/api/v1/push-mirrors': () => Response.json({ mirrors }),
+  '/api/v1/forge-notifications': () =>
+    Response.json(
+      { forgejo: 'on', notifications: notices },
+      { status: noticeStatus },
+    ),
+  '/api/v1/offline-runners': () => Response.json({ runners }),
+  '/api/v1/vulnerability-reports': () => Response.json({ reports }),
+  '/api/v1/main-branches': () =>
+    Response.json({
+      generatedAt: new Date().toISOString(),
+      forges: [],
+      branches: rows,
+    }),
+};
 
 beforeEach(async () => {
   teachShippedForges();
@@ -73,32 +115,17 @@ beforeEach(async () => {
   alerts = [alert];
   reports = [];
   mirrors = [];
+  notices = [];
+  noticeStatus = 200;
   runners = [];
   rows = [branch];
   asked = [];
   window.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input instanceof Request ? input.url : input);
-    if (url.includes('/api/v1/needs-you/')) {
-      asked.push([url, JSON.parse(String(init?.body))]);
-      alerts = alerts.map((a) => ({ ...a, hidden: url.endsWith('/hide') }));
-      return Promise.resolve(new Response(null, { status: 204 }));
-    }
-    if (url.includes('/api/v1/secret-alerts'))
-      return Promise.resolve(Response.json({ alerts }));
-    if (url.includes('/api/v1/push-mirrors'))
-      return Promise.resolve(Response.json({ mirrors }));
-    if (url.includes('/api/v1/offline-runners'))
-      return Promise.resolve(Response.json({ runners }));
-    if (url.includes('/api/v1/vulnerability-reports'))
-      return Promise.resolve(Response.json({ reports }));
-    if (url.includes('/api/v1/main-branches'))
-      return Promise.resolve(
-        Response.json({
-          generatedAt: new Date().toISOString(),
-          forges: [],
-          branches: rows,
-        }),
-      );
+    if (url.includes('/api/v1/needs-you/'))
+      return Promise.resolve(answerHide(url, init));
+    const found = Object.entries(reads).find(([path]) => url.includes(path));
+    if (found) return Promise.resolve(found[1]());
     return Promise.resolve(new Response('{}', { status: 404 }));
   }) as typeof fetch;
 });
@@ -349,4 +376,110 @@ test('a failed scheduled run alone is above the branches, and nothing says all i
     )
     .toBeVisible();
   expect(page.getByTestId('all-green').query()).toBeNull();
+});
+
+// Forge notifications that need the account (#8763).
+
+const PEOPLE = [
+  notice(),
+  notice({
+    fullName: 'demo-org/docs',
+    number: 64,
+    title: 'The backup page names the old server',
+    kind: 'assigned',
+    isPullRequest: false,
+    url: 'https://forge.example.test/demo-org/docs/issues/64',
+  }),
+  notice({
+    fullName: 'demo-org/docs',
+    number: 66,
+    title: 'Describe how to restore a backup',
+    kind: 'reviewRequest',
+    url: 'https://forge.example.test/demo-org/docs/pulls/66',
+  }),
+];
+const section = () => document.querySelector('.needs-you') as HTMLElement;
+const lineTexts = () =>
+  [...section().querySelectorAll('li')].map((li) =>
+    li.textContent?.replace(/\s+/g, ' ').trim(),
+  );
+
+test('each notification says why it needs you, links to it and keeps the board from all green', async () => {
+  alerts = [];
+  notices = PEOPLE;
+  await render(Branches);
+
+  await expect
+    .element(page.getByRole('heading', { name: /Needs you 3/ }))
+    .toBeVisible();
+  expect(lineTexts()).toEqual([
+    expect.stringContaining(
+      'You were mentioned in demo-org/infra#97. Update terraform to v1.12.3',
+    ),
+    expect.stringContaining(
+      'You’re assigned to demo-org/docs#64. The backup page names the old server',
+    ),
+    expect.stringContaining(
+      'Your review is requested on demo-org/docs#66. Describe how to restore a backup',
+    ),
+  ]);
+  const open = page.getByRole('link', { name: 'Open demo-org/infra#97' });
+  await expect
+    .element(open)
+    .toHaveAttribute(
+      'href',
+      'https://forge.example.test/demo-org/infra/pulls/97',
+    );
+  expect(page.getByTestId('all-green').query()).toBeNull();
+  expect(section().classList.contains('needs-you-people')).toBe(true);
+});
+
+test('a notification comes after every other line, and the card stays red', async () => {
+  notices = [notice()];
+  await render(Branches);
+
+  await expect
+    .element(page.getByRole('heading', { name: /Needs you 2/ }))
+    .toBeVisible();
+  expect(lineTexts()[0]).toContain('Leaked secret');
+  expect(lineTexts()[1]).toContain('You were mentioned');
+  expect(section().classList.contains('needs-you-people')).toBe(false);
+});
+
+test('a notification can be hidden', async () => {
+  alerts = [];
+  notices = [notice({ hideId: 'n-1' })];
+  await render(Branches);
+
+  await page
+    .getByRole('button', { name: /More actions for .*demo-org\/infra#97/ })
+    .click();
+  await page.getByRole('menuitem', { name: 'Hide this', exact: true }).click();
+
+  await expect.poll(() => asked.length).toBe(1);
+  expect(asked[0]?.[0]).toContain('/api/v1/needs-you/hide');
+  expect(asked[0]?.[1]).toMatchObject({
+    items: [
+      {
+        kind: 'notification',
+        forge: 'forgejo',
+        fullName: 'demo-org/infra',
+        id: 'n-1',
+      },
+    ],
+  });
+});
+
+test('a notification read on the forge is gone when the page is shown again', async () => {
+  alerts = [];
+  notices = [notice()];
+  await render(Branches);
+  await expect
+    .element(page.getByText('You were mentioned in demo-org/infra#97.'))
+    .toBeVisible();
+
+  notices = [];
+  document.dispatchEvent(new Event('visibilitychange'));
+
+  await expect.element(page.getByTestId('all-green')).toBeVisible();
 });

@@ -321,8 +321,7 @@ test('on a phone the merge-state chip starts at the same place on every card', a
     const plain = layout[0]!.chip!;
     for (const row of layout) {
       expect.soft(row.chip, `chip ${row.number} at ${width}`).toBeTruthy();
-      // The Approve link sits before the chip; that card is checked below.
-      if (!row.chip || row.number === String(cards.length)) continue;
+      if (!row.chip) continue;
       // A chip too wide for the line starts the next one; else it sits
       // exactly where the first card's does.
       if (row.chip.x !== 0)
@@ -345,29 +344,21 @@ test('on a phone the merge-state chip starts at the same place on every card', a
         document.documentElement.clientWidth,
     );
     expect(overflow).toBe(0);
-    const middles = await rows.last().evaluate((row) => {
+    // The held card's Approve button is in the action bar under the status
+    // line, so the chip keeps that line to itself and stays on the card
+    // (#7108, #7578).
+    const held = await rows.last().evaluate((row) => {
       const rect = (selector: string) =>
         row.querySelector(selector)!.getBoundingClientRect();
-      const mid = (selector: string) => {
-        const b = rect(selector);
-        return b.y + b.height / 2;
-      };
       return {
-        ci: mid('.ci-slot'),
-        approve: mid('.approve-link'),
-        flags: mid('.status-flags'),
+        approveTop: rect('.row-action-approve').top,
+        flagsBottom: rect('.status-flags').bottom,
         chipRight: rect('.status-flags .merge-pill').right,
         cellRight: rect('.status-cell').right,
       };
     });
-    // The chip never runs past the card (#7578). It shares the Approve
-    // link's line when it fits beside it; else the box takes the next line
-    // under the link, whole, instead of the chip spilling out (#7108).
-    expect(middles.chipRight).toBeLessThanOrEqual(middles.cellRight + 1);
-    if (Math.abs(middles.flags - middles.approve) > 1)
-      expect(middles.flags).toBeGreaterThan(middles.approve);
-    if (width === 390)
-      expect(Math.abs(middles.approve - middles.ci)).toBeLessThanOrEqual(1);
+    expect(held.chipRight).toBeLessThanOrEqual(held.cellRight + 1);
+    expect(held.approveTop).toBeGreaterThanOrEqual(held.flagsBottom - 1);
   }
 
   for (const theme of ['light', 'dark'] as const) {
