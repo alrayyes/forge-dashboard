@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.25.0](https://github.com/alrayyes/forge-dashboard/compare/v26.24.2...v26.25.0) (2026-12-27)
+
+
+### Features
+
+* copy a failed scheduled run's details from Needs you ([#8870](https://github.com/alrayyes/forge-dashboard/issues/8870)) ([a9199db](https://github.com/alrayyes/forge-dashboard/commit/a9199db43fc49cf3e932c6ff99c6b7caf45375a2))
+
 ## [26.24.2](https://github.com/alrayyes/forge-dashboard/compare/v26.24.1...v26.24.2) (2026-12-27)
 
 
