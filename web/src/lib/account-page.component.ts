@@ -405,3 +405,160 @@ test('a linked GitHub account says it posts the Dependabot commands', async () =
     )
     .toBeVisible();
 });
+
+// Forgejo notifications are turned on from here, in two steps (#8763).
+
+const FORGEJO = {
+  ...NOTHING,
+  forgejoUrl: 'https://forge.example.test',
+  forgejoOAuthConnected: true,
+  forgejoLogin: 'demo-user',
+};
+const OFFER = 'Optional: show mentions, assignments and review requests';
+const NOTHING_CHANGED =
+  'Forgejo still has the board’s old access, so nothing changed. Do step 1 first, then sign in again.';
+const applications = () =>
+  [...document.querySelectorAll('a')].find((a) =>
+    a.textContent?.includes('Open Forgejo'),
+  ) as HTMLAnchorElement;
+
+const alerts = () =>
+  [...document.querySelectorAll('[role="alert"]')]
+    .map((e) => e.textContent?.replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+
+// Answers the two writes the box makes.
+function writes(
+  sent: { method: string; path: string; body?: string }[],
+  put = 204,
+) {
+  const read = window.fetch;
+  window.fetch = ((input: string, init?: RequestInit) => {
+    if (init?.method !== 'PUT' && init?.method !== 'POST')
+      return read(input, init);
+    sent.push({
+      method: init.method,
+      path: input,
+      body: init.body as string,
+    });
+    if (init.method === 'PUT')
+      return Promise.resolve(
+        new Response(put === 204 ? null : '{}', { status: put }),
+      );
+    return json({ authorizeUrl: '#authorize' });
+  }) as typeof fetch;
+}
+
+for (const width of [390, 768, 1280]) {
+  test(`a linked Forgejo is offered notifications in two steps at ${width}px`, async () => {
+    await page.viewport(width, 900);
+    await open({ settings: FORGEJO });
+    await expect
+      .element(page.getByRole('heading', { name: OFFER }))
+      .toBeVisible();
+    expect(applications().href).toBe(
+      'https://forge.example.test/user/settings/applications',
+    );
+    expect(applications().target).toBe('_blank');
+    // An inline link's padding covers the step's text above it.
+    expect(getComputedStyle(applications()).display).not.toBe('inline');
+    await expect
+      .element(page.getByRole('button', { name: 'Sign in again' }))
+      .toBeVisible();
+    await accessible();
+  });
+}
+
+test('opening step 1 records that notifications are being turned on', async () => {
+  const sent = await open({ settings: FORGEJO });
+  writes(sent);
+  await expect
+    .element(page.getByRole('heading', { name: OFFER }))
+    .toBeVisible();
+  applications().addEventListener('click', (e) => e.preventDefault());
+  applications().click();
+  await expect
+    .poll(() => sent.filter((s) => s.method === 'PUT'))
+    .toEqual([
+      {
+        method: 'PUT',
+        path: '/api/v1/connections/forgejo/notifications',
+        body: '{"turnOn":true}',
+      },
+    ]);
+});
+
+test('a step 1 that could not be recorded says so', async () => {
+  const sent = await open({ settings: FORGEJO });
+  writes(sent, 500);
+  await expect
+    .element(page.getByRole('heading', { name: OFFER }))
+    .toBeVisible();
+  applications().addEventListener('click', (e) => e.preventDefault());
+  applications().click();
+  await expect
+    .poll(() => alerts())
+    .toEqual([expect.stringContaining('couldn’t save')]);
+  await accessible();
+});
+
+test('step 2 signs in asking for notifications, and returns here', async () => {
+  const sent = await open({ settings: FORGEJO });
+  writes(sent);
+  await page.getByRole('button', { name: 'Sign in again' }).click();
+  await expect
+    .poll(() => sent.filter((s) => s.method === 'POST'))
+    .toEqual([
+      {
+        method: 'POST',
+        path: '/api/v1/connections/forgejo',
+        body: JSON.stringify({
+          instanceUrl: 'https://forge.example.test',
+          returnTo: 'account',
+          turnOnNotifications: true,
+        }),
+      },
+    ]);
+});
+
+test('step 2 before step 1 says nothing changed, and keeps the steps', async () => {
+  await open({
+    settings: FORGEJO,
+    search: '?error=grant_exists&forge=forgejo',
+  });
+  await expect.poll(() => alerts()).toEqual([NOTHING_CHANGED]);
+  await expect
+    .element(page.getByRole('heading', { name: OFFER }))
+    .toBeVisible();
+  await accessible();
+});
+
+test('after step 1 the rejected sign-in is offered alone', async () => {
+  await open({ settings: { ...FORGEJO, forgejoOAuthNeedsSignIn: true } });
+  await expect
+    .element(
+      page.getByRole('group', { name: 'Forgejo rejected the saved sign-in' }),
+    )
+    .toBeVisible();
+  expect(document.body.textContent).not.toContain(OFFER);
+  await accessible();
+});
+
+test('once notifications are on the box is gone and the card says so', async () => {
+  await open({ settings: { ...FORGEJO, forgejoNotifications: true } });
+  await expect
+    .element(
+      page.getByText(
+        'The board also shows your unread mentions, assignments and review requests under Needs you.',
+        { exact: false },
+      ),
+    )
+    .toBeVisible();
+  expect(document.body.textContent).not.toContain(OFFER);
+  await accessible();
+});
+
+test('an unlinked Forgejo is offered nothing', async () => {
+  await open({ settings: { ...FORGEJO, forgejoOAuthConnected: false } });
+  expect(document.body.textContent).not.toContain(OFFER);
+});

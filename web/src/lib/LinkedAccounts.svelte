@@ -3,6 +3,7 @@
   import { avatarSrc, noteImageFailed } from "#lib/avatar.js";
   import type { Schema } from "#lib/data/api.js";
   import ForgeMark from "#lib/ForgeMark.svelte";
+  import { setupErrorMessage } from "#lib/setup.js";
   import {
     ConnectionActions,
     ConnectionButton,
@@ -11,6 +12,7 @@
     type Disconnected,
     FORGE_NAMES,
     type Forge,
+    ForgejoNotifications,
     GitHubSignIn,
     onlyWayReason,
     RevokeWarning,
@@ -102,6 +104,20 @@
       !settings.forgejoOAuthConnected,
   );
 
+  // Linked and working, so notifications are either offered or already on.
+  const forgejoWorks = $derived(
+    settings.forgejoOAuthConnected && !settings.forgejoOAuthNeedsSignIn,
+  );
+  const offered = $derived(forgejoWorks && !settings.forgejoNotifications);
+
+  // Signing in before the old access was revoked changes nothing, and here
+  // the steps to name are on the card.
+  const returned = $derived(
+    offered && signInReturn?.message === setupErrorMessage("grant_exists")
+      ? "Forgejo still has the board’s old access, so nothing changed. Do step 1 first, then sign in again."
+      : signInReturn?.message,
+  );
+
   let failedAvatar = $state("");
   let problem = $state<Partial<Record<Forge, string>>>({});
   let disconnectError = $state<Partial<Record<Forge, string>>>({});
@@ -110,14 +126,18 @@
   let again = $state<Forge | null>(null);
   const rows = $state<Partial<Record<Forge, HTMLElement>>>({});
 
-  async function signInAgain(forge: Forge) {
+  async function signInAgain(forge: Forge, turnOnNotifications?: true) {
     again = forge;
     problem[forge] = "";
     const failed = await startSignIn(
       forge,
       forge === "github"
         ? { returnTo: "account" }
-        : { instanceUrl: settings.forgejoUrl ?? "", returnTo: "account" },
+        : {
+            instanceUrl: settings.forgejoUrl ?? "",
+            returnTo: "account",
+            turnOnNotifications,
+          },
     );
     if (!failed) return;
     again = null;
@@ -193,7 +213,7 @@
       </div>
 
       {#if signInReturn?.message && signInReturn.forge === forge}
-        <p class="problem" role="alert">{signInReturn.message}</p>
+        <p class="problem" role="alert">{returned}</p>
       {/if}
 
       {#if forge === "github"}
@@ -208,6 +228,10 @@
           Forgejo has no App: this account is also how the board reads your
           Forgejo repositories. Disconnecting it stops the board reading
           Forgejo.
+          {#if forgejoWorks && settings.forgejoNotifications}
+            The board also shows your unread mentions, assignments and review
+            requests under Needs you.
+          {/if}
         </p>
       {:else}
         <p>
@@ -252,6 +276,14 @@
             </p>
           {/snippet}
         </WarningNote>
+      {/if}
+
+      {#if forge === "forgejo" && offered}
+        <ForgejoNotifications
+          instanceUrl={settings.forgejoUrl ?? ""}
+          busy={again === forge}
+          onsignin={() => signInAgain(forge, true)}
+        />
       {/if}
 
       {#if account.linked}
