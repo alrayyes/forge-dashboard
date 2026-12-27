@@ -11,7 +11,11 @@
   import { pipelineTarget } from "#lib/pipeline-target.js";
   import { runSignature } from "#lib/pipeline-live.js";
   import type { Check } from "#lib/pipeline-checks.js";
-  import { healthFacts, splitStaleRows } from "#lib/forge-starting.js";
+  import {
+    healthFacts,
+    splitStaleRows,
+    startingRowsBanner,
+  } from "#lib/forge-starting.js";
   import { announceCauses, type CausesSeen } from "#lib/cause-announcement.js";
   import CiPill from "#lib/ui/CiPill.svelte";
   import ForgeBadge from "#lib/ui/ForgeBadge.svelte";
@@ -2066,12 +2070,7 @@
   {:else if data}
     {#if startingRows.length > 0}
       <div class="mb-banner" role="status" data-testid="starting-banner">
-        <p>
-          The app is starting up, so {startingRows.length === 1
-            ? "1 repository shows"
-            : `${startingRows.length} repositories show`} the status saved by the
-          last run until the first refresh answers. Those rows are marked stale.
-        </p>
+        <p>{startingRowsBanner(startingRows, data.forges ?? [])}</p>
       </div>
     {/if}
     {#if staleRows.length > 0}

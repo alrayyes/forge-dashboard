@@ -211,6 +211,9 @@ type Aggregator struct {
 	// which open the details dialogs with no forge read.
 	heldItems heldItemStore
 
+	// reconnect is set when this Aggregator was not built by a server start,
+	// see WithReconnect.
+	reconnect bool
 	// snapCache keeps the snapshot across restarts; nil keeps it in memory
 	// only. restored is set when the snapshot started from it, so a page
 	// has something to show without waiting for the first refresh.
@@ -1560,6 +1563,7 @@ func endStarting(h ForgeHealth) ForgeHealth {
 		return h
 	}
 	h.Starting = false
+	h.StartingReason = ""
 
 	return markUnreachable(h)
 }
@@ -2245,6 +2249,7 @@ func clearMarkWhenFresh(forges []ForgeHealth, repos []Repo, forge Forge) (out []
 	}
 	out = slices.Clone(forges)
 	out[i].Starting = false
+	out[i].StartingReason = ""
 	out[i].Cause = ""
 	out[i].RowsReadAt = nil
 	out[i].Reachable = true
