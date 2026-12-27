@@ -4,7 +4,11 @@
   // show in it and what the line reads.
   import { flushSync } from "svelte";
   import { PAGE_LINE_ID, pageSwitchLabel } from "#lib/auto-update.js";
-  import type { KeepKind, KeepOffer } from "./bulk-actions.js";
+  import {
+    type KeepKind,
+    type KeepOffer,
+    OPEN_FAILED,
+  } from "./bulk-actions.js";
   import type RebaseAllDialog from "./RebaseAllDialog.svelte";
   import type { RebaseAllLines } from "./RebaseAllDialog.svelte";
   import type RerunAllDialog from "./RerunAllDialog.svelte";
@@ -50,10 +54,11 @@
     return rerunAll ? undefined : confirms?.then(() => flushSync());
   }
 
-  function whenDrawn(open: () => void) {
+  // A press on a button whose dialog never arrived says so on its line.
+  function whenDrawn(kind: "update" | "rebase", open: () => void) {
     const wait = ready();
-    if (wait) void wait.then(open);
-    else open();
+    if (!wait) return open();
+    void wait.then(open, () => say(kind, OPEN_FAILED));
   }
 
   // Nothing opens on a page that draws no Rebase all.
@@ -62,7 +67,7 @@
     onconfirm: () => void,
     keep?: KeepOffer,
   ) {
-    whenDrawn(() => rebaseAll?.open(lines, onconfirm, keep));
+    whenDrawn("rebase", () => rebaseAll?.open(lines, onconfirm, keep));
   }
 
   // Nothing on a page that draws no Rerun.
@@ -76,7 +81,7 @@
     onconfirm: (shown: Row[], unticked: Row[]) => void,
     keep?: KeepOffer,
   ) {
-    whenDrawn(() =>
+    whenDrawn("update", () =>
       updateAll?.open(
         rows,
         onconfirm as (shown: UpdateAllRow[], unticked: UpdateAllRow[]) => void,
@@ -116,6 +121,8 @@
     {/if}
     <loaded.RerunAllDialog bind:this={rerunAll} />
   {/if}
+{:catch}
+  <!-- The page stands without them; a press says why nothing opened. -->
 {/await}
 
 <style>
