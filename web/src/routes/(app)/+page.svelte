@@ -217,6 +217,8 @@
     createPushMirrors,
     createSecretAlerts,
     leakedKeyCount,
+    type LineKind,
+    lineRefOf,
     alertPillText,
     codeAlertsOf,
     createCodeScanningAlerts,
@@ -247,6 +249,7 @@
   import { dropFromAddress } from "#lib/features/details/index.js";
   import {
     type NoticeTarget,
+    parseLineTarget,
     parseNoticeTarget,
     parseTapTarget,
     type TapTarget,
@@ -282,9 +285,13 @@
     codeAlertsLoaded = true;
   });
   let offlineRunners = $state.raw<OfflineRunner[]>([]);
-  const readOfflineRunners = createOfflineRunners(
-    (runners) => (offlineRunners = runners),
-  );
+  const readOfflineRunners = createOfflineRunners((runners) => {
+    offlineRunners = runners;
+    giveUp(
+      "runner",
+      runners.map((r) => lineRefOf("runner", r, r.hideId)),
+    );
+  });
   let accessTokens = $state.raw<ExpiringAccessToken[]>([]);
   const readAccessTokens = createAccessTokens(
     (tokens) => (accessTokens = tokens),
@@ -298,22 +305,36 @@
   let packages = $state.raw<PublishedPackage[] | null>(null);
   const readPackages = createPackages((list) => (packages = list));
   let pushMirrors = $state.raw<PushMirror[]>([]);
-  const readPushMirrors = createPushMirrors(
-    (mirrors) => (pushMirrors = mirrors),
-  );
+  const readPushMirrors = createPushMirrors((mirrors) => {
+    pushMirrors = mirrors;
+    giveUp(
+      "mirror",
+      mirrors.map((m) => lineRefOf("mirror", m, m.hideId)),
+    );
+  });
   let notifications = $state.raw<ForgeNotification[]>([]);
-  // The line a tapped mention or assignment asked for (#8763). One that the
-  // first list lacks has gone, and nothing takes the focus later.
-  let asked = $state.raw<NoticeTarget | null>(null);
-  const readForgeNotifications = createForgeNotifications((list) => {
-    notifications = list;
+  // The line of Needs you a tapped notification asked for (#8763, #8888). One
+  // that the first list lacks has gone, and nothing takes the focus later.
+  let asked = $state.raw<NoticeTarget | { line: string } | null>(null);
+  function giveUp(kind: LineKind, listed: string[]) {
     if (
       asked &&
+      "line" in asked &&
+      asked.line.startsWith(`${kind}:`) &&
+      !listed.includes(asked.line)
+    )
+      asked = null;
+  }
+  const readForgeNotifications = createForgeNotifications((list) => {
+    notifications = list;
+    const notice = asked && "number" in asked ? asked : null;
+    if (
+      notice &&
       !list.some(
         (n) =>
-          n.forge === asked?.forge &&
-          n.fullName === asked.fullName &&
-          n.number === asked.number,
+          n.forge === notice.forge &&
+          n.fullName === notice.fullName &&
+          n.number === notice.number,
       )
     )
       asked = null;
@@ -964,6 +985,7 @@
       refreshError = null;
     }
     const askedBeforeDone = firstRefresh.done !== true;
+    const stillFilling = firstRefresh.done === false;
     try {
       const res = await fetch("/api/v1/main-branches", {
         headers: { Accept: "application/json" },
@@ -971,6 +993,15 @@
       if (!res.ok) throw new BackendStatusError(res.status);
       const list = (await res.json()) as MainBranches;
       apply(list, asked);
+      // Rows can still be coming to a read asked while the first refresh runs.
+      // An empty list may only be unread, as for a tapped pipeline.
+      if (!stillFilling && firstRefresh.done !== false && list.branches.length)
+        giveUp(
+          "deployment",
+          failedDeployments(list.branches).map((d) =>
+            lineRefOf("deployment", d, d.environment),
+          ),
+        );
       emptyReadBeforeDone = askedBeforeDone && list.branches.length === 0;
     } catch (err) {
       noteLoadFailure(err, asked, initial);
@@ -1424,8 +1455,13 @@
     sort = mainSortFrom(saved.branches?.sort);
     page = currentPage();
     tapped = parseTapTarget(window.location.search);
-    asked = parseNoticeTarget(window.location.search);
-    if (asked) dropFromAddress("notice");
+    asked =
+      parseNoticeTarget(window.location.search) ??
+      parseLineTarget(window.location.search);
+    if (asked) {
+      dropFromAddress("notice");
+      dropFromAddress("line");
+    }
     // The cookie painted the page; the server copy is what a second browser
     // sees, and it wins as it does on the other pages (#353).
     loadStateFromServer().then((got) => {

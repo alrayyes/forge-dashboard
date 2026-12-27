@@ -25,6 +25,7 @@ say.
     resolveHiding,
   } from "./hiding.js";
   import type { AccessChange } from "./access-changes.js";
+  import { lineRefOf } from "./line-ref.js";
   import { type ExpiringAccessToken, expiryWords } from "./access-tokens.js";
   import { type SecretAlert, SECRET_WORKS } from "./secret-alerts.js";
   import type { ForgeNotification } from "./forge-notifications.js";
@@ -74,7 +75,10 @@ say.
     accessTokens?: ExpiringAccessToken[];
     // The item a tapped notification asked for. Its line is shown and focused
     // once it is listed, and `onasked` says so.
-    asked?: { forge: string; fullName: string; number: number } | null;
+    asked?:
+      | { forge: string; fullName: string; number: number }
+      | { line: string }
+      | null;
     onasked?: () => void;
     ago: (iso: string) => string;
     onSync?: (fullName: string) => Promise<PushMirrorSyncResult>;
@@ -421,15 +425,30 @@ say.
   let showHidden = $state(false);
   const showingHidden = $derived(showHidden && hiddenRows.length > 0);
 
+  // The name a tapped notification asks for a line by, where it can.
+  const askable = (line: Line) => {
+    switch (line.kind) {
+      case "notification":
+        return lineRef(line.notification);
+      case "runner":
+        return lineRefOf("runner", line.runner, line.runner.hideId);
+      case "mirror":
+        return lineRefOf("mirror", line.mirror, line.mirror.hideId);
+      case "deployment": {
+        const { deployment } = line;
+        return lineRefOf("deployment", deployment, deployment.environment);
+      }
+      default:
+        return undefined;
+    }
+  };
+
   // The line a tapped notification asked for is opened up, scrolled to and
   // focused, once.
   $effect(() => {
     if (!asked) return;
-    const ref = lineRef(asked);
-    const row = rows.find(
-      (r) =>
-        r.line.kind === "notification" && lineRef(r.line.notification) === ref,
-    );
+    const ref = "line" in asked ? asked.line : lineRef(asked);
+    const row = rows.find((r) => askable(r.line) === ref);
     if (!row) return;
     untrack(() => {
       if (row.hidden) showHidden = true;
@@ -549,9 +568,7 @@ say.
     class:needs-you-hidden={row.hidden}
     class:needs-you-warned={line.kind === "notification" ||
       line.kind === "token"}
-    {...line.kind === "notification"
-      ? { "data-line": lineRef(line.notification), tabindex: -1 }
-      : {}}
+    {...askable(line) ? { "data-line": askable(line), tabindex: -1 } : {}}
   >
     <span class="needs-you-icon" aria-hidden="true">
       <svg viewBox="0 0 16 16" focusable="false">

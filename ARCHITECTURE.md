@@ -975,10 +975,12 @@ is subscribed and the kind is on. It shares `RunnerWatch` and `MirrorReads`
 with the pages: a second mirror cache could clear the failure record the first
 had written, and with it a hide. What it has seen is kept in memory. The first
 answer from a repository is silent, and so is anything hidden under Needs you or
-on a repository ignored for pull requests. While a forge is only partly read
-(unreachable, starting or missing an installation), only an ignored repository
-is forgotten, the access change pruning leaves that forge alone apart from old
-age, and no auto-update choice is dropped as stale.
+on a repository ignored for pull requests. A runner, mirror or failed deployment
+notice opens `/?line=kind:forge:owner/name:item`, its line under Needs you.
+While a forge is only partly read (unreachable, starting or missing an
+installation), only an ignored repository is forgotten, the access change pruning
+leaves that forge alone apart from old age, and no auto-update choice is dropped
+as stale.
 
 The same watch reads the unread Forgejo notifications for mentions and
 assignments (`internal/api/notice_watch.go`), through the cache the page reads,

@@ -16,6 +16,7 @@ export {
   type ForgeNotification,
 } from './forge-notifications.js';
 export { type HideItem, hideNeedsYou, unhideNeedsYou } from './hiding.js';
+export { type LineKind, lineRefOf } from './line-ref.js';
 export { default as NeedsYou } from './NeedsYou.svelte';
 export {
   createOfflineRunners,

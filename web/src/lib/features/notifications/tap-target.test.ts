@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 import { teachShippedForges } from '../../forges-fixture.js';
-import { parseNoticeTarget, parseTapTarget } from './tap-target.js';
+import {
+  parseLineTarget,
+  parseNoticeTarget,
+  parseTapTarget,
+} from './tap-target.js';
 
 teachShippedForges();
 
@@ -48,5 +52,27 @@ describe('parseNoticeTarget', () => {
     ['an unknown forge', '?notice=nope%3Ademo-lab%2Fportal%2312'],
   ])('%s asks for nothing', (_, search) => {
     expect(parseNoticeTarget(search)).toBeNull();
+  });
+});
+
+describe('parseLineTarget', () => {
+  test.each([
+    'runner:github:octo-demo/widgets:7',
+    'mirror:forgejo:demo-lab/portal:origin@2026-01-02T03:04:05Z',
+    'deployment:github:octo-demo/widgets:production',
+  ])('reads the line %s', (line) => {
+    expect(parseLineTarget(`?line=${encodeURIComponent(line)}`)).toEqual({
+      line,
+    });
+  });
+
+  test.each([
+    ['nothing', ''],
+    ['a kind with no line', '?line=secret%3Agithub%3Aocto-demo%2Fa%3A1'],
+    ['an unknown forge', '?line=runner%3Anope%3Aocto-demo%2Fa%3A1'],
+    ['no repository', '?line=runner%3Agithub%3A%3A1'],
+    ['no item', '?line=runner%3Agithub%3Aocto-demo%2Fa'],
+  ])('%s asks for nothing', (_, search) => {
+    expect(parseLineTarget(search)).toBeNull();
   });
 });
