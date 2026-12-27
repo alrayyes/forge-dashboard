@@ -274,9 +274,9 @@ func TestConnectionsNotifications_AnAPITokenCannotTurnThemOnByStartingASignIn(t 
 	assert.Equal(t, http.StatusOK, start("false"))
 }
 
-// Anyone can begin a sign-in to the dashboard, so a refusal for one is recorded
-// only for the browser that began it.
-func TestConnectionsNotifications_ALoginRefusalIsRecordedOnlyForItsBrowser(t *testing.T) {
+// Anyone can begin a sign-in to the dashboard, so a refusal for one records
+// nothing: what the next sign-in asks for stays as it was.
+func TestConnectionsNotifications_ALoginRefusalRecordsNothing(t *testing.T) {
 	t.Parallel()
 
 	for name, tc := range map[string]struct {
@@ -284,7 +284,7 @@ func TestConnectionsNotifications_ALoginRefusalIsRecordedOnlyForItsBrowser(t *te
 		next       string
 	}{
 		"without the cookie": {next: fourScopes},
-		"with the cookie":    {withCookie: true, next: threeScopes},
+		"with the cookie":    {withCookie: true, next: fourScopes},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

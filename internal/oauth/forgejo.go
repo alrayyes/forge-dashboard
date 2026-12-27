@@ -222,13 +222,12 @@ func (f *Forgejo) BeginHeld(ctx context.Context, instance, clientID string, to R
 	return authURL, state, nil
 }
 
-// Refused ends the pending attempt for state, whose scopes Forgejo refused
-// because its grant holds others, and records that. A login is recorded only for
-// the browser that began it, named by browser as for CompleteLogin; "" records
-// no login. live is false when nothing was there to record.
-func (f *Forgejo) Refused(ctx context.Context, state, browser string) (to ReturnTo, live bool) {
+// Refused ends the pending connection attempt for state, whose scopes Forgejo
+// refused because its grant holds others, and records that. A login attempt is
+// ended and records nothing. live is false when nothing was recorded.
+func (f *Forgejo) Refused(ctx context.Context, state string) (to ReturnTo, live bool) {
 	a, ok := f.flow.take(state)
-	if !ok || (a.login && !a.beganIn(browser)) {
+	if !ok || a.login {
 		return to, false
 	}
 

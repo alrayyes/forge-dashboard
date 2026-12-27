@@ -1646,7 +1646,8 @@ paths:
         the grant on the instance, then signs in again. Once this is recorded,
         a sign-in on a link the forge has rejected asks for the new scope too.
         Nothing changes while the link still works. A refusal of that sign-in
-        (`grant_exists`) on a rejected link drops the record. A browser session
+        (`grant_exists`) of a reconnection on a rejected link drops the record; a
+        refused sign-in to the dashboard records nothing. A browser session
         only: a personal API token is refused with 403.
       tags: [settings]
       security: [{ cookieAuth: [] }]
