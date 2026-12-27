@@ -139,6 +139,20 @@ type MainBranchDeployment struct {
 	Hiding
 }
 
+// FailureID names one failure of one environment: the environment and when it
+// failed, or where the forge gave no time, what was deployed. A failed
+// deployment is hidden under Needs you by it.
+func (d MainBranchDeployment) FailureID() string {
+	switch {
+	case d.At != nil:
+		return d.Environment + "@" + d.At.UTC().Format(time.RFC3339)
+	case d.SHA != "":
+		return d.Environment + "@" + d.SHA
+	default:
+		return d.Environment + "@" + d.URL
+	}
+}
+
 // MainBranchDeploymentLive is the deployment an environment still runs.
 type MainBranchDeploymentLive struct {
 	Tag string `json:"tag,omitempty"`
