@@ -23,14 +23,15 @@ takes its permissions from the App.
 | Repository, Metadata                       | Read-only      | The repository list. GitHub adds it for you.                                 |
 | Organization, Self-hosted runners          | Read-only      | Optional. Tells a waiting run's row when no runner is online.                |
 | Organization, Members                      | Read-only      | Optional. New collaborators under **Needs you**.                             |
+| Organization, Administration               | Read-only      | Optional. Actions use left.                                                  |
+| Organization, Organization plan            | Read-only      | Optional. Its included amount.                                               |
 
 Write also lets it create deployments.
 
-Use the **Repository permissions** list for Webhooks. GitHub also has an
-organization Webhooks permission, and that is not the one.
+Use the **Repository permissions** list for Webhooks, not the organization
+permission of that name.
 
-The two organization permissions matter only for repositories an organization
-owns.
+Organization permissions matter only to organizations.
 
 ## After you change a permission
 

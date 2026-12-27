@@ -23,6 +23,7 @@ var mcpToolOperations = map[string]string{
 	"list_queued_actions":          "listQueuedActions",
 	"get_version":                  "getVersion",
 	"get_forge_api_stats":          "getForgeApiStats",
+	"get_actions_allowance":        "getActionsAllowance",
 	"get_memory_stats":             "getMemoryStats",
 	"get_webhook_fact_stats":       "getWebhookFactStats",
 	"get_settings":                 "getSettingsSummary",

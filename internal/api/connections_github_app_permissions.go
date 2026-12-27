@@ -3,6 +3,8 @@ package api
 import (
 	"context"
 	"log/slog"
+	"maps"
+	"strings"
 	"sync"
 	"time"
 )
@@ -104,6 +106,9 @@ var requiredAppPermissions = []requiredPermission{
 	{"security_events", "read", true, false},
 	{"deployments", "read", true, false},
 	{"deployments", "write", true, true},
+	// What is left of the included Actions use (#8764). Organizations only.
+	{"organization_administration", "read", true, false},
+	{"organization_plan", "read", true, false},
 	{"metadata", "read", false, false},
 }
 
@@ -126,6 +131,30 @@ func missingAppPermissions(granted map[string]string) []GitHubAppPermission {
 	}
 
 	return missing
+}
+
+// accountPerson is GitHub's type of a person's account.
+const accountPerson = "User"
+
+// acceptedPermissions is what an installation is taken to have accepted. A
+// person's account can't hold an organization permission, so it has nothing of
+// that kind left to accept.
+func acceptedPermissions(grant InstallationGrant) map[string]string {
+	if grant.AccountType != accountPerson {
+		return grant.Permissions
+	}
+
+	out := maps.Clone(grant.Permissions)
+	if out == nil {
+		out = map[string]string{}
+	}
+	for _, want := range requiredAppPermissions {
+		if strings.HasPrefix(want.name, "organization_") {
+			out[want.name] = want.level
+		}
+	}
+
+	return out
 }
 
 // checkSavedAppPermissions asks GitHub what the saved app is granted. Nil means
@@ -206,5 +235,5 @@ func readInstallationPermissions(ctx context.Context, deps Deps, reader Installa
 		return nil, ""
 	}
 
-	return missingAppPermissions(grant.Permissions), grant.SettingsURL
+	return missingAppPermissions(acceptedPermissions(grant)), grant.SettingsURL
 }

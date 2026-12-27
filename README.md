@@ -266,6 +266,11 @@ notifications; it caches nothing. To turn them on, see
   for approving a waiting deployment through the API, and yours to add. See
   [Read the Branches page](docs/read-the-branches-page.md) and
   [Read the Deployed line](docs/read-the-deployed-line.md).
+- **Optional: included Actions use.** With the **`Administration: Read-only`**
+  and **`Organization plan: Read-only`** organization permissions, the API and
+  MCP report what an organization has left of this month's included GitHub
+  Actions use. No page shows it yet, and personal accounts aren't read. See
+  [What is left of the included Actions use](docs/actions-allowance.md).
 - **Optional: advisories.** Read-only access is enough. The GitHub App reads
   Dependabot alerts with **`Dependabot alerts: Read-only`**. Alerts must also be
   switched on for the repo. Without access the page shows advisories as unknown,

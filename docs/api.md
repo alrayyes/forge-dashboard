@@ -104,6 +104,10 @@ stops hooks from being created, so a client can say it once. See
 `not_mergeable` while a merge of the same pull request is under way, and never
 call the forge. Once the merge has finished or failed they behave as before.
 
+`GET /api/v1/actions-allowance` answers what is left of each organization's
+included GitHub Actions use this month:
+[how the figure is worked out](actions-allowance.md).
+
 `GET/POST /api/v1/queued-actions` and `DELETE /api/v1/queued-actions/{id}` list,
 queue and cancel the actions that wait for a rate limit reset (see
 [Queue an update for the rate limit](queue-an-update-for-the-rate-limit.md)).

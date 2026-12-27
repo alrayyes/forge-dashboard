@@ -935,7 +935,8 @@ paths:
         and `workflows`; read for `checks`, `statuses`, `administration`,
         `vulnerability_alerts`, `secret_scanning_alerts`,
         `repository_advisories`, `security_events`, `deployments` and `metadata`. Its organization permissions are
-        `organization_self_hosted_runners` and `members`, both read. The
+        `organization_self_hosted_runners`, `members`,
+        `organization_administration` and `organization_plan`, all read. The
         suggested `name` is
         unique and at most 34 characters; the person can change it on GitHub.
 
@@ -5193,6 +5194,54 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActionError"
+  /api/v1/actions-allowance:
+    get:
+      operationId: getActionsAllowance
+      summary: What is left of this month's included GitHub Actions use
+      description: |
+        One entry per organization the GitHub App is installed on, enabled and
+        not hidden, for the current calendar month in UTC. Personal accounts
+        are listed as `personal_account` with no figures: GitHub reports a
+        person's usage only to that person's own token, which this server
+        doesn't use for it. Forgejo has no billing, so it never appears.
+        `accounts` is empty with no GitHub App in use.
+
+        `usedUsd` is the discounted amount of the month's Actions and Copilot
+        sandbox compute on repositories that aren't public. Storage, self-hosted
+        runners and public repositories are left out. A repository the board
+        hasn't read counts as private, which can overstate the figure. One made
+        public during the month takes its earlier use out, which understates
+        it. `includedUsd` comes from
+        the organization's plan and
+        [GitHub's published amounts](https://docs.github.com/en/billing/concepts/product-billing/github-actions),
+        and `remainingUsd` is the difference, never below zero. A figure that
+        isn't known is left out, never sent as zero.
+
+        Reading it needs the App's optional organization permissions
+        `organization_administration` and `organization_plan`, both read.
+        A reading is kept for 15 minutes, and a failed or refused one for one
+        minute.
+      tags: [dashboard]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: The accounts and what is left for each.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionsAllowance"
+        "401":
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The saved settings could not be read.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/stats/forge-api:
     get:
       operationId: getForgeApiStats
@@ -6451,6 +6500,58 @@ components:
             setup:
               type: string
               description: The app's setup URL, with "Redirect on update" on.
+    ActionsAllowance:
+      type: object
+      required: [month, accounts]
+      properties:
+        month:
+          type: string
+          description: The calendar month in UTC, as `2026-03`.
+        accounts:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActionsAllowanceAccount"
+    ActionsAllowanceAccount:
+      type: object
+      required: [account, status]
+      properties:
+        account:
+          type: string
+        status:
+          type: string
+          enum:
+            [
+              ok,
+              plan_unknown,
+              not_allowed,
+              older_billing,
+              no_answer,
+              personal_account,
+            ]
+          description: |
+            `ok` has every figure. `plan_unknown` has what was used and no
+            allowance, for the reason in `planReason`. `not_allowed`: the
+            App or the installation lacks the permission, or GitHub refused.
+            `older_billing`: GitHub has no usage report for the account, as
+            for one not on the enhanced billing platform. `no_answer`: GitHub
+            could not be asked. `personal_account`: not read for a person's
+            account.
+        planReason:
+          type: string
+          enum: [not_allowed, unrecognized, no_answer]
+          description: Why the plan is unknown, only with `plan_unknown`.
+        plan:
+          type: string
+          description: GitHub's name of the plan, only with `ok`.
+        includedUsd:
+          type: number
+        usedUsd:
+          type: number
+        remainingUsd:
+          type: number
+        usedMinutes:
+          type: number
+          description: The month's compute minutes on the same repositories, paid ones included.
     GitHubApp:
       type: object
       required:

@@ -174,7 +174,7 @@ func (g appGrants) unaccepted(ctx context.Context, installation int64, appLacks 
 	granted, known := g.read(installation, func() (map[string]string, error) {
 		grant, err := g.reader.InstallationPermissions(ctx, g.app.ID, g.app.PrivateKeyPEM, installation)
 
-		return grant.Permissions, err //nolint:wrapcheck // only logged
+		return acceptedPermissions(grant), err
 	})
 	if !known {
 		return nil

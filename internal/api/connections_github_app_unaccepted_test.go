@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -23,6 +24,7 @@ func boardPermissions(without ...string) map[string]string {
 		"actions": "write", "workflows": "write", "checks": "read", "statuses": "read", "administration": "read",
 		"vulnerability_alerts": "read", "secret_scanning_alerts": "read", "repository_advisories": "read",
 		"security_events": "read", "metadata": "read",
+		"organization_administration": "read", "organization_plan": "read",
 	}
 	for _, name := range without {
 		delete(all, name)
@@ -102,6 +104,21 @@ func TestGitHubAppUnaccepted_ListsWhatEachAccountHasNotAccepted(t *testing.T) {
 }
 
 // The level matters for deployments: read is one thing to accept, write another.
+// A person's account can't hold organization permissions, so there is nothing
+// for it to accept.
+func TestGitHubAppUnaccepted_APersonOwesNoOrganizationPermission(t *testing.T) {
+	t.Parallel()
+
+	person := api.InstallationGrant{Permissions: boardPermissions("organization_administration", "organization_plan"), AccountType: "User"}
+	verifier := grantVerifier{
+		fakeAppVerifier: &fakeAppVerifier{identity: api.GitHubAppIdentity{Permissions: boardPermissions()}},
+		grants:          map[int64]api.InstallationGrant{100: person, 200: person},
+	}
+	srv, cookie, _ := unacceptedFixture(t, verifier)
+
+	assert.Empty(t, getUnaccepted(t, srv, cookie))
+}
+
 func TestGitHubAppUnaccepted_NamesTheDeploymentsLevelTheAppHolds(t *testing.T) {
 	t.Parallel()
 
@@ -239,4 +256,20 @@ func TestGitHubAppUnaccepted_NeedsTheOwnersSession(t *testing.T) {
 	resp := doWithBearer(t, http.MethodGet, srv.URL+unacceptedURL, "", token)
 	_ = resp.Body.Close()
 	assert.Equal(t, http.StatusForbidden, resp.StatusCode)
+}
+
+// grantVerifier answers each installation's grant in full, account type
+// included.
+type grantVerifier struct {
+	*fakeAppVerifier
+	grants map[int64]api.InstallationGrant
+}
+
+func (v grantVerifier) InstallationPermissions(_ context.Context, _ int64, _ string, id int64) (api.InstallationGrant, error) {
+	grant, ok := v.grants[id]
+	if !ok {
+		return api.InstallationGrant{}, api.ErrGitHubAppUnreachable
+	}
+
+	return grant, nil
 }

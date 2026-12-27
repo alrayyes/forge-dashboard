@@ -210,11 +210,28 @@ func newMCPServer(deps Deps) *mcp.Server {
 	addPageAutoUpdateTool(server, deps)
 
 	addStoreTools(server, deps)
+	addActionsAllowanceTool(server, deps)
 	addSettingsTool(server, deps)
 	addServerEventsTool(server, deps)
 	addServerEventFacetsTool(server, deps)
 
 	return server
+}
+
+// addActionsAllowanceTool registers get_actions_allowance.
+func addActionsAllowanceTool(server *mcp.Server, deps Deps) {
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "get_actions_allowance",
+		Description: "Report what is left of this calendar month's (UTC) included GitHub Actions " +
+			"use for each organization the GitHub App is installed on: the plan's amount, " +
+			"used and remaining dollars and the minutes behind them, or why a figure is " +
+			"unknown. Personal accounts aren't read. A figure left out is unknown, not zero. " +
+			"Read-only; a reading is kept for 15 minutes.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, actionsAllowance, error) {
+		body, err := resolveActionsAllowanceFor(ctx, deps)
+
+		return nil, body, err
+	})
 }
 
 // addStoreTools registers the tools served from this app's own state, with no

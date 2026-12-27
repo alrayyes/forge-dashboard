@@ -76,6 +76,7 @@ func manifestPermissions() map[string]string {
 		"actions": "write", "workflows": "write",
 		"checks": "read", "statuses": "read", "administration": "read", "vulnerability_alerts": "read", "secret_scanning_alerts": "read", "repository_advisories": "read", "security_events": "read", "deployments": "read", "metadata": "read",
 		"organization_self_hosted_runners": "read", "members": "read",
+		"organization_administration": "read", "organization_plan": "read",
 	}
 }
 

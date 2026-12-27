@@ -157,6 +157,8 @@ type InstallationGrant struct {
 	Permissions map[string]string
 	// SettingsURL is the installation's own settings page; empty when unsaid.
 	SettingsURL string
+	// AccountType is GitHub's "User" or "Organization"; empty when unsaid.
+	AccountType string
 }
 
 // InstallationPermissions reads what one installation of the App has
@@ -167,6 +169,9 @@ func (v *AppVerifier) InstallationPermissions(ctx context.Context, appID int64, 
 	var body struct {
 		HTMLURL     string            `json:"html_url"`
 		Permissions map[string]string `json:"permissions"`
+		Account     struct {
+			Type string `json:"type"`
+		} `json:"account"`
 	}
 
 	transport, err := appTransport(appID, privateKeyPEM)
@@ -178,7 +183,7 @@ func (v *AppVerifier) InstallationPermissions(ctx context.Context, appID int64, 
 		return InstallationGrant{}, err
 	}
 
-	return InstallationGrant{Permissions: body.Permissions, SettingsURL: body.HTMLURL}, nil
+	return InstallationGrant{Permissions: body.Permissions, SettingsURL: body.HTMLURL, AccountType: body.Account.Type}, nil
 }
 
 // get asks GitHub for path over transport, which signs as the App, and decodes

@@ -1,0 +1,305 @@
+package api
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"math"
+	"net/http"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+	"github.com/alrayyes/forge-dashboard/internal/settings"
+)
+
+// ActionsBillingReader reads an organization's billing as one installation of
+// the App. A refusal is dashboard.ErrBillingRefused, and a usage report GitHub
+// doesn't have dashboard.ErrBillingUnavailable.
+type ActionsBillingReader interface {
+	ReadBilling(ctx context.Context, appID int64, privateKeyPEM string, installationID int64, org string, year int, month time.Month) ([]dashboard.BillingItem, error)
+	ReadPlan(ctx context.Context, appID int64, privateKeyPEM string, installationID int64, org string) (string, error)
+}
+
+const (
+	// allowanceTTL is how long a reading is reused. GitHub's report lags by
+	// longer than this anyway.
+	allowanceTTL = 15 * time.Minute
+	// allowanceFailureTTL is shorter, so an accepted permission or a passing
+	// failure shows soon.
+	allowanceFailureTTL = time.Minute
+	// allowanceReadTimeout bounds the reads of one installation.
+	allowanceReadTimeout = 10 * time.Second
+)
+
+// The values of ActionsAllowanceAccount.status and .planReason.
+const (
+	allowanceOK           = "ok"
+	allowancePlanUnknown  = "plan_unknown"
+	allowanceNotAllowed   = "not_allowed"
+	allowanceOlderBilling = "older_billing"
+	allowanceNoAnswer     = "no_answer"
+	allowancePersonal     = "personal_account"
+	planUnrecognized      = "unrecognized"
+)
+
+// actionsAllowance matches components.schemas.ActionsAllowance.
+type actionsAllowance struct {
+	Month    string                    `json:"month"`
+	Accounts []actionsAllowanceAccount `json:"accounts"`
+}
+
+// actionsAllowanceAccount matches
+// components.schemas.ActionsAllowanceAccount. A figure that isn't known is
+// nil, never zero.
+type actionsAllowanceAccount struct {
+	Account      string   `json:"account"`
+	Status       string   `json:"status"`
+	PlanReason   string   `json:"planReason,omitempty"`
+	Plan         string   `json:"plan,omitempty"`
+	IncludedUSD  *float64 `json:"includedUsd,omitempty"`
+	UsedUSD      *float64 `json:"usedUsd,omitempty"`
+	RemainingUSD *float64 `json:"remainingUsd,omitempty"`
+	UsedMinutes  *float64 `json:"usedMinutes,omitempty"`
+}
+
+// allowanceReading is what GitHub said about one installation's month.
+type allowanceReading struct {
+	status, planReason, plan string
+	items                    []dashboard.BillingItem
+}
+
+func (r allowanceReading) ttl() time.Duration {
+	if r.status == allowanceOK || r.status == allowancePersonal || r.planReason == planUnrecognized {
+		return allowanceTTL
+	}
+
+	return allowanceFailureTTL
+}
+
+type allowanceKey struct {
+	app, installation int64
+	month             string
+}
+
+type allowanceEntry struct {
+	mu      sync.Mutex
+	until   time.Time
+	reading allowanceReading
+}
+
+// allowanceReadings keeps each installation's reading, so opening the page
+// again costs GitHub nothing.
+type allowanceReadings struct {
+	now     func() time.Time
+	mu      sync.Mutex
+	entries map[allowanceKey]*allowanceEntry
+}
+
+func newAllowanceReadings(now func() time.Time) *allowanceReadings {
+	if now == nil {
+		now = time.Now
+	}
+
+	return &allowanceReadings{now: now, entries: map[allowanceKey]*allowanceEntry{}}
+}
+
+// read answers the kept reading for key, or asks for a new one. One reader
+// asks while the others for the same key wait.
+func (c *allowanceReadings) read(key allowanceKey, ask func() allowanceReading) allowanceReading {
+	c.mu.Lock()
+	entry, ok := c.entries[key]
+	if !ok {
+		entry = &allowanceEntry{}
+		c.entries[key] = entry
+	}
+	c.mu.Unlock()
+
+	entry.mu.Lock()
+	defer entry.mu.Unlock()
+
+	if c.now().Before(entry.until) {
+		return entry.reading
+	}
+
+	entry.reading = ask()
+	entry.until = c.now().Add(entry.reading.ttl())
+
+	return entry.reading
+}
+
+// handleActionsAllowance answers GET /api/v1/actions-allowance.
+func handleActionsAllowance(deps Deps) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+
+		body, err := resolveActionsAllowanceFor(r.Context(), deps)
+		if err != nil {
+			slog.Error("actions allowance", "error", errorChain(err))
+			serverError(w, r, err, "could not read your settings")
+
+			return
+		}
+
+		writeJSON(w, http.StatusOK, body)
+	}
+}
+
+// resolveActionsAllowanceFor answers what is left of the month's included
+// Actions use. Shared by the HTTP handler and the MCP get_actions_allowance
+// tool so the two can't drift.
+func resolveActionsAllowanceFor(ctx context.Context, deps Deps) (actionsAllowance, error) {
+	now := time.Now
+	if deps.ManifestNow != nil {
+		now = deps.ManifestNow
+	}
+	month := now().UTC()
+	out := actionsAllowance{Month: month.Format("2006-01"), Accounts: []actionsAllowanceAccount{}}
+
+	grants, canRead := deps.GitHubAppVerifier.(InstallationPermissionReader)
+	appID, key, inUse := appKeyInUse(ctx, deps)
+	if deps.ActionsBilling == nil || !canRead || !inUse {
+		return out, nil
+	}
+
+	stored, err := deps.SettingsStore.Installations(ctx)
+	if err != nil {
+		return actionsAllowance{}, fmt.Errorf("list installations: %w", err)
+	}
+
+	warmUpAggregator(ctx, deps)
+	deps.Service.WaitFirstRefresh(ctx, deps.firstLoadWait())
+	public := publicGitHubRepos(deps.Service.Get().Repos)
+
+	shown := make([]settings.Installation, 0, len(stored))
+	for _, in := range stored {
+		if in.Enabled && !in.Hidden && in.Status == settings.InstallationConnected {
+			shown = append(shown, in)
+		}
+	}
+
+	out.Accounts = make([]actionsAllowanceAccount, len(shown))
+	var wg sync.WaitGroup
+	for i, in := range shown {
+		wg.Go(func() {
+			account := in.AccountLogin
+			if account == "" {
+				account = "Installation " + strconv.FormatInt(in.ID, 10)
+			}
+			reading := deps.allowanceReadings.read(allowanceKey{appID, in.ID, out.Month}, func() allowanceReading {
+				// On its own clock: a client that leaves must not leave a
+				// failure behind for the next reader.
+				ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), allowanceReadTimeout)
+				defer cancel()
+
+				return readAllowance(ctx, deps.ActionsBilling, grants, installationBilling{appID, key, in.ID, account, month})
+			})
+			out.Accounts[i] = allowanceAccountOf(account, reading, public)
+		})
+	}
+	wg.Wait()
+
+	return out, nil
+}
+
+// installationBilling says whose billing to read, and for which month.
+type installationBilling struct {
+	appID        int64
+	key          string
+	installation int64
+	account      string
+	month        time.Time
+}
+
+// readAllowance asks GitHub only for what the installation's permissions can
+// answer.
+func readAllowance(ctx context.Context, billing ActionsBillingReader, grants InstallationPermissionReader, of installationBilling) allowanceReading {
+	grant, err := grants.InstallationPermissions(ctx, of.appID, of.key, of.installation)
+	switch {
+	case err != nil:
+		return failedAllowance(of.installation, err)
+	case grant.AccountType == accountPerson:
+		return allowanceReading{status: allowancePersonal}
+	case permissionRank[grant.Permissions["organization_administration"]] < permissionRank["read"]:
+		return allowanceReading{status: allowanceNotAllowed}
+	}
+
+	items, err := billing.ReadBilling(ctx, of.appID, of.key, of.installation, of.account, of.month.Year(), of.month.Month())
+	if err != nil {
+		return failedAllowance(of.installation, err)
+	}
+
+	unknown := func(reason string) allowanceReading {
+		return allowanceReading{status: allowancePlanUnknown, planReason: reason, items: items}
+	}
+	if permissionRank[grant.Permissions["organization_plan"]] < permissionRank["read"] {
+		return unknown(allowanceNotAllowed)
+	}
+
+	plan, err := billing.ReadPlan(ctx, of.appID, of.key, of.installation, of.account)
+	switch {
+	case errors.Is(err, dashboard.ErrBillingRefused), err == nil && plan == "":
+		return unknown(allowanceNotAllowed)
+	case err != nil:
+		slog.Warn("actions allowance: could not read the plan", "installation", of.installation, "error", err)
+
+		return unknown(allowanceNoAnswer)
+	}
+	if _, known := dashboard.IncludedActionsUSD(plan); !known {
+		return unknown(planUnrecognized)
+	}
+
+	return allowanceReading{status: allowanceOK, plan: strings.ToLower(plan), items: items}
+}
+
+func failedAllowance(installation int64, err error) allowanceReading {
+	switch {
+	case errors.Is(err, dashboard.ErrBillingRefused):
+		return allowanceReading{status: allowanceNotAllowed}
+	case errors.Is(err, dashboard.ErrBillingUnavailable):
+		return allowanceReading{status: allowanceOlderBilling}
+	}
+	slog.Warn("actions allowance: could not read", "installation", installation, "error", err)
+
+	return allowanceReading{status: allowanceNoAnswer}
+}
+
+// publicGitHubRepos says whether the board knows a repository to be public, by
+// its lower-case "owner/name".
+func publicGitHubRepos(repos []dashboard.Repo) func(string) bool {
+	public := map[string]bool{}
+	for _, repo := range repos {
+		if repo.Forge == dashboard.ForgeGitHub && repo.Visibility == dashboard.VisibilityPublic {
+			public[strings.ToLower(repo.FullName)] = true
+		}
+	}
+
+	return func(fullName string) bool { return public[fullName] }
+}
+
+// allowanceAccountOf works out the figures a reading supports.
+func allowanceAccountOf(account string, reading allowanceReading, public func(string) bool) actionsAllowanceAccount {
+	out := actionsAllowanceAccount{Account: account, Status: reading.status, PlanReason: reading.planReason, Plan: reading.plan}
+	if reading.status != allowanceOK && reading.status != allowancePlanUnknown {
+		return out
+	}
+
+	used, minutes := dashboard.UsedActionsAllowance(account, reading.items, public)
+	out.UsedUSD, out.UsedMinutes = cents(used), cents(minutes)
+	if included, known := dashboard.IncludedActionsUSD(reading.plan); known {
+		out.IncludedUSD = cents(included)
+		out.RemainingUSD = cents(max(0, included-*out.UsedUSD))
+	}
+
+	return out
+}
+
+// cents rounds to two decimals.
+func cents(v float64) *float64 {
+	rounded := math.Round(v*100) / 100
+
+	return &rounded
+}

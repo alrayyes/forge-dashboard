@@ -49,6 +49,8 @@ type InstallationGrant struct {
 	Permissions map[string]string
 	// SettingsURL is the installation's own settings page; empty when unsaid.
 	SettingsURL string
+	// AccountType is GitHub's "User" or "Organization"; empty when unsaid.
+	AccountType string
 }
 
 // InstallationPermissionReader is what a GitHubAppVerifier may also do: read

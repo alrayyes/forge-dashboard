@@ -971,6 +971,8 @@ export function helpSlugs(layout: Layout = LAYOUT): string[] {
 // Everything else under docs/: a file, or a directory ending in "/". These are
 // for people who run or work on the dashboard, and none of it is shipped.
 export const NOT_IN_HELP: readonly string[] = [
+  // Served by the API and MCP only until a page shows it (#8764).
+  'actions-allowance.md',
   'adr/',
   'api/',
   'design/',
