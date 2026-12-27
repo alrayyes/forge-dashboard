@@ -1097,7 +1097,7 @@ paths:
       summary: The key a browser subscribes with and what to notify about
       description: |
         The public half of the server's push key, made on first use, and the
-        thirteen choices every device shares. A device that has never been asked
+        fourteen choices every device shares. A device that has never been asked
         gets the defaults: everything on but the green-again message.
         A signed-in browser session only.
       tags: [settings]
@@ -1133,12 +1133,12 @@ paths:
       x-mcp-excluded: "Cookie-session only: this device's own browser subscription; a token cannot take part."
       summary: Save what to be notified about
       description: |
-        Saves the thirteen choices. They count for every device that turned
+        Saves the fourteen choices. They count for every device that turned
         notifications on. `runnerOffline`, `mirrorFailed`,
         `ownChangesRequested`, `ownChecksFailed`, `ownConflict`,
-        `mentionedOrAssigned` and `deploymentFailed` may be left out, and then keep
-        their saved value.
-        A signed-in browser session only.
+        `mentionedOrAssigned`, `deploymentFailed` and `actionsAllowanceLow` may be
+        left out, and then keep their saved value. A signed-in browser session
+        only.
       tags: [settings]
       security: [{ cookieAuth: [] }]
       requestBody:
@@ -10769,6 +10769,9 @@ components:
         deploymentFailed:
           type: boolean
           description: A deployment fails. Sent once, not again until one to that environment succeeds. Left out of a request, the saved choice stays.
+        actionsAllowanceLow:
+          type: boolean
+          description: An account has less than 20% of its included Actions use left, once a month. Left out of a request, the saved choice stays.
 
     NotificationsResponse:
       type: object

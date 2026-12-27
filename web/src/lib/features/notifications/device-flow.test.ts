@@ -24,6 +24,7 @@ const CHOICES: Choices = {
   ownConflict: true,
   mentionedOrAssigned: true,
   deploymentFailed: true,
+  actionsAllowanceLow: true,
 };
 const SUB = {
   endpoint: 'https://push.example.test/abc',

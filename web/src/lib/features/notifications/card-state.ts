@@ -52,7 +52,8 @@ export type EventKey =
   | 'ownChecksFailed'
   | 'ownConflict'
   | 'mentionedOrAssigned'
-  | 'deploymentFailed';
+  | 'deploymentFailed'
+  | 'actionsAllowanceLow';
 
 export interface EventChoice {
   key: EventKey;
@@ -139,6 +140,12 @@ export const EVENT_CHOICES: readonly EventChoice[] = [
     key: 'deploymentFailed',
     label: 'A deployment fails',
     hint: 'Once, not again until one to it succeeds.',
+    heard: true,
+  },
+  {
+    key: 'actionsAllowanceLow',
+    label: 'Included Actions use runs low',
+    hint: 'Once a month for each account, under 20% left.',
     heard: true,
   },
 ];

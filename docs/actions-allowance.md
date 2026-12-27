@@ -50,3 +50,10 @@ GitHub sends the usage but not what's left, so the server does the subtraction:
 
 The same figures are served by `GET /api/v1/actions-allowance` and the
 `get_actions_allowance` MCP tool.
+
+## The notification
+
+With **Included Actions use runs low** on, one
+[notification](turn-on-notifications.md) goes out when an account has less than
+20% left, once per month (UTC). No figure, no notice. The server checks every 6
+hours.

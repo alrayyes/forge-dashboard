@@ -59,6 +59,9 @@ type Preferences struct {
 	MentionedOrAssigned bool `json:"mentionedOrAssigned"`
 	// DeploymentFailed is a deployment that fails.
 	DeploymentFailed bool `json:"deploymentFailed"`
+	// ActionsAllowanceLow is less than a fifth of an account's included GitHub
+	// Actions use left.
+	ActionsAllowanceLow bool `json:"actionsAllowanceLow"`
 }
 
 // DefaultPreferences is what the owner hears about until they choose: all but
@@ -70,6 +73,7 @@ func DefaultPreferences() Preferences {
 		OwnChangesRequested: true, OwnChecksFailed: true, OwnConflict: true,
 		MentionedOrAssigned: true,
 		DeploymentFailed:    true,
+		ActionsAllowanceLow: true,
 	}
 }
 

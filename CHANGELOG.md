@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.22.0](https://github.com/alrayyes/forge-dashboard/compare/v26.21.0...v26.22.0) (2026-12-27)
+
+
+### Features
+
+* **push:** notify when included Actions use runs low ([#8848](https://github.com/alrayyes/forge-dashboard/issues/8848)) ([e247ab8](https://github.com/alrayyes/forge-dashboard/commit/e247ab831f4b6d023bbb1fecc7032e0ec82b3d36))
+
 ## [26.21.0](https://github.com/alrayyes/forge-dashboard/compare/v26.20.1...v26.21.0) (2026-12-27)
 
 

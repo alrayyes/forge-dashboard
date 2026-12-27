@@ -24,6 +24,7 @@ const CHOICES = {
   ownConflict: true,
   mentionedOrAssigned: true,
   deploymentFailed: true,
+  actionsAllowanceLow: true,
 };
 const SUB = {
   endpoint: 'https://push.example.test/abc',
@@ -302,6 +303,7 @@ test('the newer switches show what is saved and turn off', async () => {
     'Your pull request gets a merge conflict',
     'Someone mentions or assigns you',
     'A deployment fails',
+    'Included Actions use runs low',
   ]) {
     expect(named(label).getAttribute('aria-checked')).toBe('true');
     named(label).click();
@@ -320,6 +322,7 @@ test('the newer switches show what is saved and turn off', async () => {
     ownConflict: false,
     mentionedOrAssigned: false,
     deploymentFailed: false,
+    actionsAllowanceLow: false,
   });
   await clean();
 });
