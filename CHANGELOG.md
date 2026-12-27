@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.17.0](https://github.com/alrayyes/forge-dashboard/compare/v26.16.0...v26.17.0) (2026-12-27)
+
+
+### Features
+
+* **web:** show Forgejo mentions and review requests under Needs you ([#8837](https://github.com/alrayyes/forge-dashboard/issues/8837)) ([5918caa](https://github.com/alrayyes/forge-dashboard/commit/5918caa03eec490ed65fe141e896572ab22add86))
+
 ## [26.16.0](https://github.com/alrayyes/forge-dashboard/compare/v26.15.0...v26.16.0) (2026-12-27)
 
 
