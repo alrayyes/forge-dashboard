@@ -290,7 +290,7 @@
   // button was.
   const lockedText = $derived(
     cancelLock && !pickerShown && runs.length
-      ? `${runs.length === 1 ? "Cancel run" : "Cancel runs"} isn't available. ${cancelLock}`
+      ? `Cancel run${runs.length === 1 ? "" : "s"} isn't available. ${cancelLock}`
       : "",
   );
 
@@ -327,10 +327,13 @@
 
   // Loaded on the press: most dialogs are only read.
   async function loadPicker() {
+    const row = target;
     pickerProblem = "";
     try {
       Picker ??= (await import("./CancelRunPicker.svelte")).default;
     } catch {
+      // Pressed in an earlier visit: nothing to say about this one.
+      if (row !== target) return;
       pickerProblem = "Couldn't open the list. Reload the page.";
       pickerOpen = false;
       dropQuestions();
@@ -402,6 +405,12 @@
     settle(row, SETTLE_TRIES);
   }
 
+  // Said aloud for every run given up on, and shown on each one's row.
+  const gaveUp = (list: ActiveRun[]) =>
+    settleRead
+      ? `${runsPhrase(list)} still running. The forge hasn't stopped ${list.length === 1 ? "it" : "them"} yet.`
+      : `Couldn't check whether ${runsPhrase(list, "or")} has stopped.`;
+
   // The forge takes a moment to stop a run, and the board's own snapshot may be
   // slower still, so read the checks again a few times until the run is gone.
   function settle(row: PipelineTarget | null, left: number) {
@@ -419,16 +428,10 @@
         runStates[state.run.runId] = {
           ...state,
           phase: "stalled",
-          message: settleRead
-            ? `${runsPhrase([state.run])} still running. The forge hasn't stopped it yet.`
-            : `Couldn't check whether ${runLabel(state.run)} has stopped.`,
+          message: gaveUp([state.run]),
         };
       }
-      speak(
-        settleRead
-          ? `${runsPhrase(runs)} still running. The forge hasn't stopped ${runs.length === 1 ? "it" : "them"} yet.`
-          : `Couldn't check whether ${runsPhrase(runs, "or")} stopped.`,
-      );
+      speak(gaveUp(runs));
       return;
     }
     settleTimer = setTimeout(async () => {
@@ -1211,9 +1214,7 @@
                 : undefined}
               onclick={togglePicker}
             >
-              {cancellable === 1
-                ? "Cancel run…"
-                : `Cancel runs (${cancellable})…`}
+              Cancel run{cancellable === 1 ? "" : `s (${cancellable})`}…
             </button>
           {/if}
           {#if lockedText}
@@ -1224,10 +1225,11 @@
           {/if}
         </div>
       {/if}
-      {#if pickerShown && Picker}
+      {#if Picker && runEntries.length}
         <Picker
+          shut={!pickerShown}
           entries={runEntries}
-          lock={cancelLock}
+          lock={pickerShown ? cancelLock : lockedText}
           onchoose={(run) => startCancel(run, true)}
           onkeep={keepRunning}
           onconfirm={confirmCancel}

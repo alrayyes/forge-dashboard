@@ -722,3 +722,38 @@ test('a list whose runs all finished stays shut when another run starts', async 
     .toBe('false');
   expect(dialog().querySelector('[data-testid="cancel-picker"]')).toBeNull();
 });
+
+test('a refusal that lands after the list was shut shows in the dialog', async () => {
+  let release: () => void = () => {};
+  const state: State = {
+    checks: RUNNING,
+    posted: [],
+    reads: 0,
+    cancel: REFUSED,
+    hold: new Promise<void>((resolve) => {
+      release = resolve;
+    }),
+  };
+  await open(state);
+  await choose();
+  await click('Yes, cancel run');
+  await expect.poll(() => state.posted.length).toBe(1);
+
+  await userEvent.keyboard('{Escape}');
+
+  await expect.poll(panel).toBeNull();
+  await expect.element(page.getByText('Cancelling ci…')).toBeVisible();
+  release();
+
+  await expect
+    .element(
+      page.getByText(
+        "Couldn't cancel ci: Cannot cancel a workflow run that is completed.",
+      ),
+    )
+    .toBeVisible();
+  await expect
+    .element(page.getByText('Cancelling ci…'))
+    .not.toBeInTheDocument();
+  expect(await axeFor.clean(), 'axe').toEqual([]);
+});
