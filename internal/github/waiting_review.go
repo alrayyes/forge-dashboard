@@ -50,18 +50,14 @@ func (c *Client) ReviewWait(ctx context.Context, owner, name string, runID int64
 }
 
 func reviewWaitOf(pending []*ghsdk.PendingDeployment, known bool) dashboard.ReviewWait {
-	wait := dashboard.ReviewWait{Known: known}
+	var wait dashboard.ReviewWait
 	for _, p := range pending {
 		if len(p.Reviewers) == 0 {
 			continue
 		}
-		env := dashboard.ReviewEnvironment{ID: p.GetEnvironment().GetID(), CanApprove: known && p.GetCurrentUserCanApprove()}
-		for _, r := range p.Reviewers {
-			if user, ok := r.Reviewer.(*ghsdk.User); ok {
-				env.Reviewers = append(env.Reviewers, user.GetLogin())
-			}
-		}
-		wait.Environments = append(wait.Environments, env)
+		wait.Environments = append(wait.Environments, dashboard.ReviewEnvironment{
+			ID: p.GetEnvironment().GetID(), CanApprove: known && p.GetCurrentUserCanApprove(),
+		})
 	}
 
 	return wait
@@ -152,7 +148,7 @@ func (c *Client) reviewRunURL(ctx context.Context, owner, name, sha string, roll
 	if rollup.runsInState("WAITING") == 0 {
 		return ""
 	}
-	for _, run := range c.headWorkflowRuns(ctx, owner, name, sha, false).waiting {
+	for _, run := range c.headWorkflowRuns(ctx, owner, name, sha, true).waiting {
 		if len(c.keptReviewWait(ctx, owner, name, run.id).Environments) > 0 {
 			return run.url
 		}
@@ -188,6 +184,20 @@ func (c *Client) withReviewWaits(ctx context.Context, repos []graphqlRepo) {
 		}
 		ref.reviewRunURL = c.reviewRunURL(ctx, r.Owner.Login, r.Name, ref.Target.OID, ref.Target.StatusCheckRollup)
 	}
+}
+
+// RunHead implements dashboard.ApprovalReader. A check_run delivery names no
+// head repository.
+func (c *Client) RunHead(ctx context.Context, owner, name string, runID int64) (string, string, error) {
+	path := fmt.Sprintf("/repos/%s/%s/actions/runs/%d", owner, name, runID)
+	slog.Debug("github request", "method", http.MethodGet, "url", path)
+	run, resp, err := c.restClient.Actions.GetWorkflowRunByID(ctx, owner, name, runID)
+	if err != nil {
+		return "", "", asClientError(c.restError(ctx, http.MethodGet, path, resp, err))
+	}
+	c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
+
+	return run.GetHeadRepository().GetOwner().GetLogin(), run.GetHeadBranch(), nil
 }
 
 // PullRequestForHead implements dashboard.ApprovalReader. GitHub names no pull

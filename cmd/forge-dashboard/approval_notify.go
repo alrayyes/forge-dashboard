@@ -5,17 +5,11 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"slices"
 	"strings"
-	"sync"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/settings"
 )
-
-// toldWaitsKept bounds the waits remembered. It is far more than can wait at
-// once; forgetting the oldest only risks telling it again.
-const toldWaitsKept = 1000
 
 type approvalNotifier interface {
 	WantsApprovals(ctx context.Context) bool
@@ -24,25 +18,20 @@ type approvalNotifier interface {
 
 // approvalNotify tells the owner, once per wait, that a pull request's run is
 // held or that a deployment waits for their review. What it has told is kept in
-// memory, so a delivery repeated after a restart tells again.
+// the store, so a restart doesn't tell it again.
 type approvalNotify struct {
 	store    *settings.Store
 	notifier approvalNotifier
 	reader   func(context.Context, dashboard.Forge) (dashboard.ApprovalReader, bool)
-	ownLogin func(context.Context, dashboard.Forge) string
 	// slots is one wide: a wait's deliveries arrive together, and have to be
 	// taken one at a time to be told once.
 	slots chan struct{}
-
-	mu   sync.Mutex
-	told []string
 }
 
 func newApprovalNotify(store *settings.Store, notifier approvalNotifier,
 	reader func(context.Context, dashboard.Forge) (dashboard.ApprovalReader, bool),
-	ownLogin func(context.Context, dashboard.Forge) string,
 ) *approvalNotify {
-	return &approvalNotify{store: store, notifier: notifier, reader: reader, ownLogin: ownLogin, slots: make(chan struct{}, 1)}
+	return &approvalNotify{store: store, notifier: notifier, reader: reader, slots: make(chan struct{}, 1)}
 }
 
 // RecordApproval takes s up without holding up its delivery.
@@ -53,7 +42,9 @@ func (n *approvalNotify) RecordApproval(ctx context.Context, s dashboard.Approva
 func (n *approvalNotify) handle(ctx context.Context, s dashboard.ApprovalSignal) {
 	key := settings.WebhookDeliveryKey(string(s.Forge), s.Repo)
 	if s.State == dashboard.ApprovalRunEnded {
-		n.forget(fmt.Sprintf("%s run %d ", key, s.RunID))
+		if err := n.store.ForgetApprovalWaits(ctx, fmt.Sprintf("%s run %d ", key, s.RunID)); err != nil {
+			slog.WarnContext(ctx, "forgetting ended approval waits failed", "repo", s.Repo, "error", err)
+		}
 
 		return
 	}
@@ -63,19 +54,20 @@ func (n *approvalNotify) handle(ctx context.Context, s dashboard.ApprovalSignal)
 	}
 	notice := dashboard.ApprovalNotice{Forge: s.Forge, Repo: s.Repo, PullRequest: s.PullRequest}
 	owner, name, _ := strings.Cut(s.Repo, "/")
-	ours := s.HeadOwner == "" || strings.EqualFold(s.HeadOwner, owner)
-	// A fork's branch isn't one of this repository's.
-	if ours {
-		notice.Branch = s.HeadBranch
-	}
 	if s.State == dashboard.ApprovalRunWaiting {
 		if !n.claimReviews(ctx, s, key, owner, name) {
 			return
 		}
 		notice.Deployment = true
-	} else if !n.claim(key + " commit " + s.HeadSHA) {
+	} else if !n.claim(ctx, key+" commit "+s.HeadSHA) {
 		// Several workflows of one commit are one wait.
 		return
+	}
+	s = n.headOf(ctx, s, owner, name)
+	ours := s.HeadOwner == "" || strings.EqualFold(s.HeadOwner, owner)
+	// A fork's branch isn't one of this repository's.
+	if ours {
+		notice.Branch = s.HeadBranch
 	}
 	// The default branch heads no pull request, though a fork's namesake may.
 	if notice.PullRequest == 0 && s.HeadBranch != "" && (!ours || s.HeadBranch != s.DefaultBranch) {
@@ -97,22 +89,36 @@ func (n *approvalNotify) claimReviews(ctx context.Context, s dashboard.ApprovalS
 
 		return false
 	}
-	var login string
-	if !wait.Known && n.ownLogin != nil {
-		login = n.ownLogin(ctx, s.Forge)
-	}
 	fresh := false
 	for _, env := range wait.Environments {
-		mine := env.CanApprove
-		if !wait.Known {
-			mine = login != "" && slices.ContainsFunc(env.Reviewers, func(r string) bool { return strings.EqualFold(r, login) })
-		}
-		if mine && n.claim(fmt.Sprintf("%s run %d environment %d", key, s.RunID, env.ID)) {
+		if env.CanApprove && n.claim(ctx, fmt.Sprintf("%s run %d environment %d", key, s.RunID, env.ID)) {
 			fresh = true
 		}
 	}
 
 	return fresh
+}
+
+// headOf is s with a head it can be told by. A waiting run's delivery that
+// names no head repository takes the run's own answer, and with none no branch
+// is named: it may be a fork's.
+func (n *approvalNotify) headOf(ctx context.Context, s dashboard.ApprovalSignal, owner, name string) dashboard.ApprovalSignal {
+	if s.HeadOwner != "" || s.PullRequest != 0 || s.State != dashboard.ApprovalRunWaiting {
+		return s
+	}
+	var headOwner, headBranch string
+	if reader, ok := n.readerFor(ctx, s.Forge); ok {
+		var err error
+		if headOwner, headBranch, err = reader.RunHead(ctx, owner, name, s.RunID); err != nil {
+			slog.DebugContext(ctx, "reading a waiting run's head failed", "repo", s.Repo, "error", err)
+		}
+	}
+	if headOwner == "" {
+		headBranch = ""
+	}
+	s.HeadOwner, s.HeadBranch = headOwner, headBranch
+
+	return s
 }
 
 func (n *approvalNotify) pullRequestOf(ctx context.Context, s dashboard.ApprovalSignal, owner, name string) int {
@@ -148,24 +154,13 @@ func (n *approvalNotify) ignored(ctx context.Context, key string) bool {
 	return ignored[key].PRs
 }
 
-// claim remembers wait, and says whether it was new.
-func (n *approvalNotify) claim(wait string) bool {
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	if slices.Contains(n.told, wait) {
-		return false
-	}
-	n.told = append(n.told, wait)
-	if len(n.told) > toldWaitsKept {
-		n.told = n.told[1:]
+// claim remembers wait, and says whether it was new. A store that can't say
+// leaves it untold, so a wait is never told twice.
+func (n *approvalNotify) claim(ctx context.Context, wait string) bool {
+	fresh, err := n.store.ClaimApprovalWait(ctx, wait)
+	if err != nil {
+		slog.WarnContext(ctx, "claiming an approval wait failed", "error", err)
 	}
 
-	return true
-}
-
-// forget drops every wait that starts with prefix.
-func (n *approvalNotify) forget(prefix string) {
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	n.told = slices.DeleteFunc(n.told, func(wait string) bool { return strings.HasPrefix(wait, prefix) })
+	return fresh
 }

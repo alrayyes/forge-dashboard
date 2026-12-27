@@ -104,6 +104,17 @@ func (m *Multi) PullRequestForHead(ctx context.Context, owner, name, headOwner, 
 	})
 }
 
+// RunHead implements dashboard.ApprovalReader.
+func (m *Multi) RunHead(ctx context.Context, owner, name string, runID int64) (string, string, error) {
+	head, err := readFrom(m, owner, name, func(r dashboard.ApprovalReader) ([2]string, error) {
+		headOwner, headBranch, err := r.RunHead(ctx, owner, name, runID)
+
+		return [2]string{headOwner, headBranch}, err
+	})
+
+	return head[0], head[1], err
+}
+
 // ApproveRun implements dashboard.RunApprover.
 func (m *Multi) ApproveRun(ctx context.Context, owner, name string, approval dashboard.RunApproval) error {
 	t, err := routeWrite[dashboard.RunApprover](m, owner, name)

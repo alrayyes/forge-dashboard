@@ -27,8 +27,10 @@ func (p *approvalPushes) ApprovalNeeded(_ context.Context, n dashboard.ApprovalN
 }
 
 type approvalReads struct {
-	wait   dashboard.ReviewWait
-	number int
+	wait       dashboard.ReviewWait
+	number     int
+	headOwner  string
+	headBranch string
 
 	mu    sync.Mutex
 	reads int
@@ -50,16 +52,23 @@ func (r *approvalReads) PullRequestForHead(context.Context, string, string, stri
 	return r.number, nil
 }
 
+func (r *approvalReads) RunHead(context.Context, string, string, int64) (string, string, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.reads++
+
+	return r.headOwner, r.headBranch, nil
+}
+
 func approvable() dashboard.ReviewWait {
-	return dashboard.ReviewWait{Known: true, Environments: []dashboard.ReviewEnvironment{{ID: 1, CanApprove: true}}}
+	return dashboard.ReviewWait{Environments: []dashboard.ReviewEnvironment{{ID: 1, CanApprove: true}}}
 }
 
 // tell hands every signal to n and waits for what they set off.
 func tell(t *testing.T, reads *approvalReads, pushes *approvalPushes, signals ...dashboard.ApprovalSignal) []dashboard.ApprovalNotice {
 	t.Helper()
 	n := newApprovalNotify(newScheduledStore(t), pushes,
-		func(context.Context, dashboard.Forge) (dashboard.ApprovalReader, bool) { return reads, true },
-		func(context.Context, dashboard.Forge) string { return "Octo-Owner" })
+		func(context.Context, dashboard.Forge) (dashboard.ApprovalReader, bool) { return reads, true })
 	for _, s := range signals {
 		n.handle(t.Context(), s)
 	}
@@ -115,6 +124,7 @@ func TestApprovalNotify_ADeploymentIsToldOnceUntilItsRunEnds(t *testing.T) {
 	t.Parallel()
 	waiting := approvalSignal(dashboard.ApprovalRunWaiting)
 	waiting.HeadBranch = "main"
+	waiting.HeadOwner = "octo-demo"
 
 	got := tell(t, &approvalReads{wait: approvable()}, &approvalPushes{},
 		waiting, waiting, approvalSignal(dashboard.ApprovalRunEnded), waiting)
@@ -125,18 +135,16 @@ func TestApprovalNotify_ADeploymentIsToldOnceUntilItsRunEnds(t *testing.T) {
 
 func TestApprovalNotify_WhoseDeploymentItIs(t *testing.T) {
 	t.Parallel()
-	env := func(known, canApprove bool, reviewers ...string) dashboard.ReviewWait {
-		return dashboard.ReviewWait{Known: known, Environments: []dashboard.ReviewEnvironment{{ID: 1, CanApprove: canApprove, Reviewers: reviewers}}}
+	env := func(canApprove bool) dashboard.ReviewWait {
+		return dashboard.ReviewWait{Environments: []dashboard.ReviewEnvironment{{ID: 1, CanApprove: canApprove}}}
 	}
 	for name, tc := range map[string]struct {
 		wait dashboard.ReviewWait
 		told int
 	}{
-		"a wait timer":                 {dashboard.ReviewWait{Known: true}, 0},
-		"the linked account can":       {env(true, true), 1},
-		"the linked account can't":     {env(true, false, "octo-owner"), 0},
-		"unlinked, the owner is asked": {env(false, false, "octo-owner"), 1},
-		"unlinked, someone else is":    {env(false, false, "someone"), 0},
+		"a wait timer":                 {dashboard.ReviewWait{}, 0},
+		"the linked account can":       {env(true), 1},
+		"the linked account can't say": {env(false), 0},
 	} {
 		got := tell(t, &approvalReads{wait: tc.wait}, &approvalPushes{}, approvalSignal(dashboard.ApprovalRunWaiting))
 
@@ -159,7 +167,7 @@ func TestApprovalNotify_ARepositoryIgnoredForPullRequestsIsQuiet(t *testing.T) {
 	store := newScheduledStore(t)
 	require.NoError(t, store.IgnoreRepo(t.Context(), "github", "octo-demo/widgets", true, false))
 	pushes := &approvalPushes{}
-	n := newApprovalNotify(store, pushes, nil, nil)
+	n := newApprovalNotify(store, pushes, nil)
 	held := approvalSignal(dashboard.ApprovalRunHeld)
 	held.PullRequest = 4
 
@@ -171,7 +179,7 @@ func TestApprovalNotify_ARepositoryIgnoredForPullRequestsIsQuiet(t *testing.T) {
 func TestApprovalNotify_RecordApprovalDoesNotBlockTheDelivery(t *testing.T) {
 	t.Parallel()
 	pushes := &approvalPushes{}
-	n := newApprovalNotify(newScheduledStore(t), pushes, nil, nil)
+	n := newApprovalNotify(newScheduledStore(t), pushes, nil)
 	held := approvalSignal(dashboard.ApprovalRunHeld)
 	held.PullRequest = 4
 
@@ -183,4 +191,63 @@ func TestApprovalNotify_RecordApprovalDoesNotBlockTheDelivery(t *testing.T) {
 
 		return len(pushes.sent) == 1
 	}, time.Second, time.Millisecond)
+}
+
+// A restart, or a redeploy, must not tell a wait again.
+func TestApprovalNotify_TellsOncePerWaitAcrossRestarts(t *testing.T) {
+	t.Parallel()
+	store := newScheduledStore(t)
+	reads := &approvalReads{wait: approvable()}
+	reader := func(context.Context, dashboard.Forge) (dashboard.ApprovalReader, bool) { return reads, true }
+	pushes := &approvalPushes{}
+	held := approvalSignal(dashboard.ApprovalRunHeld)
+	held.PullRequest = 4
+	waiting := approvalSignal(dashboard.ApprovalRunWaiting)
+	waiting.PullRequest = 4
+
+	for range 2 {
+		n := newApprovalNotify(store, pushes, reader)
+		n.handle(t.Context(), held)
+		n.handle(t.Context(), waiting)
+	}
+
+	assert.Len(t, pushes.sent, 2)
+}
+
+// GitHub's check_run names no head repository, and a fork's pull request is
+// not listed on it, so the run is asked whose it is.
+func TestApprovalNotify_AWaitingRunOfUnnamedHeadIsAsked(t *testing.T) {
+	t.Parallel()
+	waiting := approvalSignal(dashboard.ApprovalRunWaiting)
+	waiting.HeadBranch = ""
+
+	for name, tc := range map[string]struct {
+		owner, branch, want string
+	}{
+		"a fork's": {"someone", "main", ""},
+		"ours":     {"octo-demo", "main", "main"},
+		"unknown":  {"", "", ""},
+	} {
+		reads := &approvalReads{wait: approvable(), headOwner: tc.owner, headBranch: tc.branch}
+
+		got := tell(t, reads, &approvalPushes{}, waiting)
+
+		require.Len(t, got, 1, name)
+		assert.Equal(t, tc.want, got[0].Branch, name)
+	}
+}
+
+func TestApprovalNotify_ADefaultBranchDeploymentOfAnIgnoredRepositoryIsQuiet(t *testing.T) {
+	t.Parallel()
+	store := newScheduledStore(t)
+	require.NoError(t, store.IgnoreRepo(t.Context(), "github", "octo-demo/widgets", true, false))
+	pushes := &approvalPushes{}
+	reads := &approvalReads{wait: approvable()}
+	n := newApprovalNotify(store, pushes, func(context.Context, dashboard.Forge) (dashboard.ApprovalReader, bool) { return reads, true })
+	waiting := approvalSignal(dashboard.ApprovalRunWaiting)
+	waiting.HeadBranch = "main"
+
+	n.handle(t.Context(), waiting)
+
+	assert.Empty(t, pushes.sent)
 }

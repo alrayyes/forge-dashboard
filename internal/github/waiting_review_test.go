@@ -164,9 +164,49 @@ func TestListChecks_WaitingDeploymentsAreAskedOnceAMinute(t *testing.T) {
 	assert.Equal(t, 1, s.count(pendingPath))
 }
 
+// An unreadable runs list is remembered like any answer, so the lists don't
+// ask for it again on every read.
+func TestFetch_AnUnreadableRunsList_IsAskedOnce(t *testing.T) {
+	t.Parallel()
+	var mu sync.Mutex
+	asked := map[string]int{}
+	client := waitingGraphQL(t, func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		asked[r.URL.Query().Get("head_sha")]++
+		w.WriteHeader(http.StatusForbidden)
+	}, nil)
+
+	client.Fetch(t.Context())
+	client.Fetch(t.Context())
+
+	mu.Lock()
+	defer mu.Unlock()
+	require.NotEmpty(t, asked)
+	for sha, times := range asked {
+		assert.Equal(t, 1, times, sha)
+	}
+}
+
 // fetchWaiting is one Fetch of a repository whose pull request 4 and default
 // branch each have a job waiting, in run 9.
 func fetchWaiting(t *testing.T, pending []map[string]any) dashboard.Result {
+	t.Helper()
+	result := waitingGraphQL(t, func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, map[string]any{"total_count": 1, "workflow_runs": []map[string]any{{
+			"id": 9, "name": "ci", "workflow_id": 7, "status": "waiting",
+			"html_url": "https://github.com/alrayyes/a/actions/runs/9",
+		}}})
+	}, pending).Fetch(t.Context())
+	require.Len(t, result.PullRequests, 1)
+	require.Len(t, result.MainBranches, 1)
+
+	return result
+}
+
+// waitingGraphQL plays GitHub's lists for that repository. runs answers for the
+// head commit's workflow runs.
+func waitingGraphQL(t *testing.T, runs http.HandlerFunc, pending []map[string]any) *github.Client {
 	t.Helper()
 	rollup := map[string]any{"state": "PENDING", "contexts": map[string]any{
 		"checkRunCountsByState": []map[string]any{{"state": "WAITING", "count": 1}},
@@ -176,12 +216,7 @@ func fetchWaiting(t *testing.T, pending []map[string]any) dashboard.Result {
 		}},
 	}}
 	mux := http.NewServeMux()
-	mux.HandleFunc("/repos/alrayyes/a/actions/runs", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(t, w, map[string]any{"total_count": 1, "workflow_runs": []map[string]any{{
-			"id": 9, "name": "ci", "workflow_id": 7, "status": "waiting",
-			"html_url": "https://github.com/alrayyes/a/actions/runs/9",
-		}}})
-	})
+	mux.HandleFunc("/repos/alrayyes/a/actions/runs", runs)
 	mux.HandleFunc(pendingPath, func(w http.ResponseWriter, _ *http.Request) { writeJSON(t, w, pending) })
 	mux.HandleFunc("/graphql", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(t, w, map[string]any{"data": map[string]any{
@@ -205,11 +240,8 @@ func fetchWaiting(t *testing.T, pending []map[string]any) dashboard.Result {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	result := github.NewClient("test-token", srv.URL).Fetch(t.Context())
-	require.Len(t, result.PullRequests, 1)
-	require.Len(t, result.MainBranches, 1)
 
-	return result
+	return github.NewClient("test-token", srv.URL)
 }
 
 func TestFetch_ADeploymentWaitingForReview_MarksTheRows(t *testing.T) {
@@ -222,6 +254,7 @@ func TestFetch_ADeploymentWaitingForReview_MarksTheRows(t *testing.T) {
 	assert.Equal(t, dashboard.ApprovalWaitWaiting, pr.RunAwaitingApproval)
 	assert.Equal(t, dashboard.CIFailure, pr.CI)
 	assert.True(t, pr.FailingOnlyForApproval)
+	assert.True(t, pr.DeploymentWaitOnly)
 	row := result.MainBranches[0]
 	assert.Equal(t, dashboard.MainBranchAwaitingApproval, row.Status)
 	assert.Equal(t, "https://github.com/alrayyes/a/actions/runs/9", row.RunURL)
@@ -246,10 +279,7 @@ func TestReviewWait_LeavesOutWaitTimers_AndAlwaysAsksAgain(t *testing.T) {
 	for range 2 {
 		wait, err := client.ReviewWait(t.Context(), "alrayyes", "a", 9)
 		require.NoError(t, err)
-		assert.Equal(t, dashboard.ReviewWait{
-			Known:        true,
-			Environments: []dashboard.ReviewEnvironment{{ID: 1, Reviewers: []string{"them"}}},
-		}, wait)
+		assert.Equal(t, dashboard.ReviewWait{Environments: []dashboard.ReviewEnvironment{{ID: 1}}}, wait)
 	}
 	assert.Equal(t, 2, s.count(pendingPath))
 }
@@ -265,4 +295,20 @@ func TestPullRequestForHead_IsTheOneAtThatCommit(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, 4, number)
+}
+
+func TestRunHead_NamesTheRunsRepositoryAndBranch(t *testing.T) {
+	t.Parallel()
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /repos/alrayyes/a/actions/runs/9", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, map[string]any{"id": 9, "head_branch": "feature", "head_repository": map[string]any{"owner": map[string]any{"login": "someone"}}})
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	owner, branch, err := github.NewClient("token", srv.URL).RunHead(t.Context(), "alrayyes", "a", 9)
+
+	require.NoError(t, err)
+	assert.Equal(t, "someone", owner)
+	assert.Equal(t, "feature", branch)
 }

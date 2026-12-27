@@ -11250,8 +11250,10 @@ components:
         a GitHub workflow run held until a maintainer approves it, which has no
         jobs yet and no `jobId`, or a job waiting for a deployment review,
         which has one. Neither is queued or has failed, and `url` is its page.
-        A job waiting only on a wait timer stays "queued". A check run that
-        finishes as `action_required` is the other shape of the same wait: it
+        A job of a run with no review waiting, only a wait timer, stays
+        "queued". GitHub doesn't say which job waits for which, so in a run
+        with a review waiting, a job on a wait timer reads "waiting" too. A
+        check run that finishes as `action_required` is the other shape of the same wait: it
         is "completed" with that conclusion. The page treats them alike.
 
     CheckConclusion:

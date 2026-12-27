@@ -503,8 +503,7 @@ func run() error {
 	deps.Approvals = newApprovalNotify(settingsStore, pushService,
 		func(ctx context.Context, forge dashboard.Forge) (dashboard.ApprovalReader, bool) {
 			return api.ApprovalReaderFor(ctx, deps, forge)
-		},
-		func(ctx context.Context, forge dashboard.Forge) string { return api.OwnLogin(ctx, deps, forge) })
+		})
 	appRuntime := newGitHubAppRuntime(settingsStore, githubApp, deps.GitHubOAuth)
 	deps.GitHubAppRuntime = appRuntime
 	deps.GitHubAppVerifier = githubAppVerifier{inner: github.NewAppVerifier(githubAPIBaseURL)}
