@@ -118,6 +118,108 @@ func TestOwnPRNotify_ChecksStillRunningAtTheFirstReadAreNewsWhenTheyFail(t *test
 	assert.Equal(t, []string{"demo-lab/portal#1 own-checks"}, spy.take())
 }
 
+// A list that fails is published as a listed repository with no rows, so this
+// goes through the aggregator, which is what knows the difference.
+func TestOwnPRNotify_AFailedListIsNotTheFirstRead(t *testing.T) {
+	t.Parallel()
+	spy := &ownPRSpy{}
+	watch := newOwnPRNotify(newScheduledStore(t), spy, signedInAsSam)
+	source := &failingListSource{}
+	agg := dashboard.NewAggregator([]dashboard.Source{source},
+		dashboard.WithSnapshotObserver(watch.Observe))
+
+	source.failed = true
+	agg.Refresh(t.Context())
+	watch.handle(t.Context(), <-watch.boards)
+	source.failed = false
+	agg.Refresh(t.Context())
+	watch.handle(t.Context(), <-watch.boards)
+
+	assert.Empty(t, spy.take())
+}
+
+type failingListSource struct{ failed bool }
+
+func (s *failingListSource) Forge() dashboard.Forge { return dashboard.ForgeGitHub }
+
+func (s *failingListSource) Fetch(context.Context) dashboard.Result {
+	snap := board(mine(1, failing))
+	res := dashboard.Result{Health: snap.Forges[0], Repos: snap.Repos, PullRequests: snap.PullRequests}
+	if s.failed {
+		res.PullRequests = nil
+		res.FailedRepos = []dashboard.FailedRepo{{FullName: "demo-lab/portal", PullRequests: true}}
+	}
+
+	return res
+}
+
+func unconfirmed(pr *dashboard.PullRequest) {
+	pr.MergeStatus = dashboard.MergeConflicting
+	pr.ConflictConfirmed = new(bool)
+}
+
+func TestOwnPRNotify_AnUnconfirmedConflictIsNeitherNewsNorRecovery(t *testing.T) {
+	t.Parallel()
+	_, spy, watch := ownPRWatch(t)
+
+	watch.handle(t.Context(), board(mine(1, unconfirmed)))
+	assert.Empty(t, spy.take())
+
+	watch.handle(t.Context(), board(mine(1, conflicting)))
+	assert.Equal(t, []string{"demo-lab/portal#1 own-conflict"}, spy.take())
+
+	watch.handle(t.Context(), board(mine(1, unconfirmed)))
+	watch.handle(t.Context(), board(mine(1, conflicting)))
+	assert.Empty(t, spy.take())
+}
+
+func TestOwnPRNotify_AConflictAfterABehindFirstReadIsNews(t *testing.T) {
+	t.Parallel()
+	spy := &ownPRSpy{}
+	watch := newOwnPRNotify(newScheduledStore(t), spy, signedInAsSam)
+	behind := func(pr *dashboard.PullRequest) {
+		pr.MergeStatus, pr.Behind, pr.ForgeSaysBehind = dashboard.MergeUnknown, true, true
+	}
+
+	watch.handle(t.Context(), board(mine(1, behind)))
+	watch.handle(t.Context(), board(mine(1, conflicting)))
+
+	assert.Equal(t, []string{"demo-lab/portal#1 own-conflict"}, spy.take())
+}
+
+// Saving another Forgejo address empties the told table and rebuilds the
+// board, which starts over on saved rows.
+func TestOwnPRNotify_AnotherInstanceStartsQuiet(t *testing.T) {
+	t.Parallel()
+	store, spy, watch := ownPRWatch(t)
+	watch.handle(t.Context(), board(mine(1, failing)))
+	spy.take()
+	starting := board()
+	starting.Forges[0] = dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Starting: true}
+
+	require.NoError(t, store.ForgetOwnPullRequest(t.Context(), settings.OwnPullRequestTold{
+		Forge: "github", Repo: "demo-lab/portal", Number: 1, Kind: string(push.OwnChecksFailed),
+	}))
+	watch.handle(t.Context(), starting)
+	watch.handle(t.Context(), board(mine(1, failing)))
+
+	assert.Empty(t, spy.take())
+}
+
+func TestOwnPRNotify_WhatTheStoreForgotCanBeToldAgain(t *testing.T) {
+	t.Parallel()
+	store, spy, watch := ownPRWatch(t)
+	watch.handle(t.Context(), board(mine(1, failing)))
+	spy.take()
+
+	require.NoError(t, store.ForgetOwnPullRequest(t.Context(), settings.OwnPullRequestTold{
+		Forge: "github", Repo: "demo-lab/portal", Number: 1, Kind: string(push.OwnChecksFailed),
+	}))
+	watch.handle(t.Context(), board(mine(1, failing)))
+
+	assert.Equal(t, []string{"demo-lab/portal#1 own-checks"}, spy.take())
+}
+
 func TestOwnPRNotify_SavedRowsAreNotTheFirstRead(t *testing.T) {
 	t.Parallel()
 	spy := &ownPRSpy{}

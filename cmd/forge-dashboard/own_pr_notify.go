@@ -29,9 +29,6 @@ type ownPRNotify struct {
 	// read is the repositories already read once since the start. The first
 	// read of one is silent.
 	read map[ownRepo]bool
-	// told is what the store was last known to hold, so that an unchanged
-	// board writes nothing.
-	told map[settings.OwnPullRequestTold]bool
 	// unread is what the first read of a pull request couldn't answer. Its
 	// first answer is as old as that read, so it is silent too.
 	unread map[settings.OwnPullRequestTold]bool
@@ -48,7 +45,6 @@ func newOwnPRNotify(store *settings.Store, notifier ownPRNotifier,
 	return &ownPRNotify{
 		store: store, notifier: notifier, login: login,
 		boards: make(chan dashboard.Snapshot, 1), read: map[ownRepo]bool{},
-		told:   map[settings.OwnPullRequestTold]bool{},
 		unread: map[settings.OwnPullRequestTold]bool{},
 	}
 }
@@ -81,15 +77,23 @@ func (n *ownPRNotify) Run(ctx context.Context) {
 // handle notifies of what is new on snap. A forge whose rows are saved ones,
 // that didn't answer, or whose login isn't known yet is left for later.
 func (n *ownPRNotify) handle(ctx context.Context, snap dashboard.Snapshot) {
-	connected, logins := n.readable(ctx, snap)
+	// What the store holds is read each time: saving another Forgejo address
+	// empties it. A write skipped on a stale copy would lose a notice.
+	told, err := n.store.OwnPullRequestsTold(ctx)
+	if err != nil {
+		slog.WarnContext(ctx, "reading told pull requests failed", "error", err)
+
+		return
+	}
+	connected, starting, logins := n.readable(ctx, snap)
 	listed := map[ownRepo]bool{}
 	for _, r := range snap.Repos {
 		listed[ownRepo{r.Forge, r.FullName}] = true
 	}
-	// A repository no longer followed, or of a forge disconnected, starts quiet
-	// if it comes back.
+	// A repository no longer followed, or of a forge disconnected or starting
+	// over, starts quiet again.
 	for r := range n.read {
-		if !connected[r.forge] || (logins[r.forge] != "" && !listed[r]) {
+		if !connected[r.forge] || starting[r.forge] || (logins[r.forge] != "" && !listed[r]) {
 			delete(n.read, r)
 		}
 	}
@@ -100,32 +104,38 @@ func (n *ownPRNotify) handle(ctx context.Context, snap dashboard.Snapshot) {
 			continue
 		}
 		first := !n.read[ownRepo{pr.Forge, pr.Repo}]
-		n.handleOwn(ctx, pr, first)
+		n.handleOwn(ctx, pr, told, first)
 	}
-	for r := range listed {
-		if logins[r.forge] != "" {
-			n.read[r] = true
+	// A repository whose list failed has not been read yet: its rows are
+	// missing, not closed.
+	for _, r := range snap.Repos {
+		if logins[r.Forge] != "" && !r.PullsUnread() {
+			n.read[ownRepo{r.Forge, r.FullName}] = true
 		}
 	}
 }
 
-// readable is the forges snap has connected, and the owner's login on each one
-// that answered.
+// readable is the forges snap has connected, those still on saved rows, and the
+// owner's login on each one that answered.
 func (n *ownPRNotify) readable(ctx context.Context, snap dashboard.Snapshot,
-) (connected map[dashboard.Forge]bool, logins map[dashboard.Forge]string) {
-	connected, logins = map[dashboard.Forge]bool{}, map[dashboard.Forge]string{}
+) (connected, starting map[dashboard.Forge]bool, logins map[dashboard.Forge]string) {
+	connected, starting = map[dashboard.Forge]bool{}, map[dashboard.Forge]bool{}
+	logins = map[dashboard.Forge]string{}
 	for _, f := range snap.Forges {
 		connected[f.Forge] = true
+		starting[f.Forge] = f.Starting
 		if f.Reachable && !f.Starting {
 			logins[f.Forge] = n.login(ctx, f.Forge)
 		}
 	}
 
-	return connected, logins
+	return connected, starting, logins
 }
 
 // handleOwn notes each kind pr answers for.
-func (n *ownPRNotify) handleOwn(ctx context.Context, pr dashboard.PullRequest, first bool) {
+func (n *ownPRNotify) handleOwn(ctx context.Context, pr dashboard.PullRequest,
+	known map[settings.OwnPullRequestTold]bool, first bool,
+) {
 	states := ownPRStates(pr)
 	for _, kind := range []push.OwnPullRequestKind{push.OwnChangesRequested, push.OwnChecksFailed, push.OwnConflict} {
 		told := settings.OwnPullRequestTold{Forge: string(pr.Forge), Repo: pr.Repo, Number: pr.Number, Kind: string(kind)}
@@ -133,7 +143,7 @@ func (n *ownPRNotify) handleOwn(ctx context.Context, pr dashboard.PullRequest, f
 			n.unread[told] = true
 		}
 		open, answered := states[kind]
-		if answered {
+		if answered && open != known[told] {
 			n.note(ctx, pr, told, open, first || n.unread[told])
 		}
 		if !ownPRUnread(pr, kind) {
@@ -151,10 +161,17 @@ func ownPRUnread(pr dashboard.PullRequest, kind push.OwnPullRequestKind) bool {
 	case push.OwnChecksFailed:
 		return pr.CI == dashboard.CINone || pr.CI == dashboard.CICancelled
 	case push.OwnConflict:
-		return pr.MergeStatus == dashboard.MergeChecking || pr.MergeStatus == dashboard.MergeUnknown
+		return unconfirmedConflict(pr) || pr.MergeStatus == dashboard.MergeChecking ||
+			(pr.MergeStatus == dashboard.MergeUnknown && !pr.ForgeSaysBehind)
 	}
 
 	return false
+}
+
+// unconfirmedConflict is a Forgejo row that conflicts only because its flag
+// stayed false, which proves nothing either way.
+func unconfirmedConflict(pr dashboard.PullRequest) bool {
+	return pr.MergeStatus == dashboard.MergeConflicting && pr.ConflictConfirmed != nil && !*pr.ConflictConfirmed
 }
 
 // ownPRStates is what pr says for certain: true for a kind that waits on its
@@ -174,10 +191,16 @@ func ownPRStates(pr dashboard.PullRequest) map[push.OwnPullRequestKind]bool {
 	}
 	switch pr.MergeStatus {
 	case dashboard.MergeConflicting:
-		states[push.OwnConflict] = true
+		if !unconfirmedConflict(pr) {
+			states[push.OwnConflict] = true
+		}
 	case dashboard.MergeMergeable, dashboard.MergeUnstable, dashboard.MergeBlocked:
 		states[push.OwnConflict] = false
-	case dashboard.MergeChecking, dashboard.MergeUnknown:
+	case dashboard.MergeUnknown:
+		if pr.ForgeSaysBehind {
+			states[push.OwnConflict] = false
+		}
+	case dashboard.MergeChecking:
 	}
 
 	return states
@@ -187,16 +210,11 @@ func ownPRStates(pr dashboard.PullRequest) map[push.OwnPullRequestKind]bool {
 // when nothing is sent, so that restoring a hidden pull request or turning a
 // switch on later tells nothing old.
 func (n *ownPRNotify) note(ctx context.Context, pr dashboard.PullRequest, told settings.OwnPullRequestTold, open, silent bool) {
-	if known, ok := n.told[told]; ok && known == open {
-		return
-	}
 	if !open {
 		if err := n.store.ForgetOwnPullRequest(ctx, told); err != nil {
 			slog.WarnContext(ctx, "forgetting a told pull request failed", "repo", pr.Repo, "error", err)
 
-			return
 		}
-		n.told[told] = false
 
 		return
 	}
@@ -206,7 +224,6 @@ func (n *ownPRNotify) note(ctx context.Context, pr dashboard.PullRequest, told s
 
 		return
 	}
-	n.told[told] = true
 	if !fresh || silent || n.quiet(ctx, pr) {
 		return
 	}

@@ -34,8 +34,8 @@ Press the switch again to stop.
 - **Checks fail on your pull request.** Once until they pass.
 - **Your pull request gets a merge conflict.**
 
-These three need a linked GitHub account, and skip drafts, dependency updates,
-hidden pull requests, and anything already open.
+These three skip drafts, dependency updates, hidden pull requests, and anything
+already open. On GitHub they need a linked account.
 
 Runners and mirrors are checked every 15 minutes, so allow half an hour.
 Nothing for one hidden under **Needs you**, a repository ignored for pull

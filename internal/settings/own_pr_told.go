@@ -50,6 +50,30 @@ func (s *Store) ClaimOwnPullRequest(ctx context.Context, t OwnPullRequestTold) (
 	return true, nil
 }
 
+// OwnPullRequestsTold is everything told so far.
+func (s *Store) OwnPullRequestsTold(ctx context.Context) (map[OwnPullRequestTold]bool, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT forge, repo_full_name, number, kind FROM own_pull_requests_told`)
+	if err != nil {
+		return nil, fmt.Errorf("settings: read told pull requests: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	told := map[OwnPullRequestTold]bool{}
+	for rows.Next() {
+		var t OwnPullRequestTold
+		if err := rows.Scan(&t.Forge, &t.Repo, &t.Number, &t.Kind); err != nil {
+			return nil, fmt.Errorf("settings: read told pull requests: %w", err)
+		}
+		told[t] = true
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("settings: read told pull requests: %w", err)
+	}
+
+	return told, nil
+}
+
 // ForgetOwnPullRequest drops t, so that it is new if it happens again.
 func (s *Store) ForgetOwnPullRequest(ctx context.Context, t OwnPullRequestTold) error {
 	if _, err := s.db.ExecContext(ctx, `
