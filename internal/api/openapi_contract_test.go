@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	settingspkg "github.com/alrayyes/forge-dashboard/internal/settings"
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
+	"github.com/getkin/kin-openapi/routers"
 	"github.com/getkin/kin-openapi/routers/legacy"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -32,17 +34,26 @@ type recorded struct {
 	body   []byte
 }
 
+// specRouter routes requests to the spec's operations. It is built once:
+// loading the spec for every response was a tenth of the package's test time.
+var specRouter = sync.OnceValues(func() (routers.Router, error) {
+	doc, err := openapi3.NewLoader().LoadFromFile("../../api/openapi.yaml")
+	if err != nil {
+		return nil, err //nolint:wrapcheck // test helper
+	}
+	// The spec's server is a template with no canonical host; the router only
+	// needs to match the path.
+	doc.Servers = nil
+
+	return legacy.NewRouter(doc)
+})
+
 // validateAgainstSpec checks a recorded response against the operation the
 // spec has for req.
 func validateAgainstSpec(t *testing.T, req *http.Request, got recorded) {
 	t.Helper()
 
-	doc, err := openapi3.NewLoader().LoadFromFile("../../api/openapi.yaml")
-	require.NoError(t, err)
-	// The spec's server is a template with no canonical host; the router only
-	// needs to match the path.
-	doc.Servers = nil
-	router, err := legacy.NewRouter(doc)
+	router, err := specRouter()
 	require.NoError(t, err)
 
 	route, pathParams, err := router.FindRoute(req)
