@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestService_AFailedDeploymentNoticeNamesTheRepositoryAndOpensIt(t *testing.T) {
+func TestService_AFailedDeploymentNoticeNamesTheRepositoryAndOpensItsLine(t *testing.T) {
 	t.Parallel()
 	svc, sender := alertService(t)
 
@@ -19,7 +19,7 @@ func TestService_AFailedDeploymentNoticeNamesTheRepositoryAndOpensIt(t *testing.
 	got := sender.sent[0].payload
 	assert.Equal(t, "octo-demo/widgets: a deployment failed", got.Title)
 	assert.Equal(t, "deployment:github:octo-demo/widgets:production", got.Tag)
-	assert.Equal(t, "/?repo=github%3Aocto-demo%2Fwidgets", got.URL)
+	assert.Equal(t, "/?line=deployment%3Agithub%3Aocto-demo%2Fwidgets%3Aproduction", got.URL)
 }
 
 func TestService_FailedDeploymentsTurnedOffSendNothing(t *testing.T) {

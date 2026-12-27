@@ -29,6 +29,17 @@ export type NoticeTarget = {
   number: number;
 };
 
+/**
+ * Reads `?line=kind:forge:owner/name:item`, the line of Needs you a tapped
+ * runner, mirror or deployment notification asked for, or nothing.
+ */
+export function parseLineTarget(search: string): { line: string } | null {
+  const line = new URLSearchParams(search).get('line') ?? '';
+  const [, forge = ''] =
+    /^(?:runner|mirror|deployment):([^:]*):[^:]+:.+$/.exec(line) ?? [];
+  return isKnownForge(forge) ? { line } : null;
+}
+
 /** Reads `?access=<id>`, the access change a notice asked for, or nothing. */
 export function parseAccessTarget(search: string): { accessId: string } | null {
   const accessId = new URLSearchParams(search).get('access');

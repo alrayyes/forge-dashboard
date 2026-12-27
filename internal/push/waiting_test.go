@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestService_AnOfflineRunnerNamesTheRepoAndOpensIt(t *testing.T) {
+func TestService_AnOfflineRunnerNamesTheRepoAndOpensItsLine(t *testing.T) {
 	t.Parallel()
 	svc, sender := alertService(t)
 
@@ -20,10 +20,10 @@ func TestService_AnOfflineRunnerNamesTheRepoAndOpensIt(t *testing.T) {
 	assert.Equal(t, "octo-demo/widgets: a self-hosted runner went offline", got.Title)
 	assert.Equal(t, "Open Forge Board to see it", got.Body)
 	assert.Equal(t, "runner:github:octo-demo/widgets:7", got.Tag)
-	assert.Equal(t, "/?repo=github%3Aocto-demo%2Fwidgets", got.URL)
+	assert.Equal(t, "/?line=runner%3Agithub%3Aocto-demo%2Fwidgets%3A7", got.URL)
 }
 
-func TestService_AFailedPushMirrorNamesTheRepoAndOpensIt(t *testing.T) {
+func TestService_AFailedPushMirrorNamesTheRepoAndOpensItsLine(t *testing.T) {
 	t.Parallel()
 	svc, sender := alertService(t)
 
@@ -34,7 +34,7 @@ func TestService_AFailedPushMirrorNamesTheRepoAndOpensIt(t *testing.T) {
 	assert.Equal(t, "octo-demo/widgets: a push mirror started failing", got.Title)
 	assert.Equal(t, "Open Forge Board to see it", got.Body)
 	assert.Equal(t, "mirror:forgejo:octo-demo/widgets:m1", got.Tag)
-	assert.Equal(t, "/?repo=forgejo%3Aocto-demo%2Fwidgets", got.URL)
+	assert.Equal(t, "/?line=mirror%3Aforgejo%3Aocto-demo%2Fwidgets%3Am1", got.URL)
 }
 
 func TestService_TheRunnerAndMirrorKindsTurnedOffSendNothing(t *testing.T) {

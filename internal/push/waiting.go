@@ -3,6 +3,7 @@ package push
 import (
 	"context"
 	"fmt"
+	"net/url"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 )
@@ -28,7 +29,7 @@ func (s *Service) RunnerOffline(ctx context.Context, forge dashboard.Forge, repo
 	s.notify(ctx, func(p Preferences) bool { return p.RunnerOffline }, Payload{
 		Title: repo + ": a self-hosted runner went offline", Body: openBoard,
 		Tag: fmt.Sprintf("runner:%s:%s:%s", forge, repo, id),
-		URL: branchURL(forge, repo),
+		URL: lineURL("runner", forge, repo, id),
 	})
 }
 
@@ -38,6 +39,12 @@ func (s *Service) MirrorFailed(ctx context.Context, forge dashboard.Forge, repo,
 	s.notify(ctx, func(p Preferences) bool { return p.MirrorFailed }, Payload{
 		Title: repo + ": a push mirror started failing", Body: openBoard,
 		Tag: fmt.Sprintf("mirror:%s:%s:%s", forge, repo, id),
-		URL: branchURL(forge, repo),
+		URL: lineURL("mirror", forge, repo, id),
 	})
+}
+
+// lineURL opens one line under Needs you: the item of repo the board lists
+// under kind.
+func lineURL(kind string, forge dashboard.Forge, repo, item string) string {
+	return "/?" + url.Values{"line": {fmt.Sprintf("%s:%s:%s:%s", kind, forge, repo, item)}}.Encode()
 }
