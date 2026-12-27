@@ -13,6 +13,6 @@ func (s *Service) DeploymentFailed(ctx context.Context, forge dashboard.Forge, r
 	s.notify(ctx, func(p Preferences) bool { return p.DeploymentFailed }, Payload{
 		Title: repo + ": a deployment failed", Body: openBoard,
 		Tag: fmt.Sprintf("deployment:%s:%s:%s", forge, repo, environment),
-		URL: branchURL(forge, repo),
+		URL: lineURL("deployment", forge, repo, environment),
 	})
 }

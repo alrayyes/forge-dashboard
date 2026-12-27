@@ -1,6 +1,7 @@
 /// <reference types="bun" />
-import { describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { earlierDataNotice } from './earlier-data';
+import { teachForgeLabels } from './forge-labels-fixture';
 import { forgeLockReason } from './forge-lock';
 import {
   chipClass,
@@ -9,7 +10,7 @@ import {
   staleNote,
   startingRowsBanner,
 } from './forge-starting';
-import { forgeLabelOf } from './forges.js';
+import { resetForgeCapabilities } from './forges';
 import { liveStatus } from './live-control';
 
 // A forge read again while the server keeps running is not the server
@@ -30,6 +31,14 @@ const text = (n: ReturnType<typeof earlierDataNotice>) =>
   `${n.before}${n.age?.text ?? ''}${n.after}`;
 
 describe('a forge being read again', () => {
+  // The labels are module state other files teach and reset, so this one says
+  // what it starts from rather than take what the last file left.
+  beforeEach(() => {
+    resetForgeCapabilities();
+    teachForgeLabels();
+  });
+  afterEach(resetForgeCapabilities);
+
   test('the notice says so, with the age and what waits', () => {
     const forges = [
       {
@@ -80,15 +89,13 @@ describe('a forge being read again', () => {
   });
 
   test('the Main branches banner says so', () => {
-    const forge = forgeLabelOf('github');
     expect(
       startingRowsBanner(
         [{ forge: 'github' }, { forge: 'github' }],
         [reconnect, { ...reconnect, forge: 'forgejo' }],
       ),
-      // Another file's seeded names may still be in the registry.
     ).toBe(
-      `Forge Board is reading ${forge} again, so 2 repositories show the saved status until ${forge} answers. Those rows are marked stale.`,
+      'Forge Board is reading GitHub again, so 2 repositories show the saved status until GitHub answers. Those rows are marked stale.',
     );
     expect(startingRowsBanner([{ forge: 'github' }], [restart])).toBe(
       'The app is starting up, so 1 repository shows the status saved by the last run until the first refresh answers. Those rows are marked stale.',

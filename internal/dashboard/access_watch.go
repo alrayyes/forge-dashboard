@@ -78,9 +78,55 @@ type accessWatch struct {
 	// stopped ends, and halt ends it, once the sources are replaced.
 	stopped context.Context
 	halt    context.CancelFunc
-	// writing is held over one repository's writes, so stop can't return in
-	// the middle of them.
+	gate    *accessGate
+}
+
+// accessGate is shared by every Aggregator of a Service, so a hold also covers
+// one built while it lasts.
+type accessGate struct {
+	// writing is held over one repository's writes, so a stop or a hold can't
+	// return in the middle of them.
 	writing sync.Mutex
+
+	mu    sync.Mutex
+	holds int
+	// open ends, and shut ends it, when a hold starts.
+	open context.Context
+	shut context.CancelFunc
+}
+
+func newAccessGate() *accessGate {
+	g := &accessGate{}
+	g.open, g.shut = context.WithCancel(context.Background())
+
+	return g
+}
+
+// pass is the context a pass starting now runs under, and false while held.
+func (g *accessGate) pass() (context.Context, bool) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	return g.open, g.holds == 0
+}
+
+// hold ends the passes in flight and lets none start until release is called.
+func (g *accessGate) hold() (release func()) {
+	g.writing.Lock()
+	defer g.writing.Unlock()
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.holds++
+	g.shut()
+
+	return sync.OnceFunc(func() {
+		g.mu.Lock()
+		defer g.mu.Unlock()
+		g.holds--
+		if g.holds == 0 {
+			g.open, g.shut = context.WithCancel(context.Background())
+		}
+	})
 }
 
 // WithAccessWatch has a full refresh read each Forgejo repository's deploy
@@ -89,7 +135,7 @@ type accessWatch struct {
 // only sets its baseline, so what was already there raises nothing.
 func WithAccessWatch(store AccessWatchStore) AggregatorOption {
 	return func(a *Aggregator) {
-		w := &accessWatch{store: store}
+		w := &accessWatch{store: store, gate: newAccessGate()}
 		w.stopped, w.halt = context.WithCancel(context.Background())
 		a.accessWatch = w
 	}
@@ -98,8 +144,8 @@ func WithAccessWatch(store AccessWatchStore) AggregatorOption {
 // stop cancels the pass in flight. Nothing is read or written after it returns,
 // but for a read already sent.
 func (w *accessWatch) stop() {
-	w.writing.Lock()
-	defer w.writing.Unlock()
+	w.gate.writing.Lock()
+	defer w.gate.writing.Unlock()
 	w.halt()
 }
 
@@ -138,10 +184,14 @@ func (w *accessWatch) claim(now time.Time) bool {
 	return true
 }
 
-func (w *accessWatch) release() {
+// release ends a pass. One a hold cut short is due again at once.
+func (w *accessWatch) release(open context.Context) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.running = false
+	if open.Err() != nil {
+		w.last = 0
+	}
 }
 
 // ReadAccess starts the hourly access read over the last snapshot, where it is
@@ -162,6 +212,10 @@ func (a *Aggregator) startAccessWatch(ctx context.Context, snap Snapshot) {
 	if !ok {
 		return
 	}
+	open, ok := w.gate.pass()
+	if !ok {
+		return
+	}
 	now := a.now()
 	if !w.claim(now) {
 		return
@@ -171,18 +225,20 @@ func (a *Aggregator) startAccessWatch(ctx context.Context, snap Snapshot) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), accessWatchTimeout)
 	stop := a.work.cancelOnStop(cancel)
 	replaced := context.AfterFunc(w.stopped, cancel)
+	held := context.AfterFunc(open, cancel)
 	w.wg.Go(func() {
 		defer end()
 		defer stop()
 		defer replaced()
+		defer held()
 		defer cancel()
-		defer w.release()
+		defer w.release(open)
 		ctx = apistats.WithKind(ctx, apistats.KindAdvisories)
 		for _, repo := range snap.Repos {
-			if repo.Forge != ForgeForgejo || ctx.Err() != nil || w.stopped.Err() != nil {
+			if repo.Forge != ForgeForgejo || ctx.Err() != nil || w.stopped.Err() != nil || open.Err() != nil {
 				continue
 			}
-			a.watchRepoAccess(ctx, reader, repo, now)
+			a.watchRepoAccess(ctx, open, reader, repo, now)
 		}
 	})
 }
@@ -190,7 +246,7 @@ func (a *Aggregator) startAccessWatch(ctx context.Context, snap Snapshot) {
 // watchRepoAccess reads one repository and stores what changed. A failed read
 // or store leaves the baseline as it was, so the next pass looks again. It
 // logs counts and the error, never a title or an account name.
-func (a *Aggregator) watchRepoAccess(ctx context.Context, r AccessReader, repo Repo, now time.Time) {
+func (a *Aggregator) watchRepoAccess(ctx, open context.Context, r AccessReader, repo Repo, now time.Time) {
 	owner, name, ok := strings.Cut(repo.FullName, "/")
 	if !ok {
 		return
@@ -211,9 +267,9 @@ func (a *Aggregator) watchRepoAccess(ctx context.Context, r AccessReader, repo R
 		return
 	}
 
-	a.accessWatch.writing.Lock()
-	defer a.accessWatch.writing.Unlock()
-	if a.accessWatch.stopped.Err() != nil {
+	a.accessWatch.gate.writing.Lock()
+	defer a.accessWatch.gate.writing.Unlock()
+	if a.accessWatch.stopped.Err() != nil || open.Err() != nil {
 		return
 	}
 	diff := DiffAccess(repo, prev, seen, access, now)

@@ -10,6 +10,7 @@ import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
 import { teachShippedForges } from './forges-fixture';
 
 beforeEach(teachShippedForges);
+afterEach(resetForgeCapabilities);
 
 // filtersAreDefault also reads the module-wide held picks, so start and leave
 // them empty.

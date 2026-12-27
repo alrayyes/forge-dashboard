@@ -190,7 +190,13 @@ func handleForgejoConnectionCallback(deps Deps) http.HandlerFunc {
 		// Read before FinishWith, which uses the attempt up.
 		to := deps.ForgejoOAuth.ReturnFor(state)
 
+		// Saving a link to another instance deletes rows the running pass writes.
+		release := func() {}
+		defer func() { release() }()
+
 		_, _, err := deps.ForgejoOAuth.FinishWith(r.Context(), state, code, func(ctx context.Context, link oauth.Link) error {
+			release = deps.Service.HoldAccessWatch()
+
 			return saveForgejoLink(ctx, deps.SettingsStore, link)
 		})
 		if err != nil {

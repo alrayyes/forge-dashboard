@@ -57,8 +57,25 @@ func (s *Store) disconnectForge(ctx context.Context, forge string, forgeSession 
 			return unlinkGitHub(ctx, tx)
 		}
 
+		if err := forgetAccessLines(ctx, tx, forge); err != nil {
+			return err
+		}
+
 		return forgetReads(ctx, tx, forge)
 	})
+}
+
+// forgetAccessLines removes forge's access change lines, dismissed ones and
+// their hides included: the next sign-in may be to another instance. GitHub's
+// stay through a disconnect, since its webhook raised them and won't again.
+func forgetAccessLines(ctx context.Context, tx *sql.Tx, forge string) error {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM access_changes WHERE forge = ?`, forge); err != nil {
+		return err //nolint:wrapcheck // inWriteTx names the step
+	}
+	_, err := tx.ExecContext(ctx,
+		`DELETE FROM hidden_needs_you WHERE kind = ? AND forge = ?`, string(HiddenAccessChange), forge)
+
+	return err //nolint:wrapcheck // inWriteTx names the step
 }
 
 // unlinkGitHub drops the client id the token was granted to, and what was read

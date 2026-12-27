@@ -1,5 +1,5 @@
 /// <reference types="bun" />
-import { beforeEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import {
   forgeIds,
   registerForgeCapabilities,
@@ -9,6 +9,7 @@ import { teachShippedForges } from './forges-fixture';
 import { forgeCounts, type MainBranch } from './main-branches';
 
 beforeEach(teachShippedForges);
+afterEach(resetForgeCapabilities);
 
 // The forge pills list and count the forges the server reports, not a
 // hard-coded pair (#3978).

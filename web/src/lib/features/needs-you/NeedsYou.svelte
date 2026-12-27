@@ -25,6 +25,7 @@ say.
     resolveHiding,
   } from "./hiding.js";
   import type { AccessChange } from "./access-changes.js";
+  import { lineRefOf } from "./line-ref.js";
   import { type ExpiringAccessToken, expiryWords } from "./access-tokens.js";
   import { type SecretAlert, SECRET_WORKS } from "./secret-alerts.js";
   import type { ForgeNotification } from "./forge-notifications.js";
@@ -76,6 +77,7 @@ say.
     // once it is listed, and `onasked` says so.
     asked?:
       | { forge: string; fullName: string; number: number }
+      | { line: string }
       | { accessId: string }
       | null;
     onasked?: () => void;
@@ -426,8 +428,22 @@ say.
 
   // The name a tapped notification asks for a line by, where it can.
   const askable = (line: Line) => {
-    if (line.kind === "notification") return lineRef(line.notification);
-    return line.kind === "access" ? line.key : undefined;
+    switch (line.kind) {
+      case "notification":
+        return lineRef(line.notification);
+      case "runner":
+        return lineRefOf("runner", line.runner, line.runner.hideId);
+      case "mirror":
+        return lineRefOf("mirror", line.mirror, line.mirror.hideId);
+      case "deployment": {
+        const { deployment } = line;
+        return lineRefOf("deployment", deployment, deployment.environment);
+      }
+      case "access":
+        return line.key;
+      default:
+        return undefined;
+    }
   };
 
   // The line a tapped notification asked for is opened up, scrolled to and
@@ -435,7 +451,11 @@ say.
   $effect(() => {
     if (!asked) return;
     const ref =
-      "accessId" in asked ? `access:${asked.accessId}` : lineRef(asked);
+      "line" in asked
+        ? asked.line
+        : "accessId" in asked
+          ? `access:${asked.accessId}`
+          : lineRef(asked);
     const row = rows.find((r) => askable(r.line) === ref);
     if (!row) return;
     untrack(() => {

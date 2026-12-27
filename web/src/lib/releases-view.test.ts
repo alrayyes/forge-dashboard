@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { teachForgeLabels } from './forge-labels-fixture';
+import { resetForgeCapabilities } from './forges';
 import {
   activeCount,
   addressQuery,
@@ -26,6 +27,7 @@ const params = (p: string) =>
 
 // An address is read against the forges the server reports.
 beforeEach(teachForgeLabels);
+afterEach(resetForgeCapabilities);
 
 describe('releasesPath', () => {
   test('asks for one page and nothing else when no filter is set', () => {
