@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.31.0](https://github.com/alrayyes/forge-dashboard/compare/v26.30.1...v26.31.0) (2026-12-27)
+
+
+### Features
+
+* open what needs me from a bell next to the avatar ([#8908](https://github.com/alrayyes/forge-dashboard/issues/8908)) ([029be31](https://github.com/alrayyes/forge-dashboard/commit/029be319547df45cf7513cf6db81dafc0bd0ca6b))
+
 ## [26.30.1](https://github.com/alrayyes/forge-dashboard/compare/v26.30.0...v26.30.1) (2026-12-27)
 
 
