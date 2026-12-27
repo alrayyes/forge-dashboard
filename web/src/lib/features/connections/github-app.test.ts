@@ -1049,6 +1049,13 @@ describe('where permissions are changed', () => {
   );
 });
 
+test('the access token permission says what it is for (#8767)', () => {
+  expect(permissionInfo('organization_personal_access_tokens')).toEqual({
+    label: 'Personal access tokens (organization)',
+    gives: 'Expiring access tokens under Needs you',
+  });
+});
+
 test('the organization permissions say what they are for (#8764)', () => {
   expect(permissionInfo('organization_administration')).toEqual({
     label: 'Organization administration',

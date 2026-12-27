@@ -8,6 +8,7 @@ export type UnacceptedAccount = Schema<'GitHubAppUnacceptedAccount'>;
 
 const LABELS: Record<string, string> = {
   organization_administration: 'Organization administration',
+  organization_personal_access_tokens: 'Personal access tokens (organization)',
   organization_plan: 'Organization plan',
   repository_advisories: 'Repository security advisories',
   secret_scanning_alerts: 'Secret scanning alerts',
