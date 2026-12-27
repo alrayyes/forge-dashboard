@@ -5,8 +5,10 @@ be hidden and brought back (#8463). It draws nothing where there is nothing to
 say.
 -->
 <script lang="ts">
-  import { tick, untrack } from "svelte";
+  import { onDestroy, tick, untrack } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
+  import { CopyFlow } from "#lib/copy-flow.svelte.js";
+  import { forgeLabelOf } from "#lib/forges.js";
   import ActionsMenu from "#lib/ui/ActionsMenu.svelte";
   import FilterToggle from "#lib/ui/FilterToggle.svelte";
   import type { ActionsMenuItem } from "#lib/ui/actions-menu-types.js";
@@ -30,6 +32,7 @@ say.
   import type { VulnerabilityReport } from "./vulnerability-reports.js";
   import type { FailedDeployment } from "#lib/main-branches-deployed.js";
   import type { FailedScheduledRun } from "#lib/main-branches-scheduled.js";
+  import type { CopyOutcome } from "#lib/run-log.js";
 
   // `ago` words an age the way the rows below do. Leaked secrets come first,
   // then vulnerability reports, offline runners, failed deployments, failed
@@ -73,6 +76,58 @@ say.
     onhide?: (items: HideItem[], days?: number) => Promise<boolean>;
     onrestore?: (items: HideItem[]) => Promise<boolean>;
   } = $props();
+
+  // One copy flow per failed scheduled run's line. What it copied or shows
+  // belongs to one run: a later run of the workflow starts it over.
+  const copies = new Map<string, { flow: CopyFlow; run: string }>();
+  const runId = (run: FailedScheduledRun) => `${run.url}|${run.at}`;
+  function copyOf(key: string, run: FailedScheduledRun): CopyFlow {
+    let held = copies.get(key);
+    if (!held) {
+      const forge = () => forgeLabelOf(run.forge);
+      held = { flow: new CopyFlow(forge, "details"), run: runId(run) };
+      copies.set(key, held);
+    }
+    return held.flow;
+  }
+  $effect.pre(() => {
+    const listed = new Map(
+      scheduled.map((run) => [
+        `scheduled:${run.forge}:${run.fullName}/${run.workflow}`,
+        runId(run),
+      ]),
+    );
+    untrack(() => {
+      for (const [key, held] of copies) {
+        const now = listed.get(key);
+        if (now === held.run) continue;
+        held.flow.reset();
+        if (now === undefined) copies.delete(key);
+        else held.run = now;
+      }
+    });
+  });
+  onDestroy(() => {
+    for (const { flow } of copies.values()) flow.destroy();
+  });
+  const scheduledRunName = (run: FailedScheduledRun) =>
+    `scheduled run of ${run.workflow} in ${run.fullName}`;
+  // The words and the reads behind the button load on its first press.
+  function copyDetails(flow: CopyFlow, run: FailedScheduledRun) {
+    const forgeName = forgeLabelOf(run.forge);
+    let words = (_: CopyOutcome, __: boolean) => "";
+    void flow.copy(
+      async (guard) => {
+        const copying = await import("./scheduled-copy.js");
+        const details = await copying.scheduledDetails(run, forgeName);
+        guard();
+        words = (outcome, keyboard) =>
+          copying.scheduledCopyStatus(outcome, details, forgeName, keyboard);
+        return details.prepared;
+      },
+      (outcome, _, keyboard) => words(outcome, keyboard),
+    );
+  }
 
   const KIND_WORDS = {
     public: "the visibility settings of",
@@ -550,6 +605,7 @@ say.
         {/if}
       </p>
     {:else if line.kind === "scheduled"}
+      {@const flow = copyOf(line.key, line.run)}
       <p>
         <strong>
           Scheduled run of {line.run.workflow} failed for {line.run.fullName}.
@@ -557,6 +613,9 @@ say.
         {#if line.run.at}
           <span class="needs-you-age">{ago(line.run.at)}</span>
         {/if}
+        <span class="needs-you-said" role="status">
+          {flow.busy ? "Copying" : flow.status}
+        </span>
       </p>
     {:else if line.kind === "access"}
       <p>
@@ -647,6 +706,7 @@ say.
           </a>
         {/if}
       {:else if line.kind === "scheduled"}
+        {@const flow = copyOf(line.key, line.run)}
         {#if line.run.url}
           <a href={line.run.url} target="_blank" rel="noopener noreferrer">
             Open run
@@ -656,6 +716,16 @@ say.
             </span>
           </a>
         {/if}
+        <button
+          bind:this={flow.button}
+          type="button"
+          aria-label={`Copy error details: ${scheduledRunName(line.run)}`}
+          aria-disabled={flow.busy}
+          aria-busy={flow.busy}
+          onclick={() => copyDetails(flow, line.run)}
+        >
+          Copy error details
+        </button>
       {:else if line.kind === "access"}
         <a href={line.change.url} target="_blank" rel="noopener noreferrer">
           Open
@@ -716,6 +786,18 @@ say.
         />
       {/if}
     </span>
+    {#if line.kind === "scheduled"}
+      {@const flow = copyOf(line.key, line.run)}
+      {#if flow.manual}
+        <textarea
+          bind:this={flow.field}
+          class="pipeline-check-manual"
+          readonly
+          rows="6"
+          aria-label={`Details to copy: ${scheduledRunName(line.run)}`}
+          value={flow.manual}></textarea>
+      {/if}
+    {/if}
   </li>
 {/snippet}
 
@@ -918,6 +1000,10 @@ say.
     align-items: center;
     justify-content: flex-end;
     gap: 8px;
+  }
+  /* The text to copy by hand takes a line of its own under the rest. */
+  li:has(> textarea) {
+    flex-wrap: wrap;
   }
   .needs-you-tag {
     flex: none;

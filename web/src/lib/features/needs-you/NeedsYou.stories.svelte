@@ -75,6 +75,7 @@
     hideId: `scheduled-${workflow}`,
     at: new Date(Date.now() - 2 * 3_600_000).toISOString(),
     url: "https://example.com/octo-demo/gadgets/actions/runs/12",
+    commit: "0123456789abcdef0123456789abcdef01234567",
   });
 
   const runner = (name: string): OfflineRunner => ({

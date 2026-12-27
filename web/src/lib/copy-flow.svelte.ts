@@ -3,7 +3,12 @@
 // status line that says truthfully which of these happened. The buttons differ
 // only in where the text comes from, so they hand that in as `prepare`.
 import { tick } from 'svelte';
-import { copyPending, copyStatus, type Prepared } from '#lib/run-log.js';
+import {
+  type CopyOutcome,
+  copyPending,
+  copyStatus,
+  type Prepared,
+} from '#lib/run-log.js';
 
 // Copies `text` through the page selection, in a field of its own so the
 // whole text lands whatever is on screen. `host` is the modal
@@ -102,7 +107,16 @@ export class CopyFlow {
   // a `guard` to call once the text is known: it throws when the copy no
   // longer has anybody to copy for (the log changed, the row went, the dialog
   // closed), so the clipboard write that waits on it writes nothing.
-  async copy(prepare: (guard: () => void) => Promise<Prepared>) {
+  // `say` words the outcome where the stock lines don't fit what was copied.
+  async copy(
+    prepare: (guard: () => void) => Promise<Prepared>,
+    say: (
+      outcome: CopyOutcome,
+      prepared: Prepared,
+      keyboard: boolean,
+    ) => string = (outcome, prepared, keyboard) =>
+      copyStatus(outcome, prepared, this.#forgeName(), this.#noun, keyboard),
+  ) {
     if (this.busy) return;
     const button = this.button;
     // The field is copied from inside the modal dialog (the page outside it is
@@ -110,7 +124,6 @@ export class CopyFlow {
     const host =
       button?.closest('dialog') ?? button?.parentElement ?? document.body;
     const run = this.#generation;
-    const forgeName = this.#forgeName();
     this.busy = true;
     clearTimeout(this.#timer);
     this.status = '';
@@ -146,7 +159,7 @@ export class CopyFlow {
       const keyboard = window.matchMedia(
         '(hover: hover) and (pointer: fine)',
       ).matches;
-      said = copyStatus(outcome, prepared, forgeName, this.#noun, keyboard);
+      said = say(outcome, prepared, keyboard);
       stale = outcome === 'copied';
       // The field from an earlier press stays until there is a new result, so
       // pressing the button again never takes away what the person is copying.

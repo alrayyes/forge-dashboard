@@ -4,6 +4,7 @@ import (
 	"context"
 	"regexp"
 	"strings"
+	"time"
 )
 
 // MaxJobLogBytes caps the log text one answer carries. A job log can run to
@@ -16,6 +17,22 @@ const MaxJobLogBytes = 256 * 1024
 type JobLog struct {
 	Text      string `json:"text"`
 	Truncated bool   `json:"truncated"`
+}
+
+// FailedJob is one job of a workflow run that failed: what reading its output
+// needs.
+type FailedJob struct {
+	JobID       int64      `json:"jobId"`
+	Name        string     `json:"name"`
+	CompletedAt *time.Time `json:"completedAt,omitempty"`
+	Attempt     int64      `json:"attempt,omitempty"`
+}
+
+// FailedRunJobsReader lists the failed jobs of one workflow run. A forge that
+// can't say which failed answers a *RunTooLargeError, and a run or route that
+// isn't there a not-found *ClientError.
+type FailedRunJobsReader interface {
+	FailedRunJobs(ctx context.Context, owner, name string, runID int64) ([]FailedJob, error)
 }
 
 // JobLogReader is implemented by a Source (or a ForgeClient behind a
