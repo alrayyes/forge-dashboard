@@ -5,6 +5,7 @@ package dashboard
 
 import (
 	"context"
+	"slices"
 	"time"
 )
 
@@ -1108,6 +1109,15 @@ type Snapshot struct {
 	// so what is built from one snapshot can be shared between streams. Zero is
 	// a snapshot that was read, not published.
 	Publication uint64 `json:"-"`
+}
+
+// PartlyRead reports whether forge did not fully answer, so a repository
+// missing from the snapshot may still be followed, and nothing stored about it
+// should be dropped.
+func (s Snapshot) PartlyRead(forge Forge) bool {
+	return slices.ContainsFunc(s.Forges, func(h ForgeHealth) bool {
+		return h.Forge == forge && (!h.Reachable || h.Starting || len(h.FailedInstallations) > 0)
+	})
 }
 
 // newEmptySnapshot never has nil slices: the API contract promises arrays,
