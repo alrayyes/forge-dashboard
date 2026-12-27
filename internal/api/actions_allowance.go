@@ -17,11 +17,13 @@ import (
 )
 
 // ActionsBillingReader reads an organization's billing as one installation of
-// the App. A refusal is dashboard.ErrBillingRefused, and a usage report GitHub
+// the App, and a person's own as the linked account. A refusal is dashboard.ErrBillingRefused, and a usage report GitHub
 // doesn't have dashboard.ErrBillingUnavailable.
 type ActionsBillingReader interface {
 	ReadBilling(ctx context.Context, appID int64, privateKeyPEM string, installationID int64, org string, year int, month time.Month) ([]dashboard.BillingItem, error)
 	ReadPlan(ctx context.Context, appID int64, privateKeyPEM string, installationID int64, org string) (string, error)
+	ReadUserBilling(ctx context.Context, bearer func() (string, error), login string, year int, month time.Month) ([]dashboard.BillingItem, error)
+	ReadUserPlan(ctx context.Context, bearer func() (string, error), login string) (string, error)
 }
 
 const (
@@ -80,9 +82,11 @@ func (r allowanceReading) ttl() time.Duration {
 	return allowanceFailureTTL
 }
 
+// allowanceKey is an installation's month, or with login set the linked
+// account's own.
 type allowanceKey struct {
 	app, installation int64
-	month             string
+	login, month      string
 }
 
 type allowanceEntry struct {
@@ -91,7 +95,7 @@ type allowanceEntry struct {
 	reading allowanceReading
 }
 
-// allowanceReadings keeps each installation's reading, so opening the page
+// allowanceReadings keeps each account's reading, so opening the page
 // again costs GitHub nothing.
 type allowanceReadings struct {
 	now     func() time.Time
@@ -192,20 +196,79 @@ func resolveActionsAllowanceExcept(ctx context.Context, deps Deps, skip func(set
 	for i, in := range shown {
 		wg.Go(func() {
 			account := allowanceAccountName(in)
-			reading := deps.allowanceReadings.read(allowanceKey{appID, in.ID, out.Month}, func() allowanceReading {
-				// On its own clock: a client that leaves must not leave a
-				// failure behind for the next reader.
-				ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), allowanceReadTimeout)
+			reading := deps.allowanceReadings.read(allowanceKey{app: appID, installation: in.ID, month: out.Month}, func() allowanceReading {
+				ctx, cancel := allowanceReadContext(ctx)
 				defer cancel()
 
 				return readAllowance(ctx, deps.ActionsBilling, grants, installationBilling{appID, key, in.ID, account, month})
 			})
+			if reading.status == allowancePersonal {
+				reading = ownAllowance(ctx, deps, account, month)
+			}
 			out.Accounts[i] = allowanceAccountOf(account, reading, public)
 		})
 	}
 	wg.Wait()
 
 	return out, nil
+}
+
+// allowanceReadContext gives a read its own clock: a client that leaves must
+// not leave a failure behind for the next reader.
+func allowanceReadContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), allowanceReadTimeout)
+}
+
+// ownAllowance reads a person's account as that person, which GitHub allows no
+// installation to do. Only the linked account can be read, and the link is
+// checked each time, so ending it stops the figures at once.
+func ownAllowance(ctx context.Context, deps Deps, account string, month time.Time) allowanceReading {
+	personal := allowanceReading{status: allowancePersonal}
+	ctx, cancel := allowanceReadContext(ctx)
+	defer cancel()
+
+	bearer, linked := deps.GitHubOAuth.Bearer(ctx)
+	if !linked {
+		return personal
+	}
+	stale, err := deps.SettingsStore.OAuthNeedsSignIn(ctx, githubForge)
+	switch {
+	case err != nil:
+		slog.Warn("actions allowance: could not read the linked account", "error", err)
+
+		return allowanceReading{status: allowanceNoAnswer}
+	case stale:
+		return personal
+	}
+
+	switch login := deps.GitHubOAuth.Login(ctx); {
+	case login == "":
+		return allowanceReading{status: allowanceNoAnswer}
+	case !strings.EqualFold(login, account):
+		return personal
+	default:
+		key := allowanceKey{login: strings.ToLower(login), month: month.Format("2006-01")}
+
+		return deps.allowanceReadings.read(key, func() allowanceReading {
+			ctx, cancel := allowanceReadContext(ctx)
+			defer cancel()
+
+			return readUserAllowance(ctx, deps.ActionsBilling, bearer, login, month)
+		})
+	}
+}
+
+// readUserAllowance asks GitHub for the linked account's own month. Its token
+// carries what the App and the person both allow, so a refusal says which
+// is missing.
+func readUserAllowance(ctx context.Context, billing ActionsBillingReader, bearer func() (string, error), login string, month time.Time) allowanceReading {
+	items, err := billing.ReadUserBilling(ctx, bearer, login, month.Year(), month.Month())
+	if err != nil {
+		return failedAllowance(0, err)
+	}
+	plan, err := billing.ReadUserPlan(ctx, bearer, login)
+
+	return plannedAllowance(0, items, plan, err)
 }
 
 // allowanceAccountName is the name an installation's figures go by.
@@ -244,19 +307,26 @@ func readAllowance(ctx context.Context, billing ActionsBillingReader, grants Ins
 		return failedAllowance(of.installation, err)
 	}
 
-	unknown := func(reason string) allowanceReading {
-		return allowanceReading{status: allowancePlanUnknown, planReason: reason, items: items}
-	}
 	if permissionRank[grant.Permissions["organization_plan"]] < permissionRank["read"] {
-		return unknown(allowanceNotAllowed)
+		return allowanceReading{status: allowancePlanUnknown, planReason: allowanceNotAllowed, items: items}
 	}
 
 	plan, err := billing.ReadPlan(ctx, of.appID, of.key, of.installation, of.account)
+
+	return plannedAllowance(of.installation, items, plan, err)
+}
+
+// plannedAllowance is what a usage report is worth with what GitHub said about
+// the plan. installation is 0 for the linked account.
+func plannedAllowance(installation int64, items []dashboard.BillingItem, plan string, err error) allowanceReading {
+	unknown := func(reason string) allowanceReading {
+		return allowanceReading{status: allowancePlanUnknown, planReason: reason, items: items}
+	}
 	switch {
 	case errors.Is(err, dashboard.ErrBillingRefused), err == nil && plan == "":
 		return unknown(allowanceNotAllowed)
 	case err != nil:
-		slog.Warn("actions allowance: could not read the plan", "installation", of.installation, "error", err)
+		slog.Warn("actions allowance: could not read the plan", "installation", installation, "error", err)
 
 		return unknown(allowanceNoAnswer)
 	}

@@ -102,8 +102,8 @@ describe('allowanceRow', () => {
     ],
     [
       'personal_account',
-      "Unavailable. The board doesn't read personal accounts yet.",
-      null,
+      'Unavailable. GitHub only shows this for a personal account when that account is linked.',
+      { text: 'Link GitHub in Account', href: '/account.html#linked-accounts' },
     ],
   ] as const)('%s is said in words, never as zero', (status, why, link) => {
     expect(allowanceRow({ account: 'demo', status })).toEqual({

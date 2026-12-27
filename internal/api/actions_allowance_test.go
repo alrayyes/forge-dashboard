@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"strings"
 	"sync"
@@ -114,11 +115,17 @@ func allowanceServer(t *testing.T, billing *fakeBilling, grants map[int64]api.In
 		defer func() { _ = resp.Body.Close() }()
 		require.Equal(t, http.StatusOK, resp.StatusCode)
 
-		var out allowanceReply
-		require.NoError(t, json.NewDecoder(resp.Body).Decode(&out))
-
-		return out
+		return decodeAllowance(t, resp.Body)
 	}
+}
+
+func decodeAllowance(t *testing.T, body io.Reader) allowanceReply {
+	t.Helper()
+
+	var out allowanceReply
+	require.NoError(t, json.NewDecoder(body).Decode(&out))
+
+	return out
 }
 
 func connected(id int64, login string) settingspkg.Installation {

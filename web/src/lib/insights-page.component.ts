@@ -2982,9 +2982,9 @@ test('the allowance card says why a figure is missing, never zero', async () => 
   expect(link('demo-noplan')).toBe('/settings.html#connections');
   expect(link('demo-refused')).toBe('/settings.html#connections');
   expect(allowanceItem('demo-user').textContent).toContain(
-    "Unavailable. The board doesn't read personal accounts yet.",
+    'Unavailable. GitHub only shows this for a personal account when that account is linked.',
   );
-  expect(link('demo-user')).toBeUndefined();
+  expect(link('demo-user')).toBe('/account.html#linked-accounts');
   expect(link('demo-old')).toBeUndefined();
   expect(link('demo-quiet')).toBeUndefined();
 });

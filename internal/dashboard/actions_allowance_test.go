@@ -10,7 +10,7 @@ import (
 func TestIncludedActionsUSD(t *testing.T) {
 	t.Parallel()
 
-	for plan, want := range map[string]float64{"free": 12, "Free": 12, "team": 18} {
+	for plan, want := range map[string]float64{"free": 12, "Free": 12, "team": 18, "pro": 18} {
 		got, known := dashboard.IncludedActionsUSD(plan)
 		assert.True(t, known, plan)
 		assert.InDelta(t, want, got, 0.001, plan)

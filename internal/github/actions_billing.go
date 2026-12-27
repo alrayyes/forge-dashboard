@@ -16,7 +16,7 @@ import (
 // errBillingNotRead is all a failed billing read says: nothing of the reply.
 var errBillingNotRead = errors.New("read billing")
 
-// usageReport is the part of an organization's usage report that is read.
+// usageReport is the part of a usage report that is read.
 type usageReport struct {
 	UsageItems []struct {
 		Product        string  `json:"product"`
@@ -33,10 +33,21 @@ type usageReport struct {
 // installation's organization Administration read. A refusal is
 // dashboard.ErrBillingRefused, and no report dashboard.ErrBillingUnavailable.
 func (c *Client) ReadBillingUsage(ctx context.Context, org string, year int, month time.Month) ([]dashboard.BillingItem, error) {
+	return c.readUsage(ctx, "organizations/"+url.PathEscape(org), year, month)
+}
+
+// ReadUserBillingUsage is ReadBillingUsage for a person's own account
+// (GET /users/{username}/settings/billing/usage). GitHub answers only that
+// person's user access token, and needs the Plan account permission read.
+func (c *Client) ReadUserBillingUsage(ctx context.Context, login string, year int, month time.Month) ([]dashboard.BillingItem, error) {
+	return c.readUsage(ctx, "users/"+url.PathEscape(login), year, month)
+}
+
+func (c *Client) readUsage(ctx context.Context, account string, year int, month time.Month) ([]dashboard.BillingItem, error) {
 	query := url.Values{"year": {strconv.Itoa(year)}, "month": {strconv.Itoa(int(month))}}
 
 	var report usageReport
-	if status, err := c.readBilling(ctx, "organizations/"+url.PathEscape(org)+"/settings/billing/usage?"+query.Encode(), &report); err != nil {
+	if status, err := c.readBilling(ctx, account+"/settings/billing/usage?"+query.Encode(), &report); err != nil {
 		if status == http.StatusNotFound {
 			return nil, dashboard.ErrBillingUnavailable
 		}
@@ -58,12 +69,22 @@ func (c *Client) ReadBillingUsage(ctx context.Context, org string, year int, mon
 // ReadOrganizationPlan reads the name of org's plan (GET /orgs/{org}). GitHub
 // leaves it out without the organization plan permission, which is then "".
 func (c *Client) ReadOrganizationPlan(ctx context.Context, org string) (string, error) {
+	return c.readPlan(ctx, "orgs/"+url.PathEscape(org))
+}
+
+// ReadUserPlan reads the name of the signed-in person's plan (GET /user),
+// which is "" where GitHub leaves it out.
+func (c *Client) ReadUserPlan(ctx context.Context) (string, error) {
+	return c.readPlan(ctx, "user")
+}
+
+func (c *Client) readPlan(ctx context.Context, path string) (string, error) {
 	var body struct {
 		Plan struct {
 			Name string `json:"name"`
 		} `json:"plan"`
 	}
-	if _, err := c.readBilling(ctx, "orgs/"+url.PathEscape(org), &body); err != nil {
+	if _, err := c.readBilling(ctx, path, &body); err != nil {
 		return "", err
 	}
 
