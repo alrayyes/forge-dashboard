@@ -77,7 +77,7 @@ func TestDeploymentNotify_ADeliveryOfAFailedDeploymentPushesOnce(t *testing.T) {
 	client := github.NewClient("token", srv.URL)
 	client.ReadDeployments()
 	spy := &deploymentSpy{}
-	watch := newDeploymentNotify(newScheduledStore(t), spy)
+	watch := newDeploymentNotify(newScheduledStore(t), spy, time.Now())
 	agg := dashboard.NewAggregator([]dashboard.Source{client},
 		dashboard.WithSnapshotObserver(watch.Observe),
 		dashboard.WithDebounceTimer(func(_ time.Duration, f func()) func() bool {
@@ -138,7 +138,7 @@ func TestDeploymentNotify_AFailedInstallationKeepsWhatWasTold(t *testing.T) {
 				members = append(members, github.Member{ID: int64(i + 1), Source: client})
 			}
 			spy := &deploymentSpy{}
-			watch := newDeploymentNotify(newScheduledStore(t), spy)
+			watch := newDeploymentNotify(newScheduledStore(t), spy, time.Now())
 			agg := dashboard.NewAggregator([]dashboard.Source{github.NewMulti(members)},
 				dashboard.WithSnapshotObserver(watch.Observe))
 			refresh := func() dashboard.Snapshot {

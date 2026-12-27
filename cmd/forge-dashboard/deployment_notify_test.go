@@ -24,7 +24,12 @@ func (s *deploymentSpy) take() []string {
 	return got
 }
 
-var deployedAt = time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)
+var (
+	deployedAt = time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)
+	// The server started after the deployments in these tests, or before them.
+	startedLater   = deployedAt.Add(time.Hour)
+	startedEarlier = deployedAt.Add(-time.Hour)
+)
 
 func deployment(environment string, state dashboard.DeploymentState) dashboard.MainBranchDeployment {
 	return dashboard.MainBranchDeployment{Environment: environment, State: state, At: &deployedAt}
@@ -57,7 +62,7 @@ func deploymentWatch(t *testing.T) (*settings.Store, *deploymentSpy, *deployment
 	t.Helper()
 	store := newScheduledStore(t)
 	spy := &deploymentSpy{}
-	watch := newDeploymentNotify(store, spy)
+	watch := newDeploymentNotify(store, spy, startedLater)
 	watch.handle(t.Context(), deploys(worked))
 	require.Empty(t, spy.take())
 
@@ -86,7 +91,7 @@ func TestDeploymentNotify_TellsAFailureOnceUntilItSucceeds(t *testing.T) {
 func TestDeploymentNotify_AlreadyFailedAtTheFirstReadIsSilent(t *testing.T) {
 	t.Parallel()
 	spy := &deploymentSpy{}
-	watch := newDeploymentNotify(newScheduledStore(t), spy)
+	watch := newDeploymentNotify(newScheduledStore(t), spy, startedLater)
 	stale := deploys()
 	stale.MainBranches[0].StaleSince = &deployedAt
 
@@ -104,13 +109,13 @@ func TestDeploymentNotify_ARestartDoesNotRepeatIt(t *testing.T) {
 	watch.handle(t.Context(), deploys(broke))
 	spy.take()
 
-	again := newDeploymentNotify(store, spy)
+	again := newDeploymentNotify(store, spy, startedLater)
 	again.handle(t.Context(), deploys(worked))
 	again.handle(t.Context(), deploys(broke))
 
 	assert.Equal(t, []string{"demo-lab/portal production"}, spy.take(), "it succeeded in between")
 
-	third := newDeploymentNotify(store, spy)
+	third := newDeploymentNotify(store, spy, startedLater)
 	third.handle(t.Context(), deploys(broke))
 	third.handle(t.Context(), deploys(broke))
 
@@ -169,4 +174,105 @@ func TestDeploymentNotify_AFailedInstallationIsNotStartingOver(t *testing.T) {
 	watch.handle(t.Context(), deploys(broke))
 
 	assert.Equal(t, []string{"demo-lab/portal production"}, spy.take())
+}
+
+func TestDeploymentNotify_AFailureSinceTheStartIsToldAtTheFirstRead(t *testing.T) {
+	t.Parallel()
+	undated := broke
+	undated.At = nil
+	for name, tc := range map[string]struct {
+		started time.Time
+		failure dashboard.MainBranchDeployment
+		want    []string
+	}{
+		"after the start":  {startedEarlier, broke, []string{"demo-lab/portal production"}},
+		"before the start": {startedLater, broke, nil},
+		"undated":          {startedEarlier, undated, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			spy := &deploymentSpy{}
+			watch := newDeploymentNotify(newScheduledStore(t), spy, tc.started)
+			watch.connectedAtStart(dashboard.ForgeGitHub)
+
+			watch.handle(t.Context(), deploys(tc.failure))
+			watch.handle(t.Context(), deploys(tc.failure))
+
+			assert.Equal(t, tc.want, spy.take())
+		})
+	}
+}
+
+// Starting over is quiet whenever the failure happened: it may be one that
+// happened while the forge was disconnected.
+func TestDeploymentNotify_AFailureSinceTheStartIsQuietForAForgeStartingOver(t *testing.T) {
+	t.Parallel()
+	spy := &deploymentSpy{}
+	watch := newDeploymentNotify(newScheduledStore(t), spy, startedEarlier)
+	watch.connectedAtStart(dashboard.ForgeGitHub)
+	starting := board()
+	starting.Forges[0] = dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Starting: true}
+
+	// The boards of a server still starting say nothing about any repository.
+	watch.handle(t.Context(), starting)
+	watch.handle(t.Context(), deploys(worked))
+	watch.handle(t.Context(), starting)
+	watch.handle(t.Context(), deploys(broke))
+
+	assert.Empty(t, spy.take())
+}
+
+func TestDeploymentNotify_AForgeConnectedAfterTheStartIsSilentAtTheFirstRead(t *testing.T) {
+	t.Parallel()
+	spy := &deploymentSpy{}
+	watch := newDeploymentNotify(newScheduledStore(t), spy, startedEarlier)
+
+	watch.handle(t.Context(), deploys(broke))
+
+	assert.Empty(t, spy.take())
+}
+
+// followed is a board that lists the repository, whose deployments weren't read
+// yet.
+func followed() dashboard.Snapshot {
+	snap := unreadDeploys()
+	snap.Repos = []dashboard.Repo{{Forge: dashboard.ForgeGitHub, FullName: "demo-lab/portal"}}
+
+	return snap
+}
+
+func TestDeploymentNotify_OnlyARepositoryFollowedAtTheStartTellsAtItsFirstRead(t *testing.T) {
+	t.Parallel()
+	unlisted := board()
+	unlisted.Repos = nil
+	partly := board()
+	partly.Repos = nil
+	partly.Forges[0].FailedInstallations = []dashboard.FailedInstallation{{InstallationID: 1}}
+	for name, tc := range map[string]struct {
+		before []dashboard.Snapshot
+		want   []string
+	}{
+		"listed at the first answer, read later": {
+			[]dashboard.Snapshot{followed()}, []string{"demo-lab/portal production"},
+		},
+		"its installation failed at first": {
+			[]dashboard.Snapshot{partly}, []string{"demo-lab/portal production"},
+		},
+		"first listed after the first answer": {[]dashboard.Snapshot{unlisted}, nil},
+		"unfollowed and followed again":       {[]dashboard.Snapshot{followed(), unlisted}, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			spy := &deploymentSpy{}
+			watch := newDeploymentNotify(newScheduledStore(t), spy, startedEarlier)
+			watch.connectedAtStart(dashboard.ForgeGitHub)
+
+			for _, snap := range tc.before {
+				watch.handle(t.Context(), snap)
+			}
+			watch.handle(t.Context(), deploys(broke))
+
+			assert.Equal(t, tc.want, spy.take())
+		})
+	}
 }
