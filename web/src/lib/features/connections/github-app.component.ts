@@ -1610,7 +1610,7 @@ test('only the account permission ends in linking GitHub again (#8911)', async (
     "Open the app's permissions page: App permissions on GitHub (opens in a new tab)",
     'Under Account permissions, set Plan to Read-only.',
     'Save changes.',
-    'Link GitHub again under Account. If it is already linked, disconnect it there first.',
+    'Link GitHub again under Account. If it is already linked, disconnect it there first, then turn sign in with GitHub back on. If Disconnect is locked, add or use a passkey first.',
   ]);
   await expect
     .element(screen.getByRole('link', { name: 'Account', exact: true }))

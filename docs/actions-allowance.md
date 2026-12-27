@@ -15,7 +15,7 @@ no GitHub App, there's no card.
 
 ## Permissions
 
-All are optional and read-only. Add them on the App's settings page, under
+All are optional and read-only. Add them under the App's
 **Permissions & events**.
 
 For organizations, under **Organization permissions**, then accept them on each
@@ -30,7 +30,9 @@ For your own account:
 1. Under **Account permissions**, set **Plan** to **Read-only** and save. The
    App made from Settings doesn't ask for it, so it's yours to add.
 2. Authorize the App again, or the permission has no effect. GitHub sends no
-   email. Already linked? Disconnect GitHub on **Account**, then link it.
+   email. Already linked? Disconnect GitHub on **Account**, link it, then turn
+   [sign in with GitHub](sign-in-with-a-forge-account.md) back on. If
+   **Disconnect** is locked, add or use a passkey first.
 3. Install the App on your account, and
    [link that account](connect-github.md#link-your-account).
 
@@ -49,7 +51,7 @@ A missing figure is never shown as zero.
 
 ## How the figure is worked out
 
-GitHub sends the usage but not what's left, so the server does the subtraction:
+GitHub doesn't send what's left, so the server subtracts:
 
 - The included amount comes from GitHub's
   [published amounts per plan](https://docs.github.com/en/billing/concepts/product-billing/github-actions).
@@ -60,7 +62,7 @@ GitHub sends the usage but not what's left, so the server does the subtraction:
   counts as private, so less can show as left than there is.
 - A repository's visibility is read as it is now. Make one public during the
   month and its earlier use drops out. That overstates what's left.
-- A reading is kept for 15 minutes, and GitHub's own report lags behind that.
+- A reading is kept for 15 minutes; GitHub's report lags further.
 
 The same figures are served by `GET /api/v1/actions-allowance` and the
 `get_actions_allowance` MCP tool.
