@@ -5,7 +5,7 @@
   // its own board and controls; every id the script looks up that the other
   // view lacks is already null-guarded. The releases and bots views are the
   // pull request board over one kind of pull request.
-  let { view }: { view: "pulls" | "issues" | "releases" | "bots" } = $props();
+  let { view, releasesBoard: ReleasesBoard }: DashboardProps = $props();
   // The kind of pull request a view lists, or null for the pull request page,
   // which lists the rest.
   const viewKind = $derived(
@@ -94,7 +94,7 @@
 
   import ListHeaderControls from "#lib/ListHeaderControls.svelte";
   import ListPagination from "#lib/ListPagination.svelte";
-  import ReleasesBoard from "#lib/ReleasesBoard.svelte";
+  import type { DashboardProps } from "#lib/dashboard-props.js";
   import IssueHiddenCount from "#lib/IssueHiddenCount.svelte";
   import LiveControl from "#lib/LiveControl.svelte";
   import { createConnection } from "#lib/connection.svelte.js";
@@ -1069,7 +1069,7 @@
     {@render liveControl()}
   {/snippet}
 
-  {#if view === "releases"}
+  {#if ReleasesBoard}
     <ReleasesBoard
       waitingPending={loadingFirst}
       paused={livePaused}

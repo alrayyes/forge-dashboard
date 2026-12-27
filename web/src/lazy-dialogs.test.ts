@@ -71,3 +71,19 @@ test('the package logos are loaded when a pill is first drawn', () => {
     /^import (?!type )[^;]*from '\.\.\/package-marks\.js'/m,
   );
 });
+
+// Only the Releases page draws the releases board. It's prerendered there, so
+// that page hands it to the dashboard rather than fetching it late.
+// https://github.com/alrayyes/forge-dashboard/issues/8706
+
+test('the releases board is loaded by the Releases page alone', () => {
+  const read = (path: string) =>
+    readFileSync(join(import.meta.dir, path), 'utf8');
+
+  expect(read('lib/Dashboard.svelte')).not.toMatch(
+    /^\s*import (?!type )[^;]*ReleasesBoard\.svelte/m,
+  );
+  expect(read('routes/(app)/releases/+page.svelte')).toContain(
+    'ReleasesBoard.svelte',
+  );
+});
