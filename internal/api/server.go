@@ -5,7 +5,6 @@ import (
 	"embed"
 	"encoding/json"
 	"fmt"
-	"io/fs"
 	"net"
 	"net/http"
 	"net/netip"
@@ -573,15 +572,9 @@ func NewMux(deps Deps) http.Handler {
 	mux.HandleFunc("POST /api/webhooks/github/{webhookToken}", handleGitHubWebhook(deps.AppContext, deps.SettingsStore, deps.Service, warmUp, newInstallationHandler(deps), deps.ServerEvents, deps.ClosedPullRequests, scheduledRecorder(deps), deps.Approvals, deps.ReportDelivered))
 	mux.HandleFunc("POST /api/webhooks/forgejo/{webhookToken}", handleForgejoWebhook(deps.AppContext, deps.SettingsStore, deps.Service, warmUp, deps.ServerEvents, deps.ClosedPullRequests, scheduledRecorder(deps), deps.Approvals))
 
-	static, err := fs.Sub(staticFiles, "static")
-	if err != nil {
-		// Only possible if the embed directive above stops matching a
-		// "static" directory that exists at build time — a build-time
-		// guarantee, not a runtime condition to recover from.
-		panic(err)
-	}
-	publicFiles := newStaticHandler(static, false)
-	privateFiles := newStaticHandler(static, true)
+	static := embeddedStatic()
+	publicFiles := newStaticHandlerWithETags(static, embeddedETags(), false)
+	privateFiles := newStaticHandlerWithETags(static, embeddedETags(), true)
 
 	// The dashboard page and the settings page need a session, same as
 	// the API they call — an
