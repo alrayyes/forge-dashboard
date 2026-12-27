@@ -7,6 +7,7 @@ import type { FailedDeployment } from '../../main-branches-deployed.js';
 import type { FailedScheduledRun } from '../../main-branches-scheduled.js';
 import {
   type AccessChange,
+  type ExpiringAccessToken,
   type ForgeNotification,
   type HideItem,
   NeedsYou,
@@ -108,6 +109,7 @@ function draw(
       | { forge: string; fullName: string; number: number }
       | { accessId: string };
     onasked?: () => void;
+    accessTokens?: ExpiringAccessToken[];
   } = {},
 ) {
   const el = document.body.appendChild(document.createElement('main'));
@@ -1170,3 +1172,99 @@ test.each([
     expect(done).toBe(1);
   },
 );
+
+// Organization access tokens about to expire (#8767).
+
+const DAY_MS = 86_400_000;
+const accessToken = (
+  id: string,
+  days: number,
+  over: Partial<ExpiringAccessToken> = {},
+): ExpiringAccessToken => ({
+  forge: 'github',
+  organization: 'demo-org',
+  hideId: `${id}:2026-12-29`,
+  name: id,
+  owner: 'demo-user',
+  expiresAt: new Date(Date.now() + days * DAY_MS - 3600_000).toISOString(),
+  expired: days <= 0,
+  url: 'https://forge.example/organizations/demo-org/tokens',
+  ...over,
+});
+
+test('a token line names the token, its owner, the organization and the date', () => {
+  const el = draw([], [], [], {
+    accessTokens: [
+      accessToken('release-bot', 3, { expiresAt: '2099-01-02T12:00:00Z' }),
+      accessToken('nightly-sync', -1),
+    ],
+  });
+
+  expect(titles(el)[0]).toContain('Access token “release-bot” expires in');
+  expect(titles(el)[1]).toBe('Access token “nightly-sync” has expired.');
+  const line = el.querySelector('li')?.textContent?.replace(/\s+/g, ' ');
+  expect(line).toContain('demo-user in demo-org');
+  expect(line).toContain('2 Jan');
+  const open = el.querySelector('a');
+  expect(open?.getAttribute('href')).toBe(
+    'https://forge.example/organizations/demo-org/tokens',
+  );
+  expect(open?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+    'Open the access tokens of demo-org',
+  );
+});
+
+test('a token name is shown as text, never as markup', () => {
+  const name = '<img src=x onerror=alert(1)>';
+  const el = draw([], [], [], { accessTokens: [accessToken(name, 3)] });
+
+  expect(el.querySelector('img')).toBeNull();
+  expect(el.textContent).toContain(name);
+});
+
+test('token lines come last, and the card is amber when only they are open', () => {
+  const el = draw([], [], [], { accessTokens: [accessToken('a', 3)] });
+  expect(
+    el.querySelector('section')?.classList.contains('needs-you-people'),
+  ).toBe(true);
+
+  const mixed = draw([alert(1)], [], [], {
+    accessTokens: [accessToken('a', 3)],
+  });
+  expect(titles(mixed)[1]).toContain('Access token');
+  expect(
+    mixed.querySelector('section')?.classList.contains('needs-you-people'),
+  ).toBe(false);
+});
+
+test('a long token name wraps on a phone', async () => {
+  await page.viewport(390, 800);
+  draw([], [], [], { accessTokens: [accessToken('x'.repeat(200), 3)] });
+
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
+});
+
+test('a token line is hidden by organization, token and expiry, and with its kind', async () => {
+  const asked = recording();
+  draw([], [], [], {
+    ...asked,
+    accessTokens: [accessToken('11', 3), accessToken('12', 5)],
+  });
+
+  await openMenu('More actions for access token “11” in demo-org');
+  expect(menuItems()).toEqual([
+    'Hide this',
+    'Hide for 7 days',
+    'Hide all 2 expiring access tokens',
+  ]);
+  await pick('Hide this');
+
+  expect(asked.hid[0]?.[0]).toEqual([
+    {
+      kind: 'expiringToken',
+      forge: 'github',
+      fullName: 'demo-org',
+      id: '11:2026-12-29',
+    },
+  ]);
+});

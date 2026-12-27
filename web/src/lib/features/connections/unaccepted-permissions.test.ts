@@ -46,6 +46,12 @@ describe('the sentence of the notice', () => {
     ).toBe('Organization administration, Organization plan.');
   });
 
+  test('names the access token permission as GitHub does (#8767)', () => {
+    expect(
+      permissionsIntro(account('organization_personal_access_tokens')).list,
+    ).toBe('Personal access tokens (organization).');
+  });
+
   test('speaks of one permission, and drops read-only when it writes', () => {
     expect(
       permissionsIntro({

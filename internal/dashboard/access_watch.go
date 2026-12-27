@@ -74,6 +74,13 @@ type accessWatch struct {
 	mu      sync.Mutex
 	running bool
 	wg      sync.WaitGroup
+
+	// stopped ends, and halt ends it, once the sources are replaced.
+	stopped context.Context
+	halt    context.CancelFunc
+	// writing is held over one repository's writes, so stop can't return in
+	// the middle of them.
+	writing sync.Mutex
 }
 
 // WithAccessWatch has a full refresh read each Forgejo repository's deploy
@@ -81,7 +88,19 @@ type accessWatch struct {
 // for what is new since the last read. The first good read of a repository
 // only sets its baseline, so what was already there raises nothing.
 func WithAccessWatch(store AccessWatchStore) AggregatorOption {
-	return func(a *Aggregator) { a.accessWatch = &accessWatch{store: store} }
+	return func(a *Aggregator) {
+		w := &accessWatch{store: store}
+		w.stopped, w.halt = context.WithCancel(context.Background())
+		a.accessWatch = w
+	}
+}
+
+// stop cancels the pass in flight. Nothing is read or written after it returns,
+// but for a read already sent.
+func (w *accessWatch) stop() {
+	w.writing.Lock()
+	defer w.writing.Unlock()
+	w.halt()
 }
 
 // WaitAccessWatch blocks until a read in flight has finished.
@@ -136,7 +155,7 @@ func (a *Aggregator) ReadAccess(ctx context.Context) {
 // waits on a forge's access lists, and runs one at a time.
 func (a *Aggregator) startAccessWatch(ctx context.Context, snap Snapshot) {
 	w := a.accessWatch
-	if w == nil || len(snap.Repos) == 0 {
+	if w == nil || len(snap.Repos) == 0 || w.stopped.Err() != nil {
 		return
 	}
 	reader, ok := a.accessReader(snap)
@@ -151,14 +170,16 @@ func (a *Aggregator) startAccessWatch(ctx context.Context, snap Snapshot) {
 	end := a.work.begin()
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), accessWatchTimeout)
 	stop := a.work.cancelOnStop(cancel)
+	replaced := context.AfterFunc(w.stopped, cancel)
 	w.wg.Go(func() {
 		defer end()
 		defer stop()
+		defer replaced()
 		defer cancel()
 		defer w.release()
 		ctx = apistats.WithKind(ctx, apistats.KindAdvisories)
 		for _, repo := range snap.Repos {
-			if repo.Forge != ForgeForgejo || ctx.Err() != nil {
+			if repo.Forge != ForgeForgejo || ctx.Err() != nil || w.stopped.Err() != nil {
 				continue
 			}
 			a.watchRepoAccess(ctx, reader, repo, now)
@@ -190,6 +211,11 @@ func (a *Aggregator) watchRepoAccess(ctx context.Context, r AccessReader, repo R
 		return
 	}
 
+	a.accessWatch.writing.Lock()
+	defer a.accessWatch.writing.Unlock()
+	if a.accessWatch.stopped.Err() != nil {
+		return
+	}
 	diff := DiffAccess(repo, prev, seen, access, now)
 	if err := applyAccessDiff(ctx, store, diff); err != nil {
 		slog.Warn("storing an access change failed", "forge", repo.Forge, "repo", repo.FullName, "error", err)

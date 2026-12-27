@@ -117,6 +117,7 @@ func forgetReads(ctx context.Context, tx *sql.Tx, forge string) error {
 	for _, statement := range []string{
 		`DELETE FROM github_app_known_installations`,
 		`DELETE FROM github_app_listing`,
+		`DELETE FROM access_tokens_seen`,
 	} {
 		if _, err := tx.ExecContext(ctx, statement); err != nil {
 			return err //nolint:wrapcheck // inWriteTx names the step

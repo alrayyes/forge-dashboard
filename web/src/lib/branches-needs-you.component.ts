@@ -60,6 +60,17 @@ const offlineRunner = {
   url: 'https://example.test/acme/target/settings/actions/runners',
 };
 
+const accessToken = {
+  forge: 'github',
+  organization: 'demo-org',
+  name: 'release-bot',
+  owner: 'demo-user',
+  expiresAt: new Date(Date.now() + 3 * 86_400_000 - 3600_000).toISOString(),
+  expired: false,
+  url: 'https://forge.example.test/organizations/demo-org/tokens',
+};
+
+let tokens: (typeof accessToken)[] = [];
 let runners: (typeof offlineRunner)[] = [];
 let asked: [string, unknown][] = [];
 let rows: (typeof branch)[] = [branch];
@@ -100,6 +111,7 @@ const reads: Record<string, () => Response> = {
       { status: noticeStatus },
     ),
   '/api/v1/offline-runners': () => Response.json({ runners }),
+  '/api/v1/expiring-access-tokens': () => Response.json({ tokens }),
   '/api/v1/vulnerability-reports': () => Response.json({ reports }),
   '/api/v1/main-branches': () =>
     Response.json({
@@ -118,6 +130,7 @@ beforeEach(async () => {
   notices = [];
   noticeStatus = 200;
   runners = [];
+  tokens = [];
   rows = [branch];
   asked = [];
   window.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
@@ -192,6 +205,44 @@ test('an offline runner alone is above the branches, and nothing says all is wel
     .poll(() => page.getByTestId('main-branch-row').query())
     .not.toBeNull();
   expect(page.getByTestId('all-green').query()).toBeNull();
+});
+
+test('a token running out alone is above the branches, and goes when renewed', async () => {
+  alerts = [];
+  tokens = [accessToken];
+  await render(Branches);
+
+  await expect
+    .element(page.getByText('Access token “release-bot” expires in 3 days.'))
+    .toBeVisible();
+  await expect
+    .poll(() => page.getByTestId('main-branch-row').query())
+    .not.toBeNull();
+  expect(page.getByTestId('all-green').query()).toBeNull();
+
+  tokens = [];
+  document.dispatchEvent(new Event('visibilitychange'));
+
+  await expect.element(page.getByTestId('all-green')).toBeVisible();
+});
+
+test('a token coming into its window shows up on a page left open', async () => {
+  alerts = [];
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+  try {
+    await render(Branches);
+    await expect
+      .poll(() => page.getByTestId('main-branch-row').query())
+      .not.toBeNull();
+
+    tokens = [accessToken];
+    await vi.advanceTimersByTimeAsync(600_000);
+    await expect
+      .element(page.getByText('Access token “release-bot”', { exact: false }))
+      .toBeVisible();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test('a queued run says it waits when no runner is online, in the line and the row', async () => {

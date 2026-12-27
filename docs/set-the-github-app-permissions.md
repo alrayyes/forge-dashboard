@@ -1,8 +1,8 @@
 # Set the GitHub App's permissions
 
-Set these under **Permissions** on the App's settings page. Everything not
-listed stays at **No access**. The App needs no OAuth scope: its user token
-takes its permissions from the App.
+Set these under **Permissions** on the App's settings page. Leave the rest at
+**No access**. The App needs no OAuth scope: its user token takes its
+permissions from the App.
 
 | Permission                                 | Level          | What the dashboard uses it for                                               |
 | ------------------------------------------ | -------------- | ---------------------------------------------------------------------------- |
@@ -25,9 +25,10 @@ takes its permissions from the App.
 | Organization, Members                      | Read-only      | Optional. New collaborators under **Needs you**.                             |
 | Organization, Administration               | Read-only      | Optional. Actions use left.                                                  |
 | Organization, Organization plan            | Read-only      | Optional. Its included amount.                                               |
+| Organization, Personal access tokens       | Read-only      | Optional. Expiring access tokens.                                            |
 | Account, Plan                              | Read-only      | Optional. [Your own](actions-allowance.md#permissions) Actions use left.     |
 
-Write also lets it create deployments.
+Write allows deployments.
 
 For Webhooks, use **Repository permissions**, not the organization one.
 
@@ -42,7 +43,7 @@ action says "Resource not accessible by integration".
 The Branches page lists unaccepted permissions, optional
 ones too. **Not now** hides it until that changes.
 
-For an App saved in the board, the GitHub card in **Settings, Connections**
+For a saved App, the GitHub card in **Settings, Connections**
 lists what the App lacks, with the level each needs, under **Required: N
 missing** or **Optional: N not turned on**. Everything else works without the
 optional ones. An installation that hasn't accepted a permission gets the same

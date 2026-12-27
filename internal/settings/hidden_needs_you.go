@@ -27,6 +27,7 @@ type HiddenKind string
 // The kinds of Needs you item that can be hidden.
 const (
 	HiddenSecretAlert         HiddenKind = "secretAlert"
+	HiddenExpiringToken       HiddenKind = "expiringToken"
 	HiddenVulnerabilityReport HiddenKind = "vulnerabilityReport"
 	HiddenOfflineRunner       HiddenKind = "offlineRunner"
 	HiddenFailedDeployment    HiddenKind = "failedDeployment"

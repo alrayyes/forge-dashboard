@@ -1,14 +1,12 @@
 # Turn on notifications
 
-Notifications reach you while the board is closed.
-
 ## Turn them on
 
 1. Open **Settings**, then **Notifications**.
 2. Press **Notifications on this device**. Choose **Allow** when asked.
 3. Press **Send a test**.
 
-Press it again to stop.
+Press again to stop.
 
 ## Choose what you hear about
 
@@ -23,6 +21,8 @@ Press it again to stop.
 - **A run waits for approval.** A held run or a waiting deployment,
   once; opens its checks. GitHub Apps need a
   [linked account](sign-in-with-a-forge-account.md) for deployments.
+- **[An access token expires soon](expiring-access-tokens-under-needs-you.md).**
+  On by default.
 - **A scheduled run fails.** Once until it passes. Nothing for a
   [hidden line](failed-scheduled-runs-under-needs-you.md), an ignored
   repository or a failure recorded before upgrading.

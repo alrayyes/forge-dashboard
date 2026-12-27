@@ -442,6 +442,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'understand',
   },
   {
+    slug: 'expiring-access-tokens-under-needs-you',
+    title: 'Expiring access tokens under Needs you',
+    description: 'Which tokens are listed, and what it needs.',
+    group: 'understand',
+  },
+  {
     slug: 'failing-push-mirrors-under-needs-you',
     title: 'Failing push mirrors under Needs you',
     description: 'Spot a Forgejo push mirror that fails, and sync it now.',

@@ -161,6 +161,10 @@ type Deps struct {
 	ActionsBilling ActionsBillingReader
 	// allowanceReadings keeps what ActionsBilling answered, set by NewMux.
 	allowanceReadings *allowanceReadings
+	// AccessTokens reads what tokens organizations approved. Nil lists none.
+	AccessTokens dashboard.AccessTokenReader
+	// TokenReads keeps when those were last read. Nil gets a fresh one.
+	TokenReads *TokenReads
 	// installationsPending says a sign-in could not list or save the account's
 	// installations, so a setup read still has to. Set by NewMux.
 	installationsPending *atomic.Bool
@@ -387,6 +391,9 @@ func NewMux(deps Deps) http.Handler {
 	if deps.MirrorReads == nil {
 		deps.MirrorReads = NewMirrorReads()
 	}
+	if deps.TokenReads == nil {
+		deps.TokenReads = NewTokenReads()
+	}
 	deps.skipped = newSkippedAvatars(deps.SkippedAvatarTTL, skippedNow)
 	deps.degraded = newDegradedEvents(deps.ServerEvents, time.Now)
 	deps.jobLogs = newJobLogCache(jobLogCacheBytes)
@@ -436,6 +443,8 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("GET /api/v1/secret-alerts", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindAdvisories, handleSecretAlerts(deps))))
 	// A session only: an API token or MCP never sees a report's title.
 	mux.Handle("GET /api/v1/vulnerability-reports", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindAdvisories, handleVulnerabilityReports(deps))))
+	// A session only: an API token or MCP never sees a token's name.
+	mux.Handle("GET /api/v1/expiring-access-tokens", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindAdvisories, handleExpiringAccessTokens(deps))))
 	// A session only: an API token or MCP never sees a code scanning alert.
 	mux.Handle("GET /api/v1/code-scanning-alerts", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindAdvisories, handleCodeScanningAlerts(deps))))
 	// A session only, and a read of the forge on each call (at most one a minute
