@@ -52,5 +52,5 @@ func (v githubAppVerifier) InstallationPermissions(ctx context.Context, appID in
 		return api.InstallationGrant{}, errors.Join(api.ErrGitHubAppUnreachable, err)
 	}
 
-	return api.InstallationGrant{Permissions: got.Permissions, SettingsURL: got.SettingsURL}, nil
+	return api.InstallationGrant{Permissions: got.Permissions, SettingsURL: got.SettingsURL, AccountType: got.AccountType}, nil
 }
