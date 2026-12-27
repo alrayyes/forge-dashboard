@@ -1,9 +1,16 @@
-# What is left of the included Actions use
+# Read the GitHub Actions allowance
 
-The server reports, for each organization the GitHub App is installed on, how
-much of the month's included GitHub Actions use is left. It's served by
-`GET /api/v1/actions-allowance` and the `get_actions_allowance` MCP tool. No
-page shows it yet. It isn't the API request budget on Insights.
+The **Limits** tab of Insights has a **GitHub Actions allowance** card. It shows
+what's left of the Actions use that comes free with each organization's GitHub
+plan, for each organization the GitHub App is installed on. GitHub counts it in
+dollars. It isn't the API request budget in the card above.
+
+The bar turns amber under 20% left and red under 5%. At zero, the account gets a
+red box: runs in private repositories stop unless it pays for more. The minutes
+used this month are under the bar.
+
+Personal accounts have no figures yet, even when linked. Their row says
+**Unavailable**. With no GitHub App, there's no card.
 
 ## Permissions
 
@@ -13,6 +20,18 @@ the App's settings page, then accept them on each installation's page.
 - **Administration** reads the organization's usage.
 - **Organization plan** reads the plan's name. Without it, you get what was used,
   and no remaining amount.
+
+## When there is no figure
+
+A missing figure is never shown as zero.
+
+| The card says                 | Why, and what to do                                      |
+| ----------------------------- | -------------------------------------------------------- |
+| An amount used, and no bar    | The plan is unknown. The row says why.                   |
+| Isn't allowed to read         | GitHub refused. Check the **Administration** permission. |
+| GitHub's older billing system | That system reports no usage.                            |
+| GitHub didn't answer          | The server asks again after a minute.                    |
+| Doesn't read personal ones    | Only organizations have figures for now.                 |
 
 ## How the figure is worked out
 
@@ -31,24 +50,10 @@ GitHub sends the usage but not what's left, so the server does the subtraction:
 
 ## The notification
 
-With notifications on and **Included Actions use runs low** switched on (it is by
-default), one notice goes out when an account has less than 20% left. It names
-the account, once per calendar month (UTC), and a restart doesn't repeat it. No
-figure means no notice.
+With **Included Actions use runs low** on, one
+[notification](turn-on-notifications.md) goes out when an account has less than
+20% left, once per month (UTC). No figure, no notice. The server checks every 6
+hours.
 
-It costs little. The billing is read every 6 hours, up to three requests for
-each organization, and not at all for one already told this month. With no
-device subscribed or the switch off, nothing is read.
-
-## When there is no figure
-
-A missing figure is never zero. Each account has a status:
-
-| Status             | Meaning                                                               |
-| ------------------ | --------------------------------------------------------------------- |
-| `ok`               | All figures are there.                                                |
-| `plan_unknown`     | What was used, without a remaining amount.                            |
-| `not_allowed`      | GitHub refused. Check the Administration permission.                  |
-| `older_billing`    | The account is on GitHub's older billing system, which has no report. |
-| `no_answer`        | GitHub didn't answer. It's asked again after a minute.                |
-| `personal_account` | Personal accounts aren't read.                                        |
+The same figures are served by `GET /api/v1/actions-allowance` and the
+`get_actions_allowance` MCP tool.

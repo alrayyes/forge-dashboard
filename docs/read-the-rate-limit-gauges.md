@@ -1,7 +1,7 @@
 # Read the rate limit gauges
 
 For GitHub, the dashboard grades each budget by how much is left. Each gauge on
-the **API limits** tab of Insights reads "N of M left" ("points left" for
+the **Limits** tab of Insights reads "N of M left" ("points left" for
 GraphQL), with the time the budget resets.
 
 A forge that has no request limit, such as Forgejo, says "No limit." with no

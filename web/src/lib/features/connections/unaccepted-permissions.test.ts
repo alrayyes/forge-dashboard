@@ -38,6 +38,14 @@ describe('the sentence of the notice', () => {
     });
   });
 
+  test("names the organization permissions as GitHub's pages do (#8764)", () => {
+    expect(
+      permissionsIntro(
+        account('organization_administration', 'organization_plan'),
+      ).list,
+    ).toBe('Organization administration, Organization plan.');
+  });
+
   test('speaks of one permission, and drops read-only when it writes', () => {
     expect(
       permissionsIntro({
