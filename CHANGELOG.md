@@ -1,5 +1,22 @@
 # Changelog
 
+## [26.16.0](https://github.com/alrayyes/forge-dashboard/compare/v26.15.0...v26.16.0) (2026-12-27)
+
+
+### Features
+
+* **api:** report what is left of included GitHub Actions use ([#8827](https://github.com/alrayyes/forge-dashboard/issues/8827)) ([dd3c778](https://github.com/alrayyes/forge-dashboard/commit/dd3c778496ef8face380e8472bef3bb438fe084f))
+
+
+### Bug Fixes
+
+* **dashboard:** take back a difference several newer pushes explain ([#8836](https://github.com/alrayyes/forge-dashboard/issues/8836)) ([aeb7c09](https://github.com/alrayyes/forge-dashboard/commit/aeb7c093edcc8557dc903b8c7145ebc32009b7fa))
+
+
+### Performance Improvements
+
+* **web:** keep closed items' times as numbers ([#8835](https://github.com/alrayyes/forge-dashboard/issues/8835)) ([188440d](https://github.com/alrayyes/forge-dashboard/commit/188440d309b10a5ce89931450fdc374ab4aca005))
+
 ## [26.15.0](https://github.com/alrayyes/forge-dashboard/compare/v26.14.1...v26.15.0) (2026-12-27)
 
 
