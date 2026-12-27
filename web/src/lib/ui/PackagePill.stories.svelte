@@ -2,6 +2,7 @@
   import { defineMeta } from "@storybook/sveltekit";
   import { expect, within } from "storybook/test";
   import PackagePill from "./PackagePill.svelte";
+  import { loadPackageMarks } from "./package-marks-loaded.svelte.js";
 
   const link = (type: string) => ({
     type,
@@ -14,6 +15,9 @@
     component: PackagePill,
     args: { packages: { pills: [link("npm")], more: 0 } },
     parameters: { a11y: { test: "error" } },
+    // The logos arrive after the first pill asks for them. A story is about the
+    // pill that has them.
+    beforeEach: () => loadPackageMarks(),
   });
 </script>
 

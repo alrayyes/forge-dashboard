@@ -5,7 +5,7 @@
   // its own board and controls; every id the script looks up that the other
   // view lacks is already null-guarded. The releases and bots views are the
   // pull request board over one kind of pull request.
-  let { view }: { view: "pulls" | "issues" | "releases" | "bots" } = $props();
+  let { view, releasesBoard: ReleasesBoard }: DashboardProps = $props();
   // The kind of pull request a view lists, or null for the pull request page,
   // which lists the rest.
   const viewKind = $derived(
@@ -68,7 +68,7 @@
   import { DashboardStore } from "#lib/data/dashboard-store.svelte.js";
   import PullRequestDetailsDialog from "#lib/PullRequestDetailsDialog.svelte";
   import { fitArmedChips } from "#lib/armed-chip-fit.js";
-  import PipelineDialog from "#lib/PipelineDialog.svelte";
+  import { lazyPipelineDialog } from "#lib/lazy-pipeline-dialog.svelte.js";
   import {
     BulkButtons,
     BulkDialogs,
@@ -94,7 +94,7 @@
 
   import ListHeaderControls from "#lib/ListHeaderControls.svelte";
   import ListPagination from "#lib/ListPagination.svelte";
-  import ReleasesBoard from "#lib/ReleasesBoard.svelte";
+  import type { DashboardProps } from "#lib/dashboard-props.js";
   import IssueHiddenCount from "#lib/IssueHiddenCount.svelte";
   import LiveControl from "#lib/LiveControl.svelte";
   import { createConnection } from "#lib/connection.svelte.js";
@@ -172,7 +172,7 @@
 
   // The read-only details dialog (#943); a pull request's title button opens it.
   let detailsDialog = $state<PullRequestDetailsDialog>();
-  let pipelineDialog = $state<PipelineDialog>();
+  const pipeline = lazyPipelineDialog(() => pullsView);
   let bulkDialogs = $state<BulkDialogs>();
   let bulkButtons = $state<BulkButtons>();
   // Made by startDashboard, which knows the rows.
@@ -327,7 +327,7 @@
       idScope: () => ids.current(),
       forges: () => dashboard.forges,
       statusAreaId: (item) => ids.statusAreaId(item),
-      openPipelineDialog: (item, opener) => pullChecks.open(item, opener),
+      openPipelineDialog: (...of) => pullChecks.open(...of),
       proactiveActionLockReason: (item) =>
         locks.proactiveActionLockReason(item),
       updateRequested: (item) => updateRequested(item),
@@ -647,7 +647,7 @@
       doUpdateBranch,
       bulkButtons: () => bulkButtons,
       bulkDialogs: () => bulkDialogs,
-      pipelineDialog: () => pipelineDialog,
+      pipeline,
       view: () => view,
       livePaused: () => livePaused,
       prBoard: () => prBoard,
@@ -714,7 +714,7 @@
           rowFolds,
           empty,
           announcer,
-          resume: [() => dashboard.resume(), () => pipelineDialog?.resume()],
+          resume: [() => dashboard.resume(), () => pipeline.dialog?.resume()],
           setPaused: (paused) => {
             livePaused = paused;
           },
@@ -1069,7 +1069,7 @@
     {@render liveControl()}
   {/snippet}
 
-  {#if view === "releases"}
+  {#if ReleasesBoard}
     <ReleasesBoard
       waitingPending={loadingFirst}
       paused={livePaused}
@@ -1169,8 +1169,8 @@
   trackedRepo={(forge, repo) => dialogHooks.repoTracked(forge, repo)}
 />
 
-{#if pullsView}
-  <PipelineDialog bind:this={pipelineDialog} />
+{#if pipeline.view}
+  <pipeline.view bind:this={pipeline.dialog} />
 {/if}
 
 <!-- #714: the one polite live region for per-pull-request feedback, and
