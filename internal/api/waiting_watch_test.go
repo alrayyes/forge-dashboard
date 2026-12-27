@@ -226,6 +226,20 @@ func TestWaitingWatch_NothingIsReadWithTheKindOffAndTurningItOnIsQuiet(t *testin
 	assert.Empty(t, w.sender.sent())
 }
 
+func TestWaitingWatch_ARepositoryIgnoredForPullRequestsIsQuiet(t *testing.T) {
+	t.Parallel()
+	w, src := newWatchedRunners(t)
+	w.check(t, 1)
+	require.NoError(t, w.store.IgnoreRepo(t.Context(), "github", "o/r", true, false))
+	before := src.readCount()
+
+	src.set(nil, "7")
+	w.check(t, 3)
+
+	assert.Equal(t, before, src.readCount())
+	assert.Empty(t, w.sender.sent())
+}
+
 func TestWaitingWatch_NothingIsReadWithNoDevice(t *testing.T) {
 	t.Parallel()
 	w, src := newWatchedRunners(t, "7")
