@@ -458,6 +458,7 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("GET /api/v1/workflows", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handleRunnableWorkflows(deps))))
 	mux.Handle("POST /api/v1/workflows/run", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handleRunWorkflow(deps))))
 	mux.Handle("GET /api/v1/checks/log", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handleJobLog(deps))))
+	mux.Handle("GET /api/v1/checks/scheduled-run", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handleScheduledRunJobs(deps))))
 	mux.Handle("GET /api/v1/images", auth.RequireAuth(deps.AuthStore)(handleImage(deps)))
 	mux.Handle("GET /api/v1/stats/forge-api", auth.RequireAuth(deps.AuthStore)(handleForgeAPIStats(deps)))
 	mux.Handle("GET /api/v1/stats/webhook-facts", auth.RequireAuth(deps.AuthStore)(handleWebhookFactStats(deps)))
