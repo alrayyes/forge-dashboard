@@ -1,4 +1,5 @@
-import { describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { resetForgeCapabilities } from '../../forges.js';
 import { teachShippedForges } from '../../forges-fixture.js';
 import {
   parseAccessTarget,
@@ -7,7 +8,8 @@ import {
   parseTapTarget,
 } from './tap-target.js';
 
-teachShippedForges();
+beforeEach(teachShippedForges);
+afterEach(resetForgeCapabilities);
 
 describe('parseTapTarget', () => {
   test('reads the dialog a tapped notification asked for', () => {
