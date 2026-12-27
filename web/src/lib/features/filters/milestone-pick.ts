@@ -2,7 +2,7 @@
 // through, and the choices it offers. A milestone belongs to one repository, so
 // one name in several repositories is one choice that matches them all.
 
-import type { FilterableItem } from '../../data/filterable-item.js';
+import type { FilterRow } from '../../data/filterable-item.js';
 import {
   type PickChoice,
   type PickFilterConfig,
@@ -33,8 +33,8 @@ export function carriesMilestone(
 
 function noteMilestone(
   tally: Tally,
-  item: FilterableItem,
-  m: NonNullable<FilterableItem['milestone']>,
+  item: FilterRow,
+  m: NonNullable<FilterRow['milestone']>,
 ) {
   const repo = `${item.forge}:${item.repo}`;
   tally.repos.add(repo.toLowerCase());
@@ -70,7 +70,7 @@ function progressOf(tally: Tally): NonNullable<PickChoice['milestone']> {
 // What the Milestone filter offers over the issues on screen: "No milestone"
 // with its count, then each open milestone with how much of it is closed and
 // where it lives. Nothing is offered while no issue is in a milestone.
-export function milestoneChoices(items: FilterableItem[]): PickChoice[] {
+export function milestoneChoices(items: FilterRow[]): PickChoice[] {
   let none = 0;
   const byTitle = new Map<string, Tally>();
   for (const item of items) {

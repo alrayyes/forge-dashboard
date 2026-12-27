@@ -20,11 +20,13 @@ export type ClosedRow = {
   author: string;
   authorAvatarUrl: string;
   labels: Schema<'Label'>[];
-  createdAt: string;
-  closedAt: string;
-  updatedAt: string;
+  // Milliseconds, not date text: thousands of rows are read on each letter
+  // typed, so none is turned into text to be parsed again (#8710).
+  createdAt: number;
+  closedAt: number;
+  updatedAt: number;
   closeReason?: Schema<'ClosedIssue'>['closeReason'];
-  mergedAt?: string | null;
+  mergedAt?: number | null;
 };
 
 type ClosedReply = {
@@ -46,7 +48,7 @@ export type ClosedOptions = {
   held?: string | null;
 };
 
-const at = (seconds: number) => new Date(seconds * 1000).toISOString();
+const ms = (seconds: number) => seconds * 1000;
 
 // One object for each row. Repositories, authors and labels are listed once in
 // the reply, so the rows share their strings and label objects.
@@ -55,7 +57,7 @@ function rows(reply: Compact): ClosedRow[] {
   return items.repo.map((r, i) => {
     const { forge, repo } = repos[r] as Schema<'ClosedRepo'>;
     const author = authors[items.author[i] as number] as Schema<'ClosedAuthor'>;
-    const closedAt = at(items.closedAt[i] as number);
+    const closedAt = ms(items.closedAt[i] as number);
     const row: ClosedRow = {
       forge,
       repo,
@@ -63,7 +65,7 @@ function rows(reply: Compact): ClosedRow[] {
       author: author.login,
       authorAvatarUrl: author.avatarUrl,
       labels: (items.labels[i] ?? []).map((l) => labels[l] as Schema<'Label'>),
-      createdAt: at(items.createdAt[i] as number),
+      createdAt: ms(items.createdAt[i] as number),
       closedAt,
       updatedAt: closedAt,
     };
@@ -71,7 +73,7 @@ function rows(reply: Compact): ClosedRow[] {
     if ('closeReason' in items) row.closeReason = items.closeReason[i];
     if ('mergedAt' in items) {
       const merged = items.mergedAt[i];
-      row.mergedAt = merged == null ? null : at(merged);
+      row.mergedAt = merged == null ? null : ms(merged);
     }
     return row;
   });

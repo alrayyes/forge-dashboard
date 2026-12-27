@@ -3,10 +3,11 @@
 // that goes with it too (#5182).
 
 import type { Retyped } from './api.js';
+import type { Instant } from './instant.js';
 import type { Authorship } from './outside-contributor.js';
 
 // What every board row has; a pull request and an issue both name these.
-type SharedFields = Authorship & {
+type SharedFields<At extends Instant> = Authorship & {
   forge: string;
   repo: string;
   // The ticket number, matched by the title box.
@@ -15,8 +16,9 @@ type SharedFields = Authorship & {
   author?: string;
   // The author's avatar on their forge, for the Author filter's choices.
   authorAvatarUrl?: string;
-  createdAt: string;
-  updatedAt: string;
+  // Date text on an open row, milliseconds on a closed one (#8710).
+  createdAt: At;
+  updatedAt: At;
   labels?: Retyped<'Label', { name: string; color?: string }>[];
 };
 
@@ -86,7 +88,15 @@ type IssueFields = {
   blockedBy?: unknown;
 };
 
-export type FilterableItem = Retyped<'PullRequest', SharedFields> &
-  Retyped<'Issue', SharedFields> &
+// A board row has date text. The filters also read the closed rows, so they
+// take `FilterRow`.
+export type FilterableItem<At extends Instant = string> = Retyped<
+  'PullRequest',
+  SharedFields<At>
+> &
+  Retyped<'Issue', SharedFields<At>> &
   Retyped<'PullRequest', PullRequestFields> &
   Retyped<'Issue', IssueFields>;
+
+// Any row the filters read, closed ones included.
+export type FilterRow = FilterableItem<Instant>;

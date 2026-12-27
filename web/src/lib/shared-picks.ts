@@ -1,3 +1,4 @@
+import type { FilterRow } from './data/filterable-item.js';
 import {
   MILESTONE_CONFIG,
   milestoneChoices,
@@ -6,7 +7,6 @@ import {
 import {
   authorChoices,
   distinctValues,
-  type FilterableItem,
   reconcilePick,
   releaseHeld,
   repoChoices,
@@ -43,7 +43,7 @@ export interface PickHosts {
 
 // The items each control offers from: the pool with every other filter
 // applied but its own.
-export type PickPools = (key: PickKey) => FilterableItem[];
+export type PickPools = (key: PickKey) => FilterRow[];
 
 // For a page that draws one kind of item at a time (#8418): every kind it
 // draws, so that a pick the shown one has nothing for is kept and stays listed.
@@ -60,7 +60,7 @@ function withElsewhere(
   state: SharedFilterState,
   key: PickKey,
   pools: PickPools,
-  choicesOf: (pool: FilterableItem[]) => PickChoice[],
+  choicesOf: (pool: FilterRow[]) => PickChoice[],
   elsewhere: PickElsewhere | undefined,
 ) {
   const shown = choicesOf(pools(key));
@@ -320,29 +320,26 @@ export class SharedPicks {
   }
 }
 
-const labelNames = (pool: FilterableItem[]) =>
+const labelNames = (pool: FilterRow[]) =>
   distinctValues((item) => (item.labels || []).map((l) => l.name), pool);
 
 // The one entry of a control, when every row has it: the button names it in
 // place of "All" (#8585).
 function sharedEntry(
   choices: PickChoice[],
-  pool: FilterableItem[],
-  choicesOf: (pool: FilterableItem[]) => PickChoice[],
+  pool: FilterRow[],
+  choicesOf: (pool: FilterRow[]) => PickChoice[],
 ): string | undefined {
   if (choices.length !== 1 || pool.length === 0) return undefined;
   const [{ value }] = choices;
-  const has = (item: FilterableItem) =>
+  const has = (item: FilterRow) =>
     choicesOf([item]).some((c) => labelKey(c.value) === labelKey(value));
   return pool.every(has) ? value : undefined;
 }
 
 // The one label every row carries. Labels can be shared while there are other
 // choices too, a row carrying several.
-function sharedLabel(
-  labels: string[],
-  pool: FilterableItem[],
-): string | undefined {
+function sharedLabel(labels: string[], pool: FilterRow[]): string | undefined {
   // One pass over the pool: one per label froze the page on a large board (#8701).
   const counts = new Map(labels.map((name) => [labelKey(name), 0]));
   for (const item of pool)

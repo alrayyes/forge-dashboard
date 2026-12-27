@@ -305,3 +305,22 @@ describe('axisTop', () => {
     expect(axisTop(101)).toBe(150);
   });
 });
+
+describe('times as numbers', () => {
+  // A closed row from the compact reply carries milliseconds (#8710).
+  test('counts the same days as date text', () => {
+    const items = [
+      closed('2026-12-15T01:00:00Z', '2026-12-10T05:00:00Z'),
+      closed('2026-12-12T09:00:00Z'),
+    ];
+    const numbers = items.map((i) => ({
+      ...i,
+      createdAt: Date.parse(i.createdAt),
+      closedAt: Date.parse(i.closedAt),
+    }));
+    const stillOpen = [open('2026-12-11T09:00:00Z')];
+    expect(backlog(numbers, stillOpen, 7, NOW, 'UTC')).toEqual(
+      take(items, stillOpen),
+    );
+  });
+});

@@ -1,7 +1,7 @@
 // What the filter bar offers: the choices each control lists, and which
 // controls are worth drawing over the rows in view (#5182).
 
-import type { FilterableItem } from '../../data/filterable-item.js';
+import type { FilterRow } from '../../data/filterable-item.js';
 import { repoKey } from '../../data/repo-ref.js';
 import {
   matchesBlocked,
@@ -43,8 +43,8 @@ export const FILTER_NAMES: Record<string, string> = {
 // suggestions are populated from. getValues returns either one value
 // or an array of them (label — an item can carry several).
 export function distinctValues(
-  getValues: (item: FilterableItem) => string | string[] | undefined,
-  items: FilterableItem[],
+  getValues: (item: FilterRow) => string | string[] | undefined,
+  items: FilterRow[],
 ): string[] {
   const seen = new Set<string>();
   for (const item of items) {
@@ -114,7 +114,7 @@ export function populateSelect(
 // ranges hold one another, so it is shown only where the items are all in just
 // one of them.
 export function sharedAge(
-  items: FilterableItem[],
+  items: FilterRow[],
   field: 'createdAt' | 'updatedAt',
   picked: string,
 ): string | undefined {
@@ -154,7 +154,7 @@ export const AGE_RANGES: Choice[] = [
 // was counted in (minutesAgo rounds to the minute); the next snapshot clears
 // it. An invalid date gives NaN, which no range counts.
 export function ageChoices(
-  items: FilterableItem[],
+  items: FilterRow[],
   field: 'createdAt' | 'updatedAt',
 ): Choice[] {
   return AGE_RANGES.filter((r) =>
@@ -165,7 +165,7 @@ export function ageChoices(
 // What the date filters list (#8494): the ranges some item falls in, plus the
 // pick, so it can be taken off.
 export function ageRanges(
-  items: FilterableItem[],
+  items: FilterRow[],
   field: 'createdAt' | 'updatedAt',
   picked: string,
 ): Choice[] {
@@ -177,12 +177,12 @@ export function ageRanges(
 // filter leave (and `extra`, the board's own filters). The forge, author, label
 // and age picks are left out, since choosing a forge clears the ones that no
 // longer match. The one place the Forge filter's scope is decided (#4273).
-export function forgeScope(
-  items: FilterableItem[],
+export function forgeScope<T extends FilterRow>(
+  items: T[],
   isPR: boolean,
   shared: Record<string, string>,
   extra?: Record<string, string>,
-): FilterableItem[] {
+): T[] {
   return optionPool(
     items,
     isPR,
@@ -193,7 +193,7 @@ export function forgeScope(
 }
 
 // Whether the scope spans several forges.
-export function forgeFilterOffered(scope: FilterableItem[]): boolean {
+export function forgeFilterOffered(scope: FilterRow[]): boolean {
   return new Set(scope.map((item) => item.forge)).size > 1;
 }
 
@@ -202,7 +202,7 @@ export function forgeFilterOffered(scope: FilterableItem[]): boolean {
 // list. Without a repo pick it stays. An empty scope says nothing yet (no data
 // loaded): clear nothing.
 export function staleForgePick(
-  scope: FilterableItem[],
+  scope: FilterRow[],
   pick: string,
   repoPick: string | undefined,
 ): boolean {
@@ -326,9 +326,9 @@ export function shownPick(
 // each group's pick.
 export function offerPills(
   pills: Iterable<HTMLElement>,
-  pools: Record<PillGroup, FilterableItem[]>,
+  pools: Record<PillGroup, FilterRow[]>,
   active: Record<PillGroup, string>,
-  counts: Record<PillGroup, FilterableItem[]> = pools,
+  counts: Record<PillGroup, FilterRow[]> = pools,
 ): void {
   type Drawn = { group: PillGroup; buttons: [string, HTMLElement][] };
   const groups = new Map<HTMLElement, Drawn>();
@@ -391,7 +391,7 @@ function writeCount(button: HTMLElement, n: number): void {
 }
 
 // A forge pill matches the items on that forge, any other pill its own rule.
-function matchesPill(item: FilterableItem, pill: string): boolean {
+function matchesPill(item: FilterRow, pill: string): boolean {
   return pillGroupOf(pill) === 'forge'
     ? item.forge === pill
     : matchesQuickFilter(item, pill);
@@ -399,7 +399,7 @@ function matchesPill(item: FilterableItem, pill: string): boolean {
 
 // The number on a pill: what choosing it would list out of the pool its group
 // counts. All is the whole pool.
-export function pillCount(pool: FilterableItem[], pill: string): number {
+export function pillCount(pool: FilterRow[], pill: string): number {
   if (pill === 'all') return pool.length;
   return pool.filter((item) => matchesPill(item, pill)).length;
 }
@@ -449,7 +449,7 @@ function offerSegment(
 // The auto-merge segment's On and Off (#1455).
 export function offerAutoMerge(
   groups: Iterable<HTMLElement>,
-  pool: FilterableItem[],
+  pool: FilterRow[],
   picked: string,
 ): void {
   offerSegment(
@@ -470,7 +470,7 @@ export function offerAutoMerge(
 // so it can be turned off.
 export function offerDrafts(
   button: HTMLElement | null,
-  pool: FilterableItem[],
+  pool: FilterRow[],
   hiddenDrafts: number,
 ): void {
   if (!button) return;
@@ -544,7 +544,7 @@ export function groupingOffered(
 // Any is the whole pool.
 export function offerRefs(
   groups: Iterable<HTMLElement>,
-  pool: FilterableItem[],
+  pool: FilterRow[],
   isPR: boolean,
   picked: string,
 ): void {
@@ -562,7 +562,7 @@ export function offerRefs(
 // The Blocked segment's Can start and Blocked, on the Issues page (#8047).
 export function offerBlocked(
   groups: Iterable<HTMLElement>,
-  pool: FilterableItem[],
+  pool: FilterRow[],
   picked: string,
 ): void {
   offerSegment(
@@ -580,7 +580,7 @@ export function offerBlocked(
 // The From segment's Outside contributors (#8048).
 export function offerFrom(
   groups: Iterable<HTMLElement>,
-  pool: FilterableItem[],
+  pool: FilterRow[],
   picked: string,
 ): void {
   offerSegment(
@@ -612,7 +612,7 @@ export function populateDatalist(
 // two choices, listed under the forge's name only when several forges show,
 // each with its logo when it has one.
 export function repoChoices(
-  items: FilterableItem[],
+  items: FilterRow[],
   logoFor: (repoKey: string) => string | undefined,
 ): PickChoice[] {
   const forges = new Set(items.map((i) => i.forge));
@@ -641,7 +641,7 @@ export function repoChoices(
 // (two different people) is two choices, each once with the first avatar seen,
 // listed under the forge's name only when several forges show.
 export function authorChoices(
-  items: Pick<FilterableItem, 'forge' | 'author' | 'authorAvatarUrl'>[],
+  items: Pick<FilterRow, 'forge' | 'author' | 'authorAvatarUrl'>[],
 ): PickChoice[] {
   const grouped = new Set(items.map((i) => i.forge)).size > 1;
   const byKey = new Map<string, PickChoice>();

@@ -61,6 +61,7 @@
   } from "#lib/filter-wiring.js";
   import { type PickKey, savePick, SharedPicks } from "#lib/shared-picks.js";
   import type { FilterableItem, SharedFilterState } from "#lib/filters.js";
+  import type { FilterRow } from "#lib/data/filterable-item.js";
   import AgeChart from "#lib/AgeChart.svelte";
   import {
     bucketAges,
@@ -201,7 +202,7 @@
   );
 
   // The filters are put together once a pass, not once a row (#8710).
-  function matching<T extends FilterableItem>(
+  function matching<T extends FilterRow>(
     items: T[],
     kind: "issues" | "pulls",
   ): T[] {
@@ -410,10 +411,10 @@
   // (#8418): its open items, and the closed ones its Backlog and time cards
   // count.
   function poolOf(
-    items: FilterableItem[],
+    items: FilterRow[],
     excludeKey: Filters.PoolKey,
     kind: "issues" | "pulls",
-  ): FilterableItem[] {
+  ): FilterRow[] {
     const pulls = kind === "pulls";
     return Filters.optionPool(
       items,
@@ -489,7 +490,7 @@
     // The controls ask for the same pool several times over, each a pass over
     // every closed item (#8701). Keyed by the filters it is narrowed by, so
     // that a pick set aside on the way gets a new one.
-    const made = new Map<string, FilterableItem[]>();
+    const made = new Map<string, FilterRow[]>();
     const pooled = (key: Filters.PoolKey, kind: "issues" | "pulls") => {
       const id = JSON.stringify([kind, { ...chartFilters(), [key]: "" }]);
       const pool = made.get(id) ?? optionPool(key, kind);

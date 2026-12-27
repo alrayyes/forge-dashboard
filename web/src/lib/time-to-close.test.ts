@@ -326,3 +326,33 @@ describe('timeToMerge', () => {
     );
   });
 });
+
+describe('times as numbers', () => {
+  // A closed row from the compact reply carries milliseconds (#8710).
+  const asNumbers = (item: Closed) => ({
+    ...item,
+    createdAt: Date.parse(item.createdAt),
+    closedAt: Date.parse(item.closedAt),
+  });
+
+  test('gives the same figures as date text', () => {
+    const items = [closed(2), closed(50), closed(400)];
+    expect(timeToClose(items.map(asNumbers), 30, NOW, 'UTC')).toEqual(
+      take(items),
+    );
+  });
+
+  test('gives the same merge figures, merged or not', () => {
+    const items = [
+      { ...closed(2), mergedAt: closed(2).closedAt },
+      { ...closed(5), mergedAt: null },
+    ];
+    const numbers = items.map((i) => ({
+      ...asNumbers(i),
+      mergedAt: i.mergedAt === null ? null : Date.parse(i.mergedAt),
+    }));
+    expect(timeToMerge(numbers, 30, NOW, 'UTC')).toEqual(
+      timeToMerge(items, 30, NOW, 'UTC'),
+    );
+  });
+});
