@@ -51,7 +51,8 @@ export type EventKey =
   | 'ownChangesRequested'
   | 'ownChecksFailed'
   | 'ownConflict'
-  | 'mentionedOrAssigned';
+  | 'mentionedOrAssigned'
+  | 'vulnerabilityReported';
 
 export interface EventChoice {
   key: EventKey;
@@ -132,6 +133,12 @@ export const EVENT_CHOICES: readonly EventChoice[] = [
     key: 'mentionedOrAssigned',
     label: 'Someone mentions or assigns you',
     hint: 'Once each. Needs mention notifications, on from Account.',
+    heard: true,
+  },
+  {
+    key: 'vulnerabilityReported',
+    label: 'A vulnerability is reported privately',
+    hint: 'Once per report. Not for the ones already waiting.',
     heard: true,
   },
 ];

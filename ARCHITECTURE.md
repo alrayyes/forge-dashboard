@@ -662,11 +662,12 @@ One Go binary serves all of it. `web/` builds to static files that
 
 `internal/push` tells the owner's devices about what needs them. A browser
 subscribes with the server's VAPID public key and `PUT`s the subscription to
-`/api/v1/settings/notifications/subscription`. The twelve choices (a main branch
+`/api/v1/settings/notifications/subscription`. The thirteen choices (a main branch
 goes red, it is green again, a review is requested, a security alert opens, a
 run waits for approval, a scheduled run fails, a runner goes offline, a push
 mirror starts failing, your own pull request gets changes requested, fails its
-checks or conflicts, a mention or assignment) apply to every device alike.
+checks or conflicts, a mention or assignment, a private vulnerability report)
+apply to every device alike.
 `GET` and `PUT` on `/api/v1/settings/notifications` read and save them. The
 routes take a browser session only. `internal/settings` keeps the devices, the
 choices and the key pair, with the private key sealed with `ENCRYPTION_KEY`.
@@ -982,6 +983,13 @@ kept in the database, so a restart repeats nothing and still tells what arrived
 while it was down. An account's first read is silent, and so is the first one
 after the switch, the last device or the permission went away. The notice opens
 `/?notice=forge:owner/name#number`.
+
+It reads the private vulnerability reports too (`internal/api/report_watch.go`),
+and again when a `repository_advisory` delivery nudges it, after the delivery
+dropped what was cached. Told reports and the repositories already read are kept
+in the database. A repository's first answer is silent, a refused or failed read
+says nothing, and a hidden report is marked told. The notice opens the
+repository's security alerts.
 
 ### Notices about your own pull requests
 

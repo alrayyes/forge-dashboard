@@ -22,10 +22,11 @@ const (
 )
 
 // WaitingWatch notifies of a self-hosted runner that goes offline, of a push
-// mirror that starts failing and of a new mention or assignment. All are
-// otherwise read only while a page is open. The runners and mirrors it has seen
-// are kept in memory, so whatever is already open on the first read after a
-// start is never notified. It is for one goroutine.
+// mirror that starts failing, of a new mention or assignment and of a new
+// private vulnerability report. All are otherwise read only while a page is
+// open. The runners and mirrors it has seen are kept in memory, so whatever is
+// already open on the first read after a start is never notified. It is for one
+// goroutine.
 type WaitingWatch struct {
 	deps    Deps
 	runners seenOpen
@@ -49,16 +50,20 @@ func NewWaitingWatch(deps Deps) *WaitingWatch {
 	return &WaitingWatch{deps: deps, runners: seenOpen{}, mirrors: seenOpen{}}
 }
 
-// Run checks now and then every so often until ctx ends.
+// Run checks now, then every so often and when a delivery asks for it, until
+// ctx ends.
 func (w *WaitingWatch) Run(ctx context.Context) {
 	ticker := time.NewTicker(waitingCheckEvery)
 	defer ticker.Stop()
+	w.Check(ctx)
 	for {
-		w.Check(ctx)
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
+			w.Check(ctx)
+		case <-w.deps.ReportDelivered:
+			w.checkDelivered(ctx)
 		}
 	}
 }
@@ -67,19 +72,39 @@ func (w *WaitingWatch) Run(ctx context.Context) {
 // device is subscribed and the kind is on; otherwise what was seen is dropped,
 // so turning it back on starts quiet.
 func (w *WaitingWatch) Check(ctx context.Context) {
-	if w.deps.Push == nil {
-		return
-	}
-	prefs, listening, err := w.deps.Push.Listening(ctx)
-	if err != nil {
-		slog.WarnContext(ctx, "waiting watch: could not read notification settings", "error", err)
-
+	prefs, listening, ok := w.listening(ctx)
+	if !ok {
 		return
 	}
 	ctx = apistats.WithKind(ctx, apistats.KindAdvisories)
 	w.checkRunners(ctx, prefs, listening)
 	w.checkMirrors(ctx, prefs, listening)
 	w.checkNotices(ctx, prefs, listening)
+	w.checkReports(ctx, prefs, listening)
+}
+
+// checkDelivered reads only what a delivery can be about. An extra read of the
+// runners would name an offline one sooner than its own pace means to.
+func (w *WaitingWatch) checkDelivered(ctx context.Context) {
+	if prefs, listening, ok := w.listening(ctx); ok {
+		w.checkReports(apistats.WithKind(ctx, apistats.KindAdvisories), prefs, listening)
+	}
+}
+
+// listening is Listening, with false where the settings could not be read or
+// notifications are not available.
+func (w *WaitingWatch) listening(ctx context.Context) (prefs push.Preferences, listening, ok bool) {
+	if w.deps.Push == nil {
+		return prefs, false, false
+	}
+	prefs, listening, err := w.deps.Push.Listening(ctx)
+	if err != nil {
+		slog.WarnContext(ctx, "waiting watch: could not read notification settings", "error", err)
+
+		return prefs, false, false
+	}
+
+	return prefs, listening, true
 }
 
 func (w *WaitingWatch) checkRunners(ctx context.Context, prefs push.Preferences, listening bool) {

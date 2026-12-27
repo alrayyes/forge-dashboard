@@ -57,6 +57,9 @@ type Preferences struct {
 	// MentionedOrAssigned is a forge notification of a mention or an
 	// assignment. A review request is ReviewRequested's.
 	MentionedOrAssigned bool `json:"mentionedOrAssigned"`
+	// VulnerabilityReported is a vulnerability privately reported to a
+	// repository.
+	VulnerabilityReported bool `json:"vulnerabilityReported"`
 }
 
 // DefaultPreferences is what the owner hears about until they choose: all but
@@ -66,7 +69,7 @@ func DefaultPreferences() Preferences {
 		BranchRed: true, ReviewRequested: true, SecurityAlert: true, RunHeld: true,
 		ScheduledRunFailed: true, RunnerOffline: true, MirrorFailed: true,
 		OwnChangesRequested: true, OwnChecksFailed: true, OwnConflict: true,
-		MentionedOrAssigned: true,
+		MentionedOrAssigned: true, VulnerabilityReported: true,
 	}
 }
 

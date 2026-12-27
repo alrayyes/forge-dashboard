@@ -23,6 +23,7 @@ const CHOICES: Choices = {
   ownChecksFailed: true,
   ownConflict: true,
   mentionedOrAssigned: true,
+  vulnerabilityReported: true,
 };
 const SUB = {
   endpoint: 'https://push.example.test/abc',
