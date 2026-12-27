@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.30.1](https://github.com/alrayyes/forge-dashboard/compare/v26.30.0...v26.30.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **connections:** give numbered steps for adding a GitHub App permission ([#8914](https://github.com/alrayyes/forge-dashboard/issues/8914)) ([6214f74](https://github.com/alrayyes/forge-dashboard/commit/6214f74b47a81cf475b64f6dfe1d9bc93d85c33c))
+
 ## [26.30.0](https://github.com/alrayyes/forge-dashboard/compare/v26.29.1...v26.30.0) (2026-12-27)
 
 
