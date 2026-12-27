@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strconv"
 
 	"code.gitea.io/sdk/gitea"
 	"github.com/alrayyes/forge-dashboard/internal/requestlog"
@@ -41,9 +42,6 @@ func (c *Client) nothingToMerge(ctx context.Context, owner, name string, number 
 	if !ok {
 		return false
 	}
-	if len(paths) == 0 {
-		return true
-	}
 	base, ok := c.treeEntries(ctx, owner, name, pr.Base.Sha, paths)
 	if !ok {
 		return false
@@ -52,9 +50,10 @@ func (c *Client) nothingToMerge(ctx context.Context, owner, name string, number 
 	if !ok {
 		return false
 	}
-	// A path missing from both is a deletion the base already has.
-	for p := range paths {
-		if base[p] != head[p] {
+	for p, mayBeGone := range paths {
+		// A path missing from both only matches if the pull request
+		// removed it. Otherwise the list and the head disagree.
+		if _, inHead := head[p]; base[p] != head[p] || (!inHead && !mayBeGone) {
 			return false
 		}
 	}
@@ -63,10 +62,12 @@ func (c *Client) nothingToMerge(ctx context.Context, owner, name string, number 
 }
 
 // changedPaths is every path the pull request touches, a rename's old name
-// included.
+// included, and whether the pull request leaves it out of its head. An empty
+// list, or one that doesn't match the forge's own count, answers false.
 func (c *Client) changedPaths(ctx context.Context, owner, name string, number int) (map[string]bool, bool) {
 	path := fmt.Sprintf("/repos/%s/%s/pulls/%d/files", owner, name, number)
 	paths := map[string]bool{}
+	listed := 0
 	for page := 1; page <= maxMergeFilePages; {
 		slog.Debug("forgejo request", "method", http.MethodGet, "url", path, "page", page)
 		files, resp, err := c.sdk.ListPullRequestFiles(owner, name, int64(number), gitea.ListPullRequestFilesOptions{Page: page})
@@ -76,14 +77,17 @@ func (c *Client) changedPaths(ctx context.Context, owner, name string, number in
 			return nil, false
 		}
 		c.recordRequest(ctx, http.MethodGet, path, resp.StatusCode, requestlog.OutcomeSuccess)
+		listed += len(files)
 		for _, f := range files {
-			paths[f.Filename] = true
+			paths[f.Filename] = paths[f.Filename] || f.Status == "deleted"
 			if f.PreviousFilename != "" {
-				paths[f.PreviousFilename] = true
+				paths[f.PreviousFilename] = paths[f.PreviousFilename] || f.Status == "renamed"
 			}
 		}
 		if resp.NextPage <= page {
-			return paths, true
+			total, err := strconv.Atoi(resp.Header.Get("X-Total-Count"))
+
+			return paths, err == nil && listed > 0 && total == listed
 		}
 		page = resp.NextPage
 	}
@@ -108,7 +112,7 @@ func (c *Client) treeEntries(ctx context.Context, owner, name, sha string, wante
 		}
 		c.recordRequest(ctx, http.MethodGet, path, resp.StatusCode, requestlog.OutcomeSuccess)
 		for _, e := range tree.Entries {
-			if wanted[e.Path] {
+			if _, ok := wanted[e.Path]; ok {
 				entries[e.Path] = treeEntry{mode: e.Mode, sha: e.SHA}
 			}
 		}
