@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import type { PullRequestItem } from '#lib/data/wire.js';
+import { forgeLabelOf } from '#lib/forges.js';
 import { createDialogHeader, type DialogHeaderPage } from './dialog-header.js';
 
 // No DOM in a unit test: just enough of an element to read back what was built.
@@ -98,7 +99,8 @@ describe('the dialog of a queued pull request', () => {
     expect(texts(block)).toEqual([
       'In merge queue',
       'Position 3.',
-      'github merges it when its turn comes and its checks pass there.',
+      // Another file's seeded names may still be in the registry.
+      `${forgeLabelOf('github')} merges it when its turn comes and its checks pass there.`,
     ]);
   });
 });

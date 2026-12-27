@@ -9,6 +9,7 @@ import {
   staleNote,
   startingRowsBanner,
 } from './forge-starting';
+import { forgeLabelOf } from './forges.js';
 import { liveStatus } from './live-control';
 
 // A forge read again while the server keeps running is not the server
@@ -79,13 +80,15 @@ describe('a forge being read again', () => {
   });
 
   test('the Main branches banner says so', () => {
+    const forge = forgeLabelOf('github');
     expect(
       startingRowsBanner(
         [{ forge: 'github' }, { forge: 'github' }],
         [reconnect, { ...reconnect, forge: 'forgejo' }],
       ),
+      // Another file's seeded names may still be in the registry.
     ).toBe(
-      'Forge Board is reading github again, so 2 repositories show the saved status until github answers. Those rows are marked stale.',
+      `Forge Board is reading ${forge} again, so 2 repositories show the saved status until ${forge} answers. Those rows are marked stale.`,
     );
     expect(startingRowsBanner([{ forge: 'github' }], [restart])).toBe(
       'The app is starting up, so 1 repository shows the status saved by the last run until the first refresh answers. Those rows are marked stale.',
