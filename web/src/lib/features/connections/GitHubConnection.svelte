@@ -100,6 +100,13 @@
     onbusy?.(busy);
   }
 
+  // An app being replaced, with the old one already gone, is installed nowhere.
+  let appGone = $state(false);
+  function seeApp(view: CardView) {
+    appGone = view.replacement?.oldAppGone ?? false;
+    onapp?.(view);
+  }
+
   const linked = $derived(settings.githubOAuthConnected);
   // githubLogin is empty when GitHub could not be asked just now.
   const login = $derived(settings.githubLogin || facts?.github.account || "");
@@ -143,7 +150,11 @@
 </script>
 
 <!-- The app the board signs in through, above where it is installed. -->
-<GitHubAppCard blocked={blocked || appBusy} onbusy={busyWithApp} {onapp} />
+<GitHubAppCard
+  blocked={blocked || appBusy}
+  onbusy={busyWithApp}
+  onapp={seeApp}
+/>
 
 {#if error}
   <p class="problem" role="alert" tabindex="-1" {@attach (el) => el.focus()}>
@@ -151,7 +162,13 @@
   </p>
 {/if}
 
-<div class="installations" class:bare tabindex="-1" bind:this={area}>
+<div
+  class="installations"
+  class:bare={bare || appGone}
+  hidden={appGone}
+  tabindex="-1"
+  bind:this={area}
+>
   {#if hasSection}
     <h3>Installations</h3>
   {/if}
@@ -217,7 +234,10 @@
         </p>
         {#snippet actions()}
           <p>
-            <a class="btn btn-secondary" href="/account.html#linked-accounts">
+            <a
+              class="btn btn-secondary account-link"
+              href="/account.html#linked-accounts"
+            >
               Link GitHub in Account
             </a>
           </p>
@@ -380,6 +400,11 @@
   :global(.connection .github-app:has(+ .installations.bare))
     > :global(:is(.guide-link, :last-child)) {
     margin-bottom: 0;
+  }
+  /* Inline, its box spills over the text above it. */
+  .account-link {
+    display: inline-flex;
+    align-items: center;
   }
   .account-line {
     margin-top: 12px;

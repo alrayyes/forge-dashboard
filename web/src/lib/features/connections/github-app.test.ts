@@ -77,6 +77,7 @@ describe('viewOf', () => {
 
   test('no app and nothing saved is nothing to show', () => {
     expect(viewOf(status({ app: null }))).toEqual({
+      replacement: null,
       app: null,
       unreadable: false,
       canSave: true,

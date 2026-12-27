@@ -1,6 +1,7 @@
 # Replace or reset a GitHub App
 
-Rotate a secret, forget a saved App, or disconnect GitHub. Each is separate, so
+Rotate a secret, start over with a new App, forget a saved one, or
+disconnect GitHub. Each is separate, so
 pick the one that matches what you want to undo.
 
 ## Replace a secret or key
@@ -14,6 +15,12 @@ Client ID and the new secret or key. Saving keeps the sign-in and installations,
 so you don't connect again. **Cancel** or Escape closes the form. A refusal is
 shown in the form, and nothing changes until it succeeds. Delete the old secret
 or key on GitHub once the board works.
+
+## Delete and recreate the App
+
+An App that is missing several permissions or is set up wrong can be replaced
+from the board. See [Delete and recreate a GitHub
+App](delete-and-recreate-a-github-app.md).
 
 ## Forget the saved App
 

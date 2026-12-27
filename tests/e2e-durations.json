@@ -312,6 +312,7 @@
   "settings-counts-after-save.spec.ts": 13.395,
   "settings-field-errors.spec.ts": 1.171,
   "settings-github-app-create.spec.ts": 5.841,
+  "settings-github-app-replace.spec.ts": 3.8,
   "settings-github-app.spec.ts": 29.389,
   "settings-groups.spec.ts": 41.229,
   "settings-ignore-counts.spec.ts": 4.144,

@@ -342,6 +342,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'connect',
   },
   {
+    slug: 'delete-and-recreate-a-github-app',
+    title: 'Delete and recreate a GitHub App',
+    description: 'Start over with a new App from the board.',
+    group: 'connect',
+  },
+  {
     slug: 'replace-or-reset-a-github-app',
     title: 'Replace or reset a GitHub App',
     description: 'Rotate a secret, forget a saved App or disconnect.',
@@ -768,6 +774,7 @@ export const OLD_ADDRESSES: Readonly<Record<string, OldAddress>> = {
       'install-the-github-app',
       'use-a-github-app-you-already-have',
       'replace-or-reset-a-github-app',
+      'delete-and-recreate-a-github-app',
       'github-app-webhooks',
       'fix-github-app-creation-errors',
       'fix-github-app-sign-in-errors',

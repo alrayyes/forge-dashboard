@@ -26,6 +26,7 @@ const status = (over = {}) => ({
   savedUnreadable: false,
   publicAddress: true,
   urls: { homepage: '', callback: '', setup: '' },
+  replacement: null,
   ...over,
 });
 
