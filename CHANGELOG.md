@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.29.1](https://github.com/alrayyes/forge-dashboard/compare/v26.29.0...v26.29.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* say a refused billing read needs approval ([#8909](https://github.com/alrayyes/forge-dashboard/issues/8909)) ([d2497bf](https://github.com/alrayyes/forge-dashboard/commit/d2497bf30118210f9744ea14ac718e073d0090d7))
+
 ## [26.29.0](https://github.com/alrayyes/forge-dashboard/compare/v26.28.1...v26.29.0) (2026-12-27)
 
 

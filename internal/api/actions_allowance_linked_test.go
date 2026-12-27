@@ -44,7 +44,7 @@ func (f *fakeBilling) ReadUserPlan(_ context.Context, _ func() (string, error), 
 
 // linkedAllowanceServer is a board whose linked GitHub account is "Me", with
 // the App installed on that account and on someone else's.
-func linkedAllowanceServer(t *testing.T, billing *fakeBilling) (func() allowanceReply, *settingspkg.Store) {
+func linkedAllowanceServer(t *testing.T, billing *fakeBilling, appPermissions ...map[string]string) (func() allowanceReply, *settingspkg.Store) {
 	t.Helper()
 
 	gh := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -54,7 +54,11 @@ func linkedAllowanceServer(t *testing.T, billing *fakeBilling) (func() allowance
 	t.Cleanup(gh.Close)
 
 	grants := map[int64]api.InstallationGrant{1: {AccountType: "User"}, 2: {AccountType: "User"}}
-	verifier := grantVerifier{fakeAppVerifier: &fakeAppVerifier{}, grants: grants}
+	identity := api.GitHubAppIdentity{}
+	if len(appPermissions) > 0 {
+		identity.Permissions = appPermissions[0]
+	}
+	verifier := grantVerifier{fakeAppVerifier: &fakeAppVerifier{identity: identity}, grants: grants}
 	var store *settingspkg.Store
 	srv, service, _, _ := newTestServerWithSettingsStore(t, noSources, false, 0, inUse(verifier), func(d *api.Deps) {
 		store = d.SettingsStore
@@ -147,4 +151,34 @@ func TestActionsAllowance_AnEndedLinkReadsNothing(t *testing.T) {
 			assert.Empty(t, billing.calls())
 		})
 	}
+}
+
+func TestActionsAllowance_ARefusedOwnReadSaysWhetherApprovalIsLeft(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		app  map[string]string
+		want bool
+	}{
+		"the app asks for Plan":        {map[string]string{"plan": "read"}, true},
+		"the app doesn't ask for Plan": {map[string]string{"contents": "read"}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			read, _ := linkedAllowanceServer(t, &fakeBilling{usageErr: map[string]error{"me": dashboard.ErrBillingRefused}}, tc.app)
+
+			assert.Equal(t, allowanceAccount{Account: "me", Status: "not_allowed", ApprovalNeeded: tc.want}, read().Accounts[0])
+		})
+	}
+}
+
+func TestActionsAllowance_ARefusedOrganizationReadNeedsNoPersonalApproval(t *testing.T) {
+	t.Parallel()
+
+	billing := &fakeBilling{usageErr: map[string]error{"org-1": dashboard.ErrBillingRefused}}
+	read := allowanceServer(t, billing, map[int64]api.InstallationGrant{1: orgGrant()}, []settingspkg.Installation{connected(1, "org-1")},
+		map[string]string{"plan": "read"})
+
+	assert.Equal(t, allowanceAccount{Account: "org-1", Status: "not_allowed"}, read().Accounts[0])
 }
