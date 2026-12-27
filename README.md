@@ -213,8 +213,9 @@ notifications; it caches nothing. To turn them on, see
   scanning off, nothing is drawn. See
   [Leaked secrets under Needs you](docs/leaked-secrets-under-needs-you.md).
 - **Failed scheduled runs.** A scheduled workflow whose last run failed shows
-  under **Needs you** with an **Open run** link, until a later run passes. On
-  GitHub this needs the webhook. See
+  under **Needs you** with an **Open run** link, until a later run passes.
+  **Copy error details** copies the run and its failed jobs' output. On GitHub
+  this needs the webhook. See
   [Failed scheduled runs under Needs you](docs/failed-scheduled-runs-under-needs-you.md).
 - **Hide what you've seen.** Hide one line under **Needs you**, all of a kind or
   the lot, for good or for 7 days, and restore it later. See
