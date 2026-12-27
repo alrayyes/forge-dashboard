@@ -249,6 +249,7 @@
   import { dropFromAddress } from "#lib/features/details/index.js";
   import {
     type NoticeTarget,
+    parseAccessTarget,
     parseLineTarget,
     parseNoticeTarget,
     parseTapTarget,
@@ -297,9 +298,11 @@
     (tokens) => (accessTokens = tokens),
   );
   let accessChanges = $state.raw<AccessChange[]>([]);
-  const readAccessChanges = createAccessChanges(
-    (changes) => (accessChanges = changes),
-  );
+  const readAccessChanges = createAccessChanges((changes) => {
+    accessChanges = changes;
+    const id = asked && "accessId" in asked ? asked.accessId : null;
+    if (id && !changes.some((c) => c.id === id)) asked = null;
+  });
   // The package versions webhooks reported; a row keeps those of its release.
   // Null until read, so a saved package pick doesn't empty the list first.
   let packages = $state.raw<PublishedPackage[] | null>(null);
@@ -313,9 +316,12 @@
     );
   });
   let notifications = $state.raw<ForgeNotification[]>([]);
-  // The line of Needs you a tapped notification asked for (#8763, #8888). One
-  // that the first list lacks has gone, and nothing takes the focus later.
-  let asked = $state.raw<NoticeTarget | { line: string } | null>(null);
+  // The line of Needs you a tapped notification asked for (#8763, #8781,
+  // #8888). One that the first list lacks has gone, and nothing takes the focus
+  // later.
+  let asked = $state.raw<
+    NoticeTarget | { line: string } | { accessId: string } | null
+  >(null);
   function giveUp(kind: LineKind, listed: string[]) {
     if (
       asked &&
@@ -1455,13 +1461,13 @@
     sort = mainSortFrom(saved.branches?.sort);
     page = currentPage();
     tapped = parseTapTarget(window.location.search);
+    const { search } = window.location;
     asked =
-      parseNoticeTarget(window.location.search) ??
-      parseLineTarget(window.location.search);
-    if (asked) {
-      dropFromAddress("notice");
-      dropFromAddress("line");
-    }
+      parseNoticeTarget(search) ??
+      parseLineTarget(search) ??
+      parseAccessTarget(search);
+    if (asked)
+      for (const name of ["notice", "line", "access"]) dropFromAddress(name);
     // The cookie painted the page; the server copy is what a second browser
     // sees, and it wins as it does on the other pages (#353).
     loadStateFromServer().then((got) => {

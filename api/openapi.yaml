@@ -1097,7 +1097,7 @@ paths:
       summary: The key a browser subscribes with and what to notify about
       description: |
         The public half of the server's push key, made on first use, and the
-        fifteen choices every device shares. A device that has never been asked
+        sixteen choices every device shares. A device that has never been asked
         gets the defaults: everything on but the green-again message.
         A signed-in browser session only.
       tags: [settings]
@@ -1137,9 +1137,9 @@ paths:
         notifications on. `runnerOffline`, `mirrorFailed`,
         `ownChangesRequested`, `ownChecksFailed`, `ownConflict`,
         `mentionedOrAssigned`, `deploymentFailed`, `actionsAllowanceLow`,
-        `vulnerabilityReported` and `accessTokenExpiring` may be left out, and
-        then keep their saved value.
-        A signed-in browser session only.
+        `vulnerabilityReported`, `accessTokenExpiring` and `accessChanged` may
+        be left out, and then keep their saved value. A signed-in browser
+        session only.
       tags: [settings]
       security: [{ cookieAuth: [] }]
       requestBody:
@@ -10938,6 +10938,13 @@ components:
             An organization's access token expires within 7 days, told once per
             token and expiry. Needs the organization "Personal access tokens"
             read permission. Left out of a request, the saved choice stays.
+        accessChanged:
+          type: boolean
+          description: |
+            A deploy key or collaborator is added, or a repository is made
+            public. Sent once when the line first appears under Needs you.
+            GitHub sends a delivery; Forgejo is read about once an hour. Left out
+            of a request, the saved choice stays.
 
     NotificationsResponse:
       type: object

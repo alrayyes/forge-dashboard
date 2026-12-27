@@ -78,6 +78,7 @@ say.
     asked?:
       | { forge: string; fullName: string; number: number }
       | { line: string }
+      | { accessId: string }
       | null;
     onasked?: () => void;
     ago: (iso: string) => string;
@@ -438,6 +439,8 @@ say.
         const { deployment } = line;
         return lineRefOf("deployment", deployment, deployment.environment);
       }
+      case "access":
+        return line.key;
       default:
         return undefined;
     }
@@ -447,7 +450,12 @@ say.
   // focused, once.
   $effect(() => {
     if (!asked) return;
-    const ref = "line" in asked ? asked.line : lineRef(asked);
+    const ref =
+      "line" in asked
+        ? asked.line
+        : "accessId" in asked
+          ? `access:${asked.accessId}`
+          : lineRef(asked);
     const row = rows.find((r) => askable(r.line) === ref);
     if (!row) return;
     untrack(() => {

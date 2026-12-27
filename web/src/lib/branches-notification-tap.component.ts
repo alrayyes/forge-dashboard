@@ -60,15 +60,28 @@ const failed = (environment: string) => ({
   at: new Date().toISOString(),
 });
 
+const change = (id: string, subject: string) => ({
+  id,
+  hideId: id,
+  forge: 'github',
+  fullName: 'octo-demo/widgets',
+  kind: 'collaborator',
+  subject,
+  at: new Date().toISOString(),
+  url: 'https://example.test/octo-demo/widgets/settings/access',
+});
+
 let rows: Record<string, unknown>[] = [];
 let runners: ReturnType<typeof runner>[] = [];
 let mirrors: ReturnType<typeof mirror>[] = [];
+let changes: ReturnType<typeof change>[] = [];
 let reads = 0;
 
 beforeEach(async () => {
   rows = [branch];
   runners = [];
   mirrors = [];
+  changes = [];
   reads = 0;
   teachShippedForges();
   await page.viewport(1280, 844);
@@ -86,6 +99,8 @@ beforeEach(async () => {
       return Promise.resolve(Response.json({ runners }));
     if (url.includes('/api/v1/push-mirrors'))
       return Promise.resolve(Response.json({ mirrors }));
+    if (url.includes('/api/v1/access-changes'))
+      return Promise.resolve(Response.json({ changes }));
     return Promise.resolve(new Response('{}', { status: 404 }));
   }) as typeof fetch;
 });
@@ -222,4 +237,13 @@ test.each([
   await new Promise((done) => setTimeout(done, 100));
 
   expect(focused()).toBe('');
+});
+
+test('a tapped access change shows and focuses its line', async () => {
+  changes = [1, 2, 3, 4].map((n) => change(`c${n}`, `demo-user-${n}`));
+  history.replaceState(history.state, '', '?access=c4');
+  await render(Branches);
+
+  await expect.poll(focused).toContain('demo-user-4');
+  expect(new URLSearchParams(location.search).get('access')).toBeNull();
 });

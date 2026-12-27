@@ -40,6 +40,12 @@ export function parseLineTarget(search: string): { line: string } | null {
   return isKnownForge(forge) ? { line } : null;
 }
 
+/** Reads `?access=<id>`, the access change a notice asked for, or nothing. */
+export function parseAccessTarget(search: string): { accessId: string } | null {
+  const accessId = new URLSearchParams(search).get('access');
+  return accessId ? { accessId } : null;
+}
+
 /** Reads `?notice=forge:owner/name#number`, or nothing. */
 export function parseNoticeTarget(search: string): NoticeTarget | null {
   const ref = new URLSearchParams(search).get('notice') ?? '';

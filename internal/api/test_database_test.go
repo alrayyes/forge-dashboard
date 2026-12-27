@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"database/sql"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -22,6 +23,20 @@ func closeDatabase(tb testing.TB, db *sql.DB) {
 	}
 	assert.Eventually(tb, func() bool { return db.Stats().OpenConnections == 0 },
 		pollBudget, time.Millisecond, "a database connection stayed open")
+}
+
+// openMigratedDatabase opens a database of the test's own with the auth and
+// settings schemas already applied, and closes it when the test ends.
+func openMigratedDatabase(tb testing.TB) *sql.DB {
+	tb.Helper()
+
+	path := filepath.Join(tb.TempDir(), "app.db")
+	require.NoError(tb, os.WriteFile(path, migratedDatabaseTemplate(tb), 0o600))
+	db, err := sql.Open("sqlite", dbdsn.For(path))
+	require.NoError(tb, err)
+	tb.Cleanup(func() { closeDatabase(tb, db) })
+
+	return db
 }
 
 // A read a handler leaves running, such as the leaked secret count's, can

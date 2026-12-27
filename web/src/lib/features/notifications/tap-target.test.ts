@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { teachShippedForges } from '../../forges-fixture.js';
 import {
+  parseAccessTarget,
   parseLineTarget,
   parseNoticeTarget,
   parseTapTarget,
@@ -75,4 +76,19 @@ describe('parseLineTarget', () => {
   ])('%s asks for nothing', (_, search) => {
     expect(parseLineTarget(search)).toBeNull();
   });
+});
+
+describe('parseAccessTarget', () => {
+  test('reads the line a tapped access notice asked for', () => {
+    expect(
+      parseAccessTarget('?access=github%2Fdemo-lab%2Fportal%2Fpublic%2F'),
+    ).toEqual({ accessId: 'github/demo-lab/portal/public/' });
+  });
+
+  test.each(['', '?access=', '?notice=forgejo%3Ademo-lab%2Fportal%2312'])(
+    '%o asks for nothing',
+    (search) => {
+      expect(parseAccessTarget(search)).toBeNull();
+    },
+  );
 });

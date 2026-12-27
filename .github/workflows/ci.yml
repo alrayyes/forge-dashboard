@@ -231,12 +231,19 @@ jobs:
 
   # The race detector in a job of its own: together with -coverpkg=./... it
   # took `test` to the edge of its time limit.
+  #
+  # internal/api has a runner to itself. It's the largest suite and bound by
+  # the CPU: sharing four cores with the other packages roughly doubled its
+  # time, to over go test's 10 minute timeout on a slow runner (#8858).
   race:
     needs: changes
     if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-24.04
-    # The race detector takes over 9 minutes here on a slow runner.
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        packages: [api, others]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -248,7 +255,10 @@ jobs:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
       - run: bun run build:web
-      - run: go test -race ./...
+      - if: matrix.packages == 'api'
+        run: go test -race ./internal/api
+      - if: matrix.packages == 'others'
+        run: go test -race $(go list ./... | grep -v '/internal/api$')
 
   build:
     needs: changes

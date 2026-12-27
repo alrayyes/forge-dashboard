@@ -2,10 +2,8 @@ package api_test
 
 import (
 	"context"
-	"database/sql"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -13,7 +11,6 @@ import (
 	"github.com/alrayyes/forge-dashboard/internal/api"
 	authpkg "github.com/alrayyes/forge-dashboard/internal/auth"
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
-	"github.com/alrayyes/forge-dashboard/internal/dbdsn"
 	settingspkg "github.com/alrayyes/forge-dashboard/internal/settings"
 	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/stretchr/testify/require"
@@ -45,12 +42,9 @@ func newTestServerWithMerges(t *testing.T, forge dashboard.Forge, source dashboa
 		return []dashboard.Source{source}
 	}
 
-	db, err := sql.Open("sqlite", dbdsn.For(filepath.Join(t.TempDir(), "app.db")))
-	require.NoError(t, err)
-	t.Cleanup(func() { closeDatabase(t, db) })
+	db := openMigratedDatabase(t)
 
 	authStore := authpkg.NewStore(db)
-	require.NoError(t, authStore.Init(t.Context()))
 
 	wa, err := webauthn.New(&webauthn.Config{
 		RPID:          testRPID,
@@ -63,7 +57,6 @@ func newTestServerWithMerges(t *testing.T, forge dashboard.Forge, source dashboa
 	cipher, err := settingspkg.NewCipher(testEncryptionKey(t))
 	require.NoError(t, err)
 	settingsStore := settingspkg.NewStore(db, cipher)
-	require.NoError(t, settingsStore.Init(t.Context()))
 
 	service := dashboard.NewService(time.Hour)
 	service.SetMergesInFlight(merges)

@@ -332,6 +332,14 @@ func (s *Service) SetAccessWatch(store AccessWatchStore) {
 	s.accessWatch = store
 }
 
+// ReadAccess starts the current Aggregator's hourly access read, where it is
+// due. It does nothing with no Aggregator or no access watch.
+func (s *Service) ReadAccess(ctx context.Context) {
+	if agg := s.aggregator(); agg != nil {
+		agg.ReadAccess(ctx)
+	}
+}
+
 // SetAutoMergeStore turns on the Forgejo auto-merge hook for every Aggregator
 // this Service builds from here on, the same way SetAutoUpdateBranchLister
 // does: call once, before the first Ensure.

@@ -23,6 +23,15 @@ func (c *Client) ReadRepoAccess(ctx context.Context, owner, name string) (dashbo
 	c = c.withContext(ctx)
 	var access dashboard.RepoAccess
 
+	repoPath := fmt.Sprintf("/repos/%s/%s", owner, name)
+	slog.Debug("forgejo request", "method", http.MethodGet, "url", repoPath)
+	repo, resp, err := c.sdk.GetRepo(owner, name)
+	if err != nil {
+		return dashboard.RepoAccess{}, c.accessReadError(ctx, repoPath, resp, err)
+	}
+	c.recordRequest(ctx, http.MethodGet, repoPath, resp.StatusCode, requestlog.OutcomeSuccess)
+	access.Visibility = repoVisibility(repo)
+
 	keysPath := fmt.Sprintf("/repos/%s/%s/keys", owner, name)
 	var opt gitea.ListDeployKeysOptions
 	opt.PageSize = pageLimit

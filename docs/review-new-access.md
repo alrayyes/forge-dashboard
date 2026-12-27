@@ -47,4 +47,14 @@ drawn for that repository. A change is seen within the hour, not at once.
 read with the next, so something added and removed between two reads is never
 seen.
 
+With [notifications on](turn-on-notifications.md), a line that first appears
+also reaches your devices once. The notice names the repository and what
+happened, never the key or the account, and tapping it shows the line. Switch it
+off under **Tell me when**.
+
+What piled up on Forgejo while the switch was off or no device had notifications
+on isn't sent: the next read only lists it, within the hour. After you
+[disconnect Forgejo](disconnect-a-forge.md) and link again, or move to another
+instance, the first read is silent too.
+
 The list is for a signed-in browser only: API tokens and AI clients can't read it.
