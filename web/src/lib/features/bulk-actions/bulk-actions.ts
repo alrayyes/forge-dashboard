@@ -113,6 +113,8 @@ type Dialogs<Row extends BulkRow> = {
     onconfirm: (shown: Row[], unticked: Row[]) => void,
     keep: KeepOffer,
   ) => void;
+  // What to wait for while the dialogs are still being fetched.
+  ready?: () => Promise<void> | undefined;
   // Shows or hides the line above the rows that says their switches are locked.
   keptLine: (kind: KeepKind, on: boolean) => void;
   rerunDialog: () =>
@@ -568,6 +570,8 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
   }
 
   async function openRerun() {
+    const loading = page.dialogs()?.ready?.();
+    if (loading) await loading;
     const dialog = page.dialogs()?.rerunDialog();
     if (!dialog || dialog.isOpen() || runs.rerun.active()) return;
     const first = rerunPlan();
