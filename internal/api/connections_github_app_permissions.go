@@ -111,8 +111,7 @@ var requiredAppPermissions = []requiredPermission{
 	// What is left of the included Actions use (#8764). Organizations only.
 	{"organization_administration", "read", true, false},
 	{"organization_plan", "read", true, false},
-	// The same for a person's own account. It isn't in the manifest: GitHub
-	// publishes no manifest name for it.
+	// The same for a person's own account.
 	{accountPlanPermission, "read", true, false},
 	{"metadata", "read", false, false},
 }

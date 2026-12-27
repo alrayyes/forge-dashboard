@@ -53,9 +53,10 @@ export function webhookChoice(publicAddress: boolean): WebhookChoice {
 // What the app asks GitHub for, as the manifest states it.
 export function manifestPermissions(): string[] {
   return [
-    'Read and write: repository contents, issues, pull requests, webhooks, Actions and workflows.',
+    'Read and write: repository contents, issues, pull requests, webhooks, Actions, workflows and deployments (so the board can approve deployments).',
     'Read only: checks, commit statuses, repository administration, vulnerability alerts and metadata.',
-    'Nothing on your account or organization, and no events unless instant updates are on.',
+    "Read only on your account and organization: your account's plan, and an organization's plan, administration, members, runners and access tokens.",
+    'No events unless instant updates are on.',
   ];
 }
 

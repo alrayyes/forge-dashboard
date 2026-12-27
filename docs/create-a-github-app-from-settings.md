@@ -34,6 +34,11 @@ You need:
    **Link GitHub** is now offered. After a webhook warning the board
    keeps you on Settings so you can read it.
 
+The new App asks for every permission the dashboard uses, listed in [Set the
+GitHub App's permissions](set-the-github-app-permissions.md). That includes
+**Deployments: Read and write**, which lets the board approve a waiting
+deployment, and your account's **Plan: Read-only**.
+
 Then go to [Install the GitHub App](install-the-github-app.md).
 
 ## If it doesn't work
