@@ -19,6 +19,9 @@ const CHOICES: Choices = {
   scheduledRunFailed: true,
   runnerOffline: true,
   mirrorFailed: true,
+  ownChangesRequested: true,
+  ownChecksFailed: true,
+  ownConflict: true,
 };
 const SUB = {
   endpoint: 'https://push.example.test/abc',
@@ -186,7 +189,7 @@ describe('choices and the test notice', () => {
     expect(await loadChoices(deps)).toEqual({ kind: 'unavailable' });
   });
 
-  test('saves all five choices at once', async () => {
+  test('saves all the choices at once', async () => {
     const { deps, calls } = device();
     const next = { ...CHOICES, branchGreen: true };
     expect(await saveChoices(deps, next)).toBe('saved');

@@ -128,6 +128,8 @@ type Service struct {
 	branchStatus BranchStatusRecorder
 	// reviewRequests is nil until SetReviewRequestRecorder is called.
 	reviewRequests ReviewRequestRecorder
+	// observer is nil until SetSnapshotObserver is called.
+	observer func(Snapshot)
 	// securityAlerts is nil until SetSecurityAlertRecorder is called.
 	securityAlerts SecurityAlertRecorder
 	// automationWrites is nil until SetAutomationWriteRecorder is called.
@@ -662,8 +664,8 @@ func (s *Service) startLocked(ctx context.Context, sources []Source) {
 	if s.reviewRequests != nil {
 		opts = append(opts, WithReviewRequestRecorder(s.reviewRequests))
 	}
-	// A nil recorder leaves the option a no-op.
-	opts = append(opts, WithSecurityAlertRecorder(s.securityAlerts))
+	// A nil recorder or observer leaves the option a no-op.
+	opts = append(opts, WithSnapshotObserver(s.observer), WithSecurityAlertRecorder(s.securityAlerts))
 	if s.automationWrites != nil {
 		opts = append(opts, WithAutomationWriteRecorder(s.automationWrites))
 	}
