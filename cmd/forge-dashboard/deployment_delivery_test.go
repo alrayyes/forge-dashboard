@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -18,20 +19,23 @@ import (
 
 // deployingForge is a GitHub with one repository and one environment.
 type deployingForge struct {
+	name      string // the repository, "portal" when empty
+	down      atomic.Bool
 	broken    atomic.Bool
 	fullReads atomic.Int64
 }
 
 func (f *deployingForge) serve(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path != "/graphql" {
+	if r.URL.Path != "/graphql" || f.down.Load() {
 		w.WriteHeader(http.StatusNotFound)
 
 		return
 	}
 	body, _ := io.ReadAll(r.Body)
 	query := string(body)
+	name := cmp.Or(f.name, "portal")
 	node := map[string]any{
-		"name": "portal", "url": "https://github.com/demo-lab/portal", "viewerPermission": "WRITE",
+		"name": name, "url": "https://github.com/demo-lab/" + name, "viewerPermission": "WRITE",
 		"owner":        map[string]any{"login": "demo-lab"},
 		"pullRequests": map[string]any{"nodes": []any{}},
 		"issues":       map[string]any{"nodes": []any{}},
@@ -109,4 +113,67 @@ func TestDeploymentNotify_ADeliveryOfAFailedDeploymentPushesOnce(t *testing.T) {
 
 	assert.Equal(t, []string{"demo-lab/portal production"}, append(told, spy.take()...))
 	assert.Equal(t, swept, forge.fullReads.Load(), "nothing swept the account again")
+}
+
+// A failed installation drops its repo rows from the board for that refresh.
+// What was told about them is kept, and they aren't read for the first time again.
+func TestDeploymentNotify_AFailedInstallationKeepsWhatWasTold(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		brokenBefore bool
+		want         []string
+	}{
+		"already told":          {brokenBefore: true, want: []string{"demo-lab/portal production"}},
+		"failed during the gap": {want: []string{"demo-lab/portal production"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			flaky, steady := &deployingForge{}, &deployingForge{name: "other"}
+			var members []github.Member
+			for i, f := range []*deployingForge{flaky, steady} {
+				srv := httptest.NewServer(http.HandlerFunc(f.serve))
+				t.Cleanup(srv.Close)
+				client := github.NewClient("token", srv.URL)
+				client.ReadDeployments()
+				members = append(members, github.Member{ID: int64(i + 1), Source: client})
+			}
+			spy := &deploymentSpy{}
+			watch := newDeploymentNotify(newScheduledStore(t), spy)
+			agg := dashboard.NewAggregator([]dashboard.Source{github.NewMulti(members)},
+				dashboard.WithSnapshotObserver(watch.Observe))
+			refresh := func() dashboard.Snapshot {
+				agg.Refresh(t.Context())
+				snap := <-watch.boards
+				watch.handle(t.Context(), snap)
+
+				return snap
+			}
+
+			// The delivery drops the kept answer, so the next refresh reads again.
+			change, ok := github.WebhookChange([]byte(`{"action":"created","deployment_status":{"state":"failure"},` +
+				`"deployment":{"environment":"production"},"repository":{"full_name":"demo-lab/portal","default_branch":"main"}}`))
+			require.True(t, ok)
+			breaks := func() {
+				flaky.broken.Store(true)
+				require.True(t, agg.Delivered(change))
+			}
+
+			refresh()
+			if c.brokenBefore {
+				breaks()
+				refresh()
+			}
+			flaky.down.Store(true)
+			gap := refresh()
+			require.Len(t, gap.Repos, 1, "the failed installation's repo row is gone")
+			if !c.brokenBefore {
+				breaks()
+			}
+			flaky.down.Store(false)
+			refresh()
+			refresh()
+
+			assert.Equal(t, c.want, spy.take())
+		})
+	}
 }
