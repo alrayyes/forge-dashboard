@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.14.1](https://github.com/alrayyes/forge-dashboard/compare/v26.14.0...v26.14.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **web:** load the bulk confirm dialogs only where they're used ([#8832](https://github.com/alrayyes/forge-dashboard/issues/8832)) ([59da996](https://github.com/alrayyes/forge-dashboard/commit/59da99649ed9fc1fa1f67646e113286d7d8dced8))
+
 ## [26.14.0](https://github.com/alrayyes/forge-dashboard/compare/v26.13.1...v26.14.0) (2026-12-27)
 
 
