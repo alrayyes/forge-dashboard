@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.25.2](https://github.com/alrayyes/forge-dashboard/compare/v26.25.1...v26.25.2) (2026-12-27)
+
+
+### Bug Fixes
+
+* keep stored state while an installation is unread ([#8867](https://github.com/alrayyes/forge-dashboard/issues/8867)) ([dfa21ba](https://github.com/alrayyes/forge-dashboard/commit/dfa21bac8e4f364ad365578d12c671f5f95745de))
+
 ## [26.25.1](https://github.com/alrayyes/forge-dashboard/compare/v26.25.0...v26.25.1) (2026-12-27)
 
 
