@@ -23,6 +23,7 @@ const CHOICES = {
   ownChecksFailed: true,
   ownConflict: true,
   mentionedOrAssigned: true,
+  deploymentFailed: true,
   actionsAllowanceLow: true,
   vulnerabilityReported: true,
 };
@@ -302,6 +303,7 @@ test('the newer switches show what is saved and turn off', async () => {
     'Checks fail on your pull request',
     'Your pull request gets a merge conflict',
     'Someone mentions or assigns you',
+    'A deployment fails',
     'Included Actions use runs low',
     'A vulnerability is reported privately',
   ]) {
@@ -321,6 +323,7 @@ test('the newer switches show what is saved and turn off', async () => {
     ownChecksFailed: false,
     ownConflict: false,
     mentionedOrAssigned: false,
+    deploymentFailed: false,
     actionsAllowanceLow: false,
     vulnerabilityReported: false,
   });

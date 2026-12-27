@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/github"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -18,6 +19,7 @@ import (
 // the deployment reads asked of it.
 type deploymentForge struct {
 	mu       sync.Mutex
+	url      string
 	nodes    []map[string]any
 	releases []map[string]any
 	refuse   bool
@@ -101,6 +103,7 @@ func newDeploymentForge(t *testing.T, nodes ...map[string]any) (*deploymentForge
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
+	f.url = srv.URL
 
 	client := github.NewClient("test-token", srv.URL)
 	client.ReadDeployments()
@@ -217,6 +220,64 @@ const (
 	// shaHead is the head of the fixture repository's default branch.
 	shaHead = "0123456789abcdef0123456789abcdef01234567"
 )
+
+func TestFetch_MainBranch_DeploymentsRead(t *testing.T) {
+	t.Parallel()
+
+	t.Run("an answer counts as read, even an empty one", func(t *testing.T) {
+		t.Parallel()
+		_, c := newDeploymentForge(t)
+
+		assert.True(t, sweptRow(t, c).DeploymentsRead)
+	})
+
+	t.Run("a refused read does not", func(t *testing.T) {
+		t.Parallel()
+		f, c := newDeploymentForge(t)
+		f.set(func() { f.refuse = true })
+
+		assert.False(t, sweptRow(t, c).DeploymentsRead)
+	})
+}
+
+// A delivery drops the kept answer, so the one-repository read asks again.
+func TestFetchMainBranch_ReadsDeploymentsItKeepsNoAnswerFor(t *testing.T) {
+	t.Parallel()
+
+	t.Run("once, after a delivery dropped it", func(t *testing.T) {
+		t.Parallel()
+		f, c := newDeploymentForge(t, deployed("production", "ACTIVE", shaA, tagRef("v1.0.0"), "2026-12-18T10:00:00Z"))
+		sweptRow(t, c)
+		f.set(func() {
+			f.nodes = []map[string]any{deployed("production", "FAILURE", shaB, tagRef("v1.0.1"), "2026-12-21T10:00:00Z")}
+		})
+		c.Forget(dashboard.Fact{Kind: dashboard.FactDeployment, Forge: dashboard.ForgeGitHub, Repo: "alrayyes/a"})
+		before := f.reads()
+
+		row, err := c.FetchMainBranch(t.Context(), "alrayyes", "a", "alrayyes/a")
+		require.NoError(t, err)
+		again, err := c.FetchMainBranch(t.Context(), "alrayyes", "a", "alrayyes/a")
+		require.NoError(t, err)
+
+		assert.True(t, row.DeploymentsRead)
+		require.Len(t, row.Deployments, 1)
+		assert.Equal(t, "failed", string(row.Deployments[0].State))
+		assert.Equal(t, row.Deployments, again.Deployments)
+		assert.Equal(t, before+1, f.reads())
+	})
+
+	t.Run("not when deployments aren't read", func(t *testing.T) {
+		t.Parallel()
+		f, _ := newDeploymentForge(t)
+		c := github.NewClient("test-token", f.url)
+
+		row, err := c.FetchMainBranch(t.Context(), "alrayyes", "a", "alrayyes/a")
+		require.NoError(t, err)
+
+		assert.False(t, row.DeploymentsRead)
+		assert.Zero(t, f.reads())
+	})
+}
 
 func TestFetch_MainBranch_Deployments(t *testing.T) {
 	t.Parallel()
