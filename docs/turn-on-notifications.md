@@ -26,8 +26,9 @@ Press it again to stop.
 - **A scheduled run fails.** Once until it passes. Nothing for a
   [hidden line](failed-scheduled-runs-under-needs-you.md), an ignored
   repository or a failure recorded before upgrading.
-- **A self-hosted runner goes offline.** Once per runner until it's back.
+- **A self-hosted runner goes offline.** Once until it’s back.
 - **A push mirror starts failing** (Forgejo). Once per failure.
+- **A deployment fails.** Once until it succeeds.
 - **Included Actions use runs low.** Organizations under 20%, monthly.
 - **Changes are requested on your pull request.**
 - **Checks fail on your pull request.** Once until they pass.
@@ -40,8 +41,8 @@ The three about your pull request skip drafts, dependency updates, hidden pull
 requests, and anything already open. On GitHub, they need a linked account.
 
 Runners, mirrors, mentions and reports are checked every 15 minutes, so allow
-half an hour. Runners, mirrors and reports stay quiet when hidden under
-**Needs you** or ignored for pull requests; runners and mirrors also when
+half an hour. Runners, mirrors, deployments and reports stay quiet when hidden
+under **Needs you** or ignored for pull requests; all but reports also when
 broken at start-up.
 
 A notice names the repository and what happened, never a title. Tap it for the
@@ -50,7 +51,7 @@ pull request, a mention's line under **Needs you**, or the repository on
 
 **The dashboard estimates this.** It compares reads, so a quickly reverted
 change can be missed. A webhook redelivered after a restart notifies again,
-except scheduled runs, approvals and reports.
+except scheduled runs, approvals, deployments and reports.
 
 ## On an iPhone or iPad
 
@@ -63,7 +64,7 @@ Both only notify from a Home Screen web app.
 ## If the browser is blocking them
 
 After **Block**, browsers won't ask again. Allow notifications in its site
-settings, usually from the icon left of the address, then press the switch.
+settings, usually beside the address, then press the switch.
 
 ## If nothing arrives
 
@@ -75,5 +76,5 @@ settings, usually from the icon left of the address, then press the switch.
 - **Twenty devices already have notifications on**: turn an unused one off.
 - **This browser can't show notifications**: use a current Chrome, Edge,
   Firefox or Safari.
-- A long-unused device stops getting notices: turn its switch on again.
+- Long-unused devices stop: switch them on again.
 - System settings can silence browsers.

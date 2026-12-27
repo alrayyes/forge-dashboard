@@ -1,5 +1,26 @@
 # Changelog
 
+## [26.24.2](https://github.com/alrayyes/forge-dashboard/compare/v26.24.1...v26.24.2) (2026-12-27)
+
+
+### Bug Fixes
+
+* **web:** show the Forge filter whichever read answers first ([#8863](https://github.com/alrayyes/forge-dashboard/issues/8863)) ([840a93b](https://github.com/alrayyes/forge-dashboard/commit/840a93b76a39be8646f8e2b66ebd774eeedb0eef))
+
+## [26.24.1](https://github.com/alrayyes/forge-dashboard/compare/v26.24.0...v26.24.1) (2026-12-27)
+
+
+### Performance Improvements
+
+* **web:** load the pipeline dialog and package logos later ([#8840](https://github.com/alrayyes/forge-dashboard/issues/8840)) ([8dc8f2b](https://github.com/alrayyes/forge-dashboard/commit/8dc8f2bce829dfd40d7c211e7ac82e4c8c537248))
+
+## [26.24.0](https://github.com/alrayyes/forge-dashboard/compare/v26.23.0...v26.24.0) (2026-12-27)
+
+
+### Features
+
+* **push:** notify when a deployment fails ([#8851](https://github.com/alrayyes/forge-dashboard/issues/8851)) ([6439ecc](https://github.com/alrayyes/forge-dashboard/commit/6439ecc6e9a70543994b9f258a357e5fb6670692))
+
 ## [26.23.0](https://github.com/alrayyes/forge-dashboard/compare/v26.22.0...v26.23.0) (2026-12-27)
 
 

@@ -1,5 +1,6 @@
 <script lang="ts">
   import Dashboard from "#lib/Dashboard.svelte";
+  import ReleasesBoard from "#lib/ReleasesBoard.svelte";
   import { releasePackages } from "#lib/release-packages.svelte.js";
 
   // A row keeps the packages webhooks reported for its version (#8182), read
@@ -7,4 +8,4 @@
   $effect(() => releasePackages.watch());
 </script>
 
-<Dashboard view="releases" />
+<Dashboard view="releases" releasesBoard={ReleasesBoard} />

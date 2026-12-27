@@ -36,25 +36,12 @@ func (b boardSettings) mainBranchRows(rows []dashboard.MainBranch) []dashboard.M
 			if d.State != dashboard.DeploymentFailed {
 				continue
 			}
-			d.HideID = deploymentHideID(*d)
+			d.HideID = d.FailureID()
 			b.needsYouHides.mark(&d.Hiding, settings.HiddenFailedDeployment, out[i].Forge, out[i].FullName)
 		}
 	}
 
 	return out
-}
-
-// deploymentHideID names one failure of one environment: the environment and
-// when it failed, or where the forge gave no time, what was deployed.
-func deploymentHideID(d dashboard.MainBranchDeployment) string {
-	switch {
-	case d.At != nil:
-		return d.Environment + "@" + d.At.UTC().Format(time.RFC3339)
-	case d.SHA != "":
-		return d.Environment + "@" + d.SHA
-	default:
-		return d.Environment + "@" + d.URL
-	}
 }
 
 // forgetResolvedDeployments drops the hides of failures a row no longer lists.

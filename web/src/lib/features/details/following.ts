@@ -79,7 +79,7 @@ export type Following = {
     fallbackFocusId?: string,
   ) => void;
   // A row's checks dialog; `opener` takes the focus back when it closes.
-  openChecks: (item: PullRequestItem, opener?: HTMLElement) => void;
+  openChecks: (item: PullRequestItem, opener?: HTMLElement) => Promise<void>;
   // Another kind of dialog is taking over from the board's.
   leaveBoardDialog: () => void;
   // Escape ends an open comment field of the board's dialog first.
@@ -499,13 +499,19 @@ export function createFollowing(page: Following) {
   // A tapped approval notice adds `open=pipeline`: the checks, not the pop-up.
   const addressedChecks = opensPullChecks(page.search);
 
-  function openAddressedChecks(item: PullRequestItem) {
-    dropFromAddress('open');
+  // The address keeps the tapped notice until the checks are open, so the
+  // reload that follows a failed load opens them.
+  async function openAddressedChecks(item: PullRequestItem) {
     const back = drawnFallback([
       `pipeline-trigger-${domSafeId(prKey(item))}`,
       ...ADDRESS_CANDIDATES,
     ]);
-    page.openChecks(item, document.getElementById(back ?? '') ?? undefined);
+    await page.openChecks(
+      item,
+      document.getElementById(back ?? '') ?? undefined,
+    );
+    dropFromAddress();
+    dropFromAddress('open');
   }
 
   async function openAddressedPullRequest(listed: PullRequestItem[]) {
@@ -514,14 +520,13 @@ export function createFollowing(page: Following) {
     addressed = null;
     const onBoard = listed.find((p) => sameAddress(wanted, p));
     if (onBoard) {
+      if (addressedChecks) return openAddressedChecks(onBoard);
       dropFromAddress();
-      if (addressedChecks) openAddressedChecks(onBoard);
-      else
-        page.openBoard(
-          onBoard,
-          addressFocus(onBoard),
-          drawnFallback(ADDRESS_CANDIDATES),
-        );
+      page.openBoard(
+        onBoard,
+        addressFocus(onBoard),
+        drawnFallback(ADDRESS_CANDIDATES),
+      );
       return;
     }
     const looked = await lookUpPullRequest(wanted);
@@ -531,9 +536,10 @@ export function createFollowing(page: Following) {
       );
       return;
     }
+    if ('found' in looked && addressedChecks)
+      return openAddressedChecks(looked.found);
     dropFromAddress();
     if (!('found' in looked)) page.hidden.say(missingNote(wanted));
-    else if (addressedChecks) openAddressedChecks(looked.found);
     else openPullRequestReadOnly(looked.found);
   }
 

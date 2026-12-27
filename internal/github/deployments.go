@@ -79,6 +79,17 @@ func (c *Client) keptDeployments(fullName string) []dashboard.MainBranchDeployme
 	return nil
 }
 
+// deploymentsRead reports whether the kept answer is one the forge gave.
+func (c *Client) deploymentsRead(fullName string) bool {
+	held, ok := c.deployments.Load(fullName)
+	if !ok {
+		return false
+	}
+	entry, _ := held.(deploymentsEntry)
+
+	return !entry.refused
+}
+
 // keptRegistryReleases is what the last deployments read said was published,
 // asking nothing.
 func (c *Client) keptRegistryReleases(fullName string) []dashboard.PublishedPackage {

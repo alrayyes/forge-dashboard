@@ -52,6 +52,7 @@ export type EventKey =
   | 'ownChecksFailed'
   | 'ownConflict'
   | 'mentionedOrAssigned'
+  | 'deploymentFailed'
   | 'actionsAllowanceLow'
   | 'vulnerabilityReported';
 
@@ -134,6 +135,12 @@ export const EVENT_CHOICES: readonly EventChoice[] = [
     key: 'mentionedOrAssigned',
     label: 'Someone mentions or assigns you',
     hint: 'Once each. Needs mention notifications, on from Account.',
+    heard: true,
+  },
+  {
+    key: 'deploymentFailed',
+    label: 'A deployment fails',
+    hint: 'Once, not again until one to it succeeds.',
     heard: true,
   },
   {
