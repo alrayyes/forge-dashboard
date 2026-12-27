@@ -21,10 +21,11 @@ const (
 	waitingSendLimit  = 30 * time.Second
 )
 
-// WaitingWatch notifies of a self-hosted runner that goes offline and of a push
-// mirror that starts failing. Both are otherwise read only while a page is
-// open. What it has seen is kept in memory, so whatever is already open on the
-// first read after a start is never notified. It is for one goroutine.
+// WaitingWatch notifies of a self-hosted runner that goes offline, of a push
+// mirror that starts failing and of a new mention or assignment. All are
+// otherwise read only while a page is open. The runners and mirrors it has seen
+// are kept in memory, so whatever is already open on the first read after a
+// start is never notified. It is for one goroutine.
 type WaitingWatch struct {
 	deps    Deps
 	runners seenOpen
@@ -32,7 +33,7 @@ type WaitingWatch struct {
 }
 
 // NewWaitingWatch builds a watch over what deps reads. Give it the same
-// RunnerWatch and MirrorReads as NewMux, so a page and the watch count the same
+// RunnerWatch, MirrorReads and NoticeReads as NewMux, so a page and the watch count the same
 // reads.
 func NewWaitingWatch(deps Deps) *WaitingWatch {
 	if deps.RunnerWatch == nil {
@@ -40,6 +41,9 @@ func NewWaitingWatch(deps Deps) *WaitingWatch {
 	}
 	if deps.MirrorReads == nil {
 		deps.MirrorReads = NewMirrorReads()
+	}
+	if deps.NoticeReads == nil {
+		deps.NoticeReads = NewNoticeReads()
 	}
 
 	return &WaitingWatch{deps: deps, runners: seenOpen{}, mirrors: seenOpen{}}
@@ -75,6 +79,7 @@ func (w *WaitingWatch) Check(ctx context.Context) {
 	ctx = apistats.WithKind(ctx, apistats.KindAdvisories)
 	w.checkRunners(ctx, prefs, listening)
 	w.checkMirrors(ctx, prefs, listening)
+	w.checkNotices(ctx, prefs, listening)
 }
 
 func (w *WaitingWatch) checkRunners(ctx context.Context, prefs push.Preferences, listening bool) {

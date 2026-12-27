@@ -5,7 +5,7 @@ be hidden and brought back (#8463). It draws nothing where there is nothing to
 say.
 -->
 <script lang="ts">
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
   import ActionsMenu from "#lib/ui/ActionsMenu.svelte";
   import FilterToggle from "#lib/ui/FilterToggle.svelte";
@@ -47,6 +47,8 @@ say.
     access = [],
     mirrors = [],
     notifications = [],
+    asked = null,
+    onasked = () => {},
     ago,
     onSync = async () => ({ result: "failed" }),
     onhide = async () => true,
@@ -62,6 +64,10 @@ say.
     access?: AccessChange[];
     mirrors?: PushMirror[];
     notifications?: ForgeNotification[];
+    // The item a tapped notification asked for. Its line is shown and focused
+    // once it is listed, and `onasked` says so.
+    asked?: { forge: string; fullName: string; number: number } | null;
+    onasked?: () => void;
     ago: (iso: string) => string;
     onSync?: (fullName: string) => Promise<PushMirrorSyncResult>;
     onhide?: (items: HideItem[], days?: number) => Promise<boolean>;
@@ -128,6 +134,8 @@ say.
     })),
   ]);
   const itemRef = (n: ForgeNotification) => `${n.fullName}#${n.number}`;
+  const lineRef = (n: { forge: string; fullName: string; number: number }) =>
+    `${n.forge}:${n.fullName}#${n.number}`;
   const NOTIFIED: Record<ForgeNotification["kind"], string> = {
     mention: "You were mentioned in",
     assigned: "You’re assigned to",
@@ -331,6 +339,30 @@ say.
   let showHidden = $state(false);
   const showingHidden = $derived(showHidden && hiddenRows.length > 0);
 
+  // The line a tapped notification asked for is opened up, scrolled to and
+  // focused, once.
+  $effect(() => {
+    if (!asked) return;
+    const ref = lineRef(asked);
+    const row = rows.find(
+      (r) =>
+        r.line.kind === "notification" && lineRef(r.line.notification) === ref,
+    );
+    if (!row) return;
+    untrack(() => {
+      if (row.hidden) showHidden = true;
+      else all = true;
+      onasked();
+      void tick().then(() => {
+        const found = document.querySelector<HTMLElement>(
+          `[data-line="${CSS.escape(ref)}"]`,
+        );
+        found?.scrollIntoView({ block: "center" });
+        found?.focus();
+      });
+    });
+  });
+
   // What was last hidden, with what Undo would bring back, or what failed.
   let told = $state.raw<{ text: string; undo?: HideItem[] }>({ text: "" });
   let heading = $state<HTMLElement>();
@@ -434,6 +466,9 @@ say.
   <li
     class:needs-you-hidden={row.hidden}
     class:needs-you-notified={line.kind === "notification"}
+    {...line.kind === "notification"
+      ? { "data-line": lineRef(line.notification), tabindex: -1 }
+      : {}}
   >
     <span class="needs-you-icon" aria-hidden="true">
       <svg viewBox="0 0 16 16" focusable="false">
