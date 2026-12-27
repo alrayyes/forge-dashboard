@@ -978,9 +978,12 @@ on a repository ignored for pull requests.
 ### Notices about failed deployments
 
 The same snapshots carry each default-branch row's deployments, so this asks no
-forge anything either. An environment is told once, kept in SQLite until a
-deployment to it succeeds. A row on saved data, or whose deployments weren't
-read, says nothing, and the first read of a repository after a start is silent.
+forge anything either. A `deployment_status` delivery drops the repository's
+kept answer and has the repository fetched, and that fetch reads its
+deployments again, whether or not a page is open. An environment is told once,
+kept in SQLite until a deployment to it succeeds. A row on saved data, or whose
+deployments weren't read, says nothing, and the first read of a repository after
+a start is silent.
 
 ### Notices about your own pull requests
 
