@@ -9,13 +9,13 @@ Notifications reach you while the board is closed. Each device has a switch.
    **Allow**.
 3. Press **Send a test**.
 
-Press the switch again to stop.
+Press it again to stop.
 
 ## Choose what you hear about
 
 **Tell me when** switches save at once, for every device:
 
-- **A main branch goes red.** Once, not again while it stays red.
+- **A main branch goes red.** Once while it stays red.
 - **It's green again.** Off by default. Replaces the red notice.
 - **Someone requests your review.**
 - **A new security alert opens.** Not for alerts already open. A dependency
@@ -29,6 +29,7 @@ Press the switch again to stop.
   repository or a failure recorded before upgrading.
 - **A self-hosted runner goes offline.** Once per runner until it's back.
 - **A push mirror starts failing** (Forgejo). Once per failure.
+- **Included Actions use runs low.** Organizations under 20%, monthly.
 - **Changes are requested on your pull request.**
 - **Checks fail on your pull request.** Once until they pass.
 - **Your pull request gets a merge conflict.**
@@ -52,7 +53,7 @@ except scheduled runs and approvals.
 
 ## On an iPhone or iPad
 
-Both only notify from a web app on the Home Screen.
+Both only notify from a Home Screen web app.
 
 1. In Safari, choose Share, **Add to Home Screen**.
 2. Open Forge Board from there and sign in again.
@@ -60,12 +61,12 @@ Both only notify from a web app on the Home Screen.
 
 ## If the browser is blocking them
 
-After **Block**, the browser won't ask again. Allow notifications in its site
+After **Block**, browsers won't ask again. Allow notifications in its site
 settings, usually from the icon left of the address, then press the switch.
 
 ## If nothing arrives
 
-- **Send a test** fails: turn the switch off and on again.
+- **Send a test** fails: turn the switch off and on.
 - **Couldn't turn notifications on**: press the switch again.
 - **Your browser couldn't register this device with its push service**: the
   line under it names the error. Chromium browsers need Google Play Services;
