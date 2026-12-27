@@ -24,7 +24,7 @@ func boardPermissions(without ...string) map[string]string {
 		"actions": "write", "workflows": "write", "checks": "read", "statuses": "read", "administration": "read",
 		"vulnerability_alerts": "read", "secret_scanning_alerts": "read", "repository_advisories": "read",
 		"security_events": "read", "metadata": "read",
-		"organization_administration": "read", "organization_plan": "read",
+		"organization_administration": "read", "organization_plan": "read", "plan": "read",
 	}
 	for _, name := range without {
 		delete(all, name)

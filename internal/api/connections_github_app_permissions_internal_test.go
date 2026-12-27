@@ -50,6 +50,19 @@ func TestMissingAppPermissions_AnAdminGrantOfEveryRequiredPermissionLacksNone(t 
 	assert.Empty(t, missingAppPermissions(granted))
 }
 
+// An account permission is the signed-in person's to grant, so no installation
+// ever holds it, and none is asked to accept it.
+func TestAcceptedPermissions_NoInstallationLacksAnAccountPermission(t *testing.T) {
+	t.Parallel()
+
+	assert.Contains(t, missingAppPermissions(nil), GitHubAppPermission{Name: "plan", Required: "read", Granted: "none", Optional: true})
+	for _, kind := range []string{accountPerson, "Organization"} {
+		for _, p := range missingAppPermissions(acceptedPermissions(InstallationGrant{AccountType: kind})) {
+			assert.NotEqual(t, "plan", p.Name, kind)
+		}
+	}
+}
+
 func TestCheckSavedAppPermissions_WithoutNewMux_AFailedReadDoesNotPanic(t *testing.T) {
 	t.Parallel()
 
