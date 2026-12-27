@@ -283,13 +283,14 @@ func TestDashboard_NeedsYouCountsAnExpiringAccessToken(t *testing.T) {
 	t.Parallel()
 	b := newTokenBoard(t, expiring(1, "deploy", 48*time.Hour))
 
-	waitForNeedsYou(t, b.url, b.cookie, needsYouCount{Total: 1, Urgent: 1, Unread: []string{}})
+	// A token running out breaks nothing yet, so it warns: the page is amber.
+	waitForNeedsYou(t, b.url, b.cookie, needsYouCount{Total: 1, Unread: []string{}})
 }
 
 func TestNeedsYouRefresh_NamesTheAccessTokensItCouldNotRead(t *testing.T) {
 	t.Parallel()
 	b := newTokenBoard(t, expiring(1, "deploy", 48*time.Hour))
-	waitForNeedsYou(t, b.url, b.cookie, needsYouCount{Total: 1, Urgent: 1, Unread: []string{}})
+	waitForNeedsYou(t, b.url, b.cookie, needsYouCount{Total: 1, Unread: []string{}})
 	b.tokens.set(errors.New("forge down"))
 	b.wait(7 * time.Hour)
 	refresh := func() needsYouCount {
@@ -301,11 +302,11 @@ func TestNeedsYouRefresh_NamesTheAccessTokensItCouldNotRead(t *testing.T) {
 		return got
 	}
 
-	assert.Equal(t, needsYouCount{Total: 1, Urgent: 1, Unread: []string{"access-tokens"}}, refresh())
+	assert.Equal(t, needsYouCount{Total: 1, Unread: []string{"access-tokens"}}, refresh())
 
 	b.tokens.set(nil, expiring(1, "deploy", 48*time.Hour))
 
-	assert.Equal(t, needsYouCount{Total: 1, Urgent: 1, Unread: []string{}}, refresh(), "a refresh retries a failed read")
+	assert.Equal(t, needsYouCount{Total: 1, Unread: []string{}}, refresh(), "a refresh retries a failed read")
 }
 
 func TestNeedsYouRefresh_KeepsAccessTokensWhenThePermissionCannotBeRead(t *testing.T) {

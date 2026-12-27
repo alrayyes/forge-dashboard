@@ -58,7 +58,8 @@ var (
 type needsYouCount struct {
 	// Total is the open lines, hidden ones left out.
 	Total int `json:"total"`
-	// Urgent is the open lines that are more than a forge notification.
+	// Urgent is the open lines that report something broken or exposed: not
+	// a forge notification, nor a token that is only running out.
 	Urgent int `json:"urgent"`
 	// Unread names the lists that could not be read in full.
 	Unread []needsList `json:"unread"`
@@ -344,7 +345,7 @@ func (n *needsTally) addKept(out *needsYouCount, unread map[needsList]bool, boar
 				continue
 			}
 			out.Total++
-			if item.Kind != settings.HiddenNotification {
+			if item.Kind != settings.HiddenNotification && item.Kind != settings.HiddenExpiringToken {
 				out.Urgent++
 			}
 		}

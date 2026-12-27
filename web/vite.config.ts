@@ -149,7 +149,8 @@ export default defineConfig({
     // Split per module, every shared module becomes its own tiny script, and a
     // first load on a slow phone preloads some fifty of them. Merging the small
     // ones cuts the requests, and a larger threshold makes pages load code they
-    // don't use (#8706).
+    // don't use (#8706). A page that shares most of another's modules moves these:
+    // measure every page's scripts and bytes after adding one (#8875).
     rolldownOptions: {
       output: {
         codeSplitting: {
@@ -163,9 +164,9 @@ export default defineConfig({
                   ? null
                   : 'shared',
               test: /\.(js|ts|svelte)$/,
-              minShareCount: 2,
+              minShareCount: 4,
               entriesAware: true,
-              entriesAwareMergeThreshold: 20000,
+              entriesAwareMergeThreshold: 30000,
             },
           ],
         },

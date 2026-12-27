@@ -202,6 +202,8 @@ export function countFields<T extends ByPage>(
       issues: navCounts.issues,
       // The open leaked secrets (#8321): the Branches key rides in the snapshot.
       leakedSecrets,
+      // The bell's number (#8875). Left out, it stays a pending dash.
+      needsYou: { total: 0, urgent: 0, unread: [] },
       ...(milestones === undefined
         ? {}
         : { milestones: { total: milestones } }),

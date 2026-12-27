@@ -16,5 +16,5 @@ func TestService_AnExpiringAccessTokenNoticeNamesOnlyTheOrganizationAndOpensTheB
 	require.Equal(t, 1, sender.count())
 	got := sender.sent[0].payload
 	assert.Equal(t, "demo-org: an access token is about to expire", got.Title)
-	assert.Equal(t, "/", got.URL)
+	assert.Equal(t, "/needs-you.html", got.URL)
 }

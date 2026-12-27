@@ -429,9 +429,15 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'understand',
   },
   {
+    slug: 'open-what-needs-you',
+    title: 'Open what needs you',
+    description: 'The bell, its number, the page it opens and its filter.',
+    group: 'understand',
+  },
+  {
     slug: 'leaked-secrets-under-needs-you',
     title: 'Leaked secrets under Needs you',
-    description: 'What the card lists, hiding lines and what it needs.',
+    description: 'What a line says, hiding lines and what it needs.',
     group: 'understand',
   },
   {

@@ -362,6 +362,14 @@ test.describe('the real server serves what the nav reads (#1315)', () => {
   test('/api/v1/dashboard carries countsByKind in the shape the page reads', async ({
     page,
   }) => {
+    // needsYou is left out until the server has read every list once (#8875),
+    // and asking for the dashboard is what starts that read.
+    await expect
+      .poll(async () => {
+        const read = await page.request.get('/api/v1/dashboard');
+        return (await read.json()).countsByKind.needsYou;
+      })
+      .toBeDefined();
     const res = await page.request.get('/api/v1/dashboard');
     const body = await res.json();
 
@@ -387,6 +395,7 @@ test.describe('the real server serves what the nav reads (#1315)', () => {
       dependency: checkedCount,
       leakedSecrets: 0,
       milestones: { total: 0 },
+      needsYou: { total: 0, urgent: 0, unread: [] },
     });
   });
 

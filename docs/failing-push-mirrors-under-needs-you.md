@@ -14,9 +14,9 @@ longer than it says, since it starts when the dashboard first saw the failure.
 **Sync now** asks Forgejo to sync the mirror and waits up to ten seconds for the
 result. A repository with several push mirrors gets **Sync all 3 now**, which
 syncs every one of them. If it fails again, the line adds "Tried just now,
-failed again" and the reason. If it works, a green note above the board says so,
-and the line goes. A mirror that recovers on its own leaves the card the next
-time the page reads. Forgejo doesn't announce a failing mirror, so the card
+failed again" and the reason. If it works, a green note above the list says so,
+and the line goes. A mirror that recovers on its own leaves the page the next
+time it reads. Forgejo doesn't announce a failing mirror, so the page
 finds out when the page loads or you come back to the tab. The dashboard reuses
 what it read for a few minutes. GitHub has no push mirrors, so nothing is drawn
 for it.

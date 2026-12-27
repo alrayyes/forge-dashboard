@@ -165,19 +165,6 @@ test('picking Failed deployment keeps only the rows that failed', async () => {
   expect(words(lines()[0])).toContain('production v1.12.1 failed');
 });
 
-test('a failure is also under Needs you, and a success is not', async () => {
-  await draw([
-    row('demo/widgets', { deployments: failed }),
-    row('demo/quiet', { deployments: deployed }),
-  ]);
-
-  const card = document.querySelector('.needs-you');
-  expect(card?.textContent?.replace(/\s+/g, ' ')).toContain(
-    'Deployment to production failed for demo/widgets. Still on v1.12.0.',
-  );
-  expect(card?.querySelectorAll('li')).toHaveLength(1);
-});
-
 test('the line stays inside 390px with no axe findings', async () => {
   await draw(
     [row('demo/widgets', { deployments: [...failed, ...deployed.slice(1)] })],

@@ -25,6 +25,7 @@ describe('returnPath', () => {
     ['/setup?github=connected', '/setup?github=connected'],
     ['/setup.html', '/setup.html'],
     ['/issues.html', '/issues.html'],
+    ['/needs-you.html?notice=a', '/needs-you.html?notice=a'],
     ['/insights.html', '/insights.html'],
     ['/milestones.html', '/milestones.html'],
     ['/audit-log.html', '/audit-log.html'],

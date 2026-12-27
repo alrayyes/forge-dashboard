@@ -12098,7 +12098,9 @@ components:
         urgent:
           type: integer
           minimum: 0
-          description: The open lines that are more than a forge notification.
+          description: >-
+            The open lines that report something broken or exposed. A forge
+            notification and an access token running out only warn.
         unread:
           type: array
           description: |

@@ -41,6 +41,9 @@ see [Configuration](docs/configuration.md).
 
 The pages:
 
+- **Needs you**. One list of what waits for you, behind a bell next to your
+  picture that says how many. See
+  [Open what needs you](docs/open-what-needs-you.md).
 - **Branches**. The CI status of every default branch, latest commit first, and
   the GitHub ones with merged work that isn't released yet. A scheduled
   workflow whose last run failed shows under **Needs you**, and the API and MCP
@@ -208,7 +211,7 @@ notifications; it caches nothing. To turn them on, see
   set it in the [configuration](docs/configuration.md), or create one from
   Settings.
 - **Optional: leaked secrets.** With **`Secret scanning alerts: Read-only`**,
-  the Branches page lists open secret scanning alerts under **Needs you**. The
+  the **Needs you** page lists open secret scanning alerts. The
   dashboard never asks for the secret. Without the permission, or with secret
   scanning off, nothing is drawn. See
   [Leaked secrets under Needs you](docs/leaked-secrets-under-needs-you.md).

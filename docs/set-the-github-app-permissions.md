@@ -18,8 +18,8 @@ permissions.
 | Repository, Commit statuses                | Read-only      | Commit status.                                                               |
 | Repository, Administration                 | Read-only      | Branch protection and required checks.                                       |
 | Repository, Dependabot alerts              | Read-only      | Optional. Security alerts on the Branches page.                              |
-| Repository, Secret scanning alerts         | Read-only      | Optional. Leaked secrets under **Needs you** on the Branches page.           |
-| Repository, Repository security advisories | Read-only      | Optional. Vulnerability reports under **Needs you** on the Branches page.    |
+| Repository, Secret scanning alerts         | Read-only      | Optional. Leaked secrets on the **Needs you** page.                          |
+| Repository, Repository security advisories | Read-only      | Optional. Vulnerability reports on the **Needs you** page.                   |
 | Repository, Code scanning alerts           | Read-only      | Optional. Code scanning findings, for the Security alerts.                   |
 | Repository, Deployments                    | Read and write | Optional. **Deployed** line, deploy keys (read); write approves deployments. |
 | Repository, Metadata                       | Read-only      | The repository list. GitHub adds it for you.                                 |

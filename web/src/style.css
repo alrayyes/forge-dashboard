@@ -808,7 +808,10 @@ header,
 
 /* Too narrow yet for the larger items at their usual spacing: close it up, so
    three digit counts stay on the brand's row (#6134). */
-@media (1024px <= width < 1140px) {
+@media (1024px <= width < 1210px) {
+  header {
+    column-gap: 8px;
+  }
   .header-status {
     gap: 4px;
   }
@@ -863,7 +866,7 @@ header,
     grid-column: 2;
   }
 }
-@media (width >= 1140px) {
+@media (width >= 1210px) {
   .app-nav .theme-toggle:has(.nav-label) {
     padding: 1px 5px 1px 4px;
   }
@@ -921,6 +924,90 @@ header,
   height: 15px;
   padding: 0 2px;
   border-left: 0;
+}
+
+/* The bell next to the avatar (#8875). Here rather than in the component, so
+   its rules aren't inlined into every document (#8706). */
+.needs-you-link {
+  text-decoration: none;
+}
+.needs-you-link:has(.nav-pills) {
+  width: auto !important;
+  gap: 6px;
+  padding: 0 7px 0 9px;
+}
+.needs-you-link.urgent .nav-pills {
+  border-color: var(--critical);
+  background: var(--critical-bg);
+}
+.needs-you-link.urgent .nav-total {
+  color: var(--critical);
+}
+.needs-you-link.people .nav-pills {
+  border-color: var(--warning);
+  background: var(--warning-bg);
+}
+.needs-you-link.people .nav-total {
+  color: var(--warning);
+}
+@media (width >= 1024px) {
+  .needs-you-link .nav-pills {
+    height: 24px;
+    font-size: 0.8125rem;
+  }
+}
+@media (width <= 760px) {
+  .needs-you-link {
+    min-width: 44px;
+    height: 44px;
+  }
+  .needs-you-link > svg {
+    width: 20px;
+    height: 20px;
+  }
+  .needs-you-link .nav-pills {
+    height: 24px;
+    font-size: 0.8125rem;
+  }
+}
+/* Three digit counts leave no room at 1024px for a 36px bell (#6134). */
+@media (1024px <= width < 1140px) {
+  .header-status .needs-you-link {
+    width: 30px;
+    min-width: 0;
+    height: 30px;
+  }
+}
+/* Tight: the number sits on the bell's corner, so the menu keeps its row. */
+@media (760px < width < 1280px) {
+  .needs-you-link:has(.nav-pills) {
+    position: relative;
+    width: 30px !important;
+    min-width: 0 !important;
+    height: 30px !important;
+    padding: 0;
+  }
+  .needs-you-link .nav-pills {
+    position: absolute;
+    top: -7px;
+    right: -5px;
+    height: 18px;
+    font-size: 0.6875rem;
+  }
+  .needs-you-link .nav-total {
+    min-width: 16px;
+    padding: 0 4px;
+  }
+  .needs-you-link.urgent .nav-pills,
+  .needs-you-link.people .nav-pills {
+    background: var(--surface);
+  }
+}
+@media (1140px <= width < 1280px) {
+  .needs-you-link:has(.nav-pills) {
+    width: 36px !important;
+    height: 36px !important;
+  }
 }
 
 .bottom-nav-label {

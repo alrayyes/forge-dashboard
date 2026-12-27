@@ -1,13 +1,14 @@
 # Expiring access tokens under Needs you
 
 A fine-grained personal access token that an organization has approved, and that
-expires within 7 days, adds a line to **Needs you** on the
-[Branches page](read-the-branches-page.md). It names the token, its owner, the
+expires within 7 days, adds a line to the
+[Needs you page](open-what-needs-you.md). It names the token, its owner, the
 organization and the date. **Open** goes to the organization's token list on
 GitHub. The dashboard never reads the token itself.
 
-These lines come last, the soonest first. The card is amber when nothing else is
-open. Each line's **…** menu hides it, for good or for 7 days.
+These lines come last, the soonest first. A token running out warns rather than
+alarms: with nothing broken, the bell and the page stay amber. Each line's **…**
+menu hides it, for good or for 7 days.
 
 ## When a line goes
 

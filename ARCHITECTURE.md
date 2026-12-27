@@ -976,8 +976,9 @@ with the pages: a second mirror cache could clear the failure record the first
 had written, and with it a hide. What it has seen is kept in memory. The first
 answer from a repository is silent, and so is anything hidden under Needs you or
 on a repository ignored for pull requests. A runner, mirror or failed deployment
-notice opens `/?line=kind:forge:owner/name:item`, its line under Needs you.
-While a forge is only partly read (unreachable, starting or missing an
+notice opens
+`/needs-you.html?line=kind:forge:owner/name:item`, its line on the Needs you
+page. While a forge is only partly read (unreachable, starting or missing an
 installation), only an ignored repository is forgotten, the access change pruning
 leaves that forge alone apart from old age, and no auto-update choice is dropped
 as stale.
@@ -988,7 +989,8 @@ so a tapped notice finds its line. A review request is skipped. What was told is
 kept in the database, so a restart repeats nothing and still tells what arrived
 while it was down. An account's first read is silent, and so is the first one
 after the switch, the last device or the permission went away. The notice opens
-`/?notice=forge:owner/name#number`.
+`/needs-you.html?notice=forge:owner/name#number`. A failed scheduled run notice
+opens `/needs-you.html`.
 
 The same watch reads the billing for the low-allowance notice, every 6 hours,
 only while a device is subscribed and the switch is on, and only for accounts
@@ -1017,8 +1019,9 @@ The notice opens the repository's security alerts.
 first time, so a webhook delivery and the Forgejo read share one trigger, and a
 redelivery, a dismissed line or a restart sends nothing again.
 `cmd/forge-dashboard` sends the notice off that goroutine; it opens
-`/?access=<id>`, the line under Needs you. Forgejo sends no event and scheduled
-refreshes rest while no page is open, so the waiting watch also asks for the
+`/needs-you.html?access=<id>`, its line on the Needs you page. Forgejo sends no
+event and scheduled refreshes
+rest while no page is open, so the waiting watch also asks for the
 hourly access read (`Service.ReadAccess`) while a device is subscribed and the
 switch is on. That read takes the repository's visibility itself, because the
 board's snapshot can be old. A change made while the server was down is told at
