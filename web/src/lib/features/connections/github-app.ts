@@ -208,6 +208,14 @@ const PERMISSIONS: Record<string, { label: string; gives: string }> = {
     label: 'Deployments',
     gives: 'What was deployed, and failed deployments',
   },
+  organization_administration: {
+    label: 'Organization administration',
+    gives: 'Included Actions use on Insights',
+  },
+  organization_plan: {
+    label: 'Organization plan',
+    gives: "The organization's plan, for what is left of that use",
+  },
   metadata: { label: 'Metadata', gives: 'The list of your repositories' },
 };
 

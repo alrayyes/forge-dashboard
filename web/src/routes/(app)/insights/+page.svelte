@@ -87,6 +87,7 @@
     type RateLimitBudget,
   } from "#lib/rate-limit.js";
   import RateLimitGauge from "#lib/RateLimitGauge.svelte";
+  import ActionsAllowanceCard from "#lib/ActionsAllowanceCard.svelte";
   import { goToSignIn } from "#lib/data/sign-in.js";
 
   // A forge may track REST and GraphQL as two independent budgets (#361). The
@@ -435,7 +436,7 @@
       excludeKey,
       kind,
     );
-  // API limits has no bar, so it reads as Issues.
+  // Limits has no bar, so it reads as Issues.
   const shownKind = () => (tab === "pull-requests" ? "pulls" : "issues");
 
   let repoHost: HTMLDivElement | undefined = $state();
@@ -1735,6 +1736,8 @@
               {/each}
             </div>
           </div>
+
+          <ActionsAllowanceCard after={answered()} {signedOut} />
         {/if}
       </div>
     {/snippet}

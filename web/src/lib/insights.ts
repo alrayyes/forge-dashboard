@@ -101,7 +101,7 @@ export function rankByRepo(items: FilterableItem[]) {
 export const INSIGHTS_TABS = [
   { id: 'issues', label: 'Issues' },
   { id: 'pull-requests', label: 'Pull requests' },
-  { id: 'api-limits', label: 'API limits' },
+  { id: 'api-limits', label: 'Limits' },
 ] as const;
 export type InsightsTab = (typeof INSIGHTS_TABS)[number]['id'];
 
