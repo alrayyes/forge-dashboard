@@ -27,14 +27,14 @@ import { forgeLabelOf } from '#lib/forges.js';
 import { mergeHelpLink } from '#lib/help/merge-help-link.js';
 import type { LinkedPullRequest, PillCi } from '#lib/linked-pull-requests.js';
 import type { LockInfo } from '#lib/lock-info.js';
-import { droppedReason, isDropped } from '#lib/merge-queue.js';
+import { droppedReason } from '#lib/merge-queue.js';
 import type { PullRequestFold } from '#lib/pr-fold.js';
 import {
   type RowClaim,
   rowClaim,
   UNCONFIRMED_CONFLICT_WHY,
 } from '#lib/row-claim.js';
-import { rowState } from '#lib/row-state.js';
+import { isDropped, rowState } from '#lib/row-state.js';
 import type { AttrChipModel } from '#lib/ui/attr-chip-model.js';
 import { ciPillModel, isRechecking } from '#lib/ui/ci-pill-model.js';
 import type { ConflictFacts, MergeFacts } from '#lib/ui/merge-state.js';

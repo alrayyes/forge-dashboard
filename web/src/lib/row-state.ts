@@ -14,7 +14,16 @@
 
 import { findAction } from './allowed-actions.js';
 import type { PullRequestItem } from './data/wire.js';
-import { isDropped, isQueued } from './merge-queue.js';
+
+// Asked here rather than of merge-queue.ts, whose words would then ship with
+// every page's first load (#8706).
+export function isQueued(item: Pick<PullRequestItem, 'mergeQueuePlace'>) {
+  return item.mergeQueuePlace?.state === 'queued';
+}
+
+export function isDropped(item: Pick<PullRequestItem, 'mergeQueuePlace'>) {
+  return item.mergeQueuePlace?.state === 'dropped';
+}
 
 export type MergeChip = 'conflict' | 'stopped' | 'waiting' | 'behind' | 'none';
 

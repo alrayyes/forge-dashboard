@@ -21,14 +21,6 @@ const DROPPED = new Map<string, string>([
   ['removed', 'Someone removed it from the merge queue.'],
 ]);
 
-export function isQueued(item: Pick<PullRequestItem, 'mergeQueuePlace'>) {
-  return item.mergeQueuePlace?.state === 'queued';
-}
-
-export function isDropped(item: Pick<PullRequestItem, 'mergeQueuePlace'>) {
-  return item.mergeQueuePlace?.state === 'dropped';
-}
-
 export function droppedReason(
   { reason }: MergeQueuePlace,
   forge: string,

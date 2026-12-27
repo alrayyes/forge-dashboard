@@ -4,7 +4,8 @@
 // row's cluster, then labels and the release version) below the title.
 import type { PullRequestItem } from '#lib/data/wire.js';
 import { forgeLabelOf } from '#lib/forges.js';
-import { isQueued, queuedDetails } from '#lib/merge-queue.js';
+import { queuedDetails } from '#lib/merge-queue.js';
+import { isQueued } from '#lib/row-state.js';
 import { shippedModel } from '#lib/shipped-in.js';
 import { labelChips } from '#lib/ui/attr-chip-model.js';
 import { el } from '#lib/ui/dom.js';
