@@ -106,6 +106,8 @@ type Store struct {
 	// etagBytes is the total size of the cached bodies, kept up to date by
 	// every save and eviction instead of measured from the table each time.
 	etagBytes int
+	// accessObserver is told of each new access change (see OnAccessChange).
+	accessObserver func(dashboard.AccessChange)
 }
 
 // NewStore wraps db, encrypting and decrypting every token field through
@@ -167,7 +169,7 @@ func (s *Store) Init(ctx context.Context) error {
 	if _, err := s.db.ExecContext(ctx, schema); err != nil {
 		return fmt.Errorf("settings: create schema: %w", err)
 	}
-	for _, step := range []func(context.Context) error{s.initRepoDefaults, s.keepReleaseRefs, s.keepSignInRevoked, s.dateScheduledFailures, s.keepAnnouncedFailures, s.initCache} {
+	for _, step := range []func(context.Context) error{s.initRepoDefaults, s.keepReleaseRefs, s.keepAccessQuiet, s.keepSignInRevoked, s.dateScheduledFailures, s.keepAnnouncedFailures, s.initCache} {
 		if err := step(ctx); err != nil {
 			return err
 		}

@@ -79,6 +79,7 @@ describe('EVENT_CHOICES', () => {
       'deploymentFailed',
       'actionsAllowanceLow',
       'vulnerabilityReported',
+      'accessChanged',
       'ownDequeued',
     ]);
     expect(EVENT_CHOICES.find((c) => c.key === 'securityAlert')?.label).toBe(

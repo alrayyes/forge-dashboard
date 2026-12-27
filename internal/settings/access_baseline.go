@@ -13,7 +13,8 @@ import (
 
 // accessBaselinesSchema is the table SaveAccessBaseline writes: what the last
 // good read of a repository listed, as key IDs and logins. It holds nothing a
-// key is made of, not even a title.
+// key is made of, not even a title. A quiet one is old enough that what the
+// next read finds is listed but not announced (see MuteAccessBaselines).
 const accessBaselinesSchema = `
 	CREATE TABLE IF NOT EXISTS access_baselines (
 		forge TEXT NOT NULL,
@@ -21,9 +22,40 @@ const accessBaselinesSchema = `
 		visibility TEXT NOT NULL,
 		key_ids TEXT NOT NULL,
 		collaborators TEXT NOT NULL,
+		quiet BOOLEAN NOT NULL DEFAULT 0,
 		PRIMARY KEY (forge, repo_full_name)
 	);
 `
+
+// keepAccessQuiet adds quiet to a table made before the notices. Its rows can
+// be any age, so they start quiet.
+func (s *Store) keepAccessQuiet(ctx context.Context) error {
+	return s.addColumn(ctx, "access_baselines", "quiet", "quiet access baselines",
+		`ALTER TABLE access_baselines ADD COLUMN quiet BOOLEAN NOT NULL DEFAULT 0`,
+		`UPDATE access_baselines SET quiet = 1`)
+}
+
+// MuteAccessBaselines is for when nobody would be told: each repository's next
+// good read lists what is new on the board and announces none of it, so that
+// turning notices on doesn't send what piled up.
+func (s *Store) MuteAccessBaselines(ctx context.Context) error {
+	if _, err := s.db.ExecContext(ctx, `UPDATE access_baselines SET quiet = 1 WHERE quiet = 0`); err != nil {
+		return fmt.Errorf("settings: mute access baselines: %w", err)
+	}
+
+	return nil
+}
+
+func (s *Store) accessIsQuiet(ctx context.Context, forge dashboard.Forge, repo string) (bool, error) {
+	var quiet bool
+	err := s.db.QueryRowContext(ctx, `SELECT quiet FROM access_baselines WHERE forge = ? AND repo_full_name = ?`,
+		string(forge), repo).Scan(&quiet)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return false, fmt.Errorf("settings: read access baseline quiet: %w", err)
+	}
+
+	return quiet, nil
+}
 
 // AccessBaseline is what the last good read of repo said. The bool is false
 // when it has never been read.
@@ -49,7 +81,7 @@ func (s *Store) AccessBaseline(ctx context.Context, forge dashboard.Forge, repo 
 	return b, true, nil
 }
 
-// SaveAccessBaseline replaces repo's baseline.
+// SaveAccessBaseline replaces repo's baseline, and ends its quiet.
 func (s *Store) SaveAccessBaseline(ctx context.Context, forge dashboard.Forge, repo string, b dashboard.AccessBaseline) error {
 	keys, err := json.Marshal(nonNil(b.KeyIDs))
 	if err != nil {
@@ -63,7 +95,7 @@ func (s *Store) SaveAccessBaseline(ctx context.Context, forge dashboard.Forge, r
 		INSERT INTO access_baselines (forge, repo_full_name, visibility, key_ids, collaborators)
 		VALUES (?, ?, ?, ?, ?)
 		ON CONFLICT (forge, repo_full_name) DO UPDATE SET
-			visibility = excluded.visibility, key_ids = excluded.key_ids, collaborators = excluded.collaborators`,
+			visibility = excluded.visibility, key_ids = excluded.key_ids, collaborators = excluded.collaborators, quiet = 0`,
 		string(forge), repo, string(b.Visibility), string(keys), string(collabs))
 	if err != nil {
 		return fmt.Errorf("settings: save access baseline: %w", err)

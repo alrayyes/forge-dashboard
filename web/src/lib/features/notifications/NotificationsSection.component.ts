@@ -26,6 +26,7 @@ const CHOICES = {
   deploymentFailed: true,
   actionsAllowanceLow: true,
   vulnerabilityReported: true,
+  accessChanged: true,
   accessTokenExpiring: true,
   ownDequeued: true,
 };
@@ -308,6 +309,7 @@ test('the newer switches show what is saved and turn off', async () => {
     'A deployment fails',
     'Included Actions use runs low',
     'A vulnerability is reported privately',
+    'A deploy key or collaborator is added, or a repository goes public',
     'An organization’s access token is about to expire',
     'Your pull request drops out of the merge queue',
   ]) {
@@ -330,6 +332,7 @@ test('the newer switches show what is saved and turn off', async () => {
     deploymentFailed: false,
     actionsAllowanceLow: false,
     vulnerabilityReported: false,
+    accessChanged: false,
     accessTokenExpiring: false,
     ownDequeued: false,
   });
