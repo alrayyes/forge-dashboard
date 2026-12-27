@@ -23,6 +23,10 @@ var ErrGitHubAppKeyRejected = errors.New("GitHub refused the private key for thi
 // could not be asked, or answered something unexpected.
 var ErrGitHubAppUnreachable = errors.New("GitHub could not be reached")
 
+// ErrGitHubAppUnknown is what a GitHubAppVerifier joins to
+// ErrGitHubAppUnreachable when GitHub says it knows no such App.
+var ErrGitHubAppUnknown = errors.New("GitHub knows no such App")
+
 // GitHubAppIdentity is what GitHub says about an App, from `GET /app`.
 type GitHubAppIdentity struct {
 	ID       int64

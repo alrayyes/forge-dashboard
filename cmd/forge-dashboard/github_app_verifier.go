@@ -32,6 +32,8 @@ func apiIdentity(got github.AppIdentity, err error) (api.GitHubAppIdentity, erro
 		return api.GitHubAppIdentity{}, api.ErrGitHubAppKeyInvalid
 	case errors.Is(err, github.ErrAppKeyRejected):
 		return api.GitHubAppIdentity{}, api.ErrGitHubAppKeyRejected
+	case errors.Is(err, github.ErrAppNotFound):
+		return api.GitHubAppIdentity{}, errors.Join(api.ErrGitHubAppUnreachable, api.ErrGitHubAppUnknown, err)
 	case err != nil:
 		return api.GitHubAppIdentity{}, errors.Join(api.ErrGitHubAppUnreachable, err)
 	}

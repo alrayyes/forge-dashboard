@@ -6566,8 +6566,14 @@ components:
           format: uri
     GitHubAppStatus:
       type: object
-      required: [app, canSave, publicAddress, urls, savedUnreadable]
+      required:
+        [app, canSave, publicAddress, urls, savedUnreadable, replacement]
       properties:
+        replacement:
+          description: An unfinished replacement of the saved app, or null.
+          oneOf:
+            - $ref: "#/components/schemas/GitHubAppReplacement"
+            - type: "null"
         app:
           description: The app in effect, or null when there is none.
           oneOf:
@@ -6595,6 +6601,29 @@ components:
             setup:
               type: string
               description: The app's setup URL, with "Redirect on update" on.
+    GitHubAppReplacement:
+      type: object
+      required: [oldAppGone, owner, ownerType, deleteUrl, appsUrl]
+      properties:
+        oldAppGone:
+          type: boolean
+          description: True once GitHub no longer knows the old app. The board then has no app in use.
+        owner:
+          type: string
+          description: The login that owned the old app, and is to own the new one.
+        ownerType:
+          type: string
+          x-extensible-enum: [User, Organization]
+          description: |
+            GitHub's kind for the owner. A client sends `owner` to the manifest
+            request only for `Organization`, and treats another value as
+            `User`.
+        deleteUrl:
+          type: string
+          description: The old app's Advanced page on GitHub, where it is deleted. Empty when its slug is not known.
+        appsUrl:
+          type: string
+          description: The owner's list of GitHub Apps.
     ActionsAllowance:
       type: object
       required: [month, accounts]

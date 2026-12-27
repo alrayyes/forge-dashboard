@@ -43,6 +43,15 @@ func TestLoadGitHubApp_NothingSavedMeansNone(t *testing.T) {
 	assert.Equal(t, githubAppIdentity{}, got)
 }
 
+func TestLoadGitHubApp_AReplacedAppThatIsGoneMeansNone(t *testing.T) {
+	t.Parallel()
+
+	got, err := loadGitHubApp(t.Context(), fakeAppStore{app: settings.GitHubApp{ID: 5, Replacing: settings.ReplacingOldAppGone}, found: true})
+
+	require.NoError(t, err)
+	assert.Equal(t, githubAppIdentity{}, got)
+}
+
 func TestLoadGitHubApp_UnreadableSavedAppStartsWithNone(t *testing.T) {
 	t.Parallel()
 

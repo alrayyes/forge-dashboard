@@ -23,6 +23,8 @@ type GitHubAppStatus struct {
 	// ENCRYPTION_KEY, or not the key that sealed it). It is a fact: no app is
 	// shown then, and removing the saved one recovers.
 	SavedUnreadable bool `json:"savedUnreadable"`
+	// Replacement is the unfinished replacement of the saved App, or null.
+	Replacement *GitHubAppReplacement `json:"replacement"`
 }
 
 // GitHubAppURLs are the addresses an app is registered under.
@@ -80,6 +82,12 @@ type GitHubAppChange struct {
 	WebhookFailure WebhookFailure `json:"webhookFailure,omitempty"`
 }
 
+// GitHub's two kinds of App owner.
+const (
+	ownerUser         = "User"
+	ownerOrganization = "Organization"
+)
+
 const (
 	appWebhookUnmanaged = "unmanaged"
 	appWebhookSet       = "set"
@@ -114,14 +122,19 @@ func githubAppStatus(r *http.Request, deps Deps) (GitHubAppStatus, error) {
 	if found {
 		app := savedApp(saved)
 		app.Active = deps.githubAppInUse().ID == saved.ID
-		if identity, ok := readSavedApp(r.Context(), deps, saved.ID, saved.PrivateKeyPEM); ok {
-			app.MissingPermissions = missingAppPermissions(identity.Permissions)
-			app.PermissionsURL = githubPermissionsPage(saved.Slug, identity)
+		// GitHub has nothing to say about an App it no longer knows.
+		if saved.Replacing != settings.ReplacingOldAppGone {
+			if identity, ok := readSavedApp(r.Context(), deps, saved.ID, saved.PrivateKeyPEM); ok {
+				app.MissingPermissions = missingAppPermissions(identity.Permissions)
+				app.PermissionsURL = githubPermissionsPage(saved.Slug, identity)
+				saved.OwnerType = keepOwnerType(r.Context(), deps, saved, identity)
+			}
+
+			app.Installations = checkInstallationPermissions(r.Context(), deps, saved.ID, saved.PrivateKeyPEM)
 		}
 
-		app.Installations = checkInstallationPermissions(r.Context(), deps, saved.ID, saved.PrivateKeyPEM)
-
 		status.App = &app
+		status.Replacement = githubAppReplacement(saved)
 	}
 
 	return status, nil
@@ -157,6 +170,16 @@ func githubAppPage(slug string) string {
 	return "https://github.com/apps/" + slug
 }
 
+// githubOwnSettings is a page of the App's own settings, which for an
+// organization's App sits under the organization.
+func githubOwnSettings(ownerType, owner string) string {
+	if ownerType == ownerOrganization && owner != "" {
+		return "https://github.com/organizations/" + url.PathEscape(owner) + "/settings/apps"
+	}
+
+	return "https://github.com/settings/apps"
+}
+
 // githubPermissionsPage is where the App's permissions are changed, which
 // for an organization's App sits under the organization. Empty when unknown.
 func githubPermissionsPage(slug string, identity GitHubAppIdentity) string {
@@ -164,16 +187,12 @@ func githubPermissionsPage(slug string, identity GitHubAppIdentity) string {
 		return ""
 	}
 
-	page := "/settings/apps/" + url.PathEscape(slug) + "/permissions"
-
-	switch {
-	case identity.OwnerType == "User":
-		return "https://github.com" + page
-	case identity.OwnerType == "Organization" && identity.Owner != "":
-		return "https://github.com/organizations/" + url.PathEscape(identity.Owner) + page
-	default:
+	known := identity.OwnerType == ownerUser || (identity.OwnerType == ownerOrganization && identity.Owner != "")
+	if !known {
 		return ""
 	}
+
+	return githubOwnSettings(identity.OwnerType, identity.Owner) + "/" + url.PathEscape(slug) + "/permissions"
 }
 
 // publicAddress says whether GitHub can be expected to reach origin: not

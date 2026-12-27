@@ -2343,6 +2343,161 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/v1/connections/github/app/replacement:
+    post:
+      operationId: startGitHubAppReplacement
+      x-sdk-excluded: "Session only: replacing the GitHub App is done in a browser, around steps taken on github.com."
+      x-mcp-excluded: "Session only: replacing the GitHub App is done in a browser, around steps taken on github.com."
+      summary: Start replacing the GitHub App
+      description: |
+        Records that the saved app is to be replaced by a new one. Nothing changes
+        on the board or on GitHub yet. There is no API for [deleting a GitHub
+        App](https://docs.github.com/en/apps/maintaining-github-apps/deleting-a-github-app),
+        so the owner does that at `replacement.deleteUrl` and then calls
+        `.../replacement/check`. The state is stored, so it survives a reload.
+
+        Starting again while a replacement is under way changes nothing. Refused
+        while GitHub sign-in is the only way in, since replacing the app ends it.
+        A signed-in browser session only: a personal API token is refused with 403.
+      tags: [settings]
+      security: [{ cookieAuth: [] }]
+      responses:
+        "200":
+          description: The status, with `replacement` set.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GitHubAppStatus"
+        "401":
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Not a browser session.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: No readable app is saved, the server has no `ENCRYPTION_KEY`, or `code` is `last_way_in`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: "`code` is `github_unreachable`: GitHub could not say who owns the app, and it is not on record."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: "`code` is `ways_in_unreadable`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: cancelGitHubAppReplacement
+      x-sdk-excluded: "Session only: replacing the GitHub App is done in a browser, around steps taken on github.com."
+      x-mcp-excluded: "Session only: replacing the GitHub App is done in a browser, around steps taken on github.com."
+      summary: Cancel replacing the GitHub App
+      description: |
+        Forgets an unfinished replacement while the old app is still on GitHub.
+        Once `.../replacement/check` found it gone there is nothing to go back to:
+        finish the replacement, or remove the saved app.
+        A signed-in browser session only: a personal API token is refused with 403.
+      tags: [settings]
+      security: [{ cookieAuth: [] }]
+      responses:
+        "200":
+          description: The status, with `replacement` null.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GitHubAppStatus"
+        "401":
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Not a browser session.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: No readable app is saved, or the old app is already gone.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/connections/github/app/replacement/check:
+    post:
+      operationId: checkGitHubAppReplacement
+      x-sdk-excluded: "Session only: replacing the GitHub App is done in a browser, around steps taken on github.com."
+      x-mcp-excluded: "Session only: replacing the GitHub App is done in a browser, around steps taken on github.com."
+      summary: Check that the old GitHub App was deleted
+      description: |
+        Asks GitHub about the old app with its saved key. Only a rejected key or an
+        app GitHub doesn't know counts as gone. The board then drops the app as
+        removing it does: GitHub repositories leave the board and the GitHub
+        sign-in, linked account and installations go. The saved row is kept, so
+        that the replacement can be finished, until a new app is saved (through
+        `.../github/app/manifest`, with the old owner) or the saved app is removed.
+
+        Calling it again after the app was found gone changes nothing.
+        A signed-in browser session only: a personal API token is refused with 403.
+      tags: [settings]
+      security: [{ cookieAuth: [] }]
+      responses:
+        "200":
+          description: The old app is gone; `status.replacement.oldAppGone` is true.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GitHubAppChange"
+        "401":
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Not a browser session.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "`code` is `old_app_exists` (GitHub still has it) or `last_way_in`, or no replacement is under way."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The board could not switch off the old app.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: "`code` is `github_unreachable`: GitHub could not be asked, so nothing changed."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: "`code` is `ways_in_unreadable`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /api/v1/connections/github/app/manifest:
     post:
       operationId: startGitHubAppManifest
@@ -10316,8 +10471,14 @@ components:
           format: uri
     GitHubAppStatus:
       type: object
-      required: [app, canSave, publicAddress, urls, savedUnreadable]
+      required:
+        [app, canSave, publicAddress, urls, savedUnreadable, replacement]
       properties:
+        replacement:
+          description: An unfinished replacement of the saved app, or null.
+          oneOf:
+            - $ref: "#/components/schemas/GitHubAppReplacement"
+            - type: "null"
         app:
           description: The app in effect, or null when there is none.
           oneOf:
@@ -10345,6 +10506,29 @@ components:
             setup:
               type: string
               description: The app's setup URL, with "Redirect on update" on.
+    GitHubAppReplacement:
+      type: object
+      required: [oldAppGone, owner, ownerType, deleteUrl, appsUrl]
+      properties:
+        oldAppGone:
+          type: boolean
+          description: True once GitHub no longer knows the old app. The board then has no app in use.
+        owner:
+          type: string
+          description: The login that owned the old app, and is to own the new one.
+        ownerType:
+          type: string
+          x-extensible-enum: [User, Organization]
+          description: |
+            GitHub's kind for the owner. A client sends `owner` to the manifest
+            request only for `Organization`, and treats another value as
+            `User`.
+        deleteUrl:
+          type: string
+          description: The old app's Advanced page on GitHub, where it is deleted. Empty when its slug is not known.
+        appsUrl:
+          type: string
+          description: The owner's list of GitHub Apps.
     ActionsAllowance:
       type: object
       required: [month, accounts]
