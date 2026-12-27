@@ -503,6 +503,7 @@ func run() error {
 	deps.GitHubAppRuntime = appRuntime
 	deps.GitHubAppVerifier = githubAppVerifier{inner: github.NewAppVerifier(githubAPIBaseURL)}
 	deps.GitHubAppCreator = githubAppCreator{inner: github.NewAppManifests(githubAPIBaseURL)}
+	deps.ActionsBilling = actionsBilling{baseURL: githubAPIBaseURL, recorder: requestlog.NewSQLiteRecorder(authStore, requestlog.WithWriter(requestLogWriter)), stats: deps.APIStats}
 	deps.BuildSources = buildSourcesWith(&githubCacheSet{linked: deps.GitHubOAuth, ownBot: appRuntime.ownBot, clientFailures: newAppClientFailures(serverEvents, time.Now)}, authStore, requestLogWriter, appRuntime.app, deps.APIStats, deps.ForgejoOAuth, deps.ScheduledRuns)
 
 	startDashboardAtBoot(ctx, settingsStore, deps.BuildSources, service)

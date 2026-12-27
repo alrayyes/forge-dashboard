@@ -1266,6 +1266,12 @@ and the cost are in
   tag, under a `version` key). It costs no forge budget.
   `get_forge_api_stats` mirrors `GET /api/v1/stats/forge-api` (the forge request
   counters and budgets). It costs no forge budget.
+  `get_actions_allowance` mirrors `GET /api/v1/actions-allowance` (each
+  organization installation's included GitHub Actions use left this UTC month).
+  A reading costs the installation at most one read of its permissions, one usage
+  report and one organization read, and is kept for 15 minutes (a failure for
+  one). GitHub sends no remainder, so it's the plan's published amount less the
+  compute discounted on repositories the board doesn't know to be public.
   `get_memory_stats` mirrors `GET /api/v1/stats/memory` (the Go runtime's heap
   and GC figures and the large in-memory stores, biggest first). It costs no
   forge budget.

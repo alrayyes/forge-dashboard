@@ -147,6 +147,11 @@ type Deps struct {
 	installationGrants *installationGrants
 	// acceptance keeps the same for longer, for the page's notice.
 	acceptance *installationGrants
+	// ActionsBilling reads what organizations used of their included Actions
+	// use. Nil lists no account.
+	ActionsBilling ActionsBillingReader
+	// allowanceReadings keeps what ActionsBilling answered, set by NewMux.
+	allowanceReadings *allowanceReadings
 	// installationsPending says a sign-in could not list or save the account's
 	// installations, so a setup read still has to. Set by NewMux.
 	installationsPending *atomic.Bool
@@ -384,6 +389,7 @@ func NewMux(deps Deps) http.Handler {
 	deps.installationGrants = newInstallationGrants(deps.ManifestNow)
 	deps.acceptance = newInstallationGrants(deps.ManifestNow)
 	deps.acceptance.keep = acceptanceWindow
+	deps.allowanceReadings = newAllowanceReadings(deps.ManifestNow)
 	wireWaysIn(deps)
 	mux := http.NewServeMux()
 
@@ -407,6 +413,7 @@ func NewMux(deps Deps) http.Handler {
 
 	mux.Handle("GET /api/v1/dashboard", auth.RequireAuth(deps.AuthStore)(handleDashboard(deps)))
 	mux.Handle("GET /api/v1/main-branches", auth.RequireAuth(deps.AuthStore)(handleMainBranches(deps)))
+	mux.Handle("GET /api/v1/actions-allowance", auth.RequireAuth(deps.AuthStore)(handleActionsAllowance(deps)))
 	// A session only: an API token or MCP never sees a secret alert.
 	mux.Handle("GET /api/v1/secret-alerts", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindAdvisories, handleSecretAlerts(deps))))
 	// A session only: an API token or MCP never sees a report's title.

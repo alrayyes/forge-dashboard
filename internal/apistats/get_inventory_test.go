@@ -291,6 +291,12 @@ func TestRESTGetInventory_NoRequestBypassesTheCount(t *testing.T) {
 		"internal/github/required_checks.go:getBranch:NewRequest": true,
 		"internal/github/required_checks.go:getBranch:Do":         true,
 
+		// An organization's usage report and its plan, read for the Actions
+		// allowance and kept there for a while. go-github has no method for the
+		// report. Still conditional through the ETag transport.
+		"internal/github/actions_billing.go:readBilling:NewRequest": true,
+		"internal/github/actions_billing.go:readBilling:Do":         true,
+
 		"internal/github/hook_check_persist.go:restoreHookChecks:Do": true, // sync.Once, sends nothing
 
 		// The app's own identity, and what one installation has accepted, signed

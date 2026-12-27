@@ -18,6 +18,7 @@ The dashboard's MCP endpoint offers these tools. To reach them,
 | `list_queued_actions`                                                                                               | Actions waiting on a rate-limited forge.                                 |
 | `list_forge_notifications`                                                                                          | Unread Forgejo mentions, assignments and review requests.                |
 | `get_forge_api_stats`, `get_webhook_fact_stats`, `get_memory_stats`, `get_server_events`, `get_server_event_facets` | Request counters, webhook agreement, memory use and the server's events. |
+| `get_actions_allowance`                                                                                             | Each organization's included GitHub Actions use left this month.         |
 | `get_version`, `get_settings`                                                                                       | The release tag, and your settings.                                      |
 | `set_pull_request_auto_update`                                                                                      | Turns branch update on or off for one pull request.                      |
 | `retry_pull_request_auto_update`                                                                                    | Retries a failed automatic branch update.                                |
