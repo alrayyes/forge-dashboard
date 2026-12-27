@@ -25,13 +25,13 @@ takes its permissions from the App.
 | Organization, Members                      | Read-only      | Optional. New collaborators under **Needs you**.                             |
 | Organization, Administration               | Read-only      | Optional. Actions use left.                                                  |
 | Organization, Organization plan            | Read-only      | Optional. Its included amount.                                               |
+| Account, Plan                              | Read-only      | Optional. [Your own](actions-allowance.md#permissions) Actions use left.     |
 
 Write also lets it create deployments.
 
-Use the **Repository permissions** list for Webhooks, not the organization
-permission of that name.
+For Webhooks, use **Repository permissions**, not the organization one.
 
-Organization permissions matter only to organizations.
+Organizations only use organization permissions.
 
 ## After you change a permission
 
@@ -39,7 +39,7 @@ On an installed App, GitHub holds the change until the owner accepts it on the
 installation's page. Until then the App has the old permissions, and a refused
 action says "Resource not accessible by integration".
 
-The Branches page lists what accounts haven't accepted, optional
+The Branches page lists unaccepted permissions, optional
 ones too. **Not now** hides it until that changes.
 
 For an App saved in the board, the GitHub card in **Settings, Connections**

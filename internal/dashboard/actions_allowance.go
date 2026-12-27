@@ -24,7 +24,7 @@ type BillingItem struct {
 	DiscountUSD float64
 }
 
-// IncludedActionsUSD is what an organization's plan includes each month, and
+// IncludedActionsUSD is what an account's plan includes each month, and
 // false for a plan with no published amount of its own. An organization inside
 // an enterprise is one: the enterprise's amount is shared.
 // https://docs.github.com/en/billing/concepts/product-billing/github-actions
@@ -32,7 +32,7 @@ func IncludedActionsUSD(plan string) (float64, bool) {
 	switch strings.ToLower(plan) {
 	case "free":
 		return 12, true
-	case "team":
+	case "pro", "team":
 		return 18, true
 	}
 
