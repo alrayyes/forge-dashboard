@@ -22,9 +22,9 @@ type watchedNotices struct {
 	src *fakeNoticeSource
 }
 
-func newWatchedNotices(t *testing.T, notices ...dashboard.ForgeNotice) watchedNotices {
+func newWatchedNotices(t *testing.T) watchedNotices {
 	t.Helper()
-	src := &fakeNoticeSource{notices: notices}
+	src := &fakeNoticeSource{}
 	src.forge = dashboard.ForgeForgejo
 	w := newWatched(t, dashboard.ForgeForgejo, src)
 	require.NoError(t, w.store.SaveForgejoLink(t.Context(), settings.ForgejoLink{
@@ -35,16 +35,18 @@ func newWatchedNotices(t *testing.T, notices ...dashboard.ForgeNotice) watchedNo
 	return watchedNotices{watched: w, src: src}
 }
 
-func noticeWith(number int, kind dashboard.NoticeKind, id string) dashboard.ForgeNotice {
+// notice is one whose cause happened just now.
+func (w watchedNotices) notice(number int, kind dashboard.NoticeKind, id string) dashboard.ForgeNotice {
 	n := notice("o/r", number)
-	n.Kind, n.HideID = kind, id
+	n.Kind, n.HideID, n.At = kind, id, w.clock.read()
 
 	return n
 }
 
 func TestNoticeWatch_WhatIsAlreadyUnreadAtTheFirstReadIsQuiet(t *testing.T) {
 	t.Parallel()
-	w := newWatchedNotices(t, noticeWith(1, dashboard.NoticeMention, "event-1"))
+	w := newWatchedNotices(t)
+	w.src.notices = []dashboard.ForgeNotice{w.notice(1, dashboard.NoticeMention, "event-1")}
 
 	w.check(t, 3)
 
@@ -58,7 +60,7 @@ func TestNoticeWatch_ANewMentionOrAssignmentIsToldOnce(t *testing.T) {
 	w.check(t, 1)
 
 	w.src.notices = []dashboard.ForgeNotice{
-		noticeWith(1, dashboard.NoticeMention, "event-1"), noticeWith(2, dashboard.NoticeAssigned, "event-2"),
+		w.notice(1, dashboard.NoticeMention, "event-1"), w.notice(2, dashboard.NoticeAssigned, "event-2"),
 	}
 	w.check(t, 3)
 
@@ -70,7 +72,7 @@ func TestNoticeWatch_AReviewRequestSendsNothing(t *testing.T) {
 	w := newWatchedNotices(t)
 	w.check(t, 1)
 
-	w.src.notices = []dashboard.ForgeNotice{noticeWith(1, dashboard.NoticeReviewRequest, "event-1")}
+	w.src.notices = []dashboard.ForgeNotice{w.notice(1, dashboard.NoticeReviewRequest, "event-1")}
 	w.check(t, 2)
 
 	assert.Empty(t, w.sender.sent())
@@ -80,10 +82,10 @@ func TestNoticeWatch_ARestartRepeatsNothingAndTellsWhatArrivedMeanwhile(t *testi
 	t.Parallel()
 	w := newWatchedNotices(t)
 	w.check(t, 1)
-	w.src.notices = []dashboard.ForgeNotice{noticeWith(1, dashboard.NoticeMention, "event-1")}
+	w.src.notices = []dashboard.ForgeNotice{w.notice(1, dashboard.NoticeMention, "event-1")}
 	w.check(t, 1)
 
-	w.src.notices = append(w.src.notices, noticeWith(2, dashboard.NoticeAssigned, "event-2"))
+	w.src.notices = append(w.src.notices, w.notice(2, dashboard.NoticeAssigned, "event-2"))
 	w.watch = api.NewWaitingWatch(w.deps)
 	w.check(t, 2)
 
@@ -94,18 +96,18 @@ func TestNoticeWatch_ALineThatLeavesAndReturnsIsNotToldAgainButANewMentionIs(t *
 	t.Parallel()
 	w := newWatchedNotices(t)
 	w.check(t, 1)
-	first := []dashboard.ForgeNotice{noticeWith(1, dashboard.NoticeMention, "event-1@100")}
+	first := []dashboard.ForgeNotice{w.notice(1, dashboard.NoticeMention, "event-1@100")}
 	w.src.notices = first
 	w.check(t, 1)
 
 	w.src.notices = nil
 	w.check(t, 1)
 	// A cut timeline adds the thread's last change to the id.
-	w.src.notices = []dashboard.ForgeNotice{noticeWith(1, dashboard.NoticeMention, "event-1@200")}
+	w.src.notices = []dashboard.ForgeNotice{w.notice(1, dashboard.NoticeMention, "event-1@200")}
 	w.check(t, 1)
 	assert.Equal(t, []string{mentionTitle}, w.sender.sent())
 
-	w.src.notices = []dashboard.ForgeNotice{noticeWith(1, dashboard.NoticeMention, "event-9")}
+	w.src.notices = []dashboard.ForgeNotice{w.notice(1, dashboard.NoticeMention, "event-9")}
 	w.check(t, 1)
 	assert.Equal(t, []string{mentionTitle, mentionTitle}, w.sender.sent())
 }
@@ -118,7 +120,7 @@ func TestNoticeWatch_IgnoredAndHiddenOnesAreQuiet(t *testing.T) {
 		w := newWatchedNotices(t)
 		w.check(t, 1)
 		require.NoError(t, w.store.IgnoreRepo(t.Context(), "forgejo", "o/r", false, true))
-		w.src.notices = []dashboard.ForgeNotice{noticeWith(1, dashboard.NoticeMention, "event-1")}
+		w.src.notices = []dashboard.ForgeNotice{w.notice(1, dashboard.NoticeMention, "event-1")}
 		w.check(t, 2)
 
 		assert.Empty(t, w.sender.sent())
@@ -131,7 +133,7 @@ func TestNoticeWatch_IgnoredAndHiddenOnesAreQuiet(t *testing.T) {
 		require.NoError(t, w.store.HideNeedsYou(t.Context(), []settings.HiddenItem{
 			{Kind: settings.HiddenNotification, Forge: "forgejo", FullName: "o/r", ID: "event-1"},
 		}, time.Time{}))
-		w.src.notices = []dashboard.ForgeNotice{noticeWith(1, dashboard.NoticeMention, "event-1")}
+		w.src.notices = []dashboard.ForgeNotice{w.notice(1, dashboard.NoticeMention, "event-1")}
 		w.check(t, 2)
 
 		assert.Empty(t, w.sender.sent())
@@ -148,7 +150,7 @@ func TestNoticeWatch_SwitchedOffItReadsNothingAndStartsQuietAgain(t *testing.T) 
 	off.MentionedOrAssigned = false
 	require.NoError(t, w.push.SetPreferences(t.Context(), off))
 	reads := w.src.reads.Load()
-	w.src.notices = []dashboard.ForgeNotice{noticeWith(1, dashboard.NoticeMention, "event-1")}
+	w.src.notices = []dashboard.ForgeNotice{w.notice(1, dashboard.NoticeMention, "event-1")}
 
 	w.check(t, 2)
 	assert.Equal(t, reads, w.src.reads.Load())
@@ -156,4 +158,36 @@ func TestNoticeWatch_SwitchedOffItReadsNothingAndStartsQuietAgain(t *testing.T) 
 	require.NoError(t, w.push.SetPreferences(t.Context(), cfg.Events))
 	w.check(t, 2)
 	assert.Empty(t, w.sender.sent())
+}
+
+// Forgejo names an old event again once a thread turns unread, or once a newer
+// cause is taken back.
+func TestNoticeWatch_ACauseOlderThanTheLastCheckIsQuiet(t *testing.T) {
+	t.Parallel()
+	w := newWatchedNotices(t)
+	w.check(t, 1)
+
+	old := w.notice(1, dashboard.NoticeAssigned, "event-1")
+	old.At = old.At.Add(-24 * time.Hour)
+	w.src.notices = []dashboard.ForgeNotice{old}
+	w.check(t, 2)
+	assert.Empty(t, w.sender.sent())
+
+	w.src.notices = []dashboard.ForgeNotice{old, w.notice(2, dashboard.NoticeMention, "event-2")}
+	w.check(t, 2)
+	assert.Equal(t, []string{mentionTitle}, w.sender.sent())
+}
+
+// The forge's clock and ours differ, and its list can lag an event.
+func TestNoticeWatch_ACauseAFewMinutesBeforeTheLastCheckIsStillTold(t *testing.T) {
+	t.Parallel()
+	w := newWatchedNotices(t)
+	w.check(t, 1)
+
+	n := w.notice(1, dashboard.NoticeMention, "event-1")
+	n.At = n.At.Add(-2 * time.Minute)
+	w.src.notices = []dashboard.ForgeNotice{n}
+	w.check(t, 1)
+
+	assert.Equal(t, []string{mentionTitle}, w.sender.sent())
 }

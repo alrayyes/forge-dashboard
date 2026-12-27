@@ -20,8 +20,9 @@ The **…** menu hides a line, as for the
 
 A new mention or assignment can also
 [notify your devices](turn-on-notifications.md). A review request has its own
-switch there. Each is sent once, and nothing for one already unread at the first
-check.
+switch there. Each is sent once. Nothing for a hidden line, an item ignored for
+its kind (pull requests or issues), or one already unread at the first check. A
+mention added by editing an older comment or description sends nothing.
 
 ## Turn it on
 

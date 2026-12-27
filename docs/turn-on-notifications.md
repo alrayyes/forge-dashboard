@@ -39,8 +39,8 @@ The three about your pull request skip drafts, dependency updates, hidden pull
 requests, and anything already open. On GitHub, they need a linked account.
 
 Runners, mirrors and mentions are checked every 15 minutes, so allow half an
-hour. Nothing for one hidden under **Needs you**, an ignored repository, one
-already broken at start-up.
+hour. Runners and mirrors stay quiet when hidden under **Needs you**, in a
+repository ignored for pull requests, or already broken at start-up.
 
 A notice names the repository and what happened, never a title. Tap it for the
 pull request, a mention's line under **Needs you**, or the repository on
@@ -55,7 +55,7 @@ except scheduled runs and approvals.
 Both only notify from a web app on the Home Screen.
 
 1. In Safari, choose Share, **Add to Home Screen**.
-2. Open Forge Board from there and sign in. It signs in separately from Safari.
+2. Open Forge Board from there and sign in again.
 3. Turn notifications on in **Settings**, then **Notifications**.
 
 ## If the browser is blocking them
@@ -69,7 +69,7 @@ settings, usually from the icon left of the address, then press the switch.
 - **Couldn't turn notifications on**: press the switch again.
 - **Your browser couldn't register this device with its push service**: the
   line under it names the error. Chromium browsers need Google Play Services;
-  Firefox on Android doesn't. Try another browser.
+  Firefox on Android doesn't.
 - **Twenty devices already have notifications on**: turn an unused one off.
 - **This browser can't show notifications**: use a current Chrome, Edge,
   Firefox or Safari.

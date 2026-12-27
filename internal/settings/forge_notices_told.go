@@ -5,17 +5,19 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"time"
 )
 
 // forgeNoticesToldSchema is the mentions and assignments already told, so that
-// a restart doesn't tell them again, and the accounts whose unread ones were
-// taken as told when the watch first read them.
+// a restart doesn't tell them again, and when each account's unread ones were
+// last checked.
 const forgeNoticesToldSchema = `
 	CREATE TABLE IF NOT EXISTS forge_notices_told (
 		notice TEXT PRIMARY KEY
 	);
 	CREATE TABLE IF NOT EXISTS forge_notices_watched (
-		account TEXT PRIMARY KEY
+		account TEXT PRIMARY KEY,
+		checked_at INTEGER NOT NULL
 	);
 `
 
@@ -42,25 +44,27 @@ func (s *Store) ClaimForgeNotice(ctx context.Context, notice string) (bool, erro
 	return true, nil
 }
 
-// ForgeNoticesWatched reports whether account's unread notices have been read
-// once since the watch last stopped.
-func (s *Store) ForgeNoticesWatched(ctx context.Context, account string) (bool, error) {
-	var one int
-	err := s.db.QueryRowContext(ctx, `SELECT 1 FROM forge_notices_watched WHERE account = ?`, account).Scan(&one)
+// ForgeNoticesCheckedAt is when account's unread notices were last checked,
+// false when not since the watch last stopped.
+func (s *Store) ForgeNoticesCheckedAt(ctx context.Context, account string) (time.Time, bool, error) {
+	var unix int64
+	err := s.db.QueryRowContext(ctx, `SELECT checked_at FROM forge_notices_watched WHERE account = ?`, account).Scan(&unix)
 	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
+		return time.Time{}, false, nil
 	}
 	if err != nil {
-		return false, fmt.Errorf("settings: read watched forge notices: %w", err)
+		return time.Time{}, false, fmt.Errorf("settings: read checked forge notices: %w", err)
 	}
 
-	return true, nil
+	return time.Unix(unix, 0), true, nil
 }
 
-// SetForgeNoticesWatched records that account's unread notices have been read.
-func (s *Store) SetForgeNoticesWatched(ctx context.Context, account string) error {
-	if _, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO forge_notices_watched (account) VALUES (?)`, account); err != nil {
-		return fmt.Errorf("settings: save watched forge notices: %w", err)
+// SetForgeNoticesCheckedAt records when account's unread notices were checked.
+func (s *Store) SetForgeNoticesCheckedAt(ctx context.Context, account string, at time.Time) error {
+	if _, err := s.db.ExecContext(ctx, `
+		INSERT INTO forge_notices_watched (account, checked_at) VALUES (?, ?)
+		ON CONFLICT (account) DO UPDATE SET checked_at = excluded.checked_at`, account, at.Unix()); err != nil {
+		return fmt.Errorf("settings: save checked forge notices: %w", err)
 	}
 
 	return nil
