@@ -23,7 +23,9 @@ read from GitHub goes too, and it stops reading GitHub.
 
 **Forgejo**: it removes the link to your account and drops what the board had
 read, and the board stops reading your Forgejo repositories. You can't sign in
-with Forgejo until you link again.
+with Forgejo until you link again. Its
+[access lines](review-new-access.md) under **Needs you** go too, hidden ones
+included.
 
 Either way a sign-in you started earlier can't be finished, and the other forge
 isn't touched. To stop reading through installations, uninstall the App on

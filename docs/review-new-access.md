@@ -22,7 +22,9 @@ card by itself.
 A line also leaves when its repository does: one that is deleted, archived or no
 longer reachable by the dashboard's access takes its lines, hidden ones
 included, within the hour. Any line, hidden or not, is deleted 90 days after
-the change it reports.
+the change it reports. [Disconnecting Forgejo](disconnect-a-forge.md) or
+[moving to another instance](move-to-another-forgejo-instance.md) deletes the
+Forgejo lines at once. GitHub's stay.
 
 ## What it needs
 

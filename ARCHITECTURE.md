@@ -1018,7 +1018,9 @@ While no device is subscribed or the switch is off, the watch marks the access
 baselines quiet: the next good read of each repository lists what is new and
 announces none of it. Rows saved before the notices existed start that way, and
 disconnecting Forgejo or moving to another instance deletes them, so the first
-read afterwards is silent.
+read afterwards is silent. Both delete Forgejo's stored lines and their hides
+in the same transaction. A GitHub unlink keeps GitHub's: a webhook raised them
+and won't again.
 
 ### Notices about failed deployments
 
