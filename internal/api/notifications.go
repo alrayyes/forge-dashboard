@@ -59,7 +59,15 @@ func handleNotificationsPut(deps Deps) http.HandlerFunc {
 
 			return
 		}
-		var events push.Preferences
+		current, err := deps.Push.Config(r.Context())
+		if err != nil {
+			serverError(w, r, err, "could not load notification settings")
+
+			return
+		}
+		// Decoded over the saved choices, so a kind an older page doesn't know
+		// of keeps its setting.
+		events := current.Events
 		if err := json.NewDecoder(r.Body).Decode(&events); err != nil {
 			writeJSON(w, http.StatusBadRequest, errorBody("invalid request body"))
 

@@ -10501,6 +10501,12 @@ components:
         scheduledRunFailed:
           type: boolean
           description: A scheduled workflow starts failing. Sent once, not again until it has passed.
+        runnerOffline:
+          type: boolean
+          description: A self-hosted runner goes offline. Left out of a request, the saved choice stays.
+        mirrorFailed:
+          type: boolean
+          description: A push mirror starts failing. Left out of a request, the saved choice stays.
 
     NotificationsResponse:
       type: object

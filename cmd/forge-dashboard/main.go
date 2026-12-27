@@ -506,6 +506,7 @@ func run() error {
 	deps.BuildSources = buildSourcesWith(&githubCacheSet{linked: deps.GitHubOAuth, ownBot: appRuntime.ownBot, clientFailures: newAppClientFailures(serverEvents, time.Now)}, authStore, requestLogWriter, appRuntime.app, deps.APIStats, deps.ForgejoOAuth, deps.ScheduledRuns)
 
 	startDashboardAtBoot(ctx, settingsStore, deps.BuildSources, service)
+	startWaitingWatch(ctx, &deps)
 	slog.Info("starting", "version", version, "addr", addr, "refreshInterval", refreshInterval, "ciPollInterval", ciPollInterval)
 
 	err = serveRecorded(ctx, serverEvents, version, processStart, func(ctx context.Context) error {
@@ -514,6 +515,14 @@ func run() error {
 	flushEvents(serverEvents.Done())
 
 	return err
+}
+
+// startWaitingWatch notifies of what only a forge read can tell. It shares what
+// it reads with the pages, so call it before the server is built from deps.
+func startWaitingWatch(ctx context.Context, deps *api.Deps) {
+	deps.RunnerWatch = &dashboard.RunnerWatch{}
+	deps.MirrorReads = api.NewMirrorReads()
+	go api.NewWaitingWatch(*deps).Run(ctx)
 }
 
 // resolveIntervals reads how often to refresh everything and how often to poll

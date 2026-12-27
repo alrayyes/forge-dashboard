@@ -43,12 +43,19 @@ type Preferences struct {
 	RunHeld bool `json:"runHeld"`
 	// ScheduledRunFailed is a scheduled workflow run that starts failing.
 	ScheduledRunFailed bool `json:"scheduledRunFailed"`
+	// RunnerOffline is a self-hosted runner that goes offline.
+	RunnerOffline bool `json:"runnerOffline"`
+	// MirrorFailed is a push mirror that starts failing.
+	MirrorFailed bool `json:"mirrorFailed"`
 }
 
 // DefaultPreferences is what the owner hears about until they choose: all but
 // the green-again message, which is opt-in.
 func DefaultPreferences() Preferences {
-	return Preferences{BranchRed: true, ReviewRequested: true, SecurityAlert: true, RunHeld: true, ScheduledRunFailed: true}
+	return Preferences{
+		BranchRed: true, ReviewRequested: true, SecurityAlert: true, RunHeld: true,
+		ScheduledRunFailed: true, RunnerOffline: true, MirrorFailed: true,
+	}
 }
 
 // Subscription is one device's push subscription, as the browser hands it over.

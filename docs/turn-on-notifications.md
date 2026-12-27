@@ -2,7 +2,8 @@
 
 Notifications tell you about things that need you while the board is closed: a
 main branch going red, a review request, a new security alert, a run waiting
-for approval, a failed scheduled run. Each device has a switch.
+for approval, a failed scheduled run, a self-hosted runner going offline, a
+push mirror starting to fail. Each device has a switch.
 
 ## Turn them on
 
@@ -31,14 +32,28 @@ Under **Tell me when**, each switch saves as you press it:
   [hidden line](failed-scheduled-runs-under-needs-you.md), an ignored
   repository or a failure recorded before upgrading.
 
+Two more are on by default and have no switch yet:
+
+- **A self-hosted runner goes offline.** One notice per runner, not again until
+  it has come back.
+- **A push mirror starts failing** (Forgejo). One notice per failure.
+
+Neither forge says when these happen, so the board asks every 15 minutes while
+a device has notifications on. A runner is named after two such reads, so
+allow up to half an hour. Nothing for one hidden under **Needs you**, for a
+repository ignored for pull requests, or for one already offline or failing
+when the board starts or the forge is connected.
+
 These choices cover every device. A notice names the repository and what
 happened, never a commit, pull request or alert title. Tap it for that
 repository on **Branches**, with its alerts or pipeline open if that's the
-news, or the pull request to review.
+news, or the pull request to review. A runner or mirror notice opens the
+repository on **Branches**; its line is under **Needs you**.
 
 **The dashboard estimates this.** It compares one read with the next, so a quickly
 reverted change can be missed. A webhook redelivered after a
-restart notifies again, except for scheduled runs.
+restart notifies again, except for scheduled runs. A runner or mirror that
+fails while the board is down is taken as already open.
 
 ## On an iPhone or iPad
 
