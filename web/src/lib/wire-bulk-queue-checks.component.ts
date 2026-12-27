@@ -24,7 +24,7 @@ const made = vi.hoisted(() => ({
   bulkApi: { name: 'bulk' } as Rec,
   queuedApi: {} as Rec,
   foldsApi: { name: 'folds' } as Rec,
-  checksApi: { name: 'checks' } as Rec,
+  checksApi: { open: vi.fn(), follow: vi.fn() } as Rec,
   buttons: [] as unknown[],
 }));
 
@@ -145,7 +145,10 @@ function setup() {
     doUpdateBranch: note('doUpdate', true),
     bulkButtons: () => ({ name: 'buttons' }) as Rec | undefined,
     bulkDialogs: () => ({ say: note('say') }) as Rec | undefined,
-    pipelineDialog: () => ({ name: 'dialog' }) as Rec | undefined,
+    pipeline: {
+      dialog: { name: 'dialog' } as Rec,
+      ready: vi.fn((open: Fn, ...args: unknown[]) => open(...args)),
+    },
     view: () => 'pulls',
     livePaused: () => false,
     prBoard: () => ({ find: note('find', { n: 1 }) }) as Rec,
@@ -175,7 +178,7 @@ test('returns the objects the factories made', () => {
   const { wired } = setup();
   expect(wired.bulkActions).toBe(made.bulkApi);
   expect(wired.rowFolds).toBe(made.foldsApi);
-  expect(wired.pullChecks).toBe(made.checksApi);
+  expect(wired.pullChecks.follow).toBe(made.checksApi.follow);
   expect(wired.queuedCancel).toBe(made.queuedApi.queuedCancel);
   expect(wired.queueOffer).toBe(made.queuedApi.queueOffer);
   expect(wired.queueActionCell).toBe(made.queuedApi.queueActionCell);
@@ -252,7 +255,7 @@ test('the paused flag, the view and the dialog are read when used', () => {
   expect(folds().held()).toBe(false);
   expect(checks().dialog()).toEqual({ name: 'dialog' });
   const later = { name: 'later dialog' };
-  page.pipelineDialog = () => later;
+  page.pipeline.dialog = later;
   expect(checks().dialog()).toBe(later);
 });
 
@@ -438,4 +441,14 @@ test('the pill is asked for with the fold it was given', () => {
   const { calls } = setup();
   checks().pillFor('item', 'fold');
   expect(calls.at(-1)).toEqual({ name: 'ciModel', args: ['item', 'fold'] });
+});
+
+test("opening a row's checks waits for the dialog", () => {
+  const { page, wired } = setup();
+  const item = { number: 7 } as Parameters<typeof wired.pullChecks.open>[0];
+
+  wired.pullChecks.open(item);
+
+  expect(page.pipeline.ready).toHaveBeenCalledWith(made.checksApi.open, item);
+  expect(made.checksApi.open).toHaveBeenCalledWith(item);
 });

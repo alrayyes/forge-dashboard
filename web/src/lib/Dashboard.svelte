@@ -327,7 +327,7 @@
       idScope: () => ids.current(),
       forges: () => dashboard.forges,
       statusAreaId: (item) => ids.statusAreaId(item),
-      openPipelineDialog: (...of) => pipeline.ready(pullChecks.open, ...of),
+      openPipelineDialog: (...of) => pullChecks.open(...of),
       proactiveActionLockReason: (item) =>
         locks.proactiveActionLockReason(item),
       updateRequested: (item) => updateRequested(item),
@@ -647,7 +647,7 @@
       doUpdateBranch,
       bulkButtons: () => bulkButtons,
       bulkDialogs: () => bulkDialogs,
-      pipelineDialog: () => pipeline.dialog,
+      pipeline,
       view: () => view,
       livePaused: () => livePaused,
       prBoard: () => prBoard,
