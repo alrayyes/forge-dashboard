@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.25.3](https://github.com/alrayyes/forge-dashboard/compare/v26.25.2...v26.25.3) (2026-12-27)
+
+
+### Bug Fixes
+
+* **web:** say a reconnected forge is being read again ([#8879](https://github.com/alrayyes/forge-dashboard/issues/8879)) ([4b07585](https://github.com/alrayyes/forge-dashboard/commit/4b075855d4838c3b5becb207abd6906a397b14b9))
+
 ## [26.25.2](https://github.com/alrayyes/forge-dashboard/compare/v26.25.1...v26.25.2) (2026-12-27)
 
 
