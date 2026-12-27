@@ -13,6 +13,13 @@ const URL_PATH = '/api/v1/connections/github/app';
 // A permission the board has less of than it asks for, with the level to set.
 export type MissingPermission = { name: string; need: 'read' | 'write' };
 
+// Where one installation accepts a permission; '' when there is no https link.
+export type InstallationPage = {
+  id: number;
+  name: string;
+  settingsUrl: string;
+};
+
 export type InstallationView = {
   id: number;
   // The account or organization, else the installation's ID.
@@ -53,6 +60,9 @@ export type AppView = {
   // The installations there is something to say about: each one lacking a
   // permission, or that could not be checked.
   installations: InstallationView[];
+  // Every saved installation, whether or not it lacks anything: a permission
+  // the app gains is accepted on each.
+  installationPages: InstallationPage[];
 };
 
 export type CardView = {
@@ -110,6 +120,19 @@ function missingOf(raw: unknown, optional = false): MissingPermission[] {
   return raw.flatMap((p) => missingEntry(p, optional) ?? []);
 }
 
+const installationName = (accountLogin: unknown, id: number) =>
+  text(accountLogin) || `Installation ${id}`;
+
+function installationPagesOf(raw: unknown): InstallationPage[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((i) => {
+    if (!isObject<Unchecked<'GitHubAppInstallation'>>(i)) return [];
+    if (typeof i.id !== 'number') return [];
+    const name = installationName(i.accountLogin, i.id);
+    return [{ id: i.id, name, settingsUrl: httpsOnly(i.settingsUrl) }];
+  });
+}
+
 // An installation with everything the board needs is left out, and so is an
 // entry this page can't read.
 function installationsOf(
@@ -130,7 +153,7 @@ function installationsOf(
     const missing = read === null ? null : missingOf(read).filter(appAsks);
     const optional = missingOf(read, true).filter(appAsks);
     if (missing?.length === 0 && optional.length === 0) continue;
-    const name = text(i.accountLogin) || `Installation ${i.id}`;
+    const name = installationName(i.accountLogin, i.id);
     const settingsUrl = httpsOnly(i.settingsUrl);
     out.push({ id: i.id, name, missing, optional, settingsUrl });
   }
@@ -158,6 +181,7 @@ function appOf(raw: unknown): AppView | null {
       ...missing,
       ...optionalMissing,
     ]),
+    installationPages: installationPagesOf(raw.installations),
   };
 }
 
@@ -244,6 +268,52 @@ export function permissionInfo(
       gives: '',
     }
   );
+}
+
+// One thing to set on GitHub's permissions page, in that page's own words.
+export type PermissionSetting = {
+  key: string;
+  section: 'Repository' | 'Organization' | 'Account';
+  label: string;
+  level: 'Read-only' | 'Read and write';
+};
+
+function sectionOf(name: string): PermissionSetting['section'] {
+  if (name === 'plan') return 'Account';
+  return name === 'members' || name.startsWith('organization_')
+    ? 'Organization'
+    : 'Repository';
+}
+
+// The names that differ from the row's, which has to say what the section
+// otherwise says.
+const SECTION_LABELS: Record<string, string> = {
+  plan: 'Plan',
+  organization_administration: 'Administration',
+  organization_personal_access_tokens: 'Personal access tokens',
+};
+
+// The steps for turning permissions on. Repository and organization ones are
+// then accepted on each installation; the account one is granted by the person,
+// by linking GitHub again.
+export function permissionSteps(items: MissingPermission[]): {
+  set: PermissionSetting[];
+  accept: boolean;
+  relink: boolean;
+} {
+  const set = items.map(
+    ({ name, need }): PermissionSetting => ({
+      key: `${name}:${need}`,
+      section: sectionOf(name),
+      label: SECTION_LABELS[name] ?? permissionInfo(name, need).label,
+      level: need === 'write' ? 'Read and write' : 'Read-only',
+    }),
+  );
+  return {
+    set,
+    accept: set.some((s) => s.section !== 'Account'),
+    relink: set.some((s) => s.section === 'Account'),
+  };
 }
 
 // What to announce after Check again: whether the app, and each installation
