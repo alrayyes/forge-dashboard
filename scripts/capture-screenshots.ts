@@ -50,6 +50,7 @@ import {
 import { addVirtualAuthenticator } from '../tests/webauthn-helper';
 import { compactBody } from '../web/src/lib/closed-compact-fixture';
 import type { ListedMilestone } from '../web/src/lib/milestones-view';
+import { release, body as releasesBody } from '../web/src/lib/releases-fixture';
 import type { SetupFacts } from '../web/src/lib/setup';
 
 const BASE_URL = process.env.BASE_URL || 'http://localhost:8080';
@@ -419,6 +420,68 @@ const DASHBOARD = dashboardBody({
   ),
 });
 
+// The Published list of the Releases page, newest first.
+function published(
+  id: number,
+  forge: 'github' | 'forgejo',
+  repo: string,
+  tag: string,
+  over: Record<string, unknown>,
+) {
+  const host =
+    forge === 'github' ? 'https://github.com' : 'https://git.example.com';
+  return release({
+    id,
+    forge,
+    repo,
+    tag,
+    name: tag,
+    url: `${host}/${repo}/releases/tag/${tag}`,
+    ...over,
+  });
+}
+
+const RELEASES = [
+  published(1, 'github', GH_APP, 'v0.8.0', {
+    publishedAt: daysAgo(0.1),
+    summary: 'Pull request conversations open in a dialog.',
+  }),
+  published(2, 'github', 'example-org/api-gateway', 'v2.0.0-rc.1', {
+    name: 'Per-client rate limits',
+    publishedAt: daysAgo(1),
+    prerelease: true,
+    latest: false,
+    summary: 'Try the new limits before they become the default.',
+  }),
+  published(3, 'forgejo', 'sandbox/proxy-stack', 'v1.4.1', {
+    publishedAt: daysAgo(3),
+    summary: 'Keeps the host header through a redeploy.',
+  }),
+  published(4, 'github', 'example-org/docs-site', 'v3.2.0', {
+    publishedAt: daysAgo(9),
+    summary: 'Adds a getting started guide.',
+  }),
+  published(5, 'forgejo', 'sandbox/dotfiles', 'v0.3.0', {
+    publishedAt: daysAgo(20),
+    summary: 'One shell setup for the laptop and the server.',
+  }),
+];
+
+const RELEASES_PAGE = releasesBody(RELEASES, {
+  counts: {
+    published: 4,
+    prerelease: 1,
+    github: 3,
+    forgejo: 2,
+    latest: 4,
+    repositories: RELEASES.map(({ forge, repo }) => ({
+      forge,
+      repo,
+      count: 1,
+    })),
+  },
+});
+
 // The pipeline checks panel of pull request 139: one check in every state the
 // panel shows, a required failure with its failed step and log excerpt, and
 // one that is advisory.
@@ -684,6 +747,10 @@ async function mockApi(page: Page) {
   await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
   await page.route('**/api/v1/main-branches', (route) => json(route, BRANCHES));
   await page.route('**/api/v1/dashboard*', (route) => json(route, DASHBOARD));
+  // The query mark keeps the details of one release out of this.
+  await page.route('**/api/v1/releases?*', (route) =>
+    json(route, RELEASES_PAGE),
+  );
   await page.route('**/api/v1/issues/closed/compact*', (route) =>
     json(route, compactBody(route.request().url(), CLOSED_ISSUES)),
   );
@@ -943,7 +1010,15 @@ const PAGES: {
     ready: rows('#pr-rows .row'),
   },
   { name: 'issues', url: '/issues.html', ready: rows('#issue-rows .row') },
-  { name: 'releases', url: '/releases.html', ready: rows('#pr-rows .row') },
+  {
+    name: 'releases',
+    url: '/releases.html',
+    // Both halves of the page: what waits to ship and the Published list.
+    ready: async (page) => {
+      await rows('#pr-rows .row')(page);
+      await rows('.releases-published .release-row')(page);
+    },
+  },
   { name: 'bots', url: '/bots.html', ready: rows('#pr-rows .row') },
   {
     name: 'milestones',
