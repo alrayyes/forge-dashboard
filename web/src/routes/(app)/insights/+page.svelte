@@ -596,6 +596,7 @@
 
   // The title box filters after a pause in typing (#8710).
   let titlePause: ReturnType<typeof createSearchPause> | undefined;
+  let callOffChoices: (() => void) | undefined;
 
   function wireFilterBar() {
     picks.mount(
@@ -622,8 +623,10 @@
         if ((c as HTMLElement).dataset.col === "title") {
           const pause = createSearchPause(() => {
             applyTitle();
-            // Without the suggestions, which would be rebuilt under the typist.
-            updateSharedFilterOptions(true);
+            // The choices follow the cards in a task of their own (#8710),
+            // without the suggestions, which would be rebuilt under the typist.
+            callOffChoices?.();
+            callOffChoices = inOwnTask(() => updateSharedFilterOptions(true));
           });
           titlePause = pause;
           c.addEventListener("input", () => {
@@ -696,6 +699,7 @@
   let page = -1;
   onDestroy(() => {
     titlePause?.flush();
+    callOffChoices?.();
     Filters.leavePage(page);
     picks.destroy();
   });
