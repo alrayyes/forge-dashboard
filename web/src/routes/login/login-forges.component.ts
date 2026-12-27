@@ -237,6 +237,7 @@ test('a 429 shows the wait in an alert and takes focus', async () => {
 const codes: [string, string][] = [
   ['access_denied', `Sign-in was cancelled on ${first.label}.`],
   ['invalid_state', 'Sign-in timed out. Try again.'],
+  ['grant_exists', 'then sign in again.'],
   ['not_linked', "That account isn't linked to this board."],
   [
     'not_available',

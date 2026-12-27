@@ -88,6 +88,8 @@ export function signInErrorMessage(
       return 'Sign-in timed out. Try again.';
     case 'access_denied':
       return `Sign-in was cancelled on ${forge}.`;
+    case 'grant_exists':
+      return `${capitalise(forge)} still holds an earlier grant for this board, so nothing changed. Revoke it in the applications settings on ${forge}, then sign in again.`;
     case 'no_account':
       return 'Register a passkey first.';
     case 'rate_limited':

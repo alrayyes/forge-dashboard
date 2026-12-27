@@ -24,6 +24,10 @@ describe('signInErrorMessage', () => {
       "That account isn't linked to this board. Use the account connected in Settings, or a passkey.",
     ],
     ['invalid_state', 'Sign-in timed out. Try again.'],
+    [
+      'grant_exists',
+      'GitHub still holds an earlier grant for this board, so nothing changed. Revoke it in the applications settings on GitHub, then sign in again.',
+    ],
     ['access_denied', 'Sign-in was cancelled on GitHub.'],
     ['no_account', 'Register a passkey first.'],
     [
