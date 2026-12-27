@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.14.0](https://github.com/alrayyes/forge-dashboard/compare/v26.13.1...v26.14.0) (2026-12-27)
+
+
+### Features
+
+* **push:** notify when a run waits for your approval ([#8817](https://github.com/alrayyes/forge-dashboard/issues/8817)) ([8057fa4](https://github.com/alrayyes/forge-dashboard/commit/8057fa4a45921ac5e173cf9c844b8c39a57b5270))
+
 ## [26.13.1](https://github.com/alrayyes/forge-dashboard/compare/v26.13.0...v26.13.1) (2026-12-27)
 
 
