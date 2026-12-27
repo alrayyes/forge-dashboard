@@ -66,12 +66,16 @@ type actionsAllowanceAccount struct {
 	UsedUSD      *float64 `json:"usedUsd,omitempty"`
 	RemainingUSD *float64 `json:"remainingUsd,omitempty"`
 	UsedMinutes  *float64 `json:"usedMinutes,omitempty"`
+	// ApprovalNeeded is a refused read of the linked account where the App
+	// asks for Plan, so what is left is the person authorizing it.
+	ApprovalNeeded bool `json:"approvalNeeded,omitempty"`
 }
 
 // allowanceReading is what GitHub said about one installation's month.
 type allowanceReading struct {
 	status, planReason, plan string
 	items                    []dashboard.BillingItem
+	approvalNeeded           bool
 }
 
 func (r allowanceReading) ttl() time.Duration {
@@ -203,7 +207,7 @@ func resolveActionsAllowanceExcept(ctx context.Context, deps Deps, skip func(set
 				return readAllowance(ctx, deps.ActionsBilling, grants, installationBilling{appID, key, in.ID, account, month})
 			})
 			if reading.status == allowancePersonal {
-				reading = ownAllowance(ctx, deps, account, month)
+				reading = ownAllowance(ctx, deps, installationBilling{appID, key, in.ID, account, month})
 			}
 			out.Accounts[i] = allowanceAccountOf(account, reading, public)
 		})
@@ -222,7 +226,8 @@ func allowanceReadContext(ctx context.Context) (context.Context, context.CancelF
 // ownAllowance reads a person's account as that person, which GitHub allows no
 // installation to do. Only the linked account can be read, and the link is
 // checked each time, so ending it stops the figures at once.
-func ownAllowance(ctx context.Context, deps Deps, account string, month time.Time) allowanceReading {
+func ownAllowance(ctx context.Context, deps Deps, of installationBilling) allowanceReading {
+	account, month := of.account, of.month
 	personal := allowanceReading{status: allowancePersonal}
 	ctx, cancel := allowanceReadContext(ctx)
 	defer cancel()
@@ -253,14 +258,26 @@ func ownAllowance(ctx context.Context, deps Deps, account string, month time.Tim
 			ctx, cancel := allowanceReadContext(ctx)
 			defer cancel()
 
-			return readUserAllowance(ctx, deps.ActionsBilling, bearer, login, month)
+			reading := readUserAllowance(ctx, deps.ActionsBilling, bearer, login, month)
+			if reading.status == allowanceNotAllowed {
+				reading.approvalNeeded = appAsksForPlan(ctx, deps, of.appID, of.key)
+			}
+
+			return reading
 		})
 	}
 }
 
+// appAsksForPlan says whether the App itself has the account permission Plan.
+// One that can't be read is taken not to, which leaves the plainer advice.
+func appAsksForPlan(ctx context.Context, deps Deps, appID int64, privateKeyPEM string) bool {
+	identity, ok := readSavedApp(ctx, deps, appID, privateKeyPEM)
+
+	return ok && permissionRank[identity.Permissions[accountPlanPermission]] >= permissionRank["read"]
+}
+
 // readUserAllowance asks GitHub for the linked account's own month. Its token
-// carries what the App and the person both allow, so a refusal says which
-// is missing.
+// carries only what the App and the person both allow.
 func readUserAllowance(ctx context.Context, billing ActionsBillingReader, bearer func() (string, error), login string, month time.Time) allowanceReading {
 	items, err := billing.ReadUserBilling(ctx, bearer, login, month.Year(), month.Month())
 	if err != nil {
@@ -364,7 +381,7 @@ func publicGitHubRepos(repos []dashboard.Repo) func(string) bool {
 
 // allowanceAccountOf works out the figures a reading supports.
 func allowanceAccountOf(account string, reading allowanceReading, public func(string) bool) actionsAllowanceAccount {
-	out := actionsAllowanceAccount{Account: account, Status: reading.status, PlanReason: reading.planReason, Plan: reading.plan}
+	out := actionsAllowanceAccount{Account: account, Status: reading.status, PlanReason: reading.planReason, Plan: reading.plan, ApprovalNeeded: reading.approvalNeeded}
 	if reading.status != allowanceOK && reading.status != allowancePlanUnknown {
 		return out
 	}

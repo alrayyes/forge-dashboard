@@ -124,6 +124,28 @@ describe('allowanceRow', () => {
   });
 });
 
+describe('allowanceRow for a linked account GitHub refuses', () => {
+  test('says to link the account again to authorize the permission', () => {
+    expect(
+      allowanceRow({
+        account: 'demo-user',
+        status: 'not_allowed',
+        approvalNeeded: true,
+      }),
+    ).toEqual({
+      figure: null,
+      share: null,
+      level: null,
+      minutes: null,
+      why: "Unavailable. Authorize the GitHub App's new permission: in Account, disconnect GitHub, then link it again.",
+      link: {
+        text: 'Link GitHub in Account',
+        href: '/account.html#linked-accounts',
+      },
+    });
+  });
+});
+
 describe('readActionsAllowance', () => {
   const answering =
     (body: unknown, status = 200) =>
