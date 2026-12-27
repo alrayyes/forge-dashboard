@@ -344,10 +344,10 @@ for (const [width, scheme] of [
 
     const section = page.locator('.github-app');
     const warning = section.getByRole('group', { name: 'Required: 2 missing' });
-    await expect(warning.getByRole('listitem')).toHaveText([
-      /Pull requests.*Needs write/s,
-      /Checks.*Needs read/s,
-    ]);
+    // The first list is the permissions; the second is the steps.
+    await expect(
+      warning.getByRole('list').first().getByRole('listitem'),
+    ).toHaveText([/Pull requests.*Needs write/s, /Checks.*Needs read/s]);
     await expect(
       section.getByText(/globex-demo: its permissions couldn't be checked/),
     ).toBeVisible();
@@ -355,7 +355,11 @@ for (const [width, scheme] of [
     // The installation's block leaves out the three the app itself lacks.
     await expect(warning.getByText('Workflows')).toHaveCount(0);
     await expect(
-      section.locator('#github-app-optional').getByRole('listitem'),
+      section
+        .locator('#github-app-optional')
+        .getByRole('list')
+        .first()
+        .getByRole('listitem'),
     ).toHaveText([/Workflows.*Needs write/s]);
     await expect(section.getByText(/not accepted on/)).toHaveText([
       /Required: 1 not accepted on an-organization-with/,

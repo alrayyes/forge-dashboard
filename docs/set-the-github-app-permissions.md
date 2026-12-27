@@ -46,10 +46,10 @@ The Branches page lists unaccepted permissions, optional
 ones too. **Not now** hides it until that changes.
 
 For a saved App, the GitHub card in **Settings, Connections**
-lists what the App lacks and each level, under **Required: N
-missing** or **Optional: N not turned on**. Everything else works without the
-optional ones. An installation that hasn't accepted a permission gets the same
-lists under its account's name. Accept it on that installation's page.
+lists what the App lacks, with numbered steps to turn each on. For **Plan**, the
+last step is to link GitHub again under **Account**. An installation that hasn't
+accepted a permission gets the same lists under its account's name. Accept it on
+that installation's page.
 
 ## Not Found on a repository
 

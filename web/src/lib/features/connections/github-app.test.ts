@@ -5,6 +5,7 @@ import {
   differentAppConfirmation,
   viewOf as parse,
   permissionInfo,
+  permissionSteps,
   readGitHubApp,
   recheckNotice,
   removeConfirmation,
@@ -1072,5 +1073,89 @@ test('the account plan permission says where it is and what it is for (#8764)', 
   expect(permissionInfo('plan')).toEqual({
     label: 'Plan (account permission)',
     gives: 'Included Actions use of your own account on Insights',
+  });
+});
+
+describe('the steps for turning a permission on (#8911)', () => {
+  test.each([
+    ['contents', 'write', 'Repository', 'Contents', 'Read and write'],
+    ['repository_hooks', 'write', 'Repository', 'Webhooks', 'Read and write'],
+    [
+      'security_events',
+      'read',
+      'Repository',
+      'Code scanning alerts',
+      'Read-only',
+    ],
+    ['deployments', 'write', 'Repository', 'Deployments', 'Read and write'],
+    ['members', 'read', 'Organization', 'Members', 'Read-only'],
+    [
+      'organization_administration',
+      'read',
+      'Organization',
+      'Administration',
+      'Read-only',
+    ],
+    [
+      'organization_plan',
+      'read',
+      'Organization',
+      'Organization plan',
+      'Read-only',
+    ],
+    [
+      'organization_personal_access_tokens',
+      'read',
+      'Organization',
+      'Personal access tokens',
+      'Read-only',
+    ],
+    ['plan', 'read', 'Account', 'Plan', 'Read-only'],
+  ] as const)('%s at %s', (name, need, section, label, level) => {
+    expect(permissionSteps([{ name, need }]).set).toEqual([
+      { key: `${name}:${need}`, section, label, level },
+    ]);
+  });
+
+  const repo = { name: 'contents', need: 'write' } as const;
+  const org = { name: 'members', need: 'read' } as const;
+  const account = { name: 'plan', need: 'read' } as const;
+
+  test.each([
+    ['a repository one is accepted on installations', [repo], true, false],
+    ['an organization one is accepted on installations', [org], true, false],
+    ['the account one only needs GitHub linked again', [account], false, true],
+    ['both kinds need both', [repo, account], true, true],
+  ])('%s', (_, items, accept, relink) => {
+    expect(permissionSteps(items)).toMatchObject({ accept, relink });
+  });
+
+  test('keeps every installation page, lacking something or not', () => {
+    const page = 'https://github.com/settings/installations';
+    const view = viewOf(
+      status({
+        app: {
+          ...savedApp,
+          installations: [
+            {
+              id: 1,
+              accountLogin: 'octo-demo',
+              settingsUrl: `${page}/1`,
+              missingPermissions: [],
+            },
+            {
+              id: 2,
+              accountLogin: '',
+              settingsUrl: 'javascript:alert(1)',
+              missingPermissions: null,
+            },
+          ],
+        },
+      }),
+    );
+    expect(view.app?.installationPages).toEqual([
+      { id: 1, name: 'octo-demo', settingsUrl: `${page}/1` },
+      { id: 2, name: 'Installation 2', settingsUrl: '' },
+    ]);
   });
 });

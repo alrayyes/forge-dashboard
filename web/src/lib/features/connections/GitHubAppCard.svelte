@@ -10,6 +10,7 @@
   import GitHubAppSteps from "./GitHubAppSteps.svelte";
   import { readPemFile } from "./pem-file.js";
   import PermissionRows from "./PermissionRows.svelte";
+  import PermissionSteps from "./PermissionSteps.svelte";
   import GitHubAppInstallations from "./GitHubAppInstallations.svelte";
   import WarningNote from "./WarningNote.svelte";
   import {
@@ -843,10 +844,11 @@
           <WarningNote title="Required: {missing.length} missing">
             <p>These parts of the board don't work until you turn them on.</p>
             <PermissionRows items={missing} required />
-            <p>
-              Change this in the app's settings on GitHub, then accept the new
-              permissions where the app is installed.
-            </p>
+            <PermissionSteps
+              items={missing}
+              pages={view.app.installationPages}
+              permissionsUrl={view.app.permissionsUrl}
+            />
             {#snippet actions()}
               {#if checkError}
                 <p class="problem" role="alert">{checkError}</p>
@@ -881,21 +883,11 @@
           <strong>Optional: {optional.length} not turned on</strong>
           <p>Everything else works without these.</p>
           <PermissionRows items={optional} />
-          <p>
-            To turn one on, add it or raise its level in the app's settings on
-            GitHub, then accept it where the app is installed.
-          </p>
-          {#if view.app.permissionsUrl}
-            <p class="guide-link">
-              <a
-                href={view.app.permissionsUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                App permissions on GitHub (opens in a new tab)
-              </a>
-            </p>
-          {/if}
+          <PermissionSteps
+            items={optional}
+            pages={view.app.installationPages}
+            permissionsUrl={view.app.permissionsUrl}
+          />
         </div>
       {/if}
       {#if !embedded}
