@@ -1,8 +1,10 @@
 # Set the GitHub App's permissions
 
 Set these under **Permissions** on the App's settings page. Leave the rest at
-**No access**. The App needs no OAuth scope: its user token takes its
-permissions from the App.
+**No access**. It needs no OAuth scope: its user token takes the App's
+permissions.
+
+[Creating it from Settings](create-a-github-app-from-settings.md) asks for all.
 
 | Permission                                 | Level          | What the dashboard uses it for                                               |
 | ------------------------------------------ | -------------- | ---------------------------------------------------------------------------- |
@@ -19,7 +21,7 @@ permissions from the App.
 | Repository, Secret scanning alerts         | Read-only      | Optional. Leaked secrets under **Needs you** on the Branches page.           |
 | Repository, Repository security advisories | Read-only      | Optional. Vulnerability reports under **Needs you** on the Branches page.    |
 | Repository, Code scanning alerts           | Read-only      | Optional. Code scanning findings, for the Security alerts.                   |
-| Repository, Deployments                    | Read and write | Optional. **Deployed** line, deploy keys (read); write only approves.        |
+| Repository, Deployments                    | Read and write | Optional. **Deployed** line, deploy keys (read); write approves deployments. |
 | Repository, Metadata                       | Read-only      | The repository list. GitHub adds it for you.                                 |
 | Organization, Self-hosted runners          | Read-only      | Optional. Tells a waiting run's row when no runner is online.                |
 | Organization, Members                      | Read-only      | Optional. New collaborators under **Needs you**.                             |
@@ -37,14 +39,14 @@ Organizations only use organization permissions.
 ## After you change a permission
 
 On an installed App, GitHub holds the change until the owner accepts it on the
-installation's page. Until then the App has the old permissions, and a refused
+installation's page. Until then the old permissions apply, and a refused
 action says "Resource not accessible by integration".
 
 The Branches page lists unaccepted permissions, optional
 ones too. **Not now** hides it until that changes.
 
 For a saved App, the GitHub card in **Settings, Connections**
-lists what the App lacks, with the level each needs, under **Required: N
+lists what the App lacks and each level, under **Required: N
 missing** or **Optional: N not turned on**. Everything else works without the
 optional ones. An installation that hasn't accepted a permission gets the same
 lists under its account's name. Accept it on that installation's page.

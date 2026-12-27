@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.30.0](https://github.com/alrayyes/forge-dashboard/compare/v26.29.1...v26.30.0) (2026-12-27)
+
+
+### Features
+
+* request Plan and deployment write when creating the GitHub App ([#8913](https://github.com/alrayyes/forge-dashboard/issues/8913)) ([9213c79](https://github.com/alrayyes/forge-dashboard/commit/9213c797963f9614f0dda1a51a974b0fea195811))
+
 ## [26.29.1](https://github.com/alrayyes/forge-dashboard/compare/v26.29.0...v26.29.1) (2026-12-27)
 
 
