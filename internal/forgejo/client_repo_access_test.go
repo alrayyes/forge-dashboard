@@ -34,11 +34,15 @@ func pagedList(t *testing.T, mux *http.ServeMux, path string, status int, items 
 	})
 }
 
-// accessServer serves one repository's deploy keys and collaborators, and
-// answers keysStatus or collabStatus instead when they aren't 0.
+// accessServer serves one private repository, its deploy keys and
+// collaborators, and answers keysStatus or collabStatus instead when they
+// aren't 0.
 func accessServer(t *testing.T, keys []map[string]any, logins []string, keysStatus, collabStatus int) *httptest.Server {
 	t.Helper()
 	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v1/repos/demo-lab/infra", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, map[string]any{"full_name": "demo-lab/infra", "private": true})
+	})
 	keyItems := make([]any, 0, len(keys))
 	for _, k := range keys {
 		keyItems = append(keyItems, k)
@@ -67,6 +71,7 @@ func TestReadRepoAccess_ListsKeysAndCollaboratorsWithoutKeyMaterial(t *testing.T
 
 	require.NoError(t, err)
 	assert.Equal(t, dashboard.RepoAccess{
+		Visibility:    dashboard.VisibilityPrivate,
 		Keys:          []dashboard.AccessKey{{ID: "11", Title: "ci", CanWrite: true}, {ID: "12", Title: "mirror"}},
 		Collaborators: []string{"alice", "bob"},
 	}, got)

@@ -30,6 +30,8 @@ type AccessKey struct {
 // RepoAccess is who can reach one repository besides its owner, as the forge
 // lists it.
 type RepoAccess struct {
+	// Visibility is what the repository is now. Empty leaves the board's.
+	Visibility    Visibility
 	Keys          []AccessKey
 	Collaborators []string
 }
@@ -121,6 +123,13 @@ func (w *accessWatch) release() {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.running = false
+}
+
+// ReadAccess starts the hourly access read over the last snapshot, where it is
+// due. A refresh starts it too, but scheduled refreshes rest while no page is
+// open, and a notification is for exactly then.
+func (a *Aggregator) ReadAccess(ctx context.Context) {
+	a.startAccessWatch(ctx, a.Get())
 }
 
 // startAccessWatch hands the pass to its own goroutine, so a refresh never
@@ -220,7 +229,10 @@ type AccessDiff struct {
 // owner already had. A repository made public is news only from private or
 // internal; a visibility the forge didn't state keeps the last known one.
 func DiffAccess(repo Repo, prev AccessBaseline, seen bool, access RepoAccess, at time.Time) AccessDiff {
-	next := AccessBaseline{Visibility: repo.Visibility, Collaborators: slices.Clone(access.Collaborators)}
+	next := AccessBaseline{Visibility: access.Visibility, Collaborators: slices.Clone(access.Collaborators)}
+	if next.Visibility == "" {
+		next.Visibility = repo.Visibility
+	}
 	if next.Visibility == "" {
 		next.Visibility = prev.Visibility
 	}
