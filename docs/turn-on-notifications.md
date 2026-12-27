@@ -36,7 +36,8 @@ hour. Nothing for one hidden under **Needs you**, for a repository ignored for
 pull requests, or for one already broken when the board starts or connects.
 
 A notice names the repository and what happened, never a title. Tap it for that
-repository on **Branches**, or the pull request it's about.
+repository on **Branches**, or the pull request it's about. A held run or a
+waiting deployment opens that pull request's checks.
 
 **The dashboard estimates this.** It compares reads, so a quickly reverted
 change can be missed. A webhook redelivered after a restart notifies again,
