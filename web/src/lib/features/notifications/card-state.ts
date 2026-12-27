@@ -54,7 +54,8 @@ export type EventKey =
   | 'mentionedOrAssigned'
   | 'deploymentFailed'
   | 'actionsAllowanceLow'
-  | 'vulnerabilityReported';
+  | 'vulnerabilityReported'
+  | 'ownDequeued';
 
 export interface EventChoice {
   key: EventKey;
@@ -153,6 +154,12 @@ export const EVENT_CHOICES: readonly EventChoice[] = [
     key: 'vulnerabilityReported',
     label: 'A vulnerability is reported privately',
     hint: 'Once per report. Not for the ones already waiting.',
+    heard: true,
+  },
+  {
+    key: 'ownDequeued',
+    label: 'Your pull request drops out of the merge queue',
+    hint: 'When it leaves without merging. Not when it moves up or merges.',
     heard: true,
   },
 ];

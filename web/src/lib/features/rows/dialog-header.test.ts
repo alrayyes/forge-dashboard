@@ -83,6 +83,26 @@ function header(over: Partial<DialogHeaderPage<string>> = {}) {
   return { drawn, ...createDialogHeader(page) };
 }
 
+describe('the dialog of a queued pull request', () => {
+  const texts = (node: unknown) =>
+    (node as Element).children.map((child) => child.textContent);
+
+  test('says its position and what happens next, and nothing else', () => {
+    const h = header({
+      statusModel: () => ({ earlier: null }) as never,
+    });
+    const block = h.dialogStatus(
+      pr({ mergeQueuePlace: { state: 'queued', position: 3 } }),
+    );
+    expect((block as never as Element).className).toBe('details-merge-queue');
+    expect(texts(block)).toEqual([
+      'In merge queue',
+      'Position 3.',
+      'github merges it when its turn comes and its checks pass there.',
+    ]);
+  });
+});
+
 describe('the dialog header', () => {
   test('is a Status group, the attributes and the related band', () => {
     const h = header();

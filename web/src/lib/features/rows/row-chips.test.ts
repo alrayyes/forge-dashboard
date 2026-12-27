@@ -40,6 +40,22 @@ function chips(over: Partial<RowChipsPage> = {}) {
   return createRowChips(page);
 }
 
+describe('the Stopped chip of a pull request dropped from the merge queue', () => {
+  const dropped = { state: 'dropped', reason: 'conflict' };
+
+  test('says why, over what an armed auto-merge last said', () => {
+    for (const autoMerge of [
+      undefined,
+      { state: 'waiting', message: 'Waiting for CI.' },
+    ]) {
+      const row = pr({ autoMerge, mergeQueuePlace: dropped });
+      expect(chips().mergeFacts(row, true).stopped?.reason).toBe(
+        "Dropped from the merge queue without merging: it conflicts with what's ahead of it.",
+      );
+    }
+  });
+});
+
 describe('the CI pill', () => {
   test('is a plain badge when there is no pipeline, a button otherwise', () => {
     const c = chips();

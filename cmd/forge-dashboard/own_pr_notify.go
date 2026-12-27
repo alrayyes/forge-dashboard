@@ -18,7 +18,8 @@ type ownPRNotifier interface {
 }
 
 // ownPRNotify tells the owner when a pull request of theirs gets changes
-// requested, fails its checks or conflicts (#8781). It watches the board's
+// requested, fails its checks, conflicts or drops out of a merge queue (#8781,
+// #8765). It watches the board's
 // publications, so it reads no forge. What it has told is kept in the store.
 // handle is for one goroutine.
 type ownPRNotify struct {
@@ -137,7 +138,7 @@ func (n *ownPRNotify) handleOwn(ctx context.Context, pr dashboard.PullRequest,
 	known map[settings.OwnPullRequestTold]bool, first bool,
 ) {
 	states := ownPRStates(pr)
-	for _, kind := range []push.OwnPullRequestKind{push.OwnChangesRequested, push.OwnChecksFailed, push.OwnConflict} {
+	for _, kind := range []push.OwnPullRequestKind{push.OwnChangesRequested, push.OwnChecksFailed, push.OwnConflict, push.OwnDequeued} {
 		told := settings.OwnPullRequestTold{Forge: string(pr.Forge), Repo: pr.Repo, Number: pr.Number, Kind: string(kind)}
 		if first && ownPRUnread(pr, kind) {
 			n.unread[told] = true
@@ -178,7 +179,10 @@ func unconfirmedConflict(pr dashboard.PullRequest) bool {
 // author, false for one that doesn't. A kind the read can't answer, such as
 // checks still running, is left out, so it is neither news nor a recovery.
 func ownPRStates(pr dashboard.PullRequest) map[push.OwnPullRequestKind]bool {
-	states := map[push.OwnPullRequestKind]bool{}
+	// The board leaves out a removal the owner made themselves.
+	states := map[push.OwnPullRequestKind]bool{
+		push.OwnDequeued: pr.MergeQueuePlace != nil && pr.MergeQueuePlace.State == dashboard.MergeQueueDropped,
+	}
 	if pr.Review != nil {
 		states[push.OwnChangesRequested] = pr.Review.Decision == dashboard.ReviewChangesRequested
 	}

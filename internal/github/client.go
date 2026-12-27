@@ -2319,6 +2319,8 @@ type graphqlPullRequest struct {
 	ViewerCanEnableAutoMerge *bool `json:"viewerCanEnableAutoMerge"`
 	// IsMergeQueueEnabled says the base branch merges through a queue.
 	IsMergeQueueEnabled bool `json:"isMergeQueueEnabled"`
+	// MergeQueueEntry is null unless the pull request is in the queue.
+	MergeQueueEntry *graphqlMergeQueueEntry `json:"mergeQueueEntry"`
 	// The three review fields ride on the existing query, so review state
 	// costs no per-PR calls (#683). ReviewDecision is null when no review
 	// is required by branch protection; the two pointers being nil means
@@ -2674,6 +2676,7 @@ query($cursor: String, $since: DateTime) {
             }
             viewerCanEnableAutoMerge
             isMergeQueueEnabled
+            mergeQueueEntry { position state }
             reviewDecision
             reviewRequests(first: 20) {
               totalCount
@@ -2858,6 +2861,7 @@ const appRepoFieldsTemplate = `
         }
         viewerCanEnableAutoMerge
         isMergeQueueEnabled
+        mergeQueueEntry { position state }
         reviewDecision
         reviewRequests(first: 20) {
           totalCount
@@ -4907,6 +4911,7 @@ const pullRequestFields = `        number
         }
         viewerCanEnableAutoMerge
         isMergeQueueEnabled
+        mergeQueueEntry { position state }
         reviewDecision
         reviewRequests(first: 20) {
           totalCount

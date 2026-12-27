@@ -159,7 +159,7 @@ func (m StackMerger) queued(ctx context.Context, job MergeStackJob, n int) (Merg
 	}
 	at := m.Now().UTC()
 	job.Status, job.Phase, job.Code, job.RetryAt, job.FinishedAt = MergeStackDone, "", "", nil, &at
-	job.Message = fmt.Sprintf("#%d was added to the merge queue and merges when the queue gets to it.", n)
+	job.Message = fmt.Sprintf("#%d was added to the merge queue. It merges if its checks pass there, and its row says so if the queue drops it.", n)
 
 	return m.save(ctx, job)
 }

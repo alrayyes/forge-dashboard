@@ -1,6 +1,6 @@
 # Turn on notifications
 
-Notifications reach you while the board is closed.
+Notifications work with the board closed.
 
 ## Turn them on
 
@@ -12,7 +12,7 @@ Press it again to stop.
 
 ## Choose what you hear about
 
-**Tell me when** switches save at once, for every device:
+**Tell me when** switches save for every device:
 
 - **A main branch goes red.** Once while it stays red.
 - **It's green again.** Off by default. Replaces the red notice.
@@ -33,15 +33,16 @@ Press it again to stop.
 - **Changes are requested on your pull request.**
 - **Checks fail on your pull request.** Once until they pass.
 - **Your pull request gets a merge conflict.**
+- **It drops out of the [merge queue](use-a-merge-queue.md)** (GitHub).
 - **Someone [mentions or assigns you](mentions-and-review-requests-under-needs-you.md#notifications)**
   (Forgejo).
 - **A vulnerability is reported privately** (GitHub).
 
-The three about your pull request skip drafts, dependency updates, hidden pull
+The four about your pull request skip drafts, dependency updates, hidden pull
 requests, and anything already open. On GitHub, they need a linked account.
 
-Runners, mirrors, mentions and reports are checked every 15 minutes, so allow
-half an hour. Runners, mirrors, deployments and reports stay quiet when hidden
+Runners, mirrors, mentions and reports are checked every 15 minutes. Runners,
+mirrors, deployments and reports stay quiet when hidden
 under **Needs you** or ignored for pull requests; all but reports also when
 broken before start-up.
 

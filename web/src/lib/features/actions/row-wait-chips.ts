@@ -3,6 +3,8 @@
 // owns the facts (the row's state, the CI pill, which actions are open) and
 // hands them in; what this decides is which chip, and with which words.
 import type { PullRequestItem } from '#lib/data/wire.js';
+import { forgeLabelOf } from '#lib/forges.js';
+import { isDropped, isQueued, queuedChip } from '#lib/merge-queue.js';
 import {
   armedChipOnRow,
   armedRowChip,
@@ -64,6 +66,8 @@ export function createRowWaitChips(page: RowWaitChipsPage) {
   function autoMergeWaitChip(pr: PullRequestItem): HTMLElement | null {
     const chip = armedChipOf(pr);
     if (!pr.autoMerge || !chip) return null;
+    // The merge queue has the last word on a pull request it holds or dropped.
+    if (isQueued(pr) || isDropped(pr)) return null;
     // A stopped auto-merge is the merge-state chip beside the CI pill, not a
     // wait chip (#6482): a refusal is that chip's, a failing check the CI pill's.
     if (chip.state === 'stopped') return null;
@@ -79,6 +83,15 @@ export function createRowWaitChips(page: RowWaitChipsPage) {
   }
 
   function unarmedWaitChip(pr: PullRequestItem): HTMLElement | null {
+    if (pr.mergeQueuePlace && isQueued(pr) && !page.isSettled(pr))
+      return buildWaitChip(
+        queuedChip(pr.mergeQueuePlace, forgeLabelOf(pr.forge)),
+        {
+          source: 'auto-merge',
+          subject: subject(pr),
+          tipId: page.tipId(pr),
+        },
+      );
     const wait = page.rowWaitOf(pr);
     // The CI pill says a wait on CI, so it has no chip (#5886).
     if (!wait || !mergeWaitOnRow(wait)) return null;

@@ -36,7 +36,7 @@ pull request you didn't arm is never merged. A merge you scheduled on Forgejo
 itself also shows as auto-merging.
 
 On a GitHub repository with a merge queue, checks passing adds the pull request
-to the queue, and the queue merges it.
+to the queue, and the queue merges it if its checks pass there.
 
 When it merges, the board says
 `Auto-merged example-org/example-repo#12 after checks passed`.

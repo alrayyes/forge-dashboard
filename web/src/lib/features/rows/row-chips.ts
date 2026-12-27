@@ -23,9 +23,11 @@ import {
 } from '#lib/effective-ci.js';
 import type { ForgeHealthEntry } from '#lib/forge-lock.js';
 import { isQuietRestart, type StartingHealth } from '#lib/forge-starting.js';
+import { forgeLabelOf } from '#lib/forges.js';
 import { mergeHelpLink } from '#lib/help/merge-help-link.js';
 import type { LinkedPullRequest, PillCi } from '#lib/linked-pull-requests.js';
 import type { LockInfo } from '#lib/lock-info.js';
+import { droppedReason, isDropped } from '#lib/merge-queue.js';
 import type { PullRequestFold } from '#lib/pr-fold.js';
 import {
   type RowClaim,
@@ -240,15 +242,23 @@ export function createRowChips(page: RowChipsPage) {
       page.statusAreaId(item),
     );
 
-  // A refused merge or an empty pull request: the chip and its reason as
-  // text (#6482). rowState decides, so a conflict is never Stopped too.
+  // A refused merge, a drop from the merge queue or an empty pull request: the
+  // chip and its reason as text (#6482). rowState decides, so a conflict is
+  // never Stopped too.
   function stoppedFacts(item: PullRequestItem): MergeFacts['stopped'] {
-    if (rowState(item).chip !== 'stopped' || !item.autoMerge) return undefined;
+    if (rowState(item).chip !== 'stopped') return undefined;
+    const reason = stoppedWords(item);
+    if (reason === undefined) return undefined;
     const id = `${page.idScope()}stopped-reason-${domSafeId(prKey(item))}`;
-    return {
-      reason: autoMergeWording(item.autoMerge.message, item.forge),
-      id,
-    };
+    return { reason, id };
+  }
+
+  // The drop is the newer news, so it is said over an armed auto-merge's own.
+  function stoppedWords(item: PullRequestItem): string | undefined {
+    if (item.mergeQueuePlace && isDropped(item))
+      return droppedReason(item.mergeQueuePlace, forgeLabelOf(item.forge));
+    if (!item.autoMerge) return undefined;
+    return autoMergeWording(item.autoMerge.message, item.forge);
   }
 
   // The earlier-answer words for a pill: a row says it briefly, since the

@@ -38,6 +38,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'merge',
   },
   {
+    slug: 'use-a-merge-queue',
+    title: 'Use a merge queue',
+    description: 'What a queued row says, and what happens when it drops out.',
+    group: 'merge',
+  },
+  {
     slug: 'what-a-row-offers',
     title: 'What a row offers',
     description: 'The buttons and switches a row draws for each state.',

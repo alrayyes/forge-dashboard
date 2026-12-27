@@ -616,6 +616,14 @@ describe('linkOutOf (the row wiring)', () => {
     });
   });
 
+  test('a row dropped from the merge queue asks for Open', () => {
+    const row = pr({
+      mergeQueuePlace: { state: 'dropped' },
+      allowedActions: [],
+    });
+    expect(linkOutOf(row, false, false, false).open).toBe(true);
+  });
+
   test('a settled row asks for neither', () => {
     expect(linkOutOf(stopped, true, true, false)).toEqual({
       resolve: false,

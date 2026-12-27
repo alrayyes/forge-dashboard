@@ -15,6 +15,7 @@ func TestService_AnOwnPullRequestNoticeNamesItAndOpensIt(t *testing.T) {
 		push.OwnChangesRequested: "octo-demo/widgets: changes were requested on your pull request",
 		push.OwnChecksFailed:     "octo-demo/widgets: checks failed on your pull request",
 		push.OwnConflict:         "octo-demo/widgets: your pull request has a merge conflict",
+		push.OwnDequeued:         "octo-demo/widgets: your pull request dropped out of the merge queue",
 	} {
 		svc, sender := alertService(t)
 
@@ -33,10 +34,10 @@ func TestService_AnOwnPullRequestKindTurnedOffSendsNothing(t *testing.T) {
 	t.Parallel()
 	svc, sender := alertService(t)
 	p := push.DefaultPreferences()
-	p.OwnChangesRequested, p.OwnChecksFailed, p.OwnConflict = false, false, false
+	p.OwnChangesRequested, p.OwnChecksFailed, p.OwnConflict, p.OwnDequeued = false, false, false, false
 	require.NoError(t, svc.SetPreferences(t.Context(), p))
 
-	for _, kind := range []push.OwnPullRequestKind{push.OwnChangesRequested, push.OwnChecksFailed, push.OwnConflict} {
+	for _, kind := range []push.OwnPullRequestKind{push.OwnChangesRequested, push.OwnChecksFailed, push.OwnConflict, push.OwnDequeued} {
 		svc.OwnPullRequest(t.Context(), dashboard.ForgeGitHub, "octo-demo/widgets", 7, kind)
 	}
 
@@ -50,4 +51,5 @@ func TestDefaultPreferences_OwnPullRequestKindsAreOn(t *testing.T) {
 	assert.True(t, p.OwnChangesRequested)
 	assert.True(t, p.OwnChecksFailed)
 	assert.True(t, p.OwnConflict)
+	assert.True(t, p.OwnDequeued)
 }

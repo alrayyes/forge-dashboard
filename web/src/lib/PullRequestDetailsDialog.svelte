@@ -1653,6 +1653,20 @@
     flex: none;
     padding: 10px 18px 0;
   }
+  /* Where a queued pull request stands, on one line where it fits (#8765). */
+  .details-status-block :global(.details-merge-queue) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 8px;
+    margin: 0;
+    font-size: 0.8125rem;
+    color: var(--ink-2);
+  }
+  .details-status-block :global(.details-merge-queue strong) {
+    font-weight: 600;
+    color: var(--ink);
+  }
   .details-status-block[hidden],
   .details-option[hidden],
   .details-feedback[hidden] {

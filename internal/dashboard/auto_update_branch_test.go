@@ -936,3 +936,24 @@ func TestAggregator_Refresh_BehindEditedDependabotPR_UpdatesBranchAndPostsNoComm
 	assert.Empty(t, src.comments())
 	assert.Equal(t, []string{"alrayyes/a#1"}, src.updatedBranches())
 }
+
+func TestAggregator_Refresh_BehindQueuedPR_NeverUpdated(t *testing.T) {
+	t.Parallel()
+
+	// A new commit would take it out of the merge queue (#8765).
+	src := &fakeBranchUpdaterSource{fakeSource: fakeSource{result: dashboard.Result{ //nolint:modernize // fakeBranchUpdaterSource also carries mu/updated; an unkeyed literal would need every field, not just the embedded one
+		Health: dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: true},
+		PullRequests: []dashboard.PullRequest{
+			{Forge: dashboard.ForgeGitHub, Repo: "alrayyes/a", Number: 1, Behind: true, MergeQueuePlace: &dashboard.MergeQueuePlace{State: dashboard.MergeQueueQueued, Position: 1}},
+		},
+	}}}
+	lister := &fakeAutoUpdateBranchLister{
+		enabled: map[string]struct{}{"github/alrayyes/a": {}},
+	}
+
+	agg := dashboard.NewAggregator([]dashboard.Source{src})
+	agg.EnableAutoUpdateBranch(lister)
+	agg.Refresh(t.Context())
+
+	assert.Empty(t, src.updatedBranches())
+}

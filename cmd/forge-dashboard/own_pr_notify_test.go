@@ -49,6 +49,14 @@ func changesAsked(pr *dashboard.PullRequest) {
 }
 func reviewUnknown(pr *dashboard.PullRequest) { pr.Review = nil }
 
+func inQueue(pr *dashboard.PullRequest) {
+	pr.MergeQueuePlace = &dashboard.MergeQueuePlace{State: dashboard.MergeQueueQueued, Position: 2}
+}
+
+func dequeued(pr *dashboard.PullRequest) {
+	pr.MergeQueuePlace = &dashboard.MergeQueuePlace{State: dashboard.MergeQueueDropped, Reason: dashboard.MergeQueueConflict}
+}
+
 func board(prs ...dashboard.PullRequest) dashboard.Snapshot {
 	return dashboard.Snapshot{
 		Forges:       []dashboard.ForgeHealth{{Forge: dashboard.ForgeGitHub, Reachable: true}},
@@ -82,6 +90,22 @@ func TestOwnPRNotify_TellsEachKindOnce(t *testing.T) {
 
 	watch.handle(t.Context(), board(mine(1, failing, conflicting, changesAsked)))
 	assert.Empty(t, spy.take())
+}
+
+func TestOwnPRNotify_ADropFromTheMergeQueueIsToldOncePerDrop(t *testing.T) {
+	t.Parallel()
+	_, spy, watch := ownPRWatch(t)
+
+	watch.handle(t.Context(), board(mine(1, inQueue)))
+	assert.Empty(t, spy.take(), "joining or moving in the queue is no news")
+
+	watch.handle(t.Context(), board(mine(1, dequeued)))
+	watch.handle(t.Context(), board(mine(1, dequeued)))
+	assert.Equal(t, []string{"demo-lab/portal#1 own-dequeued"}, spy.take())
+
+	watch.handle(t.Context(), board(mine(1, inQueue)))
+	watch.handle(t.Context(), board(mine(1, dequeued)))
+	assert.Equal(t, []string{"demo-lab/portal#1 own-dequeued"}, spy.take())
 }
 
 func TestOwnPRNotify_WhatIsOpenAtTheFirstReadIsQuiet(t *testing.T) {

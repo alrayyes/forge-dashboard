@@ -49,11 +49,28 @@ func mergeFactsOf(settings graphqlMergeSettings, defaultBranch *graphqlBranchRef
 func (c *Client) annotateMergeFacts(ctx context.Context, pr *dashboard.PullRequest, owner, name string, repo mergeFacts, node graphqlPullRequest) {
 	c.rememberMergeQueue(owner, name, node.BaseRefName, node.IsMergeQueueEnabled)
 	pr.MergeQueue = node.IsMergeQueueEnabled
+	pr.MergeQueuePlace = queuePlaceOf(node.MergeQueueEntry)
 	// A queue merges by its own method, so none is promised.
 	if !node.IsMergeQueueEnabled {
 		pr.MergeMethod = c.mergeMethodOf(ctx, owner, name, node.BaseRefName, repo.settings)
 	}
 	pr.MergeDeletesBranch = mergeDeletesBranch(repo, node)
+}
+
+// graphqlMergeQueueEntry is a pull request's entry in a merge queue.
+type graphqlMergeQueueEntry struct {
+	Position int    `json:"position"`
+	State    string `json:"state"`
+}
+
+func queuePlaceOf(e *graphqlMergeQueueEntry) *dashboard.MergeQueuePlace {
+	if e == nil {
+		return nil
+	}
+
+	return &dashboard.MergeQueuePlace{
+		State: dashboard.MergeQueueQueued, Position: e.Position, Unmergeable: e.State == "UNMERGEABLE",
+	}
 }
 
 // mergeMethodOf is the method MergePullRequest will send, by the same
