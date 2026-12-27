@@ -50,6 +50,22 @@ func TestDisconnectForge_TheFirstAccessReadAfterReconnectingIsSilent(t *testing.
 	assert.Empty(t, changes)
 }
 
+func TestStore_ForgejoMovedToAnotherInstance_ItsFirstAccessReadIsSilent(t *testing.T) {
+	t.Parallel()
+	store, _ := newTokenStore(t)
+	signIn(t, store, instanceA)
+	got := announced(store)
+	readAccess(t, store, "1")
+
+	signIn(t, store, instanceB)
+	readAccess(t, store, "2")
+
+	assert.Empty(t, *got)
+	changes, err := store.AccessChanges(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, changes)
+}
+
 func TestStore_TheFirstAccessReadAfterMutingIsListedButNotAnnounced(t *testing.T) {
 	t.Parallel()
 	store := newTestStore(t)

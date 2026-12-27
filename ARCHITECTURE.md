@@ -1017,7 +1017,8 @@ the next read.
 While no device is subscribed or the switch is off, the watch marks the access
 baselines quiet: the next good read of each repository lists what is new and
 announces none of it. Rows saved before the notices existed start that way, and
-disconnecting Forgejo deletes them, so the first read afterwards is silent.
+disconnecting Forgejo or moving to another instance deletes them, so the first
+read afterwards is silent.
 
 ### Notices about failed deployments
 
