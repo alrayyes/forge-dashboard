@@ -96,11 +96,8 @@ const UNAVAILABLE: Partial<
     link: null,
   },
   personal_account: {
-    why: 'Unavailable. GitHub only shows this for a personal account when that account is linked.',
-    link: {
-      text: 'Link GitHub in Account',
-      href: '/account.html#linked-accounts',
-    },
+    why: "Unavailable. The board doesn't read personal accounts yet.",
+    link: null,
   },
 };
 

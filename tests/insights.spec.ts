@@ -165,9 +165,9 @@ test.describe('insights page', () => {
       hasText: 'GitHub Actions allowance',
     });
     await expect(card).toContainText('$0.00 of $12.00 left');
-    await expect(
-      card.getByRole('link', { name: 'Link GitHub in Account' }),
-    ).toHaveAttribute('href', '/account.html#linked-accounts');
+    await expect(card).toContainText(
+      "Unavailable. The board doesn't read personal accounts yet.",
+    );
 
     const scan = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])

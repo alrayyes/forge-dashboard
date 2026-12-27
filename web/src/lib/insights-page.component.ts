@@ -2981,7 +2981,10 @@ test('the allowance card says why a figure is missing, never zero', async () => 
   }
   expect(link('demo-noplan')).toBe('/settings.html#connections');
   expect(link('demo-refused')).toBe('/settings.html#connections');
-  expect(link('demo-user')).toBe('/account.html#linked-accounts');
+  expect(allowanceItem('demo-user').textContent).toContain(
+    "Unavailable. The board doesn't read personal accounts yet.",
+  );
+  expect(link('demo-user')).toBeUndefined();
   expect(link('demo-old')).toBeUndefined();
   expect(link('demo-quiet')).toBeUndefined();
 });
@@ -3008,6 +3011,30 @@ test('a read that never answered draws no allowance card', async () => {
   await new Promise((done) => setTimeout(done, 50));
 
   expect(headings()).toEqual(['API rate limits']);
+});
+
+test('a later read that fails keeps the earlier figures', async () => {
+  await openAllowance([leftOf('demo-good', 4.56)]);
+  await expect.poll(() => allowanceCard()).toBeTruthy();
+
+  const failing = vi.fn(() =>
+    Promise.resolve(new Response('{}', { status: 500 })),
+  );
+  window.fetch = failing as unknown as typeof fetch;
+  settleDashboardRead({
+    generatedAt: new Date(Date.now() + 60_000).toISOString(),
+    forges: [forgeRow('github')],
+    pullRequests: [],
+    issues: [],
+    repos: [],
+    firstRefreshDone: true,
+  } as never);
+  await expect.poll(() => failing.mock.calls.length).toBeGreaterThan(0);
+  await new Promise((done) => setTimeout(done, 50));
+
+  expect(allowanceItem('demo-good').textContent).toContain(
+    '$4.56 of $12.00 left',
+  );
 });
 
 test.each([

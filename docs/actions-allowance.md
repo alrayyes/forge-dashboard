@@ -31,7 +31,7 @@ A missing figure is never shown as zero.
 | Isn't allowed to read         | GitHub refused. Check the **Administration** permission. |
 | GitHub's older billing system | That system reports no usage.                            |
 | GitHub didn't answer          | The server asks again after a minute.                    |
-| Needs a linked account        | Personal accounts aren't read yet.                       |
+| Doesn't read personal ones    | Only organizations have figures for now.                 |
 
 ## How the figure is worked out
 

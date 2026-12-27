@@ -66,6 +66,7 @@ export const EXCEPTIONS: { file?: RegExp; allow?: RegExp; why: string }[] = [
   },
   {
     file: /^web\/src\/lib\/(actions-allowance\.ts|ActionsAllowanceCard\.svelte)$/,
+    allow: /\bGitHub\b/g,
     why: "the words of the card about GitHub's Actions allowance, which the API reports for that forge alone; nothing is decided from a name",
   },
   {
