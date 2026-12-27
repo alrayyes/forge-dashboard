@@ -170,7 +170,7 @@ func (c *Client) settleReviewWait(ctx context.Context, pr *dashboard.PullRequest
 	if c.reviewRunURL(ctx, owner, name, p.HeadRefOid, p.Commits.Nodes[0].Commit.StatusCheckRollup) == "" {
 		return
 	}
-	pr.AwaitingWorkflowApproval = true
+	pr.AwaitingWorkflowApproval, pr.DeploymentWaitOnly = true, true
 	pr.RunAwaitingApproval = dashboard.ApprovalWaitWaiting
 	if pr.CI != dashboard.CIFailure {
 		pr.CI = dashboard.CIFailure

@@ -751,3 +751,39 @@ func TestAllowedActions_MergeBlockNamesItsReason(t *testing.T) {
 		})
 	}
 }
+
+// A deployment review holds no run, so a new head is not held again: the
+// behind branch can still be brought up to date, and Merge gives its own reason.
+func TestAllowedActions_BehindWithADeploymentWaiting_CanBeUpdated(t *testing.T) {
+	t.Parallel()
+	pr := ghPR(func(p *dashboard.PullRequest) {
+		p.Behind, p.MergeStatus = true, dashboard.MergeUnknown
+		p.CI, p.AwaitingWorkflowApproval, p.FailingOnlyForApproval, p.DeploymentWaitOnly = dashboard.CIFailure, true, true, true
+	})
+
+	got := map[dashboard.ActionName]*dashboard.Blocked{}
+	for _, a := range dashboard.AllowedActions(pr, nil) {
+		got[a.Action] = a.Blocked
+	}
+
+	update, offered := got[dashboard.ActionUpdateBranch]
+	require.True(t, offered)
+	assert.Nil(t, update)
+	require.NotNil(t, got[dashboard.ActionMerge])
+	assert.Equal(t, "Behind the base branch", got[dashboard.ActionMerge].Message)
+}
+
+func TestAllowedActions_BlockedWithADeploymentWaiting_DoesNotSayCIFails(t *testing.T) {
+	t.Parallel()
+	pr := ghPR(func(p *dashboard.PullRequest) {
+		p.MergeStatus = dashboard.MergeBlocked
+		p.CI, p.AwaitingWorkflowApproval, p.FailingOnlyForApproval, p.DeploymentWaitOnly = dashboard.CIFailure, true, true, true
+	})
+
+	for _, a := range dashboard.AllowedActions(pr, nil) {
+		if a.Action == dashboard.ActionMerge {
+			require.NotNil(t, a.Blocked)
+			assert.Equal(t, "Blocked by the forge", a.Blocked.Message)
+		}
+	}
+}
