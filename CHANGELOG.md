@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.24.2](https://github.com/alrayyes/forge-dashboard/compare/v26.24.1...v26.24.2) (2026-12-27)
+
+
+### Bug Fixes
+
+* **web:** show the Forge filter whichever read answers first ([#8863](https://github.com/alrayyes/forge-dashboard/issues/8863)) ([840a93b](https://github.com/alrayyes/forge-dashboard/commit/840a93b76a39be8646f8e2b66ebd774eeedb0eef))
+
 ## [26.24.1](https://github.com/alrayyes/forge-dashboard/compare/v26.24.0...v26.24.1) (2026-12-27)
 
 
