@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { teachShippedForges } from '../../forges-fixture.js';
-import { parseTapTarget } from './tap-target.js';
+import { parseNoticeTarget, parseTapTarget } from './tap-target.js';
 
 teachShippedForges();
 
@@ -31,5 +31,22 @@ describe('parseTapTarget', () => {
     ['a forge with no name', '?open=alerts&repo=github%3A'],
   ])('%s asks for nothing', (_, search) => {
     expect(parseTapTarget(search)).toBeNull();
+  });
+});
+
+describe('parseNoticeTarget', () => {
+  test('reads the line a tapped mention asked for', () => {
+    expect(
+      parseNoticeTarget('?notice=forgejo%3Ademo-lab%2Fportal%2312'),
+    ).toEqual({ forge: 'forgejo', fullName: 'demo-lab/portal', number: 12 });
+  });
+
+  test.each([
+    ['nothing', ''],
+    ['no number', '?notice=forgejo%3Ademo-lab%2Fportal'],
+    ['no repository', '?notice=forgejo%3A%2312'],
+    ['an unknown forge', '?notice=nope%3Ademo-lab%2Fportal%2312'],
+  ])('%s asks for nothing', (_, search) => {
+    expect(parseNoticeTarget(search)).toBeNull();
   });
 });

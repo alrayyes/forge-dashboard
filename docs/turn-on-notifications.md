@@ -1,7 +1,6 @@
 # Turn on notifications
 
-Notifications tell you about things that need you while the board is closed.
-Each device has a switch.
+Notifications reach you while the board is closed. Each device has a switch.
 
 ## Turn them on
 
@@ -16,7 +15,7 @@ Press it again to stop.
 
 **Tell me when** switches save at once, for every device:
 
-- **A main branch goes red.** Once, not again while it stays red.
+- **A main branch goes red.** Once while it stays red.
 - **It's green again.** Off by default. Replaces the red notice.
 - **Someone requests your review.**
 - **A new security alert opens.** Not for alerts already open. A dependency
@@ -30,20 +29,23 @@ Press it again to stop.
   repository or a failure recorded before upgrading.
 - **A self-hosted runner goes offline.** Once per runner until it's back.
 - **A push mirror starts failing** (Forgejo). Once per failure.
-- **Included Actions use runs low.** Organizations under 20%, once a month.
+- **Included Actions use runs low.** Organizations under 20%, monthly.
 - **Changes are requested on your pull request.**
 - **Checks fail on your pull request.** Once until they pass.
 - **Your pull request gets a merge conflict.**
+- **Someone [mentions or assigns you](mentions-and-review-requests-under-needs-you.md#notifications)**
+  (Forgejo).
 
-These three skip drafts, dependency updates, hidden pull requests, and anything
-already open. On GitHub, they need a linked account.
+The three about your pull request skip drafts, dependency updates, hidden pull
+requests, and anything already open. On GitHub, they need a linked account.
 
-Runners and mirrors are checked every 15 minutes, so allow half an hour.
-Nothing for one hidden under **Needs you**, a repository ignored for pull
-requests, or already broken at start-up.
+Runners, mirrors and mentions are checked every 15 minutes, so allow half an
+hour. Runners and mirrors stay quiet when hidden under **Needs you**, in a
+repository ignored for pull requests, or already broken at start-up.
 
 A notice names the repository and what happened, never a title. Tap it for the
-pull request, or the repository on **Branches**.
+pull request, a mention's line under **Needs you**, or the repository on
+**Branches**.
 
 **The dashboard estimates this.** It compares reads, so a quickly reverted
 change can be missed. A webhook redelivered after a restart notifies again,
@@ -54,23 +56,23 @@ except scheduled runs and approvals.
 Both only notify from a Home Screen web app.
 
 1. In Safari, choose Share, **Add to Home Screen**.
-2. Open Forge Board from there and sign in. It signs in separately from Safari.
+2. Open Forge Board from there and sign in again.
 3. Turn notifications on in **Settings**, then **Notifications**.
 
 ## If the browser is blocking them
 
-After **Block**, the browser won't ask again. Allow notifications in its site
+After **Block**, browsers won't ask again. Allow notifications in its site
 settings, usually from the icon left of the address, then press the switch.
 
 ## If nothing arrives
 
-- **Send a test** fails: turn the switch off and on again.
+- **Send a test** fails: turn the switch off and on.
 - **Couldn't turn notifications on**: press the switch again.
 - **Your browser couldn't register this device with its push service**: the
   line under it names the error. Chromium browsers need Google Play Services;
-  Firefox on Android doesn't. Use another browser.
+  Firefox on Android doesn't.
 - **Twenty devices already have notifications on**: turn an unused one off.
 - **This browser can't show notifications**: use a current Chrome, Edge,
   Firefox or Safari.
-- Notices stop on long-unused devices: turn the switch on there again.
+- A long-unused device stops getting notices: turn its switch on again.
 - System settings can silence browsers.

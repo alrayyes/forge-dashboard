@@ -240,6 +240,8 @@
   import type { AdvisoryRead } from "#lib/advisories-dialog.js";
   import { dropFromAddress } from "#lib/features/details/index.js";
   import {
+    type NoticeTarget,
+    parseNoticeTarget,
     parseTapTarget,
     type TapTarget,
   } from "#lib/features/notifications/index.js";
@@ -290,9 +292,22 @@
     (mirrors) => (pushMirrors = mirrors),
   );
   let notifications = $state.raw<ForgeNotification[]>([]);
-  const readForgeNotifications = createForgeNotifications(
-    (list) => (notifications = list),
-  );
+  // The line a tapped mention or assignment asked for (#8763). One that the
+  // first list lacks has gone, and nothing takes the focus later.
+  let asked = $state.raw<NoticeTarget | null>(null);
+  const readForgeNotifications = createForgeNotifications((list) => {
+    notifications = list;
+    if (
+      asked &&
+      !list.some(
+        (n) =>
+          n.forge === asked?.forge &&
+          n.fullName === asked.fullName &&
+          n.number === asked.number,
+      )
+    )
+      asked = null;
+  });
   const readNeedsYou = () => {
     readForgeNotifications();
     readSecretAlerts();
@@ -1399,6 +1414,8 @@
     sort = mainSortFrom(saved.branches?.sort);
     page = currentPage();
     tapped = parseTapTarget(window.location.search);
+    asked = parseNoticeTarget(window.location.search);
+    if (asked) dropFromAddress("notice");
     // The cookie painted the page; the server copy is what a second browser
     // sees, and it wins as it does on the other pages (#353).
     loadStateFromServer().then((got) => {
@@ -1987,6 +2004,8 @@
     access={accessChanges}
     mirrors={pushMirrors}
     {notifications}
+    {asked}
+    onasked={() => (asked = null)}
     onSync={syncMirrors}
     ago={relativeTime}
     onhide={(items: HideItem[], days?: number) =>
