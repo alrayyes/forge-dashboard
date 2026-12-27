@@ -100,7 +100,7 @@ describe('checkGroupOf', () => {
     [{ status: 'waiting', conclusion: '', required: true }, 'attention'],
     [{ status: 'in_progress', conclusion: '' }, 'running'],
     [{ status: 'queued', conclusion: '' }, 'queued'],
-    [{ status: 'waiting', conclusion: '' }, 'queued'],
+    [{ status: 'waiting', conclusion: '' }, 'approval'],
     [{ status: 'queued', notReported: true }, 'queued'],
     [{ conclusion: 'success' }, 'passed'],
     [{ conclusion: 'cancelled' }, 'cancelled'],
@@ -122,10 +122,12 @@ describe('groupChecks', () => {
       check({ name: 'wait', status: 'queued', conclusion: '' }),
       check({ name: 'run', status: 'in_progress', conclusion: '' }),
       check({ name: 'bad', conclusion: 'failure' }),
+      check({ name: 'held', conclusion: 'action_required' }),
     ];
 
     expect(groupChecks(list).map((g) => g.title)).toEqual([
       'Needs attention',
+      'Waiting for approval',
       'Running',
       'Queued',
       'Passed',

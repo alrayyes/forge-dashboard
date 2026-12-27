@@ -93,15 +93,13 @@ function httpsOnly(v: unknown): string {
 }
 
 // One row, or null for the other kind or an entry this page can't read, which is
-// skipped rather than guessed at. Writing over an optional read the app has is
-// skipped too: it has no wording yet.
+// skipped rather than guessed at.
 function missingEntry(p: unknown, optional: boolean): MissingPermission | null {
   if (!isObject<Unchecked<'GitHubAppPermission'>>(p)) return null;
   if (p.optional !== optional) return null;
   if (typeof p.name !== 'string' || !p.name) return null;
   if (p.required !== 'read' && p.required !== 'write') return null;
   if (p.granted !== 'none' && p.granted !== 'read') return null;
-  if (optional && p.required === 'write' && p.granted === 'read') return null;
   return { name: p.name, need: p.required };
 }
 
@@ -117,10 +115,12 @@ function missingOf(raw: unknown, optional = false): MissingPermission[] {
 function installationsOf(
   raw: unknown,
   // What the app as a whole lacks: no installation can accept that.
-  appLacks: string[],
+  appLacks: MissingPermission[],
 ): InstallationView[] {
   if (!Array.isArray(raw)) return [];
-  const appAsks = (p: MissingPermission) => !appLacks.includes(p.name);
+  // By level too: an app without write can still have a read to accept.
+  const lacked = new Set(appLacks.map((p) => `${p.name}:${p.need}`));
+  const appAsks = (p: MissingPermission) => !lacked.has(`${p.name}:${p.need}`);
   const out: InstallationView[] = [];
   for (const i of raw) {
     if (!isObject<Unchecked<'GitHubAppInstallation'>>(i)) continue;
@@ -154,10 +154,10 @@ function appOf(raw: unknown): AppView | null {
     missing,
     optionalMissing,
     checked: Array.isArray(raw.missingPermissions),
-    installations: installationsOf(
-      raw.installations,
-      [...missing, ...optionalMissing].map((p) => p.name),
-    ),
+    installations: installationsOf(raw.installations, [
+      ...missing,
+      ...optionalMissing,
+    ]),
   };
 }
 
@@ -221,7 +221,14 @@ const PERMISSIONS: Record<string, { label: string; gives: string }> = {
 
 // A permission this page does not know is said as words, with no claim about
 // what it is for.
-export function permissionInfo(name: string): { label: string; gives: string } {
+export function permissionInfo(
+  name: string,
+  need?: MissingPermission['need'],
+): { label: string; gives: string } {
+  // Reading deployments and approving them are turned on apart.
+  if (name === 'deployments' && need === 'write') {
+    return { label: 'Deployments', gives: 'Approve waiting deployments' };
+  }
   const words = name.replace(/_/g, ' ');
   return (
     PERMISSIONS[name] ?? {

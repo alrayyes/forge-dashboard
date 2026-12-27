@@ -1,5 +1,19 @@
 # Changelog
 
+## [26.19.0](https://github.com/alrayyes/forge-dashboard/compare/v26.18.0...v26.19.0) (2026-12-27)
+
+
+### Features
+
+* **web:** approve a held run from the dashboard ([#8811](https://github.com/alrayyes/forge-dashboard/issues/8811)) ([d301af3](https://github.com/alrayyes/forge-dashboard/commit/d301af38d88f412a3bd4d76295a832f78a8571a7))
+
+## [26.18.0](https://github.com/alrayyes/forge-dashboard/compare/v26.17.0...v26.18.0) (2026-12-27)
+
+
+### Features
+
+* **web:** pick the run to cancel from one button ([#8831](https://github.com/alrayyes/forge-dashboard/issues/8831)) ([833775b](https://github.com/alrayyes/forge-dashboard/commit/833775b66c11d04dd8f79384d0fd8ca0dacced4f))
+
 ## [26.17.0](https://github.com/alrayyes/forge-dashboard/compare/v26.16.0...v26.17.0) (2026-12-27)
 
 

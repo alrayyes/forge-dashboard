@@ -252,7 +252,7 @@ test.describe('at 1280px', () => {
                   '.status-cell > .row-action-bar > *',
                 );
                 const lines = !!r.querySelector(
-                  '.status-cell-armed, .title-cell > .status-area, .status-cell > .wait-slot > *, .status-cell > .status-area, .status-cell > .approve-link, .status-cell > .row-lock-cue',
+                  '.status-cell-armed, .title-cell > .status-area, .status-cell > .wait-slot > *, .status-cell > .status-area, .status-cell > .row-lock-cue',
                 );
                 return lines || (flags && action)
                   ? 'shared'
@@ -296,7 +296,7 @@ test.describe('at 1280px', () => {
           const r = e.closest('.row') as Element;
           const flags = !!r.querySelector('.status-cell > .status-flags');
           const lines = !!r.querySelector(
-            '.status-cell-armed, .title-cell > .status-area, .status-cell > .wait-slot > *, .status-cell > .status-area, .status-cell > .approve-link, .status-cell > .row-lock-cue',
+            '.status-cell-armed, .title-cell > .status-area, .status-cell > .wait-slot > *, .status-cell > .status-area, .status-cell > .row-lock-cue',
           );
           return {
             group: lines || flags ? 'shared' : 'action only',

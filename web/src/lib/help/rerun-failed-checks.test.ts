@@ -3,7 +3,6 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CI_LABELS } from '#lib/features/rows/index.js';
-import { approveLinkCopy } from '#lib/forge-copy.js';
 import { CHECK_STATE_LABELS } from '#lib/pipeline-checks.js';
 import { rerunAllLabel } from '#lib/rerun-all.js';
 import { checkHint } from '#lib/run-log.js';
@@ -40,12 +39,16 @@ describe('the Rerun failed checks page', () => {
     ).toContain("'Rerun queued'");
   });
 
-  test('names the approval pill and the link that opens the run', () => {
+  test('names the approval pill and the button that approves a run', () => {
     said('Waiting for workflow approval');
-    said('Approve on');
-    expect(approveLinkCopy('forgejo').text.startsWith('Approve on ')).toBe(
-      true,
-    );
+    said('Approve');
+    said('Approve run');
+    expect(
+      readFileSync(
+        join(root, 'web/src/lib/features/pipeline/ApproveRuns.svelte'),
+        'utf8',
+      ),
+    ).toContain('Approve run');
   });
 
   test('quotes what the panel says of a run that did not start', () => {

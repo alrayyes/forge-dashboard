@@ -4430,10 +4430,8 @@ footer a.mono:focus-visible {
   .row:not(.issue-row) .status-cell > .status-flags > .merge-state {
     margin-block: 10px;
   }
-  /* An Approve link is taller than the CI pill and shares its line, so those
-     cards keep the line's parts centred on each other. */
-  .row:not(.issue-row) .status-cell:not(:has(> .approve-link)) > .state-group,
-  .row:not(.issue-row) .status-cell:not(:has(> .approve-link)) > .status-flags {
+  .row:not(.issue-row) .status-cell > .state-group,
+  .row:not(.issue-row) .status-cell > .status-flags {
     align-self: flex-start;
   }
   /* An armed card's chip and its Cancel share a line, so the card is no
@@ -5038,15 +5036,15 @@ button.bottom-nav-link {
   background: var(--critical-bg);
   color: var(--critical);
 }
-.pipeline-check-status.running {
+.pipeline-check-status.running,
+.pipeline-check-status.awaiting_approval {
   background: var(--warning-bg);
   color: var(--warning);
 }
 /* Amber stays Running's colour; Queued is blue. CheckGlyphs.svelte draws the
    spinning arc and the still clock for prefers-reduced-motion. */
 .pipeline-check-status.queued,
-.pipeline-check-status.not_reported,
-.pipeline-check-status.awaiting_approval {
+.pipeline-check-status.not_reported {
   background: var(--queued-bg);
   color: var(--queued);
 }

@@ -1,13 +1,19 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
+import { expect, type Locator, type Page, type Route } from '@playwright/test';
+import { serveChecks } from './checks-feed-helper';
+import { waitOutConfirmGuard } from './confirm-guard-helper';
 import { dashboardBody } from './dashboard-body-helper';
 import { pullRequestDetailsBody } from './details-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
+import { settleAnimations } from './settle-animations-helper';
 
 // #1280: a GitHub pull request whose workflow runs are held until someone
-// approves them says so, and links to its checks page to approve there.
-// https://github.com/alrayyes/forge-dashboard/issues/1280
+// approves them says so. #8762: the row's Approve button opens the panel, which
+// asks before it sends the approval. A journey because the row, the dialog and
+// the board's focus and redraw are wired by the page, which no component test
+// renders.
+// https://github.com/alrayyes/forge-dashboard/issues/8762
 
 function pr(number: number, title: string, awaiting: boolean) {
   return {
@@ -19,6 +25,7 @@ function pr(number: number, title: string, awaiting: boolean) {
     author: 'claude',
     draft: false,
     ci: 'failure',
+    baseBranch: 'main',
     labels: [],
     createdAt: new Date().toISOString(),
     updatedAt: new Date(Date.now() - (100 - number) * 1000).toISOString(),
@@ -58,8 +65,35 @@ async function open(page: Page) {
 const row = (page: Page, title: string) =>
   page.locator('#pr-rows > .row', { hasText: title });
 
+const approve = (row: Locator) =>
+  row.getByRole('button', { name: /^Approve held runs of / });
+
+async function expectNoViolations(page: Page) {
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  expect(
+    results.violations.flatMap((v) =>
+      v.nodes.map((n) => `${v.id} ${n.target}`),
+    ),
+  ).toEqual([]);
+}
+
+const HELD_CHECKS = [
+  {
+    name: 'build',
+    status: 'waiting',
+    url: 'https://github.com/alrayyes/app/actions/runs/9917',
+    approvable: true,
+    runId: 9917,
+    runName: 'CI',
+    headSha: '0123456789abcdef0123456789abcdef01234567',
+    headOwner: 'contributor',
+  },
+];
+
 test.describe('Awaiting workflow approval (#1280)', () => {
-  test('a held row says so and links to its checks page', async ({ page }) => {
+  test('a held row says so and offers Approve', async ({ page }) => {
     await open(page);
     const held = row(page, 'Held for approval');
     await expect(
@@ -70,19 +104,61 @@ test.describe('Awaiting workflow approval (#1280)', () => {
     await expect(
       held.locator('.ci-pill .ci-label:not(.ci-label-over) [data-glyph]'),
     ).toHaveAttribute('data-glyph', 'pause');
-    const link = held.getByRole('link', { name: /approve.*GitHub/i });
-    await expect(link).toHaveAttribute(
-      'href',
-      'https://github.com/alrayyes/app/pull/1/checks',
-    );
-    await expect(link).toHaveAttribute('target', '_blank');
-    await expect(link).toHaveAttribute('rel', /noopener/);
+    await expect(approve(held)).toBeVisible();
+    // No link out to the forge on the row any more.
+    await expect(held.getByRole('link', { name: /approve/i })).toHaveCount(0);
     // The pipeline panel stays reachable from the pill.
     await held
       .getByRole('button', { name: /Waiting for workflow approval/ })
       .click();
     await expect(page.getByRole('dialog')).toBeVisible();
   });
+
+  for (const width of [1280, 768, 390]) {
+    test(`approving a held run from the row at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      const sent: unknown[] = [];
+      await serveChecks(page, () => HELD_CHECKS);
+      await page.route('**/api/v1/checks/approve-run', (route: Route) => {
+        sent.push(route.request().postDataJSON());
+        return route.fulfill({ status: 204 });
+      });
+      await open(page);
+      await approve(row(page, 'Held for approval')).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('button', { name: 'Approve run: CI' }).click();
+      const question = dialog.getByRole('group', {
+        name: /^Confirm approving/,
+      });
+      await expect(question).toContainText('from this pull request');
+      await expect(
+        question.getByRole('link', { name: /See the changes/ }),
+      ).toHaveAttribute(
+        'href',
+        'https://github.com/alrayyes/app/compare/main...contributor:0123456789abcdef0123456789abcdef01234567',
+      );
+      await settleAnimations(page);
+      await expectNoViolations(page);
+      expect(sent).toEqual([]);
+
+      await waitOutConfirmGuard(page);
+      await question.getByRole('button', { name: 'Yes, approve run' }).click();
+      await expect(dialog).toContainText('CI was approved.');
+      expect(sent).toEqual([
+        {
+          forge: 'github',
+          fullName: 'alrayyes/app',
+          number: 1,
+          runId: 9917,
+          expectedHeadSha: '0123456789abcdef0123456789abcdef01234567',
+        },
+      ]);
+      await settleAnimations(page);
+      await expectNoViolations(page);
+    });
+  }
 
   // #1988: the details header draws the same pill as a plain badge, which
   // lost the wrapping and the warning colours the row's pill has.
@@ -148,17 +224,8 @@ test.describe('Awaiting workflow approval (#1280)', () => {
 
         await open(page);
 
-        await expect(
-          row(page, 'Held for approval').getByRole('link', {
-            name: /approve.*GitHub/i,
-          }),
-        ).toBeVisible();
-
-        const listResults = await new AxeBuilder({ page })
-          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-          .analyze();
-
-        expect(listResults.violations).toEqual([]);
+        await expect(approve(row(page, 'Held for approval'))).toBeVisible();
+        await expectNoViolations(page);
 
         await row(page, 'Held for approval')
           .getByRole('button', { name: /^#\d+ / })
@@ -170,11 +237,7 @@ test.describe('Awaiting workflow approval (#1280)', () => {
 
         await expect(pill).toContainText('Waiting for workflow approval');
 
-        const results = await new AxeBuilder({ page })
-          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-          .analyze();
-
-        expect(results.violations).toEqual([]);
+        await expectNoViolations(page);
 
         // axe files this pill's contrast under "incomplete", never as a
         // violation (it can't tell the text from decoration), so a pill with
@@ -216,19 +279,15 @@ test.describe('Awaiting workflow approval (#1280)', () => {
     await expect(
       failing.locator('.ci-pill .ci-label:not(.ci-label-over) [data-glyph]'),
     ).not.toHaveAttribute('data-glyph', 'pause');
-    await expect(
-      failing.getByRole('link', { name: /approve.*GitHub/i }),
-    ).toHaveCount(0);
+    await expect(approve(failing)).toHaveCount(0);
   });
 
-  test('the link is a 44px target on a phone', async ({ page }) => {
+  test('the button is a 44px target on a phone', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 800 });
     await open(page);
-    const link = row(page, 'Held for approval').getByRole('link', {
-      name: /approve.*GitHub/i,
-    });
-    await expect(link).toBeVisible();
-    const box = await link.boundingBox();
+    const button = approve(row(page, 'Held for approval'));
+    await expect(button).toBeVisible();
+    const box = await button.boundingBox();
     expect(box?.height).toBeGreaterThanOrEqual(44);
     expect(box?.width).toBeGreaterThanOrEqual(44);
   });

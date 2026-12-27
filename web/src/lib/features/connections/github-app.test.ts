@@ -676,9 +676,9 @@ describe('installations', () => {
     ).toEqual([]);
   });
 
-  // Nothing words the level above read yet, so it isn't said as if read
-  // were missing.
-  test('writing over an optional read is not listed as missing', () => {
+  // The app's lack of the level above read hides only that level: an
+  // installation that hasn't accepted read is still told so.
+  test('writing over an optional read is listed, apart from the read', () => {
     const write = {
       name: 'deployments',
       required: 'write',
@@ -701,10 +701,22 @@ describe('installations', () => {
         },
       }),
     ).app;
-    expect(app?.optionalMissing).toEqual([]);
+    expect(app?.optionalMissing).toEqual([
+      { name: 'deployments', need: 'write' },
+    ]);
     expect(app?.installations.map((i) => i.optional)).toEqual([
       [{ name: 'deployments', need: 'read' }],
     ]);
+  });
+
+  test('the write level of deployments says what it is for', () => {
+    expect(permissionInfo('deployments', 'write')).toEqual({
+      label: 'Deployments',
+      gives: 'Approve waiting deployments',
+    });
+    expect(permissionInfo('deployments', 'read').gives).toBe(
+      'What was deployed, and failed deployments',
+    );
   });
 
   test('a required one the app itself lacks is left out of an installation', () => {

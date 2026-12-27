@@ -283,7 +283,13 @@ export function rerunnableCounts(checks: Check[]): {
 }
 
 export type CheckGroupId =
-  'attention' | 'running' | 'queued' | 'passed' | 'cancelled' | 'skipped';
+  | 'attention'
+  | 'approval'
+  | 'running'
+  | 'queued'
+  | 'passed'
+  | 'cancelled'
+  | 'skipped';
 
 export type CheckGroup = {
   id: CheckGroupId;
@@ -294,6 +300,7 @@ export type CheckGroup = {
 // The dialog's sections, in the order it lists them.
 const GROUP_TITLES: [CheckGroupId, string][] = [
   ['attention', 'Needs attention'],
+  ['approval', 'Waiting for approval'],
   ['running', 'Running'],
   ['queued', 'Queued'],
   ['passed', 'Passed'],
@@ -304,7 +311,7 @@ const GROUP_TITLES: [CheckGroupId, string][] = [
 const GROUP_BY_STATE: Partial<Record<string, CheckGroupId>> = {
   running: 'running',
   queued: 'queued',
-  awaiting_approval: 'queued',
+  awaiting_approval: 'approval',
   not_reported: 'queued',
   success: 'passed',
   cancelled: 'cancelled',
@@ -336,7 +343,9 @@ export function groupChecks(checks: Check[]): CheckGroup[] {
 // Whether anything is still failing, running or waiting.
 export function isUnfinished(checks: Check[]): boolean {
   return checks.some((check) =>
-    ['attention', 'running', 'queued'].includes(checkGroupOf(check)),
+    ['attention', 'approval', 'running', 'queued'].includes(
+      checkGroupOf(check),
+    ),
   );
 }
 
