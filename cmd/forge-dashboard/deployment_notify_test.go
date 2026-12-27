@@ -155,3 +155,18 @@ func TestDeploymentNotify_AForgeStartingOverIsQuietAgain(t *testing.T) {
 
 	assert.Empty(t, spy.take())
 }
+
+// A failed installation can leave its repositories off the board while the
+// forge still answers. They aren't read for the first time again.
+func TestDeploymentNotify_AFailedInstallationIsNotStartingOver(t *testing.T) {
+	t.Parallel()
+	_, spy, watch := deploymentWatch(t)
+	gap := board()
+	gap.Repos = nil
+	gap.Forges[0].FailedInstallations = []dashboard.FailedInstallation{{InstallationID: 1}}
+
+	watch.handle(t.Context(), gap)
+	watch.handle(t.Context(), deploys(broke))
+
+	assert.Equal(t, []string{"demo-lab/portal production"}, spy.take())
+}

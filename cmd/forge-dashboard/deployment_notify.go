@@ -88,9 +88,12 @@ func (n *deploymentNotify) handle(ctx context.Context, snap dashboard.Snapshot) 
 // disconnected or starting over, and returns the forges that answered.
 func (n *deploymentNotify) startOver(snap dashboard.Snapshot) map[dashboard.Forge]bool {
 	connected, answering := map[dashboard.Forge]bool{}, map[dashboard.Forge]bool{}
+	// A forge missing an installation says nothing about what it doesn't list.
+	partly := map[dashboard.Forge]bool{}
 	for _, f := range snap.Forges {
 		connected[f.Forge] = !f.Starting
 		answering[f.Forge] = f.Reachable && !f.Starting
+		partly[f.Forge] = len(f.FailedInstallations) > 0
 	}
 	listed := map[ownRepo]bool{}
 	for _, r := range snap.Repos {
@@ -100,7 +103,7 @@ func (n *deploymentNotify) startOver(snap dashboard.Snapshot) map[dashboard.Forg
 		listed[ownRepo{r.Forge, r.FullName}] = true
 	}
 	for r := range n.read {
-		if !connected[r.forge] || (answering[r.forge] && !listed[r]) {
+		if !connected[r.forge] || (answering[r.forge] && !partly[r.forge] && !listed[r]) {
 			delete(n.read, r)
 		}
 	}
