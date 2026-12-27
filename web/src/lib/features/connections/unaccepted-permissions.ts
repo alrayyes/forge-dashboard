@@ -7,6 +7,8 @@ import type { Schema } from '#lib/data/api.js';
 export type UnacceptedAccount = Schema<'GitHubAppUnacceptedAccount'>;
 
 const LABELS: Record<string, string> = {
+  organization_administration: 'Organization administration',
+  organization_plan: 'Organization plan',
   repository_advisories: 'Repository security advisories',
   secret_scanning_alerts: 'Secret scanning alerts',
   security_events: 'Code scanning alerts',

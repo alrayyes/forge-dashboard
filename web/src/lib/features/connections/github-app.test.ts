@@ -1036,3 +1036,14 @@ describe('where permissions are changed', () => {
     },
   );
 });
+
+test('the organization permissions say what they are for (#8764)', () => {
+  expect(permissionInfo('organization_administration')).toEqual({
+    label: 'Organization administration',
+    gives: 'Included Actions use on Insights',
+  });
+  expect(permissionInfo('organization_plan')).toEqual({
+    label: 'Organization plan',
+    gives: "The organization's plan, for what is left of that use",
+  });
+});
