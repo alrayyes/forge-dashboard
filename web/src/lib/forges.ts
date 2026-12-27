@@ -122,6 +122,8 @@ export function forgeToneClassOf(forge: string): string {
 }
 
 export function forgeIds(): string[] {
+  // A read that teaches a forge redraws whoever listed them (#8857).
+  watchNames();
   return [...FORGE_IDS];
 }
 
@@ -212,7 +214,8 @@ export function registerForgeCapabilities(
   if (namesAndMarks() !== before) redraw?.();
 }
 
-const namesAndMarks = () => JSON.stringify([FORGE_LABELS, BRAND_MARKS]);
+const namesAndMarks = () =>
+  JSON.stringify([FORGE_IDS, FORGE_LABELS, BRAND_MARKS]);
 
 // Forgets what reads taught. For tests: the registries are module state, and
 // one test's forge must not leak into the next.
