@@ -789,7 +789,7 @@ test('missing permissions are named, optional ones are kept out of the warning',
   const screen = await render(GitHubAppCard, {});
   const warning = screen.getByRole('group', { name: /Required: 1 missing/ });
   await expect
-    .element(warning.getByRole('listitem'))
+    .element(warning.getByRole('listitem').first())
     .toMatchTextContent(/Pull requests.*Merge and close.*Needs write/);
   await expect.element(warning.getByText(/Workflows/)).not.toBeInTheDocument();
 });
@@ -815,7 +815,7 @@ test('optional permissions not granted are a quiet note, not a warning', async (
     .element(screen.getByText('Optional: 1 not turned on'))
     .toBeVisible();
   await expect
-    .element(screen.getByRole('listitem'))
+    .element(screen.getByRole('listitem').first())
     .toMatchTextContent(/Code scanning alerts.*Needs read/);
   await expect
     .element(screen.getByRole('group', { name: /Required:/ }))
@@ -840,13 +840,16 @@ test('writing deployments is offered as its own line, over the read', async () =
   );
   const screen = await render(GitHubAppCard, {});
   await expect
-    .element(screen.getByRole('listitem'))
+    .element(screen.getByRole('listitem').first())
     .toMatchTextContent(
       /Deployments.*Approve waiting deployments.*Needs write/,
     );
-  // The permission is there already, so the way to turn it on says so.
   await expect
-    .element(screen.getByText(/add it or raise its level/))
+    .element(
+      screen.getByText(
+        'Under Repository permissions, set Deployments to Read and write.',
+      ),
+    )
     .toBeVisible();
 });
 
@@ -984,7 +987,7 @@ test('each installation is told apart for the optional permissions it has not ac
     .element(screen.getByText('Optional: 1 not accepted on acme-demo'))
     .toBeVisible();
   await expect
-    .element(screen.getByRole('listitem'))
+    .element(screen.getByRole('listitem').first())
     .toMatchTextContent(/Code scanning alerts.*Needs read/);
   await expect
     .element(screen.getByRole('group', { name: /Required:/ }))
@@ -1528,3 +1531,106 @@ for (const width of [320, 390, 768, 1280]) {
     await expectNoViolations();
   });
 }
+
+const stepTexts = (screen: Awaited<ReturnType<typeof render>>) =>
+  Array.from(
+    screen.getByRole('list', { name: 'Steps to turn these on' }).element()
+      .children,
+    // A link's formatting leaves a space before its full stop, which the
+    // browser drops.
+    (li) => li.textContent?.replace(/\s+/g, ' ').replace(/ \./g, '.').trim(),
+  );
+
+const installation = (id: number, accountLogin: string) => ({
+  id,
+  accountLogin,
+  settingsUrl: `https://github.com/settings/installations/${id}`,
+  missingPermissions: [],
+});
+const lacking = (name: string, optional = true) => ({
+  name,
+  required: 'read',
+  granted: 'none',
+  optional,
+});
+const shownWith = (missingPermissions: unknown[], over = {}) => {
+  server(
+    status({
+      app: {
+        ...app,
+        permissionsUrl: APP_PAGE,
+        missingPermissions,
+        installations: [
+          installation(1, 'octo-demo'),
+          installation(2, 'acme-demo'),
+        ],
+        ...over,
+      },
+    }),
+  );
+  return render(GitHubAppCard, {});
+};
+
+test('numbered steps name the section and level, then each installation (#8911)', async () => {
+  await page.viewport(390, 844);
+  const screen = await shownWith([
+    lacking('security_events'),
+    lacking('members'),
+  ]);
+
+  await expect
+    .element(screen.getByRole('list', { name: 'Steps to turn these on' }))
+    .toBeVisible();
+  expect(stepTexts(screen)).toEqual([
+    "Open the app's permissions page: App permissions on GitHub (opens in a new tab)",
+    'Under Repository permissions, set Code scanning alerts to Read-only.',
+    'Under Organization permissions, set Members to Read-only.',
+    'Save changes.',
+    'Accept the new permissions on each installation: octo-demo (opens in a new tab)acme-demo (opens in a new tab)',
+  ]);
+  const link = screen.getByRole('link', {
+    name: 'acme-demo (opens in a new tab)',
+  });
+  await expect
+    .element(link)
+    .toHaveAttribute('href', 'https://github.com/settings/installations/2');
+  await expect.element(link).toHaveAttribute('target', '_blank');
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
+  await expectNoViolations();
+});
+
+test('only the account permission ends in linking GitHub again (#8911)', async () => {
+  await page.viewport(390, 844);
+  const screen = await shownWith([lacking('plan')]);
+
+  await expect
+    .element(screen.getByRole('list', { name: 'Steps to turn these on' }))
+    .toBeVisible();
+  expect(stepTexts(screen)).toEqual([
+    "Open the app's permissions page: App permissions on GitHub (opens in a new tab)",
+    'Under Account permissions, set Plan to Read-only.',
+    'Save changes.',
+    'Link GitHub again under Account. If it is already linked, disconnect it there first.',
+  ]);
+  await expect
+    .element(screen.getByRole('link', { name: 'Account', exact: true }))
+    .toHaveAttribute('href', '/account.html#linked-accounts');
+  await expectNoViolations();
+});
+
+test('a required permission gets the same steps, with no page or installation known (#8911)', async () => {
+  const screen = await shownWith([lacking('checks', false)], {
+    permissionsUrl: '',
+    installations: [],
+  });
+
+  await expect
+    .element(screen.getByRole('list', { name: 'Steps to turn these on' }))
+    .toBeVisible();
+  expect(stepTexts(screen)).toEqual([
+    "Open the app's settings on GitHub, then Permissions & events.",
+    'Under Repository permissions, set Checks to Read-only.',
+    'Save changes.',
+    'Accept the new permissions where the app is installed.',
+  ]);
+});

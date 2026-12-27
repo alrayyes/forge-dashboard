@@ -33,10 +33,9 @@ reasons.
 ## Check the App's permissions
 
 When the App has less access on GitHub than the board needs, the card shows a
-warning under its name with the missing permissions. Change them in the App's
-settings on GitHub, accept them where the App is installed, then choose **Check
-again**. The card says what it found. Permissions the board can do without are
-listed apart, with no warning.
+warning under its name with the missing permissions. Follow its numbered steps
+to turn them on, then choose **Check again**. The card says what it found.
+Permissions the board can do without are listed apart, with no warning.
 
 ## Use a different App
 
