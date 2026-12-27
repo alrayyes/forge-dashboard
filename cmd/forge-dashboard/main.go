@@ -521,7 +521,14 @@ func run() error {
 	deps.ActionsBilling = actionsBilling{baseURL: githubAPIBaseURL, recorder: requestlog.NewSQLiteRecorder(authStore, requestlog.WithWriter(requestLogWriter)), stats: deps.APIStats}
 	deps.BuildSources = buildSourcesWith(&githubCacheSet{linked: deps.GitHubOAuth, ownBot: appRuntime.ownBot, clientFailures: newAppClientFailures(serverEvents, time.Now)}, authStore, requestLogWriter, appRuntime.app, deps.APIStats, deps.ForgejoOAuth, deps.ScheduledRuns)
 
-	startDashboardAtBoot(ctx, settingsStore, deps.BuildSources, service)
+	startDashboardAtBoot(ctx, settingsStore, func(c settings.Credentials) []dashboard.Source {
+		sources := deps.BuildSources(c)
+		for _, source := range sources {
+			deployments.connectedAtStart(source.Forge())
+		}
+
+		return sources
+	}, service)
 	startWaitingWatch(ctx, &deps)
 	slog.Info("starting", "version", version, "addr", addr, "refreshInterval", refreshInterval, "ciPollInterval", ciPollInterval)
 
