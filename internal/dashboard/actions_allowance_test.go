@@ -32,6 +32,10 @@ func TestUsedActionsAllowance_CountsDiscountedPrivateComputeOnly(t *testing.T) {
 		{Product: "actions", SKU: "Actions Linux", UnitType: "Minutes", Repository: "open", Quantity: 1000, DiscountUSD: 8},
 		{Product: "actions", SKU: "Actions storage", UnitType: "GigabyteHours", Repository: "secret", Quantity: 7, DiscountUSD: 2},
 		{Product: "sandbox", SKU: "sandbox_snapshot", UnitType: "GigabyteHours", Repository: "secret", Quantity: 7, DiscountUSD: 2},
+		{Product: "actions", SKU: "actions_self_hosted_linux", UnitType: "Minutes", Repository: "secret", Quantity: 50, DiscountUSD: 1},
+		{Product: "actions", SKU: "Actions Self-hosted Linux", UnitType: "Minutes", Repository: "secret", Quantity: 50, DiscountUSD: 1},
+		// Paid for, past the included amount: no dollars taken, still minutes used.
+		{Product: "actions", SKU: "Actions Linux", UnitType: "Minutes", Repository: "secret", Quantity: 20},
 		{Product: "copilot", SKU: "Copilot premium", UnitType: "Requests", Repository: "secret", Quantity: 7, DiscountUSD: 3},
 	}
 	public := func(repo string) bool { return repo == "acme/open" }
@@ -39,5 +43,5 @@ func TestUsedActionsAllowance_CountsDiscountedPrivateComputeOnly(t *testing.T) {
 	used, minutes := dashboard.UsedActionsAllowance("Acme", items, public)
 
 	assert.InDelta(t, 1.44, used, 0.001)
-	assert.InDelta(t, 115, minutes, 0.001)
+	assert.InDelta(t, 135, minutes, 0.001)
 }

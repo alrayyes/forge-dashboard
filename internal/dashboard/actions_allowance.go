@@ -41,8 +41,8 @@ func IncludedActionsUSD(plan string) (float64, bool) {
 
 // UsedActionsAllowance adds up what account's items took from the included
 // use: the discounted amount of Actions and Copilot sandbox compute on
-// repositories that public doesn't know to be public, and the minutes among
-// it. public is asked by "owner/name".
+// repositories that public doesn't know to be public. It also adds up those
+// items' minutes, the paid ones included. public is asked by "owner/name".
 func UsedActionsAllowance(account string, items []BillingItem, public func(fullName string) bool) (usd, minutes float64) {
 	for _, item := range items {
 		if !usesAllowance(item) {
@@ -67,10 +67,12 @@ func UsedActionsAllowance(account string, items []BillingItem, public func(fullN
 }
 
 // usesAllowance reports whether an item is compute that shares the included
-// amount. Storage has an allowance of its own.
+// amount. Storage has an allowance of its own, and a self-hosted runner is not
+// GitHub's compute.
 func usesAllowance(item BillingItem) bool {
 	sku := strings.ToLower(item.SKU)
-	if strings.Contains(sku, "storage") || strings.Contains(sku, "snapshot") {
+	sku = strings.NewReplacer("-", "_", " ", "_").Replace(sku)
+	if strings.Contains(sku, "storage") || strings.Contains(sku, "snapshot") || strings.Contains(sku, "self_hosted") {
 		return false
 	}
 
