@@ -571,10 +571,7 @@
   // An alerts choice no row would show under is dimmed (#1427).
   const statusOffered = $derived(offeredStatuses(scoped, filter));
   // Every forge set up, so only configuration hides the group (#6171).
-  const configuredForges = $derived.by(() => {
-    void data;
-    return forgeIds();
-  });
+  const configuredForges = $derived(forgeIds());
   const advisoryOffered = $derived(offeredAdvisories(scoped, filter));
   // The forges whose advisories can't be read at all, each with the one cause
   // its rows share, so the notices come from the rows, not from a forge's name.
