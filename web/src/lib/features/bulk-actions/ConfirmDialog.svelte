@@ -52,6 +52,10 @@ heading, and the styles of what the two draw in it.
       background: var(--accent);
       border-color: var(--accent);
     }
+    #rebase-all-confirm[aria-disabled="true"] {
+      cursor: default;
+      opacity: 0.7;
+    }
     .rebase-all-dialog::backdrop {
       background: var(--backdrop);
     }

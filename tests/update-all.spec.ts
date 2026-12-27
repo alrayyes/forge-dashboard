@@ -267,9 +267,10 @@ test('with nothing to update the button has no count and Once is off', async ({
   await expect(
     dialog.getByRole('radio', { name: 'Once, now (nothing to update)' }),
   ).toBeDisabled();
-  await expect(
-    dialog.getByRole('radio', { name: 'Keep updating' }),
-  ).toBeChecked();
+  const keep = dialog.getByRole('radio', { name: 'Keep updating' });
+  await expect(keep).not.toBeChecked();
+  const confirm = dialog.locator('#update-all-confirm');
+  await expect(confirm).toBeDisabled();
 });
 
 test('Update all sits in the header controls, not in a strip under the header', async ({
