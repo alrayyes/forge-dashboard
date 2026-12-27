@@ -53,11 +53,13 @@
 
 {#if shut}
   {#each entries as { run, state } (run.runId)}
-    <!-- No live role: the dialog has already said both of these. -->
+    <!-- No live role: the dialog has already said each of these. -->
     {#if state?.phase === "cancelling"}
       <p class="pipeline-rerun-status cancel-picker-shut">
         Cancelling {runLabel(run)}…
       </p>
+    {:else if state?.phase === "stalled"}
+      <p class="pipeline-rerun-status cancel-picker-shut">{state.message}</p>
     {:else if state?.phase === "refused" && !lock}
       <p class="cancel-picker-refused cancel-picker-shut">
         Couldn't cancel {runLabel(run)}: {state.message}

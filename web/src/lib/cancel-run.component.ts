@@ -757,3 +757,23 @@ test('a refusal that lands after the list was shut shows in the dialog', async (
     .not.toBeInTheDocument();
   expect(await axeFor.clean(), 'axe').toEqual([]);
 });
+
+test('a cancel given up on while the list is shut shows in the dialog', async () => {
+  const state: State = { checks: RUNNING, posted: [], reads: 0 };
+  await open(state);
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+  await cancelling();
+  await userEvent.keyboard('{Escape}');
+
+  await settleAll();
+
+  expect(panel()).toBeNull();
+  const shown = [...dialog().querySelectorAll('p:not(.sr-only)')].map((p) =>
+    p.textContent?.trim(),
+  );
+  expect(shown).toContain(
+    "ci is still running. The forge hasn't stopped it yet.",
+  );
+  vi.useRealTimers();
+  expect(await axeFor.clean(), 'axe').toEqual([]);
+});
