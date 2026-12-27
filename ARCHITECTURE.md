@@ -1014,6 +1014,11 @@ switch is on. That read takes the repository's visibility itself, because the
 board's snapshot can be old. A change made while the server was down is told at
 the next read.
 
+While no device is subscribed or the switch is off, the watch marks the access
+baselines quiet: the next good read of each repository lists what is new and
+announces none of it. Rows saved before the notices existed start that way, and
+disconnecting Forgejo deletes them, so the first read afterwards is silent.
+
 ### Notices about failed deployments
 
 The board's snapshots carry each default-branch row's deployments, so this asks

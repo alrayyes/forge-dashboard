@@ -94,9 +94,22 @@ func (w *WaitingWatch) Check(ctx context.Context) {
 	w.checkNotices(ctx, prefs, listening)
 	w.checkAllowance(ctx, prefs, listening)
 	w.checkReports(ctx, prefs, listening)
-	// Forgejo sends no event for a deploy key or a collaborator. The read
-	// records what is new, and the store's observer notifies.
-	if listening && prefs.AccessChanged && w.deps.ReadAccess != nil {
+	w.checkAccess(ctx, prefs, listening)
+}
+
+// checkAccess asks for the hourly access read: Forgejo sends no event for a
+// deploy key or a collaborator. The read records what is new, and the store's
+// observer notifies. While nobody would be told, the baselines are muted
+// instead, since a page refresh may not renew them before someone would.
+func (w *WaitingWatch) checkAccess(ctx context.Context, prefs push.Preferences, listening bool) {
+	if !listening || !prefs.AccessChanged {
+		if err := w.deps.SettingsStore.MuteAccessBaselines(ctx); err != nil {
+			slog.WarnContext(ctx, "waiting watch: could not mute the access baselines", "error", err)
+		}
+
+		return
+	}
+	if w.deps.ReadAccess != nil {
 		w.deps.ReadAccess(ctx)
 	}
 }

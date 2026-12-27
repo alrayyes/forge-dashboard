@@ -28,7 +28,7 @@ const accessChangesSchema = `
 `
 
 // OnAccessChange has observe told of each change RecordAccessChange stores for
-// the first time. It is called on the recording goroutine, so it must not
+// the first time, unless the repository's baseline is quiet. It is called on the recording goroutine, so it must not
 // block. Call before anything records.
 func (s *Store) OnAccessChange(observe func(dashboard.AccessChange)) {
 	s.accessObserver = observe
@@ -46,7 +46,14 @@ func (s *Store) RecordAccessChange(ctx context.Context, c dashboard.AccessChange
 	if err != nil {
 		return fmt.Errorf("settings: record access change: %w", err)
 	}
-	if n, err := res.RowsAffected(); err == nil && n == 1 && s.accessObserver != nil {
+	if n, err := res.RowsAffected(); err != nil || n != 1 || s.accessObserver == nil {
+		return nil
+	}
+	quiet, err := s.accessIsQuiet(ctx, c.Forge, c.Repo)
+	if err != nil {
+		return err
+	}
+	if !quiet {
 		s.accessObserver(c)
 	}
 
