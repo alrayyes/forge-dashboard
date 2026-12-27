@@ -1,12 +1,11 @@
 # Turn on notifications
 
-Notifications reach you while the board is closed. Each device has a switch.
+Notifications reach you while the board is closed.
 
 ## Turn them on
 
 1. Open **Settings**, then **Notifications**.
-2. Press **Notifications on this device**. When your browser asks, choose
-   **Allow**.
+2. Press **Notifications on this device**. Choose **Allow** when asked.
 3. Press **Send a test**.
 
 Press it again to stop.
@@ -35,13 +34,15 @@ Press it again to stop.
 - **Your pull request gets a merge conflict.**
 - **Someone [mentions or assigns you](mentions-and-review-requests-under-needs-you.md#notifications)**
   (Forgejo).
+- **A vulnerability is reported privately** (GitHub).
 
 The three about your pull request skip drafts, dependency updates, hidden pull
 requests, and anything already open. On GitHub, they need a linked account.
 
-Runners, mirrors and mentions are checked every 15 minutes, so allow half an
-hour. Runners and mirrors stay quiet when hidden under **Needs you**, in a
-repository ignored for pull requests, or already broken at start-up.
+Runners, mirrors, mentions and reports are checked every 15 minutes, so allow
+half an hour. Runners, mirrors and reports stay quiet when hidden under
+**Needs you** or ignored for pull requests; runners and mirrors also when
+broken at start-up.
 
 A notice names the repository and what happened, never a title. Tap it for the
 pull request, a mention's line under **Needs you**, or the repository on
@@ -49,14 +50,14 @@ pull request, a mention's line under **Needs you**, or the repository on
 
 **The dashboard estimates this.** It compares reads, so a quickly reverted
 change can be missed. A webhook redelivered after a restart notifies again,
-except scheduled runs and approvals.
+except scheduled runs, approvals and reports.
 
 ## On an iPhone or iPad
 
 Both only notify from a Home Screen web app.
 
 1. In Safari, choose Share, **Add to Home Screen**.
-2. Open Forge Board from there and sign in again.
+2. Open Forge Board there and sign in.
 3. Turn notifications on in **Settings**, then **Notifications**.
 
 ## If the browser is blocking them
