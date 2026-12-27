@@ -1,14 +1,14 @@
 # Mentions and review requests under Needs you
 
-An unread Forgejo notification can put a line in the **Needs you** card on the
-[Branches page](read-the-branches-page.md). It shows on a repository you track,
+An unread Forgejo notification can put a line on the
+[Needs you page](open-what-needs-you.md). It shows on a repository you track,
 for an issue or pull request that:
 
 - mentions you
 - has you as an assignee
 - asks for your own review. A request made of a team doesn't count.
 
-Each item gets one line, after the card's other lines, newest first. **Open**
+Each item gets one line, after the other lines, newest first. **Open**
 goes to it on Forgejo. Read it there, or mark it done, and the line goes the next
 time the page reads. The dashboard never marks anything as read. It reuses what
 it read for a minute, so give it that long.

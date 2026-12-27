@@ -7703,7 +7703,7 @@ paths:
       x-sdk-excluded: "Cookie-session only: the spec refuses a personal API token with 403."
       summary: The open secret scanning alerts of the followed repositories
       description: |
-        What the "Needs you" card on the Main branches page lists: each open
+        What the "Needs you" page lists: each open
         secret scanning alert of a GitHub repository the board follows. A
         repository ignored for pull requests is left out, as on that page. A
         Forgejo repository has no such alerts.
@@ -7812,7 +7812,7 @@ paths:
       x-sdk-excluded: "Cookie-session only: the spec refuses a personal API token with 403."
       summary: The deploy keys, collaborators and public repositories added
       description: |
-        What the "Needs you" card lists after secrets and vulnerability reports:
+        What the "Needs you" page lists after secrets and vulnerability reports:
         a private repository made public, a deploy key added, a collaborator
         added. On GitHub each arrives as a webhook delivery. Forgejo sends none,
         so its repositories' keys, collaborators and visibility are read about
@@ -8055,6 +8055,35 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /api/v1/needs-you/refresh:
+    post:
+      operationId: refreshNeedsYou
+      x-mcp-excluded: "Cookie-session only, like the lists it reads."
+      x-sdk-excluded: "Cookie-session only, like the lists it reads."
+      summary: Read the Needs you lists again
+      description: |
+        Reads every list that `countsByKind.needsYou` counts from the forges
+        again, past what is kept, and answers when it is done. A list that
+        still can't be read stays in `unread`. A signed-in browser session
+        only.
+      tags: [dashboard]
+      security: [{ cookieAuth: [] }]
+      responses:
+        "204":
+          description: The lists were read.
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: A personal API token was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /api/v1/code-scanning-alerts:
     get:
       operationId: listCodeScanningAlerts
@@ -8124,7 +8153,7 @@ paths:
       x-sdk-excluded: "Cookie-session only: the spec refuses a personal API token with 403."
       summary: The vulnerabilities privately reported against the followed repositories
       description: |
-        What the "Needs you" card on the Main branches page lists: each
+        What the "Needs you" page lists: each
         vulnerability someone reported privately against a GitHub repository
         the board follows, still waiting for its owner's answer. A repository
         ignored for pull requests is left out, as on that page. A Forgejo
@@ -8299,7 +8328,7 @@ paths:
       x-sdk-excluded: "Cookie-session only: the spec refuses a personal API token with 403."
       summary: The push mirrors of the followed repositories that are failing
       description: |
-        What the "Needs you" card on the Main branches page lists: each Forgejo
+        What the "Needs you" page lists: each Forgejo
         push mirror whose last sync failed, in a repository the board follows.
         A repository ignored for pull requests is left out. GitHub has no push
         mirrors.
@@ -8359,8 +8388,8 @@ paths:
   /api/v1/push-mirrors/sync:
     post:
       operationId: syncPushMirrors
-      x-mcp-excluded: "Drives the signed-in person's Needs you card."
-      x-sdk-excluded: "Drives the signed-in person's Needs you card."
+      x-mcp-excluded: "Drives the signed-in person's Needs you page."
+      x-sdk-excluded: "Drives the signed-in person's Needs you page."
       summary: Sync every push mirror of a followed Forgejo repository now
       description: |
         Asks Forgejo to sync all of a repository's push mirrors, then waits up
@@ -8430,7 +8459,7 @@ paths:
       x-sdk-excluded: "Cookie-session only: the spec refuses a personal API token with 403."
       summary: The self-hosted runners of the followed repositories that have been offline
       description: |
-        What the "Needs you" card on the Main branches page lists: each
+        What the "Needs you" page lists: each
         self-hosted runner registered on a followed repository itself, on
         GitHub or Forgejo, that two reads in a row saw offline. Runners of an
         organization or of the whole instance are not listed. An ephemeral
@@ -17068,7 +17097,8 @@ components:
         each is shown. Pull requests are grouped by their `kind`, and leave out
         ignored repos, drafts and hidden pull requests whatever `includeDrafts`
         and `includeHidden` ask for. Always present, with zeros when there is
-        nothing. Main branches aren't counted: a client counts the rows.
+        nothing. Main branches aren't counted: a client counts the rows,
+        apart from the failed runs and deployments in `needsYou`.
         `leakedSecrets` is the one fact about them: how many open leaked
         secrets the followed repositories have, for the key on the Branches
         link. It is a count only; the alerts are served to a signed-in session
@@ -17076,6 +17106,8 @@ components:
         milestones are open.
       required: [regular, dependency, release, issues, leakedSecrets]
       properties:
+        needsYou:
+          $ref: "#/components/schemas/NeedsYouCount"
         regular:
           $ref: "#/components/schemas/NavPullRequestCount"
         dependency:
@@ -17102,6 +17134,46 @@ components:
             it costs the forge nothing. Absent while some repository is still
             unread and no open milestone is known, so a client shows no number
             rather than a zero it would have to take back.
+
+    NeedsYouCount:
+      type: object
+      description: |
+        How much needs the account, for the number beside the avatar. Left out
+        until every list has been read once, so an unread list never looks like
+        nothing to do. MCP's `get_dashboard` leaves it out, like the lists it
+        counts.
+      required: [total, urgent, unread]
+      properties:
+        total:
+          type: integer
+          minimum: 0
+          description: Open lines, hidden and dismissed ones left out.
+        urgent:
+          type: integer
+          minimum: 0
+          description: >-
+            The open lines that report something broken or exposed. A forge
+            notification and an access token running out only warn.
+        unread:
+          type: array
+          description: |
+            The lists that could not be read in full. Their last lines are still
+            counted, so `total` covers what is known. A list the forge refuses,
+            for a missing permission or a feature that is off, is not named.
+          items:
+            $ref: "#/components/schemas/NeedsYouList"
+
+    NeedsYouList:
+      type: string
+      enum:
+        - leaked-secrets
+        - vulnerability-reports
+        - offline-runners
+        - access-changes
+        - push-mirrors
+        - forge-notifications
+        - main-branches
+        - access-tokens
 
     HiddenDraftsByKind:
       type: object

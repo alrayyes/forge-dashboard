@@ -46,5 +46,5 @@ func (s *Service) MirrorFailed(ctx context.Context, forge dashboard.Forge, repo,
 // lineURL opens one line under Needs you: the item of repo the board lists
 // under kind.
 func lineURL(kind string, forge dashboard.Forge, repo, item string) string {
-	return "/?" + url.Values{"line": {fmt.Sprintf("%s:%s:%s:%s", kind, forge, repo, item)}}.Encode()
+	return needsYouURL + "?" + url.Values{"line": {fmt.Sprintf("%s:%s:%s:%s", kind, forge, repo, item)}}.Encode()
 }

@@ -1,5 +1,5 @@
 // The one entry to the filters feature. It exports the phone's Filters sheet
-// and its chips for what is filtered, the note for saved picks the
+// and its chips for what is filtered, the one row of kind pills (KindFilter), the note for saved picks the
 // page doesn't offer, the Auto-merge choice, the Issues page's title rule, the
 // title search, the sort and grouping selects, the Created and Updated filters
 // and `drawListControls`, which shows or hides them, the quick filter pills
@@ -46,6 +46,7 @@ export { wireFilterControls } from './filter-controls.js';
 export { createFilterSheet } from './filter-sheet.js';
 export { default as GroupSelect } from './GroupSelect.svelte';
 export { default as HeldPicks } from './HeldPicks.svelte';
+export { default as KindFilter } from './KindFilter.svelte';
 export { drawListControls } from './list-controls.js';
 export {
   failingFilters,

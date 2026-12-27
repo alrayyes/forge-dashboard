@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -263,11 +264,12 @@ func TestGitHubAppUnaccepted_NeedsTheOwnersSession(t *testing.T) {
 type grantVerifier struct {
 	*fakeAppVerifier
 	grants map[int64]api.InstallationGrant
+	down   *atomic.Bool
 }
 
 func (v grantVerifier) InstallationPermissions(_ context.Context, _ int64, _ string, id int64) (api.InstallationGrant, error) {
 	grant, ok := v.grants[id]
-	if !ok {
+	if !ok || v.down != nil && v.down.Load() {
 		return api.InstallationGrant{}, api.ErrGitHubAppUnreachable
 	}
 

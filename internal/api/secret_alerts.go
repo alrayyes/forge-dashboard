@@ -26,11 +26,8 @@ func handleSecretAlerts(deps Deps) http.HandlerFunc {
 // board follows. No GitHub connection, or a source that can't read them, has
 // none. Forgejo has no secret scanning. read is the repositories that answered.
 func readFollowedSecretAlerts(ctx context.Context, deps Deps) (alerts []dashboard.SecretAlert, read []string, serr *statusError) {
-	reader, repos, ok, serr := followedGitHubReader[dashboard.SecretAlertReader](ctx, deps)
-	if !ok {
-		return []dashboard.SecretAlert{}, nil, serr
-	}
-	alerts, read = dashboard.ReadSecretAlerts(ctx, reader, repos)
-
-	return alerts, read, nil
+	return readFollowedList(ctx, deps, listLeakedSecrets, settings.HiddenSecretAlert, dashboard.ReadSecretAlerts,
+		func(a dashboard.SecretAlert) (dashboard.Forge, string, string) {
+			return dashboard.ForgeGitHub, a.Repo, a.HideID
+		})
 }

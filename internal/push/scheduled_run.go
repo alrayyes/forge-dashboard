@@ -14,6 +14,6 @@ func (s *Service) ScheduledRunFailed(ctx context.Context, run dashboard.Schedule
 	s.notify(ctx, func(p Preferences) bool { return p.ScheduledRunFailed }, Payload{
 		Title: run.Repo + ": a scheduled run failed", Body: openBoard,
 		Tag: fmt.Sprintf("scheduled:%s:%s:%s", run.Forge, run.Repo, run.Workflow),
-		URL: branchURL(run.Forge, run.Repo),
+		URL: needsYouURL,
 	})
 }

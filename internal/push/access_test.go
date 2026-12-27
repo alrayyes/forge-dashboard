@@ -28,7 +28,7 @@ func TestService_AnAccessNoticeNamesTheRepositoryAndWhatHappened(t *testing.T) {
 		assert.Equal(t, title, got.Title)
 		assert.NotContains(t, got.Title+got.Body, "demo-build-server", "never a title or a name")
 		assert.Equal(t, "access:github/octo-demo/widgets/"+string(kind)+"/7", got.Tag)
-		assert.Equal(t, "/?access=github%2Focto-demo%2Fwidgets%2F"+string(kind)+"%2F7", got.URL)
+		assert.Equal(t, "/needs-you.html?access=github%2Focto-demo%2Fwidgets%2F"+string(kind)+"%2F7", got.URL)
 	}
 }
 

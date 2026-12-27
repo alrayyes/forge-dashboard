@@ -19,7 +19,7 @@ func TestService_AFailedDeploymentNoticeNamesTheRepositoryAndOpensItsLine(t *tes
 	got := sender.sent[0].payload
 	assert.Equal(t, "octo-demo/widgets: a deployment failed", got.Title)
 	assert.Equal(t, "deployment:github:octo-demo/widgets:production", got.Tag)
-	assert.Equal(t, "/?line=deployment%3Agithub%3Aocto-demo%2Fwidgets%3Aproduction", got.URL)
+	assert.Equal(t, "/needs-you.html?line=deployment%3Agithub%3Aocto-demo%2Fwidgets%3Aproduction", got.URL)
 }
 
 func TestService_FailedDeploymentsTurnedOffSendNothing(t *testing.T) {

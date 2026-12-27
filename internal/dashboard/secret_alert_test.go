@@ -30,7 +30,8 @@ func TestReadSecretAlerts_NewestFirstAcrossRepositories(t *testing.T) {
 	}
 	reader := secretReader{"o/a": {at("o/a", 1)}, "o/b": {at("o/b", 3), at("o/b", 2)}}
 
-	got, read := dashboard.ReadSecretAlerts(t.Context(), reader, []string{"o/a", "o/b", "o/broken", "no-slash"})
+	got, read, failed := dashboard.ReadSecretAlerts(t.Context(), reader, []string{"o/a", "o/b", "o/broken", "no-slash"})
+	assert.True(t, failed, "one repository's read failed")
 
 	want := []dashboard.SecretAlert{at("o/b", 3), at("o/b", 2), at("o/a", 1)}
 	for i := range want {
@@ -43,7 +44,7 @@ func TestReadSecretAlerts_NewestFirstAcrossRepositories(t *testing.T) {
 func TestReadSecretAlerts_NoneIsAnEmptyList(t *testing.T) {
 	t.Parallel()
 
-	got, _ := dashboard.ReadSecretAlerts(t.Context(), secretReader{}, nil)
+	got, _, _ := dashboard.ReadSecretAlerts(t.Context(), secretReader{}, nil)
 
 	assert.NotNil(t, got)
 }

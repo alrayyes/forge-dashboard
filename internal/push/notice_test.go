@@ -25,10 +25,10 @@ func TestNoticePayload_NamesTheRepoAndWhatHappenedNeverATitle(t *testing.T) {
 
 	assert.Equal(t, push.Payload{
 		Title: "o/r: you were mentioned", Body: "Issue #4",
-		Tag: "notice:forgejo:o/r#4", URL: "/?notice=forgejo%3Ao%2Fr%234",
+		Tag: "notice:forgejo:o/r#4", URL: "/needs-you.html?notice=forgejo%3Ao%2Fr%234",
 	}, mention)
 	assert.Equal(t, push.Payload{
 		Title: "o/r: you were assigned", Body: "Pull request #4",
-		Tag: "notice:forgejo:o/r#4", URL: "/?notice=forgejo%3Ao%2Fr%234",
+		Tag: "notice:forgejo:o/r#4", URL: "/needs-you.html?notice=forgejo%3Ao%2Fr%234",
 	}, assigned)
 }

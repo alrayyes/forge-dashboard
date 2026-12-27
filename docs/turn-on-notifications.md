@@ -48,7 +48,7 @@ under **Needs you** or ignored for pull requests; all but reports also when
 broken before start-up.
 
 A notice names the repository and what happened, never a title. Tap it for the
-pull request, a line under **Needs you**, or the repository on **Branches**.
+pull request, **Needs you**, or the repository on **Branches**.
 
 **The dashboard estimates this.** It compares reads, so a quickly reverted
 change can be missed. A webhook redelivered after a restart notifies again,

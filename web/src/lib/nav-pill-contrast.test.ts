@@ -104,6 +104,8 @@ const KNOWN = [
 const PILL_SELECTOR =
   /\.nav-(?:pills|total|failed|running|queued|passed|cancelled|awaiting|none)\b/;
 
+const BELL = '.needs-you-link';
+
 type Rule = { selectors: string[]; body: string };
 
 // Every innermost `selectors { declarations }` rule, media queries included.
@@ -132,7 +134,10 @@ function pillColours(source: string): {
   const colours = new Map<string, string>();
   const problems: string[] = [];
   for (const { selectors, body } of rules(source)) {
-    const touches = selectors.filter((sel) => PILL_SELECTOR.test(sel));
+    // The bell's pill has its own tints, measured below.
+    const touches = selectors.filter(
+      (sel) => PILL_SELECTOR.test(sel) && !sel.startsWith(BELL),
+    );
     if (touches.length === 0) continue;
     const color = declared(body, 'color');
     const exact = touches.find((sel) => /^\.nav-(?!pills\b)[a-z]+$/.test(sel));
@@ -222,6 +227,51 @@ describe('nav pill marker colours', () => {
           resolve(`var(${tint})`, theme),
         );
         expect(r).toBeGreaterThanOrEqual(3);
+      });
+    }
+  }
+});
+
+// The bell's number (#8875): red when something broke, amber when only people
+// ask. It sits on its tint, or on --surface where the pill rides the corner.
+describe('bell pill colours', () => {
+  const states = [
+    ['urgent', '--critical', '--critical-bg'],
+    ['people', '--warning', '--warning-bg'],
+  ] as const;
+  const painted = rules(css).flatMap(({ selectors, body }) =>
+    selectors
+      .filter((sel) => sel.startsWith(BELL) && PILL_SELECTOR.test(sel))
+      .flatMap((sel) =>
+        ['color', 'background', 'opacity'].flatMap((prop) => {
+          const value = declared(body, prop);
+          return value === undefined ? [] : [`${sel} ${prop} ${value}`];
+        }),
+      ),
+  );
+
+  test('paints the pill with these colours and no others', () => {
+    expect([...painted].sort()).toEqual(
+      states
+        .flatMap(([state, ink, tint]) => [
+          `${BELL}.${state} .nav-pills background var(${tint})`,
+          `${BELL}.${state} .nav-pills background var(--surface)`,
+          `${BELL}.${state} .nav-total color var(${ink})`,
+        ])
+        .sort(),
+    );
+  });
+
+  for (const [state, ink, tint] of states) {
+    for (const [name, theme] of themes) {
+      test(`the ${state} number reads at 4.5:1 in the ${name} theme`, () => {
+        for (const behind of [tint, '--surface']) {
+          const r = ratio(
+            resolve(`var(${ink})`, theme),
+            resolve(`var(${behind})`, theme),
+          );
+          expect(r).toBeGreaterThanOrEqual(4.5);
+        }
       });
     }
   }

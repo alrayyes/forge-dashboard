@@ -20,7 +20,7 @@ func TestService_AFailedScheduledRunNamesTheRepoAndOpensIt(t *testing.T) {
 	assert.Equal(t, "octo-demo/widgets: a scheduled run failed", got.Title)
 	assert.Equal(t, "Open Forge Board to see it", got.Body)
 	assert.Equal(t, "scheduled:github:octo-demo/widgets:nightly.yml", got.Tag)
-	assert.Equal(t, "/?repo=github%3Aocto-demo%2Fwidgets", got.URL)
+	assert.Equal(t, "/needs-you.html", got.URL)
 }
 
 func TestService_TheScheduledRunKindTurnedOffSendsNothing(t *testing.T) {

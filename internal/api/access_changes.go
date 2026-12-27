@@ -57,6 +57,10 @@ func handleAccessChangeDismissal(deps Deps, restore bool) http.HandlerFunc {
 			slog.Error("changing an access change failed", "error", err)
 			(&statusError{status: http.StatusInternalServerError, message: "could not save the change", cause: err}).write(w, r)
 		default:
+			// The count leaves dismissed changes out, so a stream has to be told.
+			if deps.Service != nil {
+				deps.Service.Republish()
+			}
 			w.WriteHeader(http.StatusNoContent)
 		}
 	}
