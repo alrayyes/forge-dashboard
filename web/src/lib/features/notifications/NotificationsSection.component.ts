@@ -26,6 +26,7 @@ const CHOICES = {
   deploymentFailed: true,
   actionsAllowanceLow: true,
   vulnerabilityReported: true,
+  accessChanged: true,
 };
 const SUB = {
   endpoint: 'https://push.example.test/abc',
@@ -306,6 +307,7 @@ test('the newer switches show what is saved and turn off', async () => {
     'A deployment fails',
     'Included Actions use runs low',
     'A vulnerability is reported privately',
+    'A deploy key or collaborator is added, or a repository goes public',
   ]) {
     expect(named(label).getAttribute('aria-checked')).toBe('true');
     named(label).click();
@@ -326,6 +328,7 @@ test('the newer switches show what is saved and turn off', async () => {
     deploymentFailed: false,
     actionsAllowanceLow: false,
     vulnerabilityReported: false,
+    accessChanged: false,
   });
   await clean();
 });

@@ -104,7 +104,9 @@ function draw(
     onhide?: (items: HideItem[], days?: number) => Promise<boolean>;
     onrestore?: (items: HideItem[]) => Promise<boolean>;
     notifications?: ForgeNotification[];
-    asked?: { forge: string; fullName: string; number: number };
+    asked?:
+      | { forge: string; fullName: string; number: number }
+      | { accessId: string };
     onasked?: () => void;
   } = {},
 ) {
@@ -1003,6 +1005,27 @@ const mention = (number: number, hidden = false): ForgeNotification => ({
   at: new Date(Date.now() - 3600_000).toISOString(),
   hideId: `event-${number}`,
   hidden,
+});
+
+test('the line a tapped access notice asked for is shown and focused', async () => {
+  let done = 0;
+  draw(
+    [],
+    [],
+    [
+      access('public'),
+      access('deployKey', { subject: 'demo-ci' }),
+      access('collaborator', { subject: 'demo-user' }),
+      access('public', { id: 'public-9', fullName: 'demo-lab/asked' }),
+    ],
+    { asked: { accessId: 'public-9' }, onasked: () => done++ },
+  );
+
+  await expect
+    .poll(() => document.activeElement?.textContent ?? '')
+    .toContain('demo-lab/asked');
+  expect(document.activeElement?.tagName).toBe('LI');
+  expect(done).toBe(1);
 });
 
 test.each([

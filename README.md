@@ -253,7 +253,8 @@ notifications; it caches nothing. To turn them on, see
   GitHub these come from the webhook and need the **`Deployments: Read-only`**
   and **`Members: Read-only`** (organization) permissions for the first two. On
   Forgejo they come from an hourly read of repositories the account owns or
-  administers. Nothing of a key is stored. See
+  administers. Nothing of a key is stored. A new line can
+  [notify your devices](docs/turn-on-notifications.md). See
   [Review new access](docs/review-new-access.md).
 - **Optional: package pills.** A repo's row shows a small pill beside its
   release tag for each kind of package (npm, container, …) published for that

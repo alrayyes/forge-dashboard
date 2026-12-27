@@ -106,6 +106,8 @@ type Store struct {
 	// etagBytes is the total size of the cached bodies, kept up to date by
 	// every save and eviction instead of measured from the table each time.
 	etagBytes int
+	// accessObserver is told of each new access change (see OnAccessChange).
+	accessObserver func(dashboard.AccessChange)
 }
 
 // NewStore wraps db, encrypting and decrypting every token field through

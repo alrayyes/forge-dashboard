@@ -65,6 +65,9 @@ type Preferences struct {
 	// VulnerabilityReported is a vulnerability privately reported to a
 	// repository.
 	VulnerabilityReported bool `json:"vulnerabilityReported"`
+	// AccessChanged is a new deploy key or collaborator, or a repository made
+	// public.
+	AccessChanged bool `json:"accessChanged"`
 }
 
 // DefaultPreferences is what the owner hears about until they choose: all but
@@ -77,6 +80,7 @@ func DefaultPreferences() Preferences {
 		MentionedOrAssigned: true,
 		DeploymentFailed:    true,
 		ActionsAllowanceLow: true, VulnerabilityReported: true,
+		AccessChanged: true,
 	}
 }
 

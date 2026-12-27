@@ -54,7 +54,8 @@ export type EventKey =
   | 'mentionedOrAssigned'
   | 'deploymentFailed'
   | 'actionsAllowanceLow'
-  | 'vulnerabilityReported';
+  | 'vulnerabilityReported'
+  | 'accessChanged';
 
 export interface EventChoice {
   key: EventKey;
@@ -153,6 +154,12 @@ export const EVENT_CHOICES: readonly EventChoice[] = [
     key: 'vulnerabilityReported',
     label: 'A vulnerability is reported privately',
     hint: 'Once per report. Not for the ones already waiting.',
+    heard: true,
+  },
+  {
+    key: 'accessChanged',
+    label: 'A deploy key or collaborator is added, or a repository goes public',
+    hint: 'Once each. Not for what was already there.',
     heard: true,
   },
 ];

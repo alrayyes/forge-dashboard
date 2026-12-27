@@ -27,17 +27,27 @@ const accessChangesSchema = `
 	);
 `
 
+// OnAccessChange has observe told of each change RecordAccessChange stores for
+// the first time. It is called on the recording goroutine, so it must not
+// block. Call before anything records.
+func (s *Store) OnAccessChange(observe func(dashboard.AccessChange)) {
+	s.accessObserver = observe
+}
+
 // RecordAccessChange stores c. One already stored under the same ID is left as
 // it is, so a delivery the forge sends twice neither doubles the line nor
 // brings back one the owner dismissed.
 func (s *Store) RecordAccessChange(ctx context.Context, c dashboard.AccessChange) error {
-	_, err := s.db.ExecContext(ctx, `
+	res, err := s.db.ExecContext(ctx, `
 		INSERT INTO access_changes (id, forge, repo_full_name, kind, subject, can_write, at, url)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (id) DO NOTHING`,
 		c.ID, string(c.Forge), c.Repo, string(c.Kind), c.Subject, c.CanWrite, c.At.UTC(), c.URL)
 	if err != nil {
 		return fmt.Errorf("settings: record access change: %w", err)
+	}
+	if n, err := res.RowsAffected(); err == nil && n == 1 && s.accessObserver != nil {
+		s.accessObserver(c)
 	}
 
 	return nil

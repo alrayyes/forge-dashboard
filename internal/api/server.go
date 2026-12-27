@@ -209,6 +209,10 @@ type Deps struct {
 	// answers the notification routes 503.
 	Push *push.Service
 
+	// ReadAccess starts the hourly access read for the notification watch.
+	// Nil is Service's.
+	ReadAccess func(context.Context)
+
 	// PublicOrigin is this instance's own externally-reachable origin
 	// (RP_ORIGIN — the same value WebAuthn's relying-party config
 	// already requires be set correctly, reused rather than adding a

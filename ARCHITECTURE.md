@@ -662,13 +662,13 @@ One Go binary serves all of it. `web/` builds to static files that
 
 `internal/push` tells the owner's devices about what needs them. A browser
 subscribes with the server's VAPID public key and `PUT`s the subscription to
-`/api/v1/settings/notifications/subscription`. The fifteen choices (a main branch
+`/api/v1/settings/notifications/subscription`. The sixteen choices (a main branch
 goes red, it is green again, a review is requested, a security alert opens, a
 run waits for approval, a scheduled run fails, a runner goes offline, a push
 mirror starts failing, a deployment fails, your own pull request gets changes
 requested, fails its checks or conflicts, a mention or assignment, an
-account's included Actions use running low, a private vulnerability report)
-apply to every device alike.
+account's included Actions use running low, a private vulnerability report, a
+repository's access growing) apply to every device alike.
 `GET` and `PUT` on `/api/v1/settings/notifications` read and save them. The
 routes take a browser session only. `internal/settings` keeps the devices, the
 choices and the key pair, with the private key sealed with `ENCRYPTION_KEY`.
@@ -1000,6 +1000,19 @@ in the database. A repository's first answer is silent, a refused or failed read
 says nothing, and a hidden report is marked told. While GitHub is starting,
 unreachable or missing an installation, only an ignored repository is forgotten.
 The notice opens the repository's security alerts.
+
+### Notices about access changes
+
+`internal/settings` tells an observer of each access change it records for the
+first time, so a webhook delivery and the Forgejo read share one trigger, and a
+redelivery, a dismissed line or a restart sends nothing again.
+`cmd/forge-dashboard` sends the notice off that goroutine; it opens
+`/?access=<id>`, the line under Needs you. Forgejo sends no event and scheduled
+refreshes rest while no page is open, so the waiting watch also asks for the
+hourly access read (`Service.ReadAccess`) while a device is subscribed and the
+switch is on. That read takes the repository's visibility itself, because the
+board's snapshot can be old. A change made while the server was down is told at
+the next read.
 
 ### Notices about failed deployments
 
