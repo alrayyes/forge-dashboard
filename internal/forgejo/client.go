@@ -921,8 +921,12 @@ func (c *Client) MergePullRequest(ctx context.Context, owner, name string, numbe
 			return fmt.Errorf("%w: %w", dashboard.ErrHeadMoved, c.forgejoError(ctx, http.MethodPost, mergePath, resp, err))
 		}
 		c.rememberConflict(owner, name, number, err)
+		mergeErr := c.forgejoError(ctx, http.MethodPost, mergePath, resp, err)
+		if resp != nil && resp.StatusCode == http.StatusInternalServerError && c.nothingToMerge(ctx, owner, name, number) {
+			return fmt.Errorf("%w: %w", dashboard.ErrNothingToMerge, mergeErr)
+		}
 
-		return c.forgejoError(ctx, http.MethodPost, mergePath, resp, err)
+		return mergeErr
 	}
 
 	return nil

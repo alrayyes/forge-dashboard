@@ -20,6 +20,10 @@ A pull request that isn't empty is never touched, and neither is an empty one
 without auto-merge armed. The dashboard doesn't close an empty pull request.
 Close it yourself on the forge once you've checked that nothing is missing.
 
+A change can also reach the base branch through another pull request without
+this one reading as empty. You find that out when you merge it. See
+[When an action is refused](when-an-action-is-refused.md#nothing-left-to-merge).
+
 ## While the cancel is still pending
 
 Until the cancel goes through, the auto-merge line reads
