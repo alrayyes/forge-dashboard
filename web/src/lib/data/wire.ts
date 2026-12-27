@@ -42,6 +42,8 @@ export type PullRequestItem = FilterableItem &
       | 'lastCommentAt'
       | 'lastCommentIsMe'
       | 'baseBranch'
+      | 'headBranch'
+      | 'crossRepository'
       | 'conflictConfirmed'
       | 'headSha'
       | 'conflictFiles'

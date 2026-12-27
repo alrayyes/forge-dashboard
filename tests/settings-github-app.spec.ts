@@ -80,7 +80,9 @@ for (const [width, scheme] of [
     await page.goto('/settings.html#connections');
 
     const section = page.locator('.github-app');
-    await expect(section.getByText('demo-forge-board')).toBeVisible();
+    await expect(
+      section.getByText('demo-forge-board', { exact: true }),
+    ).toBeVisible();
     await expectNoViolations(page);
 
     await section.getByRole('button', { name: 'Remove saved app' }).click();
@@ -194,6 +196,7 @@ test('the app card waits for the settings to be read', async ({ page }) => {
 
 for (const [width, scheme] of [
   [390, 'light'],
+  [768, 'light'],
   [1280, 'dark'],
 ] as const) {
   test(`an app entered by hand is checked, marked and saved, ${width}px ${scheme}`, async ({
@@ -204,9 +207,13 @@ for (const [width, scheme] of [
     const methods = await answerApp(page, status({ app: null }), undefined, {
       code: 400,
       json: {
-        error: 'The private key does not belong to this App ID.',
+        error: 'GitHub did not accept privateKey for this clientId.',
         field: 'privateKey',
       },
+    });
+    const sent: unknown[] = [];
+    page.on('request', (request) => {
+      if (request.method() === 'PUT') sent.push(request.postDataJSON());
     });
     await page.goto('/settings.html#connections');
 
@@ -220,21 +227,23 @@ for (const [width, scheme] of [
     );
     await expectNoViolations(page);
 
+    // No App ID to type: GitHub says it (#8409).
+    await expect(section.getByLabel('App ID')).toHaveCount(0);
+
     // Nothing typed: every field says so, beside itself, and none is sent.
     await section.getByRole('button', { name: 'Save GitHub App' }).click();
-    await expect(section.getByLabel('App ID')).toBeFocused();
-    await expect(section.getByLabel('App ID')).toHaveAttribute(
+    await expect(section.getByLabel('Client ID')).toBeFocused();
+    await expect(section.getByLabel('Client ID')).toHaveAttribute(
       'aria-invalid',
       'true',
     );
-    await expect(section.getByLabel('App ID')).toHaveAccessibleDescription(
-      /Enter the App ID/,
+    await expect(section.getByLabel('Client ID')).toHaveAccessibleDescription(
+      /Enter the Client ID/,
     );
     expect(methods).toEqual(['GET']);
     await expectNoViolations(page);
 
     // The server refuses the key: the message sits beside the key.
-    await section.getByLabel('App ID').fill('42');
     await section.getByLabel('Client ID').fill('Iv1.demo');
     await section.getByLabel('Client secret').fill('shh');
     await section
@@ -245,9 +254,18 @@ for (const [width, scheme] of [
     await section.getByRole('button', { name: 'Save GitHub App' }).click();
     await expect(section.getByLabel('Private key')).toBeFocused();
     await expect(section.getByLabel('Private key')).toHaveAccessibleDescription(
-      /does not belong to this App ID/,
+      /did not accept Private key for this Client ID/,
     );
     expect(methods).toEqual(['GET', 'PUT']);
+    expect(sent).toEqual([
+      {
+        clientId: 'Iv1.demo',
+        clientSecret: 'shh',
+        privateKey:
+          '-----BEGIN RSA PRIVATE KEY-----\nabc\n-----END RSA PRIVATE KEY-----',
+        webhook: false,
+      },
+    ]);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth,

@@ -902,6 +902,7 @@ func buildSourcesWith(cacheSet *githubCacheSet, authStore *auth.Store, requestLo
 	// One cache for every client this closure builds: a login or a settings
 	// save builds new clients, and they pick up what the old ones learned.
 	advisoryCache := forgejo.NewAdvisoryCache()
+	noticeCache := forgejo.NewNoticeCache()
 	// One status page reader too, so a burst of failing clients makes one
 	// request (#3633).
 	status := githubstatus.New(githubStatusURL, nil)
@@ -918,7 +919,7 @@ func buildSourcesWith(cacheSet *githubCacheSet, authStore *auth.Store, requestLo
 			sources = append(sources, src)
 		}
 
-		if src := buildForgejoSource(c, forgejoDeps{recorder: recorder, scanner: scanner, cache: advisoryCache, stats: stats, linked: linked, scheduled: scheduled}); src != nil {
+		if src := buildForgejoSource(c, forgejoDeps{recorder: recorder, scanner: scanner, cache: advisoryCache, notices: noticeCache, stats: stats, linked: linked, scheduled: scheduled}); src != nil {
 			sources = append(sources, src)
 		}
 
@@ -931,6 +932,7 @@ type forgejoDeps struct {
 	recorder requestlog.Recorder
 	scanner  forgejo.AdvisoryScanner
 	cache    *forgejo.AdvisoryCache
+	notices  *forgejo.NoticeCache
 	stats    *apistats.Counters
 	linked   *oauth.Forgejo
 	// scheduled keeps the scheduled runs a client's reads see.
@@ -963,6 +965,7 @@ func buildForgejoSource(c settings.Credentials, d forgejoDeps) dashboard.Source 
 	client.SetAdvisoryScanner(d.scanner)
 	client.SetScheduledRunRecorder(d.scheduled)
 	client.ShareAdvisoryCache(d.cache)
+	client.ShareNoticeCache(d.notices, c.ForgejoAccount)
 	client.SetStats(d.stats, credential)
 	if c.WebhookToken != "" {
 		client.SetWebhookPath("/api/webhooks/forgejo/" + c.WebhookToken)

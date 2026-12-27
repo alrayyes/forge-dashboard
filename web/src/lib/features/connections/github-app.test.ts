@@ -564,7 +564,9 @@ describe('permissionInfo', () => {
   });
 
   test('says what a permission is for', () => {
-    expect(permissionInfo('actions').gives).toBe('See, rerun and cancel runs');
+    expect(permissionInfo('actions').gives).toBe(
+      'See, start, rerun and cancel runs',
+    );
     // The board cannot create or edit an issue.
     expect(permissionInfo('issues').gives).toBe(
       'Close, reopen and comment on issues',
@@ -749,6 +751,21 @@ describe('appBody', () => {
   test('sends webhook only when the box is ticked', () => {
     expect(appBody(fields)).not.toHaveProperty('webhook');
     expect(appBody({ ...fields, webhook: true })).toMatchObject({
+      webhook: true,
+    });
+  });
+
+  test('a form that does not ask for the App ID sends none (#8409)', () => {
+    const short = { ...fields, appId: undefined };
+    expect(appFormProblems(short)).toEqual({});
+    expect(appBody(short)).not.toHaveProperty('appId');
+  });
+
+  // The server turns the webhook on when neither is said.
+  test('without an App ID the webhook choice is always said (#8409)', () => {
+    const short = { ...fields, appId: undefined };
+    expect(appBody(short)).toMatchObject({ webhook: false });
+    expect(appBody({ ...short, webhook: true })).toMatchObject({
       webhook: true,
     });
   });

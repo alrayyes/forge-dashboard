@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.12.0](https://github.com/alrayyes/forge-dashboard/compare/v26.11.1...v26.12.0) (2026-12-27)
+
+
+### Features
+
+* **web:** enter an existing GitHub App without its App ID ([#8815](https://github.com/alrayyes/forge-dashboard/issues/8815)) ([3d003ae](https://github.com/alrayyes/forge-dashboard/commit/3d003ae935db2f6941cb8a257e910c2bcf3c5785))
+
 ## [26.11.1](https://github.com/alrayyes/forge-dashboard/compare/v26.11.0...v26.11.1) (2026-12-26)
 
 

@@ -133,25 +133,26 @@ func (f *Flow) Complete(ctx context.Context, state, code string) (*oauth2.Token,
 // CompleteWith is Complete for an attempt started with BeginWith. It also
 // returns the instance that attempt named.
 func (f *Flow) CompleteWith(ctx context.Context, state, code string) (*oauth2.Token, string, error) {
-	token, instance, _, err := f.complete(ctx, state, code, false)
+	token, instance, _, _, err := f.complete(ctx, state, code, false)
 
 	return token, instance, err
 }
 
 // complete is CompleteWith that also returns the client id the attempt used
-// when it was a public one (no secret), and "" otherwise.
-func (f *Flow) complete(ctx context.Context, state, code string, held bool) (*oauth2.Token, string, string, error) {
+// when it was a public one (no secret), and "" otherwise, and the scopes it
+// asked for.
+func (f *Flow) complete(ctx context.Context, state, code string, held bool) (*oauth2.Token, string, string, []string, error) {
 	a, ok := f.take(state)
 	if !ok || a.login || a.held != held {
-		return nil, "", "", ErrInvalidState
+		return nil, "", "", nil, ErrInvalidState
 	}
 
 	token, err := a.cfg.Exchange(withClient(ctx), code, oauth2.VerifierOption(a.verifier))
 	if err != nil {
-		return nil, "", "", fmt.Errorf("%w: %s", ErrExchange, redact(err))
+		return nil, "", "", nil, fmt.Errorf("%w: %s", ErrExchange, redact(err))
 	}
 
-	return token, a.instance, publicClientID(a.cfg), nil
+	return token, a.instance, publicClientID(a.cfg), a.cfg.Scopes, nil
 }
 
 // publicClientID is cfg's client id when it has no secret, and "" otherwise.
@@ -282,6 +283,8 @@ type LoginResult struct {
 	Instance string
 	Next     string
 	ClientID string
+	// Scopes is what the attempt asked for.
+	Scopes []string
 }
 
 // CompleteLogin is Complete for an attempt started with BeginLogin. browser is
@@ -304,7 +307,7 @@ func (f *Flow) CompleteLogin(ctx context.Context, state, browser, code string) (
 		return nil, LoginResult{}, exchangeFailure(err)
 	}
 
-	return token, LoginResult{Instance: a.instance, Next: a.next, ClientID: publicClientID(a.cfg)}, nil
+	return token, LoginResult{Instance: a.instance, Next: a.next, ClientID: publicClientID(a.cfg), Scopes: a.cfg.Scopes}, nil
 }
 
 // exchangeFailure is ErrExchange, wrapping ErrUnreachable too when the code

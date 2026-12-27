@@ -58,6 +58,8 @@
     // change: the pull request board passes whether the server offers
     // cancel_run, a branch has no such list and omits it.
     cancel?: { forge: string; fullName: string; allowed?: () => boolean };
+    // The branch a workflow run by hand starts from.
+    runRef?: string;
   };
 
   // Repositories whose token was refused permission to cancel, with the forge's
@@ -140,6 +142,7 @@
   } from "#lib/pipeline-excerpts.js";
   import { announceChange, checkKeys, keepOrder } from "#lib/pipeline-live.js";
   import { readKeptChecks } from "#lib/pipeline-kept.js";
+  import { createRunOffer } from "#lib/run-offer.svelte.js";
   import { tabStorage } from "#lib/tab-storage.js";
 
   let dialog: HTMLDialogElement;
@@ -155,6 +158,9 @@
   // stops listening, so a late answer does not land on a gone element.
   // A kept read still out would otherwise watch and draw after teardown, so
   // the open it belongs to is ended too.
+  const offer = createRunOffer();
+  const form = $derived(offer.form && offer.workflows ? offer.form : null);
+
   onDestroy(() => {
     // Ends the re-reads after a Cancel too.
     target = null;
@@ -458,6 +464,10 @@
     // a stray second call gets here.
     if (dialog.open) return;
     target = next;
+    offer.load({
+      ...next.repo,
+      ref: next.runRef ?? next.branch ?? "",
+    });
     staleNote = "";
     partial = false;
     excerptRun++;
@@ -753,6 +763,7 @@
     speak.clear();
     const done = target;
     target = null;
+    offer.reset();
     done?.opener?.focus();
     done?.onClose?.();
   }
@@ -1099,15 +1110,19 @@
   <DialogHeader
     class="pipeline-dialog-header"
     align="start"
-    title="Pipeline checks"
+    title={form ? "Run a workflow" : "Pipeline checks"}
     titleId="pipeline-dialog-title"
     titleClass="pipeline-dialog-title"
-    closeLabel="Close pipeline checks"
+    closeLabel={form ? "Close" : "Close pipeline checks"}
     closeClass="pipeline-dialog-close"
     onclose={() => dialog.close()}
   >
-    <p class="pipeline-dialog-subtitle">{target?.subtitle ?? ""}</p>
-    {#if headerPill && phase === "ready"}
+    <p class="pipeline-dialog-subtitle">
+      {#if form && offer.repo}{offer.repo.fullName}{offer.repo.ref
+          ? ` · ${offer.repo.ref}`
+          : ""}{:else}{target?.subtitle ?? ""}{/if}
+    </p>
+    {#if !form && headerPill && phase === "ready"}
       <p class="pipeline-dialog-live">
         <CiPill model={headerPill} />
         {#if partial}
@@ -1125,15 +1140,19 @@
         {/if}
       </p>
     {/if}
-    {#if target?.notice?.(headerPill)}
+    {#if !form && target?.notice?.(headerPill)}
       <p class="pipeline-dialog-notice">{target.notice(headerPill)}</p>
     {/if}
   </DialogHeader>
-  <p class="pipeline-paused-note" aria-live="polite" hidden={!staleNote}>
+  <p
+    class="pipeline-paused-note"
+    aria-live="polite"
+    hidden={!staleNote || !!form}
+  >
     {staleNote}
   </p>
   <p class="sr-only pipeline-live-status" aria-live="polite">{announcement}</p>
-  <div class="pipeline-dialog-body" {@attach scrollStop}>
+  <div class="pipeline-dialog-body" hidden={!!form} {@attach scrollStop}>
     {#if phase === "loading"}
       <p class="pipeline-status">Loading checks…</p>
     {:else if phase === "error"}
@@ -1207,20 +1226,67 @@
       {/each}
     {/if}
   </div>
-  {#if target && runLink}
-    <div class="pipeline-dialog-footer">
-      <a
-        class="pipeline-run-button"
-        href={runLink.url}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label="{runLinkLabel} (opens in a new tab)"
-      >
-        {#if runLink.kind !== "failed-check"}<ForgeMark
-            forge={target.repo.forge}
-          />{/if}{runLinkLabel}<ExternalLinkIcon />
-      </a>
+  {#if target && (runLink || offer.workflows || offer.problem || offer.note)}
+    <div class="pipeline-dialog-footer" hidden={!!form}>
+      {#if offer.note}
+        <p class="pipeline-run-note" id="pipeline-run-note">
+          {offer.note}
+          {#if offer.offBoard}
+            <span>
+              This board may not show it, because it runs on another branch or
+              tag.
+            </span>
+          {/if}
+        </p>
+      {/if}
+      {#if offer.problem}
+        <div class="pipeline-run-problem">
+          <p aria-live="polite">{offer.problem}</p>
+          <button type="button" class="row-action" onclick={offer.retry}>
+            Try again
+          </button>
+        </div>
+      {/if}
+      <div class="pipeline-run-actions">
+        {#if runLink}
+          <a
+            class="pipeline-run-button"
+            href={runLink.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="{runLinkLabel} (opens in a new tab)"
+          >
+            {#if runLink.kind !== "failed-check"}<ForgeMark
+                forge={target.repo.forge}
+              />{/if}{runLinkLabel}<ExternalLinkIcon />
+          </a>
+        {/if}
+        {#if offer.workflows}
+          <button
+            type="button"
+            class="pipeline-run-start"
+            aria-describedby={offer.note ? "pipeline-run-note" : undefined}
+            bind:this={offer.button}
+            onclick={offer.show}
+          >
+            Run a workflow
+          </button>
+        {/if}
+      </div>
     </div>
+  {/if}
+  {#if form && offer.repo && offer.workflows && target}
+    {@const Form = form}
+    {@const name = forgeLabel(target)}
+    <Form
+      forge={offer.repo.forge}
+      fullName={offer.repo.fullName}
+      forgeName={name}
+      startRef={offer.repo.ref}
+      initial={offer.workflows}
+      oncancel={offer.cancel}
+      onstarted={offer.reporter(name)}
+    />
   {/if}
 </dialog>
 
@@ -1228,6 +1294,52 @@
   /* The slot the board's own control is drawn into adds no box of its own. */
   .pipeline-controls {
     display: contents;
+  }
+  .pipeline-run-note,
+  .pipeline-run-problem p {
+    margin: 0 0 8px;
+    font-size: 0.78125rem;
+    color: var(--ink-2);
+    overflow-wrap: anywhere;
+  }
+  .pipeline-run-problem {
+    margin-bottom: 8px;
+  }
+  .pipeline-run-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .pipeline-run-actions > a {
+    flex: 1 1 auto;
+    width: auto;
+    justify-content: center;
+  }
+  .pipeline-run-start {
+    flex: 1 1 auto;
+    min-height: var(--tap);
+    padding: 8px 14px;
+    border: 1px solid var(--control-border);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .pipeline-run-start:hover {
+    background: var(--surface-sunken);
+  }
+  .pipeline-run-start:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  @media (width > 760px) {
+    .pipeline-run-actions > a,
+    .pipeline-run-start {
+      flex: 0 0 auto;
+    }
   }
   .pipeline-runs {
     display: flex;
