@@ -384,6 +384,7 @@ const singleUserSpecs = [
   '**/account-menu.spec.ts',
   '**/account-picture.spec.ts',
   '**/needs-you-scheduled-run.spec.ts',
+  '**/needs-you-forge-notifications.spec.ts',
 ];
 
 // A spec missing from the list would be skipped without a word, so fail the

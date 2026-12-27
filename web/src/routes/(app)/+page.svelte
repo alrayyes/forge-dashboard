@@ -207,6 +207,7 @@
     unhideNeedsYou,
     type HideItem,
     createAccessChanges,
+    createForgeNotifications,
     createOfflineRunners,
     createPushMirrors,
     createSecretAlerts,
@@ -227,6 +228,7 @@
     waitingRunCount,
     waitingSince,
     type AccessChange,
+    type ForgeNotification,
     type OfflineRunner,
     type PushMirror,
     type SecretAlert,
@@ -287,7 +289,12 @@
   const readPushMirrors = createPushMirrors(
     (mirrors) => (pushMirrors = mirrors),
   );
+  let notifications = $state.raw<ForgeNotification[]>([]);
+  const readForgeNotifications = createForgeNotifications(
+    (list) => (notifications = list),
+  );
   const readNeedsYou = () => {
+    readForgeNotifications();
     readSecretAlerts();
     readVulnerabilityReports();
     readCodeAlerts();
@@ -1260,6 +1267,8 @@
   });
 
   $effect(() => pollWhileVisible(readOfflineRunners));
+  // Reading one on the forge is what takes its line away, and no event says so.
+  $effect(() => pollWhileVisible(readForgeNotifications));
 
   // A plain click opens the item here; a modified or middle one is the
   // browser's (#6150). A row redrawn while the dialog is open can lose the
@@ -1971,6 +1980,7 @@
     waitingRuns={(runner) => waitingRunCount(runner, branches)}
     access={accessChanges}
     mirrors={pushMirrors}
+    {notifications}
     onSync={syncMirrors}
     ago={relativeTime}
     onhide={(items: HideItem[], days?: number) =>
@@ -2079,7 +2089,7 @@
         </div>
       {/if}
     {:else}
-      {#if allGreen && secretAlerts.length === 0 && vulnerabilityReports.length === 0 && offlineRunners.length === 0 && failedDeploys.length === 0 && failedSchedules.length === 0 && accessChanges.length === 0 && pushMirrors.length === 0}
+      {#if allGreen && secretAlerts.length === 0 && vulnerabilityReports.length === 0 && offlineRunners.length === 0 && failedDeploys.length === 0 && failedSchedules.length === 0 && accessChanges.length === 0 && pushMirrors.length === 0 && notifications.length === 0}
         <div class="mb-note good" data-testid="all-green">
           <p>Every default branch is passing.</p>
         </div>

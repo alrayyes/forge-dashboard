@@ -2,6 +2,7 @@
   import { defineMeta } from "@storybook/sveltekit";
   import { expect, userEvent, within } from "storybook/test";
   import type { AccessChange } from "./access-changes.js";
+  import type { ForgeNotification } from "./forge-notifications.js";
   import NeedsYou from "./NeedsYou.svelte";
   import type { PushMirror } from "./push-mirrors.js";
   import type { OfflineRunner } from "./offline-runners.js";
@@ -108,6 +109,22 @@
     }),
   ];
 
+  const notification = (
+    number: number,
+    kind: ForgeNotification["kind"],
+    title: string,
+  ): ForgeNotification => ({
+    forge: "forgejo",
+    fullName: "demo-org/infra",
+    number,
+    hideId: `notice-${number}`,
+    title,
+    kind,
+    isPullRequest: kind === "reviewRequest",
+    at: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+    url: `https://example.com/demo-org/infra/issues/${number}`,
+  });
+
   const ONE = [alert(2, "acme/auth-service", "active")];
   const MANY = [
     ...ONE,
@@ -212,6 +229,18 @@
 <Story
   name="Everything hidden"
   args={{ alerts: MANY.map((a) => ({ ...a, hidden: true })) }}
+/>
+
+<Story
+  name="Forge notifications"
+  args={{
+    alerts: [],
+    notifications: [
+      notification(97, "mention", "Update terraform to v1.12.3"),
+      notification(98, "assigned", "Rotate the demo certificate"),
+      notification(99, "reviewRequest", "Add a health check"),
+    ],
+  }}
 />
 
 <Story name="Nothing" args={{ alerts: [] }} />

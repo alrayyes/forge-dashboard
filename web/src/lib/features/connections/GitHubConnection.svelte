@@ -7,6 +7,7 @@
   import GitHubAppCard from "./GitHubAppCard.svelte";
   import type { CardView } from "./github-app.js";
   import InstallSteps from "./InstallSteps.svelte";
+  import NotificationsBox from "./NotificationsBox.svelte";
   import PrimaryLink from "./PrimaryLink.svelte";
   import SetupDetailsFailed from "./SetupDetailsFailed.svelte";
   import SignInCheck from "./SignInCheck.svelte";
@@ -345,6 +346,16 @@
         <a href="/account.html#linked-accounts">Link one in Account</a>
       </p>
     </div>
+  {/if}
+  {#if linked || settings.githubAppInstalled}
+    <NotificationsBox
+      title="Mentions, assignments and review requests aren’t shown for GitHub"
+    >
+      <p>
+        GitHub only shares notifications with a classic personal access token,
+        and the board doesn’t use one. Nothing else is affected.
+      </p>
+    </NotificationsBox>
   {/if}
 </div>
 

@@ -838,3 +838,61 @@ for (const [forge, component] of [
     expect(screen.container.contains(document.activeElement)).toBe(true);
   });
 }
+
+// Settings says why mentions and assignments aren't shown (#8763).
+
+const FORGEJO_OFF =
+  'Optional: mentions, assignments and review requests aren’t shown';
+const GITHUB_OFF =
+  'Mentions, assignments and review requests aren’t shown for GitHub';
+const linkedForgejo = {
+  forgejoOAuthConnected: true,
+  forgejoLogin: 'demo-user',
+  forgejoUrl: 'https://forge.example.test',
+};
+
+test('Forgejo linked without notifications points to Account', async () => {
+  const screen = await forgejo(linkedForgejo);
+
+  await expect
+    .element(screen.getByRole('heading', { name: FORGEJO_OFF, level: 3 }))
+    .toBeVisible();
+  await inAccount(screen, 'Turn on in Account');
+  // An inline link's padding covers the text above it.
+  const link = screen.getByRole('link', { name: 'Turn on in Account' });
+  expect(getComputedStyle(link.element()).display).not.toBe('inline');
+  await expectNoSignInControls(screen);
+  await expectNoAxeViolations(screen.container);
+});
+
+for (const [when, over] of [
+  ['with notifications on', { forgejoNotifications: true }],
+  ['with a rejected sign-in', { forgejoOAuthNeedsSignIn: true }],
+  ['unlinked', { forgejoOAuthConnected: false }],
+] as const) {
+  test(`Forgejo ${when} shows no notifications box`, async () => {
+    const screen = await forgejo({ ...linkedForgejo, ...over });
+
+    await expect
+      .element(screen.getByText('Turn on in Account'))
+      .not.toBeInTheDocument();
+  });
+}
+
+test('GitHub connected says it has no notifications to read', async () => {
+  const screen = await github(signedIn, installedOn);
+
+  await expect
+    .element(screen.getByRole('heading', { name: GITHUB_OFF, level: 3 }))
+    .toBeVisible();
+  await expect
+    .element(screen.getByText(/classic personal access token/))
+    .toBeVisible();
+  await expectNoAxeViolations(screen.container);
+});
+
+test('GitHub with nothing connected says nothing about notifications', async () => {
+  const screen = await github();
+
+  await expect.element(screen.getByText(GITHUB_OFF)).not.toBeInTheDocument();
+});

@@ -24,6 +24,9 @@ after the reports. See [Review new access](review-new-access.md).
 A [failed scheduled run](failed-scheduled-runs-under-needs-you.md) adds one
 too.
 
+A [mention, assignment, or review request](mentions-and-review-requests-under-needs-you.md)
+on Forgejo comes last.
+
 The card keeps three lines, or two on a phone, and **Show more** draws the
 rest. Search and filters don't change it, and it isn't drawn when nothing is
 open or hidden.
