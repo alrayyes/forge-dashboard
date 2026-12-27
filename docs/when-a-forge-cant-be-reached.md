@@ -17,9 +17,10 @@ Pills on these rows say only "This is an earlier answer" and how long ago.
 Hover or focus the chip for the reason.
 
 After a restart the notice says instead that the dashboard is starting up
-and the rows are saved until the forge answers.
+and the rows are saved until the forge answers. After a settings change, the
+notice says instead that the dashboard is reading the forge again.
 
-When the forge answers again, these go, actions come back, and "{forge} is
+Once the forge answers, these go, actions return, and "{forge} is
 reachable again, actions available" says so. Paused rows keep them until they
 update.
 
@@ -34,7 +35,7 @@ heading and a state in words:
 - **Wrong URL**: the forge's address in Settings is wrong.
 - **Sign-in expired**: your sign-in with the forge has run out or was revoked.
 
-Under the state, the dialog says what to do next, then "Showing data from" and
+Below the state, it says what to do next, then "Showing data from" and
 how long ago:
 
 - For an outage it says "Retrying automatically." The dashboard keeps asking
@@ -47,13 +48,13 @@ how long ago:
 ## Retry and the status page
 
 Only an outage offers **Retry**, named "Retry" with the forge's name after it.
-It asks that forge again straight away. A rejected token or a wrong address
+It asks that forge again at once. A rejected token or a wrong address
 has no Retry, because trying again can't fix them.
 
-A forge with a status page gets a "{forge} status page" link while it's down,
-though not for a rejected token or a wrong address.
+A down forge with a status page gets a "{forge} status page" link, unless its
+token or address is wrong.
 
-When the forge's own status page reports an incident, the dialog repeats it:
+If the forge's status page reports an incident, the dialog repeats it:
 "{forge} reports an incident:" and the incident, then "Affects:" and the parts
 the dashboard uses. With trouble but no incident, it reads "{forge} reports
 trouble with:" and the parts.

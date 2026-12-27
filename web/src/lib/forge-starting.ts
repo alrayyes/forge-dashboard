@@ -1,9 +1,10 @@
 import type { Retyped, Schema } from './data/api.js';
+import { forgeLabelOf } from './forges';
 
-// A restart shows the last run's rows before any forge has been asked. Those
-// forges are "starting", which is not an outage: this module keeps the
-// wording for each state in one place so the page never reads a start-up gap
-// as "unreachable".
+// A restart or a reconnect shows saved rows before the forge has been asked.
+// Those forges are "starting", which is not an outage: this module keeps the
+// wording for each state in one place so the page never reads the gap as
+// "unreachable".
 
 // Why the server holds a forge's rows from an earlier read, absent when it
 // doesn't.
@@ -16,7 +17,12 @@ export type StartingHealth = Pick<Schema<'ForgeHealth'>, 'reachable'> &
   Partial<
     Pick<
       Schema<'ForgeHealth'>,
-      'starting' | 'cause' | 'staleSince' | 'rowsReadAt' | 'freshestReadAt'
+      | 'starting'
+      | 'startingReason'
+      | 'cause'
+      | 'staleSince'
+      | 'rowsReadAt'
+      | 'freshestReadAt'
     >
   > &
   Retyped<'ForgeHealth', { forge: string; errorKind?: string }> & {
@@ -30,6 +36,37 @@ export type StartingHealth = Pick<Schema<'ForgeHealth'>, 'reachable'> &
 // only a hand-built entry is affected. Every lock, banner and chip follows this one rule.
 export function isUnreachable(h: { reachable?: boolean }): boolean {
   return h.reachable === false;
+}
+
+// A starting forge that the running server is reading again, after it was
+// connected or its settings changed. Anything else starting is a server start,
+// an older server's silence on the reason included.
+export function isReconnecting(h: {
+  starting?: boolean;
+  startingReason?: string;
+}): boolean {
+  return !!h.starting && h.startingReason === 'reconnect';
+}
+
+// The banner over rows that still show a saved status, for the forges that
+// are starting.
+export function startingRowsBanner(
+  shown: readonly { forge: string }[],
+  forges: readonly StartingHealth[],
+): string {
+  const rows =
+    shown.length === 1
+      ? '1 repository shows'
+      : `${shown.length} repositories show`;
+  // Only the forges whose rows are shown: a quiet one is not named.
+  const starting = forges.filter(
+    (f) => f.starting && shown.some((r) => r.forge === f.forge),
+  );
+  if (!starting.every(isReconnecting))
+    return `The app is starting up, so ${rows} the status saved by the last run until the first refresh answers. Those rows are marked stale.`;
+  const kinds = [...new Set(starting.map((f) => f.forge))];
+  const names = kinds.map(forgeLabelOf).join(' and ');
+  return `Forge Board is reading ${names} again, so ${rows} the saved status until ${names} ${kinds.length === 1 ? 'answers' : 'answer'}. Those rows are marked stale.`;
 }
 
 // True only for a forge that was asked and did not answer.
@@ -79,6 +116,7 @@ export function quietRestart<F extends StartingHealth>(
     if (!isQuietRestart(f, now)) return f;
     const {
       starting: _starting,
+      startingReason: _startingReason,
       cause: _cause,
       staleSince: _staleSince,
       rowsReadAt: _rowsReadAt,
@@ -174,7 +212,7 @@ function isRefreshOnly(h: {
 // The state a forge's chip and spoken sentence name. A slow forge is still
 // reachable, so its cause is read before reachability.
 function stateWords(h: StartingHealth): string {
-  if (h.starting) return 'starting up';
+  if (h.starting) return isReconnecting(h) ? 'being read again' : 'starting up';
   if (h.cause === 'slow') return 'slow to answer';
   if (!isUnreachable(h)) return 'reachable';
   if (isRefreshOnly(h)) return 'full refresh failed';
@@ -200,7 +238,8 @@ export function rowsAgeSince(h: StartingHealth): string | undefined {
 // The plain line beside the chip saying the rows are old, or null when the
 // rows are current. `ago` is the formatted age.
 export function staleNote(h: StartingHealth, ago: string): string | null {
-  if (h.starting) return `Starting up, showing data from ${ago}`;
+  if (h.starting)
+    return `${isReconnecting(h) ? 'Being read again' : 'Starting up'}, showing data from ${ago}`;
   if (h.cause === 'slow' && h.rowsReadAt)
     return `Slow to answer, showing data from ${ago}`;
   if (isUnreachable(h) && h.staleSince) return `Showing data from ${ago}`;

@@ -38,6 +38,22 @@
   }}
 />
 
+<!-- A reconnect: the server kept running and is reading the forges again. -->
+<Story
+  name="Reading again"
+  args={{
+    forges: [
+      { ...github, starting: true, reconnecting: true },
+      { ...forgejo, starting: true, reconnecting: true },
+    ],
+  }}
+  play={async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole("status")).toHaveTextContent(
+      "Forge Board is reading GitHub and Forgejo again, so rows marked Earlier data are saved from 3h ago until GitHub and Forgejo answer, and no action can run on them until then.",
+    );
+  }}
+/>
+
 <!-- A restart: every forge carries saved rows and none was asked yet. -->
 <Story
   name="Starting up"

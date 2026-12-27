@@ -36,9 +36,9 @@ request and ignores changes to other rows.
 
 Every list card has one live control in its header: a status word, the time of
 the last update, a **Live updates** switch and a refresh button.
-The word is one of **Live**, **Paused**, **Slow to answer**, **Starting up**
-or **Not updating**. [Read the live control](read-the-live-control.md) explains
-them.
+The word is one of **Live**, **Paused**, **Slow to answer**, **Starting up**,
+**Reading again** or **Not updating**.
+[Read the live control](read-the-live-control.md) explains them.
 
 The switch is yours. Turning it off stops automatic updates until you turn it on
 again, which applies what waited. **Refresh now** still works while
