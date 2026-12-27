@@ -1,0 +1,147 @@
+package forgejo_test
+
+import (
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"testing"
+
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+	"github.com/alrayyes/forge-dashboard/internal/forgejo"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+type treeEntry struct{ path, mode, sha string }
+
+// mergeForge is a Forgejo whose merge answers mergeStatus, with the pull
+// request's files and the trees of its base and head.
+type mergeForge struct {
+	mergeStatus int
+	filesStatus int
+	treeStatus  int
+	merged      bool
+	files       []map[string]any
+	base, head  []treeEntry
+	// endless keeps a tree truncated on every page.
+	endless bool
+}
+
+func (f mergeForge) serve(t *testing.T) *forgejo.Client {
+	t.Helper()
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v1/repos/alrayyes/a", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, map[string]any{"default_merge_style": "squash"})
+	})
+	mux.HandleFunc("/api/v1/repos/alrayyes/a/pulls/5/merge", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(f.mergeStatus)
+	})
+	mux.HandleFunc("/api/v1/repos/alrayyes/a/pulls/5", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, map[string]any{
+			"state": "open", "merged": f.merged,
+			"base": map[string]any{"sha": "base1"},
+			"head": map[string]any{"sha": "head1"},
+		})
+	})
+	mux.HandleFunc("/api/v1/repos/alrayyes/a/pulls/5/files", func(w http.ResponseWriter, _ *http.Request) {
+		if f.filesStatus != 0 {
+			w.WriteHeader(f.filesStatus)
+
+			return
+		}
+		writeJSON(t, w, f.files)
+	})
+	tree := func(entries []treeEntry) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			if f.treeStatus != 0 {
+				w.WriteHeader(f.treeStatus)
+
+				return
+			}
+			assert.Equal(t, "1", r.URL.Query().Get("recursive"))
+			// One entry a page, so a reader has to follow the pages.
+			page, err := strconv.Atoi(r.URL.Query().Get("page"))
+			assert.NoError(t, err)
+			out := []map[string]any{}
+			if page <= len(entries) {
+				e := entries[page-1]
+				out = append(out, map[string]any{"path": e.path, "mode": e.mode, "sha": e.sha, "type": "blob"})
+			}
+			writeJSON(t, w, map[string]any{"tree": out, "truncated": f.endless || page < len(entries)})
+		}
+	}
+	mux.HandleFunc("/api/v1/repos/alrayyes/a/git/trees/base1", tree(f.base))
+	mux.HandleFunc("/api/v1/repos/alrayyes/a/git/trees/head1", tree(f.head))
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	return forgejo.NewClient(srv.URL, "test-token")
+}
+
+func changed(names ...string) []map[string]any {
+	out := []map[string]any{}
+	for _, n := range names {
+		out = append(out, map[string]any{"filename": n, "status": "changed"})
+	}
+
+	return out
+}
+
+func TestMergePullRequest_ServerError_SaysWhetherAnythingIsLeftToMerge(t *testing.T) {
+	t.Parallel()
+
+	same := []treeEntry{{"a.txt", "100644", "s1"}, {"b.txt", "100644", "s2"}}
+	landed := mergeForge{mergeStatus: http.StatusInternalServerError, files: changed("a.txt", "b.txt"), base: same, head: same}
+	with := func(change func(*mergeForge)) mergeForge {
+		f := landed
+		change(&f)
+
+		return f
+	}
+
+	cases := []struct {
+		name    string
+		forge   mergeForge
+		nothing bool
+	}{
+		{"every changed file is already on the base", landed, true},
+		{"files the pull request did not change may differ", with(func(f *mergeForge) {
+			f.base = append([]treeEntry{{"other.txt", "100644", "s9"}}, same...)
+		}), true},
+		{"a deletion the base already has", with(func(f *mergeForge) { f.files = changed("a.txt", "gone.txt") }), true},
+		{"the pull request has no changed files", with(func(f *mergeForge) { f.files = changed() }), true},
+		{"a file still differs", with(func(f *mergeForge) {
+			f.head = []treeEntry{{"a.txt", "100644", "s1"}, {"b.txt", "100644", "new"}}
+		}), false},
+		{"only the mode differs", with(func(f *mergeForge) {
+			f.head = []treeEntry{{"a.txt", "100755", "s1"}, {"b.txt", "100644", "s2"}}
+		}), false},
+		{"a new file the base lacks", with(func(f *mergeForge) {
+			f.files = changed("new.txt")
+			f.head = append([]treeEntry{{"new.txt", "100644", "s3"}}, same...)
+		}), false},
+		{"a rename whose old name is still on the base", with(func(f *mergeForge) {
+			f.files = []map[string]any{{"filename": "b.txt", "previous_filename": "a.txt", "status": "renamed"}}
+			f.head = []treeEntry{{"b.txt", "100644", "s2"}}
+		}), false},
+		{"the files can't be read", with(func(f *mergeForge) { f.filesStatus = http.StatusBadGateway }), false},
+		{"a tree can't be read", with(func(f *mergeForge) { f.treeStatus = http.StatusNotFound }), false},
+		{"a tree too big to read whole", with(func(f *mergeForge) { f.endless = true }), false},
+		{"the pull request has merged after all", with(func(f *mergeForge) { f.merged = true }), false},
+		{"another status is not looked into", with(func(f *mergeForge) { f.mergeStatus = http.StatusBadGateway }), false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			err := tc.forge.serve(t).MergePullRequest(t.Context(), "alrayyes", "a", 5, "")
+
+			require.Error(t, err)
+			assert.Equal(t, tc.nothing, errors.Is(err, dashboard.ErrNothingToMerge))
+			var clientErr *dashboard.ClientError
+			require.ErrorAs(t, err, &clientErr)
+		})
+	}
+}

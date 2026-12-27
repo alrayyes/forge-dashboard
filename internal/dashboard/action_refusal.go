@@ -292,6 +292,10 @@ func classifyActionRefusal(action PullRequestAction, actionErr error, state *Pul
 	if errors.Is(actionErr, ErrHeadMoved) {
 		return HeadMovedRefusal()
 	}
+	// Ahead of the kind below, which would call this a passing server error.
+	if errors.Is(actionErr, ErrNothingToMerge) {
+		return ActionRefusal{Code: ActionAlreadyUpToDate, Message: nothingToMergeMessage}
+	}
 	if errors.Is(actionErr, ErrEnqueueRefused) {
 		return refusalFromMergeQueue(actionErr)
 	}
@@ -389,6 +393,7 @@ const (
 	retryAdvice           = "Try again in a moment."
 	unreachableMessage    = noAnswerMessage + " " + retryAdvice
 	forgeFailedMessage    = "The forge had a server error. " + retryAdvice
+	nothingToMergeMessage = "Nothing left to merge: the change is already on the base branch. Close this pull request."
 	maxPlainMessageSize   = 200
 )
 
