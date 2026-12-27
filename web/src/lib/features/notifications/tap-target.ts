@@ -21,3 +21,19 @@ export function parseTapTarget(search: string): TapTarget | null {
   if (!isKnownForge(forge) || !fullName) return null;
   return { open, forge, fullName };
 }
+
+/** The line of Needs you a tapped mention or assignment asked for. */
+export type NoticeTarget = {
+  forge: string;
+  fullName: string;
+  number: number;
+};
+
+/** Reads `?notice=forge:owner/name#number`, or nothing. */
+export function parseNoticeTarget(search: string): NoticeTarget | null {
+  const ref = new URLSearchParams(search).get('notice') ?? '';
+  const [, forge = '', fullName = '', number] =
+    /^([^:]*):(.+)#(\d+)$/.exec(ref) ?? [];
+  if (!isKnownForge(forge) || !fullName) return null;
+  return { forge, fullName, number: Number(number) };
+}
