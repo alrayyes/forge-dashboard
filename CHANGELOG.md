@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.19.0](https://github.com/alrayyes/forge-dashboard/compare/v26.18.0...v26.19.0) (2026-12-27)
+
+
+### Features
+
+* **web:** approve a held run from the dashboard ([#8811](https://github.com/alrayyes/forge-dashboard/issues/8811)) ([d301af3](https://github.com/alrayyes/forge-dashboard/commit/d301af38d88f412a3bd4d76295a832f78a8571a7))
+
 ## [26.18.0](https://github.com/alrayyes/forge-dashboard/compare/v26.17.0...v26.18.0) (2026-12-27)
 
 

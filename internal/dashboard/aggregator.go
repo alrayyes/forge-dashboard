@@ -277,6 +277,7 @@ type Aggregator struct {
 	heldRefreshes     heldNotes
 	branchStatus      branchNotes
 	reviewRequests    ReviewRequestRecorder
+	observer          func(Snapshot)
 	securityAlerts    SecurityAlertRecorder
 }
 
@@ -585,6 +586,9 @@ func (a *Aggregator) send(snap Snapshot) {
 	snap.SecretAlertsRevision = a.secretRevision.Load()
 	snap.Publication = a.publications.Add(1)
 	a.scheduled.observe(snap, a.Republish)
+	if a.observer != nil {
+		a.observer(snap)
+	}
 	for ch := range a.subs {
 		select {
 		case <-ch:

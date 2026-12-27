@@ -99,6 +99,7 @@ func TestNotificationsPut_ThenGet_RoundTrips(t *testing.T) {
 		BranchGreen: true, SecurityAlert: true, ScheduledRunFailed: true,
 		// Not in the body, so left as they were.
 		RunnerOffline: true, MirrorFailed: true,
+		OwnChangesRequested: true, OwnChecksFailed: true, OwnConflict: true,
 	}, got.Events)
 }
 

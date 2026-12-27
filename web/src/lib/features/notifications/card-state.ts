@@ -47,7 +47,10 @@ export type EventKey =
   | 'runHeld'
   | 'scheduledRunFailed'
   | 'runnerOffline'
-  | 'mirrorFailed';
+  | 'mirrorFailed'
+  | 'ownChangesRequested'
+  | 'ownChecksFailed'
+  | 'ownConflict';
 
 export interface EventChoice {
   key: EventKey;
@@ -104,6 +107,24 @@ export const EVENT_CHOICES: readonly EventChoice[] = [
     key: 'mirrorFailed',
     label: 'A push mirror starts failing',
     hint: 'Once for each failure, not again while it lasts.',
+    heard: true,
+  },
+  {
+    key: 'ownChangesRequested',
+    label: 'Changes are requested on your pull request',
+    hint: 'Once, until the review says otherwise.',
+    heard: true,
+  },
+  {
+    key: 'ownChecksFailed',
+    label: 'Checks fail on your pull request',
+    hint: 'Once, not again until they have passed.',
+    heard: true,
+  },
+  {
+    key: 'ownConflict',
+    label: 'Your pull request gets a merge conflict',
+    hint: 'Once, until it can be merged again.',
     heard: true,
   },
 ];
