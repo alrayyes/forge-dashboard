@@ -240,6 +240,7 @@ func addStoreTools(server *mcp.Server, deps Deps) {
 	addReleasesListTool(server, deps)
 	addMilestonesListTool(server, deps)
 	addInsightTools(server, deps)
+	addForgeNotificationTools(server, deps)
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "get_forge_api_stats",

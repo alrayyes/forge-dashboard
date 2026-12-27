@@ -79,6 +79,8 @@ var optionalCapabilities = []optionalCapability{
 	// Forgejo-only: GitHub has no push mirrors.
 	capabilityNamed[dashboard.PushMirrorReader](false),
 	capabilityNamed[dashboard.PushMirrorSyncer](false),
+	// Forgejo-only: GitHub notifications aren't listed.
+	capabilityNamed[dashboard.NotificationReader](false),
 }
 
 // capabilitiesTheAPIAsksFor is every dashboard.<Name> the non-test code in
