@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { mockFeed } from '../../.storybook/mock-feed';
 import { checkFeed } from './check-feed';
@@ -182,8 +182,30 @@ async function settleAll() {
   }
 }
 
+const toggle = () =>
+  dialog().querySelector<HTMLButtonElement>('[data-cancel-toggle]');
+const rowButton = (name: string) =>
+  page.getByRole('button', { name: `Cancel… run: ${name}`, exact: true });
+
+// Opens the picker if it is shut and asks to cancel the named run. With one run
+// the toggle opens straight on the confirm step.
+async function choose(name = 'ci') {
+  await expect
+    .poll(() =>
+      dialog().querySelector('[data-cancel-toggle], [data-cancel-run]'),
+    )
+    .not.toBeNull();
+  if (toggle()?.getAttribute('aria-expanded') === 'false') toggle()?.click();
+  // The list is fetched on the first press.
+  await expect
+    .poll(() => dialog().querySelector('[data-testid="cancel-picker"]'))
+    .not.toBeNull();
+  await new Promise(requestAnimationFrame);
+  if (rowButton(name).query()) await rowButton(name).click();
+}
+
 async function cancelling(name = 'ci') {
-  await click(`Cancel run: ${name}`);
+  await choose(name);
   await click('Yes, cancel run');
   await expect
     .element(page.getByRole('status').filter({ hasText: `Cancelling ${name}` }))
@@ -198,34 +220,108 @@ afterEach(() => {
   sessionStorage.clear();
 });
 
-test('three runs each get a button of their own name, at phone width, with no scroll', async () => {
-  const run = (n: number, id: number, name: string) =>
-    check({
-      name: `job-${id}`,
-      jobId: id,
-      runId: n,
-      runName: name,
-      runNumber: n + 600,
-    });
-  await page.viewport(375, 700);
-  await open({
-    checks: [run(1, 11, 'ci'), run(2, 12, 'ci'), run(3, 13, 'release')],
-    posted: [],
-    reads: 0,
+const job = (n: number, id: number, name: string) =>
+  check({
+    name: `job-${id}`,
+    jobId: id,
+    runId: n,
+    runName: name,
+    runNumber: n + 600,
   });
+const THREE_RUNS = [job(1, 11, 'ci'), job(2, 12, 'ci'), job(3, 13, 'release')];
+const panel = () =>
+  dialog().querySelector<HTMLElement>('[data-testid="cancel-picker"]');
 
-  expect(buttons(/^Cancel run/).map((b) => b.textContent?.trim())).toEqual([
-    'Cancel run: ci #601',
-    'Cancel run: ci #602',
-    'Cancel run: release',
+test('several runs are one button that opens a list to pick from, at phone width', async () => {
+  await page.viewport(390, 800);
+  await open({ checks: THREE_RUNS, posted: [], reads: 0 });
+
+  expect(buttons(/^Cancel/).map((b) => b.textContent?.trim())).toEqual([
+    'Cancel runs (3)…',
   ]);
+  expect(toggle()?.getAttribute('aria-expanded')).toBe('false');
+  expect(panel()).toBeNull();
+
+  await click('Cancel runs (3)…');
+  await expect.poll(panel).not.toBeNull();
+
+  expect(toggle()?.getAttribute('aria-expanded')).toBe('true');
+  expect(toggle()?.getAttribute('aria-controls')).toBe(panel()?.id);
+  expect(panel()?.textContent).toContain('Cancel a run');
+  expect(panel()?.textContent).toContain('ci #601');
+  expect(panel()?.textContent).toContain('1 unfinished job: job-11');
+  for (const name of ['ci #601', 'ci #602', 'release'])
+    await expect.element(rowButton(name)).toBeVisible();
+  for (const button of dialog().querySelectorAll<HTMLElement>(
+    '[data-cancel-toggle], [data-testid="cancel-picker"] button',
+  ))
+    expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
   expect(dialog().scrollWidth).toBeLessThanOrEqual(dialog().clientWidth);
   expect(await axeFor.clean(), 'axe').toEqual([]);
+});
 
-  await click('Cancel run: ci #602');
+test('one run is asked about at a time, and Keep running goes back to its row', async () => {
+  const state: State = { checks: TWO_RUNS, posted: [], reads: 0 };
+  await open(state);
+  await choose('ci');
+  await choose('release');
+
+  expect(buttons(/^Yes, cancel run/)).toHaveLength(1);
   await expect
-    .element(page.getByRole('group', { name: /ci #602/ }))
+    .element(page.getByRole('group', { name: 'Confirm cancelling release' }))
     .toBeVisible();
+  await expect.element(rowButton('ci')).toBeVisible();
+
+  await click('Keep running');
+
+  await expect
+    .poll(() => document.activeElement?.textContent)
+    .toContain('run: release');
+  expect(state.posted).toEqual([]);
+});
+
+test('one run reads "Cancel run…" and opens straight on the confirm', async () => {
+  await open({ checks: RUNNING, posted: [], reads: 0 });
+
+  await click('Cancel run…');
+
+  await expect
+    .element(page.getByRole('group', { name: 'Confirm cancelling ci' }))
+    .toBeVisible();
+  expect(panel()?.textContent).toContain('Cancel a run');
+  expect(await axeFor.clean(), 'axe').toEqual([]);
+
+  await click('Keep running');
+
+  expect(panel()).toBeNull();
+  await expect.poll(() => document.activeElement).toBe(toggle());
+});
+
+test('Close shuts the picker, drops the question and returns to the button', async () => {
+  await open({ checks: TWO_RUNS, posted: [], reads: 0 });
+  await choose('ci');
+
+  await click('Close');
+
+  expect(panel()).toBeNull();
+  await expect.poll(() => document.activeElement).toBe(toggle());
+  await click('Cancel runs (2)…');
+  expect(buttons(/^Yes, cancel run/)).toEqual([]);
+});
+
+test('Escape closes the picker first and the dialog second', async () => {
+  await open({ checks: TWO_RUNS, posted: [], reads: 0 });
+  await click('Cancel runs (2)…');
+
+  await userEvent.keyboard('{Escape}');
+
+  await expect.poll(() => panel()).toBeNull();
+  expect(dialog().open).toBe(true);
+  expect(document.activeElement).toBe(toggle());
+
+  await userEvent.keyboard('{Escape}');
+
+  await expect.poll(() => dialog().open).toBe(false);
 });
 
 // Rerun failed is the dialog's finishing action, so nothing on the way through
@@ -241,7 +337,7 @@ test('no control of a cancel is solid accent', async () => {
     buttons(name).map((b) => getComputedStyle(b).backgroundColor === accent);
 
   expect(solid(/^Cancel run/)).toEqual([false]);
-  await click('Cancel run: ci');
+  await choose();
   expect(solid(/^Keep running/)).toEqual([false]);
   expect(solid(/^Yes, cancel run/)).toEqual([false]);
 });
@@ -257,7 +353,7 @@ test('a confirm keeps its run name when a sibling run finishes under it', async 
     });
   const state: State = { checks: [run(1), run(2)], posted: [], reads: 0 };
   await open(state);
-  await click('Cancel run: ci #602');
+  await choose('ci #602');
   await expect
     .element(page.getByRole('group', { name: /ci #602/ }))
     .toBeVisible();
@@ -283,7 +379,7 @@ test('asks first, naming the whole run and the jobs that stop with it, and Keep 
   const state: State = { checks: RUNNING, posted: [], reads: 0 };
   await open(state);
 
-  await click('Cancel run: ci');
+  await choose();
 
   const confirm = page.getByRole('group', { name: 'Confirm cancelling ci' });
   await expect.element(confirm).toBeVisible();
@@ -297,7 +393,7 @@ test('asks first, naming the whole run and the jobs that stop with it, and Keep 
 
   await expect
     .poll(() => document.activeElement?.textContent?.trim())
-    .toBe('Cancel run: ci');
+    .toBe('Cancel run…');
   expect(state.posted).toEqual([]);
 });
 
@@ -306,7 +402,7 @@ test('confirming cancels the run, shows it cancelling, then cancelled after the 
   await open(state);
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
 
-  await click('Cancel run: ci');
+  await choose();
   await click('Yes, cancel run');
 
   await expect
@@ -333,7 +429,7 @@ test('confirming cancels the run, shows it cancelling, then cancelled after the 
 test("shows the forge's own reason when it refuses, and leaves no broken button", async () => {
   await open({ checks: RUNNING, posted: [], reads: 0, cancel: REFUSED });
 
-  await click('Cancel run: ci');
+  await choose();
   await click('Yes, cancel run');
 
   await expect
@@ -351,7 +447,7 @@ test('a token that may not cancel locks the action for the next time too', async
     cancel: NO_PERMISSION,
   };
   await open(state);
-  await click('Cancel run: ci');
+  await choose();
   await click('Yes, cancel run');
   await expect
     .poll(() => page.getByRole('alert').element().textContent)
@@ -376,7 +472,7 @@ test('a refusal that lands after the dialog closed does not turn up in the next 
     }),
   };
   await open(state);
-  await click('Cancel run: ci');
+  await choose();
   await click('Yes, cancel run');
   await expect.poll(() => state.posted.length).toBe(1);
 
@@ -387,14 +483,14 @@ test('a refusal that lands after the dialog closed does not turn up in the next 
 
   await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
   await expect
-    .element(page.getByRole('button', { name: 'Cancel run: ci', exact: true }))
+    .element(page.getByRole('button', { name: 'Cancel run…', exact: true }))
     .toBeVisible();
 });
 
 test('a run that finishes while its confirm is open stops asking', async () => {
   const state: State = { checks: RUNNING, posted: [], reads: 0 };
   await open(state);
-  await click('Cancel run: ci');
+  await choose();
   await expect
     .element(page.getByRole('button', { name: 'Yes, cancel run' }))
     .toBeVisible();
@@ -410,7 +506,7 @@ test('a run with no readable jobs is cancellable and is not said to have a job n
   const standIn = [check({ name: 'ci', runId: 9, runName: 'ci' })];
   await open({ checks: standIn, posted: [], reads: 0 });
 
-  await click('Cancel run: ci');
+  await choose();
 
   const confirm = page.getByRole('group', { name: 'Confirm cancelling ci' });
   await expect.element(confirm).toBeVisible();
@@ -436,7 +532,7 @@ test('a cancel the forge accepted but the run outlasts ends as still running, wi
     .element(page.getByRole('status').filter({ hasText: 'Cancelling ci' }))
     .not.toBeInTheDocument();
   await expect
-    .element(page.getByRole('button', { name: 'Cancel run: ci', exact: true }))
+    .element(page.getByRole('button', { name: 'Cancel run…', exact: true }))
     .toBeVisible();
 
   // And the reads stop for good: none happen after the cap.
@@ -467,7 +563,7 @@ test('a permission refusal is forgotten after a while, so a fixed token works', 
   };
   await open(state);
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
-  await click('Cancel run: ci');
+  await choose();
   await click('Yes, cancel run');
   await expect.element(page.getByRole('alert')).toBeVisible();
   await click('Close pipeline checks');
@@ -476,14 +572,14 @@ test('a permission refusal is forgotten after a while, so a fixed token works', 
   await show(state);
 
   await expect
-    .element(page.getByRole('button', { name: 'Cancel run: ci', exact: true }))
+    .element(page.getByRole('button', { name: 'Cancel run…', exact: true }))
     .toBeVisible();
 });
 
 test('a re-read that lost the run ids does not make a confirm say the run finished', async () => {
   const state: State = { checks: RUNNING, posted: [], reads: 0 };
   await open(state);
-  await click('Cancel run: ci');
+  await choose();
 
   await refresh(state, LOOKUP_FAILED);
 
@@ -524,7 +620,7 @@ test('two stalled runs are said in one sentence', async () => {
   await open(state);
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
   for (const name of ['ci', 'release']) {
-    await click(`Cancel run: ${name}`);
+    await choose(name);
     await click('Yes, cancel run');
   }
 
@@ -550,7 +646,10 @@ test('stalled runs with no name are counted, not repeated', async () => {
   await open(state);
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
   for (let i = 0; i < 2; i++) {
-    await buttons(/^Cancel run/)[0]?.click();
+    if (toggle()?.getAttribute('aria-expanded') === 'false') toggle()?.click();
+    await new Promise(requestAnimationFrame);
+    if (!buttons(/^Yes, cancel run/).length)
+      await buttons(/^Cancel…/)[0]?.click();
     await click('Yes, cancel run');
   }
 
@@ -563,9 +662,9 @@ test('stalled runs with no name are counted, not repeated', async () => {
 test('one read that stops a run and finishes a confirm is said together', async () => {
   const state: State = { checks: TWO_RUNS, posted: [], reads: 0 };
   await open(state);
-  await click('Cancel run: release');
+  await choose('release');
   await click('Yes, cancel run');
-  await click('Cancel run: ci');
+  await choose();
   await expect
     .element(page.getByRole('button', { name: 'Yes, cancel run' }))
     .toBeVisible();
@@ -593,7 +692,7 @@ test('a permission lock lifts in an open dialog once its time is up', async () =
   };
   await open(state);
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
-  await click('Cancel run: ci');
+  await choose();
   await click('Yes, cancel run');
   await expect
     .poll(() => text())
@@ -602,8 +701,24 @@ test('a permission lock lifts in an open dialog once its time is up', async () =
   await vi.advanceTimersByTimeAsync(5 * 60_000 + 2000);
 
   await expect
-    .element(
-      page.getByRole('button', { name: 'Cancel run: release', exact: true }),
-    )
+    .element(page.getByRole('button', { name: 'Cancel run…', exact: true }))
     .toBeVisible();
+});
+
+test('a list whose runs all finished stays shut when another run starts', async () => {
+  const state: State = { checks: TWO_RUNS, posted: [], reads: 0 };
+  await open(state);
+  toggle()?.click();
+  await expect
+    .poll(() => dialog().querySelector('[data-testid="cancel-picker"]'))
+    .not.toBeNull();
+
+  await refresh(state, STOPPED);
+  await expect.poll(() => toggle()).toBeNull();
+  await refresh(state, TWO_RUNS);
+
+  await expect
+    .poll(() => toggle()?.getAttribute('aria-expanded'))
+    .toBe('false');
+  expect(dialog().querySelector('[data-testid="cancel-picker"]')).toBeNull();
 });

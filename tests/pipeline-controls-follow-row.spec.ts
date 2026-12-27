@@ -148,8 +148,16 @@ for (const [label, width, height] of [
     }) => {
       const dialog = await open(page, ['cancel_run', 'rerun_checks']);
       await cancel(dialog).click();
+      // One run opens straight on the question, with focus still on the button.
+      await expect(cancel(dialog)).toBeFocused();
       const yes = dialog.getByRole('button', { name: 'Yes, cancel run' });
-      await expect(yes).toBeFocused();
+      await yes.focus();
+      // The question fades in; axe reads the colours mid-fade as too faint.
+      await yes.evaluate((button) =>
+        Promise.all(button.getAnimations().map((a) => a.finished)),
+      );
+      const results = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+      expect(results.violations).toEqual([]);
 
       await push(page, [
         { ...pr(['cancel_run', 'rerun_checks']), title: 'Renamed' },
