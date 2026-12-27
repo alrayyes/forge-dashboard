@@ -79,6 +79,8 @@ type allowanceAccount struct {
 	UsedUSD      *float64 `json:"usedUsd"`
 	RemainingUSD *float64 `json:"remainingUsd"`
 	UsedMinutes  *float64 `json:"usedMinutes"`
+
+	ApprovalNeeded bool `json:"approvalNeeded"`
 }
 
 type allowanceReply struct {
@@ -88,10 +90,14 @@ type allowanceReply struct {
 
 // allowanceServer is a board with one installation per grant, named
 // org-<id>, and returns a signed-in way to read the allowance.
-func allowanceServer(t *testing.T, billing *fakeBilling, grants map[int64]api.InstallationGrant, installations []settingspkg.Installation) func() allowanceReply {
+func allowanceServer(t *testing.T, billing *fakeBilling, grants map[int64]api.InstallationGrant, installations []settingspkg.Installation, appPermissions ...map[string]string) func() allowanceReply {
 	t.Helper()
 
-	verifier := grantVerifier{fakeAppVerifier: &fakeAppVerifier{}, grants: grants}
+	identity := api.GitHubAppIdentity{}
+	if len(appPermissions) > 0 {
+		identity.Permissions = appPermissions[0]
+	}
+	verifier := grantVerifier{fakeAppVerifier: &fakeAppVerifier{identity: identity}, grants: grants}
 	srv, service, _, store := newTestServerWithSettingsStore(t, noSources, false, 0, inUse(verifier), func(d *api.Deps) {
 		d.ActionsBilling = billing
 		d.ManifestNow = func() time.Time { return time.Date(2026, time.March, 31, 23, 30, 0, 0, time.FixedZone("x", -3600)) }

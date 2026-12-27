@@ -29,8 +29,8 @@ For your own account:
 
 1. Under **Account permissions**, set **Plan** to **Read-only** and save. The
    App made from Settings doesn't ask for it, so it's yours to add.
-2. Approve the new permission. GitHub asks each person who signed in with the
-   App, by email. Until then, it has no effect.
+2. Authorize the App again, or the permission has no effect. GitHub sends no
+   email. Already linked? Disconnect GitHub on **Account**, then link it.
 3. Install the App on your account, and
    [link that account](connect-github.md#link-your-account).
 
@@ -42,6 +42,7 @@ A missing figure is never shown as zero.
 | ----------------------------- | -------------------------------------------- |
 | An amount used, and no bar    | The plan is unknown. The row says why.       |
 | Isn't allowed to read         | GitHub refused. Check the permissions above. |
+| Authorize the new permission  | On **Account**, disconnect and link again.   |
 | GitHub's older billing system | That system reports no usage.                |
 | GitHub didn't answer          | The server asks again after a minute.        |
 | Only when that account linked | Link that account, or sign in again.         |
