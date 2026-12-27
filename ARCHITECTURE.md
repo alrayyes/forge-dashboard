@@ -1020,7 +1020,7 @@ refreshes rest while no page is open, so the waiting watch also asks for the
 hourly access read (`Service.ReadAccess`) while a device is subscribed and the
 switch is on. That read takes the repository's visibility itself, because the
 board's snapshot can be old. A change made while the server was down is told at
-the next read.
+the next read. Replacing the sources stops the pass.
 
 While no device is subscribed or the switch is off, the watch marks the access
 baselines quiet: the next good read of each repository lists what is new and
