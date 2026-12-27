@@ -12,6 +12,7 @@ Settings, with or without a disconnect first, it deletes these for Forgejo:
 - the times webhook deliveries last arrived
 - the list of published releases it keeps
 - the scheduled workflow failures it keeps
+- the access lines under **Needs you**, hidden ones included
 - what it last saw of deploy keys and collaborators, so the first read there
   [announces nothing](review-new-access.md)
 

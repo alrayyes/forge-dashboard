@@ -7666,7 +7666,8 @@ paths:
 
         Ordered public repository first, then deploy keys, then collaborators,
         newest first within a kind. A key deleted, a collaborator removed or a
-        repository made private again drops its line. A signed-in browser
+        repository made private again drops its line. Disconnecting Forgejo, or
+        saving another Forgejo instance, drops all of Forgejo's. A signed-in browser
         session only: a personal API token is refused with 403, and the answer
         is sent with `Cache-Control: no-store`.
       tags: [dashboard]

@@ -97,3 +97,34 @@ func TestService_ReplacingTheSourcesStopsTheAccessPass(t *testing.T) {
 	defer store.mu.Unlock()
 	require.Zero(t, store.writes)
 }
+
+func TestService_HoldAccessWatch_StoresNothingUntilReleasedThenReadsAgain(t *testing.T) {
+	t.Parallel()
+	src := &heldAccessSource{entered: make(chan context.Context, 1), release: make(chan struct{})}
+	store := &countingAccessStore{}
+	s := NewService(time.Hour)
+	s.SetAccessWatch(store)
+	t.Cleanup(s.Stop)
+	s.Ensure(t.Context(), []Source{src})
+	<-src.entered
+	s.mu.Lock()
+	agg := s.current.agg
+	s.mu.Unlock()
+
+	release := s.HoldAccessWatch()
+	close(src.release)
+	agg.WaitAccessWatch()
+	s.ReadAccess(t.Context())
+	agg.WaitAccessWatch()
+	store.mu.Lock()
+	held := store.writes
+	store.mu.Unlock()
+	release()
+	s.ReadAccess(t.Context())
+	agg.WaitAccessWatch()
+
+	assert.Zero(t, held)
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	assert.Positive(t, store.writes, "the pass cut short is due again at once")
+}

@@ -176,6 +176,11 @@ func disconnect(ctx context.Context, deps Deps, forge string, end endLink) error
 		return fmt.Errorf("disconnect %s: %w", forge, err)
 	}
 
+	// The rows go before the sources are replaced, so no pass may run between.
+	if forge == forgejoForge {
+		defer deps.Service.HoldAccessWatch()()
+	}
+
 	remove := deps.SettingsStore.DisconnectForge
 	if forgeSession {
 		remove = deps.SettingsStore.DisconnectForgeWithoutPasskey

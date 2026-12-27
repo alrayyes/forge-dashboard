@@ -115,6 +115,8 @@ type Service struct {
 	accessPruner AccessChangePruner
 	// accessWatch is nil until SetAccessWatch is called.
 	accessWatch AccessWatchStore
+	// accessGate is shared by every Aggregator, for HoldAccessWatch.
+	accessGate *accessGate
 	// hidden is nil until SetHiddenPullRequests is called; the refresh then
 	// reads every pull request.
 	hidden HiddenPullRequestLister
@@ -162,6 +164,7 @@ func NewService(refreshInterval time.Duration) *Service {
 		now:               time.Now,
 		facts:             newComparisonLog(time.Now(), nil),
 		scheduled:         NewScheduledMergeWatch(time.Now, realAfterFunc),
+		accessGate:        newAccessGate(),
 
 		webhookMinInterval: DefaultWebhookMinInterval,
 
@@ -308,7 +311,8 @@ func (s *Service) recordOptions() []AggregatorOption {
 		opts = append(opts, WithAccessChangePruner(s.accessPruner))
 	}
 	if s.accessWatch != nil {
-		opts = append(opts, WithAccessWatch(s.accessWatch))
+		gate := s.accessGate
+		opts = append(opts, WithAccessWatch(s.accessWatch), func(a *Aggregator) { a.accessWatch.gate = gate })
 	}
 
 	return opts
@@ -330,6 +334,13 @@ func (s *Service) SetAccessWatch(store AccessWatchStore) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.accessWatch = store
+}
+
+// HoldAccessWatch ends the access pass in flight and starts no other until
+// release is called. Take it before deleting what a pass writes, and release
+// it once the sources are replaced: nothing is stored in between.
+func (s *Service) HoldAccessWatch() (release func()) {
+	return s.accessGate.hold()
 }
 
 // ReadAccess starts the current Aggregator's hourly access read, where it is

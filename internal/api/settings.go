@@ -516,6 +516,16 @@ func (req settingsPutRequest) sendsConnection() bool {
 	return req.ForgejoURL != nil
 }
 
+// holdForAddress holds the access pass for a save that names a Forgejo
+// address: a moved one deletes rows the pass writes.
+func holdForAddress(deps Deps, req settingsPutRequest) (release func()) {
+	if req.ForgejoURL == nil {
+		return func() {}
+	}
+
+	return deps.Service.HoldAccessWatch()
+}
+
 func handleSettingsPut(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		req, ok := decodeSettingsPut(w, r)
@@ -527,6 +537,8 @@ func handleSettingsPut(deps Deps) http.HandlerFunc {
 		// snapshot yet: the counts answer the list just saved, against the
 		// issues the viewer was looking at when they saved it.
 		snap := deps.Service.Get()
+
+		defer holdForAddress(deps, req)()
 
 		saved, reconnect, err := saveSettings(r.Context(), deps, req)
 		if rejected, ok := errors.AsType[*settingsRejection](err); ok {

@@ -1020,13 +1020,17 @@ refreshes rest while no page is open, so the waiting watch also asks for the
 hourly access read (`Service.ReadAccess`) while a device is subscribed and the
 switch is on. That read takes the repository's visibility itself, because the
 board's snapshot can be old. A change made while the server was down is told at
-the next read. Replacing the sources stops the pass.
+the next read. Replacing the sources stops the pass. A disconnect or a saved
+Forgejo address also holds it (`Service.HoldAccessWatch`) from before the rows
+are deleted until the new sources are in place.
 
 While no device is subscribed or the switch is off, the watch marks the access
 baselines quiet: the next good read of each repository lists what is new and
 announces none of it. Rows saved before the notices existed start that way, and
 disconnecting Forgejo or moving to another instance deletes them, so the first
-read afterwards is silent.
+read afterwards is silent. Both delete Forgejo's stored lines and their hides
+in the same transaction. A GitHub unlink keeps GitHub's: a webhook raised them
+and won't again.
 
 ### Notices about failed deployments
 
