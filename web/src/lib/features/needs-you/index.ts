@@ -1,6 +1,10 @@
 // The "Needs you" card: what can't wait, above the default branches.
 
 export { type AccessChange, createAccessChanges } from './access-changes.js';
+export {
+  createAccessTokens,
+  type ExpiringAccessToken,
+} from './access-tokens.js';
 export { alertPillText } from './alert-pill.js';
 export {
   type CodeScanningAlert,

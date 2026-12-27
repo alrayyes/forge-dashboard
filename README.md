@@ -212,6 +212,11 @@ notifications; it caches nothing. To turn them on, see
   dashboard never asks for the secret. Without the permission, or with secret
   scanning off, nothing is drawn. See
   [Leaked secrets under Needs you](docs/leaked-secrets-under-needs-you.md).
+- **Optional: expiring access tokens.** With the organization permission
+  **`Personal access tokens: Read-only`**, a fine-grained token an organization
+  approved shows under **Needs you** from 7 days before it expires, and can
+  notify you once. See
+  [Expiring access tokens under Needs you](docs/expiring-access-tokens-under-needs-you.md).
 - **Failed scheduled runs.** A scheduled workflow whose last run failed shows
   under **Needs you** with an **Open run** link, until a later run passes.
   **Copy error details** copies the run and its failed jobs' output. On GitHub

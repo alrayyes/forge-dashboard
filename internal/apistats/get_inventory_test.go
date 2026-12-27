@@ -297,6 +297,12 @@ func TestRESTGetInventory_NoRequestBypassesTheCount(t *testing.T) {
 		"internal/github/actions_billing.go:readBilling:NewRequest": true,
 		"internal/github/actions_billing.go:readBilling:Do":         true,
 
+		// The fine-grained tokens an organization approved, read for the expiry
+		// warning and kept for hours. go-github has no method for them. Kept out
+		// of the ETag cache, since the reply carries the names people gave them.
+		"internal/github/access_tokens.go:ReadAccessTokens:NewRequest": true,
+		"internal/github/access_tokens.go:ReadAccessTokens:Do":         true,
+
 		"internal/github/hook_check_persist.go:restoreHookChecks:Do": true, // sync.Once, sends nothing
 
 		// The app's own identity, and what one installation has accepted, signed

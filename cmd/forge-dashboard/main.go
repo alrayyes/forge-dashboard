@@ -518,7 +518,9 @@ func run() error {
 	deps.GitHubAppRuntime = appRuntime
 	deps.GitHubAppVerifier = githubAppVerifier{inner: github.NewAppVerifier(githubAPIBaseURL)}
 	deps.GitHubAppCreator = githubAppCreator{inner: github.NewAppManifests(githubAPIBaseURL)}
-	deps.ActionsBilling = actionsBilling{baseURL: githubAPIBaseURL, recorder: requestlog.NewSQLiteRecorder(authStore, requestlog.WithWriter(requestLogWriter)), stats: deps.APIStats}
+	installationReads := actionsBilling{baseURL: githubAPIBaseURL, recorder: requestlog.NewSQLiteRecorder(authStore, requestlog.WithWriter(requestLogWriter)), stats: deps.APIStats}
+	deps.ActionsBilling = installationReads
+	deps.AccessTokens = accessTokens{installationReads}
 	deps.BuildSources = buildSourcesWith(&githubCacheSet{linked: deps.GitHubOAuth, ownBot: appRuntime.ownBot, clientFailures: newAppClientFailures(serverEvents, time.Now)}, authStore, requestLogWriter, appRuntime.app, deps.APIStats, deps.ForgejoOAuth, deps.ScheduledRuns)
 
 	startDashboardAtBoot(ctx, settingsStore, deps.BuildSources, service)
@@ -539,6 +541,7 @@ func startWaitingWatch(ctx context.Context, deps *api.Deps) {
 	deps.RunnerWatch = &dashboard.RunnerWatch{}
 	deps.MirrorReads = api.NewMirrorReads()
 	deps.NoticeReads = api.NewNoticeReads()
+	deps.TokenReads = api.NewTokenReads()
 	deps.ReportDelivered = api.NewNudge()
 	go api.NewWaitingWatch(*deps).Run(ctx)
 }

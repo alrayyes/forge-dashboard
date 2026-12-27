@@ -54,6 +54,7 @@ export type EventKey =
   | 'mentionedOrAssigned'
   | 'deploymentFailed'
   | 'actionsAllowanceLow'
+  | 'accessTokenExpiring'
   | 'vulnerabilityReported';
 
 export interface EventChoice {
@@ -93,6 +94,12 @@ export const EVENT_CHOICES: readonly EventChoice[] = [
     key: 'runHeld',
     label: 'A run waits for approval',
     hint: 'When a run is held or a deployment awaits your review.',
+    heard: true,
+  },
+  {
+    key: 'accessTokenExpiring',
+    label: 'An organization’s access token is about to expire',
+    hint: 'Once per token, 7 days before.',
     heard: true,
   },
   {

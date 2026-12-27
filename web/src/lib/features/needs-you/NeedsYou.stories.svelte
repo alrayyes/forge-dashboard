@@ -2,6 +2,7 @@
   import { defineMeta } from "@storybook/sveltekit";
   import { expect, userEvent, within } from "storybook/test";
   import type { AccessChange } from "./access-changes.js";
+  import type { ExpiringAccessToken } from "./access-tokens.js";
   import type { ForgeNotification } from "./forge-notifications.js";
   import NeedsYou from "./NeedsYou.svelte";
   import type { PushMirror } from "./push-mirrors.js";
@@ -31,6 +32,21 @@
     validity,
     createdAt: new Date(Date.now() - number * 3_600_000).toISOString(),
     url: `https://example.com/${fullName}/alerts/${number}`,
+  });
+
+  const accessToken = (
+    name: string,
+    owner: string,
+    days: number,
+  ): ExpiringAccessToken => ({
+    forge: "github",
+    organization: "demo-org",
+    hideId: `${name}:${days}`,
+    name,
+    owner,
+    expiresAt: new Date(Date.now() + days * 86_400_000).toISOString(),
+    expired: days <= 0,
+    url: "https://example.com/demo-org/tokens",
   });
 
   const report = (
@@ -189,6 +205,17 @@
 />
 
 <Story name="Access changes" args={{ alerts: [], access: ACCESS }} />
+
+<Story
+  name="Expiring access tokens"
+  args={{
+    alerts: [],
+    accessTokens: [
+      accessToken("nightly-sync", "demo-maintainer", -1),
+      accessToken("release-bot", "demo-user", 3),
+    ],
+  }}
+/>
 
 <Story
   name="One hidden, with Undo"
