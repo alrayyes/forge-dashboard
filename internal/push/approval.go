@@ -38,7 +38,8 @@ func (s *Service) ApprovalNeeded(ctx context.Context, n dashboard.ApprovalNotice
 	case n.PullRequest != 0:
 		p.Body = fmt.Sprintf("Pull request #%d", n.PullRequest)
 		p.Tag = fmt.Sprintf("held:%s:%s#%d", n.Forge, n.Repo, n.PullRequest)
-		p.URL = pullRequestURL(n.Forge, n.Repo, n.PullRequest)
+		// Its checks dialog, where Approve is (#8762).
+		p.URL = pullRequestURL(n.Forge, n.Repo, n.PullRequest) + "&open=" + dialogPipeline
 	case n.Branch != "":
 		p.Body = fmt.Sprintf(waiting, n.Branch)
 	default:

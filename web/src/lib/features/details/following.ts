@@ -37,6 +37,7 @@ import {
   linkedFold,
   linkedPillId,
   missingNote,
+  opensPullChecks,
   parsePullRequestAddress,
   withBoardState,
 } from '#lib/linked-pull-requests.js';
@@ -77,6 +78,8 @@ export type Following = {
     triggerId: string,
     fallbackFocusId?: string,
   ) => void;
+  // A row's checks dialog; `opener` takes the focus back when it closes.
+  openChecks: (item: PullRequestItem, opener?: HTMLElement) => void;
   // Another kind of dialog is taking over from the board's.
   leaveBoardDialog: () => void;
   // Escape ends an open comment field of the board's dialog first.
@@ -493,6 +496,18 @@ export function createFollowing(page: Following) {
     page.dialog()?.close();
   }
 
+  // A tapped approval notice adds `open=pipeline`: the checks, not the pop-up.
+  const addressedChecks = opensPullChecks(page.search);
+
+  function openAddressedChecks(item: PullRequestItem) {
+    dropFromAddress('open');
+    const back = drawnFallback([
+      `pipeline-trigger-${domSafeId(prKey(item))}`,
+      ...ADDRESS_CANDIDATES,
+    ]);
+    page.openChecks(item, document.getElementById(back ?? '') ?? undefined);
+  }
+
   async function openAddressedPullRequest(listed: PullRequestItem[]) {
     const wanted = addressed;
     if (!wanted) return;
@@ -500,11 +515,13 @@ export function createFollowing(page: Following) {
     const onBoard = listed.find((p) => sameAddress(wanted, p));
     if (onBoard) {
       dropFromAddress();
-      page.openBoard(
-        onBoard,
-        addressFocus(onBoard),
-        drawnFallback(ADDRESS_CANDIDATES),
-      );
+      if (addressedChecks) openAddressedChecks(onBoard);
+      else
+        page.openBoard(
+          onBoard,
+          addressFocus(onBoard),
+          drawnFallback(ADDRESS_CANDIDATES),
+        );
       return;
     }
     const looked = await lookUpPullRequest(wanted);
@@ -515,8 +532,9 @@ export function createFollowing(page: Following) {
       return;
     }
     dropFromAddress();
-    if ('found' in looked) openPullRequestReadOnly(looked.found);
-    else page.hidden.say(missingNote(wanted));
+    if (!('found' in looked)) page.hidden.say(missingNote(wanted));
+    else if (addressedChecks) openAddressedChecks(looked.found);
+    else openPullRequestReadOnly(looked.found);
   }
 
   // ---- an issue named in the address (?issue=forge/owner/name/number) ----

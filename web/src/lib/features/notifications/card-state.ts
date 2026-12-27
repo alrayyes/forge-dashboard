@@ -89,7 +89,7 @@ export const EVENT_CHOICES: readonly EventChoice[] = [
   {
     key: 'runHeld',
     label: 'A run waits for approval',
-    hint: 'When a workflow is held until someone approves it.',
+    hint: 'When a run is held or a deployment awaits your review.',
     heard: true,
   },
   {
