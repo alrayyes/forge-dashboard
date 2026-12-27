@@ -83,7 +83,8 @@ The pages:
   repos. **Pull requests** charts its own open backlog, how long pull requests
   take to merge, their age, CI state and busiest repos. Both tabs share one set
   of filters, and the forge counts and dropdown choices follow the tab you're
-  on. The **API limits** tab shows each forge's rate limits. A link such as
+  on. The **Limits** tab shows each forge's rate limits and what's left of the
+  included GitHub Actions use. A link such as
   `/insights.html#pull-requests` opens a tab. All charts but the rate limits grow
   their bars and count their numbers up, unless your device asks for reduced
   motion.
@@ -273,9 +274,9 @@ notifications; it caches nothing. To turn them on, see
   [Read the Deployed line](docs/read-the-deployed-line.md).
 - **Optional: included Actions use.** With the **`Administration: Read-only`**
   and **`Organization plan: Read-only`** organization permissions, the API and
-  MCP report what an organization has left of this month's included GitHub
-  Actions use. No page shows it yet, and personal accounts aren't read. See
-  [What is left of the included Actions use](docs/actions-allowance.md).
+  Insights, the API and MCP report what an organization has left of this month's
+  included GitHub Actions use. Personal accounts aren't read yet. See
+  [Read the GitHub Actions allowance](docs/actions-allowance.md).
 - **Optional: advisories.** Read-only access is enough. The GitHub App reads
   Dependabot alerts with **`Dependabot alerts: Read-only`**. Alerts must also be
   switched on for the repo. Without access the page shows advisories as unknown,

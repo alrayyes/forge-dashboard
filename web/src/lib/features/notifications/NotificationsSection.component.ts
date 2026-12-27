@@ -19,6 +19,9 @@ const CHOICES = {
   scheduledRunFailed: true,
   runnerOffline: true,
   mirrorFailed: true,
+  ownChangesRequested: true,
+  ownChecksFailed: true,
+  ownConflict: true,
 };
 const SUB = {
   endpoint: 'https://push.example.test/abc',
@@ -284,7 +287,7 @@ test('a device that is on loads the shared choices and turning one off saves the
   expect(put?.body).toEqual({ ...CHOICES, securityAlert: false });
 });
 
-test('the runner and mirror switches show what is saved and turn off', async () => {
+test('the newer switches show what is saved and turn off', async () => {
   const { d, requests } = deps();
   await show(d, { subscribed: true });
   await vi.waitFor(() => expect(text()).toContain('Tell me when'));
@@ -292,6 +295,9 @@ test('the runner and mirror switches show what is saved and turn off', async () 
   for (const label of [
     'A self-hosted runner goes offline',
     'A push mirror starts failing',
+    'Changes are requested on your pull request',
+    'Checks fail on your pull request',
+    'Your pull request gets a merge conflict',
   ]) {
     expect(named(label).getAttribute('aria-checked')).toBe('true');
     named(label).click();
@@ -305,6 +311,9 @@ test('the runner and mirror switches show what is saved and turn off', async () 
     ...CHOICES,
     runnerOffline: false,
     mirrorFailed: false,
+    ownChangesRequested: false,
+    ownChecksFailed: false,
+    ownConflict: false,
   });
   await clean();
 });

@@ -360,6 +360,10 @@ type PullRequest struct {
 	// field stays orthogonal there too, for the same reason CI sits
 	// beside MergeStatus rather than inside it: one fact per field.
 	Behind bool `json:"behind"`
+	// ForgeSaysBehind is GitHub naming "behind" as the merge state, which it
+	// does only with no conflict. Behind alone can come from a comparison made
+	// while GitHub was still working the state out.
+	ForgeSaysBehind bool `json:"-"`
 	// EditedByOthers is true when the head branch holds a commit its author
 	// didn't make, such as a bot refreshing a lockfile on a Dependabot branch.
 	// Dependabot refuses to rebase such a branch, so its pull request offers
@@ -1075,6 +1079,10 @@ type Repo struct {
 	// missedOutage marks a read older than a failure that was not unknown.
 	missedOutage bool
 }
+
+// PullsUnread reports a repo whose pull requests the last read of the forge
+// could not fetch.
+func (r Repo) PullsUnread() bool { return r.pullsUnread }
 
 // ReadSinceFailure reports a repo with no stale mark whose read no outage has
 // followed.

@@ -14,7 +14,7 @@ Press the switch again to stop.
 
 ## Choose what you hear about
 
-Under **Tell me when**, each switch saves as you press it, for every device:
+**Tell me when** switches save at once, for every device:
 
 - **A main branch goes red.** Once, not again while it stays red.
 - **It's green again.** Off by default. Replaces the red notice.
@@ -30,13 +30,19 @@ Under **Tell me when**, each switch saves as you press it, for every device:
   repository or a failure recorded before upgrading.
 - **A self-hosted runner goes offline.** Once per runner until it's back.
 - **A push mirror starts failing** (Forgejo). Once per failure.
+- **Changes are requested on your pull request.**
+- **Checks fail on your pull request.** Once until they pass.
+- **Your pull request gets a merge conflict.**
 
-The board checks runners and mirrors every 15 minutes, so allow up to half an
-hour. Nothing for one hidden under **Needs you**, for a repository ignored for
-pull requests, or for one already broken when the board starts or connects.
+These three skip drafts, dependency updates, hidden pull requests, and anything
+already open. On GitHub, they need a linked account.
 
-A notice names the repository and what happened, never a title. Tap it for that
-repository on **Branches**, or the pull request it's about.
+Runners and mirrors are checked every 15 minutes, so allow half an hour.
+Nothing for one hidden under **Needs you**, a repository ignored for pull
+requests, or already broken at start-up.
+
+A notice names the repository and what happened, never a title. Tap it for the
+pull request, or the repository on **Branches**.
 
 **The dashboard estimates this.** It compares reads, so a quickly reverted
 change can be missed. A webhook redelivered after a restart notifies again,
@@ -46,7 +52,7 @@ except scheduled runs and approvals.
 
 Both only notify from a web app on the Home Screen.
 
-1. In Safari, choose Share, then **Add to Home Screen**.
+1. In Safari, choose Share, **Add to Home Screen**.
 2. Open Forge Board from there and sign in. It signs in separately from Safari.
 3. Turn notifications on in **Settings**, then **Notifications**.
 

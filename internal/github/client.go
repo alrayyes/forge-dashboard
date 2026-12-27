@@ -4414,6 +4414,7 @@ func mapPullRequest(fullName string, p graphqlPullRequest) dashboard.PullRequest
 		RunAwaitingApproval:      runAwaiting,
 		FailingOnlyForApproval:   failingOnlyForApproval,
 		Behind:                   p.MergeStateStatus == "BEHIND",
+		ForgeSaysBehind:          p.MergeStateStatus == "BEHIND",
 		HeadSHA:                  p.HeadRefOid,
 		BaseBranch:               p.BaseRefName,
 		BaseSHA:                  p.BaseRef.tip(),

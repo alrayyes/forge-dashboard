@@ -1,5 +1,25 @@
 # Changelog
 
+## [26.20.0](https://github.com/alrayyes/forge-dashboard/compare/v26.19.0...v26.20.0) (2026-12-27)
+
+
+### Features
+
+* **push:** notify when your own pull request waits on you ([#8841](https://github.com/alrayyes/forge-dashboard/issues/8841)) ([cd9dc16](https://github.com/alrayyes/forge-dashboard/commit/cd9dc16ed585e8d2ec9f2c25cce63bffe791392b))
+* **web:** show the GitHub Actions allowance on Insights ([#8843](https://github.com/alrayyes/forge-dashboard/issues/8843)) ([1deef39](https://github.com/alrayyes/forge-dashboard/commit/1deef393136ed656d200a3aa73b707fc794f7824))
+
+
+### Bug Fixes
+
+* **web:** redraw the Insights filter choices after the cards ([#8846](https://github.com/alrayyes/forge-dashboard/issues/8846)) ([d3e5ca2](https://github.com/alrayyes/forge-dashboard/commit/d3e5ca2065ff3ea53312ad84b78ab714115267e4))
+
+## [26.19.0](https://github.com/alrayyes/forge-dashboard/compare/v26.18.0...v26.19.0) (2026-12-27)
+
+
+### Features
+
+* **web:** approve a held run from the dashboard ([#8811](https://github.com/alrayyes/forge-dashboard/issues/8811)) ([d301af3](https://github.com/alrayyes/forge-dashboard/commit/d301af38d88f412a3bd4d76295a832f78a8571a7))
+
 ## [26.18.0](https://github.com/alrayyes/forge-dashboard/compare/v26.17.0...v26.18.0) (2026-12-27)
 
 

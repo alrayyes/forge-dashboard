@@ -17,7 +17,7 @@ The **Time to close**, **Time to merge** and **CI status** charts work the same
 way, **Share** column included. On the first two the label is the running total,
 such as "81% within 3 days".
 
-The **API limits** list is one chart too, with a row for each budget a
+The **API rate limits** list is one chart too, with a row for each budget a
 forge reports. Its label says how much of the budget is
 left, such as "84% left". A screen reader hears the forge, the count, and that
 share when it reads the row.
