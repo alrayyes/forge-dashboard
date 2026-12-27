@@ -25,6 +25,7 @@ say.
     resolveHiding,
   } from "./hiding.js";
   import type { AccessChange } from "./access-changes.js";
+  import { type ExpiringAccessToken, expiryWords } from "./access-tokens.js";
   import { type SecretAlert, SECRET_WORKS } from "./secret-alerts.js";
   import type { ForgeNotification } from "./forge-notifications.js";
   import type { OfflineRunner } from "./offline-runners.js";
@@ -33,11 +34,13 @@ say.
   import type { FailedDeployment } from "#lib/main-branches-deployed.js";
   import type { FailedScheduledRun } from "#lib/main-branches-scheduled.js";
   import type { CopyOutcome } from "#lib/run-log.js";
+  import { effectiveZone, formatterFor, tickingNow } from "#lib/time.svelte.js";
 
   // `ago` words an age the way the rows below do. Leaked secrets come first,
   // then vulnerability reports, offline runners, failed deployments, failed
-  // scheduled runs, access changes, failing push mirrors and, last, the forge
-  // notifications that need the account, as the server ordered them. `onhide`
+  // scheduled runs, access changes, failing push mirrors, the forge
+  // notifications that need the account and, last, the access tokens about to
+  // expire, each as the server ordered them. `onhide`
   // and `onrestore` say whether the server kept the answer. `onSync` asks for a repository's mirrors to sync and resolves with
   // how it came out.
   let {
@@ -50,6 +53,7 @@ say.
     access = [],
     mirrors = [],
     notifications = [],
+    accessTokens = [],
     asked = null,
     onasked = () => {},
     ago,
@@ -67,6 +71,7 @@ say.
     access?: AccessChange[];
     mirrors?: PushMirror[];
     notifications?: ForgeNotification[];
+    accessTokens?: ExpiringAccessToken[];
     // The item a tapped notification asked for. Its line is shown and focused
     // once it is listed, and `onasked` says so.
     asked?: { forge: string; fullName: string; number: number } | null;
@@ -149,7 +154,8 @@ say.
     | { kind: "scheduled"; key: string; run: FailedScheduledRun }
     | { kind: "access"; key: string; change: AccessChange }
     | { kind: "mirror"; key: string; mirror: PushMirror }
-    | { kind: "notification"; key: string; notification: ForgeNotification };
+    | { kind: "notification"; key: string; notification: ForgeNotification }
+    | { kind: "token"; key: string; token: ExpiringAccessToken };
   const lines = $derived<Line[]>([
     ...alerts.map((alert) => ({
       kind: "secret" as const,
@@ -187,7 +193,17 @@ say.
       key: `notification:${notification.forge}:${notification.fullName}#${notification.number}:${notification.kind}`,
       notification,
     })),
+    ...accessTokens.map((token) => ({
+      kind: "token" as const,
+      key: `token:${token.organization}/${token.hideId}:${token.owner}/${token.name}`,
+      token,
+    })),
   ]);
+  const day = (iso: string) =>
+    formatterFor("en-GB", effectiveZone(), {
+      day: "numeric",
+      month: "short",
+    }).format(new Date(iso));
   const itemRef = (n: ForgeNotification) => `${n.fullName}#${n.number}`;
   const lineRef = (n: { forge: string; fullName: string; number: number }) =>
     `${n.forge}:${n.fullName}#${n.number}`;
@@ -335,6 +351,13 @@ say.
           line.notification,
           `notification about ${itemRef(line.notification)}`,
         ];
+      case "token":
+        // The organization stands where a repository's name does elsewhere.
+        return [
+          "expiringToken",
+          { ...line.token, fullName: line.token.organization },
+          `access token “${line.token.name}” in ${line.token.organization}`,
+        ];
     }
   }
 
@@ -381,9 +404,13 @@ say.
   const openRows = $derived(rows.filter((r) => !r.hidden));
   const hiddenRows = $derived(rows.filter((r) => r.hidden));
   const open = $derived(openRows.length);
-  // Only people asking, nothing broken: the card warns rather than alarms.
-  const onlyPeople = $derived(
-    open > 0 && openRows.every((r) => r.kind === "notification"),
+  // Only people asking or a token running out, nothing broken: the card warns
+  // rather than alarms.
+  const onlyWarnings = $derived(
+    open > 0 &&
+      openRows.every(
+        (r) => r.kind === "notification" || r.kind === "expiringToken",
+      ),
   );
 
   const phone = new MediaQuery("max-width: 760px");
@@ -520,7 +547,8 @@ say.
   {@const line = row.line}
   <li
     class:needs-you-hidden={row.hidden}
-    class:needs-you-notified={line.kind === "notification"}
+    class:needs-you-warned={line.kind === "notification" ||
+      line.kind === "token"}
     {...line.kind === "notification"
       ? { "data-line": lineRef(line.notification), tabindex: -1 }
       : {}}
@@ -536,7 +564,7 @@ say.
         {:else if line.kind === "deployment"}
           <circle cx="8" cy="8" r="6" />
           <path d="M5.5 5.5l5 5M10.5 5.5l-5 5" />
-        {:else if line.kind === "scheduled"}
+        {:else if line.kind === "scheduled" || line.kind === "token"}
           <circle cx="8" cy="8" r="6" />
           <path d="M8 4.5V8l2.5 1.5" />
         {:else if line.kind === "runner"}
@@ -652,6 +680,17 @@ say.
           </span>
         {/if}
       </p>
+    {:else if line.kind === "token"}
+      <p>
+        <strong>
+          Access token “{line.token.name}” {expiryWords(
+            line.token,
+            tickingNow(),
+          )}.
+        </strong>
+        {line.token.owner} in {line.token.organization}
+        <span class="needs-you-age">{day(line.token.expiresAt)}</span>
+      </p>
     {:else if line.kind === "notification"}
       <p>
         <strong>
@@ -761,6 +800,13 @@ say.
           Open
           <span class="sr-only">{itemRef(line.notification)}</span>
         </a>
+      {:else if line.kind === "token"}
+        <a href={line.token.url} target="_blank" rel="noopener noreferrer">
+          Open
+          <span class="sr-only">
+            the access tokens of {line.token.organization}
+          </span>
+        </a>
       {:else}
         <a href={line.report.url} target="_blank" rel="noopener noreferrer">
           Show
@@ -805,7 +851,7 @@ say.
   <section
     class="needs-you"
     class:needs-you-quiet={open === 0}
-    class:needs-you-people={onlyPeople}
+    class:needs-you-people={onlyWarnings}
     aria-labelledby="needs-you-heading"
   >
     <div class="needs-you-head">
@@ -1020,7 +1066,7 @@ say.
   .needs-you-hidden p {
     color: var(--ink-2);
   }
-  .needs-you-notified .needs-you-icon {
+  .needs-you-warned .needs-you-icon {
     background: var(--warning);
   }
   .needs-you-hidden .needs-you-icon {

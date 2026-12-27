@@ -26,6 +26,7 @@ const CHOICES: Choices = {
   deploymentFailed: true,
   actionsAllowanceLow: true,
   vulnerabilityReported: true,
+  accessTokenExpiring: true,
 };
 const SUB = {
   endpoint: 'https://push.example.test/abc',

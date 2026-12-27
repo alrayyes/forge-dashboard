@@ -211,6 +211,7 @@
     unhideNeedsYou,
     type HideItem,
     createAccessChanges,
+    createAccessTokens,
     createForgeNotifications,
     createOfflineRunners,
     createPushMirrors,
@@ -232,6 +233,7 @@
     waitingRunCount,
     waitingSince,
     type AccessChange,
+    type ExpiringAccessToken,
     type ForgeNotification,
     type OfflineRunner,
     type PushMirror,
@@ -283,6 +285,10 @@
   const readOfflineRunners = createOfflineRunners(
     (runners) => (offlineRunners = runners),
   );
+  let accessTokens = $state.raw<ExpiringAccessToken[]>([]);
+  const readAccessTokens = createAccessTokens(
+    (tokens) => (accessTokens = tokens),
+  );
   let accessChanges = $state.raw<AccessChange[]>([]);
   const readAccessChanges = createAccessChanges(
     (changes) => (accessChanges = changes),
@@ -320,6 +326,7 @@
     readPushMirrors();
     readOfflineRunners();
     readAccessChanges();
+    readAccessTokens();
     readPackages();
   };
   // The server republishes after a hide, and the lists are asked for afresh so
@@ -1287,6 +1294,8 @@
   $effect(() => pollWhileVisible(readOfflineRunners));
   // Reading one on the forge is what takes its line away, and no event says so.
   $effect(() => pollWhileVisible(readForgeNotifications));
+  // A token comes into its window by the date alone, which no event says.
+  $effect(() => pollWhileVisible(readAccessTokens, { every: 600_000 }));
 
   // A plain click opens the item here; a modified or middle one is the
   // browser's (#6150). A row redrawn while the dialog is open can lose the
@@ -2005,6 +2014,7 @@
     access={accessChanges}
     mirrors={pushMirrors}
     {notifications}
+    {accessTokens}
     {asked}
     onasked={() => (asked = null)}
     onSync={syncMirrors}
@@ -2110,7 +2120,7 @@
         </div>
       {/if}
     {:else}
-      {#if allGreen && secretAlerts.length === 0 && vulnerabilityReports.length === 0 && offlineRunners.length === 0 && failedDeploys.length === 0 && failedSchedules.length === 0 && accessChanges.length === 0 && pushMirrors.length === 0 && notifications.length === 0}
+      {#if allGreen && secretAlerts.length === 0 && vulnerabilityReports.length === 0 && offlineRunners.length === 0 && failedDeploys.length === 0 && failedSchedules.length === 0 && accessChanges.length === 0 && pushMirrors.length === 0 && notifications.length === 0 && accessTokens.length === 0}
         <div class="mb-note good" data-testid="all-green">
           <p>Every default branch is passing.</p>
         </div>
