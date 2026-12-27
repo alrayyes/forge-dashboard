@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.23.0](https://github.com/alrayyes/forge-dashboard/compare/v26.22.0...v26.23.0) (2026-12-27)
+
+
+### Features
+
+* **notifications:** push a new private vulnerability report ([#8853](https://github.com/alrayyes/forge-dashboard/issues/8853)) ([90c7b93](https://github.com/alrayyes/forge-dashboard/commit/90c7b9361dc095d99166db2e5d8d8f87d2b3bbac))
+
 ## [26.22.0](https://github.com/alrayyes/forge-dashboard/compare/v26.21.0...v26.22.0) (2026-12-27)
 
 
