@@ -35,9 +35,10 @@ const row: ClosedRow = {
   author: 'pia',
   authorAvatarUrl: 'https://a.test/p',
   labels: [reply.labels[1], reply.labels[0]],
-  createdAt: '2026-09-21T14:13:20.000Z',
-  closedAt: '2026-09-27T09:06:40.000Z',
-  updatedAt: '2026-09-27T09:06:40.000Z',
+  // Milliseconds, as the reply's own seconds: no date text to parse (#8710).
+  createdAt: 1_790_000_000_000,
+  closedAt: 1_790_500_000_000,
+  updatedAt: 1_790_500_000_000,
   closeReason: 'completed',
 };
 

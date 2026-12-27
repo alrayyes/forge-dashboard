@@ -4,6 +4,7 @@
 // when it ended, plus the two figures above the chart. Pure, so it is tested
 // without a browser (backlog.test.ts); the card only draws the answers (#7665).
 
+import type { Instant } from './data/instant.js';
 import { type ClosedItem, windowStart, zoneClock } from './time-to-close.js';
 
 type BacklogDay = {
@@ -59,7 +60,7 @@ function median(values: number[]): number {
 // what closed after that day. A stamp after now is clock skew and lands on today.
 export function backlog(
   closedItems: ClosedItem[],
-  openItems: { createdAt: string }[],
+  openItems: { createdAt: Instant }[],
   days: number,
   now: number,
   zone: string,
@@ -88,13 +89,13 @@ export function backlog(
     ...openItems.map((i) => i.createdAt),
     ...closedItems.map((i) => i.createdAt),
   ]) {
-    const at = Date.parse(created);
+    const at = new Date(created).getTime();
     if (at < start) continue;
     slotAt(at).opened++;
     opened++;
   }
   for (const item of closedItems) {
-    const at = Date.parse(item.closedAt);
+    const at = new Date(item.closedAt).getTime();
     if (at < start) continue;
     slotAt(at).closed++;
     closed++;
@@ -106,7 +107,9 @@ export function backlog(
     slots[i].open = Math.max(0, level);
     level += slots[i].closed - slots[i].opened;
   }
-  const ages = openItems.map((i) => Math.max(0, now - Date.parse(i.createdAt)));
+  const ages = openItems.map((i) =>
+    Math.max(0, now - new Date(i.createdAt).getTime()),
+  );
   return {
     days: slots,
     opened,

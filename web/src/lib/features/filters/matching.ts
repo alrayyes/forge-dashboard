@@ -1,7 +1,8 @@
 // Which of a page's rows a set of filters lets through, which filters exclude
 // one, and the pool each filter's own choices are built from (#5182).
 
-import type { FilterableItem } from '../../data/filterable-item.js';
+import type { FilterRow } from '../../data/filterable-item.js';
+import type { Instant } from '../../data/instant.js';
 import {
   matchesAutoMerge,
   matchesBlocked,
@@ -15,11 +16,8 @@ import { carriesMilestone } from './milestone-pick.js';
 import { effectiveForge } from './pill-groups.js';
 import { titleRuleHides } from './title-rule.js';
 
-export function minutesAgo(iso: string): number {
-  return Math.max(
-    0,
-    Math.round((Date.now() - new Date(iso).getTime()) / 60000),
-  );
+export function minutesAgo(at: Instant): number {
+  return Math.max(0, Math.round((Date.now() - new Date(at).getTime()) / 60000));
 }
 
 // The title box also takes a ticket number: `1884` or `#1884` matches numbers
@@ -31,7 +29,7 @@ export function minutesAgo(iso: string): number {
 // An issue also matches the title of its milestone, so a release or a goal
 // lists its issues; a row with no milestone matches on its own title only.
 // What a row marks comes from the same two functions (#8468).
-export function matchesTitleTerm(item: FilterableItem, term: string): boolean {
+export function matchesTitleTerm(item: FilterRow, term: string): boolean {
   if (!term) return true;
   const inText = (text: string) => hasText(text, term);
   if (inText(item.title) || (item.milestone && inText(item.milestone.title)))
@@ -52,7 +50,7 @@ export function matchesTitleTerm(item: FilterableItem, term: string): boolean {
 // hideDependencyDashboard for an issue) — the caller passes only the
 // one relevant to isPR.
 export function matchesFilters(
-  item: FilterableItem,
+  item: FilterRow,
   isPR: boolean,
   shared: Record<string, string>,
   extra: Record<string, string> | undefined,
@@ -66,7 +64,7 @@ export function matchesFilters(
 // (shared.repo, pr.ci, ...). Empty when it matches. Show row
 // (#723) uses it to say what hides a row and to clear exactly those.
 export function failingFilters(
-  item: FilterableItem,
+  item: FilterRow,
   isPR: boolean,
   shared: Record<string, string>,
   extra: Record<string, string> | undefined,
@@ -75,7 +73,7 @@ export function failingFilters(
 }
 
 function* failures(
-  item: FilterableItem,
+  item: FilterRow,
   isPR: boolean,
   shared: Record<string, string>,
   extra: Record<string, string> | undefined,
@@ -85,13 +83,13 @@ function* failures(
   else yield* issueFailures(item, shared, extra);
 }
 
-function olderThan(iso: string, minutes: string | undefined): boolean {
-  return !!minutes && minutesAgo(iso) > Number(minutes);
+function olderThan(at: Instant, minutes: string | undefined): boolean {
+  return !!minutes && minutesAgo(at) > Number(minutes);
 }
 
 // The filters both pages have.
 function* sharedFailures(
-  item: FilterableItem,
+  item: FilterRow,
   shared: Record<string, string>,
 ): Generator<string, void> {
   const forge = effectiveForge(shared.forge);
@@ -116,7 +114,7 @@ function* sharedFailures(
 }
 
 function* pullRequestFailures(
-  item: FilterableItem,
+  item: FilterRow,
   extra: Record<string, string> | undefined,
 ): Generator<string, void> {
   for (const group of ['ci', 'merge', 'review'])
@@ -126,7 +124,7 @@ function* pullRequestFailures(
 }
 
 function* issueFailures(
-  item: FilterableItem,
+  item: FilterRow,
   shared: Record<string, string>,
   extra: Record<string, string> | undefined,
 ): Generator<string, void> {
@@ -161,13 +159,13 @@ export type PoolKey =
   | 'created'
   | 'updated';
 
-export function optionPool(
-  items: FilterableItem[],
+export function optionPool<T extends FilterRow>(
+  items: T[],
   isPR: boolean,
   shared: Record<string, string>,
   excludeKey: PoolKey,
   extra?: Record<string, string>,
-): FilterableItem[] {
+): T[] {
   const scoped = { ...shared };
   if (excludeKey) scoped[excludeKey] = '';
   return items.filter((item) => matchesFilters(item, isPR, scoped, extra));

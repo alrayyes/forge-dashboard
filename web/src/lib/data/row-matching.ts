@@ -3,7 +3,7 @@
 // row chips and the row actions read it as well as the filter bar (#5182).
 
 import { effectiveCiOf, type Keyed } from '../live-folds.js';
-import type { FilterableItem } from './filterable-item.js';
+import type { FilterRow } from './filterable-item.js';
 import { outsideContributor } from './outside-contributor.js';
 
 // Whether a row shows the Blocked chip. Not while CI is pending (#418: the
@@ -29,14 +29,14 @@ export function isFailing(item: Keyed): boolean {
 // The CI state a count should file a pull request under: the effective state,
 // except that one failing only for a workflow held for approval waits on a
 // person and counts as running, not failing (#1946).
-export function ciBucket(item: FilterableItem): string | undefined {
+export function ciBucket(item: FilterRow): string | undefined {
   const { status, failing } = effectiveCiOf(item);
 
   return status === 'failure' && !failing ? 'pending' : status || undefined;
 }
 
 export function matchesQuickFilter(
-  item: FilterableItem,
+  item: FilterRow,
   quick: string | undefined,
 ): boolean {
   switch (quick) {
@@ -89,7 +89,7 @@ export function matchesQuickFilter(
 // Off what it says is not. A pull request it didn't say anything about is in
 // neither.
 export function matchesAutoMerge(
-  item: FilterableItem,
+  item: FilterRow,
   autoMerge: string | undefined,
 ): boolean {
   if (autoMerge === 'on') return item.autoMergeEnabled === true;
@@ -107,7 +107,7 @@ export type RefsChoice = 'yes' | 'closes' | 'refs' | 'no';
 // an issue a pull request will close, and 'refs' one that is only referenced
 // (#8459, #8489). Nothing sent counts as no link.
 export function matchesRefs(
-  item: FilterableItem,
+  item: FilterRow,
   isPR: boolean,
   value: string | undefined,
 ): boolean {
@@ -119,7 +119,7 @@ export function matchesRefs(
 
 // The strongest link between a row and the other side, if it has one.
 function linkRelation(
-  item: FilterableItem,
+  item: FilterRow,
   isPR: boolean,
 ): 'closes' | 'refs' | undefined {
   const closing = isPR ? item.closesIssues : item.linkedPullRequests;
@@ -133,7 +133,7 @@ function linkRelation(
 // (#8048), so the filter and the chip cannot disagree. Any other pick keeps
 // everything.
 export function matchesFrom(
-  item: FilterableItem,
+  item: FilterRow,
   value: string | undefined,
 ): boolean {
   if (value !== 'outside') return true;
@@ -144,7 +144,7 @@ export function matchesFrom(
 // open blocks, 'can-start' the ones nothing does. The chip draws from the same
 // blockedBy, so the two cannot disagree (#8047). Any other pick keeps all.
 export function matchesBlocked(
-  item: FilterableItem,
+  item: FilterRow,
   value: string | undefined,
 ): boolean {
   if (value !== 'blocked' && value !== 'can-start') return true;

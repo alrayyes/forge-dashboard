@@ -10,9 +10,9 @@ const row = (title: string): ClosedRow => ({
   author: 'pia',
   authorAvatarUrl: '',
   labels: [{ name: 'bug', color: 'd73a4a' }],
-  createdAt: '2026-09-01T00:00:00.000Z',
-  closedAt: '2026-09-02T00:00:00.000Z',
-  updatedAt: '2026-09-02T00:00:00.000Z',
+  createdAt: Date.parse('2026-09-01T00:00:00.000Z'),
+  closedAt: Date.parse('2026-09-02T00:00:00.000Z'),
+  updatedAt: Date.parse('2026-09-02T00:00:00.000Z'),
 });
 
 const ready = (
