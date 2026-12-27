@@ -7,6 +7,7 @@ import type { FailedDeployment } from '../../main-branches-deployed.js';
 import type { FailedScheduledRun } from '../../main-branches-scheduled.js';
 import {
   type AccessChange,
+  type ForgeNotification,
   type HideItem,
   NeedsYou,
   type OfflineRunner,
@@ -102,6 +103,9 @@ function draw(
     onSync?: (fullName: string) => Promise<PushMirrorSyncResult>;
     onhide?: (items: HideItem[], days?: number) => Promise<boolean>;
     onrestore?: (items: HideItem[]) => Promise<boolean>;
+    notifications?: ForgeNotification[];
+    asked?: { forge: string; fullName: string; number: number };
+    onasked?: () => void;
   } = {},
 ) {
   const el = document.body.appendChild(document.createElement('main'));
@@ -987,3 +991,39 @@ for (const theme of ['light', 'dark']) {
     expect(found.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
   });
 }
+
+const mention = (number: number, hidden = false): ForgeNotification => ({
+  forge: 'forgejo',
+  fullName: 'demo-lab/portal',
+  number,
+  title: `Title ${number}`,
+  url: `https://forge.example/demo-lab/portal/issues/${number}`,
+  kind: 'mention',
+  isPullRequest: false,
+  at: new Date(Date.now() - 3600_000).toISOString(),
+  hideId: `event-${number}`,
+  hidden,
+});
+
+test.each([
+  ['past the lines the card keeps', false],
+  ['among the hidden ones', true],
+])(
+  'the line a tapped mention asked for, %s, is shown and focused',
+  async (_, hidden) => {
+    let done = 0;
+    draw([], [], [], {
+      notifications: [1, 2, 3, 4]
+        .map((n) => mention(n))
+        .concat(mention(9, hidden)),
+      asked: { forge: 'forgejo', fullName: 'demo-lab/portal', number: 9 },
+      onasked: () => done++,
+    });
+
+    await expect
+      .poll(() => document.activeElement?.textContent ?? '')
+      .toContain('demo-lab/portal#9');
+    expect(document.activeElement?.tagName).toBe('LI');
+    expect(done).toBe(1);
+  },
+);
