@@ -21,10 +21,13 @@ const (
 	waitingSendLimit  = 30 * time.Second
 )
 
-// WaitingWatch notifies of a self-hosted runner that goes offline and of a push
-// mirror that starts failing. Both are otherwise read only while a page is
-// open. What it has seen is kept in memory, so whatever is already open on the
-// first read after a start is never notified. It is for one goroutine.
+// WaitingWatch notifies of a self-hosted runner that goes offline, of a push
+// mirror that starts failing and of an account whose included Actions use runs
+// low. All are otherwise read only while a page is open. What it has seen of
+// runners and mirrors is kept in memory, so whatever is already open on the
+// first read after a start is never notified. An allowance notice is recorded
+// in the settings store instead, so one already low at a start is told unless
+// it was this month. It is for one goroutine.
 type WaitingWatch struct {
 	deps    Deps
 	runners seenOpen

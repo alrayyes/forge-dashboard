@@ -152,12 +152,12 @@ func handleActionsAllowance(deps Deps) http.HandlerFunc {
 // Actions use. Shared by the HTTP handler and the MCP get_actions_allowance
 // tool so the two can't drift.
 func resolveActionsAllowanceFor(ctx context.Context, deps Deps) (actionsAllowance, error) {
-	return resolveActionsAllowanceExcept(ctx, deps, func(string) bool { return false })
+	return resolveActionsAllowanceExcept(ctx, deps, func(settings.Installation) bool { return false })
 }
 
 // resolveActionsAllowanceExcept is resolveActionsAllowanceFor without the
-// accounts skip names, which GitHub isn't asked about.
-func resolveActionsAllowanceExcept(ctx context.Context, deps Deps, skip func(account string) bool) (actionsAllowance, error) {
+// installations skip picks, which GitHub isn't asked about.
+func resolveActionsAllowanceExcept(ctx context.Context, deps Deps, skip func(settings.Installation) bool) (actionsAllowance, error) {
 	now := time.Now
 	if deps.ManifestNow != nil {
 		now = deps.ManifestNow
@@ -182,7 +182,7 @@ func resolveActionsAllowanceExcept(ctx context.Context, deps Deps, skip func(acc
 
 	shown := make([]settings.Installation, 0, len(stored))
 	for _, in := range stored {
-		if in.Enabled && !in.Hidden && in.Status == settings.InstallationConnected && !skip(allowanceAccountName(in)) {
+		if in.Enabled && !in.Hidden && in.Status == settings.InstallationConnected && !skip(in) {
 			shown = append(shown, in)
 		}
 	}

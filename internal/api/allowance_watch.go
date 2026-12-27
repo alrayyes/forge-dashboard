@@ -3,10 +3,12 @@ package api
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/push"
+	"github.com/alrayyes/forge-dashboard/internal/settings"
 )
 
 // allowanceWatchEvery is how often the billing is read for the low-allowance
@@ -30,7 +32,8 @@ func (w *WaitingWatch) checkAllowance(ctx context.Context, prefs push.Preference
 	// figure would say less is left than there is.
 	warmUpAggregator(ctx, w.deps)
 	w.deps.Service.WaitFirstRefresh(ctx, w.deps.firstLoadWait())
-	if !githubWasRead(w.deps.Service.Get()) {
+	github, read := githubRead(w.deps.Service.Get())
+	if !read {
 		return
 	}
 
@@ -43,7 +46,11 @@ func (w *WaitingWatch) checkAllowance(ctx context.Context, prefs push.Preference
 	}
 	w.allowanceNext = at.Add(allowanceWatchEvery)
 
-	allowance, err := resolveActionsAllowanceExcept(ctx, w.deps, func(account string) bool { return told[account] })
+	allowance, err := resolveActionsAllowanceExcept(ctx, w.deps, func(in settings.Installation) bool {
+		// A failed installation's repositories are missing from the board too.
+		return told[allowanceAccountName(in)] || slices.ContainsFunc(github.FailedInstallations,
+			func(f dashboard.FailedInstallation) bool { return f.InstallationID == in.ID })
+	})
 	if err != nil {
 		slog.WarnContext(ctx, "allowance watch: could not read the allowance", "error", err)
 
@@ -67,14 +74,15 @@ func (w *WaitingWatch) checkAllowance(ctx context.Context, prefs push.Preference
 	}
 }
 
-// githubWasRead reports whether GitHub answered for the repositories snap
-// holds, and they aren't saved ones from before a restart.
-func githubWasRead(snap dashboard.Snapshot) bool {
+// githubRead is GitHub's health in snap, and whether it answered for the
+// repositories snap holds: not down, not saved from before a restart, and not
+// with its first read still out.
+func githubRead(snap dashboard.Snapshot) (dashboard.ForgeHealth, bool) {
 	for _, f := range snap.Forges {
 		if f.Forge == dashboard.ForgeGitHub {
-			return f.Reachable && !f.Starting
+			return f, f.Reachable && !f.Starting && !f.NeverRead()
 		}
 	}
 
-	return false
+	return dashboard.ForgeHealth{}, false
 }
