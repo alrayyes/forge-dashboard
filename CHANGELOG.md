@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.13.1](https://github.com/alrayyes/forge-dashboard/compare/v26.13.0...v26.13.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **dashboard:** restart Forgejo push counts made by older rules ([#8825](https://github.com/alrayyes/forge-dashboard/issues/8825)) ([c59080b](https://github.com/alrayyes/forge-dashboard/commit/c59080bc0a68b14e87654335a53380e6c95223a6))
+
 ## [26.13.0](https://github.com/alrayyes/forge-dashboard/compare/v26.12.0...v26.13.0) (2026-12-27)
 
 
