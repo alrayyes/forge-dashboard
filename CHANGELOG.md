@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.15.0](https://github.com/alrayyes/forge-dashboard/compare/v26.14.1...v26.15.0) (2026-12-27)
+
+
+### Features
+
+* **push:** notify of an offline runner or a failing push mirror ([#8823](https://github.com/alrayyes/forge-dashboard/issues/8823)) ([f73a086](https://github.com/alrayyes/forge-dashboard/commit/f73a08666aac0d9126570bd80fe25869af48addb))
+
 ## [26.14.1](https://github.com/alrayyes/forge-dashboard/compare/v26.14.0...v26.14.1) (2026-12-27)
 
 
