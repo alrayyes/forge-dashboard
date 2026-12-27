@@ -52,6 +52,7 @@ export type EventKey =
   | 'ownChecksFailed'
   | 'ownConflict'
   | 'mentionedOrAssigned'
+  | 'actionsAllowanceLow'
   | 'vulnerabilityReported';
 
 export interface EventChoice {
@@ -133,6 +134,12 @@ export const EVENT_CHOICES: readonly EventChoice[] = [
     key: 'mentionedOrAssigned',
     label: 'Someone mentions or assigns you',
     hint: 'Once each. Needs mention notifications, on from Account.',
+    heard: true,
+  },
+  {
+    key: 'actionsAllowanceLow',
+    label: 'Included Actions use runs low',
+    hint: 'Once a month for each account, under 20% left.',
     heard: true,
   },
   {

@@ -22,15 +22,19 @@ const (
 )
 
 // WaitingWatch notifies of a self-hosted runner that goes offline, of a push
-// mirror that starts failing, of a new mention or assignment and of a new
-// private vulnerability report. All are otherwise read only while a page is
-// open. The runners and mirrors it has seen are kept in memory, so whatever is
-// already open on the first read after a start is never notified. It is for one
-// goroutine.
+// mirror that starts failing, of a new mention or assignment, of an account
+// whose included Actions use runs low and of a new private vulnerability
+// report. All are otherwise read only while a page is open. The runners and
+// mirrors it has seen are kept in memory, so whatever is already open on the
+// first read after a start is never notified. An allowance notice is recorded
+// in the settings store instead, so one already low at a start is told unless it
+// was this month. It is for one goroutine.
 type WaitingWatch struct {
 	deps    Deps
 	runners seenOpen
 	mirrors seenOpen
+	// allowanceNext is when the billing may be read again.
+	allowanceNext time.Time
 }
 
 // NewWaitingWatch builds a watch over what deps reads. Give it the same
@@ -45,6 +49,10 @@ func NewWaitingWatch(deps Deps) *WaitingWatch {
 	}
 	if deps.NoticeReads == nil {
 		deps.NoticeReads = NewNoticeReads()
+	}
+
+	if deps.allowanceReadings == nil {
+		deps.allowanceReadings = newAllowanceReadings(deps.ManifestNow)
 	}
 
 	return &WaitingWatch{deps: deps, runners: seenOpen{}, mirrors: seenOpen{}}
@@ -80,6 +88,7 @@ func (w *WaitingWatch) Check(ctx context.Context) {
 	w.checkRunners(ctx, prefs, listening)
 	w.checkMirrors(ctx, prefs, listening)
 	w.checkNotices(ctx, prefs, listening)
+	w.checkAllowance(ctx, prefs, listening)
 	w.checkReports(ctx, prefs, listening)
 }
 

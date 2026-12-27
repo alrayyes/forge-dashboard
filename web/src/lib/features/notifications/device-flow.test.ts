@@ -23,6 +23,7 @@ const CHOICES: Choices = {
   ownChecksFailed: true,
   ownConflict: true,
   mentionedOrAssigned: true,
+  actionsAllowanceLow: true,
   vulnerabilityReported: true,
 };
 const SUB = {
