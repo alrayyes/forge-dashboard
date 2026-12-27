@@ -17,6 +17,8 @@ const CHOICES: Choices = {
   securityAlert: true,
   runHeld: true,
   scheduledRunFailed: true,
+  runnerOffline: true,
+  mirrorFailed: true,
 };
 const SUB = {
   endpoint: 'https://push.example.test/abc',

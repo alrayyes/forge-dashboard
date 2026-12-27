@@ -25,15 +25,12 @@ Under **Tell me when**, each switch saves as you press it, for every device:
 - **A scheduled run fails.** Once until it passes. Nothing for a
   [hidden line](failed-scheduled-runs-under-needs-you.md), an ignored
   repository or a failure recorded before upgrading.
-
-Two more are always on, with no switch yet:
-
 - **A self-hosted runner goes offline.** Once per runner until it's back.
 - **A push mirror starts failing** (Forgejo). Once per failure.
 
-The board checks these two every 15 minutes, so allow up to half an hour.
-Nothing for one hidden under **Needs you**, for a repository ignored for pull
-requests, or for one already broken when the board starts or connects.
+The board checks runners and mirrors every 15 minutes, so allow up to half an
+hour. Nothing for one hidden under **Needs you**, for a repository ignored for
+pull requests, or for one already broken when the board starts or connects.
 
 A notice names the repository and what happened, never a title or a secret. Tap
 it for that repository on **Branches**, or the pull request to review.
