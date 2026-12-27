@@ -199,6 +199,13 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'understand',
   },
   {
+    slug: 'actions-allowance',
+    title: 'Read the GitHub Actions allowance',
+    description:
+      "What's left of the free Actions use, and why a figure is missing.",
+    group: 'understand',
+  },
+  {
     slug: 'the-reserve-for-your-own-actions',
     title: 'The reserve for your own actions',
     description: 'The part of a budget background work leaves for you.',
@@ -977,8 +984,6 @@ export function helpSlugs(layout: Layout = LAYOUT): string[] {
 // Everything else under docs/: a file, or a directory ending in "/". These are
 // for people who run or work on the dashboard, and none of it is shipped.
 export const NOT_IN_HELP: readonly string[] = [
-  // Served by the API and MCP only until a page shows it (#8764).
-  'actions-allowance.md',
   'adr/',
   'api/',
   'design/',

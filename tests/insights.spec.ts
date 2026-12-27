@@ -125,16 +125,54 @@ test.describe('insights page', () => {
     await expect(selected).toHaveText('Issues');
     await expect(page.locator('#rate-limit-list')).toHaveCount(0);
 
-    await showTab(page, 'API limits');
+    await showTab(page, 'Limits');
     await expect(page).toHaveURL(/\/insights\.html#api-limits$/);
     await expect(page.locator('#rate-limit-list')).toBeVisible();
 
     await page.reload();
-    await expect(selected).toHaveText('API limits');
+    await expect(selected).toHaveText('Limits');
 
     await page.goBack();
     await expect(selected).toHaveText('Issues');
     await expect(page.locator('#issue-age-chart')).toBeVisible();
+  });
+
+  test('the Limits tab shows the Actions allowance, clean in axe (#8764)', async ({
+    page,
+  }) => {
+    await mockDashboard(page);
+    await page.route('**/api/v1/actions-allowance*', (route) =>
+      route.fulfill({
+        json: {
+          month: '2026-12',
+          accounts: [
+            {
+              account: 'demo-org',
+              status: 'ok',
+              includedUsd: 12,
+              usedUsd: 12,
+              remainingUsd: 0,
+              usedMinutes: 1975,
+            },
+            { account: 'demo-user', status: 'personal_account' },
+          ],
+        },
+      }),
+    );
+    await page.goto('/insights.html#api-limits');
+
+    const card = page.locator('.card', {
+      hasText: 'GitHub Actions allowance',
+    });
+    await expect(card).toContainText('$0.00 of $12.00 left');
+    await expect(
+      card.getByRole('link', { name: 'Link GitHub in Account' }),
+    ).toHaveAttribute('href', '/account.html#linked-accounts');
+
+    const scan = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
+    expect(scan.violations).toEqual([]);
   });
 
   test('is reachable from a link in the dashboard header', async ({ page }) => {
@@ -870,7 +908,7 @@ test.describe('insights page', () => {
 
     for (const [tab, drawn] of [
       ['Issues', '#repo-issue-ranking .rank-row'],
-      ['API limits', '[data-forge="forgejo"] .rate-limit-note'],
+      ['Limits', '[data-forge="forgejo"] .rate-limit-note'],
     ]) {
       await showTab(page, tab);
       await expect(page.locator(drawn).first()).toBeVisible();
@@ -929,7 +967,7 @@ test.describe('insights page', () => {
 
     for (const [tab, drawn] of [
       ['Issues', '#repo-issue-ranking .rank-row'],
-      ['API limits', '[data-forge="forgejo"] .rate-limit-note'],
+      ['Limits', '[data-forge="forgejo"] .rate-limit-note'],
     ]) {
       await showTab(page, tab);
       await expect(page.locator(drawn).first()).toBeVisible();

@@ -65,6 +65,10 @@ export const EXCEPTIONS: { file?: RegExp; allow?: RegExp; why: string }[] = [
     why: "the footer's link to this project",
   },
   {
+    file: /^web\/src\/lib\/(actions-allowance\.ts|ActionsAllowanceCard\.svelte)$/,
+    why: "the words of the card about GitHub's Actions allowance, which the API reports for that forge alone; nothing is decided from a name",
+  },
+  {
     file: /^web\/src\/lib\/ForgeMark\.svelte$/,
     why: "drawings keyed by the brandMark slug the API sends, never by a forge's id or name (#5698)",
   },
