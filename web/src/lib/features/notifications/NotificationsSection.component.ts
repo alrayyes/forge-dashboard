@@ -17,6 +17,8 @@ const CHOICES = {
   securityAlert: true,
   runHeld: true,
   scheduledRunFailed: true,
+  runnerOffline: true,
+  mirrorFailed: true,
 };
 const SUB = {
   endpoint: 'https://push.example.test/abc',
@@ -262,7 +264,7 @@ test('a server holding twenty devices tells you to turn one off first', async ()
   await clean();
 });
 
-test('a device that is on loads the shared choices and turning one off saves all five', async () => {
+test('a device that is on loads the shared choices and turning one off saves them all', async () => {
   const { d, requests } = deps();
   await show(d, { subscribed: true });
   await vi.waitFor(() => expect(text()).toContain('Tell me when'));
@@ -280,6 +282,31 @@ test('a device that is on loads the shared choices and turning one off saves all
     (r) => r.method === 'PUT' && r.path === '/api/v1/settings/notifications',
   );
   expect(put?.body).toEqual({ ...CHOICES, securityAlert: false });
+});
+
+test('the runner and mirror switches show what is saved and turn off', async () => {
+  const { d, requests } = deps();
+  await show(d, { subscribed: true });
+  await vi.waitFor(() => expect(text()).toContain('Tell me when'));
+
+  for (const label of [
+    'A self-hosted runner goes offline',
+    'A push mirror starts failing',
+  ]) {
+    expect(named(label).getAttribute('aria-checked')).toBe('true');
+    named(label).click();
+    await vi.waitFor(() =>
+      expect(named(label).getAttribute('aria-checked')).toBe('false'),
+    );
+    await settle();
+  }
+
+  expect(requests.at(-1)?.body).toEqual({
+    ...CHOICES,
+    runnerOffline: false,
+    mirrorFailed: false,
+  });
+  await clean();
 });
 
 test('a choice that did not save goes back and says so', async () => {

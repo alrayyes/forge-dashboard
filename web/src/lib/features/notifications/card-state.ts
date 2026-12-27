@@ -45,7 +45,9 @@ export type EventKey =
   | 'reviewRequested'
   | 'securityAlert'
   | 'runHeld'
-  | 'scheduledRunFailed';
+  | 'scheduledRunFailed'
+  | 'runnerOffline'
+  | 'mirrorFailed';
 
 export interface EventChoice {
   key: EventKey;
@@ -90,6 +92,18 @@ export const EVENT_CHOICES: readonly EventChoice[] = [
     key: 'scheduledRunFailed',
     label: 'A scheduled run fails',
     hint: 'Once, not again until it has passed.',
+    heard: true,
+  },
+  {
+    key: 'runnerOffline',
+    label: 'A self-hosted runner goes offline',
+    hint: 'Once, not again until it has come back.',
+    heard: true,
+  },
+  {
+    key: 'mirrorFailed',
+    label: 'A push mirror starts failing',
+    hint: 'Once for each failure, not again while it lasts.',
     heard: true,
   },
 ];

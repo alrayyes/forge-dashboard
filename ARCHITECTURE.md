@@ -662,9 +662,10 @@ One Go binary serves all of it. `web/` builds to static files that
 
 `internal/push` tells the owner's devices about what needs them. A browser
 subscribes with the server's VAPID public key and `PUT`s the subscription to
-`/api/v1/settings/notifications/subscription`. The six choices (a main branch
+`/api/v1/settings/notifications/subscription`. The eight choices (a main branch
 goes red, it is green again, a review is requested, a security alert opens, a
-run waits for approval, a scheduled run fails) apply to every device alike.
+run waits for approval, a scheduled run fails, a runner goes offline, a push
+mirror starts failing) apply to every device alike.
 `GET` and `PUT` on `/api/v1/settings/notifications` read and save them. The
 routes take a browser session only. `internal/settings` keeps the devices, the
 choices and the key pair, with the private key sealed with `ENCRYPTION_KEY`.
@@ -961,6 +962,17 @@ level and could list them all. Where the organization's runners are unknown it
 is false, so the page never claims a run has no runner on a guess. The page
 uses it to say that a queued run is waiting for a runner. It can't tell which
 runner a run needs, so any online runner silences it.
+
+### Runner and push mirror notifications
+
+With no webhook and maybe no page open, `WaitingWatch`
+(`internal/api/waiting_watch.go`) reads the followed repositories' runners and
+push mirrors at start-up and then every 15 minutes. It asks only while a device
+is subscribed and the kind is on. It shares `RunnerWatch` and `MirrorReads`
+with the pages: a second mirror cache could clear the failure record the first
+had written, and with it a hide. What it has seen is kept in memory. The first
+answer from a repository is silent, and so is anything hidden under Needs you or
+on a repository ignored for pull requests.
 
 ## Where logic lives
 

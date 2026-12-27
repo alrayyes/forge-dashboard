@@ -29,23 +29,36 @@ type mirrorRead struct {
 	refused bool
 }
 
-// mirrorReads remembers what the forge said of each repository's push mirrors:
+// MirrorReads remembers what the forge said of each repository's push mirrors:
 // a few minutes for a list, an hour for a refusal. Reads of one repository
 // that overlap share one request. A read that failed is never kept, and a
 // requested sync asks again whatever is kept.
-type mirrorReads struct {
+type MirrorReads struct {
+	// Now stands in for the clock in tests.
+	Now func() time.Time
+
 	mu    sync.Mutex
 	seen  map[string]mirrorRead
 	group singleflight.Group
-	now   func() time.Time
 }
 
-func newMirrorReads() *mirrorReads {
-	return &mirrorReads{seen: map[string]mirrorRead{}, now: time.Now}
+// NewMirrorReads builds an empty MirrorReads. Everything that reads push
+// mirrors has to share one: the failure ledger is written from each read, so an
+// older answer kept elsewhere would forget a failure a newer one had found.
+func NewMirrorReads() *MirrorReads {
+	return &MirrorReads{seen: map[string]mirrorRead{}}
+}
+
+func (m *MirrorReads) now() time.Time {
+	if m.Now != nil {
+		return m.Now()
+	}
+
+	return time.Now()
 }
 
 // read answers from what is kept unless fresh is set, or asks the forge.
-func (m *mirrorReads) read(ctx context.Context, reader dashboard.PushMirrorReader, full, owner, name string, fresh bool) ([]dashboard.PushMirrorState, error) {
+func (m *MirrorReads) read(ctx context.Context, reader dashboard.PushMirrorReader, full, owner, name string, fresh bool) ([]dashboard.PushMirrorState, error) {
 	if !fresh {
 		if states, err, ok := m.kept(full); ok {
 			return states, err
@@ -72,7 +85,7 @@ func (m *mirrorReads) read(ctx context.Context, reader dashboard.PushMirrorReade
 	return a.states, a.err
 }
 
-func (m *mirrorReads) kept(full string) ([]dashboard.PushMirrorState, error, bool) { //nolint:revive // the third value says whether anything was kept
+func (m *MirrorReads) kept(full string) ([]dashboard.PushMirrorState, error, bool) { //nolint:revive // the third value says whether anything was kept
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	r, ok := m.seen[full]
@@ -93,7 +106,7 @@ func (m *mirrorReads) kept(full string) ([]dashboard.PushMirrorState, error, boo
 	return nil, nil, false
 }
 
-func (m *mirrorReads) keep(full string, states []dashboard.PushMirrorState, err error) {
+func (m *MirrorReads) keep(full string, states []dashboard.PushMirrorState, err error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	switch {

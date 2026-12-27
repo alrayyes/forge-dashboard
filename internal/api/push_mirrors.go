@@ -44,7 +44,7 @@ const (
 // signed-in session only: the address and the error of a mirror can name what
 // it signs in with, so MCP, API tokens, the snapshot and the logs never
 // carry them.
-func handlePushMirrors(deps Deps, reads *mirrorReads) http.HandlerFunc {
+func handlePushMirrors(deps Deps, reads *MirrorReads) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		mirrors, read, serr := readFollowedPushMirrors(r.Context(), deps, reads)
 		if serr == nil {
@@ -63,7 +63,7 @@ func handlePushMirrors(deps Deps, reads *mirrorReads) http.HandlerFunc {
 // the board follows and answers the failing ones. A repository the forge won't
 // list for this account draws nothing, and so does one whose read failed. read
 // is the repositories that answered.
-func readFollowedPushMirrors(ctx context.Context, deps Deps, reads *mirrorReads) (mirrors []dashboard.PushMirror, read []string, serr *statusError) {
+func readFollowedPushMirrors(ctx context.Context, deps Deps, reads *MirrorReads) (mirrors []dashboard.PushMirror, read []string, serr *statusError) {
 	reader, repos, _, ok, serr := followedForgeReader[dashboard.PushMirrorReader](ctx, deps, dashboard.ForgeForgejo)
 	if !ok {
 		return []dashboard.PushMirror{}, nil, serr
@@ -96,7 +96,7 @@ func readFollowedPushMirrors(ctx context.Context, deps Deps, reads *mirrorReads)
 	return out, read, nil
 }
 
-func readRepoPushMirrors(ctx context.Context, deps Deps, reads *mirrorReads, reader dashboard.PushMirrorReader, full string) ([]dashboard.PushMirror, bool) {
+func readRepoPushMirrors(ctx context.Context, deps Deps, reads *MirrorReads, reader dashboard.PushMirrorReader, full string) ([]dashboard.PushMirror, bool) {
 	owner, name, ok := splitFullName(full)
 	if !ok {
 		return nil, false
@@ -162,7 +162,7 @@ type syncPushMirrorsRequest struct {
 // repository, then waits a few seconds for the forge to report how it went.
 // Forgejo syncs in the background and says nothing when it is done, so the
 // answer is read from the mirrors' own last-update times.
-func handleSyncPushMirrors(deps Deps, reads *mirrorReads) http.HandlerFunc {
+func handleSyncPushMirrors(deps Deps, reads *MirrorReads) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		target, ok := resolveMirrorSync(w, r, deps)
 		if !ok {
@@ -253,7 +253,7 @@ func answerSyncRefusal(w http.ResponseWriter, req syncPushMirrorsRequest, err er
 
 // awaitMirrorSync polls the repository's mirrors until each has been tried
 // again since before, or the wait is over.
-func awaitMirrorSync(ctx context.Context, deps Deps, reads *mirrorReads, reader dashboard.PushMirrorReader, t actionTarget, before []dashboard.PushMirrorState) PushMirrorSync {
+func awaitMirrorSync(ctx context.Context, deps Deps, reads *MirrorReads, reader dashboard.PushMirrorReader, t actionTarget, before []dashboard.PushMirrorState) PushMirrorSync {
 	wait := cmp.Or(deps.MirrorSyncWait, defaultMirrorSyncWait)
 	deadline := time.Now().Add(wait)
 	interval := max(wait/8, 5*time.Millisecond)
