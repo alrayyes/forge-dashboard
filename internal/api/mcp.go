@@ -150,11 +150,16 @@ func newMCPHandler(deps Deps) http.Handler {
 	return mcp.NewStreamableHTTPHandler(getServer, nil)
 }
 
+// mcpSchemas keeps each tool's reflected schemas between servers. A server is
+// built per request, and every schema comes from a Go type, so the cache is
+// bounded by the number of tools.
+var mcpSchemas = mcp.NewSchemaCache()
+
 // newMCPServer builds the MCP server. Every tool it
 // registers must have an entry in mcpToolOperations (mcp_operations.go), which
 // the parity test checks against what the server really serves.
 func newMCPServer(deps Deps) *mcp.Server {
-	server := mcp.NewServer(&mcp.Implementation{Name: "forge-dashboard", Version: deps.Version}, nil)
+	server := mcp.NewServer(&mcp.Implementation{Name: "forge-dashboard", Version: deps.Version}, &mcp.ServerOptions{SchemaCache: mcpSchemas})
 	if deps.ServerEvents != nil {
 		server.AddReceivingMiddleware(recordToolCalls(deps.ServerEvents))
 	}

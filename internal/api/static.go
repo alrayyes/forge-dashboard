@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"path"
 	"strings"
+	"sync"
 
 	"github.com/CAFxX/httpcompression"
 )
@@ -49,6 +50,22 @@ var compressibleTypes = []string{
 	"text/xml",
 }
 
+// embeddedETags are the ETags of the embedded frontend, hashed once per process:
+// the files are compiled in, so every mux would compute the same ones.
+var embeddedETags = sync.OnceValue(func() map[string]string { return fileETags(embeddedStatic()) })
+
+// embeddedStatic is the embedded frontend, rooted at its directory.
+func embeddedStatic() fs.FS {
+	static, err := fs.Sub(staticFiles, "static")
+	if err != nil {
+		// Only possible if the embed directive stops matching a "static"
+		// directory that exists at build time, a build-time guarantee.
+		panic(err)
+	}
+
+	return static
+}
+
 // newStaticHandler serves the embedded frontend with the headers a browser
 // needs to cache it well (#1069): immutable for the hashed build output, a
 // revalidated ETag for the rest, brotli or gzip for text. private marks the
@@ -59,6 +76,11 @@ var compressibleTypes = []string{
 // front of an event stream and JSON that carries account data is the usual
 // target of compression-length attacks.
 func newStaticHandler(fsys fs.FS, private bool) http.Handler {
+	return newStaticHandlerWithETags(fsys, fileETags(fsys), private)
+}
+
+// newStaticHandlerWithETags is newStaticHandler for files already hashed.
+func newStaticHandlerWithETags(fsys fs.FS, etags map[string]string, private bool) http.Handler {
 	compress, err := httpcompression.Adapter(
 		httpcompression.GzipCompressionLevel(gzipLevel),
 		httpcompression.BrotliCompressionLevel(brotliLevel),
@@ -76,7 +98,7 @@ func newStaticHandler(fsys fs.FS, private bool) http.Handler {
 		revalidate = cacheRevalidatePrivate
 	}
 
-	files := withCacheHeaders(fsys, revalidate, withNotFoundPage(fsys, http.FileServerFS(fsys)))
+	files := withCacheHeaders(etags, revalidate, withNotFoundPage(fsys, http.FileServerFS(fsys)))
 
 	return compress(withCanonicalPath(fsys, files))
 }
@@ -111,11 +133,9 @@ func isCanonicalPath(fsys fs.FS, urlPath string) bool {
 	return err == nil && info.IsDir()
 }
 
-// withCacheHeaders sets Cache-Control and a weak ETag for files that exist.
-// It decides before serving, from the embedded file set, so a 404 never picks
-// up a year-long lifetime. The ETag is weak because the body may be sent
-// compressed or not, which makes the bytes differ, not the resource.
-func withCacheHeaders(fsys fs.FS, revalidate string, next http.Handler) http.Handler {
+// fileETags is a weak ETag for every file in fsys. It is weak because the body
+// may be sent compressed or not, which makes the bytes differ, not the resource.
+func fileETags(fsys fs.FS) map[string]string {
 	etags := map[string]string{}
 
 	_ = fs.WalkDir(fsys, ".", func(name string, d fs.DirEntry, err error) error {
@@ -132,6 +152,13 @@ func withCacheHeaders(fsys fs.FS, revalidate string, next http.Handler) http.Han
 		return nil
 	})
 
+	return etags
+}
+
+// withCacheHeaders sets Cache-Control and the ETag for files that exist. It
+// decides before serving, from the embedded file set, so a 404 never picks up
+// a year-long lifetime.
+func withCacheHeaders(etags map[string]string, revalidate string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
 		if name == "" {
