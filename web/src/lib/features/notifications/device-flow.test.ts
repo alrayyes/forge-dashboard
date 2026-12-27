@@ -26,6 +26,7 @@ const CHOICES: Choices = {
   deploymentFailed: true,
   actionsAllowanceLow: true,
   vulnerabilityReported: true,
+  accessChanged: true,
   accessTokenExpiring: true,
 };
 const SUB = {

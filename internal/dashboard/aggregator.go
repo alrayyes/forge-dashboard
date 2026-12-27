@@ -1707,8 +1707,13 @@ func rowsRead(results []sourceResult) readRows {
 }
 
 // retire marks the Aggregator as replaced: a refresh that finishes after this
-// saves and publishes nothing.
-func (a *Aggregator) retire() { a.retired.Store(true) }
+// saves and publishes nothing, and the access pass stops.
+func (a *Aggregator) retire() {
+	a.retired.Store(true)
+	if w := a.accessWatch; w != nil {
+		w.stop()
+	}
+}
 
 // publish tells the subscribers about snap and saves it for the next start.
 func (a *Aggregator) publish(ctx context.Context, snap Snapshot) {

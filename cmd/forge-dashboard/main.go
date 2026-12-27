@@ -509,6 +509,9 @@ func run() error {
 	})
 	go ownPRs.Run(ctx)
 	go deployments.Run(ctx)
+	access := newAccessNotify(pushService)
+	settingsStore.OnAccessChange(access.Observe)
+	go access.Run(ctx)
 	// The reader builds its source at each call, from what deps holds by then.
 	deps.Approvals = newApprovalNotify(settingsStore, pushService,
 		func(ctx context.Context, forge dashboard.Forge) (dashboard.ApprovalReader, bool) {

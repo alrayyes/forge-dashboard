@@ -247,6 +247,7 @@
   import { dropFromAddress } from "#lib/features/details/index.js";
   import {
     type NoticeTarget,
+    parseAccessTarget,
     parseNoticeTarget,
     parseTapTarget,
     type TapTarget,
@@ -289,10 +290,16 @@
   const readAccessTokens = createAccessTokens(
     (tokens) => (accessTokens = tokens),
   );
+  // The line a tapped mention, assignment or access change asked for (#8763,
+  // #8781). One that the first list lacks has gone, and nothing takes the focus
+  // later.
+  let asked = $state.raw<NoticeTarget | { accessId: string } | null>(null);
   let accessChanges = $state.raw<AccessChange[]>([]);
-  const readAccessChanges = createAccessChanges(
-    (changes) => (accessChanges = changes),
-  );
+  const readAccessChanges = createAccessChanges((changes) => {
+    accessChanges = changes;
+    const id = asked && "accessId" in asked ? asked.accessId : null;
+    if (id && !changes.some((c) => c.id === id)) asked = null;
+  });
   // The package versions webhooks reported; a row keeps those of its release.
   // Null until read, so a saved package pick doesn't empty the list first.
   let packages = $state.raw<PublishedPackage[] | null>(null);
@@ -302,18 +309,16 @@
     (mirrors) => (pushMirrors = mirrors),
   );
   let notifications = $state.raw<ForgeNotification[]>([]);
-  // The line a tapped mention or assignment asked for (#8763). One that the
-  // first list lacks has gone, and nothing takes the focus later.
-  let asked = $state.raw<NoticeTarget | null>(null);
   const readForgeNotifications = createForgeNotifications((list) => {
     notifications = list;
+    const notice = asked && "number" in asked ? asked : null;
     if (
-      asked &&
+      notice &&
       !list.some(
         (n) =>
-          n.forge === asked?.forge &&
-          n.fullName === asked.fullName &&
-          n.number === asked.number,
+          n.forge === notice.forge &&
+          n.fullName === notice.fullName &&
+          n.number === notice.number,
       )
     )
       asked = null;
@@ -1424,8 +1429,9 @@
     sort = mainSortFrom(saved.branches?.sort);
     page = currentPage();
     tapped = parseTapTarget(window.location.search);
-    asked = parseNoticeTarget(window.location.search);
-    if (asked) dropFromAddress("notice");
+    const { search } = window.location;
+    asked = parseNoticeTarget(search) ?? parseAccessTarget(search);
+    if (asked) dropFromAddress("accessId" in asked ? "access" : "notice");
     // The cookie painted the page; the server copy is what a second browser
     // sees, and it wins as it does on the other pages (#353).
     loadStateFromServer().then((got) => {

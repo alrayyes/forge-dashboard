@@ -10,7 +10,7 @@ Press again to stop.
 
 ## Choose what you hear about
 
-**Tell me when** switches save at once, for every device:
+**Tell me when** saves at once, for every device:
 
 - **A main branch goes red.** Once while it stays red.
 - **It's green again.** Off by default. Replaces the red notice.
@@ -36,39 +36,40 @@ Press again to stop.
 - **Someone [mentions or assigns you](mentions-and-review-requests-under-needs-you.md#notifications)**
   (Forgejo).
 - **A vulnerability is reported privately** (GitHub).
+- **[Access grows](review-new-access.md).** A new deploy key or collaborator, or
+  a repository made public.
 
 The three about your pull request skip drafts, dependency updates, hidden pull
 requests, and anything already open. On GitHub, they need a linked account.
 
-Runners, mirrors, mentions and reports are checked every 15 minutes, so allow
-half an hour. Runners, mirrors, deployments and reports stay quiet when hidden
+Runners, mirrors, mentions and reports are checked every 15 minutes, Forgejo
+access hourly. Runners, mirrors, deployments and reports stay quiet when hidden
 under **Needs you** or ignored for pull requests; all but reports also when
 broken before start-up.
 
 A notice names the repository and what happened, never a title. Tap it for the
-pull request, a mention's line under **Needs you**, or the repository on
-**Branches**.
+pull request, a line under **Needs you**, or the repository on **Branches**.
 
 **The dashboard estimates this.** It compares reads, so a quickly reverted
 change can be missed. A webhook redelivered after a restart notifies again,
-except scheduled runs, approvals, deployments and reports.
+except scheduled runs, approvals, deployments, reports and access.
 
 ## On an iPhone or iPad
 
-Both only notify from a Home Screen web app.
+Both notify only from Home Screen apps.
 
 1. In Safari, choose Share, **Add to Home Screen**.
 2. Open Forge Board there and sign in.
-3. Turn notifications on in **Settings**, then **Notifications**.
+3. Turn notifications on there.
 
 ## If the browser is blocking them
 
 After **Block**, browsers won't ask again. Allow notifications in its site
-settings, usually beside the address, then press the switch.
+settings, beside the address, then press the switch.
 
 ## If nothing arrives
 
-- **Send a test** fails: toggle the switch.
+- **Send a test** fails: turn the switch off and on.
 - **Couldn't turn notifications on**: retry.
 - **Your browser couldn't register this device with its push service**: the
   line under it names the error. Chromium browsers need Google Play Services;
