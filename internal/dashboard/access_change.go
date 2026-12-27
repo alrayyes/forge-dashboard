@@ -70,7 +70,8 @@ type AccessChangesPruned struct {
 
 // AccessChangePruner deletes the access changes that no longer belong on the
 // board: those older than cutoff, and those of a repository missing from
-// tracked although its forge has repositories there. Nothing tracked at all
+// tracked although its forge has repositories there. A forge that was only
+// partly read has none there. Nothing tracked at all
 // prunes by age only, since an empty list is as likely a failed read as an
 // empty account.
 type AccessChangePruner interface {
@@ -84,8 +85,8 @@ const accessPruneEvery = time.Hour
 // WithAccessChangePruner has a full refresh drop, at most once an hour, the
 // access changes of repos the snapshot no longer holds and those past
 // AccessChangeRetention. The snapshot is the one place that knows every repo
-// of every credential, and keeps a failed forge's repos from its last good
-// read, so a forge that couldn't be read never looks emptied.
+// of every credential. A forge it only PartlyRead is pruned by age alone, since
+// a repo missing from it may still be followed.
 func WithAccessChangePruner(p AccessChangePruner) AggregatorOption {
 	return func(a *Aggregator) { a.accessPruner = p }
 }
@@ -102,7 +103,9 @@ func (a *Aggregator) pruneAccessChanges(ctx context.Context, snap Snapshot) {
 	if !a.accessPrunedAt.CompareAndSwap(last, now.UnixNano()) {
 		return
 	}
-	pruned, err := a.accessPruner.PruneAccessChanges(ctx, snap.Repos, now.Add(-AccessChangeRetention))
+	// A forge with none tracked is left alone by the gone check.
+	tracked := slices.DeleteFunc(slices.Clone(snap.Repos), func(r Repo) bool { return snap.PartlyRead(r.Forge) })
+	pruned, err := a.accessPruner.PruneAccessChanges(ctx, tracked, now.Add(-AccessChangeRetention))
 	if err != nil {
 		slog.Warn("could not prune access changes", "error", err)
 

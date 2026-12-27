@@ -170,16 +170,23 @@ func followedRepos[R any](ctx context.Context, deps Deps, forge dashboard.Forge)
 
 // keepFollowed drops what was seen of the repositories of forge the board no
 // longer follows, a disconnected forge's included, so following one again
-// starts quiet. It reports false where that could not be told.
+// starts quiet. While forge is only partly read a missing repository may still
+// be followed, so only an ignored one is dropped. It reports false where that
+// could not be told.
 func (w *WaitingWatch) keepFollowed(ctx context.Context, seen seenOpen, forge dashboard.Forge,
 	followed func(context.Context, Deps, dashboard.Forge) ([]string, *statusError),
 ) bool {
+	// Either read of the board may be the one the followed list came from.
+	before, _ := followedSnapshot(ctx, w.deps)
 	repos, serr := followed(ctx, w.deps, forge)
 	if serr != nil {
 		return false
 	}
+	partly := before.PartlyRead(forge) || w.deps.Service.Get().PartlyRead(forge)
+	ignored := loadBoardSettings(ctx, w.deps).ignored
 	maps.DeleteFunc(seen, func(key hideRepo, _ map[string]bool) bool {
-		return key.forge == forge && !slices.Contains(repos, key.fullName)
+		return key.forge == forge && !slices.Contains(repos, key.fullName) &&
+			(!partly || ignored[settings.WebhookDeliveryKey(string(forge), key.fullName)].PRs)
 	})
 
 	return true
