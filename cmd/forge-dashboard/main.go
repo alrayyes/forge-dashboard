@@ -502,7 +502,7 @@ func run() error {
 	ownPRs := newOwnPRNotify(settingsStore, pushService, func(ctx context.Context, forge dashboard.Forge) string {
 		return api.OwnLogin(ctx, deps, forge)
 	})
-	deployments := newDeploymentNotify(settingsStore, pushService)
+	deployments := newDeploymentNotify(settingsStore, pushService, processStart)
 	service.SetSnapshotObserver(func(snap dashboard.Snapshot) {
 		ownPRs.Observe(snap)
 		deployments.Observe(snap)

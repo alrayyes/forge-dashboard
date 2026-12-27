@@ -21,14 +21,17 @@ type deploymentNotify struct {
 	store    *settings.Store
 	notifier deploymentNotifier
 	boards   chan dashboard.Snapshot
-	// read is the repositories whose deployments were read once since the
-	// start. The first read of one is silent.
+	// started is when the server started. A repository's first read tells only
+	// of what failed after it: an older failure isn't news.
+	started time.Time
+	// read is the repositories whose deployments were read since the start.
+	// One that started over is kept as false, and its next read is silent.
 	read map[ownRepo]bool
 }
 
-func newDeploymentNotify(store *settings.Store, notifier deploymentNotifier) *deploymentNotify {
+func newDeploymentNotify(store *settings.Store, notifier deploymentNotifier, started time.Time) *deploymentNotify {
 	return &deploymentNotify{
-		store: store, notifier: notifier,
+		store: store, notifier: notifier, started: started,
 		boards: make(chan dashboard.Snapshot, 1), read: map[ownRepo]bool{},
 	}
 }
@@ -73,12 +76,13 @@ func (n *deploymentNotify) handle(ctx context.Context, snap dashboard.Snapshot) 
 			continue
 		}
 		key := ownRepo{row.Forge, row.FullName}
-		first := !n.read[key]
+		read, known := n.read[key]
 		n.read[key] = true
 		for _, d := range row.Deployments {
 			env := settings.FailedDeploymentTold{Forge: string(row.Forge), Repo: row.FullName, Environment: d.Environment}
 			if failed := d.State == dashboard.DeploymentFailed; failed != told[env] {
-				n.note(ctx, env, d, first)
+				old := d.At == nil || !d.At.After(n.started)
+				n.note(ctx, env, d, !read && (known || old))
 			}
 		}
 	}
@@ -104,7 +108,7 @@ func (n *deploymentNotify) startOver(snap dashboard.Snapshot) map[dashboard.Forg
 	}
 	for r := range n.read {
 		if !connected[r.forge] || (answering[r.forge] && !partly[r.forge] && !listed[r]) {
-			delete(n.read, r)
+			n.read[r] = false
 		}
 	}
 

@@ -1005,8 +1005,10 @@ no forge anything. A `deployment_status` delivery drops the repository's
 kept answer and has the repository fetched, and that fetch reads its
 deployments again, whether or not a page is open. An environment is told once,
 kept in SQLite until a deployment to it succeeds. A row on saved data, or whose
-deployments weren't read, says nothing, and the first read of a repository after
-a start is silent. A missing installation doesn't make a repository new again.
+deployments weren't read, says nothing. The first read of a repository after a
+start tells only of a failure dated after the server started, and the first one
+after a forge started over is silent. A missing installation doesn't make a
+repository new again.
 
 ### Notices about your own pull requests
 
