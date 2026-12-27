@@ -45,7 +45,7 @@ requests, and anything already open. On GitHub, they need a linked account.
 Runners, mirrors, mentions and reports are checked every 15 minutes, Forgejo
 access hourly. Runners, mirrors, deployments and reports stay quiet when hidden
 under **Needs you** or ignored for pull requests; all but reports also when
-broken at start-up.
+broken before start-up.
 
 A notice names the repository and what happened, never a title. Tap it for the
 pull request, a line under **Needs you**, or the repository on **Branches**.

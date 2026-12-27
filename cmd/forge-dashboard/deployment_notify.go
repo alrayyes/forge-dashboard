@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"log/slog"
+	"maps"
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -21,17 +22,30 @@ type deploymentNotify struct {
 	store    *settings.Store
 	notifier deploymentNotifier
 	boards   chan dashboard.Snapshot
-	// read is the repositories whose deployments were read once since the
-	// start. The first read of one is silent.
+	// started is when the server started. The first read of a repository
+	// followed then tells of what failed after it: an older failure isn't
+	// news. Any other first read is silent.
+	started time.Time
+	// unanswered is the forges of the start that haven't answered in full yet,
+	// and atStart the repositories they listed when they first did.
+	unanswered map[dashboard.Forge]bool
+	atStart    map[ownRepo]bool
+	// read is the repositories whose deployments were read since the start.
+	// One that started over is kept as false, and its next read is silent.
 	read map[ownRepo]bool
 }
 
-func newDeploymentNotify(store *settings.Store, notifier deploymentNotifier) *deploymentNotify {
+func newDeploymentNotify(store *settings.Store, notifier deploymentNotifier, started time.Time) *deploymentNotify {
 	return &deploymentNotify{
-		store: store, notifier: notifier,
+		store: store, notifier: notifier, started: started,
 		boards: make(chan dashboard.Snapshot, 1), read: map[ownRepo]bool{},
+		unanswered: map[dashboard.Forge]bool{}, atStart: map[ownRepo]bool{},
 	}
 }
+
+// connectedAtStart names a forge the server started with. Call it before the
+// first board of that forge is observed.
+func (n *deploymentNotify) connectedAtStart(forge dashboard.Forge) { n.unanswered[forge] = true }
 
 // Observe takes up snap without blocking, replacing a board not yet handled.
 // The aggregator calls it one at a time.
@@ -73,19 +87,22 @@ func (n *deploymentNotify) handle(ctx context.Context, snap dashboard.Snapshot) 
 			continue
 		}
 		key := ownRepo{row.Forge, row.FullName}
-		first := !n.read[key]
+		read, known := n.read[key]
 		n.read[key] = true
 		for _, d := range row.Deployments {
 			env := settings.FailedDeploymentTold{Forge: string(row.Forge), Repo: row.FullName, Environment: d.Environment}
 			if failed := d.State == dashboard.DeploymentFailed; failed != told[env] {
-				n.note(ctx, env, d, first)
+				followed := n.unanswered[row.Forge] || n.atStart[key]
+				since := followed && d.At != nil && d.At.After(n.started)
+				n.note(ctx, env, d, !read && (known || !since))
 			}
 		}
 	}
 }
 
 // startOver makes quiet again a repository no longer followed, or of a forge
-// disconnected or starting over, and returns the forges that answered.
+// disconnected or starting over, and returns the forges that answered. It also
+// takes note of what a forge of the start lists when it first answers in full.
 func (n *deploymentNotify) startOver(snap dashboard.Snapshot) map[dashboard.Forge]bool {
 	connected, answering := map[dashboard.Forge]bool{}, map[dashboard.Forge]bool{}
 	// A forge missing an installation says nothing about what it doesn't list.
@@ -102,13 +119,32 @@ func (n *deploymentNotify) startOver(snap dashboard.Snapshot) map[dashboard.Forg
 	for _, r := range snap.MainBranches {
 		listed[ownRepo{r.Forge, r.FullName}] = true
 	}
+	gone := func(r ownRepo) bool {
+		return !connected[r.forge] || (answering[r.forge] && !partly[r.forge] && !listed[r])
+	}
 	for r := range n.read {
-		if !connected[r.forge] || (answering[r.forge] && !partly[r.forge] && !listed[r]) {
-			delete(n.read, r)
+		if gone(r) {
+			n.read[r] = false
 		}
 	}
+	n.followStart(listed, gone, func(f dashboard.Forge) bool { return answering[f] && !partly[f] })
 
 	return answering
+}
+
+// followStart drops what is gone from the repositories followed at start-up,
+// and adds those of a forge of the start that answers in full for the first
+// time.
+func (n *deploymentNotify) followStart(listed map[ownRepo]bool, gone func(ownRepo) bool,
+	full func(dashboard.Forge) bool,
+) {
+	maps.DeleteFunc(n.atStart, func(r ownRepo, _ bool) bool { return gone(r) })
+	for r := range listed {
+		if n.unanswered[r.forge] && full(r.forge) {
+			n.atStart[r] = true
+		}
+	}
+	maps.DeleteFunc(n.unanswered, func(f dashboard.Forge, _ bool) bool { return full(f) })
 }
 
 // note records env's newest finished deployment and notifies of a new failure.

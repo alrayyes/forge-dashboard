@@ -502,7 +502,7 @@ func run() error {
 	ownPRs := newOwnPRNotify(settingsStore, pushService, func(ctx context.Context, forge dashboard.Forge) string {
 		return api.OwnLogin(ctx, deps, forge)
 	})
-	deployments := newDeploymentNotify(settingsStore, pushService)
+	deployments := newDeploymentNotify(settingsStore, pushService, processStart)
 	service.SetSnapshotObserver(func(snap dashboard.Snapshot) {
 		ownPRs.Observe(snap)
 		deployments.Observe(snap)
@@ -524,7 +524,14 @@ func run() error {
 	deps.ActionsBilling = actionsBilling{baseURL: githubAPIBaseURL, recorder: requestlog.NewSQLiteRecorder(authStore, requestlog.WithWriter(requestLogWriter)), stats: deps.APIStats}
 	deps.BuildSources = buildSourcesWith(&githubCacheSet{linked: deps.GitHubOAuth, ownBot: appRuntime.ownBot, clientFailures: newAppClientFailures(serverEvents, time.Now)}, authStore, requestLogWriter, appRuntime.app, deps.APIStats, deps.ForgejoOAuth, deps.ScheduledRuns)
 
-	startDashboardAtBoot(ctx, settingsStore, deps.BuildSources, service)
+	startDashboardAtBoot(ctx, settingsStore, func(c settings.Credentials) []dashboard.Source {
+		sources := deps.BuildSources(c)
+		for _, source := range sources {
+			deployments.connectedAtStart(source.Forge())
+		}
+
+		return sources
+	}, service)
 	startWaitingWatch(ctx, &deps)
 	slog.Info("starting", "version", version, "addr", addr, "refreshInterval", refreshInterval, "ciPollInterval", ciPollInterval)
 
