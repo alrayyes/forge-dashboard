@@ -304,6 +304,9 @@
     border: 1px solid var(--border-strong);
     border-radius: 8px;
   }
+  .replace > :global(:last-child) {
+    margin-bottom: 0;
+  }
   h4 {
     margin: 0 0 8px;
     font-size: 0.875rem;
