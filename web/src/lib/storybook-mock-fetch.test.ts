@@ -78,18 +78,21 @@ describe('mockFetch', () => {
     expect(onCall).not.toHaveBeenCalled();
   });
 
-  test('answers only once `until` settles', async () => {
-    const gate = Promise.withResolvers<void>();
-    let done = false;
-    const answered = send([{ match: /x/, status: 201, until: gate.promise }]);
-    void answered.then(() => {
-      done = true;
-    });
-    await Bun.sleep(5);
-    expect(done).toBe(false);
-    gate.resolve();
-    expect((await answered).status).toBe(201);
-  });
+  test.each([201, 204])(
+    'answers a %i only once `until` settles',
+    async (status) => {
+      const gate = Promise.withResolvers<void>();
+      let done = false;
+      const answered = send([{ match: /x/, status, until: gate.promise }]);
+      void answered.then(() => {
+        done = true;
+      });
+      await Bun.sleep(5);
+      expect(done).toBe(false);
+      gate.resolve();
+      expect((await answered).status).toBe(status);
+    },
+  );
 
   test('answers after the delay', async () => {
     const started = performance.now();

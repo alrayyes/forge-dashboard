@@ -557,7 +557,8 @@ paths:
         chosen at begin, else `/`. Anything else redirects to `/login.html` with
         `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
         `not_linked`, `not_available`, `no_account`, `exchange_failed`,
-        `account_unreadable`, `forge_unreachable`, `rate_limited` or
+        `account_unreadable`, `forge_unreachable`, `rate_limited`,
+        `grant_exists` (see `SetupErrorCode`; Forgejo only) or
         `internal`. `forge_unreachable` means the forge didn't answer, or
         answered with a server error. When the account is the linked one but
         the forge has rejected the link stored for it (a revoked or expired
@@ -4939,6 +4940,67 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/v1/forge-notifications:
+    get:
+      operationId: listForgeNotifications
+      summary: The unread forge notifications that need the account
+      description: |
+        Each followed Forgejo issue or pull request with an unread notification
+        that mentions the account, is assigned to it or asks for its own review
+        (a request made of a team has no entry),
+        newest first, one entry per item. Read or done on Forgejo, it is gone
+        at the next read. A repository ignored for pull requests or for issues
+        has none of that kind. GitHub notifications aren't listed.
+
+        `forgejo` is `off` when the linked account did not grant
+        `read:notification`, and then Forgejo is not asked.
+
+        Nothing is marked as read on Forgejo. A list is kept for a minute and a
+        refusal for five, so a reload isn't another read. The list is never in
+        the dashboard snapshot or the stream. The answer is sent with
+        `Cache-Control: no-store`.
+      tags: [dashboard]
+      security: [{ bearerAuth: [] }, { cookieAuth: [] }]
+      responses:
+        "200":
+          description: The notifications, and whether Forgejo could be asked.
+          headers:
+            Cache-Control:
+              schema: { type: string, enum: [no-store] }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForgeNotifications"
+        "401":
+          description: No valid credential was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Forgejo rejected the board's sign-in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Forgejo's rate limit is reached.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The board's own settings could not be read.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: Forgejo could not be read.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/main-branches/advisories:
     get:
       operationId: listAdvisories
@@ -6060,6 +6122,12 @@ components:
             Never set because the instance was unreachable, rate limited or
             failing: those say nothing about the link. Cleared by a new sign-in
             or a disconnect.
+        forgejoNotifications:
+          type: boolean
+          description: |
+            True when the connected Forgejo link was granted
+            `read:notification`, so the forge's notifications can be read.
+            Absent otherwise.
         githubOAuthConfigured:
           type: boolean
           description: |
@@ -6257,6 +6325,8 @@ components:
         forgejoOAuthNeedsSignIn:
           type: boolean
         githubOAuthNeedsSignIn:
+          type: boolean
+        forgejoNotifications:
           type: boolean
         forgejoSignInEnabled:
           type: boolean
@@ -6680,7 +6750,9 @@ components:
           type: array
           items:
             type: string
-          description: The permissions the dashboard asks for, as Forgejo names them.
+          description: |-
+            The permissions the next sign-in asks for, as Forgejo names them.
+            `read:notification` is among them only once it was granted.
         instanceUrl:
           type: string
           description: |
@@ -7266,12 +7338,15 @@ components:
         word added after the server was written. It is not queued and has not
         failed, and the page shows it as unknown.
 
-        "waiting" is a GitHub workflow run held until a maintainer approves
-        it. It has no jobs yet, so it is not queued and has not failed; its
-        `url` is the run's page, where the approve button is. A check run
-        that finishes as `action_required` is the other shape of the same
-        wait: it is "completed" with that conclusion. The page treats the
-        two alike.
+        "waiting" is something a person has to approve before it starts. It is
+        a GitHub workflow run held until a maintainer approves it, which has no
+        jobs yet and no `jobId`, or a job waiting for a deployment review,
+        which has one. Neither is queued or has failed, and `url` is its page.
+        A job of a run with no review waiting, only a wait timer, stays
+        "queued". GitHub doesn't say which job waits for which, so in a run
+        with a review waiting, a job on a wait timer reads "waiting" too. A
+        check run that finishes as `action_required` is the other shape of the same wait: it
+        is "completed" with that conclusion. The page treats them alike.
     CheckConclusion:
       type: string
       examples: [success, failure, cancelled, skipped, timed_out, neutral]
@@ -7352,8 +7427,9 @@ components:
         approvable:
           type: boolean
           description: |
-            Present and true when the check is a run waiting for an approval
-            that `POST /api/v1/checks/approve-run` can give. A client decides
+            Present and true when the check is a held run, or a job waiting for
+            a deployment review, that `POST /api/v1/checks/approve-run` can
+            approve. With a `jobId` it is a deployment. A client decides
             on this, not on the forge.
         headSha:
           type: string
@@ -10029,10 +10105,11 @@ components:
           type: boolean
           description: |
             True when GitHub is holding a workflow run on the head commit
-            until someone approves it: its rollup counts a check run
-            as ACTION_REQUIRED. Those runs also keep `ci` at failure when
-            nothing else is running, so a client reads this to say "waiting
-            for approval" rather than "check failed". It can be true while
+            until someone approves it (its rollup counts a check run as
+            ACTION_REQUIRED), or a job of it waits for a deployment review.
+            Those runs also keep `ci` at failure when nothing else is running,
+            so a client reads this to say "waiting for approval" rather than
+            "check failed". It can be true while
             `ci` is pending (other runs are going) or failing for another
             reason too. Always present; false on Forgejo, which has no
             such state.
@@ -12018,7 +12095,7 @@ components:
         was cancelled (a newer push or a person stopped it, so nothing broke),
         "awaiting_approval" when GitHub holds the commit's workflow runs until
         a maintainer approves them (they create no check runs, so nothing
-        runs), "unknown" when nothing failed and nothing is running but a job
+        runs), or when a run waits for a deployment review, "unknown" when nothing failed and nothing is running but a job
         is in a state the server cannot grade (it is not a pass, and nothing
         says it is still going), "passed" when all finished green, "none" when
         the commit has no pipeline at all (or the repository has no commit
@@ -12383,12 +12460,73 @@ components:
         at:
           type: string
           format: date-time
+    ForgeNotifications:
+      type: object
+      required: [forgejo, notifications]
+      properties:
+        forgejo:
+          type: string
+          enum: ["on", "off", "unavailable"]
+          description: |
+            `on` when the list was read. `off` when the linked account did not
+            grant `read:notification`, or no Forgejo is connected.
+            `unavailable` when Forgejo refuses to list them.
+        notifications:
+          type: array
+          items:
+            $ref: "#/components/schemas/ForgeNotification"
+    ForgeNotification:
+      type: object
+      required: [forge, fullName, number, title, url, kind, isPullRequest, at]
+      properties:
+        forge:
+          $ref: "#/components/schemas/Forge"
+        fullName:
+          type: string
+          description: The repository, as owner/name.
+        number:
+          type: integer
+        title:
+          type: string
+        url:
+          type: string
+          format: uri
+          description: The issue or pull request on the forge.
+        kind:
+          type: string
+          enum: [mention, assigned, reviewRequest]
+          description: |
+            What is true of the item: the account was mentioned in it, is
+            assigned to it, or has its review requested. Where more than one
+            holds, the newest wins.
+        isPullRequest:
+          type: boolean
+        at:
+          type: string
+          format: date-time
+          description: |
+            When the mention, assignment or request happened, or the
+            notification's last update where the forge shows no event for it.
+        hideId:
+          type: string
+          description: |
+            Names what put the item here to POST /api/v1/needs-you/hide and
+            /unhide, as kind `notification`. A later mention has another one.
+            Send it back as it is, and don't read anything into it.
+        hidden:
+          type: boolean
+          description: True while this item is hidden. Absent otherwise.
+        hiddenUntil:
+          type: string
+          format: date-time
+          description: When the hide ends by itself. Absent when it has none.
     ApprovalWait:
       type: string
       enum: [waiting, not_waiting, unknown]
       description: |
         Whether a workflow run on a pull request's head commit waits for
-        someone to approve it. "waiting" and "not_waiting" are answers;
+        someone to approve it, a deployment review included.
+        "waiting" and "not_waiting" are answers;
         "unknown" is no answer (the forge's rollup was of an earlier commit,
         or was not read), and a client must show it as neither waiting nor
         approved. Always present. Forgejo has no such state and says

@@ -1,5 +1,20 @@
 # Changelog
 
+## [26.13.1](https://github.com/alrayyes/forge-dashboard/compare/v26.13.0...v26.13.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **dashboard:** restart Forgejo push counts made by older rules ([#8825](https://github.com/alrayyes/forge-dashboard/issues/8825)) ([c59080b](https://github.com/alrayyes/forge-dashboard/commit/c59080bc0a68b14e87654335a53380e6c95223a6))
+
+## [26.13.0](https://github.com/alrayyes/forge-dashboard/compare/v26.12.0...v26.13.0) (2026-12-27)
+
+
+### Features
+
+* **api:** list the forge notifications that need the account ([#8806](https://github.com/alrayyes/forge-dashboard/issues/8806)) ([7547232](https://github.com/alrayyes/forge-dashboard/commit/754723295d6079c6de80c75ff6a2097e885131b5))
+* **web:** run a workflow by hand ([#8813](https://github.com/alrayyes/forge-dashboard/issues/8813)) ([d7ea14e](https://github.com/alrayyes/forge-dashboard/commit/d7ea14e4e5e7af188159858b36c6df88282fb210))
+
 ## [26.12.0](https://github.com/alrayyes/forge-dashboard/compare/v26.11.1...v26.12.0) (2026-12-27)
 
 

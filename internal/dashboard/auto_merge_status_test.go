@@ -300,3 +300,14 @@ func TestMergeRefusal_PermissionDoesNotNameASavedToken(t *testing.T) {
 
 	assert.NotContains(t, got.Message, "token")
 }
+
+func TestAutoMergeStatusOf_ADeploymentWaiting_WaitsForChecks(t *testing.T) {
+	t.Parallel()
+
+	got := dashboard.AutoMergeStatusOf(amPR(func(p *dashboard.PullRequest) {
+		p.CI, p.AwaitingWorkflowApproval, p.FailingOnlyForApproval, p.DeploymentWaitOnly = dashboard.CIFailure, true, true, true
+	}), nil)
+
+	assert.Equal(t, dashboard.AutoMergeWaiting, got.State)
+	assert.Equal(t, "Auto-merge is waiting for checks to finish.", got.Message)
+}

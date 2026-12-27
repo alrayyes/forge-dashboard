@@ -156,7 +156,7 @@ func (g *GitHub) finish(ctx context.Context, state, code string, held bool, keep
 	// Read before the state is used up: a disconnect from here on wins.
 	epoch := g.flow.Epoch()
 
-	token, _, _, err := g.flow.complete(ctx, state, code, held)
+	token, _, _, _, err := g.flow.complete(ctx, state, code, held)
 	if err != nil {
 		return "", err
 	}

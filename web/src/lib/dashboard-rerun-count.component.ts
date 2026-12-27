@@ -151,6 +151,8 @@ beforeEach(async () => {
       reruns.push(JSON.parse(String(init?.body)));
       return Promise.resolve(new Response(null, { status: 204 }));
     }
+    if (path === '/api/v1/workflows')
+      return Promise.resolve(json({ workflows: [], canRun: false }));
     const body = bodies[path];
     if (body !== undefined) return Promise.resolve(json(body()));
     unstubbed.push(`${init?.method ?? 'GET'} ${path}`);

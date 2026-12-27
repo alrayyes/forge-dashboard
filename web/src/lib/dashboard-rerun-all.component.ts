@@ -291,6 +291,8 @@ beforeEach(async () => {
       return probe(Number(url.searchParams.get('number')));
     if (path === '/api/v1/pull-requests/rerun-checks') return rerun(init);
     if (path === '/api/v1/dashboard/stream/watch') return watched(init);
+    if (path === '/api/v1/workflows')
+      return Promise.resolve(json({ workflows: [], canRun: false }));
     const body = bodies[path];
     if (body !== undefined) return Promise.resolve(json(body()));
     unstubbed.push(`${init?.method ?? 'GET'} ${path}`);

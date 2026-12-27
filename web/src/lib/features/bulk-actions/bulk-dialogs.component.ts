@@ -143,7 +143,7 @@ test('each dialog has its buttons and lists', () => {
       'button',
     );
   expect(pulls.querySelector('#update-all-confirm')?.textContent?.trim()).toBe(
-    'Update 0 pull requests',
+    'Update',
   );
   expect(pulls.querySelector('#update-all-cancel')?.textContent?.trim()).toBe(
     'Cancel',

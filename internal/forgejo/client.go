@@ -87,6 +87,9 @@ type clientState struct {
 	// time, so the comment read only repeats when the item changed (#8177).
 	comments *lastComments
 
+	// notices keeps what was read for the unread notifications.
+	notices *noticeAccount
+
 	// dependencies keeps what the last read of each open issue's dependencies
 	// said, so an issue with none isn't read again until it changes (#8047).
 	dependencies *dependencyCache
@@ -219,6 +222,7 @@ func NewClient(instanceURL, token string, recorder ...requestlog.Recorder) *Clie
 		rawTransport:   rawTransport,
 		reviews:        map[string]cachedReview{},
 		comments:       newLastComments(),
+		notices:        &noticeAccount{},
 		dependencies:   newDependencyCache(),
 		schedule:       map[string]cachedSchedule{},
 		conflicts:      newConflictTracker(),

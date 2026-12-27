@@ -564,7 +564,9 @@ describe('permissionInfo', () => {
   });
 
   test('says what a permission is for', () => {
-    expect(permissionInfo('actions').gives).toBe('See, rerun and cancel runs');
+    expect(permissionInfo('actions').gives).toBe(
+      'See, start, rerun and cancel runs',
+    );
     // The board cannot create or edit an issue.
     expect(permissionInfo('issues').gives).toBe(
       'Close, reopen and comment on issues',

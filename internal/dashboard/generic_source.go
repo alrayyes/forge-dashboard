@@ -934,6 +934,36 @@ func (s *GenericSource) ApproveRun(ctx context.Context, owner, name string, appr
 	return approver.ApproveRun(ctx, owner, name, approval) //nolint:wrapcheck // see above
 }
 
+// ReviewWait implements ApprovalReader at the Source level.
+func (s *GenericSource) ReviewWait(ctx context.Context, owner, name string, runID int64) (ReviewWait, error) {
+	reader, ok := s.client.(ApprovalReader)
+	if !ok {
+		return ReviewWait{}, fmt.Errorf("dashboard: %s's client can't read reviews: %w", s.forge, errUnsupportedByClient)
+	}
+
+	return reader.ReviewWait(ctx, owner, name, runID) //nolint:wrapcheck // the client's error already says what failed
+}
+
+// PullRequestForHead implements ApprovalReader at the Source level.
+func (s *GenericSource) PullRequestForHead(ctx context.Context, owner, name, headOwner, headBranch, headSHA string) (int, error) {
+	reader, ok := s.client.(ApprovalReader)
+	if !ok {
+		return 0, fmt.Errorf("dashboard: %s's client can't read pull requests: %w", s.forge, errUnsupportedByClient)
+	}
+
+	return reader.PullRequestForHead(ctx, owner, name, headOwner, headBranch, headSHA) //nolint:wrapcheck // see above
+}
+
+// RunHead implements ApprovalReader at the Source level.
+func (s *GenericSource) RunHead(ctx context.Context, owner, name string, runID int64) (string, string, error) {
+	reader, ok := s.client.(ApprovalReader)
+	if !ok {
+		return "", "", fmt.Errorf("dashboard: %s's client can't read runs: %w", s.forge, errUnsupportedByClient)
+	}
+
+	return reader.RunHead(ctx, owner, name, runID) //nolint:wrapcheck // see above
+}
+
 // CancelRun implements RunCanceler at the Source level, the same shape as
 // RerunFailedChecks.
 func (s *GenericSource) CancelRun(ctx context.Context, owner, name string, runID int64) error {
@@ -979,6 +1009,18 @@ func (s *GenericSource) ReadPushMirrors(ctx context.Context, owner, name string)
 
 	// Not wrapped: the caller tells the sentinel from a failure.
 	return reader.ReadPushMirrors(ctx, owner, name) //nolint:wrapcheck // see above
+}
+
+// ReadNotifications implements NotificationReader at the Source level. A client
+// that reads none (GitHub's) answers ErrNotificationsUnavailable.
+func (s *GenericSource) ReadNotifications(ctx context.Context, follows func(string, bool) bool) (NoticeList, error) {
+	reader, ok := s.client.(NotificationReader)
+	if !ok {
+		return NoticeList{}, ErrNotificationsUnavailable
+	}
+
+	// Not wrapped: the caller tells the sentinel from a failure.
+	return reader.ReadNotifications(ctx, follows) //nolint:wrapcheck // see above
 }
 
 // ReadRepoAccess implements AccessReader at the Source level. A client with no

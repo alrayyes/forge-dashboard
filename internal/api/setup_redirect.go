@@ -29,6 +29,9 @@ const (
 	setupErrAppSaveFailed            = "app_save_failed"
 	setupErrApplyFailed              = "apply_failed"
 	setupErrLastWayIn                = "last_way_in"
+	// setupErrGrantExists says the forge holds a grant with other scopes than
+	// the sign-in asked for, so the owner has to revoke it there first.
+	setupErrGrantExists = "grant_exists"
 	// setupErrNeedsReconnect is no failure: a dashboard sign-in worked, and
 	// Settings is told the stored link needs a new sign-in.
 	setupErrNeedsReconnect = "needs_reconnect"

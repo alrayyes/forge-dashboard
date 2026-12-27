@@ -25,6 +25,15 @@ required checks and says **Blocking**.
 The Failing count leaves these pull requests out when held runs are the only
 problem. Nothing failed, someone has to approve.
 
+## A deployment waiting for review
+
+A job that waits for a deployment review reads the same way: the CI pill says
+`Waiting for workflow approval`, and the job is listed as
+**Waiting for approval**. Cancel run stays available, and so does Update branch.
+A job that only waits on a wait timer is still queued. When the same run also
+waits for a review, GitHub doesn't say which job is which, so both read as
+waiting for approval.
+
 ## A run that ends before it starts
 
 A workflow run can end in `startup_failure`. It creates no jobs, so

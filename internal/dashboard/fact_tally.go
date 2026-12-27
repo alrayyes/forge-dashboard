@@ -69,6 +69,9 @@ var forgeComparisonRevisions = map[comparisonKey]int{
 	{ForgeForgejo, FactCheck}: 1,
 	// The read's newest comment was the oldest one (#8233).
 	{ForgeForgejo, FactComment}: 1,
+	// A newer push is taken back, and a read at the commit before the push
+	// is no longer a difference (#8317, #8581).
+	{ForgeForgejo, FactPush}: 1,
 }
 
 type comparisonKey struct {

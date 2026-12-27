@@ -20,8 +20,11 @@ Under **Tell me when**, each switch saves as you press it, for every device:
 - **It's green again.** Off by default. Replaces the red notice.
 - **Someone requests your review.**
 - **A new security alert opens.** Not for alerts already open. A dependency
-  alert gives the count and the severity when known.
-- **A run waits for approval.**
+  alert gives the count and the severity when known. A GitHub secret or code
+  scanning alert names the repository, never the secret.
+- **A run waits for approval.** A held pull request run or a deployment
+  awaiting your review, once. GitHub Apps need a
+  [linked account](sign-in-with-a-forge-account.md) for deployments.
 - **A scheduled run fails.** Once until it passes. Nothing for a
   [hidden line](failed-scheduled-runs-under-needs-you.md), an ignored
   repository or a failure recorded before upgrading.
@@ -32,12 +35,12 @@ The board checks runners and mirrors every 15 minutes, so allow up to half an
 hour. Nothing for one hidden under **Needs you**, for a repository ignored for
 pull requests, or for one already broken when the board starts or connects.
 
-A notice names the repository and what happened, never a title or a secret. Tap
-it for that repository on **Branches**, or the pull request to review.
+A notice names the repository and what happened, never a title. Tap it for that
+repository on **Branches**, or the pull request it's about.
 
-**The dashboard estimates this.** It compares one read with the next, so a
-quickly reverted change can be missed. A webhook redelivered after a restart
-notifies again, except for scheduled runs.
+**The dashboard estimates this.** It compares reads, so a quickly reverted
+change can be missed. A webhook redelivered after a restart notifies again,
+except scheduled runs and approvals.
 
 ## On an iPhone or iPad
 
