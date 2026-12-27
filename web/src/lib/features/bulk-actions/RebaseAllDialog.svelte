@@ -33,6 +33,13 @@ Cancel and Escape ask for nothing.
   const keep = createKeepChoice();
   const nothing = $derived(plan !== undefined && !plan.eligible.length);
 
+  // Why the confirm can't be pressed, or undefined where it can.
+  const why = $derived(
+    keep.choice === undefined
+      ? "Choose Keep rebasing to turn on Auto-rebase all."
+      : undefined,
+  );
+
   function stopWatching() {
     stopScroll?.();
     stopScroll = null;
@@ -71,7 +78,7 @@ Cancel and Escape ask for nothing.
     {#if keep.keeping}
       Keep bot pull requests rebased?
     {:else}
-      {plan
+      {plan && !nothing
         ? bulkConfirmTitle("Rebase", plan.eligible.length)
         : "Rebase pull requests?"}
     {/if}
@@ -79,7 +86,7 @@ Cancel and Escape ask for nothing.
   {#if keep.offered}
     <ModeChoice
       name="rebase-all-mode"
-      keeping={keep.keeping}
+      choice={keep.choice}
       keepLabel="Keep rebasing"
       nothing={nothing ? "rebase" : undefined}
       onpick={keep.pick}
@@ -105,7 +112,7 @@ Cancel and Escape ask for nothing.
       </p>
     </div>
   {/if}
-  <p hidden={keep.keeping}>
+  <p id="rebase-all-intro" hidden={keep.keeping || nothing}>
     Asks Dependabot and Renovate to rebase. Nothing is pushed by you.
   </p>
   <ul
@@ -141,6 +148,9 @@ Cancel and Escape ask for nothing.
       Couldn't turn on Auto-rebase all. It's still off.
     </p>
   {/if}
+  {#if why}
+    <p id="rebase-all-why">{why}</p>
+  {/if}
   <div class="rebase-all-actions">
     <button
       bind:this={cancel}
@@ -153,9 +163,13 @@ Cancel and Escape ask for nothing.
     <button
       type="button"
       id="rebase-all-confirm"
-      aria-disabled={keep.saving ? "true" : undefined}
-      onclick={() =>
-        keep.keeping ? keep.save(() => dialog?.close()) : confirm()}
+      aria-disabled={why || keep.saving ? "true" : undefined}
+      aria-describedby={why ? "rebase-all-why" : undefined}
+      onclick={() => {
+        if (why) return;
+        if (keep.keeping) keep.save(() => dialog?.close());
+        else confirm();
+      }}
     >
       {keep.keeping ? "Keep rebasing" : "Rebase"}
     </button>

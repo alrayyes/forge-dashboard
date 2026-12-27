@@ -20,7 +20,7 @@ a failed pull request is listed.
 - **Keep updating** (**Keep rebasing** on Bots) saves a setting for the whole
   page. [What it covers](keep-a-page-up-to-date.md). Updates can start many CI runs.
 
-With nothing to do, **Once, now** reads **nothing to update** and is off.
+With nothing to do, **Once, now** is off and neither choice is selected.
 
 ## Update all
 

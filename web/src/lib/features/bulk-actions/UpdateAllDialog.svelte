@@ -35,6 +35,13 @@ listed and the ones unticked; Cancel and Escape ask for nothing.
 
   const ticked = $derived(lines.filter((line) => !line.unticked).length);
   const noun = $derived(`pull request${ticked === 1 ? "" : "s"}`);
+  // Why the confirm can't be pressed, or undefined where it can.
+  const why = $derived.by(() => {
+    if (keep.keeping) return undefined;
+    if (keep.choice === undefined)
+      return "Choose Keep updating to turn on Auto-update all.";
+    return ticked ? undefined : "Tick a pull request to update it.";
+  });
   const groups = $derived([
     ...Map.groupBy(lines, ({ item }) => `${item.forge} ${item.repo}`),
   ]);
@@ -81,7 +88,7 @@ listed and the ones unticked; Cancel and Escape ask for nothing.
   {#if keep.offered}
     <ModeChoice
       name="update-all-mode"
-      keeping={keep.keeping}
+      choice={keep.choice}
       keepLabel="Keep updating"
       nothing={lines.length ? undefined : "update"}
       onpick={keep.pick}
@@ -101,7 +108,7 @@ listed and the ones unticked; Cancel and Escape ask for nothing.
       </p>
     </div>
   {/if}
-  <p id="update-all-intro" hidden={keep.keeping}>
+  <p id="update-all-intro" hidden={keep.keeping || !lines.length}>
     Brings each ticked branch up to date with its base branch.
   </p>
   <ul class="update-all-list" id="update-all-list" hidden={keep.keeping}>
@@ -140,6 +147,9 @@ listed and the ones unticked; Cancel and Escape ask for nothing.
       Couldn't turn on Auto-update all. It's still off.
     </p>
   {/if}
+  {#if why}
+    <p id="update-all-why">{why}</p>
+  {/if}
   <div class="update-all-actions">
     <button
       bind:this={cancel}
@@ -152,12 +162,19 @@ listed and the ones unticked; Cancel and Escape ask for nothing.
     <button
       type="button"
       id="update-all-confirm"
-      disabled={!keep.keeping && ticked === 0}
-      aria-disabled={keep.saving ? "true" : undefined}
-      onclick={() =>
-        keep.keeping ? keep.save(() => dialog.close()) : confirm()}
+      aria-disabled={why || keep.saving ? "true" : undefined}
+      aria-describedby={why ? "update-all-why" : undefined}
+      onclick={() => {
+        if (why) return;
+        if (keep.keeping) keep.save(() => dialog.close());
+        else confirm();
+      }}
     >
-      {keep.keeping ? "Keep updating" : `Update ${ticked} ${noun}`}
+      {#if keep.keeping}
+        Keep updating
+      {:else}
+        {lines.length ? `Update ${ticked} ${noun}` : "Update"}
+      {/if}
     </button>
   </div>
   <p class="update-all-hint keyboard-only">Esc closes this.</p>
@@ -181,7 +198,7 @@ listed and the ones unticked; Cancel and Escape ask for nothing.
     background: var(--accent);
     border-color: var(--accent);
   }
-  :global(#update-all-confirm:disabled):where(*) {
+  :global(#update-all-confirm[aria-disabled="true"]):where(*) {
     cursor: default;
     opacity: 0.7;
   }

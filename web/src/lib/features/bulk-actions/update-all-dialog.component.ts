@@ -147,16 +147,20 @@ test('the title and button follow the ticks', () => {
   expect(said()).toEqual(['Update 1 pull request?', 'Update 1 pull request']);
 });
 
-test('with nothing ticked the button is disabled', () => {
+test('with nothing ticked the button is disabled and says why', () => {
   const view = draw();
   view.open([row(1)]);
 
   view.boxes()[0].click();
   flushSync();
 
-  expect(view.find<HTMLButtonElement>('#update-all-confirm').disabled).toBe(
-    true,
-  );
+  const confirm = view.find('#update-all-confirm');
+  expect(confirm.getAttribute('aria-disabled')).toBe('true');
+  const why = view.find(`#${confirm.getAttribute('aria-describedby')}`);
+  expect(why.textContent?.trim()).toBe('Tick a pull request to update it.');
+  confirm.click();
+  expect(view.dialog.open).toBe(true);
+  expect(view.answers).toEqual([]);
 });
 
 test('explains itself and focuses Cancel first', () => {
