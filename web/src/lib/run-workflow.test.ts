@@ -1,15 +1,17 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import {
   acceptedText,
+  readWorkflows,
+  type WorkflowInput,
+} from './run-workflow';
+import {
   inputProblems,
   keepValues,
-  readWorkflows,
   refusalText,
   requestInputs,
   startRun,
   startValues,
-  type WorkflowInput,
-} from './run-workflow';
+} from './run-workflow-form';
 
 const inputs: WorkflowInput[] = [
   { name: 'env', type: 'choice', required: true, options: ['a', 'b'] },
