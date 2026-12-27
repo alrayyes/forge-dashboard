@@ -542,6 +542,165 @@ const CHECKS = [
   },
 ];
 
+// The Needs you page: one line of every type it lists. The bell on every other
+// page shows the same number.
+const onGithub = (repo: string, at: string) => ({
+  forge: 'github',
+  fullName: repo,
+  url: `https://github.com/${repo}${at}`,
+});
+const onForgejo = (repo: string, at: string) => ({
+  forge: 'forgejo',
+  fullName: repo,
+  url: `https://git.example.com/${repo}${at}`,
+});
+
+const NEEDS_YOU: Record<string, unknown> = {
+  'secret-alerts': {
+    alerts: [
+      {
+        ...onGithub('example-org/api-gateway', '/security/secret-scanning/4'),
+        hideId: 'secret-4',
+        number: 4,
+        secretType: 'Example API Token',
+        validity: 'active',
+        createdAt: daysAgo(1),
+      },
+    ],
+  },
+  'vulnerability-reports': {
+    reports: [
+      {
+        ...onGithub('example-org/docs-site', '/security/advisories/demo'),
+        id: 'demo-report',
+        hideId: 'report-demo',
+        title: 'Path traversal in the preview server',
+        reporter: 'demo-reviewer',
+        severity: 'high',
+        createdAt: daysAgo(2),
+      },
+    ],
+  },
+  'offline-runners': {
+    runners: [
+      {
+        ...onForgejo('sandbox/proxy-stack', '/settings/actions/runners'),
+        hideId: 'runner-demo',
+        name: 'demo-runner-1',
+        noRunnerOnline: true,
+        offlineSince: minutes(190),
+      },
+    ],
+  },
+  'access-changes': {
+    changes: [
+      {
+        ...onGithub('example-org/wiki', '/settings/keys'),
+        id: 'demo-key',
+        hideId: 'access-demo-key',
+        kind: 'deployKey',
+        subject: 'demo deploy key',
+        canWrite: true,
+        at: daysAgo(3),
+      },
+    ],
+  },
+  'push-mirrors': {
+    mirrors: [
+      {
+        forge: 'forgejo',
+        fullName: 'sandbox/dotfiles',
+        host: 'mirror.example.com',
+        hideId: 'mirror-demo',
+        error: 'remote: repository not found',
+        failingSince: daysAgo(2),
+        mirrors: 1,
+      },
+    ],
+  },
+  'expiring-access-tokens': {
+    tokens: [
+      {
+        forge: 'github',
+        organization: 'demo-org',
+        hideId: 'token-demo',
+        name: 'release-bot',
+        owner: 'demo-user',
+        expiresAt: new Date(Date.now() + 3 * 86_400_000).toISOString(),
+        expired: false,
+        url: 'https://github.com/organizations/demo-org/settings/personal-access-tokens',
+      },
+    ],
+  },
+  'forge-notifications': {
+    notifications: [
+      {
+        ...onForgejo('sandbox/proxy-stack', '/pulls/58'),
+        hideId: 'event-58',
+        number: 58,
+        title: 'chore: bump traefik to v3.2',
+        kind: 'reviewRequest',
+        isPullRequest: true,
+        at: minutes(50),
+      },
+      {
+        ...onGithub(GH_APP, '/issues/131'),
+        hideId: 'event-131',
+        number: 131,
+        title: 'Support saved filter presets, not just cookie persistence',
+        kind: 'mention',
+        isPullRequest: false,
+        at: minutes(240),
+      },
+    ],
+  },
+};
+
+// The failed scheduled run and the failed deployment are read off the default
+// branches.
+const NEEDS_YOU_BRANCHES = {
+  ...BRANCHES,
+  branches: BRANCH_ROWS.map((row) => {
+    if (row.fullName === GH_APP) {
+      return {
+        ...row,
+        scheduledFailures: [
+          {
+            hideId: 'demo-nightly',
+            workflow: 'nightly.yml',
+            url: `https://github.com/${GH_APP}/actions/runs/9`,
+            commit: 'd98f3c2',
+            finishedAt: minutes(300),
+          },
+        ],
+      };
+    }
+    if (row.fullName === 'example-org/docs-site') {
+      return {
+        ...row,
+        deployments: [
+          {
+            hideId: 'demo-deployment',
+            environment: 'production',
+            state: 'failed',
+            sha: 'a1b2c3d',
+            tag: 'v3.2.0',
+            at: minutes(130),
+            url: 'https://github.com/example-org/docs-site/deployments',
+            live: null,
+          },
+        ],
+      };
+    }
+    return row;
+  }),
+};
+
+// One line per entry above, and the two read off the branches. Everything but
+// the two notifications is urgent.
+const NEEDS_YOU_COUNT = { total: 10, urgent: 7, unread: [] };
+Object.assign(DASHBOARD.countsByKind, { needsYou: NEEDS_YOU_COUNT });
+
 // Placeholder avatars: a flat coloured circle with an initial, served for
 // every avatar URL so no real person's picture appears.
 const avatarSvg = (initial: string, colour: string) =>
@@ -933,6 +1092,23 @@ async function mockAccount(page: Page, theme: Theme) {
   };
 }
 
+// Routed for the Needs you shots alone, so the Branches rows elsewhere stay as
+// they are.
+async function mockNeedsYou(page: Page) {
+  const answers: Record<string, unknown> = {
+    ...NEEDS_YOU,
+    'main-branches': NEEDS_YOU_BRANCHES,
+  };
+  const routes = Object.entries(answers).map(([name, payload]) => ({
+    url: `**/api/v1/${name}`,
+    answer: (route: Route) => json(route, payload),
+  }));
+  for (const { url, answer } of routes) await page.route(url, answer);
+  return async () => {
+    for (const { url, answer } of routes) await page.unroute(url, answer);
+  };
+}
+
 const failures: string[] = [];
 
 // Runs one shot. A failure is kept and reported at the end, so one stale
@@ -1002,6 +1178,21 @@ const PAGES: {
     name: 'branches',
     url: '/',
     ready: rows('[data-testid="main-branch-row"]'),
+    phone: true,
+  },
+  {
+    name: 'needs-you',
+    url: '/needs-you.html',
+    mock: mockNeedsYou,
+    full: true,
+    ready: async (page) => {
+      await page
+        .getByText('Leaked secret in example-org/api-gateway.')
+        .waitFor();
+      await page.getByText('Scheduled run of nightly.yml failed').waitFor();
+      await page.getByText('release-bot').waitFor();
+      await page.getByRole('link', { name: /^Needs you: 10/ }).waitFor();
+    },
     phone: true,
   },
   {
@@ -1201,9 +1392,14 @@ async function main() {
       if (phone) {
         await shot(`${name}-phone-${theme}`, async () => {
           await page.setViewportSize(PHONE);
-          await openPage(page, url, theme);
-          await ready(page);
-          await save(page, `${name}-phone-${theme}`);
+          const unmock = await mock?.(page, theme);
+          try {
+            await openPage(page, url, theme);
+            await ready(page);
+            await save(page, `${name}-phone-${theme}`);
+          } finally {
+            await unmock?.();
+          }
         });
       }
     }
