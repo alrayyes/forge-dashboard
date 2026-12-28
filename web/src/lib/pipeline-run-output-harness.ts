@@ -1,9 +1,9 @@
 // The part of Playwright's API that pipeline-run-output.component.ts,
 // dashboard-renovate-rebase-requested.component.ts,
-// settings-ignore-issues.component.ts, pr-details-dialog.component.ts and
-// rebase-requested-behind.component.ts use, over Vitest's browser mode. The
-// tests moved here from tests/ (#5931) with their
-// bodies as they were: only what `page` means changed. The real pages are
+// settings-ignore-issues.component.ts, pr-details-dialog.component.ts,
+// profile-links.component.ts and rebase-requested-behind.component.ts use,
+// over Vitest's browser mode. The tests moved here from tests/ (#5931) with
+// their bodies as they were: only what `page` means changed. The real pages are
 // mounted with the app's styles; the server is stood in for by `page.route` and
 // the fake EventSource of tests/fake-stream-helper.ts.
 import axe from 'axe-core';
@@ -489,7 +489,9 @@ async function mount(address: string) {
         ? 'bots'
         : path === '/releases.html'
           ? 'releases'
-          : 'pulls';
+          : path === '/issues.html'
+            ? 'issues'
+            : 'pulls';
     const releasesBoard = view === 'releases' ? ReleasesBoard : undefined;
     await render(Dashboard, { target, props: { view, releasesBoard } });
   }

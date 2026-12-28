@@ -55,5 +55,6 @@
   ],
   "settings-ignore-issues.spec.ts": [
     "web/src/lib/settings-ignore-issues.component.ts (proven)"
-  ]
+  ],
+  "profile-links.spec.ts": ["web/src/lib/profile-links.component.ts (proven)"]
 }
