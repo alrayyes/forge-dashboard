@@ -38,6 +38,36 @@ describe('mergeParts with a stopped auto-merge (#6482)', () => {
   });
 });
 
+// The row's box says why (#8934), so no pill and no long words beside it.
+describe('mergeParts with the reason in a box', () => {
+  const boxed = (onRow: boolean, error = false) => ({
+    ...stopped,
+    boxed: { onRow, error },
+  });
+
+  test.each(['mergeable', 'blocked'])(
+    'draws nothing on a stopped row that is %s',
+    (status) => {
+      expect(mergeParts(facts({ status, stopped: boxed(true) }))).toBeNull();
+    },
+  );
+
+  test.each([
+    [false, 'stopped'],
+    [true, 'stopped error'],
+  ])('keeps the pill alone in the pop-up, error %p', (error, status) => {
+    expect(mergeParts(facts({ stopped: boxed(false, error) }))).toEqual({
+      pill: { status, label: 'Stopped', earlier: '' },
+    });
+  });
+
+  test('draws nothing for a boxed unconfirmed conflict', () => {
+    const conflict = { confirmed: false, boxed: true };
+
+    expect(mergeParts(facts({ status: 'conflicting', conflict }))).toBeNull();
+  });
+});
+
 describe('mergeParts on a behind branch (#8472)', () => {
   const behind = {
     text: 'Behind main. Bring it up to date to unlock Merge.',

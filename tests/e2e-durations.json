@@ -296,6 +296,7 @@
   "row-layout-fractional-width.spec.ts": 3.378,
   "row-motion.spec.ts": 10.38,
   "row-opens-dialog.spec.ts": 8.152,
+  "row-reason-box.spec.ts": 3.15,
   "row-references-height.spec.ts": 3.178,
   "row-rerun-primary.spec.ts": 1.556,
   "row-slot-table.spec.ts": 14.481,

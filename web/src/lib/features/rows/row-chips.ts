@@ -34,6 +34,7 @@ import {
   rowClaim,
   UNCONFIRMED_CONFLICT_WHY,
 } from '#lib/row-claim.js';
+import { type RowNotice, rowNotice, stopNotice } from '#lib/row-notice.js';
 import { isDropped, rowState } from '#lib/row-state.js';
 import type { AttrChipModel } from '#lib/ui/attr-chip-model.js';
 import { ciPillModel, isRechecking } from '#lib/ui/ci-pill-model.js';
@@ -186,7 +187,7 @@ export function createRowChips(page: RowChipsPage) {
   // locked button has to print its own.
   function conflictReasonOf(item: PullRequestItem): string | undefined {
     if (item.status?.code !== 'conflict') return undefined;
-    return unconfirmedConflict(item)
+    return unconfirmedConflict(item) && !item.conflictNotice
       ? conflictReasonId(item)
       : page.statusAreaId(item);
   }
@@ -197,6 +198,7 @@ export function createRowChips(page: RowChipsPage) {
       files: item.conflictFiles,
     };
     if (unconfirmedConflict(item)) {
+      facts.boxed = !!item.conflictNotice;
       facts.reasonId = conflictReasonId(item);
       facts.reason =
         page.idScope() === '' && isEarlierData(item.status)
@@ -222,7 +224,8 @@ export function createRowChips(page: RowChipsPage) {
       earlier: earlierWords(item, onRow),
       lineSaysChecking: page.checkingLineShown(item),
       // The dialog's header draws the row's Stopped chip too (#6482).
-      stopped: onRow || !page.isSettled(item) ? stoppedFacts(item) : undefined,
+      stopped:
+        onRow || !page.isSettled(item) ? boxedStop(item, onRow) : undefined,
       behind: behindFacts(item),
       conflictText: onRow
         ? conflictChipText(item, page.statusAreaId(item))
@@ -251,6 +254,18 @@ export function createRowChips(page: RowChipsPage) {
     if (reason === undefined) return undefined;
     const id = `${page.idScope()}stopped-reason-${domSafeId(prKey(item))}`;
     return { reason, id };
+  }
+
+  // The stop as the merge state draws it: without its words where the box has
+  // them.
+  function boxedStop(
+    item: PullRequestItem,
+    onRow: boolean,
+  ): MergeFacts['stopped'] {
+    const stopped = stoppedFacts(item);
+    const notice = stopNotice(item);
+    if (!stopped || !notice) return stopped;
+    return { ...stopped, boxed: { onRow, error: notice.level === 'error' } };
   }
 
   // The drop is the newer news, so it is said over an armed auto-merge's own.
@@ -405,39 +420,76 @@ export function createRowChips(page: RowChipsPage) {
     return withFix && snapshotWaitsOnCi(item) && page.armedSaysCiWait(item);
   }
 
+  // The claim an unconfirmed or confirmed conflict carries while the forge
+  // can't be asked (#3994, #4655).
+  function conflictEarlier(
+    item: PullRequestItem,
+    withFix: boolean,
+  ): string | null {
+    const claim = page.stateClaim(item);
+    if (claim.state !== 'carried_over' && !isEarlierData(item.status))
+      return null;
+    const words = withFix ? claim.brief : claim.earlier;
+    return words || null;
+  }
+
+  // The action that clears the warning sits under its words (#1943). The
+  // server names it; the row leaves its own copy out. The slot keeps the
+  // button's height while the server names an action, so the block keeps its
+  // size when the button goes (queued, hidden). An armed row's one button is
+  // Cancel auto-merge, so its warning is words only (#4971).
+  function fixShown(
+    item: PullRequestItem,
+    status: PullRequestItem['status'],
+    withFix: boolean,
+  ): boolean {
+    return (
+      withFix &&
+      !!status?.action &&
+      status.action !== 'update_branch' &&
+      !findAction(item, 'cancel_auto_merge')
+    );
+  }
+
+  // The words of the block: the box the server worded (#8934), or the status's
+  // own long ones where it has no short form.
+  function statusWords(
+    item: PullRequestItem,
+    status: PullRequestItem['status'],
+    notice: RowNotice | null,
+  ) {
+    if (!notice) return { message: status?.message ?? '', next: status?.next };
+    return {
+      message: notice.title,
+      next: notice.line,
+      level: notice.level,
+      second: notice.second,
+      stopId: notice.stop ? stoppedFacts(item)?.id : undefined,
+    };
+  }
+
   // What the status block is drawn from, on a row and in the dialog; null
   // when there is nothing to say.
   function statusModel(item: PullRequestItem, withFix: boolean) {
     const status = statusShown(item, withFix);
-    if (!status) return null;
-    const claim = status.code === 'conflict' ? page.stateClaim(item) : null;
+    const unconfirmed = unconfirmedConflict(item);
+    const earlier =
+      unconfirmed || status?.code === 'conflict'
+        ? conflictEarlier(item, withFix)
+        : null;
+    const notice = rowNotice(item, status, earlier !== null);
+    if (!status && !notice) return null;
     return {
       // Merge is described by the words alone, never by the button beside
       // them.
       id: page.statusAreaId(item),
-      message: status.message,
-      next: status.next,
+      ...statusWords(item, status, notice),
       // From the server's reason, never the message (#7576).
-      help: mergeHelpLink(status.reason),
-      // The action that clears the warning sits under its words (#1943).
-      // The server names it; the row leaves its own copy out. The slot
-      // keeps the button's height while the server names an action, so the
-      // block keeps its size when the button goes (queued, hidden). An
-      // armed row's one button is Cancel auto-merge, so its warning is
-      // words only (#4971).
-      fix:
-        withFix &&
-        !!status.action &&
-        status.action !== 'update_branch' &&
-        !findAction(item, 'cancel_auto_merge'),
+      help: mergeHelpLink(status?.reason),
+      fix: fixShown(item, status, withFix),
       // The block took the Conflicting pill's place, so it carries the same
-      // earlier-answer claim while the forge can't be asked (#3994, #4655).
-      earlier:
-        claim?.state === 'carried_over'
-          ? withFix
-            ? claim.brief
-            : claim.earlier
-          : null,
+      // earlier-answer claim while the forge can't be asked.
+      earlier,
     };
   }
 

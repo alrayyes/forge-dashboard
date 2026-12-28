@@ -64,6 +64,7 @@ export type PullRequestItem = FilterableItem &
       | 'updateRequest'
       | 'autoMerge'
       | 'mergeQueuePlace'
+      | 'conflictNotice'
       | 'mergeMethod'
       | 'mergeDeletesBranch'
       | 'hidden'

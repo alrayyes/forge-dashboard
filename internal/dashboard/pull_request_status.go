@@ -13,11 +13,12 @@ func PullRequestStatus(pr PullRequest, actions []ActionAvailability) *Status {
 			Code:    ActionAlreadyUpToDate,
 			Message: "Nothing to merge: the branch is already on the target branch.",
 			Next:    "Close it. There is nothing left to land.",
+			Notice:  nothingToMergeNotice(),
 		}
 	}
 	for _, a := range actions {
 		if a.Action == ActionMerge && a.Blocked != nil {
-			return &Status{Blocked: *a.Blocked, Action: fixFor(*a.Blocked, actions)}
+			return &Status{Blocked: *a.Blocked, Action: fixFor(*a.Blocked, actions), Notice: statusNotice(pr, *a.Blocked)}
 		}
 	}
 
@@ -39,6 +40,8 @@ type Status struct {
 	Blocked
 
 	Action ActionName `json:"action,omitempty"`
+	// Notice is the reason as a row's box, where it has short words.
+	Notice *Notice `json:"notice,omitempty"`
 }
 
 func fixFor(b Blocked, actions []ActionAvailability) ActionName {

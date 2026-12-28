@@ -86,6 +86,7 @@ const singleUserSpecs = [
   '**/failed-pills-clear-comment.spec.ts',
   '**/wide-screen-title.spec.ts',
   '**/wait-chip-desktop.spec.ts',
+  '**/row-reason-box.spec.ts',
   '**/stopped-merge-chip.spec.ts',
   '**/status-pills-one-line.spec.ts',
   '**/stopped-blocked-reason.spec.ts',

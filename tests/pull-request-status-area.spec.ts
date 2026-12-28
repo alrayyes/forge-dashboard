@@ -77,10 +77,10 @@ test.describe('the status area on a pull request row (#1375)', () => {
     const empty = row(page, 'Empty');
 
     await expect(empty.locator('.status-area')).toContainText(
-      'Nothing to merge: the branch is already on the target branch.',
+      'Nothing left to merge',
     );
     await expect(empty.locator('.status-area')).toContainText(
-      'Close it. There is nothing left to land.',
+      'Close this pull request',
     );
     await expect(
       empty.getByRole('button', { name: 'Merge', exact: true }),

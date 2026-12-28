@@ -96,6 +96,8 @@ export function createDialogHeader<Related>(page: DialogHeaderPage<Related>) {
     const model = page.statusModel(item, false);
     if (!model) return null;
     const { earlier, ...block } = model;
+    // The stop's id is the dialog's own, not the row's behind it.
+    if (block.stopId) block.stopId = stoppedReasonId(item);
     const area = el('div', 'status-area');
     page.parts.drawStatusBlock(area, block);
     return earlier === null ? area : page.claimed(area, item);

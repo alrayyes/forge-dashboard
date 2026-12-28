@@ -115,6 +115,12 @@ export const CONFLICT_UNCONFIRMED = fullPullRequest({
     { action: 'update_branch' },
   ],
   status: { ...unconfirmed },
+  conflictNotice: {
+    level: 'warning',
+    title: 'Conflict not confirmed',
+    line: 'Update the branch to find out',
+    unansweredLine: 'Check again once the forge answers',
+  },
 });
 
 /** One picture: the row it crops, drawn from these facts. */

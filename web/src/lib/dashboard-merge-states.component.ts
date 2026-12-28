@@ -216,7 +216,9 @@ test('a blocked Merge is locked with the visible reason, described to assistive 
   const merge = mergeIn(row);
   await expect.element(merge).toHaveAttribute('aria-disabled', 'true');
   await expect
-    .element(inRow(row).getByText('Blocked by the forge').first())
+    .element(
+      inRow(row).getByText('Blocked by the forge', { exact: false }).first(),
+    )
     .toBeVisible();
   await expect
     .element(merge)

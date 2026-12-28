@@ -444,6 +444,9 @@ type pullRequestView struct {
 	// Status is what the pull request is waiting on or blocked by, for one
 	// fixed place on a row (#1375). Null when nothing holds it back.
 	Status *dashboard.Status `json:"status"`
+	// ConflictNotice is the box for a conflict the forge hasn't confirmed
+	// (#8934). Absent otherwise.
+	ConflictNotice *dashboard.Notice `json:"conflictNotice,omitempty"`
 	// ReadyToMerge and NeedsReview are the Ready and Needs review quick
 	// filters' answers (#807), so a second client lists the same pull
 	// requests the page does.
@@ -578,7 +581,7 @@ func (b boardSettings) autoMergeStatus(pr dashboard.PullRequest) *dashboard.Auto
 		// went empty, say so for a few minutes, so the row doesn't go quiet
 		// without a reason (#1375).
 		if c, ok := b.autoMergeReport.Cancelled[settings.AutoMergeKey(string(pr.Forge), pr.Repo, pr.Number)]; ok {
-			return &dashboard.AutoMergeStatus{State: dashboard.AutoMergeStopped, Code: c.Refusal.Code, Message: c.Refusal.Message}
+			return new(dashboard.CancelledAutoMergeStatus(c.Refusal))
 		}
 
 		return nil
@@ -990,6 +993,7 @@ func (b boardSettings) pullRequestViews(prs []dashboard.PullRequest, view boardV
 			RefsIssues:      referencedIssues(pr),
 			ShippedIn:       b.shipped.For(pr.Forge, pr.Repo, pr.Number),
 			Status:          dashboard.PullRequestStatus(pr, actions),
+			ConflictNotice:  dashboard.ConflictNotice(pr),
 			ReadyToMerge:    dashboard.IsReadyToMerge(pr),
 			NeedsReview:     dashboard.NeedsReview(pr),
 			FailingCI:       dashboard.IsFailingCI(pr),
@@ -1001,6 +1005,7 @@ func (b boardSettings) pullRequestViews(prs []dashboard.PullRequest, view boardV
 			Queued:                b.waitingQueuedAction(pr),
 			Hidden:                isHidden,
 		}
+		item.MergeQueuePlace = item.MergeQueuePlace.Explained()
 		item.OutOfDate = pr.IsOutOfDate()
 		item.GreenBehindBase = item.countsAsBehind()
 		item.NavBehind, item.NavConflict = item.holdsBehind(), item.holdsConflict()

@@ -62,6 +62,13 @@ describe('the facts behind each Help picture', () => {
     expect(rowState(facts).conflict).toBe('unconfirmed');
   });
 
+  test('the unconfirmed conflict carries the box the row draws', () => {
+    expect(CONFLICT_UNCONFIRMED.conflictNotice).toMatchObject({
+      level: 'warning',
+      title: 'Conflict not confirmed',
+    });
+  });
+
   test('every picture file belongs to a picture in the list', () => {
     const names = new Set(ALL.flatMap((p) => [p.name, `${p.name}-dark`]));
     for (const file of readdirSync(join(docs, 'pictures'))) {

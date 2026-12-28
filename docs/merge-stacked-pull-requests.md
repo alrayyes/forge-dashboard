@@ -35,7 +35,7 @@ In a repository with a merge queue, Merge adds the bottom step to the queue. The
 rest wait until the queue has merged it, so **Merge stack** stops there and says
 so. When the queued step is the last one, the job is done. That step isn't merged
 yet: the queue merges it if its checks pass there, and drops it if they don't.
-A dropped pull request's row says **Stopped** and why.
+A dropped pull request's row says why.
 
 ## Auto-merge on a stack
 
