@@ -1,6 +1,6 @@
-// The part of Playwright's API that pipeline-run-output.component.ts and
-// dashboard-renovate-rebase-requested.component.ts use, over Vitest's browser
-// mode. The tests moved here from tests/ (#5931) with their
+// The part of Playwright's API that pipeline-run-output.component.ts,
+// dashboard-renovate-rebase-requested.component.ts and
+// rebase-requested-behind.component.ts use, over Vitest's browser mode. The tests moved here from tests/ (#5931) with their
 // bodies as they were: only what `page` means changed. The real pages are
 // mounted with the app's styles; the server is stood in for by `page.route` and
 // the fake EventSource of tests/fake-stream-helper.ts.
@@ -689,15 +689,25 @@ export class AxeBuilder {
 
 type Fixtures = { page: Page; context: typeof context };
 
+// A new object each test, as in Playwright: the helpers in tests/ keep what
+// they set up on a page in a WeakMap keyed by it. A test and its
+// `test.beforeEach` hooks get the same one.
+let current: Fixtures;
+beforeEach(() => {
+  current = { page: { ...page }, context };
+});
+
 export const test = Object.assign(
   (name: string, fn: (fixtures: Fixtures) => Promise<unknown>) =>
     vtest(name, { timeout: 30_000 }, async () => {
-      // A new object each test, as in Playwright: the helpers in tests/ keep
-      // what they set up on a page in a WeakMap keyed by it.
-      await fn({ page: { ...page }, context });
+      await fn(current);
     }),
   {
     describe,
+    beforeEach: (fn: (fixtures: Fixtures) => Promise<unknown>) =>
+      beforeEach(async () => {
+        await fn(current);
+      }),
     step: (_name: string, body: () => Promise<void>) => body(),
     use({ hasTouch }: { hasTouch: boolean; isMobile: boolean }) {
       beforeEach(async () => {
