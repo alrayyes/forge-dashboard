@@ -277,6 +277,7 @@ const NO_SCOPE = {
   author: [],
   label: [],
   title: '',
+  from: '',
   showDependencyDashboard: false,
 };
 const query = (href: string) => href.slice(href.indexOf('?'));
@@ -302,6 +303,7 @@ describe('listHref', () => {
       author: ['github:ann'],
       label: ['kind/bug'],
       title: 'a & b',
+      from: 'outside',
     };
     const read = parseAddressFilters(
       query(listHref('pull-requests', scope, { ci: 'success' })),
@@ -312,6 +314,7 @@ describe('listHref', () => {
       author: 'github:ann',
       label: 'kind/bug',
       title: 'a & b',
+      from: 'outside',
     });
     expect(read?.pr).toEqual({ ci: 'passing' });
   });

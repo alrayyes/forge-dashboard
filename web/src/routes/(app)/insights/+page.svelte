@@ -655,6 +655,7 @@
     author: parsePick(sharedState.shared.author),
     label: parsePick(sharedState.shared.label),
     title: appliedTitle,
+    from: sharedState.shared.from ?? "",
     showDependencyDashboard: !hideDependencyDashboard,
   });
 

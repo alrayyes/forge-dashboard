@@ -1,4 +1,3 @@
-import { beforeEach } from 'vitest';
 import { PIPELINE } from '../../../tests/ci-pill-name-helper';
 import { dashboardBody } from '../../../tests/dashboard-body-helper';
 import * as fakeStream from '../../../tests/fake-stream-helper';
@@ -72,9 +71,6 @@ async function openMoreActions(page: Page) {
   if ((await button.one()).getAttribute('aria-expanded') !== 'true')
     await button.click();
 }
-
-// The filters start shut, as they do for a new reader.
-beforeEach(() => document.documentElement.removeAttribute('data-filters-open'));
 
 const REQUEST = { action: 'bot_rebase' };
 const CANCEL = { action: 'cancel_bot_rebase' };

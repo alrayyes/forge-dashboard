@@ -160,6 +160,7 @@ export type ChartScope = {
   author: string[];
   label: string[];
   title: string;
+  from: string;
   showDependencyDashboard: boolean;
 };
 
@@ -185,6 +186,7 @@ export function listHref(
   for (const value of scope.author) query.append('author', value);
   for (const value of scope.label) query.append('label', value);
   if (scope.title) query.set('title', scope.title);
+  if (scope.from) query.set('from', scope.from);
   if (ci) query.set('ci', CI_PARAM[ci]);
   if (page === 'issues')
     query.set(

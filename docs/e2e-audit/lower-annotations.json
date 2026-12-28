@@ -3,6 +3,10 @@
     "web/src/lib/settings-journeys.component.ts (proven)",
     "internal/api/settings_forgejo_url_test.go (proven)"
   ],
+  "help.spec.ts": [
+    "web/src/lib/help-pages-look.component.ts (proven)",
+    "internal/api/help_pages_test.go (proven)"
+  ],
   "rerun-all.spec.ts": [
     "web/src/lib/dashboard-rerun-all.component.ts (proven)"
   ],

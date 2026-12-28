@@ -114,7 +114,7 @@ forge-mark-rows.spec.ts,3.901,5,2,C,,2.3
 forge-odd-ids.spec.ts,2.478,6,0,C,,2.5
 forgejo-auto-merge.spec.ts,8.091,13,2,C,,6.8
 header-widths.spec.ts,11.872,16,4,C,,8.9
-help.spec.ts,62.187,15,11,A,,16.6
+help.spec.ts,13.229,6,4,A,web/src/lib/help-pages-look.component.ts (proven);internal/api/help_pages_test.go (proven),4.4
 hidden-attribute-phone.spec.ts,4.44,1,1,A,,0.0
 hidden-list-rows.spec.ts,20.68,5,3,A,,8.3
 hit-areas.spec.ts,32.423,21,21,A,,0.0
@@ -247,7 +247,7 @@ print-reason-once.spec.ts,11.716,3,3,A,,0.0
 profile-links.spec.ts,12.221,20,6,C,,8.6
 pull-milestone-chip.spec.ts,11.727,2,2,A,,0.0
 pull-request-auto-merge.spec.ts,5.909,4,1,C,,4.4
-pull-request-checks.spec.ts,29.969,38,17,C,,16.6
+pull-request-checks.spec.ts,29.969,2,1,A,,15.0
 pull-request-close.spec.ts,18.025,18,8,C,,10.0
 pull-request-confirm.spec.ts,14.054,21,15,A,,4.0
 pull-request-dependabot-action.spec.ts,11.558,18,3,C,,9.6
