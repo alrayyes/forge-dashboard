@@ -9762,6 +9762,10 @@ components:
           type: [string, "null"]
           description: >-
             Which logo the forge has, as a stable slug. Open-ended, so a new mark is not a breaking change; today `github` and `forgejo`. A client draws the mark it has for the slug and shows none for a slug it doesn't know. Null when the forge has no known mark. It is a different fact from the forge's name, so a client keys its logo by this value, not by the forge's id or `label`.
+        notificationMarks:
+          type: boolean
+          description: >-
+            Whether this forge's notifications can mark a pull request or issue as needing the account. A client doesn't offer to filter to what needs you when no connected forge says `true`. Optional so a client written before it still reads the object; the server always sends it.
         rateLimitKind:
           type: string
           x-extensible-enum: [limited, unlimited, unreported]
