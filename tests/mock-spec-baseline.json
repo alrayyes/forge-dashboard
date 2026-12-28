@@ -5292,9 +5292,7 @@
     "GET /api/v1/dashboard 200 schema /mainBranches required",
     "GET /api/v1/dashboard 200 schema /navCounts required",
     "GET /api/v1/dashboard 200 schema /queuedActions required",
-    "GET /api/v1/dashboard 200 schema /recentlyStarted required",
-    "GET /api/v1/main-branches 200 schema /branches/*/checks required",
-    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required"
+    "GET /api/v1/dashboard 200 schema /recentlyStarted required"
   ],
   "tests/main-branches-server-copy.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
