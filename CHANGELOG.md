@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.37.4](https://github.com/alrayyes/forge-dashboard/compare/v26.37.3...v26.37.4) (2026-12-28)
+
+
+### Bug Fixes
+
+* **web:** hide Needs you when no forge can mark a row ([#8961](https://github.com/alrayyes/forge-dashboard/issues/8961)) ([165d0e5](https://github.com/alrayyes/forge-dashboard/commit/165d0e5334c143053771076f64da73bd38d9175d))
+
 ## [26.37.3](https://github.com/alrayyes/forge-dashboard/compare/v26.37.2...v26.37.3) (2026-12-28)
 
 
