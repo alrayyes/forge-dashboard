@@ -187,20 +187,28 @@ const toggle = () =>
 const rowButton = (name: string) =>
   page.getByRole('button', { name: `Cancel… run: ${name}`, exact: true });
 
-// Opens the picker if it is shut and asks to cancel the named run. With one run
-// the toggle opens straight on the confirm step.
-async function choose(name = 'ci') {
+// Opens the picker if it is shut.
+async function openPicker() {
   await expect
     .poll(() =>
       dialog().querySelector('[data-cancel-toggle], [data-cancel-run]'),
     )
     .not.toBeNull();
   if (toggle()?.getAttribute('aria-expanded') === 'false') toggle()?.click();
-  // The list is fetched on the first press.
+}
+
+// Asks to cancel the named run. With one run the toggle opens straight on the
+// confirm step.
+async function choose(name = 'ci') {
+  await openPicker();
+  // The list is fetched on the first press, so wait for the row or the question.
+  const confirm = page.getByRole('group', {
+    name: `Confirm cancelling ${name}`,
+    exact: true,
+  });
   await expect
-    .poll(() => dialog().querySelector('[data-testid="cancel-picker"]'))
+    .poll(() => rowButton(name).query() ?? confirm.query())
     .not.toBeNull();
-  await new Promise(requestAnimationFrame);
   if (rowButton(name).query()) await rowButton(name).click();
 }
 
@@ -646,10 +654,12 @@ test('stalled runs with no name are counted, not repeated', async () => {
   await open(state);
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
   for (let i = 0; i < 2; i++) {
-    if (toggle()?.getAttribute('aria-expanded') === 'false') toggle()?.click();
-    await new Promise(requestAnimationFrame);
-    if (!buttons(/^Yes, cancel run/).length)
-      await buttons(/^Cancel…/)[0]?.click();
+    await openPicker();
+    // The runs have no name to pick by: wait for the first row or the question.
+    await expect
+      .poll(() => buttons(/^(Cancel…|Yes, cancel run)/).length)
+      .toBeGreaterThan(0);
+    if (!buttons(/^Yes, cancel run/).length) buttons(/^Cancel…/)[0]?.click();
     await click('Yes, cancel run');
   }
 
@@ -708,7 +718,7 @@ test('a permission lock lifts in an open dialog once its time is up', async () =
 test('a list whose runs all finished stays shut when another run starts', async () => {
   const state: State = { checks: TWO_RUNS, posted: [], reads: 0 };
   await open(state);
-  toggle()?.click();
+  await openPicker();
   await expect
     .poll(() => dialog().querySelector('[data-testid="cancel-picker"]'))
     .not.toBeNull();
