@@ -117,7 +117,7 @@
 </p>
 
 {#if connected}
-  {@const login = settings.forgejoLogin}
+  {const login = $derived(settings.forgejoLogin)}
   {#if settings.forgejoOAuthNeedsSignIn}
     <WarningNote title="The board can't read Forgejo">
       <p>

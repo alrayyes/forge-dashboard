@@ -136,8 +136,7 @@
     </button>{/if}{/snippet}
 
 {#if first.tipped}<span
-    class="pill-tip-host"
-    class:ref-host={"ref" in first && first.ref}
+    class={["pill-tip-host", { "ref-host": "ref" in first && first.ref }]}
     {@attach touchPillTip}
   >
     {@render control()}<span class="pill-tip" id={tipId} role="tooltip">

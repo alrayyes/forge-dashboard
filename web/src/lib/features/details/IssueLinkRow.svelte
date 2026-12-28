@@ -55,7 +55,7 @@ handler already reads from a #12 in Markdown, so no new wiring is needed.
     {/if}
   </svg>
   <span class="text">
-    <span class="line" class:crossed={crossedOut}>
+    <span class={["line", { crossed: crossedOut }]}>
       <span class="ref">{issueRef(link, repo)}</span>
       <span class="title">{link.title}</span>
     </span>

@@ -432,7 +432,7 @@
           All
         </FilterPill>
         {#each statuses as option (option.value)}
-          {@const pressed = filters.status === option.value}
+          {const pressed = $derived(filters.status === option.value)}
           <FilterPill
             {pressed}
             {...tally(option.n, pressed)}
@@ -452,8 +452,8 @@
             All
           </FilterPill>
           {#each reply?.forges ?? [] as { forge } (forge)}
-            {@const n = forgeCount(forge)}
-            {@const pressed = filters.forge === forge}
+            {const n = $derived(forgeCount(forge))}
+            {const pressed = $derived(filters.forge === forge)}
             <FilterPill
               {forge}
               {pressed}

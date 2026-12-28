@@ -182,7 +182,7 @@
               <div>
                 <dt>{row.label}</dt>
                 <dd>
-                  <span class:mono={MONO.has(row.label)}>
+                  <span class={{ mono: MONO.has(row.label) }}>
                     {row.value}
                   </span>
                   {#if row.code && row.code !== row.value}

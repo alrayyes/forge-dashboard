@@ -12,7 +12,7 @@
   {#snippet list()}
     <ul>
       {#each shown as heading (heading.id)}
-        <li class:sub={heading.level === 3}>
+        <li class={{ sub: heading.level === 3 }}>
           <a href="#{heading.id}">{heading.text}</a>
         </li>
       {/each}

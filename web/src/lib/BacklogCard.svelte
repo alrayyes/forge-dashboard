@@ -150,7 +150,7 @@
     <div>
       <dt>Open now</dt>
       <dd>
-        <span class:ph={ghost}>
+        <span class={{ ph: ghost }}>
           <CountUp
             value={drawn.openNow}
             step={ghost ? undefined : motion.text("now")}
@@ -158,16 +158,16 @@
         </span>
       </dd>
       <dd class="bl-delta">
-        {#if delta.arrow}<span aria-hidden="true" class:ph={ghost}>
+        {#if delta.arrow}<span aria-hidden="true" class={{ ph: ghost }}>
             {delta.arrow}
           </span>{/if}
-        <span class:ph={ghost}>{delta.text}</span>
+        <span class={{ ph: ghost }}>{delta.text}</span>
       </dd>
     </div>
     <div>
       <dt>Typical age</dt>
       <dd>
-        <span class:ph={ghost}>
+        <span class={{ ph: ghost }}>
           <CountUp
             value={ageText(drawn.typicalAge)}
             step={ghost ? undefined : motion.text("age")}
@@ -175,7 +175,9 @@
         </span>
       </dd>
       {#if drawn.typicalAge !== null}
-        <dd class="bl-delta"><span class:ph={ghost}>half are older</span></dd>
+        <dd class="bl-delta">
+          <span class={{ ph: ghost }}>half are older</span>
+        </dd>
       {/if}
     </div>
   </dl>
@@ -230,7 +232,7 @@
       <span aria-hidden="true"><i class="bl-key opened"></i>Opened</span>
       <span aria-hidden="true"><i class="bl-key closed"></i>Closed</span>
       <span class="bl-total">
-        <span class:ph={ghost}>
+        <span class={{ ph: ghost }}>
           {period} days: {drawn.opened} opened, {drawn.closed} closed
         </span>
       </span>
@@ -270,8 +272,7 @@
     <div aria-hidden="true"></div>
     <div class="bl-track">
       <div
-        class="bl-callout"
-        class:ph={ghost}
+        class={["bl-callout", { ph: ghost }]}
         aria-live={ghost ? undefined : "polite"}
         style={`left: ${xOf(selected)}%; transform: translateX(-${(selected / Math.max(last, 1)) * 100}%); max-width: calc(100% * (1 - 0.5 / ${drawn.days.length}))`}
       >
@@ -363,8 +364,7 @@
         >
           {#each drawn.days as d, i (d.key)}
             <div
-              class="bl-col"
-              class:selected={i === selected}
+              class={["bl-col", { selected: i === selected }]}
               data-chart-row
               role="group"
               aria-label={`${dayLabel(d.key)}: ${d.open} open, ${d.opened} opened, ${d.closed} closed`}
@@ -438,8 +438,7 @@
     <h2>Backlog</h2>
     <!-- Drawn in every state, so the header keeps its height (#8453). -->
     <div
-      class="filter-pills"
-      class:unready={!ready}
+      class={["filter-pills", { unready: !ready }]}
       role="group"
       aria-label="Period for backlog"
     >

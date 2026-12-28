@@ -641,11 +641,12 @@ say.
 {/each}
 
 {#snippet item(row: Row)}
-  {@const line = row.line}
+  {const line = $derived(row.line)}
   <li
-    class:needs-you-hidden={row.hidden}
-    class:needs-you-warned={line.kind === "notification" ||
-      line.kind === "token"}
+    class={{
+      "needs-you-hidden": row.hidden,
+      "needs-you-warned": line.kind === "notification" || line.kind === "token",
+    }}
     {...askable(line) ? { "data-line": askable(line), tabindex: -1 } : {}}
   >
     <span class="needs-you-icon" aria-hidden="true">
@@ -706,7 +707,7 @@ say.
         <span class="needs-you-age">{ago(line.alert.createdAt)}</span>
       </p>
     {:else if line.kind === "runner"}
-      {@const waiting = waitingRuns(line.runner)}
+      {const waiting = $derived(waitingRuns(line.runner))}
       <p>
         <strong>Runner “{line.runner.name}” is offline.</strong>
         {#if waiting > 0}
@@ -728,7 +729,7 @@ say.
         {/if}
       </p>
     {:else if line.kind === "scheduled"}
-      {@const flow = copyOf(line.key, line.run)}
+      {const flow = $derived(copyOf(line.key, line.run))}
       <p>
         <strong>
           Scheduled run of {line.run.workflow} failed for {line.run.fullName}.
@@ -840,7 +841,7 @@ say.
           </a>
         {/if}
       {:else if line.kind === "scheduled"}
-        {@const flow = copyOf(line.key, line.run)}
+        {const flow = $derived(copyOf(line.key, line.run))}
         {#if line.run.url}
           <a href={line.run.url} target="_blank" rel="noopener noreferrer">
             Open run
@@ -911,7 +912,7 @@ say.
         </a>
       {/if}
       {#if row.item && row.hidden}
-        {@const target = row.item}
+        {const target = $derived(row.item)}
         <button
           type="button"
           class="needs-you-restore"
@@ -928,7 +929,7 @@ say.
       {/if}
     </span>
     {#if line.kind === "scheduled"}
-      {@const flow = copyOf(line.key, line.run)}
+      {const flow = $derived(copyOf(line.key, line.run))}
       {#if flow.manual}
         <textarea
           bind:this={flow.field}
@@ -943,9 +944,10 @@ say.
 {/snippet}
 
 <section
-  class="needs-you"
-  class:needs-you-quiet={open === 0}
-  class:needs-you-people={onlyWarnings}
+  class={[
+    "needs-you",
+    { "needs-you-quiet": open === 0, "needs-you-people": onlyWarnings },
+  ]}
   aria-labelledby="needs-you-heading"
 >
   <div class="needs-you-head">
@@ -976,16 +978,16 @@ say.
     />
   {/if}
   <!-- The live region stays, and is filled, so that it is announced. -->
-  <div class="needs-you-missing" class:needs-you-missing-empty={!missing}>
+  <div class={["needs-you-missing", { "needs-you-missing-empty": !missing }]}>
     <p role="status">{announcing ? missing : ""}</p>
     {#if missing}
       <button type="button" onclick={onretry}>Retry</button>
     {/if}
   </div>
-  <div class="needs-you-told" class:needs-you-told-empty={!told.text}>
+  <div class={["needs-you-told", { "needs-you-told-empty": !told.text }]}>
     <span class="needs-you-said-hidden" role="status">{told.text}</span>
     {#if told.undo}
-      {@const undo = told.undo}
+      {const undo = $derived(told.undo)}
       <button
         type="button"
         bind:this={undoButton}

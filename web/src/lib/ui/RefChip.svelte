@@ -42,7 +42,7 @@ reader hears "Branch main" where a sighted reader sees the icon.
 </script>
 
 {#snippet body()}
-  <span class="ref-chip" class:action={!!onclick}>
+  <span class={["ref-chip", { action: !!onclick }]}>
     {#if icon}<AttrIcon name={icon} />{/if}{#if prefix}<span class="sr-only">
         {prefix + " "}
       </span>{/if}<span class="ref-chip-text">

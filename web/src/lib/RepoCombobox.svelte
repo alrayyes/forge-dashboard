@@ -101,8 +101,8 @@
   }
 </script>
 
-<div class="repo-combobox" class:inline>
-  <div class="field" class:ruled={ruledOut && !typed}>
+<div class={["repo-combobox", { inline }]}>
+  <div class={["field", { ruled: ruledOut && !typed }]}>
     <input
       bind:this={input}
       {id}
@@ -178,7 +178,7 @@
         id="{id}-opt-{i}"
         role="option"
         aria-selected={active >= 0 ? i === active : name === value}
-        class:active={i === active}
+        class={{ active: i === active }}
         onmousedown={(e) => e.preventDefault()}
         onclick={() => choose(name)}
       >
@@ -196,7 +196,7 @@
       </li>
     {/if}
   </ul>
-  <p class="none" class:quiet={!open || matches.length > 0} role="status">
+  <p class={["none", { quiet: !open || matches.length > 0 }]} role="status">
     {open && matches.length === 0
       ? typedLeftOut
         ? `${typedLeftOut} has nothing with the other filters`

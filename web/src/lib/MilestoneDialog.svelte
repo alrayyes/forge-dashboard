@@ -476,7 +476,7 @@
     {/snippet}
     {#snippet beside()}
       {#if stateWord}
-        <span class="ms-state" class:closed={view?.state === "closed"}>
+        <span class={["ms-state", { closed: view?.state === "closed" }]}>
           <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
             {#if view?.state === "closed"}
               <circle cx="8" cy="8" r="6" /><path d="m5.5 8 1.8 1.8L10.8 6.3" />
@@ -514,7 +514,7 @@
       />
     {/if}
     {#if due}
-      <p class="ms-due" class:overdue={due.overdue}>
+      <p class={["ms-due", { overdue: due.overdue }]}>
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           {#if due.overdue}
             <path d="M12 4l9 16H3zM12 10v4M12 17.5v.01" />

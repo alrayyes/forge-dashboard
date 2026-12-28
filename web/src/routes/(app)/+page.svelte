@@ -2208,7 +2208,7 @@
                 Any
               </FilterPill>
               {#each packageTypes as type (type)}
-                {@const count = chips.package.types[type] ?? 0}
+                {const count = $derived(chips.package.types[type] ?? 0)}
                 <FilterPill
                   pressed={groups.package.pressed(type)}
                   {count}
@@ -2266,23 +2266,27 @@
           {@attach openMarkedCuts}
         >
           {#each shown.rows as b (rowKey(b))}
-            {@const adv = advisoryPill(b.advisories)}
-            {@const leaked = secretsOf(secretAlerts, b.forge, b.fullName)}
-            {@const reported = reportsOf(
-              vulnerabilityReports,
-              b.forge,
-              b.fullName,
+            {const adv = $derived(advisoryPill(b.advisories))}
+            {const leaked = $derived(
+              secretsOf(secretAlerts, b.forge, b.fullName),
             )}
-            {@const scanned = codeAlertsOf(codeAlerts, b.forge, b.fullName)}
-            {@const pillText = alertPillText(
-              {
-                secrets: leaked.length,
-                reports: reported.length,
-                code: scanned.length,
-              },
-              adv?.text,
+            {const reported = $derived(
+              reportsOf(vulnerabilityReports, b.forge, b.fullName),
             )}
-            {@const model = branchRowModel(b)}
+            {const scanned = $derived(
+              codeAlertsOf(codeAlerts, b.forge, b.fullName),
+            )}
+            {const pillText = $derived(
+              alertPillText(
+                {
+                  secrets: leaked.length,
+                  reports: reported.length,
+                  code: scanned.length,
+                },
+                adv?.text,
+              ),
+            )}
+            {const model = $derived(branchRowModel(b))}
             <li
               class="mb-row"
               data-testid="main-branch-row"
@@ -2374,7 +2378,7 @@
                     ).reason}
                   </InfoButton>{/if}
                 {#if b.latestRelease && httpHref(b.latestRelease.url)}
-                  {@const release = b.latestRelease}
+                  {const release = $derived(b.latestRelease)}
                   <!-- A native button, as the CI pill is: it opens the
                       release dialog, which carries the link to the forge. -->
                   <RefChip
@@ -2483,7 +2487,7 @@
                 {#if b.status === "none"}
                   <p class="mb-none">No run was found for this branch.</p>
                 {:else}
-                  {@const holder = runnerHolding(b, offlineRunners)}
+                  {const holder = $derived(runnerHolding(b, offlineRunners))}
                   {#if holder}
                     <p class="mb-waiting">
                       {noRunnerNotice} Waiting for {waitedFor(
@@ -2586,7 +2590,7 @@
   subject's own are the only ones. -->
 <!-- Merged work no release holds yet (#8046). -->
 {#snippet unreleasedNote(b: MainBranch)}
-  {@const unreleased = unreleasedLine(b, openPulls)}
+  {const unreleased = $derived(unreleasedLine(b, openPulls))}
   {#if unreleased}
     <p class="mb-unreleased">
       <span class="mb-unreleased-label">Unreleased</span>
@@ -2612,13 +2616,13 @@
 
 <!-- Where the repository is deployed, one entry per environment (#8052). -->
 {#snippet deployedNote(b: MainBranch)}
-  {@const deployed = deployedLine(b)}
+  {const deployed = $derived(deployedLine(b))}
   {#if deployed}
     <p class="mb-deployed">
       <span class="mb-deployed-label">Deployed</span>
       <span class="mb-deployed-list">
         {#each deployed.entries as entry (entry.environment)}
-          <span class="mb-deployed-entry" class:failed={entry.failed}>
+          <span class={["mb-deployed-entry", { failed: entry.failed }]}>
             {#if entry.failed}<svg
                 class="mb-deployed-icon"
                 viewBox="0 0 16 16"
@@ -2667,8 +2671,8 @@
 <!-- Who made the commit and when (#8461). A row with no commit has nobody to
   name, so it keeps only a finished or unfinished run's own line. -->
 {#snippet whoAndWhen(b: MainBranch)}
-  {@const line = whenLine(b)}
-  {@const unfinished = branchTimes(b).unfinished}
+  {const line = $derived(whenLine(b))}
+  {const unfinished = $derived(branchTimes(b).unfinished)}
   {#snippet dated()}<span class="mb-when">
       {#if line}<ActivityDate {...line} />{:else if unfinished}Running{/if}
     </span>{/snippet}
@@ -2693,7 +2697,7 @@
 {/snippet}
 
 {#snippet repoFigures(b: MainBranch)}
-  {@const shown = repoCounts(b)}
+  {const shown = $derived(repoCounts(b))}
   {#if shown.length > 0}
     <span class="mb-counts">
       {#each shown as count (count.icon)}
@@ -2708,22 +2712,22 @@
 {/snippet}
 
 {#snippet commitLine(b: MainBranch, commit: NonNullable<MainBranch["commit"]>)}
-  {@const found = searchMarks(commit.subject, filter.query)}
-  {@const parts = splitRefs(commit.subject)}
-  {#each parts as part, i (i)}{@const at = parts
-      .slice(0, i)
-      .map((p) => p.text)
-      .join("").length}{@const ranges = sliceMarks(
-      found,
-      at,
-      at + part.text.length,
-    )}{@const url = part.number ? itemUrl(b, part.number) : null}{@const done =
-      stateWord(
-        part.number ? refStates[refKey(b, part.number)] : undefined,
-      )}{#if url}<a
+  {const found = $derived(searchMarks(commit.subject, filter.query))}
+  {const parts = $derived(splitRefs(commit.subject))}
+  {#each parts as part, i (i)}{const at = $derived(
+      parts
+        .slice(0, i)
+        .map((p) => p.text)
+        .join("").length,
+    )}{const ranges = $derived(
+      sliceMarks(found, at, at + part.text.length),
+    )}{const url = $derived(
+      part.number ? itemUrl(b, part.number) : null,
+    )}{const done = $derived(
+      stateWord(part.number ? refStates[refKey(b, part.number)] : undefined),
+    )}{#if url}<a
         id="commit-ref-{domRowKey(b)}-{i}"
-        class="mb-ref"
-        class:ref-struck={done}
+        class={["mb-ref", { "ref-struck": done }]}
         href={url}
         target="_blank"
         rel="noopener noreferrer"

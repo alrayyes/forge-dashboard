@@ -28,8 +28,7 @@
   {#key error}
     <div
       {id}
-      class="error-banner"
-      class:calm={error.calm}
+      class={["error-banner", { calm: error.calm }]}
       role={error.calm ? "status" : "alert"}
     >
       <span class="error-banner-text">{error.message}</span>

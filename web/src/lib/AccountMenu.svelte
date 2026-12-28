@@ -56,8 +56,7 @@
 <div class="account-menu" bind:this={box} {onkeydown} {onfocusout}>
   <button
     bind:this={button}
-    class="theme-toggle account-button"
-    class:current={current !== null}
+    class={["theme-toggle account-button", { current: current !== null }]}
     id="account-button"
     type="button"
     aria-label={identity ? `Account: ${identity.name}` : "Account"}

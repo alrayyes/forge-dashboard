@@ -645,17 +645,17 @@
           {:else if phone}
             <div class="cards" role="region" aria-label="Events">
               {#each groups as day (day.day)}
-                {@const heading = dayHeading(day.day, now, zone)}
+                {const heading = $derived(dayHeading(day.day, now, zone))}
                 <h2 class="day-head">
                   {#if heading.lead}<strong>{heading.lead}</strong>{/if}
                   {heading.date}
                 </h2>
                 <ul class="event-list">
                   {#each day.events as e (e.id)}
-                    {@const words = eventWords(e)}
-                    {@const outcome = outcomeView(e)}
-                    {@const by = byOf(e)}
-                    {@const target = targetOf(e)}
+                    {const words = $derived(eventWords(e))}
+                    {const outcome = $derived(outcomeView(e))}
+                    {const by = $derived(byOf(e))}
+                    {const target = $derived(targetOf(e))}
                     <!-- The arrow button is the keyboard's way in. -->
                     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
                     <li
@@ -706,7 +706,7 @@
               aria-label="Events"
               tabindex="0"
             >
-              <table class:requests={view.tab === "requests"}>
+              <table class={{ requests: view.tab === "requests" }}>
                 <caption class="sr-only">
                   Times in {zoneName}, newest first.
                 </caption>
@@ -727,7 +727,7 @@
                   </tr>
                 </thead>
                 {#each groups as day (day.day)}
-                  {@const heading = dayHeading(day.day, now, zone)}
+                  {const heading = $derived(dayHeading(day.day, now, zone))}
                   <tbody>
                     <tr class="day">
                       <th scope="colgroup" colspan="6">
@@ -736,10 +736,10 @@
                       </th>
                     </tr>
                     {#each day.events as e (e.id)}
-                      {@const words = eventWords(e)}
-                      {@const outcome = outcomeView(e)}
-                      {@const by = byOf(e)}
-                      {@const target = targetOf(e)}
+                      {const words = $derived(eventWords(e))}
+                      {const outcome = $derived(outcomeView(e))}
+                      {const by = $derived(byOf(e))}
+                      {const target = $derived(targetOf(e))}
                       <tr class="event-row" onclick={(ev) => rowOpen(e, ev)}>
                         <td class="mono time">
                           {formatClock(e.at, zone, true)}
@@ -803,12 +803,14 @@
 {/snippet}
 
 {#snippet controls()}
-  {@const f = filters}
-  {@const err = rangeError}
-  {@const counts = liveCounts}
-  {@const target = counts
-    ? targetChoices(repoOptions, counts.repo, f.repo)
-    : { names: repoOptions, leftOut: [], counts: undefined }}
+  {const f = $derived(filters)}
+  {const err = $derived(rangeError)}
+  {const counts = $derived(liveCounts)}
+  {const target = $derived(
+    counts
+      ? targetChoices(repoOptions, counts.repo, f.repo)
+      : { names: repoOptions, leftOut: [], counts: undefined },
+  )}
   <FilterGroup label="Outcome" id="audit-outcome">
     {#each outcomes as [value, name] (value)}
       <FilterPill
@@ -979,7 +981,7 @@
     {#if view.tab === "requests" && e.method}
       <span class="method">{e.method}</span>
     {/if}
-    <span class="event-label" class:mono={view.tab === "requests"}>
+    <span class={["event-label", { mono: view.tab === "requests" }]}>
       {words.label}
     </span>
   </span>
@@ -1010,7 +1012,7 @@
       {target.text}
     </a>
   {:else if target.text}
-    <span class:muted={!e.attrs?.repo}>{target.text}</span>
+    <span class={{ muted: !e.attrs?.repo }}>{target.text}</span>
   {/if}
 {/snippet}
 

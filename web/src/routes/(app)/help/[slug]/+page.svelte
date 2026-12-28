@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fromAction } from "svelte/attachments";
   import Crumbs from "#lib/help/Crumbs.svelte";
   import DocList from "#lib/help/DocList.svelte";
   import Outline from "#lib/help/Outline.svelte";
@@ -36,7 +37,7 @@
       {#snippet after()}
         <Pager previous={data.previous} next={data.next} />
       {/snippet}
-      <div use:highlightCode>
+      <div {@attach fromAction(highlightCode)}>
         <!-- nosemgrep: svelte-at-html -- renderDoc() output of this repo's own docs, read at build time. The shared markdown-it renderer lets only a narrow set of HTML through and shows the rest as text, and docs.test.ts feeds it hostile input. The only markup added is fixed table wrappers, never forge or user text -->
         {@html data.html}
       </div>

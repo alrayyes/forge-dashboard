@@ -4,6 +4,7 @@
   changelog files, so they are read fresh.
 -->
 <script lang="ts">
+  import { fromAction } from "svelte/attachments";
   import "#lib/changelog-card.css";
   import { changesSince } from "#lib/changelog-feed.js";
   import { demoteHeadings } from "#lib/changelog-notes.js";
@@ -49,7 +50,7 @@
     role="group"
     aria-label="Changes"
     tabindex="0"
-    use:highlightCode
+    {@attach fromAction(highlightCode)}
   >
     {#if !read}
       <p role="status">Loading…</p>

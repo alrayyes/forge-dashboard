@@ -118,7 +118,7 @@
       {@render controls?.()}
       {#if byline}
         {#snippet filer()}
-          {@const src = avatarSrc(forgeId, byline?.avatar)}
+          {const src = $derived(avatarSrc(forgeId, byline?.avatar))}
           {#if src && !brokenFilerAvatar}
             <img
               class="filer-avatar"

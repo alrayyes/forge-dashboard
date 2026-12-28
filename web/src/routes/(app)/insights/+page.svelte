@@ -1259,7 +1259,9 @@
               All
             </FilterPill>
             {#each forgeList as forge (forge.id)}
-              {@const open = forgeCounts && (forgeCounts[forge.id] ?? 0)}
+              {const open = $derived(
+                forgeCounts && (forgeCounts[forge.id] ?? 0),
+              )}
               <FilterPill
                 data-forge-pill={forge.id}
                 forge={forge.id}
@@ -1416,9 +1418,8 @@
                 {@attach chartHover}
               >
                 {#each issueRepoRanking.top as entry (Filters.repoKey(entry.forge, entry.repo))}
-                  {@const share = openShareLabel(
-                    entry.count,
-                    issueItems.length,
+                  {const share = $derived(
+                    openShareLabel(entry.count, issueItems.length),
                   )}
                   <li
                     class="rank-row"
@@ -1542,12 +1543,15 @@
                 {@attach chartHover}
               >
                 {#each CI_STATES as state (state.key)}
-                  {@const count = ciCounts[state.key]}
-                  {@const pct =
-                    prItems.length > 0 ? (count / prItems.length) * 100 : 0}
-                  {@const share = shareLabel(count, prItems.length)}
-                  {@const parts = splitByList(
-                    prItems.filter((item) => ciBarOf(item) === state.key),
+                  {const count = $derived(ciCounts[state.key])}
+                  {const pct = $derived(
+                    prItems.length > 0 ? (count / prItems.length) * 100 : 0,
+                  )}
+                  {const share = $derived(shareLabel(count, prItems.length))}
+                  {const parts = $derived(
+                    splitByList(
+                      prItems.filter((item) => ciBarOf(item) === state.key),
+                    ),
                   )}
                   <div
                     class="ci-bar-row"
@@ -1651,8 +1655,10 @@
                 {@attach chartHover}
               >
                 {#each prRepoRanking.top as entry (Filters.repoKey(entry.forge, entry.repo))}
-                  {@const parts = splitByList(pullsIn(entry))}
-                  {@const share = openShareLabel(entry.count, prItems.length)}
+                  {const parts = $derived(splitByList(pullsIn(entry)))}
+                  {const share = $derived(
+                    openShareLabel(entry.count, prItems.length),
+                  )}
                   <li
                     class="rank-row"
                     data-repo={entry.repo}
@@ -1719,7 +1725,7 @@
               }}
             >
               {#each lastSnapshot.forges as f, i (`${f.forge}#${i}`)}
-                {@const label = forgeLabelOf(f.forge)}
+                {const label = $derived(forgeLabelOf(f.forge))}
                 <div class="rate-limit-row" data-forge={f.forge}>
                   <h3 class="rate-limit-forge-name">
                     <ForgeMark forge={f.forge} />{label}

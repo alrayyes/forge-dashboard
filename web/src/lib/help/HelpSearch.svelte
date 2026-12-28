@@ -104,7 +104,9 @@
         </h2>
         <ul class="sections">
           {#each hit.sections as section (section.anchor ?? "")}
-            {@const to = `/help/${hit.slug}${section.anchor ? `#${section.anchor}` : ""}`}
+            {const to = $derived(
+              `/help/${hit.slug}${section.anchor ? `#${section.anchor}` : ""}`,
+            )}
             <li>
               {#if section.heading}
                 <a class="name" href={to}>
