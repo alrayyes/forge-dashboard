@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.39.4](https://github.com/alrayyes/forge-dashboard/compare/v26.39.3...v26.39.4) (2026-12-28)
+
+
+### Bug Fixes
+
+* **web:** show a loading placeholder wherever a section reads on its own ([#8997](https://github.com/alrayyes/forge-dashboard/issues/8997)) ([1209c0b](https://github.com/alrayyes/forge-dashboard/commit/1209c0b2c6d7e8972a578d99f025dd6d5059d6ed))
+
 ## [26.39.3](https://github.com/alrayyes/forge-dashboard/compare/v26.39.2...v26.39.3) (2026-12-28)
 
 
