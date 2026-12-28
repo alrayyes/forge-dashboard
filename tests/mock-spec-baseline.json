@@ -7198,10 +7198,7 @@
     "GET /api/v1/dashboard 200 schema /queuedActions required",
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
-    "GET /api/v1/dashboard 200 schema /repos required",
-    "GET /api/v1/pull-requests/details 200 schema /comments/*/author oneOf",
-    "GET /api/v1/pull-requests/details 200 schema /comments/*/author type",
-    "GET /api/v1/pull-requests/details 200 schema /comments/*/author/url required"
+    "GET /api/v1/dashboard 200 schema /repos required"
   ],
   "tests/pr-details-images.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
