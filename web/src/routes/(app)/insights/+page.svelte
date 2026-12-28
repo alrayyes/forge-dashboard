@@ -249,7 +249,7 @@
 
   // Only what scopes these charts: the list pages' own filters stay.
   function clearFilters() {
-    for (const key of ["forge", "repo", "title", "author", "label"])
+    for (const key of ["forge", "repo", "title", "author", "label", "from"])
       setSharedControl(sharedState, key, "");
     if (titleBox) titleBox.value = "";
     applyTitle();
@@ -286,7 +286,8 @@
       parsePick(sharedState.shared.repo).length +
       parsePick(sharedState.shared.author).length +
       parsePick(sharedState.shared.label).length +
-      (sharedState.shared.title ? 1 : 0),
+      (sharedState.shared.title ? 1 : 0) +
+      (sharedState.shared.from ? 1 : 0),
   );
   $effect(() => {
     sheet?.render({
