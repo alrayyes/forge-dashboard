@@ -42,6 +42,11 @@ const SINGLES: Single[] = [
   { param: 'forge', accepts: isKnownForge, into: [['shared', 'forge']] },
   { param: 'created', accepts: isAge, into: [['shared', 'created']] },
   { param: 'updated', accepts: isAge, into: [['shared', 'updated']] },
+  {
+    param: 'from',
+    accepts: (value) => value === 'outside',
+    into: [['shared', 'from']],
+  },
   { param: 'ci', accepts: inPillGroup('ci'), into: [['pr', 'ci']] },
   { param: 'merge', accepts: inPillGroup('merge'), into: [['pr', 'merge']] },
   { param: 'review', accepts: inPillGroup('review'), into: [['pr', 'review']] },
