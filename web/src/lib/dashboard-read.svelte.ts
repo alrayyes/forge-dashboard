@@ -39,6 +39,10 @@ export type DashboardReadData = Retyped<
       'ForgeHealth',
       { forge: string; capabilities?: Partial<ForgeCapabilities> }
     >[];
+    connectedForges?: Retyped<
+      'ConnectedForge',
+      { forge: string; capabilities?: Partial<ForgeCapabilities> }
+    >[];
     pullRequests?: unknown[];
     issues?: unknown[];
     settingsHiddenIssueCount?: number;
@@ -137,6 +141,8 @@ export function settleDashboardRead(
     return;
   if (data) {
     if (olderThanHeld(data)) return;
+    // A connected forge's rows can come before its first health entry (#8921).
+    registerForgeCapabilities(data.connectedForges);
     registerForgeCapabilities(data.forges);
     dashboardRead.data = data;
     dashboardRead.status = 200;
