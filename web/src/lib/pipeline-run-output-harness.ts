@@ -1,4 +1,5 @@
 // The part of Playwright's API that pipeline-run-output.component.ts,
+// branch-rerun-checks.component.ts,
 // dashboard-renovate-rebase-requested.component.ts,
 // settings-ignore-issues.component.ts, pr-details-dialog.component.ts and
 // rebase-requested-behind.component.ts use, over Vitest's browser mode. The
