@@ -312,7 +312,7 @@ async function open(
     await expect.poll(() => all('.group-heading').length).toBeGreaterThan(0);
   }
   // A grouped list leaves the logo with the name to the heading (#5857), and a
-  // stack's steps leave both to the stack's header.
+  // stack's steps draw their number in the logo's place.
   await expect
     .poll(() => all('#pr-rows .repo-logo, #issue-rows .repo-logo').length)
     .toBe(groupBy ? 0 : stacked ? 1 : prs.length);
@@ -397,8 +397,8 @@ for (const [view, options, narrow] of VIEWS) {
   });
 }
 
-// A stack's rows show a step number where the others show the repository name,
-// so the rows' titles still start at one x.
+// A stack's rows show a step number before the repository name, and their
+// titles still start at one x.
 for (const [view, options] of VIEWS.slice(0, 4)) {
   for (const width of [1920, 2560]) {
     // A grouped list leaves the name to the heading.

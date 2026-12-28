@@ -171,16 +171,13 @@ test('the header has one button that explains a stack of two without counting to
   );
 });
 
-test('each row says which step it is where the repository name was', () => {
+test('each row says which step it is before the repository name', () => {
   const { list, draw } = setup();
 
   draw(pullRow(7), stack(member(1), member(2)));
 
   const [single, ...stacked] = list.querySelectorAll('.row');
   expect(single.querySelector('.stack-step')).toBeNull();
-  expect(single.querySelector('.repo-name')?.classList).not.toContain(
-    'sr-only',
-  );
   for (const [i, row] of stacked.entries()) {
     const step = row.querySelector('.repo .stack-step') as HTMLElement;
     expect(step.querySelector('[aria-hidden="true"]')?.textContent).toBe(
@@ -189,8 +186,8 @@ test('each row says which step it is where the repository name was', () => {
     expect(step.querySelector('.sr-only')?.textContent).toBe(
       `Step ${i + 1} of 2`,
     );
-    // The header names the repository; a screen reader still hears it here.
-    expect(row.querySelector('.repo-name')?.classList).toContain('sr-only');
+    expect(step.nextElementSibling?.classList).toContain('repo-name');
+    expect(step.nextElementSibling?.classList).not.toContain('sr-only');
   }
 });
 
