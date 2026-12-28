@@ -247,7 +247,7 @@ print-reason-once.spec.ts,11.716,3,3,A,,0.0
 profile-links.spec.ts,12.221,20,6,C,,8.6
 pull-milestone-chip.spec.ts,11.727,2,2,A,,0.0
 pull-request-auto-merge.spec.ts,5.909,4,1,C,,4.4
-pull-request-checks.spec.ts,29.969,38,17,C,,16.6
+pull-request-checks.spec.ts,29.969,2,1,A,,15.0
 pull-request-close.spec.ts,18.025,18,8,C,,10.0
 pull-request-confirm.spec.ts,14.054,21,15,A,,4.0
 pull-request-dependabot-action.spec.ts,11.558,18,3,C,,9.6
