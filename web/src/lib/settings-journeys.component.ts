@@ -9,6 +9,7 @@ import Layout from '../routes/(app)/+layout.svelte';
 import Account from '../routes/(app)/account/+page.svelte';
 import Settings from '../routes/(app)/settings/+page.svelte';
 import { resetDashboardRead } from './dashboard-read.svelte.js';
+import { endOfDay } from './features/integrations/index.js';
 import { firstRefresh } from './first-refresh.svelte.js';
 import { resetForgeCapabilities } from './forges';
 import FIXTURE from './settings-page.fixture.json';
@@ -414,10 +415,14 @@ describe('API tokens', () => {
       await expect.poll(() => shown('#token-expiry-custom-date')).toBe(true);
       const date = el<HTMLInputElement>('#token-expiry-custom-date');
       expect(date.getAttribute('required')).toBe('');
-      const daysOut = Math.round(
-        (new Date(date.max).getTime() - new Date(date.min).getTime()) / DAY,
+      // The exact limits are features/integrations/token-expiry.test.ts's. Here:
+      // the field has them, and its last day ends inside the server's 366.
+      expect(endOfDay(date.min).getTime()).toBeGreaterThan(
+        Date.now() + DAY - 1000,
       );
-      expect(daysOut).toBe(365); // min is tomorrow, max is 366 days from today
+      const left = endOfDay(date.max).getTime() - Date.now();
+      expect(left).toBeGreaterThan(364 * DAY);
+      expect(left).toBeLessThanOrEqual(366 * DAY);
 
       await userEvent.fill(el('#token-label'), 'ci script');
       await submit();
