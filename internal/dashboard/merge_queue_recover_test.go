@@ -130,6 +130,22 @@ func TestQueueRecover_AFailedLookupIsTriedAgainOnTheNextRead(t *testing.T) {
 	assert.Equal(t, droppedFor(dashboard.MergeQueueTimedOut), q.place())
 }
 
+// A forge that refuses the read (no permission, not found) refuses it every
+// time: the row is not asked about for ever.
+func TestQueueRecover_ALookupThatAlwaysFailsStopsBeingAsked(t *testing.T) {
+	t.Parallel()
+
+	q := newTimelineBoard(t, dashboard.MergeQueueNoReason)
+	q.answer(false, errors.New("FORBIDDEN"))
+
+	for range 10 {
+		q.read("aaa", nil)
+	}
+
+	assert.Equal(t, 3, q.lookups())
+	assert.Nil(t, q.place())
+}
+
 func TestQueueRecover_ADeliveryThatArrivedNeedsNoLookup(t *testing.T) {
 	t.Parallel()
 

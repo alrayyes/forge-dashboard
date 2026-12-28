@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"time"
 )
 
 // QueueExitReader is implemented by a ForgeClient, and by the Source over it,
@@ -52,6 +53,11 @@ func (b *board) vanishedFromQueue(prs []PullRequest) []PullRequest {
 	return gone
 }
 
+// maxQueueExitLookups bounds how often one pull request's exit is asked about.
+// A forge that refuses the read, for want of a permission say, refuses it every
+// time.
+const maxQueueExitLookups = 3
+
 // explainQueueExits asks the forge why each pull request of prs that left its
 // merge queue did, before the read that says so is applied: a delivery was
 // missed, or the repository sends none. A repository with no queue never has a
@@ -94,10 +100,7 @@ func (a *Aggregator) explainQueueExit(ctx context.Context, reader QueueExitReade
 	case delivered:
 		// The delivery arrived meanwhile, and says it better.
 	case err != nil:
-		// Kept, so the next read asks again.
-		if _, seen := next.queueSeen[key]; !seen {
-			next.seeQueued(key, pr.HeadSHA, a.now())
-		}
+		next.lookupFailed(key, pr.HeadSHA, a.now())
 	case !found:
 		delete(next.queueSeen, key)
 	default:
@@ -108,6 +111,25 @@ func (a *Aggregator) explainQueueExit(ctx context.Context, reader QueueExitReade
 	if wrote {
 		a.notify(next.snap)
 	}
+}
+
+// lookupFailed keeps the pull request to be asked about on the next read, and
+// forgets it once that has failed too often.
+func (b *board) lookupFailed(key queueKey, head string, at time.Time) {
+	if _, seen := b.queueSeen[key]; !seen {
+		b.seeQueued(key, head, at)
+	}
+	seen, ok := b.queueSeen[key]
+	if !ok {
+		return
+	}
+	seen.failed++
+	if seen.failed >= maxQueueExitLookups {
+		delete(b.queueSeen, key)
+
+		return
+	}
+	b.queueSeen[key] = seen
 }
 
 // WithOwnLogins gives the aggregator the signed-in user's login on a forge, so
