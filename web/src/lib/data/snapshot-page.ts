@@ -27,7 +27,9 @@ export type SnapshotPageDeps = {
   updating: { readWorked(): void; showing(): boolean; sync(): void };
   clearError(): void;
   followReadInterval(seconds: Data['readIntervalSeconds']): void;
-  registerForgeCapabilities(forges: Data['forges']): void;
+  registerForgeCapabilities(
+    forges: Data['forges'] | Data['connectedForges'],
+  ): void;
   refreshForgePills(): void;
   // The toolbar's health, as the page draws it.
   showHealth(forges: Forge[], failure: Data['sharedFailure']): void;
@@ -91,6 +93,9 @@ export function createSnapshotPage(
     },
     forgesSent(data) {
       deps.followReadInterval(data.readIntervalSeconds);
+      // A connected forge's rows can come before its first health entry
+      // (#8921), so they are learned from that list too.
+      deps.registerForgeCapabilities(data.connectedForges);
       deps.registerForgeCapabilities(data.forges);
       deps.refreshForgePills();
       deps.showHealth(liveFacts(data), data.sharedFailure);

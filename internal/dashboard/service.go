@@ -859,6 +859,17 @@ func (s *Service) Get() Snapshot {
 	return agg.Get()
 }
 
+// ConnectedForges is the forge of each source the current Aggregator reads,
+// whether or not it has been read yet. Empty when there is no Aggregator.
+func (s *Service) ConnectedForges() []Forge {
+	agg := s.aggregator()
+	if agg == nil {
+		return nil
+	}
+
+	return agg.forges()
+}
+
 // WaitFirstRefresh holds until the Aggregator has finished its first refresh,
 // for up to limit, so a read right after a restart or a settings save gets the
 // board and not the empty snapshot that precedes it. It returns at once when
