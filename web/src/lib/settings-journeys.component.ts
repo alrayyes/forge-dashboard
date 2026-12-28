@@ -344,6 +344,8 @@ test('a refused Forgejo address shows the answer and focuses the field (#810)', 
 const DAY = 24 * 60 * 60 * 1000;
 const daysFromNow = (iso: string) =>
   Math.round((new Date(iso).getTime() - Date.now()) / DAY);
+// The date field holds a local date, and the app sends the end of that day.
+const localDate = (date: Date) => date.toLocaleDateString('en-CA');
 const listed = () => all('#api-token-list li');
 const submit = () => userEvent.click(el('#token-form button[type="submit"]'));
 
@@ -429,14 +431,12 @@ describe('API tokens', () => {
 
     test('a custom date within range creates and lists the token', async () => {
       await userEvent.selectOptions(el('#token-expiry-preset'), 'custom');
-      const inTwoWeeks = new Date(Date.now() + 14 * DAY)
-        .toISOString()
-        .slice(0, 10);
+      const inTwoWeeks = localDate(new Date(Date.now() + 14 * DAY));
       await userEvent.fill(el('#token-expiry-custom-date'), inTwoWeeks);
       await generate();
 
       await expect.poll(() => listed()[0]?.textContent).toContain('Expires');
-      expect(tokenPosts[0].expiresAt.slice(0, 10)).toBe(inTwoWeeks);
+      expect(localDate(new Date(tokenPosts[0].expiresAt))).toBe(inTwoWeeks);
     });
   });
 
