@@ -24,7 +24,6 @@ var (
 	metaDescription = regexp.MustCompile(`<meta name="description" content="([^"]*)"`)
 	fontPreload     = regexp.MustCompile(`<link[^>]*rel="preload"[^>]*as="font"[^>]*>`)
 	hrefAttr        = regexp.MustCompile(`href="([^"]*)"`)
-	ciFilterPill    = regexp.MustCompile(`<button\b[^>]*\bci-filter-pill\b[^>]*>`)
 	fontURL         = regexp.MustCompile(`url\(([^)]+\.woff2?)\)`)
 	fontFace        = regexp.MustCompile(`@font-face\{[^}]*\}`)
 	// What a browser fetches to render: a stylesheet or script tag, an @import
@@ -112,21 +111,6 @@ func TestStaticPages_PreloadTheLatinFontsTheFirstPaintUses(t *testing.T) {
 			assert.Contains(t, joined, "ibm-plex-sans-latin-400")
 			assert.Contains(t, joined, "ibm-plex-mono-latin-400")
 		})
-	}
-}
-
-// The overview's quick filters set aria-checked from a script, so a page read
-// before it runs, or whose script fails, is the only place a dropped initial
-// attribute shows (#4246). The six CI states are drawn in the bar and again in
-// the phone sheet.
-func TestStaticPages_ShipEveryCIFilterPillUnchecked(t *testing.T) {
-	t.Parallel()
-
-	pills := ciFilterPill.FindAllString(builtPage(t, "pull-requests.html"), -1)
-
-	require.Len(t, pills, 12)
-	for _, pill := range pills {
-		assert.Contains(t, pill, `aria-checked="false"`)
 	}
 }
 

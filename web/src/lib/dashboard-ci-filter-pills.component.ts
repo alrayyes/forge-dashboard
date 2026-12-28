@@ -20,8 +20,8 @@ import { teachShippedForges } from './forges-fixture';
 //
 // Moved from tests/overview-ci-filter-glyphs.spec.ts (#5931). The real page is
 // mounted over a stand-in answer from /api/v1/dashboard, with the app's styles.
-// Its served markup is checked in internal/api/static_pages_test.go, and picks
-// kept across a real reload stay in tests/filter-persistence.spec.ts.
+// Its served markup is still checked in tests/overview-ci-filter-glyphs.spec.ts,
+// and picks kept across a real reload stay in tests/filter-persistence.spec.ts.
 
 const STATES = [
   { ci: 'failure', label: 'Failing' },

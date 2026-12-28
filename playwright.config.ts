@@ -52,6 +52,7 @@ const singleUserSpecs = [
   '**/main-branches-forge-mark.spec.ts',
   '**/status-banner-400.spec.ts',
   '**/pr-filter-pill.spec.ts',
+  '**/overview-ci-filter-glyphs.spec.ts',
   '**/result-count.spec.ts',
   '**/result-bar.spec.ts',
   '**/dashboard-error-banner.spec.ts',
