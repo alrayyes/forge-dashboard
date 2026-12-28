@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.36.0](https://github.com/alrayyes/forge-dashboard/compare/v26.35.0...v26.36.0) (2026-12-28)
+
+
+### Features
+
+* **web:** show each row reason as a titled box with a level ([#8953](https://github.com/alrayyes/forge-dashboard/issues/8953)) ([9aa2b2d](https://github.com/alrayyes/forge-dashboard/commit/9aa2b2d555a044a3ebec9d8bac7765785bd6afe2))
+
 ## [26.35.0](https://github.com/alrayyes/forge-dashboard/compare/v26.34.0...v26.35.0) (2026-12-28)
 
 
