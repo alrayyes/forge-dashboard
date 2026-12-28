@@ -45,7 +45,8 @@ The pages:
   picture that says how many. See
   [Open what needs you](docs/open-what-needs-you.md). The rows that wait for you
   carry a "Needs you" [mark](docs/open-what-needs-you.md#marks-on-rows) on the
-  other pages too.
+  other pages too, and **Needs you** under **Show** in their filters
+  [keeps only those rows](docs/open-what-needs-you.md#only-the-rows-that-need-you).
 - **Branches**. The CI status of every default branch, latest commit first, and
   the GitHub ones with merged work that isn't released yet. A scheduled
   workflow whose last run failed shows under **Needs you**, and the API and MCP
