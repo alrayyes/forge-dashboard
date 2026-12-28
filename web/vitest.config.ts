@@ -20,6 +20,11 @@ const parkPointer: BrowserCommand<[]> = async ({ page }) => {
   await page.mouse.move(-1, -1);
 };
 
+// The pipeline dialog's Copy tests read back what was copied.
+const allowClipboard: BrowserCommand<[]> = async ({ context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+};
+
 // A function, because Vitest writes each project's name into its instances.
 const browser = () => ({
   enabled: true,
@@ -61,7 +66,10 @@ export default mergeConfig(
             name: 'component',
             include: ['src/**/*.component.ts'],
             setupFiles: ['./vitest.setup.component.ts'],
-            browser: { ...browser(), commands: { parkPointer } },
+            browser: {
+              ...browser(),
+              commands: { parkPointer, allowClipboard },
+            },
           },
         },
       ],

@@ -226,7 +226,6 @@
   "pipeline-controls-follow-row.spec.ts": 8.279,
   "pipeline-kept-checks.spec.ts": 3.718,
   "pipeline-panel-live.spec.ts": 10.733,
-  "pipeline-run-output.spec.ts": 113.553,
   "placeholder-contrast.spec.ts": 2.778,
   "polling-only.spec.ts": 11.125,
   "popup-focus-fallback-sites.spec.ts": 4.289,

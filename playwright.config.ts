@@ -155,7 +155,6 @@ const singleUserSpecs = [
   '**/pipeline-panel-live.spec.ts',
   '**/pipeline-kept-checks.spec.ts',
   '**/load-failure-copy.spec.ts',
-  '**/pipeline-run-output.spec.ts',
   '**/behind-fix-button.spec.ts',
   '**/update-branch-on-row.spec.ts',
   '**/bot-row-rebase.spec.ts',
