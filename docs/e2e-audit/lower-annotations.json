@@ -29,7 +29,6 @@
   "insights-webhooks-read-failure.spec.ts": [
     "ReadFailureAlert.stories.svelte (proven)"
   ],
-  "live-control.spec.ts": ["LiveControl.stories.svelte (proven)"],
   "main-branch-advisories.spec.ts": [
     "AdvisoriesNotice.stories.svelte (proven)"
   ],
