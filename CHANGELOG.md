@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.32.0](https://github.com/alrayyes/forge-dashboard/compare/v26.31.2...v26.32.0) (2026-12-28)
+
+
+### Features
+
+* delete and recreate the GitHub App from its card ([#8917](https://github.com/alrayyes/forge-dashboard/issues/8917)) ([ba84ea5](https://github.com/alrayyes/forge-dashboard/commit/ba84ea51be81c01c7cdb6000fcc3da3efc8c166c))
+
 ## [26.31.2](https://github.com/alrayyes/forge-dashboard/compare/v26.31.1...v26.31.2) (2026-12-28)
 
 
