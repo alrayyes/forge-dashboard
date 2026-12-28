@@ -1,4 +1,9 @@
 import { afterEach } from 'vitest';
+import {
+  allowedActionsFixture,
+  outputFor,
+  type StandInPR,
+} from '../../../tests/allowed-actions-stand-in';
 import { dashboardBody } from '../../../tests/dashboard-body-helper';
 import capabilities from '../../../tests/generated/forge-capabilities.json';
 import {
@@ -70,6 +75,37 @@ function makePR(
   };
 }
 
+// What the server adds to a pull request, looked up in its own generated table,
+// for whatever the mock leaves out. The e2e fixtures did the same to every
+// mocked snapshot.
+function answered(pr: Record<string, unknown>) {
+  const raw = pr as unknown as StandInPR;
+  const answer = () => outputFor(allowedActionsFixture, raw);
+  return {
+    allowedActions: structuredClone(answer().allowedActions),
+    status: structuredClone(answer().status),
+    kind: answer().kind,
+    ...pr,
+    outOfDate: outputFor(allowedActionsFixture, {
+      forge: 'github',
+      behind: raw.behind,
+      empty: raw.empty,
+    }).outOfDate,
+  };
+}
+
+// The body of the read and of the refresh.
+const snapshotBody = (pr: Record<string, unknown>, generatedAt?: string) =>
+  JSON.stringify(
+    dashboardBody({
+      generatedAt: generatedAt ?? new Date().toISOString(),
+      forges: [forgeHealth('github')],
+      pullRequests: [answered(pr)],
+      issues: [],
+      readIntervalSeconds: 30,
+    }),
+  );
+
 // Serves one pull request whose state the spec changes, the way the server
 // would after a write, and records what the page posted.
 async function serve(
@@ -98,27 +134,13 @@ async function serve(
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(
-        dashboardBody({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [state.pr],
-          issues: [],
-        }),
-      ),
+      body: snapshotBody(state.pr),
     });
   await page.route('**/api/v1/dashboard*', snapshot);
   await page.route('**/api/v1/dashboard/refresh*', async (route) => {
     const index = state.refreshes ?? 0;
     state.refreshes = index + 1;
-    const body = JSON.stringify(
-      dashboardBody({
-        generatedAt: state.refreshStamp?.(index) ?? new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        pullRequests: [state.pr],
-        issues: [],
-      }),
-    );
+    const body = snapshotBody(state.pr, state.refreshStamp?.(index));
     await state.refreshDelay?.(index);
     return route.fulfill({
       status: 200,
