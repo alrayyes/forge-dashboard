@@ -34,10 +34,6 @@
     "AdvisoriesNotice.stories.svelte (proven)"
   ],
   "nav-branches-pills.spec.ts": ["NavPills.stories.svelte (proven)"],
-  "pipeline-run-output.spec.ts": [
-    "CheckRunOutput.stories.svelte (proven)",
-    "PipelineDialog.stories.svelte (proven)"
-  ],
   "nav-empty-links.spec.ts": ["web/src/lib/nav-link-shown.test.ts (proven)"],
   "pr-dialog-actions.spec.ts": ["web/src/lib/footer-order.test.ts (proven)"],
   "pr-list-columns.spec.ts": [

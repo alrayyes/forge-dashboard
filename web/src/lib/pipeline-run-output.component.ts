@@ -1,15 +1,39 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Locator, type Page, type Route } from '@playwright/test';
-import { factsOf } from './check-facts';
-import { pushChecks, serveChecks } from './checks-feed-helper';
-import { PIPELINE } from './ci-pill-name-helper';
-import { dashboardBody } from './dashboard-body-helper';
-import { pushStream } from './fake-stream-helper';
-import { forgeHealth } from './forge-health-helper';
-import { mainBranchesBody } from './main-branches-body-helper';
-import { branchFields } from './nav-counts-helper';
-import { test } from './server-fixture';
-import { showEveryCheck } from './show-every-check';
+import { factsOf } from '../../../tests/check-facts';
+import * as checksFeed from '../../../tests/checks-feed-helper';
+import { PIPELINE } from '../../../tests/ci-pill-name-helper';
+import { dashboardBody } from '../../../tests/dashboard-body-helper';
+import * as stream from '../../../tests/fake-stream-helper';
+import capabilities from '../../../tests/generated/forge-capabilities.json';
+import { mainBranchesBody } from '../../../tests/main-branches-body-helper';
+import * as everyCheck from '../../../tests/show-every-check';
+import {
+  AxeBuilder,
+  expect,
+  type Locator,
+  onHarness,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+
+// The pipeline dialog's check output: Show output, Copy output, the numbered
+// lines and the wide log dialog, on the pull request board and on Main
+// branches. Moved whole from tests/pipeline-run-output.spec.ts (#5931): the
+// pages only read what a stand-in server answers. The harness gives the test
+// bodies the part of Playwright's API they were written in.
+
+const serveChecks = onHarness(checksFeed.serveChecks);
+const pushChecks = onHarness(checksFeed.pushChecks);
+const pushStream = onHarness(stream.pushStream);
+const showEveryCheck = onHarness(everyCheck.showEveryCheck);
+
+// `forge-health-helper` imports Playwright, so the entry is built here.
+const forgeHealth = (forge: keyof typeof capabilities.forges) => ({
+  forge,
+  reachable: true,
+  repoCount: 1,
+  capabilities: { ...capabilities.forges[forge] },
+});
 
 const pr = {
   forge: 'github',
@@ -32,7 +56,10 @@ const runUrl = 'https://github.com/alrayyes/forge-dashboard/runs/9';
 // A browser that has no async clipboard and refuses the selection copy.
 async function refuseClipboard(page: Page) {
   await page.addInitScript(() => {
-    Object.defineProperty(navigator, 'clipboard', { value: undefined });
+    Object.defineProperty(navigator, 'clipboard', {
+      value: undefined,
+      configurable: true,
+    });
     document.execCommand = () => false;
   });
 }
@@ -106,7 +133,7 @@ async function watchLogReads(page: Page): Promise<void> {
     const w = window as unknown as ReadCount & { fetch: typeof fetch };
     w.__logReads = 0;
     const original = w.fetch.bind(window);
-    w.fetch = async (...args: Parameters<typeof fetch>) => {
+    const counted = async (...args: Parameters<typeof fetch>) => {
       const res = await original(...args);
       if (String(args[0]).includes('/api/v1/checks/log')) {
         void res
@@ -119,6 +146,7 @@ async function watchLogReads(page: Page): Promise<void> {
 
       return res;
     };
+    w.fetch = counted as typeof fetch;
   });
 }
 
@@ -716,6 +744,10 @@ async function openBranchFailure(
     jobAttempt: undefined as number | undefined,
   };
   await page.clock.install();
+  // As in `setup`: no message about the workflow list.
+  await page.route('**/api/v1/workflows?*', (route) =>
+    route.fulfill({ json: { workflows: [], canRun: false } }),
+  );
   const list = () => [
     {
       name: 'build',
@@ -749,7 +781,7 @@ async function openBranchFailure(
     });
   // A poll that moves the row also brings the new list, as the server sends it.
   const send = async () => {
-    await pushStream(page, { ...branchFields(body()) });
+    await pushStream(page, { mainBranchPage: body(), mainBranches: body() });
     await pushChecks(
       page,
       { kind: 'main_branch', forge, fullName: 'acme/auth-service' },
@@ -1111,7 +1143,10 @@ test.describe('the copy status line', () => {
     await page.addInitScript(() => {
       const w = window as unknown as { tries: number };
       w.tries = 0;
-      Object.defineProperty(navigator, 'clipboard', { value: undefined });
+      Object.defineProperty(navigator, 'clipboard', {
+        value: undefined,
+        configurable: true,
+      });
       document.execCommand = () => {
         w.tries++;
 
@@ -2321,6 +2356,10 @@ test.describe('the wide log dialog (#4281)', () => {
   }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     const { dialog, panel, expand, wide } = await open(page);
+    // The log scrolls to its end once it has a size. Let it, then move it.
+    await expect
+      .poll(() => panel.evaluate((el) => el.scrollTop))
+      .toBeGreaterThan(200);
     await panel.evaluate((el) => {
       el.scrollTop = 200;
     });
