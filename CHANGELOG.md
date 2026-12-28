@@ -1,5 +1,13 @@
 # Changelog
 
+## [26.39.3](https://github.com/alrayyes/forge-dashboard/compare/v26.39.2...v26.39.3) (2026-12-28)
+
+
+### Bug Fixes
+
+* **web:** count the saved From pick on Insights and let Clear filters drop it ([#9006](https://github.com/alrayyes/forge-dashboard/issues/9006)) ([7a67899](https://github.com/alrayyes/forge-dashboard/commit/7a67899aa707c26be54152d5e0066d8362ecd133))
+* **web:** offer only token expiry dates the server accepts ([#9005](https://github.com/alrayyes/forge-dashboard/issues/9005)) ([d72b611](https://github.com/alrayyes/forge-dashboard/commit/d72b6111c0a112dcd0e36dbd90df075045df851c))
+
 ## [26.39.2](https://github.com/alrayyes/forge-dashboard/compare/v26.39.1...v26.39.2) (2026-12-28)
 
 
