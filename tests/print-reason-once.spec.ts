@@ -152,7 +152,8 @@ for (const scheme of ['light', 'dark'] as const) {
         await open(page, [confirmed]);
         const dialog = await openActionsDialog(row(page, 'Confirmed'));
 
-        await expect(dialog.locator('.merge-pill')).toHaveCount(0);
+        // The header's chip names the state; the reason stays in the note.
+        await expect(dialog.locator('.merge-pill')).toHaveText('Conflict');
         await expect(dialog.getByText('Out of date')).toHaveCount(0);
         // The red note is the one place the conflict is printed, and the
         // footer holds no Merge to lock.

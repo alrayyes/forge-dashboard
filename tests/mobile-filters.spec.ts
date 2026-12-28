@@ -349,10 +349,9 @@ test.describe('the desktop filter bar is unchanged (#828)', () => {
     await open(page, { width: 1280, height: 800 });
   });
 
-  test('no Filters button, no sheet, every control in the bar', async ({
-    page,
-  }) => {
-    await expect(filtersButton(page)).toBeHidden();
+  test('no sheet, every control in the bar', async ({ page }) => {
+    // The button only shows and hides them here (#5896).
+    await expect(filtersButton(page)).not.toHaveAttribute('aria-haspopup');
     await expect(page.getByLabel('Filter by repo')).toBeVisible();
     await expect(
       page.locator('.quick-pills').getByRole('radio', { name: 'GitHub' }),

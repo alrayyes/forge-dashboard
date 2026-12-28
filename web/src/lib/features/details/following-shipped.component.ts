@@ -45,6 +45,7 @@ function setup(issues: Partial<IssueItem>[] = []) {
     pullsView: false,
     search: '',
     openBoard: vi.fn(),
+    openChecks: vi.fn(),
     leaveBoardDialog: vi.fn(),
     escapeBoard: () => false,
     detailsStatus: vi.fn() as never,

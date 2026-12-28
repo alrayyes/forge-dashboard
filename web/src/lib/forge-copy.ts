@@ -8,14 +8,6 @@ function name(forge: string): string {
   return forgeLabelOf(forge);
 }
 
-export function approveLinkCopy(forge: string): {
-  text: string;
-  ariaLabel: string;
-} {
-  const text = `Approve on ${name(forge)}`;
-  return { text, ariaLabel: `${text} (opens the checks page in a new tab)` };
-}
-
 // The link out of a conflict, which only the forge's own page can resolve.
 export function resolveLinkCopy(forge: string): {
   text: string;

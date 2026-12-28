@@ -29,9 +29,8 @@ column. The column is 180px on pull request, Releases and Bots rows and 280px
 on issue rows.
 
 A row missing its comment counts or its action can widen the column to fit the
-longest name in the list, up to 376px. Stacked pull requests make it 56px wider
-and take that from the titles. A stacked row's indent comes out of the same
-column, so a deep row shows as much of its name as any other.
+longest name in the list, up to 376px. A row in a stack shows its step number
+there instead of the name, which the stack's header carries once.
 
 A name that's cut ends in an ellipsis. Hover it to see the whole `owner/name`.
 Clicking it opens the pull request.

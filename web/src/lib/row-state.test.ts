@@ -26,6 +26,29 @@ const blocked = (code: string) => [
   { action: 'merge', blocked: { code, message: 'x' } },
 ];
 
+const queued = { state: 'queued', position: 2 };
+const dropped = { state: 'dropped', reason: 'checks_failed' };
+
+describe('a pull request the merge queue has had', () => {
+  test('dropped from it is Stopped, with no auto-merge armed', () => {
+    const state = rowState(pr({ mergeQueuePlace: dropped }));
+    expect(state.chip).toBe('stopped');
+    expect(state.chipLabel).toBe('Stopped');
+  });
+
+  test('a conflict outranks the drop', () => {
+    const row = pr({ mergeStatus: 'conflicting', mergeQueuePlace: dropped });
+    expect(rowState(row).chip).toBe('conflict');
+  });
+
+  test('waiting in it has no chip, behind or checking included', () => {
+    for (const over of [{ behind: true }, { mergeStatus: 'checking' }])
+      expect(rowState(pr({ ...over, mergeQueuePlace: queued })).chip).toBe(
+        'none',
+      );
+  });
+});
+
 // Every case names the chip the design's priority picks: Conflict, Stopped,
 // Waiting for the forge, Behind. A ready row has no chip.
 const chips: [string, Record<string, unknown>, MergeChip][] = [

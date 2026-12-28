@@ -1,11 +1,12 @@
 <!--
   What changed between the release the page loaded with and the one now
   served, drawn as one changelog card (#7114). The new release serves its own
-  changelog.json, so it is read fresh.
+  changelog files, so they are read fresh.
 -->
 <script lang="ts">
+  import { fromAction } from "svelte/attachments";
   import "#lib/changelog-card.css";
-  import { changesBetween } from "#lib/changelog-range.js";
+  import { changesSince } from "#lib/changelog-feed.js";
   import { demoteHeadings } from "#lib/changelog-notes.js";
   import { highlightCode } from "#lib/highlight-dom.js";
   import { renderMarkdown } from "#lib/markdown.js";
@@ -16,13 +17,7 @@
   let read = $state<Read>();
 
   async function load(a: string, b: string): Promise<Read> {
-    const res = await fetch("/changelog.json", {
-      cache: "no-store",
-      headers: { Accept: "application/json" },
-    });
-    if (!res.ok) return { failed: true };
-    const { releases = [] } = await res.json();
-    const notes = changesBetween(releases, a, b);
+    const notes = await changesSince(a, b, { cache: "no-store" });
     if (notes === null) return { failed: true };
     return {
       html: demoteHeadings(
@@ -55,7 +50,7 @@
     role="group"
     aria-label="Changes"
     tabindex="0"
-    use:highlightCode
+    {@attach fromAction(highlightCode)}
   >
     {#if !read}
       <p role="status">Loading…</p>

@@ -20,7 +20,9 @@ import { swipeDismisses } from './swipe';
 import {
   buildWaitChip,
   type Chip,
+  carriedWhyOf,
   SETTLED_MS,
+  sayCarriedOver,
   settledChip,
   settlesOnRow,
   stalledAnnouncement,
@@ -592,7 +594,12 @@ export function mountFeedbackUI(
       );
       for (const chip of own) chip.remove();
       parked.set(slot, own);
-      slot.appendChild(drawChip(wait.entry, wait.chip));
+      const drawn = drawChip(wait.entry, wait.chip);
+      // The row is still old while the action runs, so its chip still says so.
+      for (const chip of own)
+        if (chip.classList.contains('earlier-data'))
+          sayCarriedOver(drawn, carriedWhyOf(chip));
+      slot.appendChild(drawn);
     }
     return wait;
   }

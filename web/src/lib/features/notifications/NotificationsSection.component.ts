@@ -16,6 +16,19 @@ const CHOICES = {
   reviewRequested: true,
   securityAlert: true,
   runHeld: true,
+  scheduledRunFailed: true,
+  runnerOffline: true,
+  mirrorFailed: true,
+  ownChangesRequested: true,
+  ownChecksFailed: true,
+  ownConflict: true,
+  mentionedOrAssigned: true,
+  deploymentFailed: true,
+  actionsAllowanceLow: true,
+  vulnerabilityReported: true,
+  accessChanged: true,
+  accessTokenExpiring: true,
+  ownDequeued: true,
 };
 const SUB = {
   endpoint: 'https://push.example.test/abc',
@@ -261,7 +274,7 @@ test('a server holding twenty devices tells you to turn one off first', async ()
   await clean();
 });
 
-test('a device that is on loads the shared choices and turning one off saves all five', async () => {
+test('a device that is on loads the shared choices and turning one off saves them all', async () => {
   const { d, requests } = deps();
   await show(d, { subscribed: true });
   await vi.waitFor(() => expect(text()).toContain('Tell me when'));
@@ -279,6 +292,51 @@ test('a device that is on loads the shared choices and turning one off saves all
     (r) => r.method === 'PUT' && r.path === '/api/v1/settings/notifications',
   );
   expect(put?.body).toEqual({ ...CHOICES, securityAlert: false });
+});
+
+test('the newer switches show what is saved and turn off', async () => {
+  const { d, requests } = deps();
+  await show(d, { subscribed: true });
+  await vi.waitFor(() => expect(text()).toContain('Tell me when'));
+
+  for (const label of [
+    'A self-hosted runner goes offline',
+    'A push mirror starts failing',
+    'Changes are requested on your pull request',
+    'Checks fail on your pull request',
+    'Your pull request gets a merge conflict',
+    'Someone mentions or assigns you',
+    'A deployment fails',
+    'Included Actions use runs low',
+    'A vulnerability is reported privately',
+    'A deploy key or collaborator is added, or a repository goes public',
+    'An organization’s access token is about to expire',
+    'Your pull request drops out of the merge queue',
+  ]) {
+    expect(named(label).getAttribute('aria-checked')).toBe('true');
+    named(label).click();
+    await vi.waitFor(() =>
+      expect(named(label).getAttribute('aria-checked')).toBe('false'),
+    );
+    await settle();
+  }
+
+  expect(requests.at(-1)?.body).toEqual({
+    ...CHOICES,
+    runnerOffline: false,
+    mirrorFailed: false,
+    ownChangesRequested: false,
+    ownChecksFailed: false,
+    ownConflict: false,
+    mentionedOrAssigned: false,
+    deploymentFailed: false,
+    actionsAllowanceLow: false,
+    vulnerabilityReported: false,
+    accessChanged: false,
+    accessTokenExpiring: false,
+    ownDequeued: false,
+  });
+  await clean();
 });
 
 test('a choice that did not save goes back and says so', async () => {

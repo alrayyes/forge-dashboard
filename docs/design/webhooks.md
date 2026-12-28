@@ -386,13 +386,17 @@ included. It counts once per push, in the same way.
 A difference of a push is told by the row it differed on and, when the cause is
 known, a note after it: `head commit`, `base commit` or `main commit`, with
 `behind` added when the read still held the commit the branch was at before
-the push, so the read had not caught up. A push that lands between a delivery
-and the read that follows it is not a difference at all. When its own delivery
-arrives after that read was compared, and the push follows the first and names
-the commit the read found (on every row that differed), the difference is
-taken back and counted nowhere, neither as a difference nor as an agreement. It
-is taken back once, and only within a day of the comparison. A difference left
-over is a cause the dashboard cannot yet name.
+the push, so the read had not caught up, and `earlier` when it held a tip from
+further back that an earlier delivery named. Pushes that land between a delivery
+and the read that follows it are not a difference at all. When their own
+deliveries arrive after that read was compared, in any order, and they follow
+one another from the first push to the commit the read found (on every row that
+differed), the difference is taken back and counted nowhere, neither as a
+difference nor as an agreement. It is taken back once, and only within a day of
+the comparison. A difference left without a note is one where the read held a
+commit no delivery had named by then: the branch was rewritten or moved and
+that delivery never came, or the read trailed further back than the pushes the
+dashboard remembers. It remembers them in memory, so a restart forgets them.
 
 The default branch's row shows the newest commit with CI, which is not always
 the one the branch is at: a `[skip ci]` commit has no checks, and a commit's
@@ -433,15 +437,34 @@ The record read on 2026-12-25 covered pushes compared since 2026-12-20:
 - **Forgejo, `commit`.** Counted before a difference named its row and whether
   the read was behind. The logs that named the commits are gone.
 
-A newer push that lands between a delivery and its read, and whose own delivery
-arrives later, is taken back and so appears in no count. How often that happened
-is not recorded.
+Newer pushes that land between a delivery and its read, and whose own
+deliveries arrive later, are taken back and so appear in no count. How often
+that happened is not recorded.
 
-Both forges' push counts hold a difference, and proof allows none, so no push
-tip is proven: a push sets no commit on any row, and its rows are still read.
-The counts last as long as the connection, so more agreements don't change that.
-Marking a pull request rests on its own head and base counts, described under
+Those Forgejo differences were counted by rules that have since changed, so
+Forgejo's push counts, head and base counts included, start from zero with the
+release that says so (`forgeComparisonRevisions`). GitHub's stand: its
+`head commit` difference was counted by the rules still in use.
+
+The record read on 2026-12-27, before that restart:
+
+| Forge   | Agreed | Differed | Counted under                                       |
+| ------- | ------ | -------- | --------------------------------------------------- |
+| GitHub  | 3952   | 2        | `head commit` 1, `main commit behind` 1             |
+| Forgejo | 1032   | 65       | `commit` 53, `main commit behind` 12, both as above |
+
+Proof allows no difference, and no push tip is shown: a push sets no commit on
+any row, and its rows are still read. Marking a pull request rests on its own
+head and base counts, described under
 [The rechecking cue](#the-rechecking-cue).
+
+What caused GitHub's one `head commit` difference is not known: the logs naming
+the commits are gone. Reading the comparison turned up one way to make that
+exact entry without the forge being wrong. Only one newer push was taken back,
+so two or more between a delivery and its read left a difference for good. They
+are taken back now, and a read further back is counted as `earlier`. Both forges'
+push counts start from zero with that change. If `head commit` turns up again,
+it is neither of those two, unless the dashboard restarted in between.
 
 ## Pull requests and issues that change state
 
@@ -547,10 +570,15 @@ Forgejo. A run the read finds ended another way counts as a difference, and so
 does a first attempt the read finds still going after its delivery. A rerun
 keeps the run's id, so a read that finds the run unfinished with a job past its
 first attempt counts nothing, and the held run is forgotten until a delivery says
-it ended again. Nothing is shown from these deliveries, and Forgejo's checks are
-still read from the forge: they are not applied to the snapshot and CI polling
-is unchanged. The record exists to show whether those deliveries can be
-believed, including how a rerun ends, before anything relies on them.
+it ended again.
+
+Once that record has twenty agreements and no difference, a run delivery also
+marks the rows at its commit, pull requests and the default branch, with
+[the rechecking cue](#the-rechecking-cue). The fetch the delivery causes is the
+same one as before, and only a read sets what a row shows. So a late, repeated or
+out-of-order delivery can mark a row, and the next read settles it. A rerun sends
+nothing as it starts, so nothing is marked until it ends, and CI polling is
+unchanged. A first difference ends the marking for that connection.
 
 ## Targeted fetches
 

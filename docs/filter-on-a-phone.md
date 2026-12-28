@@ -1,19 +1,19 @@
 # Filter on a phone
 
 Below 760px wide the filter bar folds down, so the first screen shows pull
-requests. Closed, it's one search row, the title filter and a **Filters**
-button, with the active filters as chips below. Tap a chip to remove that
-filter without opening anything.
+requests. Closed, it's the title filter, **Sort** and **Group**, then
+**Filters** and **Clear filters**, with the active filters as chips below. Tap
+a chip to remove that filter without opening anything.
 
 The button's count, as in "Filters (2)", is how many filters are on: each pill
 group, repo, author, each label, created, updated and Show drafts.
 
 ## The sheet
 
-**Filters** opens a bottom sheet with everything else: the pill groups (Forge,
-CI, Merge, Review), **Show drafts**, and the repo, author, label, created and
-updated controls. **Sort** and **Group** stay out of the sheet, on their own line
-under the search field.
+**Filters** opens a bottom sheet with everything else: the pill groups
+(Show, Forge, CI, Merge, Review), **Show drafts**, and the repo, author, label,
+created and updated controls. **Sort** and **Group** stay out of the sheet, on
+their own line under the search field.
 
 - Filters apply as you change them.
 - **Show N results** closes the sheet and says what you'd see, so a refresh
@@ -24,5 +24,5 @@ under the search field.
 - Escape, the close button or a tap outside closes the sheet and returns focus
   to the **Filters** button.
 
-On wider screens nothing changes except that the title filter sits first in
-the bar.
+On wider screens **Filters** opens the filters in place instead of in a sheet.
+See [Read the result bar](read-the-result-bar.md).

@@ -41,12 +41,53 @@ type Preferences struct {
 	SecurityAlert bool `json:"securityAlert"`
 	// RunHeld is a workflow run held until someone approves it.
 	RunHeld bool `json:"runHeld"`
+	// ScheduledRunFailed is a scheduled workflow run that starts failing.
+	ScheduledRunFailed bool `json:"scheduledRunFailed"`
+	// RunnerOffline is a self-hosted runner that goes offline.
+	RunnerOffline bool `json:"runnerOffline"`
+	// MirrorFailed is a push mirror that starts failing.
+	MirrorFailed bool `json:"mirrorFailed"`
+	// OwnChangesRequested is a review asking for changes on the owner's pull
+	// request.
+	OwnChangesRequested bool `json:"ownChangesRequested"`
+	// OwnChecksFailed is checks failing on the owner's pull request.
+	OwnChecksFailed bool `json:"ownChecksFailed"`
+	// OwnConflict is a merge conflict on the owner's pull request.
+	OwnConflict bool `json:"ownConflict"`
+	// OwnDequeued is the owner's pull request leaving a merge queue without
+	// merging.
+	OwnDequeued bool `json:"ownDequeued"`
+	// MentionedOrAssigned is a forge notification of a mention or an
+	// assignment. A review request is ReviewRequested's.
+	MentionedOrAssigned bool `json:"mentionedOrAssigned"`
+	// DeploymentFailed is a deployment that fails.
+	DeploymentFailed bool `json:"deploymentFailed"`
+	// ActionsAllowanceLow is less than a fifth of an account's included GitHub
+	// Actions use left.
+	ActionsAllowanceLow bool `json:"actionsAllowanceLow"`
+	// VulnerabilityReported is a vulnerability privately reported to a
+	// repository.
+	VulnerabilityReported bool `json:"vulnerabilityReported"`
+	// AccessChanged is a new deploy key or collaborator, or a repository made
+	// public.
+	AccessChanged bool `json:"accessChanged"`
+	// AccessTokenExpiring is an organization's access token about to expire.
+	AccessTokenExpiring bool `json:"accessTokenExpiring"`
 }
 
 // DefaultPreferences is what the owner hears about until they choose: all but
 // the green-again message, which is opt-in.
 func DefaultPreferences() Preferences {
-	return Preferences{BranchRed: true, ReviewRequested: true, SecurityAlert: true, RunHeld: true}
+	return Preferences{
+		BranchRed: true, ReviewRequested: true, SecurityAlert: true, RunHeld: true,
+		ScheduledRunFailed: true, RunnerOffline: true, MirrorFailed: true,
+		OwnChangesRequested: true, OwnChecksFailed: true, OwnConflict: true, OwnDequeued: true,
+		MentionedOrAssigned: true,
+		DeploymentFailed:    true,
+		ActionsAllowanceLow: true, VulnerabilityReported: true,
+		AccessChanged:       true,
+		AccessTokenExpiring: true,
+	}
 }
 
 // Subscription is one device's push subscription, as the browser hands it over.

@@ -51,7 +51,7 @@ func writeActionRefusal(ctx context.Context, w http.ResponseWriter, src any, act
 
 	refusal := dashboard.ClassifyActionRefusalFor(action, actionErr, state)
 	status := clientErrorStatus(actionErr)
-	if refusal.Code == dashboard.ActionAlreadyMerged || refusal.Code == dashboard.ActionAlreadyClosed || refusal.Code == dashboard.ActionNotReopenable || refusal.Code == dashboard.ActionHeadMoved || refusal.Code == dashboard.ActionRunTooLarge {
+	if refusal.Code == dashboard.ActionAlreadyMerged || refusal.Code == dashboard.ActionAlreadyClosed || refusal.Code == dashboard.ActionNotReopenable || refusal.Code == dashboard.ActionHeadMoved || refusal.Code == dashboard.ActionRunTooLarge || errors.Is(actionErr, dashboard.ErrNothingToMerge) {
 		status = http.StatusConflict
 	}
 	writeRefusal(w, status, refusal, actionErr, "action", string(action), "repo", owner+"/"+name, "number", number)
@@ -185,12 +185,12 @@ func writeRefusal(w http.ResponseWriter, status int, refusal dashboard.ActionRef
 		MergedBy: refusal.MergedBy,
 		MergedAt: refusal.MergedAt,
 	}
-	if clientErr, ok := errors.AsType[*dashboard.ClientError](actionErr); ok && clientErr.ForgeFailed() {
+	if clientErr, ok := errors.AsType[*dashboard.ClientError](actionErr); ok && clientErr.ForgeFailed() && !errors.Is(actionErr, dashboard.ErrNothingToMerge) {
 		body.UpstreamStatus = clientErr.UpstreamStatus
 		body.RequestID = clientErr.RequestID
 		slog.Warn("forge failed on its own side", append(logAttrs, "status", status, "upstream_status", clientErr.UpstreamStatus, "request_id", clientErr.RequestID, "error", errText)...)
 	}
-	if refusal.Code == dashboard.ActionUnknown {
+	if refusal.Code == dashboard.ActionUnknown || refusal.Code == dashboard.ActionForgeRefused {
 		slog.Warn("forge call refused with no reason code", append(logAttrs, "status", status, "error", errText)...)
 		errText = refusal.Message
 	}

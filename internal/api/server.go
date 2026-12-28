@@ -5,7 +5,6 @@ import (
 	"embed"
 	"encoding/json"
 	"fmt"
-	"io/fs"
 	"net"
 	"net/http"
 	"net/netip"
@@ -43,10 +42,26 @@ type Deps struct {
 	// ClosedPullRequests is the same for pull requests, which webhook
 	// deliveries feed too.
 	ClosedPullRequests *dashboard.ClosedPullRequests
+	// Approvals takes what webhook deliveries say about runs that may need
+	// approving. Nil notifies nobody.
+	Approvals dashboard.ApprovalRecorder
+	// ScheduledRuns takes the scheduled runs webhook deliveries report, so a
+	// new failure can be told. Nil records them in the SettingsStore only.
+	ScheduledRuns dashboard.ScheduledRunRecorder
 
 	// RunnerWatch remembers which runners the last reads saw offline. Nil gets
 	// a fresh one when the mux is built.
 	RunnerWatch *dashboard.RunnerWatch
+
+	// MirrorReads keeps what the forge last said of push mirrors. Nil gets a
+	// fresh one when the mux is built.
+	MirrorReads *MirrorReads
+	// NoticeReads keeps what Forgejo last said of the unread notifications. Nil
+	// gets a fresh one.
+	NoticeReads *NoticeReads
+	// ReportDelivered wakes the WaitingWatch for a delivery about a private
+	// vulnerability report. Nil wakes nothing.
+	ReportDelivered chan struct{}
 
 	// Version is the release tag this binary was built from ("dev" for a
 	// build outside the release pipeline) — see cmd/forge-dashboard's own
@@ -141,11 +156,22 @@ type Deps struct {
 	installationGrants *installationGrants
 	// acceptance keeps the same for longer, for the page's notice.
 	acceptance *installationGrants
+	// ActionsBilling reads what organizations used of their included Actions
+	// use. Nil lists no account.
+	ActionsBilling ActionsBillingReader
+	// allowanceReadings keeps what ActionsBilling answered, set by NewMux.
+	allowanceReadings *allowanceReadings
+	// AccessTokens reads what tokens organizations approved. Nil lists none.
+	AccessTokens dashboard.AccessTokenReader
+	// TokenReads keeps when those were last read. Nil gets a fresh one.
+	TokenReads *TokenReads
 	// installationsPending says a sign-in could not list or save the account's
 	// installations, so a setup read still has to. Set by NewMux.
 	installationsPending *atomic.Bool
-	// leaked counts the open leaked secrets the nav counts carry (#8321), set by NewMux.
-	leaked *leakedSecrets
+	// needs keeps the Needs you lines for the counts on the board, set by NewMux.
+	needs *needsTally
+	// mirrorReads is the one set of kept push mirror reads, set by NewMux.
+	mirrorReads *MirrorReads
 	// MergesInFlight tracks the merges under way, so auto-merge changes for the
 	// same pull request are refused meanwhile. A click, the background
 	// auto-merge pass and a merge-stack job all mark it, because the composition
@@ -187,6 +213,10 @@ type Deps struct {
 	// Push sends the notifications of #8043 and keeps their devices. Nil
 	// answers the notification routes 503.
 	Push *push.Service
+
+	// ReadAccess starts the hourly access read for the notification watch.
+	// Nil is Service's.
+	ReadAccess func(context.Context)
 
 	// PublicOrigin is this instance's own externally-reachable origin
 	// (RP_ORIGIN — the same value WebAuthn's relying-party config
@@ -360,16 +390,26 @@ func NewMux(deps Deps) http.Handler {
 	if deps.RunnerWatch == nil {
 		deps.RunnerWatch = &dashboard.RunnerWatch{}
 	}
+	if deps.MirrorReads == nil {
+		deps.MirrorReads = NewMirrorReads()
+	}
+	if deps.TokenReads == nil {
+		deps.TokenReads = NewTokenReads()
+	}
+	deps.mirrorReads = deps.MirrorReads
 	deps.skipped = newSkippedAvatars(deps.SkippedAvatarTTL, skippedNow)
 	deps.degraded = newDegradedEvents(deps.ServerEvents, time.Now)
 	deps.jobLogs = newJobLogCache(jobLogCacheBytes)
+	if deps.NoticeReads == nil {
+		deps.NoticeReads = NewNoticeReads()
+	}
 	deps.memory = memorySources(deps)
 	deps.memory.Add(deps.jobLogs)
 	deps.installationsPending = &atomic.Bool{}
 	if deps.MergesInFlight == nil {
 		deps.MergesInFlight = &dashboard.MergesInFlight{}
 	}
-	deps.leaked = &leakedSecrets{}
+	deps.needs = &needsTally{}
 	deps.authEvents = newAuthEvents(deps.ServerEvents, deps.AuthEventsNow)
 	deps.manifests = newManifestStates(deps.ManifestNow)
 	deps.heldApp = &heldAppStore{}
@@ -377,6 +417,7 @@ func NewMux(deps Deps) http.Handler {
 	deps.installationGrants = newInstallationGrants(deps.ManifestNow)
 	deps.acceptance = newInstallationGrants(deps.ManifestNow)
 	deps.acceptance.keep = acceptanceWindow
+	deps.allowanceReadings = newAllowanceReadings(deps.ManifestNow)
 	wireWaysIn(deps)
 	mux := http.NewServeMux()
 
@@ -400,10 +441,13 @@ func NewMux(deps Deps) http.Handler {
 
 	mux.Handle("GET /api/v1/dashboard", auth.RequireAuth(deps.AuthStore)(handleDashboard(deps)))
 	mux.Handle("GET /api/v1/main-branches", auth.RequireAuth(deps.AuthStore)(handleMainBranches(deps)))
+	mux.Handle("GET /api/v1/actions-allowance", auth.RequireAuth(deps.AuthStore)(handleActionsAllowance(deps)))
 	// A session only: an API token or MCP never sees a secret alert.
 	mux.Handle("GET /api/v1/secret-alerts", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindAdvisories, handleSecretAlerts(deps))))
 	// A session only: an API token or MCP never sees a report's title.
 	mux.Handle("GET /api/v1/vulnerability-reports", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindAdvisories, handleVulnerabilityReports(deps))))
+	// A session only: an API token or MCP never sees a token's name.
+	mux.Handle("GET /api/v1/expiring-access-tokens", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindAdvisories, handleExpiringAccessTokens(deps))))
 	// A session only: an API token or MCP never sees a code scanning alert.
 	mux.Handle("GET /api/v1/code-scanning-alerts", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindAdvisories, handleCodeScanningAlerts(deps))))
 	// A session only, and a read of the forge on each call (at most one a minute
@@ -417,15 +461,20 @@ func NewMux(deps Deps) http.Handler {
 	// A session only, as the lists these items come from are.
 	mux.Handle("POST /api/v1/needs-you/hide", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindUserAction, handleNeedsYouHide(deps))))
 	mux.Handle("POST /api/v1/needs-you/unhide", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindUserAction, handleNeedsYouUnhide(deps))))
+	mux.Handle("POST /api/v1/needs-you/refresh", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindUserAction, handleNeedsYouRefresh(deps))))
 	// A session only: which versions were published is read where the page
 	// shows a row, and the webhook is the only source.
 	mux.Handle("GET /api/v1/packages", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindAdvisories, handlePackages(deps))))
 	mux.Handle("GET /api/v1/main-branches/advisories", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindAdvisories, handleAdvisoryList(deps))))
-	mirrors := newMirrorReads()
-	mux.Handle("GET /api/v1/push-mirrors", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindAdvisories, handlePushMirrors(deps, mirrors))))
-	mux.Handle("POST /api/v1/push-mirrors/sync", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindUserAction, handleSyncPushMirrors(deps, mirrors))))
+	mux.Handle("GET /api/v1/push-mirrors", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindAdvisories, handlePushMirrors(deps, deps.MirrorReads))))
+	mux.Handle("POST /api/v1/push-mirrors/sync", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindUserAction, handleSyncPushMirrors(deps, deps.MirrorReads))))
+	mux.Handle("POST /api/v1/checks/approve-run", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindUserAction, handleApproveRun(deps))))
+	mux.Handle("GET /api/v1/forge-notifications", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handleForgeNotifications(deps))))
 	mux.Handle("POST /api/v1/checks/cancel-run", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handleCancelRun(deps))))
+	mux.Handle("GET /api/v1/workflows", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handleRunnableWorkflows(deps))))
+	mux.Handle("POST /api/v1/workflows/run", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handleRunWorkflow(deps))))
 	mux.Handle("GET /api/v1/checks/log", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handleJobLog(deps))))
+	mux.Handle("GET /api/v1/checks/scheduled-run", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handleScheduledRunJobs(deps))))
 	mux.Handle("GET /api/v1/images", auth.RequireAuth(deps.AuthStore)(handleImage(deps)))
 	mux.Handle("GET /api/v1/stats/forge-api", auth.RequireAuth(deps.AuthStore)(handleForgeAPIStats(deps)))
 	mux.Handle("GET /api/v1/stats/webhook-facts", auth.RequireAuth(deps.AuthStore)(handleWebhookFactStats(deps)))
@@ -456,11 +505,15 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("POST /api/v1/connections/github", orHeldForGitHub(deps, heldGitHubStart(deps), auth.RequireAuth(deps.AuthStore)(handleGitHubConnectionStart(deps))))
 	mux.Handle("DELETE /api/v1/connections/github", auth.RequirePasskeySessionOnceRegistered(deps.AuthStore)(handleGitHubConnectionDelete(deps)))
 	mux.Handle("GET /api/v1/connections/github/callback", loginOrConnect(deps, githubForge, heldGitHubCallback(deps, orSignInAgain(deps.AuthStore, githubReturn(deps), auth.RequireAuth(deps.AuthStore)(deps.authStep(stepConnect, fixedProvider(githubForge), recordSuccess, handleGitHubConnectionCallback(deps)))))))
+	mux.Handle("PUT /api/v1/connections/forgejo/notifications", auth.RequireSession(deps.AuthStore)(handleForgejoNotificationsTurnOn(deps)))
 	mux.Handle("PUT /api/v1/connections/{forge}/sign-in", auth.RequireSession(deps.AuthStore)(handleConnectionSignIn(deps)))
 	mux.Handle("GET /api/v1/connections/github/app", orHeldForGitHub(deps, heldAppGet(deps), auth.RequireSession(deps.AuthStore)(handleGitHubAppGet(deps))))
 	mux.Handle("GET /api/v1/connections/github/app/unaccepted", auth.RequireSession(deps.AuthStore)(handleGitHubAppUnaccepted(deps)))
 	mux.Handle("PUT /api/v1/connections/github/app", orHeldForGitHub(deps, heldAppSave(deps), auth.RequireSession(deps.AuthStore)(deps.authStep(stepAppSave, fixedProvider(githubForge), recordSuccess, handleGitHubAppSave(deps)))))
 	mux.Handle("DELETE /api/v1/connections/github/app", auth.RequireSession(deps.AuthStore)(deps.authStep(stepAppRemove, fixedProvider(githubForge), recordSuccess, handleGitHubAppDelete(deps))))
+	mux.Handle("POST /api/v1/connections/github/app/replacement", auth.RequireSession(deps.AuthStore)(handleGitHubAppReplacementStart(deps)))
+	mux.Handle("DELETE /api/v1/connections/github/app/replacement", auth.RequireSession(deps.AuthStore)(handleGitHubAppReplacementCancel(deps)))
+	mux.Handle("POST /api/v1/connections/github/app/replacement/check", auth.RequireSession(deps.AuthStore)(deps.authStep(stepAppRemove, fixedProvider(githubForge), recordSuccess, handleGitHubAppReplacementCheck(deps))))
 	mux.Handle("POST /api/v1/connections/github/app/manifest", orHeldForGitHub(deps, heldManifestStart(deps), auth.RequireSession(deps.AuthStore)(handleGitHubAppManifestStart(deps))))
 	mux.Handle("GET /api/v1/connections/github/app/created", orHeldForGitHub(deps, heldAppCreated(deps), orSignInAgain(deps.AuthStore, deps.manifests.returnFor, auth.RequireSession(deps.AuthStore)(deps.authStep(stepAppManifest, fixedProvider(githubForge), recordSuccess, handleGitHubAppCreated(deps))))))
 	mux.Handle("GET /api/v1/connections/github/installed", orSignInAgain(deps.AuthStore, installReturn, auth.RequireAuth(deps.AuthStore)(deps.authStep(stepInstallations, fixedProvider(githubForge), recordSuccess, handleGitHubInstalled(deps)))))
@@ -468,7 +521,7 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("POST /api/v1/setup/forgejo-instance", orHeld(deps, heldInstanceCheck(deps), auth.RequireAuth(deps.AuthStore)(handleSetupVerifyInstance())))
 	mux.Handle("GET /api/v1/settings/summary", auth.RequireAuth(deps.AuthStore)(handleSettingsSummaryGet(deps)))
 	mux.Handle("PUT /api/v1/settings/installations/{id}", auth.RequireAuth(deps.AuthStore)(handleInstallationShowPut(deps)))
-	mux.Handle("PUT /api/v1/settings", auth.RequireAuth(deps.AuthStore)(handleSettingsPut(deps)))
+	mux.Handle("PUT /api/v1/settings", auth.RequireSession(deps.AuthStore)(handleSettingsPut(deps)))
 	mux.Handle("GET /api/v1/settings/theme", auth.RequireAuth(deps.AuthStore)(handleThemeGet(deps.SettingsStore)))
 	mux.Handle("PUT /api/v1/settings/theme", auth.RequireAuth(deps.AuthStore)(handleThemePut(deps.SettingsStore)))
 	mux.Handle("GET /api/v1/settings/notifications", auth.RequireSession(deps.AuthStore)(handleNotificationsGet(deps)))
@@ -481,13 +534,13 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("GET /api/v1/settings/filter-state", auth.RequireSession(deps.AuthStore)(handleFilterStateGet(deps.SettingsStore)))
 	mux.Handle("PUT /api/v1/settings/filter-state", auth.RequireSession(deps.AuthStore)(handleFilterStatePut(deps.SettingsStore)))
 	mux.Handle("GET /api/v1/auth/credentials", auth.RequireAuth(deps.AuthStore)(handleCredentialsGet(deps.AuthStore)))
-	mux.Handle("POST /api/v1/auth/credentials/begin", auth.RequirePasskeySessionOnceRegistered(deps.AuthStore)(handleCredentialsAddBegin(deps.AuthService)))
-	mux.Handle("POST /api/v1/auth/credentials/finish", auth.RequirePasskeySessionOnceRegistered(deps.AuthStore)(deps.authStep(stepPasskeyAdd, fixedProvider(providerPasskey), recordSuccess, handleCredentialsAddFinish(deps))))
-	mux.Handle("PATCH /api/v1/auth/credentials/{id}", auth.RequireAuth(deps.AuthStore)(handleCredentialsRename(deps.AuthStore)))
-	mux.Handle("DELETE /api/v1/auth/credentials/{id}", auth.RequireAuth(deps.AuthStore)(deps.authStep(stepPasskeyRemove, fixedProvider(providerPasskey), recordSuccess, handleCredentialsDelete(deps))))
+	mux.Handle("POST /api/v1/auth/credentials/begin", auth.RequireSession(deps.AuthStore)(auth.RequirePasskeySessionOnceRegistered(deps.AuthStore)(handleCredentialsAddBegin(deps.AuthService))))
+	mux.Handle("POST /api/v1/auth/credentials/finish", auth.RequireSession(deps.AuthStore)(auth.RequirePasskeySessionOnceRegistered(deps.AuthStore)(deps.authStep(stepPasskeyAdd, fixedProvider(providerPasskey), recordSuccess, handleCredentialsAddFinish(deps)))))
+	mux.Handle("PATCH /api/v1/auth/credentials/{id}", auth.RequireSession(deps.AuthStore)(handleCredentialsRename(deps.AuthStore)))
+	mux.Handle("DELETE /api/v1/auth/credentials/{id}", auth.RequireSession(deps.AuthStore)(deps.authStep(stepPasskeyRemove, fixedProvider(providerPasskey), recordSuccess, handleCredentialsDelete(deps))))
 	mux.Handle("GET /api/v1/tokens", auth.RequireAuth(deps.AuthStore)(handleTokensGet(deps.AuthStore)))
-	mux.Handle("POST /api/v1/tokens", auth.RequireAuth(deps.AuthStore)(deps.authStep(stepTokenCreate, fixedProvider(providerToken), recordSuccess, handleTokensPost(deps.AuthStore))))
-	mux.Handle("DELETE /api/v1/tokens/{id}", auth.RequireAuth(deps.AuthStore)(deps.authStep(stepTokenRevoke, fixedProvider(providerToken), recordSuccess, handleTokensDelete(deps.AuthStore))))
+	mux.Handle("POST /api/v1/tokens", auth.RequireSession(deps.AuthStore)(deps.authStep(stepTokenCreate, fixedProvider(providerToken), recordSuccess, handleTokensPost(deps.AuthStore))))
+	mux.Handle("DELETE /api/v1/tokens/{id}", auth.RequireSession(deps.AuthStore)(deps.authStep(stepTokenRevoke, fixedProvider(providerToken), recordSuccess, handleTokensDelete(deps.AuthStore))))
 	mux.Handle("POST /api/v1/repos/ignore", auth.RequireAuth(deps.AuthStore)(handleRepoIgnore(deps)))
 	mux.Handle("POST /api/v1/repos/unignore", auth.RequireAuth(deps.AuthStore)(handleRepoUnignore(deps)))
 	mux.Handle("POST /api/v1/repos/auto-update-branch/enable", auth.RequireAuth(deps.AuthStore)(handleAutoUpdateBranchEnable(deps)))
@@ -528,6 +581,8 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("POST /api/v1/issues/comment", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handleIssueComment(deps))))
 	mux.Handle("GET /api/v1/issues/closed", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handleClosedIssues(deps))))
 	mux.Handle("GET /api/v1/pull-requests/closed", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handleClosedPullRequests(deps))))
+	mux.Handle("GET /api/v1/issues/closed/compact", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handleCompactClosed(deps, compactClosedIssues))))
+	mux.Handle("GET /api/v1/pull-requests/closed/compact", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handleCompactClosed(deps, compactClosedPullRequests))))
 	mux.Handle("POST /api/v1/references/states", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handleReferenceStates(deps))))
 	mux.Handle("GET /api/v1/issues/details", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handleIssueDetails(deps))))
 
@@ -535,18 +590,12 @@ func NewMux(deps Deps) http.Handler {
 	// is the webhook token saved in the settings, and the request's own HMAC signature is what
 	// proves it actually came from their forge. See internal/api/webhooks.go.
 	warmUp := func(ctx context.Context) { warmUpAggregator(ctx, deps) }
-	mux.HandleFunc("POST /api/webhooks/github/{webhookToken}", handleGitHubWebhook(deps.AppContext, deps.SettingsStore, deps.Service, warmUp, newInstallationHandler(deps), deps.ServerEvents, deps.ClosedPullRequests))
-	mux.HandleFunc("POST /api/webhooks/forgejo/{webhookToken}", handleForgejoWebhook(deps.AppContext, deps.SettingsStore, deps.Service, warmUp, deps.ServerEvents, deps.ClosedPullRequests))
+	mux.HandleFunc("POST /api/webhooks/github/{webhookToken}", handleGitHubWebhook(deps.AppContext, deps.SettingsStore, deps.Service, warmUp, newInstallationHandler(deps), deps.ServerEvents, deps.ClosedPullRequests, scheduledRecorder(deps), deps.Approvals, deps.ReportDelivered, func(ctx context.Context) string { return OwnLogin(ctx, deps, dashboard.ForgeGitHub) }))
+	mux.HandleFunc("POST /api/webhooks/forgejo/{webhookToken}", handleForgejoWebhook(deps.AppContext, deps.SettingsStore, deps.Service, warmUp, deps.ServerEvents, deps.ClosedPullRequests, scheduledRecorder(deps), deps.Approvals))
 
-	static, err := fs.Sub(staticFiles, "static")
-	if err != nil {
-		// Only possible if the embed directive above stops matching a
-		// "static" directory that exists at build time — a build-time
-		// guarantee, not a runtime condition to recover from.
-		panic(err)
-	}
-	publicFiles := newStaticHandler(static, false)
-	privateFiles := newStaticHandler(static, true)
+	static := embeddedStatic()
+	publicFiles := newStaticHandlerWithETags(static, embeddedETags(), false)
+	privateFiles := newStaticHandlerWithETags(static, embeddedETags(), true)
 
 	// The dashboard page and the settings page need a session, same as
 	// the API they call — an
@@ -566,6 +615,8 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("GET /setup.html", setupPage(deps, privateFiles))
 	mux.Handle("GET /issues.html", requireAuthPage(deps.AuthStore, privateFiles))
 	mux.Handle("GET /insights.html", requireAuthPage(deps.AuthStore, privateFiles))
+	// Everything that waits on the account (#8875).
+	mux.Handle("GET "+needsYouPagePath, requireAuthPage(deps.AuthStore, privateFiles))
 	// Every repository's milestones, open and closed (#8259).
 	mux.Handle("GET /milestones.html", requireAuthPage(deps.AuthStore, privateFiles))
 	// The audit log: what the server did, from its own record (#7072).
@@ -578,6 +629,7 @@ func NewMux(deps Deps) http.Handler {
 	// the data it reads need a session too (#4426).
 	mux.Handle("GET /changelog.html", requireAuthPage(deps.AuthStore, privateFiles))
 	mux.Handle("GET /changelog.json", requireAuthPage(deps.AuthStore, privateFiles))
+	mux.Handle("GET /changelog-older.json", requireAuthPage(deps.AuthStore, privateFiles))
 	// Dependabot and Renovate's pull requests, on their own page (#1192).
 	mux.Handle("GET /bots.html", requireAuthPage(deps.AuthStore, privateFiles))
 	// The pull request list was the index until the CI status of every default

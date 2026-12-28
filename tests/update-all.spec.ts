@@ -209,7 +209,7 @@ test('the header counts the run while a request is open', async ({ page }) => {
   await expect(page.locator('#update-all-status')).toHaveText(
     'Update requested for 2.',
   );
-  // The button stays, without a count, and keeps focus (#8611).
+  // The button stays and keeps focus (#8611).
   await expect(running).toBeHidden();
   await expect(page.getByRole('button', { name: /^Update all/ })).toBeFocused();
   await expectNoAxeViolations(page);
@@ -244,7 +244,7 @@ test('a row a refusal locked is no longer counted', async ({ page }) => {
     page.locator('#pr-rows .row', { hasText: 'Change number 3' }),
   ).toContainText('The pull request has conflicts.');
   await expect(
-    page.getByRole('button', { name: 'Update all', exact: true }),
+    page.getByRole('button', { name: 'Auto-update all…', exact: true }),
   ).toBeVisible();
   await expectNoAxeViolations(page);
 });
@@ -262,14 +262,17 @@ test('with nothing to update the button has no count and Once is off', async ({
   page,
 }) => {
   await open(page, [pr(1, { allowedActions: [] })]);
-  await page.getByRole('button', { name: 'Update all', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Auto-update all…', exact: true })
+    .click();
   const dialog = page.getByRole('dialog');
   await expect(
     dialog.getByRole('radio', { name: 'Once, now (nothing to update)' }),
   ).toBeDisabled();
-  await expect(
-    dialog.getByRole('radio', { name: 'Keep updating' }),
-  ).toBeChecked();
+  const keep = dialog.getByRole('radio', { name: 'Keep updating' });
+  await expect(keep).not.toBeChecked();
+  const confirm = dialog.locator('#update-all-confirm');
+  await expect(confirm).toBeDisabled();
 });
 
 test('Update all sits in the header controls, not in a strip under the header', async ({
@@ -473,7 +476,9 @@ test('a rate-limited forge draws no row button and no Update all count', async (
   await expect(row.getByRole('button', { name: 'Update branch' })).toHaveCount(
     0,
   );
-  await expect(page.locator('#update-all-button')).toHaveText('Update all');
+  await expect(page.locator('#update-all-button')).toHaveText(
+    'Auto-update all…',
+  );
 });
 
 test('a healthy forge counts the rows that draw Update branch', async ({
@@ -566,7 +571,7 @@ test('taking the last counted row drops the count and keeps focus', async ({
   await rowUpdate(page, 1).evaluate((el) => {
     (el as HTMLElement).click();
   });
-  await expect(all).toHaveText('Update all');
+  await expect(all).toHaveText('Auto-update all…');
   await expect(all).toBeFocused();
   await expectNoAxeViolations(page);
   release();

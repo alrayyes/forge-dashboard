@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import {
     choiceGroup,
     ClearFiltersButton,
@@ -20,18 +20,15 @@
     type MilestoneFilters,
     type MilestoneSort,
     type StateFilter,
-    countsFor,
     defaultFilters,
     edgeOf,
     emptyText,
-    filterMilestones,
     isDefault,
-    pageOf,
+    PAGE_SIZE,
     progressNote,
     searchRanges,
-    sortMilestones,
   } from "./milestones-view";
-  import { type MilestonesRead, readMilestones } from "./milestones-read";
+  import { createMilestonesList } from "./milestones-list.svelte";
   import { dayKey, effectiveZone, tickingNow } from "./time.svelte";
   import AttrChip from "./ui/AttrChip.svelte";
   import { domSafeId } from "./data/pull-key";
@@ -42,60 +39,62 @@
   import { openMilestone } from "./milestone-dialog";
 
   // The Milestones page (#8259): every milestone of every tracked repository,
-  // open and closed, read once from /api/v1/milestones. The server states
-  // facts; this page decides which are overdue or done, and filters, sorts and
-  // pages them itself, 25 to a page as the other overviews do.
+  // open and closed, 25 to a page as the other overviews have. The server
+  // filters, sorts, pages and counts them (#8708): only the page shown is read.
 
-  type Ready = Extract<MilestonesRead, { kind: "ready" }>;
-
-  let phase = $state<"loading" | "ready" | "error" | "signed-out">("loading");
-  let message = $state("");
-  let data = $state.raw<Ready | null>(null);
   let filters = $state<MilestoneFilters>(defaultFilters());
   let sort = $state<MilestoneSort>("due");
   let page = $state(1);
 
-  async function load() {
-    const read = await readMilestones();
-    if (read.kind === "ready") {
-      data = read;
-      phase = "ready";
-    } else if (read.kind === "signed-out") {
-      phase = "signed-out";
-    } else if (!data) {
-      // A failed refresh keeps the list it had.
-      phase = "error";
-      message = read.message;
-    }
-  }
-
-  onMount(() => {
-    void load();
-    const timer = setInterval(() => void load(), 60_000);
-    const onVisible = () => {
-      if (!document.hidden) void load();
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", onVisible);
-    };
+  const list = createMilestonesList({
+    query: () => ({ filters, sort, page, today }),
+    given: (given) => (page = given),
+    // The marks flash once the typing pauses, so after their rows are drawn.
+    searched: () => flashMarks(),
   });
 
   const now = $derived(tickingNow());
   const zone = $derived(effectiveZone());
   const today = $derived(dayKey(new Date(now), zone));
-  const all = $derived<ListedMilestone[]>(data?.milestones ?? []);
-  const counts = $derived(countsFor(all, filters, today));
-  const shown = $derived(
-    sortMilestones(filterMilestones(all, filters, today), sort),
-  );
-  const paged = $derived(pageOf(shown, page));
-  const forgeIds = $derived(Object.keys(counts.forge).filter((id) => id));
+
+  // The first read, and another when the reader's day turns over.
+  $effect(() => {
+    void today;
+    untrack(() => void list.load());
+  });
+  onMount(() => {
+    const timer = setInterval(() => void list.load(), 60_000);
+    const onVisible = () => {
+      if (!document.hidden) void list.load();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      list.stop();
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  });
+
+  // The rows, their figures and the words about them all go by the query they
+  // answer, so a pick still on its way never describes the old rows.
+  const data = $derived(list.shown?.read);
+  const answered = $derived(list.shown?.query.filters ?? filters);
+  const rows = $derived<ListedMilestone[]>(data?.milestones ?? []);
+  const total = $derived(data?.total ?? 0);
+  const pages = $derived(Math.max(1, Math.ceil(total / PAGE_SIZE)));
+  // Read only once the list is ready.
+  const counts = $derived(data?.counts);
+  const forgeCounts = $derived.by(() => {
+    const { all = 0, ...forges } = counts?.forge ?? {};
+    return { "": all, ...forges } as Record<string, number>;
+  });
+  // Every forge set up, with or without milestones: only configuration hides
+  // the Forge group (#6171).
+  const forgeIds = $derived((data?.forges ?? []).map((f) => f.forge).sort());
   // A group with nothing picked shows the value all its results share. State
   // starts on Open and has no such choice.
-  const due = $derived(choiceGroup(filters.due, "any", counts.due));
-  const forge = $derived(choiceGroup(filters.forge, "", counts.forge));
+  const due = $derived(choiceGroup(filters.due, "any", counts?.due ?? {}));
+  const forge = $derived(choiceGroup(filters.forge, "", forgeCounts));
   const unreadable = $derived(
     (data?.forges ?? []).filter((f) => !f.readable).map((f) => f.forge),
   );
@@ -122,11 +121,22 @@
   const flashMarks = createMarkFlash();
   // A description cut before its match shows whole (#8469).
   const fitCuts = (list: HTMLElement) => watchRowFits(list, fitMarkedCuts);
-  const marksOf = (text: string) => searchRanges(text, filters.search);
+  const marksOf = (text: string) => searchRanges(text, answered.search);
 
   function pick(change: Partial<MilestoneFilters>) {
     filters = { ...filters, ...change };
     page = 1;
+    void list.load();
+  }
+  // Typing is asked for once it pauses.
+  function type(search: string) {
+    filters = { ...filters, search };
+    page = 1;
+    list.loadAfterPause();
+  }
+  function turnTo(next: number) {
+    page = next;
+    void list.load();
   }
   function openTitle(m: ListedMilestone, opener: HTMLButtonElement) {
     openMilestone({
@@ -154,16 +164,15 @@
   function clearFilters() {
     filters = defaultFilters();
     page = 1;
+    void list.load();
   }
 
   const stateWord = $derived(
-    filters.state === "all" ? "" : `${filters.state} `,
+    answered.state === "all" ? "" : `${answered.state} `,
   );
-  const noun = $derived(
-    `${stateWord}milestone${shown.length === 1 ? "" : "s"}`,
-  );
+  const noun = $derived(`${stateWord}milestone${total === 1 ? "" : "s"}`);
   const emptyView = $derived({
-    text: emptyText(filters),
+    text: emptyText(answered),
     resets: [
       {
         label: "Filters",
@@ -182,7 +191,7 @@
   let sheet: ReturnType<typeof createFilterSheet> | undefined = $state();
   let filterBar: HTMLDivElement | undefined = $state();
   $effect(() => {
-    if (phase !== "ready") return;
+    if (list.phase !== "ready") return;
     const made = createFilterSheet();
     sheet = made;
     return () => {
@@ -200,7 +209,7 @@
   $effect(() => {
     sheet?.render({
       filters: activeCount,
-      results: shown.length,
+      results: total,
       unfiltered: !filtered,
     });
   });
@@ -229,9 +238,9 @@
 </script>
 
 <div class="milestones">
-  {#if phase === "loading"}
+  {#if list.phase === "loading"}
     <p class="note" role="status">Reading milestones…</p>
-  {:else if phase === "signed-out"}
+  {:else if list.phase === "signed-out"}
     <p class="note">
       Sign in to read the milestones. <a
         href="/login.html?next=%2Fmilestones.html"
@@ -239,14 +248,14 @@
         Sign in
       </a>
     </p>
-  {:else if phase === "error"}
-    <p class="note error" role="alert">{message}</p>
-  {:else}
+  {:else if list.phase === "error"}
+    <p class="note error" role="alert">{list.message}</p>
+  {:else if counts}
     <section class="board">
       <SectionHeader heading="Milestones" class="milestones-head">
         {#snippet controls()}
           <p class="result-count" id="milestones-count">
-            <strong>{shown.length}</strong>
+            <strong>{total}</strong>
             {noun}
           </p>
           <div class="board-sorting">
@@ -257,7 +266,7 @@
               value={sort}
               onchange={(event) => {
                 sort = event.currentTarget.value as MilestoneSort;
-                page = 1;
+                turnTo(1);
               }}
             />
           </div>
@@ -274,8 +283,8 @@
         <div class="filter-controls" id="filter-controls">
           <FilterGroup label="State" id="milestones-state">
             {#each STATES as option (option.value)}
-              {@const n = counts.state[option.value]}
-              {@const pressed = filters.state === option.value}
+              {const n = $derived(counts.state[option.value])}
+              {const pressed = $derived(filters.state === option.value)}
               <FilterPill
                 {pressed}
                 onclick={() => pick({ state: option.value })}
@@ -290,8 +299,8 @@
           </FilterGroup>
           <FilterGroup label="Due" id="milestones-due">
             {#each DUES as option (option.value)}
-              {@const n = counts.due[option.value]}
-              {@const pressed = due.pressed(option.value)}
+              {const n = $derived(counts.due[option.value])}
+              {const pressed = $derived(due.pressed(option.value))}
               <FilterPill
                 {pressed}
                 hidden={option.value === "any" && due.shared !== undefined}
@@ -315,8 +324,8 @@
                 All
               </FilterPill>
               {#each forgeIds as id (id)}
-                {@const n = counts.forge[id]}
-                {@const pressed = forge.pressed(id)}
+                {const n = $derived(forgeCounts[id] ?? 0)}
+                {const pressed = $derived(forge.pressed(id))}
                 <FilterPill
                   forge={id}
                   {pressed}
@@ -342,8 +351,7 @@
                 autocomplete="off"
                 value={filters.search}
                 oninput={(event) => {
-                  pick({ search: event.currentTarget.value });
-                  flashMarks();
+                  type(event.currentTarget.value);
                 }}
               />
               <button
@@ -391,6 +399,9 @@
       </div>
       <FilterSheet />
 
+      {#if list.message}
+        <p class="note error" role="alert">{list.message}</p>
+      {/if}
       {#if unreadable.length > 0}
         <p class="note" role="status">
           Couldn’t read milestones from {unreadable
@@ -404,19 +415,22 @@
         </p>
       {/if}
 
-      {#if all.length === 0}
+      {#if data?.all === 0}
         <p class="blank">
           No milestones yet. They appear here once a tracked repository has one.
         </p>
       {:else}
-        <EmptyResults empty={shown.length === 0} view={emptyView} />
-        {#if shown.length > 0}
+        <EmptyResults empty={total === 0} view={emptyView} />
+        {#if total > 0}
           <ul class="mile-list" {@attach fitCuts}>
-            {#each paged.rows as m (key(m))}
-              {@const due =
-                m.state === "closed" ? null : dueChip(m.dueOn, now, zone)}
-              {@const note = progressNote(m)}
-              {@const countsId = `milestone-counts-${domSafeId(key(m))}`}
+            {#each rows as m (key(m))}
+              {const due = $derived(
+                m.state === "closed" ? null : dueChip(m.dueOn, now, zone),
+              )}
+              {const note = $derived(progressNote(m))}
+              {const countsId = $derived(
+                `milestone-counts-${domSafeId(key(m))}`,
+              )}
               <!-- The row is a pointer shortcut to its title: the title stays
                    the one control, so the keyboard and screen readers meet no
                    second button, and a click on the row's own links or on
@@ -468,7 +482,7 @@
                   {/if}
                 </div>
                 <div class="mile-progress">
-                  <p class="mile-counts" class:done={note.done} id={countsId}>
+                  <p class={["mile-counts", { done: note.done }]} id={countsId}>
                     <span>{note.closed}</span>
                     {#if note.open}
                       <span>{note.open}</span>
@@ -483,11 +497,7 @@
           </ul>
           <div class="pagination">
             <div class="pagination-pages">
-              <ListPager
-                page={paged.page}
-                pages={paged.pages}
-                onpage={(next) => (page = next)}
-              />
+              <ListPager page={data?.page ?? 1} {pages} onpage={turnTo} />
             </div>
           </div>
         {/if}

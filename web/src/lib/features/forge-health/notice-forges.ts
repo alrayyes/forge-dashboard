@@ -1,13 +1,16 @@
 import { wasRefused } from '../../forge-lock';
+import { isReconnecting } from '../../forge-starting';
 import { forgeLabelOf } from '../../forges';
 
 // A forge the earlier-data notice names, and how old its oldest rows are.
 // `starting` is for a forge whose rows are the last run's, with no one asked
-// since the app started: the notice words that as the dashboard starting.
+// since: the notice words that as the dashboard starting, or with
+// `reconnecting` as the forge being read again.
 export type NoticeForge = {
   label: string;
   staleSince?: string;
   starting?: boolean;
+  reconnecting?: boolean;
   // Its rate limit refused the last read, so its actions are open.
   refused?: boolean;
 };
@@ -20,6 +23,7 @@ export function noticeForges(
     forge: string;
     staleSince?: string;
     starting?: boolean;
+    startingReason?: string;
     cause?: string;
     reachable?: boolean;
     errorKind?: string;
@@ -30,8 +34,10 @@ export function noticeForges(
     const hosts = health.filter((f) => f.forge === kind);
     // One refused host leaves the kind's actions open, whatever the others do.
     const refused = hosts.some(wasRefused);
+    const reconnecting = hosts.length > 0 && hosts.every(isReconnecting);
     return {
       ...(refused ? { refused } : {}),
+      ...(reconnecting ? { reconnecting } : {}),
       label: forgeLabelOf(kind),
       staleSince: hosts
         .flatMap((f) => (f.staleSince ? [f.staleSince] : []))

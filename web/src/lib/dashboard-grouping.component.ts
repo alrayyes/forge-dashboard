@@ -177,10 +177,15 @@ test('a filter combined with grouping only clusters the repos that still have ma
   await page.elementLocator(titleBox()).fill('Dashboard');
 
   // Two rows from one repo: grouping would make one heading, so the list is
-  // flat and the select is not drawn (#4680).
+  // flat and the option is disabled (#6171).
   await expect.poll(rows).toBe(2);
   expect(headings()).toHaveLength(0);
-  await expect.element(groupSelect()).not.toBeVisible();
+  await expect.element(groupSelect()).toBeVisible();
+  expect(
+    (groupSelect() as HTMLSelectElement).querySelector<HTMLOptionElement>(
+      'option[value="repo"]',
+    )?.disabled,
+  ).toBe(true);
 });
 
 test('switching back to no grouping returns to the flat list', async () => {

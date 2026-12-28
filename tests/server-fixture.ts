@@ -176,10 +176,41 @@ async function startServer(): Promise<Started> {
   throw last;
 }
 
+// Wider screens draw the Filters button too (#5896), so its being there no
+// longer says whether it opens a sheet. The width does.
+export function filtersInSheet(page: Page): Promise<boolean> {
+  return page.evaluate(
+    () =>
+      window.matchMedia(
+        '(width <= 760px), (max-height: 440px) and (orientation: landscape)',
+      ).matches,
+  );
+}
+
 export const test = base.extend<
-  { signedIn: undefined; freshServer: { baseURL: string } },
+  {
+    signedIn: undefined;
+    freshServer: { baseURL: string };
+    filtersLeftOpen: boolean;
+  },
   { server: E2EServer }
 >({
+  // Above phone width the list pages' filters are shut on a first visit
+  // (#5896). Most specs are about the filters themselves, so they start as a
+  // reader who left them open. A spec about the Filters button turns this off.
+  filtersLeftOpen: [true, { option: true }],
+
+  context: async ({ context, filtersLeftOpen }, use) => {
+    if (filtersLeftOpen) {
+      await context.addInitScript(() => {
+        const key = 'forge-board-filters-open';
+        if (window.localStorage.getItem(key) === null)
+          window.localStorage.setItem(key, 'yes');
+      });
+    }
+    await use(context);
+  },
+
   server: [
     async ({ browser }, use) => {
       const started = await startServer();

@@ -29,6 +29,12 @@
   const lead = $derived(autoMerge?.words?.[0]);
   const rest = $derived(autoMerge?.words?.slice(1) ?? []);
   const said = $derived(Boolean(autoMerge?.words?.length || autoMerge?.note));
+  // What the offer already names (a Stopped reason) is read before the words.
+  const described = $derived(
+    [autoMerge?.describedby, "dialog-auto-merge-note"]
+      .filter(Boolean)
+      .join(" "),
+  );
 </script>
 
 <section
@@ -41,9 +47,7 @@
     {#if autoMerge}
       <div class="details-automation-row details-auto-merge-switch">
         {@render autoMergeSwitch(
-          said
-            ? { ...autoMerge, describedby: "dialog-auto-merge-note" }
-            : autoMerge,
+          said ? { ...autoMerge, describedby: described } : autoMerge,
         )}
         {#if said}
           <p id="dialog-auto-merge-note" class="details-auto-merge">

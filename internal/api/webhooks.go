@@ -26,17 +26,34 @@ const maxWebhookBodyBytes = 5 << 20 // 5 MiB
 // handleGitHubWebhook verifies a GitHub repository webhook delivery
 // against its signature header and triggers an immediate refresh when
 // webhookToken matches. The headers are read by the github adapter.
-func handleGitHubWebhook(appCtx context.Context, store *settings.Store, service *dashboard.Service, warmUp func(context.Context), installations *installationHandler, events EventRecorder, closedPulls *dashboard.ClosedPullRequests) http.HandlerFunc {
+func handleGitHubWebhook(appCtx context.Context, store *settings.Store, service *dashboard.Service, warmUp func(context.Context), installations *installationHandler, events EventRecorder, closedPulls *dashboard.ClosedPullRequests, scheduled dashboard.ScheduledRunRecorder, approvals dashboard.ApprovalRecorder, reported chan<- struct{}, ownLogin func(context.Context) string) http.HandlerFunc {
+	// Who the viewer is, is only known here, past what the adapter reads.
+	read := func(h http.Header, body []byte) dashboard.Delivery {
+		d := github.ReadDelivery(h, body)
+		if d.Change != nil && d.Change.QueueExit != nil {
+			quietOwnQueueExit(d.Change, ownLogin(appCtx))
+		}
+
+		return d
+	}
+
 	return handleWebhook(appCtx, store, service, warmUp, dashboard.ForgeGitHub,
-		github.WebhookSignature, github.WebhookDelivery, github.ReadDelivery, installations, events, closedPulls)
+		github.WebhookSignature, github.WebhookDelivery, read, installations, events, closedPulls, scheduled, approvals, reported)
+}
+
+// quietOwnQueueExit marks a removal from the merge queue the viewer made
+// themselves, which the board says nothing about.
+func quietOwnQueueExit(c *dashboard.RepoChange, login string) {
+	e := c.QueueExit
+	e.Quiet = e.RemovedBy(login)
 }
 
 // handleForgejoWebhook verifies a Forgejo repository webhook delivery and
 // triggers an immediate refresh when webhookToken matches. The headers,
 // including the legacy Gitea-named ones, are read by the forgejo adapter.
-func handleForgejoWebhook(appCtx context.Context, store *settings.Store, service *dashboard.Service, warmUp func(context.Context), events EventRecorder, closedPulls *dashboard.ClosedPullRequests) http.HandlerFunc {
+func handleForgejoWebhook(appCtx context.Context, store *settings.Store, service *dashboard.Service, warmUp func(context.Context), events EventRecorder, closedPulls *dashboard.ClosedPullRequests, scheduled dashboard.ScheduledRunRecorder, approvals dashboard.ApprovalRecorder) http.HandlerFunc {
 	return handleWebhook(appCtx, store, service, warmUp, dashboard.ForgeForgejo,
-		forgejo.WebhookSignature, forgejo.WebhookDelivery, forgejo.ReadDelivery, nil, events, closedPulls)
+		forgejo.WebhookSignature, forgejo.WebhookDelivery, forgejo.ReadDelivery, nil, events, closedPulls, scheduled, approvals, nil)
 }
 
 // deliveryReader is a forge adapter's account of a verified delivery. The
@@ -103,7 +120,7 @@ func settleFromDelivery(service *dashboard.Service, d dashboard.Delivery) {
 // forge fetch along with it. The delivery is acknowledged as soon as it's
 // verified; the refresh it triggers survives the delivery ending either
 // way.
-func handleWebhook(appCtx context.Context, store *settings.Store, service *dashboard.Service, warmUp func(context.Context), forge dashboard.Forge, signatureOf func(http.Header) string, deliveryOf func(http.Header) (id, event string), read deliveryReader, installations *installationHandler, events EventRecorder, closedPulls *dashboard.ClosedPullRequests) http.HandlerFunc {
+func handleWebhook(appCtx context.Context, store *settings.Store, service *dashboard.Service, warmUp func(context.Context), forge dashboard.Forge, signatureOf func(http.Header) string, deliveryOf func(http.Header) (id, event string), read deliveryReader, installations *installationHandler, events EventRecorder, closedPulls *dashboard.ClosedPullRequests, scheduled dashboard.ScheduledRunRecorder, approvals dashboard.ApprovalRecorder, reported chan<- struct{}) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		token := r.PathValue("webhookToken")
 		delivery, event := deliveryOf(r.Header)
@@ -157,8 +174,12 @@ func handleWebhook(appCtx context.Context, store *settings.Store, service *dashb
 		applyMilestoneDelivery(r.Context(), store, service, d.Change)
 		applyAccessDelivery(r.Context(), store, d.Change)
 		applyPackageDelivery(r.Context(), store, d.Change)
+		applyScheduledDelivery(r.Context(), scheduled, service, d.Scheduled)
+		applyApprovalDelivery(r.Context(), approvals, d.Approval)
 		closedPulls.ApplyDelivery(d.Change)
 		code := acknowledgeDelivery(appCtx, w, service, warmUp, forge, d)
+		// After the delivery dropped what was cached, so the watch reads afresh.
+		nudgeReports(reported, d.Change)
 		record(code, installations.nameable(r.Context(), d), d.PullRequest)
 	}
 }

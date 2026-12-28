@@ -1,6 +1,7 @@
 # Find a pull request by number
 
-The title box on the Pull requests, Bots and Releases pages also takes a number.
+The title box on the Pull requests and Bots pages also takes a number, and so
+does the search box on Releases, for the releases waiting to ship.
 `2509` or `#2509` lists the pull requests whose number starts with it, one per
 repo that has it. `25` lists 25, 250, 2509 and so on. The `#` is optional. The
 box still matches titles, so `2024` also finds a pull request with 2024 in its
@@ -20,6 +21,10 @@ request only mentions doesn't count. On Pull requests and Bots the box reads
 It's the same box as the title search, so it's remembered with the other filters
 and **Clear filters** empties it.
 
+The list follows a moment after you stop typing. Press Enter, or empty the box,
+and it updates at once. The same goes for the title box on every page that has
+one.
+
 ## Clear the box
 
 Once the box holds text, a **Clear title filter** button appears inside it, where
@@ -27,9 +32,3 @@ the `/` hint was. The button and Escape, while the box has focus, empty it and
 reset the title filter alone. Other filters stay and focus stays in the box.
 Escape on an empty box does nothing. The Insights title box works the same, and
 so does the search box on Main branches, where the button reads **Clear search**.
-
-## Hiding the box
-
-The title box hides on its own when the other filters leave exactly one row,
-since it has nothing to narrow. It never hides while it holds text, so a query
-that leaves one row can still be edited. It comes back when a second row arrives.

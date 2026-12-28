@@ -129,6 +129,7 @@ describe('chipCounts', () => {
     const filter: MainBranchFilter = {
       status: 'failed',
       forge: 'forgejo',
+      needs: 'all',
       advisories: 'none',
       release: 'all',
       query: 'a',

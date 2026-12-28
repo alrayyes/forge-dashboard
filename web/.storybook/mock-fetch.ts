@@ -30,12 +30,13 @@ function requestUrl(input: RequestInfo | URL): URL {
 }
 
 function answerFrom(route: MockRoute): Promise<Response> {
-  if (route.status === 204)
-    return Promise.resolve(new Response(null, { status: 204 }));
-  const answer = new Response(JSON.stringify(route.body ?? {}), {
-    status: route.status ?? 200,
-    headers: { 'Content-Type': 'application/json', ...route.headers },
-  });
+  const answer =
+    route.status === 204
+      ? new Response(null, { status: 204 })
+      : new Response(JSON.stringify(route.body ?? {}), {
+          status: route.status ?? 200,
+          headers: { 'Content-Type': 'application/json', ...route.headers },
+        });
   const { until } = route;
   if (until) return until.then(() => answer);
   if (!route.delayMs) return Promise.resolve(answer);

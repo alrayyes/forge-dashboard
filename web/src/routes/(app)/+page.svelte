@@ -11,7 +11,11 @@
   import { pipelineTarget } from "#lib/pipeline-target.js";
   import { runSignature } from "#lib/pipeline-live.js";
   import type { Check } from "#lib/pipeline-checks.js";
-  import { healthFacts, splitStaleRows } from "#lib/forge-starting.js";
+  import {
+    healthFacts,
+    splitStaleRows,
+    startingRowsBanner,
+  } from "#lib/forge-starting.js";
   import { announceCauses, type CausesSeen } from "#lib/cause-announcement.js";
   import CiPill from "#lib/ui/CiPill.svelte";
   import ForgeBadge from "#lib/ui/ForgeBadge.svelte";
@@ -33,6 +37,7 @@
   import { catchItemLinks, type ForgeItem } from "#lib/in-app-links.js";
   import { cachedKind, referenceTitle } from "#lib/changelog-references.js";
   import { detailsCache, detailsKey } from "#lib/details-cache.js";
+  import { branchMarkLabel } from "#lib/branch-mark.js";
   import { branchSubject, createBranchRerun } from "#lib/branch-rerun.js";
   import { createRedrawGuard } from "#lib/redraw-guard.js";
   import {
@@ -68,7 +73,7 @@
   import { drawnFallback } from "#lib/ui/dom.js";
   import FilterGroup from "#lib/FilterGroup.svelte";
   import {
-    ClearFiltersButton,
+    SearchActions,
     createFilterSheet,
     DateFilters,
     EmptyResults,
@@ -100,10 +105,7 @@
   import AttrChip from "#lib/ui/AttrChip.svelte";
   import FailedJobChips from "#lib/ui/FailedJobChips.svelte";
   import AttrIcon from "#lib/ui/AttrIcon.svelte";
-  import {
-    deployedLine,
-    failedDeployments,
-  } from "#lib/main-branches-deployed.js";
+  import { deployedLine } from "#lib/main-branches-deployed.js";
   import PullRequestDetailsDialog from "#lib/PullRequestDetailsDialog.svelte";
   import FirstRefreshStatus from "#lib/FirstRefreshStatus.svelte";
   import ListSkeleton from "#lib/ListSkeleton.svelte";
@@ -149,9 +151,9 @@
     DEFAULT_FILTER,
     duration,
     chipCounts,
-    offeredForges,
     offeredStatuses,
     authorOptions,
+    sharedAuthor,
     branchChoiceGroups,
     committedOffered,
     isFiltered,
@@ -171,6 +173,7 @@
     type MainBranch,
     type MainBranches,
     type MainBranchFilter,
+    type NeedsFilter,
     branchNavCount,
     branchKey,
     type BranchPill,
@@ -197,16 +200,12 @@
   import PackagePill from "#lib/ui/PackagePill.svelte";
   import RefChip from "#lib/ui/RefChip.svelte";
   import Marked from "#lib/ui/Marked.svelte";
+  import StateRail from "#lib/ui/StateRail.svelte";
   import { createMarkFlash } from "#lib/mark-flash.js";
   import { fitMarkedCuts } from "#lib/fit-marked-cuts.js";
   import { sliceMarks } from "#lib/search-marks.js";
   import {
-    hideNeedsYou,
-    unhideNeedsYou,
-    type HideItem,
-    createAccessChanges,
     createOfflineRunners,
-    createPushMirrors,
     createSecretAlerts,
     leakedKeyCount,
     alertPillText,
@@ -216,26 +215,24 @@
     reportsOf,
     secretsOf,
     createVulnerabilityReports,
-    NeedsYou,
     isWaitingForRunner,
     noRunnerNotice,
     pollWhileVisible,
     runnerHolding,
     waitedFor,
-    waitingRunCount,
     waitingSince,
-    type AccessChange,
     type OfflineRunner,
-    type PushMirror,
     type SecretAlert,
-    syncPushMirrors,
     type VulnerabilityReport,
   } from "#lib/features/needs-you/index.js";
+  import NeedsYouChip from "#lib/NeedsYouChip.svelte";
+  import { forgeNotices } from "#lib/forge-notices.svelte.js";
   import { checkFeed } from "#lib/check-feed.js";
   import { createWarmer, intentOn } from "#lib/prefetch.js";
   import type { AdvisoryRead } from "#lib/advisories-dialog.js";
   import { dropFromAddress } from "#lib/features/details/index.js";
   import {
+    movedTapAddress,
     parseTapTarget,
     type TapTarget,
   } from "#lib/features/notifications/index.js";
@@ -248,7 +245,7 @@
   import { createRowWatcher } from "#lib/row-watcher.js";
 
   let data = $state<MainBranches | null>(null);
-  // What can't wait, drawn above the branches whatever the filter.
+  // What a row says about its repository besides its own run.
   let secretAlerts = $state.raw<SecretAlert[]>([]);
   // False until the first read lands, so the Branches key keeps the snapshot's
   // count instead of being overridden by the empty default.
@@ -273,42 +270,17 @@
   const readOfflineRunners = createOfflineRunners(
     (runners) => (offlineRunners = runners),
   );
-  let accessChanges = $state.raw<AccessChange[]>([]);
-  const readAccessChanges = createAccessChanges(
-    (changes) => (accessChanges = changes),
-  );
   // The package versions webhooks reported; a row keeps those of its release.
   // Null until read, so a saved package pick doesn't empty the list first.
   let packages = $state.raw<PublishedPackage[] | null>(null);
   const readPackages = createPackages((list) => (packages = list));
-  let pushMirrors = $state.raw<PushMirror[]>([]);
-  const readPushMirrors = createPushMirrors(
-    (mirrors) => (pushMirrors = mirrors),
-  );
-  const readNeedsYou = () => {
+  const readRowFacts = () => {
     readSecretAlerts();
     readVulnerabilityReports();
     readCodeAlerts();
-    readPushMirrors();
     readOfflineRunners();
-    readAccessChanges();
     readPackages();
   };
-  // The server republishes after a hide, and the lists are asked for afresh so
-  // the card agrees without waiting for that.
-  async function answerNeedsYou(sent: Promise<boolean>) {
-    const kept = await sent;
-    if (kept) readNeedsYou();
-    return kept;
-  }
-  // A repository that syncs again is asked for afresh, so its line goes.
-  async function syncMirrors(fullName: string) {
-    const mirror = pushMirrors.find((m) => m.fullName === fullName);
-    if (!mirror) return { result: "failed" as const };
-    const result = await syncPushMirrors(mirror.forge, fullName);
-    if (result.result !== "failed") readPushMirrors();
-    return result;
-  }
   // What the failed read says, in the wording the other pages use (#3272).
   let failure = $state<string | null>(null);
   // The rerun control could not be redrawn on the last poll.
@@ -390,8 +362,6 @@
     sortMainBranches(withSnapshotRuns(data?.branches ?? []), sort),
   );
   const branches = $derived(withLiveJobs(refreshed, liveLists));
-  // Every row, not the filtered ones: a failure needs you whatever is picked.
-  const failedDeploys = $derived(failedDeployments(branches));
   // Repos that refresh on a schedule (#4028), from the layout's dashboard read.
   const pollingRepos = $derived(
     (dashboardRead.data?.repos ?? []) as Parameters<typeof isPollingOnly>[0][],
@@ -507,8 +477,8 @@
       ]),
     ].sort((a, z) => a.localeCompare(z)),
   );
-  // The Author pick is the list pages' own control (#6163). With one author
-  // there is nothing to narrow, so it hides unless one is picked.
+  // The Author pick is the list pages' own control (#6163). It hides only with
+  // no author to list and none picked (#6171).
   const authors = $derived(authorOptions(scoped, filter));
   const ages = $derived(committedOffered(scoped, filter));
   let authorControl = $state.raw<PickFilterControl>();
@@ -536,17 +506,17 @@
   $effect(() => {
     if (!authorControl || !authorHost) return;
     const picked = parsePick(filter.author);
-    authorControl.render(authors, picked);
+    authorControl.render(authors, picked, sharedAuthor(scoped, filter));
     authorHost.hidden = !(
       picked.length > 0 ||
-      (authors.length > 1 && scoped.length > 1) ||
+      authors.length > 0 ||
       authorHost.contains(document.activeElement)
     );
   });
-  // A forge pill is offered only when clicking it would show
-  // something, and the active one stays (#1427).
+  // An alerts choice no row would show under is dimmed (#1427).
   const statusOffered = $derived(offeredStatuses(scoped, filter));
-  const forgeOffered = $derived(offeredForges(scoped, filter));
+  // Every forge set up, so only configuration hides the group (#6171).
+  const configuredForges = $derived(forgeIds());
   const advisoryOffered = $derived(offeredAdvisories(scoped, filter));
   // The forges whose advisories can't be read at all, each with the one cause
   // its rows share, so the notices come from the rows, not from a forge's name.
@@ -769,6 +739,8 @@
         const row = latest(b);
         return row.status === "failed" ? row.runUrl : undefined;
       },
+      // Held runs are the ones the checks mark approvable.
+      approve: { forge: b.forge, fullName: b.fullName, repoUrl: b.url },
       // A branch has no allowed-actions list: Cancel run is offered for each
       // run the checks name as going.
       cancel: { forge: b.forge, fullName: b.fullName },
@@ -1039,6 +1011,10 @@
     filter.forge = forge;
     save(["forge"]);
   }
+  function setNeeds(needs: NeedsFilter) {
+    filter.needs = needs;
+    save(["needs"]);
+  }
   function setAdvisories(advisories: AdvisoryFilter) {
     filter.advisories = advisories;
     save(["advisories"]);
@@ -1089,8 +1065,8 @@
     save(["query"], true);
     flashMarks();
   }
-  // Where a reset leaves focus (#6126): the pill, or on a phone with the sheet
-  // shut, where no pill is drawn, the Filters button (#6820).
+  // Where a reset leaves focus (#6126): the pill, or where no pill is drawn (the
+  // filters shut, #5896, or the phone's sheet, #6820) the Filters button.
   const drawn = (el: HTMLElement | null) =>
     el && el.getClientRects().length > 0
       ? el
@@ -1111,6 +1087,7 @@
         {
           status: () => setStatus("all"),
           forge: () => setForge("all"),
+          needs: () => setNeeds("all"),
           advisories: () => setAdvisories("all"),
           release: () => setRelease("all"),
           package: () => setPackage("all"),
@@ -1128,6 +1105,7 @@
         {
           status: selectedPill("mb-status"),
           forge: selectedPill("mb-forge"),
+          needs: selectedPill("mb-needs"),
           advisories: selectedPill("mb-advisories"),
           release: selectedPill("mb-release"),
           package: selectedPill("mb-package"),
@@ -1143,6 +1121,7 @@
     save([
       "status",
       "forge",
+      "needs",
       "advisories",
       "release",
       "package",
@@ -1180,6 +1159,7 @@
       filter.package,
       filter.author || "all",
       filter.committed || "all",
+      filter.needs,
     ].filter((pick) => pick !== "all").length;
     filterSheet?.render({
       filters: inSheet,
@@ -1254,7 +1234,6 @@
   });
 
   $effect(() => pollWhileVisible(readOfflineRunners));
-
   // A plain click opens the item here; a modified or middle one is the
   // browser's (#6150). A row redrawn while the dialog is open can lose the
   // number, so focus falls back to the repository link.
@@ -1377,6 +1356,11 @@
   });
 
   onMount(() => {
+    const moved = movedTapAddress(window.location.search);
+    if (moved) {
+      window.location.replace(moved);
+      return;
+    }
     saved = loadState();
     filter = filterFromState(saved.branches);
     sort = mainSortFrom(saved.branches?.sort);
@@ -1405,7 +1389,7 @@
       loading = false;
     }
     load(!heldRows);
-    readNeedsYou();
+    readRowFacts();
     dismissed = dismissedNotices(localStorage);
     void readUnaccepted().then((got) => {
       unaccepted = got;
@@ -1413,13 +1397,17 @@
     // A gap in the stream may have held a change to either.
     const catchUp = () => {
       load();
-      readNeedsYou();
+      readRowFacts();
+      void forgeNotices.read();
     };
     const unfollow = followMainBranchPage({
       onPage: (page) => apply(page),
       onDown: catchUp,
       onUp: catchUp,
-      onNeedsYou: readNeedsYou,
+      onNeedsYou: () => {
+        readRowFacts();
+        void forgeNotices.read();
+      },
       onStream: connection.hooks.streamDown,
     });
     return () => {
@@ -1523,18 +1511,11 @@
       padding: 12px 16px;
       background: var(--surface);
       border: 1px solid var(--border);
-      border-left: 4px solid var(--neutral);
+      /* The rail (StateRail) lies on this edge and paints it (#6930). */
+      position: relative;
+      border-left: 4px solid transparent;
       border-radius: var(--radius);
       box-shadow: var(--shadow);
-    }
-    .mb-row[data-status="failed"] {
-      border-left-color: var(--critical);
-    }
-    .mb-row[data-status="running"] {
-      border-left-color: var(--accent);
-    }
-    .mb-row[data-status="passed"] {
-      border-left-color: var(--good);
     }
     .mb-commit {
       grid-area: commit;
@@ -1561,6 +1542,10 @@
     .mb-meta {
       min-width: 0;
       max-width: 100%;
+    }
+    .mb-approve {
+      margin-left: auto;
+      align-self: center;
     }
     .mb-who {
       grid-area: who;
@@ -1963,20 +1948,6 @@
       {/snippet}
     </SectionHeader>
   {/snippet}
-  <NeedsYou
-    alerts={secretAlerts}
-    reports={vulnerabilityReports}
-    runners={offlineRunners}
-    deployments={failedDeploys}
-    waitingRuns={(runner) => waitingRunCount(runner, branches)}
-    access={accessChanges}
-    mirrors={pushMirrors}
-    onSync={syncMirrors}
-    ago={relativeTime}
-    onhide={(items: HideItem[], days?: number) =>
-      answerNeedsYou(hideNeedsYou(items, days))}
-    onrestore={(items: HideItem[]) => answerNeedsYou(unhideNeedsYou(items))}
-  />
   {#if !barShown}
     <div class="mb-panel">{@render header(false)}</div>
   {/if}
@@ -2034,12 +2005,7 @@
   {:else if data}
     {#if startingRows.length > 0}
       <div class="mb-banner" role="status" data-testid="starting-banner">
-        <p>
-          The app is starting up, so {startingRows.length === 1
-            ? "1 repository shows"
-            : `${startingRows.length} repositories show`} the status saved by the
-          last run until the first refresh answers. Those rows are marked stale.
-        </p>
+        <p>{startingRowsBanner(startingRows, data.forges ?? [])}</p>
       </div>
     {/if}
     {#if staleRows.length > 0}
@@ -2079,7 +2045,7 @@
         </div>
       {/if}
     {:else}
-      {#if allGreen && secretAlerts.length === 0 && vulnerabilityReports.length === 0 && offlineRunners.length === 0 && failedDeploys.length === 0 && accessChanges.length === 0 && pushMirrors.length === 0}
+      {#if allGreen}
         <div class="mb-note good" data-testid="all-green">
           <p>Every default branch is passing.</p>
         </div>
@@ -2092,7 +2058,7 @@
         onpress={() => (onlyPolling = !onlyPolling)}
       />
 
-      <div class="filter-bar mb-bar" {@attach wireFilterSheet}>
+      <div class="filter-bar mb-bar folds" {@attach wireFilterSheet}>
         {@render header(true)}
         <!-- The search leads the bar, as on the list pages (#5870). -->
         <div class="filter-bar-top">
@@ -2144,9 +2110,32 @@
               onchange={setSort}
             />
           </div>
+          <SearchActions
+            clear={{
+              disabled: !isFiltered(filter) && !onlyPolling,
+              onclick: clearFilters,
+            }}
+          />
         </div>
         <!-- On a phone these move into the Filters sheet while it is open. -->
         <div class="filter-controls" id="filter-controls">
+          <FilterGroup label="Show" id="mb-needs">
+            <FilterPill
+              hidden={groups.needs.shared !== undefined}
+              pressed={groups.needs.pressed("all")}
+              onclick={() => setNeeds("all")}
+            >
+              All
+            </FilterPill>
+            <FilterPill
+              pressed={groups.needs.pressed("you")}
+              count={chips.needs.you}
+              noMatch={chips.needs.you === 0 && !groups.needs.pressed("you")}
+              onclick={() => groups.needs.press("you", setNeeds)}
+            >
+              Needs you
+            </FilterPill>
+          </FilterGroup>
           <StatusPills
             offered={statusOffered}
             counts={chips.status}
@@ -2154,7 +2143,11 @@
             shared={groups.status.shared}
             onselect={setStatus}
           />
-          <FilterGroup label="Forge" id="mb-forge">
+          <FilterGroup
+            label="Forge"
+            id="mb-forge"
+            hidden={configuredForges.length < 2}
+          >
             <FilterPill
               hidden={groups.forge.shared !== undefined}
               pressed={groups.forge.pressed("all")}
@@ -2162,11 +2155,13 @@
             >
               All
             </FilterPill>
-            {#each forgeIds().filter( (f) => forgeOffered.has(f) ) as forge (forge)}
+            {#each configuredForges as forge (forge)}
               <FilterPill
                 {forge}
                 pressed={groups.forge.pressed(forge)}
                 count={chips.forge[forge]}
+                noMatch={chips.forge[forge] === 0 &&
+                  !groups.forge.pressed(forge)}
                 onclick={() => groups.forge.press(forge, setForge)}
               >
                 {forgeLabelOf(forge)}
@@ -2239,7 +2234,7 @@
                 Any
               </FilterPill>
               {#each packageTypes as type (type)}
-                {@const count = chips.package.types[type] ?? 0}
+                {const count = $derived(chips.package.types[type] ?? 0)}
                 <FilterPill
                   pressed={groups.package.pressed(type)}
                   {count}
@@ -2273,23 +2268,6 @@
             onchange={setCommitted}
           />
         </div>
-        <div class="result-bar" id="result-bar">
-          <button
-            type="button"
-            class="filters-trigger"
-            id="filters-button"
-            aria-haspopup="dialog"
-            aria-expanded="false"
-            aria-controls="filter-sheet"
-          >
-            Filters
-          </button>
-          <ClearFiltersButton
-            id="clear-filters-button"
-            disabled={!isFiltered(filter) && !onlyPolling}
-            onclick={clearFilters}
-          />
-        </div>
         <span
           class="sr-only"
           role="status"
@@ -2314,23 +2292,27 @@
           {@attach openMarkedCuts}
         >
           {#each shown.rows as b (rowKey(b))}
-            {@const adv = advisoryPill(b.advisories)}
-            {@const leaked = secretsOf(secretAlerts, b.forge, b.fullName)}
-            {@const reported = reportsOf(
-              vulnerabilityReports,
-              b.forge,
-              b.fullName,
+            {const adv = $derived(advisoryPill(b.advisories))}
+            {const leaked = $derived(
+              secretsOf(secretAlerts, b.forge, b.fullName),
             )}
-            {@const scanned = codeAlertsOf(codeAlerts, b.forge, b.fullName)}
-            {@const pillText = alertPillText(
-              {
-                secrets: leaked.length,
-                reports: reported.length,
-                code: scanned.length,
-              },
-              adv?.text,
+            {const reported = $derived(
+              reportsOf(vulnerabilityReports, b.forge, b.fullName),
             )}
-            {@const model = branchRowModel(b)}
+            {const scanned = $derived(
+              codeAlertsOf(codeAlerts, b.forge, b.fullName),
+            )}
+            {const pillText = $derived(
+              alertPillText(
+                {
+                  secrets: leaked.length,
+                  reports: reported.length,
+                  code: scanned.length,
+                },
+                adv?.text,
+              ),
+            )}
+            {const model = $derived(branchRowModel(b))}
             <li
               class="mb-row"
               data-testid="main-branch-row"
@@ -2394,6 +2376,7 @@
                     />
                   </a>
                 </span>
+                <NeedsYouChip tone="red" label={branchMarkLabel(b)} />
                 {#if pollingKeys.has(rowKey(b))}<span
                     class="mb-chip mb-polling"
                     data-testid="polling-only-chip"
@@ -2421,7 +2404,7 @@
                     ).reason}
                   </InfoButton>{/if}
                 {#if b.latestRelease && httpHref(b.latestRelease.url)}
-                  {@const release = b.latestRelease}
+                  {const release = $derived(b.latestRelease)}
                   <!-- A native button, as the CI pill is: it opens the
                       release dialog, which carries the link to the forge. -->
                   <RefChip
@@ -2530,7 +2513,7 @@
                 {#if b.status === "none"}
                   <p class="mb-none">No run was found for this branch.</p>
                 {:else}
-                  {@const holder = runnerHolding(b, offlineRunners)}
+                  {const holder = $derived(runnerHolding(b, offlineRunners))}
                   {#if holder}
                     <p class="mb-waiting">
                       {noRunnerNotice} Waiting for {waitedFor(
@@ -2567,9 +2550,21 @@
                   </p>
                   {@render unreleasedNote(b)}
                   {@render deployedNote(b)}
+                  {#if b.status === "awaiting_approval" && model}
+                    <button
+                      type="button"
+                      class="row-action row-action-outlined mb-approve"
+                      aria-haspopup="dialog"
+                      aria-label="Approve held runs of {b.fullName}"
+                      onclick={(event) => openPipeline(b, event.currentTarget)}
+                    >
+                      Approve
+                    </button>
+                  {/if}
                 </div>
               </div>
               <div class="mb-who">{@render whoAndWhen(b)}</div>
+              <StateRail />
             </li>
           {/each}
         </ul>
@@ -2621,7 +2616,7 @@
   subject's own are the only ones. -->
 <!-- Merged work no release holds yet (#8046). -->
 {#snippet unreleasedNote(b: MainBranch)}
-  {@const unreleased = unreleasedLine(b, openPulls)}
+  {const unreleased = $derived(unreleasedLine(b, openPulls))}
   {#if unreleased}
     <p class="mb-unreleased">
       <span class="mb-unreleased-label">Unreleased</span>
@@ -2647,13 +2642,13 @@
 
 <!-- Where the repository is deployed, one entry per environment (#8052). -->
 {#snippet deployedNote(b: MainBranch)}
-  {@const deployed = deployedLine(b)}
+  {const deployed = $derived(deployedLine(b))}
   {#if deployed}
     <p class="mb-deployed">
       <span class="mb-deployed-label">Deployed</span>
       <span class="mb-deployed-list">
         {#each deployed.entries as entry (entry.environment)}
-          <span class="mb-deployed-entry" class:failed={entry.failed}>
+          <span class={["mb-deployed-entry", { failed: entry.failed }]}>
             {#if entry.failed}<svg
                 class="mb-deployed-icon"
                 viewBox="0 0 16 16"
@@ -2702,8 +2697,8 @@
 <!-- Who made the commit and when (#8461). A row with no commit has nobody to
   name, so it keeps only a finished or unfinished run's own line. -->
 {#snippet whoAndWhen(b: MainBranch)}
-  {@const line = whenLine(b)}
-  {@const unfinished = branchTimes(b).unfinished}
+  {const line = $derived(whenLine(b))}
+  {const unfinished = $derived(branchTimes(b).unfinished)}
   {#snippet dated()}<span class="mb-when">
       {#if line}<ActivityDate {...line} />{:else if unfinished}Running{/if}
     </span>{/snippet}
@@ -2728,7 +2723,7 @@
 {/snippet}
 
 {#snippet repoFigures(b: MainBranch)}
-  {@const shown = repoCounts(b)}
+  {const shown = $derived(repoCounts(b))}
   {#if shown.length > 0}
     <span class="mb-counts">
       {#each shown as count (count.icon)}
@@ -2743,22 +2738,22 @@
 {/snippet}
 
 {#snippet commitLine(b: MainBranch, commit: NonNullable<MainBranch["commit"]>)}
-  {@const found = searchMarks(commit.subject, filter.query)}
-  {@const parts = splitRefs(commit.subject)}
-  {#each parts as part, i (i)}{@const at = parts
-      .slice(0, i)
-      .map((p) => p.text)
-      .join("").length}{@const ranges = sliceMarks(
-      found,
-      at,
-      at + part.text.length,
-    )}{@const url = part.number ? itemUrl(b, part.number) : null}{@const done =
-      stateWord(
-        part.number ? refStates[refKey(b, part.number)] : undefined,
-      )}{#if url}<a
+  {const found = $derived(searchMarks(commit.subject, filter.query))}
+  {const parts = $derived(splitRefs(commit.subject))}
+  {#each parts as part, i (i)}{const at = $derived(
+      parts
+        .slice(0, i)
+        .map((p) => p.text)
+        .join("").length,
+    )}{const ranges = $derived(
+      sliceMarks(found, at, at + part.text.length),
+    )}{const url = $derived(
+      part.number ? itemUrl(b, part.number) : null,
+    )}{const done = $derived(
+      stateWord(part.number ? refStates[refKey(b, part.number)] : undefined),
+    )}{#if url}<a
         id="commit-ref-{domRowKey(b)}-{i}"
-        class="mb-ref"
-        class:ref-struck={done}
+        class={["mb-ref", { "ref-struck": done }]}
         href={url}
         target="_blank"
         rel="noopener noreferrer"

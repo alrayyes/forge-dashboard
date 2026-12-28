@@ -20,6 +20,7 @@ import * as Filters from '#lib/filters.js';
 import { carriedOverLock } from '#lib/forge-lock.js';
 import type { LinkedPullRequest } from '#lib/linked-pull-requests.js';
 import type { createListAnnouncer } from '#lib/list-announcer.js';
+import { waitingListed } from '#lib/releases-state.svelte.js';
 import type { wireBoards } from '#lib/wire-boards.js';
 
 type BoardHolds = ReturnType<typeof createBoardHolds<PullRequestItem>>;
@@ -52,9 +53,15 @@ export type BoardRowsPage = {
 };
 
 export function wireBoardRows(page: BoardRowsPage) {
+  // The Releases page has its own filters and keeps the order served (#8065).
+  const releases = () => page.view() === 'releases';
   const prRows = createPullRows<PullRequestItem>({
-    sort: (items) => Filters.sortItems(items, page.sharedState().view.sort),
+    sort: (items) =>
+      releases()
+        ? items
+        : Filters.sortItems(items, page.sharedState().view.sort),
     listed: (item) => {
+      if (releases()) return waitingListed(item);
       const state = page.sharedState();
       return Filters.matchesFilters(item, true, state.shared, state.pr);
     },

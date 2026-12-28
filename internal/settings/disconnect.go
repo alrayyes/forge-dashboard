@@ -57,8 +57,25 @@ func (s *Store) disconnectForge(ctx context.Context, forge string, forgeSession 
 			return unlinkGitHub(ctx, tx)
 		}
 
+		if err := forgetAccessLines(ctx, tx, forge); err != nil {
+			return err
+		}
+
 		return forgetReads(ctx, tx, forge)
 	})
+}
+
+// forgetAccessLines removes forge's access change lines, dismissed ones and
+// their hides included: the next sign-in may be to another instance. GitHub's
+// stay through a disconnect, since its webhook raised them and won't again.
+func forgetAccessLines(ctx context.Context, tx *sql.Tx, forge string) error {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM access_changes WHERE forge = ?`, forge); err != nil {
+		return err //nolint:wrapcheck // inWriteTx names the step
+	}
+	_, err := tx.ExecContext(ctx,
+		`DELETE FROM hidden_needs_you WHERE kind = ? AND forge = ?`, string(HiddenAccessChange), forge)
+
+	return err //nolint:wrapcheck // inWriteTx names the step
 }
 
 // unlinkGitHub drops the client id the token was granted to, and what was read
@@ -87,6 +104,7 @@ func forgetReads(ctx context.Context, tx *sql.Tx, forge string) error {
 		`DELETE FROM webhook_fact_counts WHERE forge = ?`,
 		`DELETE FROM details_cache WHERE forge = ?`, `DELETE FROM releases WHERE forge = ?`,
 		`DELETE FROM release_reads WHERE forge = ?`, `DELETE FROM push_mirror_failures WHERE forge = ?`, `DELETE FROM release_delivered WHERE forge = ?`,
+		`DELETE FROM scheduled_runs WHERE forge = ?`, `DELETE FROM access_baselines WHERE forge = ?`,
 		`DELETE FROM milestones WHERE forge = ?`, `DELETE FROM milestone_reads WHERE forge = ?`, `DELETE FROM milestone_delivered WHERE forge = ?`,
 	} {
 		if _, err := tx.ExecContext(ctx, statement, forge); err != nil {
@@ -99,6 +117,7 @@ func forgetReads(ctx context.Context, tx *sql.Tx, forge string) error {
 	for _, statement := range []string{
 		`DELETE FROM github_app_known_installations`,
 		`DELETE FROM github_app_listing`,
+		`DELETE FROM access_tokens_seen`,
 	} {
 		if _, err := tx.ExecContext(ctx, statement); err != nil {
 			return err //nolint:wrapcheck // inWriteTx names the step

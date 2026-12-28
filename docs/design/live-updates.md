@@ -30,11 +30,13 @@ disturbed, and land the moment it ends: a row action is waiting for its answer
 accepted holds nothing), a pop-up other than the
 pull request pop-up is open, the mouse rests on the list (until you move away,
 close a pop-up or leave the window), keyboard focus is on a control in the
-pull request list (until focus leaves it, as on the issue list; a click on a
-button leaves focus there, so moving the mouse away doesn't release it), or a
-finger has just touched or scrolled
-the page (for about a second). A refresh you asked for (Refresh now, or the one
-after your own merge) lands at once. When rows land ahead of what you are reading,
+list (until focus leaves it, on the pull request and issue lists alike; the
+focus a tap or a click leaves on a button is not keyboard focus and holds
+nothing, though a key press turns it into keyboard focus), a menu or an
+explanation on a row is open, or a finger has just touched or scrolled the
+page (for about a second). Being scrolled down holds nothing. A refresh you
+asked for (Refresh now, or the one after your own merge) lands at once. When
+rows land ahead of what you are reading,
 the page scrolls by the same amount so nothing you can see moves. The pull
 request pop-up itself doesn't hold the board: the list behind it keeps updating,
 and the pop-up follows its own pull request (including a merge result or a
@@ -413,7 +415,8 @@ words go as soon as the service is up.
   1.2.3." prompt naming the loaded and the newest release, with a Reload
   button, shows on every page. An unknown version or a `dev` build is not
   named: the prompt says only what it knows. With both releases known, "What
-  changed" lists their differences from the new release's `changelog.json`,
+  changed" lists their differences from the new release's `changelog.json`
+  (and `changelog-older.json`, when the loaded release is further back),
   merged under one heading per kind. The
   page never reloads by itself, so an open dialog or an unsaved Settings
   change stays as it is.
@@ -824,8 +827,12 @@ pill, no notice above the list, no "Earlier data" chip, "Live" in the list
 control, nothing for a screen reader, and no "starting up" banner on the Main
 branches page. It decides this itself from `staleSince`, so the API sends
 nothing extra, and the actions on those rows stay locked until the forge
-answers. At five minutes and older the wording is as above, since the rows may
-really be old, and a forge past `ForgeFailureThreshold` keeps its unreachable
+answers. A settings change rebuilds the forges without a restart and restores
+the saved rows the same way. Each health then carries `startingReason:
+"reconnect"` instead of `"server_start"`, and the web says the forge is being
+read again ("Reading again"). The server only states the reason. At five minutes
+and older the wording is as above, since the rows may really be old, and a forge
+past `ForgeFailureThreshold` keeps its unreachable
 state whatever the age of its rows. A first fetch that hits its
 three minutes, and a pass skipped behind it, don't change that at first: no error
 kind and no banner. Its late answer is dropped. When `ForgeFailureThreshold` (3)
@@ -1051,8 +1058,8 @@ ignored repos, drafts and hidden ones (even while Show drafts is on or the
 hidden list is open). They are always present, zero when nothing is there.
 
 The API also still sends `navCounts` and `hiddenDraftsByPage`, the same numbers
-grouped by page, and `mainBranchPage`, the same rows as `mainBranches`. The web
-app reads none of them. They stay for a page opened before a deploy.
+grouped by page. The web app reads neither. They stay for a page opened before a
+deploy.
 
 The Branches badge isn't in `countsByKind`. The page counts the default branches
 in `mainBranches`, the same rows the Main branches page lists, so the badge

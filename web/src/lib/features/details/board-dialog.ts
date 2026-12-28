@@ -61,6 +61,8 @@ export type BoardDialogPage = {
     autoMerge: (item: PullRequestItem) => DetailsChrome['autoMerge'];
     // The armed wait in words, for the Auto-merge row; null where none.
     armedWords: (item: PullRequestItem) => string[] | null;
+    // The id of the header's Stopped reason; undefined with no Stopped chip.
+    stoppedReasonId: (item: PullRequestItem) => string | undefined;
     inlineLines: (key: string) => HTMLElement | null;
     ownFailureLines: (item: PullRequestItem) => HTMLElement[];
     // A confirmed conflict: the base it is with and the files it names, which
@@ -497,8 +499,11 @@ export function createBoardDialog(page: BoardDialogPage) {
 
   function autoMergeCard(item: PullRequestItem): DetailsChrome['autoMerge'] {
     const autoMerge = page.chrome.autoMerge(item);
-    const words = autoMerge ? page.chrome.armedWords(item) : null;
-    return autoMerge && words ? { ...autoMerge, words } : autoMerge;
+    if (!autoMerge) return autoMerge;
+    const describedby = page.chrome.stoppedReasonId(item);
+    if (describedby) return { ...autoMerge, describedby };
+    const words = page.chrome.armedWords(item);
+    return words ? { ...autoMerge, words } : autoMerge;
   }
 
   // The failure lines, and above them what the comment did if one went out.

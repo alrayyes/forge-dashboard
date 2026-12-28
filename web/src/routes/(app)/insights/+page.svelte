@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { Schema } from "#lib/data/api.js";
+  import { inOwnTask } from "#lib/own-task.js";
   import { wireClearBox } from "#lib/clear-box.js";
+  import { createSearchPause } from "#lib/search-pause.js";
   import { chartHover, openShareLabel, shareLabel } from "#lib/chart-hover.js";
   import { onDestroy, onMount, untrack } from "svelte";
   import { afterNavigate } from "$app/navigation";
@@ -59,6 +61,7 @@
   } from "#lib/filter-wiring.js";
   import { type PickKey, savePick, SharedPicks } from "#lib/shared-picks.js";
   import type { FilterableItem, SharedFilterState } from "#lib/filters.js";
+  import type { FilterRow } from "#lib/data/filterable-item.js";
   import AgeChart from "#lib/AgeChart.svelte";
   import {
     bucketAges,
@@ -84,6 +87,7 @@
     type RateLimitBudget,
   } from "#lib/rate-limit.js";
   import RateLimitGauge from "#lib/RateLimitGauge.svelte";
+  import ActionsAllowanceCard from "#lib/ActionsAllowanceCard.svelte";
   import { goToSignIn } from "#lib/data/sign-in.js";
 
   // A forge may track REST and GraphQL as two independent budgets (#361). The
@@ -133,9 +137,27 @@
     return insightsIssueFilters(sharedState.issue);
   }
 
+  // The title the charts are filtered by. sharedState holds it as typed, for
+  // the saved copy and Clear filters; the charts follow after a pause (#8710).
+  let appliedTitle = $state("");
+  const applyTitle = () => {
+    appliedTitle = sharedState.shared.title ?? "";
+  };
+  // As text, so a letter in the title box, which changes nothing here, redraws
+  // nothing.
+  const otherPicks = $derived(
+    JSON.stringify({ ...sharedState.shared, title: "" }),
+  );
+
   function chartFilters(): Record<string, string> {
     // Insights has no Milestone control, so a pick saved on Issues is not applied.
-    return { ...sharedState.shared, created: "", updated: "", milestone: "" };
+    return {
+      ...JSON.parse(otherPicks),
+      title: appliedTitle,
+      created: "",
+      updated: "",
+      milestone: "",
+    };
   }
 
   // Ticks so a gauge turns to "resets within a minute", and past exceeded,
@@ -148,7 +170,9 @@
     return () => clearInterval(timer);
   });
 
-  let lastSnapshot = $state<{
+  // Replaced whole, never changed in place. Raw, or every field a filter reads
+  // of every row goes through a proxy (#8710).
+  let lastSnapshot = $state.raw<{
     pullRequests: FilterableItem[];
     issues: FilterableItem[];
     forges: Forge[];
@@ -178,16 +202,20 @@
     dashboardRead.lastError !== null && !dashboardRead.data,
   );
 
-  const prItems = $derived(
-    lastSnapshot.pullRequests.filter((item) =>
-      Filters.matchesFilters(item, true, chartFilters(), undefined),
-    ),
-  );
-  const issueItems = $derived(
-    lastSnapshot.issues.filter((item) =>
-      Filters.matchesFilters(item, false, chartFilters(), issueFilters()),
-    ),
-  );
+  // The filters are put together once a pass, not once a row (#8710).
+  function matching<T extends FilterRow>(
+    items: T[],
+    kind: "issues" | "pulls",
+  ): T[] {
+    const pulls = kind === "pulls";
+    const shared = chartFilters();
+    const extra = pulls ? undefined : issueFilters();
+    return items.filter((item) =>
+      Filters.matchesFilters(item, pulls, shared, extra),
+    );
+  }
+  const prItems = $derived(matching(lastSnapshot.pullRequests, "pulls"));
+  const issueItems = $derived(matching(lastSnapshot.issues, "issues"));
 
   // Whether the filters or the forges left a chart empty (#6202). The
   // Dependency Dashboard checkbox is not counted: it is a standing choice.
@@ -224,6 +252,7 @@
     for (const key of ["forge", "repo", "title", "author", "label"])
       setSharedControl(sharedState, key, "");
     if (titleBox) titleBox.value = "";
+    applyTitle();
     updateSharedFilterOptions();
     Filters.saveState(sharedState);
     // The button goes with the note, so focus moves to what it cleared, or on
@@ -293,22 +322,47 @@
       ? undefined
       : (dashboardRead.data?.generatedAt ?? null);
   const signedOut = () => void goToSignIn();
-  const closedIssues = closedList(readClosedIssues, answered, signedOut);
-  const closedPulls = closedList(readClosedPullRequests, answered, signedOut);
+  // Not before the saved filters are loaded, so a saved title term asks for
+  // the titles at once.
+  let filtersLoaded = $state(false);
+  const readAfter = () => (filtersLoaded ? answered() : undefined);
+  // A title search is the only thing here that reads a closed one's title.
+  const titlesWanted = () => sharedState.shared.title ?? "";
+  const closedIssues = closedList(
+    readClosedIssues,
+    readAfter,
+    signedOut,
+    titlesWanted,
+  );
+  const closedPulls = closedList(
+    readClosedPullRequests,
+    readAfter,
+    signedOut,
+    titlesWanted,
+  );
+  // A list without the titles a search needs isn't ready: its cards would draw
+  // figures that ignore the term (#8702).
+  function closedState({ current }: typeof closedIssues) {
+    const { state, titled, titlesFailed } = current;
+    // The charts wait for titles only once they filter by the term, after the
+    // typing pause; the fetch above starts on the first letter.
+    if (state !== "ready" || titled || !appliedTitle) return state;
+    return titlesFailed ? "failed" : "loading";
+  }
+  const issuesState = $derived(closedState(closedIssues));
+  const pullsState = $derived(closedState(closedPulls));
   // One period for all four cards, so a pick on any of them moves the rest.
   let closePeriod = $state<ClosePeriod>(DEFAULT_CLOSE_PERIOD);
   // What the open tab's Backlog and time cards wait on.
-  const closedKind = $derived(
-    tab === "pull-requests"
-      ? { read: closedPulls.current, plural: "pull requests" }
-      : { read: closedIssues.current, plural: "issues" },
+  const closedKindState = $derived(
+    tab === "pull-requests" ? pullsState : issuesState,
   );
   // The dashboard's status line is done by the time this read runs, so it says
   // its own, and only for a wait long enough to notice (#8453).
   let closedWaited = $state(false);
   $effect(() => {
     closedWaited = false;
-    if (awaiting || closedKind.read.state !== "loading") return;
+    if (awaiting || closedKindState !== "loading") return;
     const timer = setTimeout(
       () => (closedWaited = true),
       FIRST_REFRESH_SHOW_DELAY_MS,
@@ -316,24 +370,10 @@
     return () => clearTimeout(timer);
   });
   const closedIssueItems = $derived(
-    closedIssues.current.items.filter((item) =>
-      Filters.matchesFilters(
-        { ...item, updatedAt: item.closedAt },
-        false,
-        chartFilters(),
-        issueFilters(),
-      ),
-    ),
+    matching(closedIssues.current.items, "issues"),
   );
   const closedPullItems = $derived(
-    closedPulls.current.items.filter((item) =>
-      Filters.matchesFilters(
-        { ...item, updatedAt: item.closedAt },
-        true,
-        chartFilters(),
-        undefined,
-      ),
-    ),
+    matching(closedPulls.current.items, "pulls"),
   );
   // The forge every item on the open tab is on, which the Forge group shows in
   // place of All.
@@ -371,24 +411,32 @@
   // The repo, author and label choices are those of the shown tab's cards
   // (#8418): its open items, and the closed ones its Backlog and time cards
   // count.
-  function optionPool(
+  function poolOf(
+    items: FilterRow[],
     excludeKey: Filters.PoolKey,
     kind: "issues" | "pulls",
-  ): FilterableItem[] {
+  ): FilterRow[] {
     const pulls = kind === "pulls";
-    const closed = (pulls ? closedPulls : closedIssues).current.items;
     return Filters.optionPool(
-      [
-        ...(pulls ? lastSnapshot.pullRequests : lastSnapshot.issues),
-        ...closed.map((item) => ({ ...item, updatedAt: item.closedAt })),
-      ],
+      items,
       pulls,
       chartFilters(),
       excludeKey,
       pulls ? undefined : issueFilters(),
     );
   }
-  // API limits has no bar, so it reads as Issues.
+  const openOf = (kind: "issues" | "pulls") =>
+    kind === "pulls" ? lastSnapshot.pullRequests : lastSnapshot.issues;
+  const optionPool = (excludeKey: Filters.PoolKey, kind: "issues" | "pulls") =>
+    poolOf(
+      [
+        ...openOf(kind),
+        ...(kind === "pulls" ? closedPulls : closedIssues).current.items,
+      ],
+      excludeKey,
+      kind,
+    );
+  // Limits has no bar, so it reads as Issues.
   const shownKind = () => (tab === "pull-requests" ? "pulls" : "issues");
 
   let repoHost: HTMLDivElement | undefined = $state();
@@ -416,13 +464,6 @@
     return forgeIds().map((id) => ({ id, label: forgeLabelOf(id) }));
   });
 
-  // What the Forge group draws, kept from the saved pick and the forges in
-  // scope (#4273, #4615).
-  let forgeOffer = $state<{ hidden: boolean; forges: Set<string> }>({
-    hidden: true,
-    forges: new Set(),
-  });
-
   function pickForge(value: string) {
     setSharedControl(sharedState, "forge", value);
     updateSharedFilterOptions();
@@ -445,32 +486,41 @@
     // A pick may name a closed item only, so none is set aside until both
     // closed reads have answered.
     const settled =
-      closedIssues.current.state !== "loading" &&
-      closedPulls.current.state !== "loading";
+      closedState(closedIssues) !== "loading" &&
+      closedState(closedPulls) !== "loading";
+    // The controls ask for the same pool several times over, each a pass over
+    // every closed item (#8701). Keyed by the filters it is narrowed by, so
+    // that a pick set aside on the way gets a new one.
+    const made = new Map<string, FilterRow[]>();
+    const pooled = (key: Filters.PoolKey, kind: "issues" | "pulls") => {
+      const id = JSON.stringify([kind, { ...chartFilters(), [key]: "" }]);
+      const pool = made.get(id) ?? optionPool(key, kind);
+      made.set(id, pool);
+      return pool;
+    };
     const stalePicks = picks.refresh(
       sharedState,
-      (key) => optionPool(key, shownKind()),
+      (key) => pooled(key, shownKind()),
       holdPicks,
       false,
       {
-        pools: (key) => [
-          ...optionPool(key, "issues"),
-          ...optionPool(key, "pulls"),
-        ],
+        pools: (key) => [...pooled(key, "issues"), ...pooled(key, "pulls")],
         settled,
       },
     );
     if (settled) picksReconciled = true;
+    // Open titles only: an option for each closed one froze the page (#8701).
+    // The box still filters by a closed title typed into it.
     if (!skipTitleSuggestions)
       Filters.populateDatalist(
         sharedTitleDatalist ?? null,
         Filters.distinctValues(
           (item) => item.title,
-          optionPool("", shownKind()),
+          poolOf(openOf(shownKind()), "", shownKind()),
         ),
       );
-    // The Forge filter is offered only while the repos in scope span several
-    // forges, and a pick it would leave active out of sight is dropped (#4273).
+    // A forge pick the repo filter rules out is dropped, so it can't stay
+    // active out of sight (#4273).
     const forgeScope = [
       ...Filters.forgeScope(
         lastSnapshot.pullRequests,
@@ -494,15 +544,6 @@
       sharedState.shared.forge = "";
       syncSharedControlsToState();
     }
-    forgeOffer = Filters.offerForges(
-      new Set(forgeScope.map((item) => item.forge)),
-      sharedState.shared.forge ?? "",
-      new Set(
-        [...lastSnapshot.pullRequests, ...lastSnapshot.issues].map(
-          (item) => item.forge,
-        ),
-      ),
-    );
     // A forge pick no pill offers reads as All (#4171).
     forgePick = Filters.effectiveForge(sharedState.shared.forge);
     if (!holdPicks && (stalePicks || staleForge))
@@ -524,7 +565,9 @@
             (o) => o.value.toLowerCase() === value,
           );
           if (option) c.value = option.value;
-        } else {
+        } else if (c.value.trim().toLowerCase() !== value) {
+          // Only where it says something else: rewriting what is being typed
+          // would drop a trailing space.
           c.value = value;
         }
       });
@@ -535,11 +578,12 @@
   let picksReconciled = false;
 
   // Another tab, or a closed read that answered, changes what is on offer.
+  // The choices follow in a task of their own, after the cards (#8702).
   $effect(() => {
     void tab;
     void closedIssues.current;
     void closedPulls.current;
-    untrack(() => {
+    return inOwnTask(() => {
       if (sharedControlsRestored) updateSharedFilterOptions();
     });
   });
@@ -549,6 +593,10 @@
     updateSharedFilterOptions();
     Filters.saveState(sharedState);
   }
+
+  // The title box filters after a pause in typing (#8710).
+  let titlePause: ReturnType<typeof createSearchPause> | undefined;
+  let callOffChoices: (() => void) | undefined;
 
   function wireFilterBar() {
     picks.mount(
@@ -570,9 +618,27 @@
             col === "label"
           )
             updateSharedFilterOptions();
-          else if (col === "title") updateSharedFilterOptions(true);
           Filters.saveState(sharedState, col);
         };
+        if ((c as HTMLElement).dataset.col === "title") {
+          const pause = createSearchPause(() => {
+            applyTitle();
+            // The choices follow the cards in a task of their own (#8710),
+            // without the suggestions, which would be rebuilt under the typist.
+            callOffChoices?.();
+            callOffChoices = inOwnTask(() => updateSharedFilterOptions(true));
+          });
+          titlePause = pause;
+          c.addEventListener("input", () => {
+            const value = c.value.trim().toLowerCase();
+            setSharedControl(sharedState, "title", value);
+            // saveState debounces the server's copy of the title itself.
+            Filters.saveState(sharedState, "title");
+            pause.typed(value);
+          });
+          c.addEventListener("change", pause.flush);
+          return;
+        }
         c.addEventListener("input", apply);
         c.addEventListener("change", apply);
       });
@@ -588,7 +654,7 @@
     repo: parsePick(sharedState.shared.repo),
     author: parsePick(sharedState.shared.author),
     label: parsePick(sharedState.shared.label),
-    title: sharedState.shared.title ?? "",
+    title: appliedTitle,
     showDependencyDashboard: !hideDependencyDashboard,
   });
 
@@ -632,14 +698,18 @@
 
   let page = -1;
   onDestroy(() => {
+    titlePause?.flush();
+    callOffChoices?.();
     Filters.leavePage(page);
     picks.destroy();
   });
 
   onMount(() => {
     sharedState = Filters.loadState();
+    applyTitle();
     Filters.releaseAllHeld();
     hideDependencyDashboard = sharedState.issue.hideDependencyDashboard === "1";
+    filtersLoaded = true;
     wireFilterBar();
 
     // #353: cross-device reconciliation. Insights and the main dashboard
@@ -649,6 +719,7 @@
     Filters.loadStateFromServer().then((got) => {
       if (page !== Filters.currentPage()) return;
       if (got) Filters.applyServerState(sharedState, got);
+      applyTitle();
       if (got && Filters.hasTouched()) Filters.saveState(sharedState);
       hideDependencyDashboard =
         sharedState.issue.hideDependencyDashboard === "1";
@@ -673,9 +744,11 @@
       if (!data) return;
       settingsHideDependencyDashboard = data.hideDependencyDashboard === true;
       issueSettingsKnown = true;
-      lastSnapshot.pullRequests = (data.pullRequests as FilterableItem[]) || [];
-      lastSnapshot.issues = (data.issues as FilterableItem[]) || [];
-      lastSnapshot.forges = (data.forges as Forge[]) || [];
+      lastSnapshot = {
+        pullRequests: (data.pullRequests as FilterableItem[]) || [],
+        issues: (data.issues as FilterableItem[]) || [],
+        forges: (data.forges as Forge[]) || [],
+      };
       repoLogos = new Map(
         (
           (data.repos as Pick<
@@ -1104,7 +1177,9 @@
   <FirstRefreshStatus pending={showSkeleton} subject="insights" srOnly />
   <!-- Always here, so a screen reader hears it arrive (#8453). -->
   <p class="sr-only" role="status" data-testid="closed-status">
-    {closedWaited ? `Loading closed ${closedKind.plural}…` : ""}
+    {closedWaited
+      ? `Loading closed ${tab === "pull-requests" ? "pull requests" : "issues"}…`
+      : ""}
   </p>
 
   <Tabs
@@ -1168,12 +1243,12 @@
           ></datalist>
         </div>
         <div class="filter-controls" id="filter-controls">
-          <!-- Hidden until the snapshot says more than one forge is in scope, so a
-               single-forge view never draws it and then takes it away (#4273). -->
+          <!-- Only configuration hides it (#6171), so a one-forge setup never
+               draws it, not even before the first read (#4273). -->
           <FilterGroup
             label="Forge"
             id="insights-forge"
-            hidden={forgeOffer.hidden}
+            hidden={forgeList.length < 2}
           >
             <FilterPill
               data-forge-pill=""
@@ -1183,8 +1258,10 @@
             >
               All
             </FilterPill>
-            {#each forgeList.filter( (f) => forgeOffer.forges.has(f.id) ) as forge (forge.id)}
-              {@const open = forgeCounts && (forgeCounts[forge.id] ?? 0)}
+            {#each forgeList as forge (forge.id)}
+              {const open = $derived(
+                forgeCounts && (forgeCounts[forge.id] ?? 0),
+              )}
               <FilterPill
                 data-forge-pill={forge.id}
                 forge={forge.id}
@@ -1262,7 +1339,7 @@
         {#if id === "issues"}
           <BacklogCard
             kind="issues"
-            read={cardRead(closedIssues.current.state)}
+            read={cardRead(issuesState)}
             closed={closedIssueItems}
             open={issueItems}
             filling={closedIssues.current.filling}
@@ -1276,7 +1353,7 @@
 
           <TimeToCloseCard
             kind="issues"
-            read={cardRead(closedIssues.current.state)}
+            read={cardRead(issuesState)}
             items={closedIssueItems}
             filling={closedIssues.current.filling}
             windowDays={closedIssues.current.windowDays}
@@ -1341,9 +1418,8 @@
                 {@attach chartHover}
               >
                 {#each issueRepoRanking.top as entry (Filters.repoKey(entry.forge, entry.repo))}
-                  {@const share = openShareLabel(
-                    entry.count,
-                    issueItems.length,
+                  {const share = $derived(
+                    openShareLabel(entry.count, issueItems.length),
                   )}
                   <li
                     class="rank-row"
@@ -1384,7 +1460,7 @@
         {:else if id === "pull-requests"}
           <BacklogCard
             kind="pulls"
-            read={cardRead(closedPulls.current.state)}
+            read={cardRead(pullsState)}
             closed={closedPullItems}
             open={prItems}
             filling={closedPulls.current.filling}
@@ -1398,7 +1474,7 @@
 
           <TimeToCloseCard
             kind="pulls"
-            read={cardRead(closedPulls.current.state)}
+            read={cardRead(pullsState)}
             items={closedPullItems}
             filling={closedPulls.current.filling}
             windowDays={closedPulls.current.windowDays}
@@ -1467,12 +1543,15 @@
                 {@attach chartHover}
               >
                 {#each CI_STATES as state (state.key)}
-                  {@const count = ciCounts[state.key]}
-                  {@const pct =
-                    prItems.length > 0 ? (count / prItems.length) * 100 : 0}
-                  {@const share = shareLabel(count, prItems.length)}
-                  {@const parts = splitByList(
-                    prItems.filter((item) => ciBarOf(item) === state.key),
+                  {const count = $derived(ciCounts[state.key])}
+                  {const pct = $derived(
+                    prItems.length > 0 ? (count / prItems.length) * 100 : 0,
+                  )}
+                  {const share = $derived(shareLabel(count, prItems.length))}
+                  {const parts = $derived(
+                    splitByList(
+                      prItems.filter((item) => ciBarOf(item) === state.key),
+                    ),
                   )}
                   <div
                     class="ci-bar-row"
@@ -1576,8 +1655,10 @@
                 {@attach chartHover}
               >
                 {#each prRepoRanking.top as entry (Filters.repoKey(entry.forge, entry.repo))}
-                  {@const parts = splitByList(pullsIn(entry))}
-                  {@const share = openShareLabel(entry.count, prItems.length)}
+                  {const parts = $derived(splitByList(pullsIn(entry)))}
+                  {const share = $derived(
+                    openShareLabel(entry.count, prItems.length),
+                  )}
                   <li
                     class="rank-row"
                     data-repo={entry.repo}
@@ -1644,7 +1725,7 @@
               }}
             >
               {#each lastSnapshot.forges as f, i (`${f.forge}#${i}`)}
-                {@const label = forgeLabelOf(f.forge)}
+                {const label = $derived(forgeLabelOf(f.forge))}
                 <div class="rate-limit-row" data-forge={f.forge}>
                   <h3 class="rate-limit-forge-name">
                     <ForgeMark forge={f.forge} />{label}
@@ -1665,6 +1746,8 @@
               {/each}
             </div>
           </div>
+
+          <ActionsAllowanceCard after={answered()} {signedOut} />
         {/if}
       </div>
     {/snippet}

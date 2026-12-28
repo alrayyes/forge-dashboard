@@ -3,6 +3,7 @@ package github_test
 import (
 	"testing"
 
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -43,6 +44,29 @@ func TestReadDelivery_AReleaseCarriesWhatTheDialogShows(t *testing.T) {
 				assert.Equal(t, "## Notes", d.Change.Release.Notes)
 				assert.Equal(t, when, d.Change.Release.PublishedAt)
 			}
+		})
+	}
+}
+
+func TestReadDelivery_AReleaseCarriesItsAuthor(t *testing.T) {
+	t.Parallel()
+
+	const repo = `"repository":{"name":"r","full_name":"o/r","owner":{"login":"o"},"default_branch":"main"}`
+	for name, tc := range map[string]struct {
+		author string
+		want   *dashboard.Person
+	}{
+		"named":    {`{"login":"demo-a","avatar_url":"https://x/a.png"}`, &dashboard.Person{Login: "demo-a", AvatarURL: "https://x/a.png"}},
+		"none":     {`null`, nil},
+		"no login": {`{"avatar_url":"https://x/a.png"}`, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			d := delivery("release", `{"action":"published","release":{"tag_name":"v2","published_at":"`+when+`","author":`+tc.author+`},`+repo+`}`)
+
+			require.NotNil(t, d.Change)
+			require.NotNil(t, d.Change.Release)
+			assert.Equal(t, tc.want, d.Change.Release.Author)
 		})
 	}
 }

@@ -24,6 +24,13 @@ const made = vi.hoisted(() => ({
   statusApi: { name: 'status' },
   deleted: [] as unknown[],
   phone: 'phone',
+  same: null as Rec | null,
+}));
+
+vi.mock('#lib/wire-merge-same.js', () => ({
+  wireMergeSame: (page: Rec) => {
+    made.same = page;
+  },
 }));
 
 vi.mock('#lib/features/actions/index.js', () => ({
@@ -433,4 +440,21 @@ test('a resize writes the one line layout and redraws the notes', async () => {
   made.phone = 'tablet';
   rowsEl.style.width = '300px';
   await vi.waitFor(() => expect(later).toHaveBeenCalled());
+});
+
+test("a same-title group merges with the row's own offer and the shown head", () => {
+  const { rowsEl } = setup();
+  const same = made.same as Rec;
+  expect(same.root).toBe(rowsEl);
+  made.mergeApi.mergeOffer = () => 'the offer';
+  made.mergeApi.mergeActionCell = (item: Rec) => item.settled ?? null;
+  const sent: unknown[] = [];
+  made.mergeApi.mergeShown = (...args: unknown[]) => sent.push(args);
+  expect(same.offer({ allowedActions: [{ action: 'merge' }] })).toBe(
+    'the offer',
+  );
+  // A row found already merged draws a badge in place of Merge.
+  expect(same.offer({ settled: 'a badge' })).toBeNull();
+  same.merge('item', 'sha');
+  expect(sent).toEqual([['item', null, { head: 'sha' }]]);
 });

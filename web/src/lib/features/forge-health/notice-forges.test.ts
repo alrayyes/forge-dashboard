@@ -83,3 +83,18 @@ test('a refresh counts as refused only with budgets reported, on any host', () =
       .refused,
   ).toBe(true);
 });
+
+test('marks a forge being read again when every one of its hosts is', () => {
+  const again = { starting: true, startingReason: 'reconnect' };
+  const [a, b] = noticeForges(
+    ['github', 'forgejo'],
+    [
+      { forge: 'github', ...again },
+      { forge: 'forgejo', ...again },
+      { forge: 'forgejo', starting: true, startingReason: 'server_start' },
+    ],
+  );
+
+  expect(a.reconnecting).toBe(true);
+  expect(b.reconnecting).toBeFalsy();
+});

@@ -211,6 +211,9 @@ type Aggregator struct {
 	// which open the details dialogs with no forge read.
 	heldItems heldItemStore
 
+	// reconnect is set when this Aggregator was not built by a server start,
+	// see WithReconnect.
+	reconnect bool
 	// snapCache keeps the snapshot across restarts; nil keeps it in memory
 	// only. restored is set when the snapshot started from it, so a page
 	// has something to show without waiting for the first refresh.
@@ -277,7 +280,9 @@ type Aggregator struct {
 	heldRefreshes     heldNotes
 	branchStatus      branchNotes
 	reviewRequests    ReviewRequestRecorder
+	observer          func(Snapshot)
 	securityAlerts    SecurityAlertRecorder
+	ownLogin          func(ctx context.Context, forge Forge) string
 }
 
 // WithCIPollInterval sets the base interval PollCI spaces its polls from,
@@ -585,6 +590,9 @@ func (a *Aggregator) send(snap Snapshot) {
 	snap.SecretAlertsRevision = a.secretRevision.Load()
 	snap.Publication = a.publications.Add(1)
 	a.scheduled.observe(snap, a.Republish)
+	if a.observer != nil {
+		a.observer(snap)
+	}
 	for ch := range a.subs {
 		select {
 		case <-ch:
@@ -778,6 +786,7 @@ func (a *Aggregator) fetchRepo(ctx context.Context, refresher RepoRefresher, for
 		var branchOK bool
 		prs, issues, err := refresher.FetchRepo(tallied, owner, name, fullName)
 		if err == nil {
+			a.explainQueueExits(tallied, forge, prs)
 			branch, branchOK = a.fetchMainBranch(tallied, refresher, forge, owner, name, fullName)
 		}
 		// Charged for the read alone, failed or not, before the merge goes on
@@ -1160,6 +1169,7 @@ func (a *Aggregator) fetchOne(ctx, fetchCtx context.Context, f *flight, src Sour
 	func() {
 		defer a.fetching[f.i].Store(false)
 		res = src.Fetch(a.reportingHookChecks(fetchCtx))
+		a.explainQueueExits(fetchCtx, src.Forge(), res.PullRequests)
 	}()
 	a.logFetchOutcome(!f.in(flightWaited) || fetchCtx.Err() != nil, f, src.Forge(), res)
 	if f.deliver(answers, res) == flightLeft {
@@ -1556,6 +1566,7 @@ func endStarting(h ForgeHealth) ForgeHealth {
 		return h
 	}
 	h.Starting = false
+	h.StartingReason = ""
 
 	return markUnreachable(h)
 }
@@ -1699,8 +1710,13 @@ func rowsRead(results []sourceResult) readRows {
 }
 
 // retire marks the Aggregator as replaced: a refresh that finishes after this
-// saves and publishes nothing.
-func (a *Aggregator) retire() { a.retired.Store(true) }
+// saves and publishes nothing, and the access pass stops.
+func (a *Aggregator) retire() {
+	a.retired.Store(true)
+	if w := a.accessWatch; w != nil {
+		w.stop()
+	}
+}
 
 // publish tells the subscribers about snap and saves it for the next start.
 func (a *Aggregator) publish(ctx context.Context, snap Snapshot) {
@@ -2241,6 +2257,7 @@ func clearMarkWhenFresh(forges []ForgeHealth, repos []Repo, forge Forge) (out []
 	}
 	out = slices.Clone(forges)
 	out[i].Starting = false
+	out[i].StartingReason = ""
 	out[i].Cause = ""
 	out[i].RowsReadAt = nil
 	out[i].Reachable = true

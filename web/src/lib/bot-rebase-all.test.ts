@@ -159,7 +159,7 @@ describe('labels', () => {
   });
 
   test('with none, the button reads plain and the summary says why', () => {
-    expect(rebaseAllLabel(0)).toBe('Rebase all');
+    expect(rebaseAllLabel(0)).toBe('Auto-rebase all…');
     expect(summaryLine(0, 9)).toBe('Nothing is out of date.');
   });
 

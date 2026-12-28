@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { cdp, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import Insights from '../routes/(app)/insights/+page.svelte';
+import { closedKindOf, compactClosed } from './closed-compact-fixture';
 import {
   dashboardRead,
   resetDashboardRead,
@@ -53,16 +54,16 @@ const closedIssue = (hours: number, agoHours = 1, extra: object = {}) => ({
   ...extra,
 });
 
-// What `GET /api/v1/issues/closed` answers, or a failure of it.
+// What the closed issues' read answers, or a failure of it.
 const serveClosed = (
   answer: { items: object[]; filling?: boolean } | 'fails',
 ) => {
   window.fetch = ((input: RequestInfo | URL) =>
     Promise.resolve(
-      String(input).endsWith('/api/v1/issues/closed')
+      closedKindOf(input) === 'issues'
         ? answer === 'fails'
           ? new Response('', { status: 500 })
-          : Response.json({ windowDays: 90, filling: false, ...answer })
+          : compactClosed(input, answer.items, answer.filling)
         : new Response('{}', { status: 404 }),
     )) as unknown as typeof fetch;
 };
@@ -132,7 +133,7 @@ const headings = () =>
 // The middle of the page, where unhover goes, can be a chart row.
 const pointerAway = () =>
   userEvent.hover(document.querySelector('h1') as Element);
-const showTab = (name: 'Issues' | 'Pull requests' | 'API limits') =>
+const showTab = (name: 'Issues' | 'Pull requests' | 'Limits') =>
   page.getByRole('tab', { name }).click();
 const bothKinds = {
   pullRequests: [pull('foundry', 1)],
@@ -145,7 +146,7 @@ test.each([
   ['nonsense', 'Issues'],
   ['issues', 'Issues'],
   ['pull-requests', 'Pull requests'],
-  ['api-limits', 'API limits'],
+  ['api-limits', 'Limits'],
 ])('the address #%s opens the %s tab', async (tab, name) => {
   await open({ ...bothKinds, tab });
   await expect.poll(selectedTab).toBe(name);
@@ -169,7 +170,7 @@ test('each tab holds its own cards, and choosing one changes the address', async
       'Busiest repos',
     ]);
 
-  await page.getByRole('tab', { name: 'API limits' }).click();
+  await page.getByRole('tab', { name: 'Limits' }).click();
   expect(location.hash).toBe('#api-limits');
   await expect.poll(headings).toEqual(['API rate limits']);
   await expect.element(page.getByRole('search')).not.toBeInTheDocument();
@@ -180,7 +181,7 @@ test('a later change of address changes the tab', async () => {
   await expect.poll(selectedTab).toBe('Issues');
 
   location.hash = '#api-limits';
-  await expect.poll(selectedTab).toBe('API limits');
+  await expect.poll(selectedTab).toBe('Limits');
   history.back();
   await expect.poll(selectedTab).toBe('Issues');
 });
@@ -191,7 +192,7 @@ test('the tabs work by keyboard', async () => {
   await userEvent.keyboard('{ArrowRight}');
   await expect.poll(selectedTab).toBe('Pull requests');
   await userEvent.keyboard('{End}');
-  await expect.poll(selectedTab).toBe('API limits');
+  await expect.poll(selectedTab).toBe('Limits');
   await userEvent.keyboard('{Home}');
   await expect.poll(selectedTab).toBe('Issues');
 });
@@ -268,7 +269,7 @@ test.each(['light', 'dark'])(
       await open(bothKinds);
       for (const width of [390, 768, 1280]) {
         await page.viewport(width, 844);
-        for (const name of ['Issues', 'Pull requests', 'API limits']) {
+        for (const name of ['Issues', 'Pull requests', 'Limits']) {
           await page.getByRole('tab', { name }).click();
           expect(await axeViolations(), `${name} at ${width}`).toEqual([]);
           expect(noOverflow(), `${name} at ${width}`).toBe(true);
@@ -421,7 +422,7 @@ test('a wide screen lays each tab out as drawn (#8502)', async () => {
   expect(card('CI status').right).toBeLessThan(card('Busiest repos').left);
   expect(card('CI status').top).toBeGreaterThan(card('Backlog').bottom);
 
-  await showTab('API limits');
+  await showTab('Limits');
   expect(card('API rate limits').width).toBe(1400);
   expect(noOverflow()).toBe(true);
 });
@@ -640,7 +641,7 @@ test.each([390, 768, 1280])(
     settleDashboardRead(answer([pull('foundry', 1)], 100, past));
     await render(Insights);
     await expect.poll(() => all('#repo-pr-ranking .rank-row').length).toBe(1);
-    await showTab('API limits');
+    await showTab('Limits');
     await expect
       .poll(() => all('.rate-limit-reset')[0]?.textContent?.trim())
       .toContain('resets within a minute');
@@ -2683,6 +2684,8 @@ test('a filter change takes 300ms, and a live update switches the numbers at onc
     clock.advance(450);
 
     await page.getByLabelText('Filter by title').fill('Keep');
+    // Enter filters without the typing pause (#8710).
+    await userEvent.keyboard('{Enter}');
     await expect.poll(() => drawn().prRank.step).toBe('4');
     clock.advance(290);
     expect(drawn().ci.width).toBeLessThan(100);
@@ -2888,3 +2891,176 @@ test("each API rate limits heading leads with its forge's mark (#8510)", async (
   }
   expect(await axeViolations()).toEqual([]);
 });
+
+// ---- GitHub Actions allowance (#8764) ----
+const serveAllowance = (answer: object[] | 'fails') => {
+  window.fetch = ((input: RequestInfo | URL) =>
+    Promise.resolve(
+      String(input) === '/api/v1/actions-allowance' && answer !== 'fails'
+        ? Response.json({ month: '2026-12', accounts: answer })
+        : new Response('{}', { status: 500 }),
+    )) as unknown as typeof fetch;
+};
+const leftOf = (account: string, remainingUsd: number) => ({
+  account,
+  status: 'ok',
+  includedUsd: 12,
+  usedUsd: 12 - remainingUsd,
+  remainingUsd,
+  usedMinutes: 1240,
+});
+const allowanceCard = () =>
+  all('.tabpanel .card').find((c) =>
+    c.textContent?.includes('GitHub Actions allowance'),
+  );
+const allowanceItem = (account: string) =>
+  all('.tabpanel .allowance li').find(
+    (li) => li.querySelector('.account')?.textContent === account,
+  ) as HTMLElement;
+const everyState = [
+  leftOf('demo-good', 4.56),
+  leftOf('demo-low', 1.68),
+  leftOf('demo-last', 0.36),
+  leftOf('demo-out', 0),
+  {
+    account: 'demo-noplan',
+    status: 'plan_unknown',
+    planReason: 'not_allowed',
+    usedUsd: 7.44,
+    usedMinutes: 1240,
+  },
+  { account: 'demo-refused', status: 'not_allowed' },
+  { account: 'demo-owner', status: 'not_allowed', approvalNeeded: true },
+  { account: 'demo-old', status: 'older_billing' },
+  { account: 'demo-quiet', status: 'no_answer' },
+  { account: 'demo-user', status: 'personal_account' },
+];
+
+async function openAllowance(
+  answer: object[] | 'fails',
+  { width = 1280 } = {},
+) {
+  serveAllowance(answer);
+  await open({ tab: 'api-limits', forges: [forgeRow('github')], width });
+}
+
+test('the allowance card shows what is left for each account, with a bar', async () => {
+  await openAllowance(everyState);
+  await expect.poll(() => allowanceCard()).toBeTruthy();
+
+  const fill = (account: string) =>
+    allowanceItem(account).querySelector('.fill') as HTMLElement;
+  expect(allowanceItem('demo-good').textContent).toContain(
+    '$4.56 of $12.00 left',
+  );
+  expect(allowanceItem('demo-good').textContent).toContain(
+    '1,240 minutes used this month',
+  );
+  expect(fill('demo-good').classList).toContain('good');
+  expect(fill('demo-low').classList).toContain('warning');
+  expect(fill('demo-last').classList).toContain('critical');
+  expect(allowanceItem('demo-out').classList).toContain('exhausted');
+  expect(allowanceItem('demo-out').textContent).toContain('Used up.');
+});
+
+test('the allowance card says why a figure is missing, never zero', async () => {
+  await openAllowance(everyState);
+  await expect.poll(() => allowanceCard()).toBeTruthy();
+
+  const link = (account: string) =>
+    allowanceItem(account).querySelector('a')?.getAttribute('href');
+  expect(allowanceItem('demo-noplan').textContent).toContain('$7.44 used');
+  for (const account of [
+    'demo-noplan',
+    'demo-refused',
+    'demo-old',
+    'demo-quiet',
+    'demo-user',
+  ]) {
+    expect(allowanceItem(account).querySelector('.bar')).toBeNull();
+    expect(allowanceItem(account).textContent).not.toContain('$0.00');
+  }
+  expect(link('demo-noplan')).toBe('/settings.html#connections');
+  expect(link('demo-refused')).toBe('/settings.html#connections');
+  expect(allowanceItem('demo-user').textContent).toContain(
+    'Unavailable. GitHub only shows this for a personal account when that account is linked.',
+  );
+  expect(link('demo-user')).toBe('/account.html#linked-accounts');
+  expect(allowanceItem('demo-owner').textContent).toContain(
+    "Authorize the GitHub App's new permission",
+  );
+  expect(link('demo-owner')).toBe('/account.html#linked-accounts');
+  expect(link('demo-old')).toBeUndefined();
+  expect(link('demo-quiet')).toBeUndefined();
+});
+
+test('with no GitHub account to report, there is no allowance card', async () => {
+  const asked = vi.fn();
+  serveAllowance([]);
+  const serve = window.fetch;
+  window.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+    asked(String(input));
+    return serve(input, init);
+  }) as typeof fetch;
+  await open({ tab: 'api-limits', forges: [forgeRow('forgejo')] });
+  await expect
+    .poll(() => asked.mock.calls.flat())
+    .toContain('/api/v1/actions-allowance');
+  await new Promise((done) => setTimeout(done, 50));
+
+  expect(headings()).toEqual(['API rate limits']);
+});
+
+test('a read that never answered draws no allowance card', async () => {
+  await openAllowance('fails');
+  await new Promise((done) => setTimeout(done, 50));
+
+  expect(headings()).toEqual(['API rate limits']);
+});
+
+test('a later read that fails keeps the earlier figures', async () => {
+  await openAllowance([leftOf('demo-good', 4.56)]);
+  await expect.poll(() => allowanceCard()).toBeTruthy();
+
+  const failing = vi.fn(() =>
+    Promise.resolve(new Response('{}', { status: 500 })),
+  );
+  window.fetch = failing as unknown as typeof fetch;
+  settleDashboardRead({
+    generatedAt: new Date(Date.now() + 60_000).toISOString(),
+    forges: [forgeRow('github')],
+    pullRequests: [],
+    issues: [],
+    repos: [],
+    firstRefreshDone: true,
+  } as never);
+  await expect.poll(() => failing.mock.calls.length).toBeGreaterThan(0);
+  await new Promise((done) => setTimeout(done, 50));
+
+  expect(allowanceItem('demo-good').textContent).toContain(
+    '$4.56 of $12.00 left',
+  );
+});
+
+test.each([
+  [390, 'light', 1],
+  [768, 'dark', 2],
+  [1280, 'light', 2],
+] as const)(
+  'the allowance card fits and is clean in axe at %ipx in %s',
+  async (width, theme, columns) => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      await openAllowance(everyState, { width });
+      await expect.poll(() => allowanceCard()).toBeTruthy();
+      const list = document.querySelector('.allowance') as HTMLElement;
+      expect(
+        getComputedStyle(list).gridTemplateColumns.split(' '),
+      ).toHaveLength(columns);
+      expect(noOverflow()).toBe(true);
+      expect(await axeViolations()).toEqual([]);
+    } finally {
+      delete document.documentElement.dataset.theme;
+    }
+  },
+);

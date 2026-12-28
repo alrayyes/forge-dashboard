@@ -45,7 +45,7 @@ test('on pull requests it is a pill group of Any, Has issue and No issue, named 
   ]);
   expect(
     buttons().map((b) => b.textContent?.replace(/\s+/g, ' ').trim()),
-  ).toEqual(['Any 0', 'Has issue 0', 'Closes 0', 'Refs only 0', 'No issue 0']);
+  ).toEqual(['Any', 'Has issue 0', 'Closes 0', 'Refs only 0', 'No issue 0']);
   expect(buttons().map((b) => b.getAttribute('aria-checked'))).toEqual([
     'true',
     'false',
@@ -63,7 +63,7 @@ test('on issues it asks about pull requests instead', () => {
   );
   expect(
     buttons().map((b) => b.textContent?.replace(/\s+/g, ' ').trim()),
-  ).toEqual(['Any 0', 'Has PR 0', 'Closes 0', 'Refs only 0', 'No PR 0']);
+  ).toEqual(['Any', 'Has PR 0', 'Closes 0', 'Refs only 0', 'No PR 0']);
 });
 
 test('on pull requests each choice is named by its text and count, and its title says what it keeps', () => {

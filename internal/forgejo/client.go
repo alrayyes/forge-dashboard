@@ -31,6 +31,7 @@ import (
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/forgereply"
 	"github.com/alrayyes/forge-dashboard/internal/requestlog"
+	"github.com/alrayyes/forge-dashboard/internal/workflowfile"
 )
 
 var (
@@ -73,6 +74,9 @@ type clientState struct {
 	// unconditionally.
 	recorder requestlog.Recorder
 
+	// workflows keeps what each version of a workflow file declares.
+	workflows workflowfile.Cache
+
 	// reviews caches each pull request's review state by its updated_at,
 	// so the per-PR reviews call (see reviewState) only repeats when the
 	// PR changed. Forgejo bumps updated_at when a review is submitted.
@@ -82,6 +86,9 @@ type clientState struct {
 	// comments keeps what each open item's newest comment was as of its update
 	// time, so the comment read only repeats when the item changed (#8177).
 	comments *lastComments
+
+	// notices keeps what was read for the unread notifications.
+	notices *noticeAccount
 
 	// dependencies keeps what the last read of each open issue's dependencies
 	// said, so an issue with none isn't read again until it changes (#8047).
@@ -120,6 +127,8 @@ type clientState struct {
 	// advisories from the default branch's lockfiles; advisories remembers
 	// each repo's last answer.
 	advisoryScanner AdvisoryScanner
+	// scheduledRuns, when set, is told of the scheduled runs a row's read saw.
+	scheduledRuns dashboard.ScheduledRunRecorder
 	// listCalls are the dialog's reads in flight, by repo, so opens that overlap
 	// share one.
 	listMu    sync.Mutex
@@ -213,6 +222,7 @@ func NewClient(instanceURL, token string, recorder ...requestlog.Recorder) *Clie
 		rawTransport:   rawTransport,
 		reviews:        map[string]cachedReview{},
 		comments:       newLastComments(),
+		notices:        &noticeAccount{},
 		dependencies:   newDependencyCache(),
 		schedule:       map[string]cachedSchedule{},
 		conflicts:      newConflictTracker(),
@@ -911,8 +921,12 @@ func (c *Client) MergePullRequest(ctx context.Context, owner, name string, numbe
 			return fmt.Errorf("%w: %w", dashboard.ErrHeadMoved, c.forgejoError(ctx, http.MethodPost, mergePath, resp, err))
 		}
 		c.rememberConflict(owner, name, number, err)
+		mergeErr := c.forgejoError(ctx, http.MethodPost, mergePath, resp, err)
+		if resp != nil && resp.StatusCode == http.StatusInternalServerError && c.nothingToMerge(ctx, owner, name, number) {
+			return fmt.Errorf("%w: %w", dashboard.ErrNothingToMerge, mergeErr)
+		}
 
-		return c.forgejoError(ctx, http.MethodPost, mergePath, resp, err)
+		return mergeErr
 	}
 
 	return nil

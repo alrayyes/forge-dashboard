@@ -568,6 +568,22 @@ func (s *GenericSource) ReadPullRequestState(ctx context.Context, owner, name st
 	return state, nil
 }
 
+// ReadQueueExit implements QueueExitReader at the Source level. A client that
+// can't say has no merge queue, so there is nothing to find.
+func (s *GenericSource) ReadQueueExit(ctx context.Context, owner, name string, number int) (QueueExit, bool, error) {
+	reader, ok := s.client.(QueueExitReader)
+	if !ok {
+		return QueueExit{}, false, nil
+	}
+
+	exit, found, err := reader.ReadQueueExit(ctx, owner, name, number)
+	if err != nil {
+		return QueueExit{}, false, fmt.Errorf("dashboard: read merge queue exit: %w", err)
+	}
+
+	return exit, found, nil
+}
+
 // UpdateBranch implements BranchUpdater at the Source level by delegating
 // to the underlying client, the same "Source unwraps to its ForgeClient"
 // shape EnsureWebhook/MergePullRequest already use.
@@ -751,6 +767,21 @@ func (s *GenericSource) JobLog(ctx context.Context, owner, name string, jobID in
 	return log, nil
 }
 
+// FailedRunJobs implements FailedRunJobsReader at the Source level by
+// delegating to the underlying client, like JobLog.
+func (s *GenericSource) FailedRunJobs(ctx context.Context, owner, name string, runID int64) ([]FailedJob, error) {
+	reader, ok := s.client.(FailedRunJobsReader)
+	if !ok {
+		return nil, fmt.Errorf("dashboard: %s's client can't list a run's jobs: %w", s.forge, errUnsupportedByClient)
+	}
+	jobs, err := reader.FailedRunJobs(ctx, owner, name, runID)
+	if err != nil {
+		return nil, fmt.Errorf("dashboard: list failed jobs: %w", err)
+	}
+
+	return jobs, nil
+}
+
 // JobExcerpt implements JobExcerptReader at the Source level by delegating to
 // the underlying client, like JobLog.
 func (s *GenericSource) JobExcerpt(ctx context.Context, owner, name string, jobID int64) (string, error) {
@@ -922,6 +953,48 @@ func (s *GenericSource) RerunChecksBlockedReason() string {
 	return RerunChecksBlockedReason(s.client)
 }
 
+// ApproveRun implements RunApprover at the Source level, the same shape as
+// RerunFailedChecks.
+func (s *GenericSource) ApproveRun(ctx context.Context, owner, name string, approval RunApproval) error {
+	approver, ok := s.client.(RunApprover)
+	if !ok {
+		return fmt.Errorf("dashboard: %s's client can't approve runs: %w", s.forge, errUnsupportedByClient)
+	}
+
+	// Not wrapped, for the same reason as RerunFailedChecks.
+	return approver.ApproveRun(ctx, owner, name, approval) //nolint:wrapcheck // see above
+}
+
+// ReviewWait implements ApprovalReader at the Source level.
+func (s *GenericSource) ReviewWait(ctx context.Context, owner, name string, runID int64) (ReviewWait, error) {
+	reader, ok := s.client.(ApprovalReader)
+	if !ok {
+		return ReviewWait{}, fmt.Errorf("dashboard: %s's client can't read reviews: %w", s.forge, errUnsupportedByClient)
+	}
+
+	return reader.ReviewWait(ctx, owner, name, runID) //nolint:wrapcheck // the client's error already says what failed
+}
+
+// PullRequestForHead implements ApprovalReader at the Source level.
+func (s *GenericSource) PullRequestForHead(ctx context.Context, owner, name, headOwner, headBranch, headSHA string) (int, error) {
+	reader, ok := s.client.(ApprovalReader)
+	if !ok {
+		return 0, fmt.Errorf("dashboard: %s's client can't read pull requests: %w", s.forge, errUnsupportedByClient)
+	}
+
+	return reader.PullRequestForHead(ctx, owner, name, headOwner, headBranch, headSHA) //nolint:wrapcheck // see above
+}
+
+// RunHead implements ApprovalReader at the Source level.
+func (s *GenericSource) RunHead(ctx context.Context, owner, name string, runID int64) (string, string, error) {
+	reader, ok := s.client.(ApprovalReader)
+	if !ok {
+		return "", "", fmt.Errorf("dashboard: %s's client can't read runs: %w", s.forge, errUnsupportedByClient)
+	}
+
+	return reader.RunHead(ctx, owner, name, runID) //nolint:wrapcheck // see above
+}
+
 // CancelRun implements RunCanceler at the Source level, the same shape as
 // RerunFailedChecks.
 func (s *GenericSource) CancelRun(ctx context.Context, owner, name string, runID int64) error {
@@ -932,6 +1005,28 @@ func (s *GenericSource) CancelRun(ctx context.Context, owner, name string, runID
 
 	// Not wrapped, for the same reason as RerunFailedChecks.
 	return canceler.CancelRun(ctx, owner, name, runID) //nolint:wrapcheck // see above
+}
+
+// ListRunnableWorkflows implements WorkflowRunner at the Source level.
+func (s *GenericSource) ListRunnableWorkflows(ctx context.Context, owner, name, ref string) ([]RunnableWorkflow, error) {
+	runner, ok := s.client.(WorkflowRunner)
+	if !ok {
+		return nil, fmt.Errorf("dashboard: %s's client can't run workflows: %w", s.forge, errUnsupportedByClient)
+	}
+
+	// Not wrapped, for the same reason as RerunFailedChecks.
+	return runner.ListRunnableWorkflows(ctx, owner, name, ref) //nolint:wrapcheck // see above
+}
+
+// RunWorkflow implements WorkflowRunner at the Source level.
+func (s *GenericSource) RunWorkflow(ctx context.Context, owner, name string, dispatch WorkflowDispatch) error {
+	runner, ok := s.client.(WorkflowRunner)
+	if !ok {
+		return fmt.Errorf("dashboard: %s's client can't run workflows: %w", s.forge, errUnsupportedByClient)
+	}
+
+	// Not wrapped, for the same reason as RerunFailedChecks.
+	return runner.RunWorkflow(ctx, owner, name, dispatch) //nolint:wrapcheck // see above
 }
 
 // ReadPushMirrors implements PushMirrorReader at the Source level. A client
@@ -945,6 +1040,18 @@ func (s *GenericSource) ReadPushMirrors(ctx context.Context, owner, name string)
 
 	// Not wrapped: the caller tells the sentinel from a failure.
 	return reader.ReadPushMirrors(ctx, owner, name) //nolint:wrapcheck // see above
+}
+
+// ReadNotifications implements NotificationReader at the Source level. A client
+// that reads none (GitHub's) answers ErrNotificationsUnavailable.
+func (s *GenericSource) ReadNotifications(ctx context.Context, follows func(string, bool) bool) (NoticeList, error) {
+	reader, ok := s.client.(NotificationReader)
+	if !ok {
+		return NoticeList{}, ErrNotificationsUnavailable
+	}
+
+	// Not wrapped: the caller tells the sentinel from a failure.
+	return reader.ReadNotifications(ctx, follows) //nolint:wrapcheck // see above
 }
 
 // ReadRepoAccess implements AccessReader at the Source level. A client with no

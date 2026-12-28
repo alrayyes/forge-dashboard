@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -324,5 +326,129 @@ func TestMCP_ListMilestones_AnswersTheSameAsTheHTTPEndpoint(t *testing.T) {
 	got, err := json.Marshal(plainStructured(t, result))
 	require.NoError(t, err)
 	_, want := record(t, http.MethodGet, srvURL+"/api/v1/milestones?state=open", cookie)
+	assert.JSONEq(t, string(want.body), string(got))
+}
+
+type pagedMilestones struct {
+	listedMilestones
+
+	Total   *int `json:"total"`
+	All     int  `json:"all"`
+	Page    int  `json:"page"`
+	PerPage int  `json:"perPage"`
+	Counts  struct {
+		State map[string]int `json:"state"`
+		Due   map[string]int `json:"due"`
+		Forge map[string]int `json:"forge"`
+	} `json:"counts"`
+}
+
+// twoMilestoneServer holds #1, due 2026-12-31 with all closed, and #2, due
+// 2027-01-31 with 9 of 13 closed.
+func twoMilestoneServer(t *testing.T) (string, *http.Cookie) {
+	t.Helper()
+
+	srvURL, cookie, _ := milestoneListServer(t)
+	milestoneEvent(t, srvURL, "created", "open")
+
+	return srvURL, cookie
+}
+
+func pageMilestonesOver(t *testing.T, srvURL string, cookie *http.Cookie, query string) pagedMilestones {
+	t.Helper()
+
+	req, got := record(t, http.MethodGet, srvURL+"/api/v1/milestones"+query, cookie)
+	require.Equal(t, http.StatusOK, got.status, string(got.body))
+	validateAgainstSpec(t, req, got)
+	var list pagedMilestones
+	require.NoError(t, json.Unmarshal(got.body, &list))
+
+	return list
+}
+
+func TestMilestonesList_WithoutAPageAnswersTheWholeListAndNoCounts(t *testing.T) {
+	t.Parallel()
+
+	srvURL, cookie := twoMilestoneServer(t)
+
+	_, got := record(t, http.MethodGet, srvURL+"/api/v1/milestones", cookie)
+
+	var keys map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal(got.body, &keys))
+	assert.ElementsMatch(t, []string{"milestones", "forges", "filling"}, slices.Collect(maps.Keys(keys)))
+}
+
+func TestMilestonesList_AnswersAPageWithItsCounts(t *testing.T) {
+	t.Parallel()
+
+	srvURL, cookie := twoMilestoneServer(t)
+
+	got := pageMilestonesOver(t, srvURL, cookie, "?page=2&perPage=1&state=open&today=2026-12-26")
+
+	require.NotNil(t, got.Total)
+	assert.Equal(t, 2, *got.Total)
+	assert.Equal(t, 2, got.All)
+	assert.Equal(t, 2, got.Page)
+	assert.Equal(t, 1, got.PerPage)
+	assert.Equal(t, []int{2}, milestoneNumbers(got.listedMilestones), "due date order by default")
+	assert.Equal(t, map[string]int{"open": 2, "closed": 0, "all": 2}, got.Counts.State)
+	assert.Equal(t, map[string]int{"any": 2, "overdue": 0, "soon": 1, "none": 0}, got.Counts.Due)
+	assert.Equal(t, map[string]int{"all": 2, "github": 2}, got.Counts.Forge)
+
+	none := pageMilestonesOver(t, srvURL, cookie, "?page=1&q=nothing&today=2026-12-26")
+	require.NotNil(t, none.Total)
+	assert.Zero(t, *none.Total)
+	assert.Empty(t, none.Milestones)
+}
+
+func TestMilestonesList_FiltersSortsAndSearchesWithoutAPage(t *testing.T) {
+	t.Parallel()
+
+	srvURL, cookie := twoMilestoneServer(t)
+
+	for query, want := range map[string][]int{
+		"?sort=progress":             {1, 2},
+		"?sort=updated":              {2, 1},
+		"?due=soon&today=2026-12-26": {1},
+		"?q=SECOND":                  {2},
+		"?due=none":                  {},
+	} {
+		assert.Equal(t, want, milestoneNumbers(listMilestonesOver(t, srvURL, cookie, query)), query)
+	}
+}
+
+func TestMilestonesList_RefusesABadParameter(t *testing.T) {
+	t.Parallel()
+
+	srvURL, cookie, _ := milestoneListServer(t)
+
+	for _, query := range []string{
+		"?page=1", "?perPage=10", "?due=soon", "?due=overdue", "?due=later",
+		"?today=26-12-2026", "?sort=title",
+		"?page=0&today=2026-12-26", "?page=x&today=2026-12-26",
+		"?perPage=101&today=2026-12-26", "?perPage=0&today=2026-12-26",
+	} {
+		req, got := record(t, http.MethodGet, srvURL+"/api/v1/milestones"+query, cookie)
+
+		assert.Equal(t, http.StatusBadRequest, got.status, query)
+		validateAgainstSpec(t, req, got)
+	}
+}
+
+func TestMCP_ListMilestones_PagesAsTheHTTPEndpointDoes(t *testing.T) {
+	t.Parallel()
+
+	srvURL, cookie := twoMilestoneServer(t)
+	session := connectMCP(t, srvURL, createAPIToken(t, srvURL, cookie))
+
+	result, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: "list_milestones", Arguments: map[string]any{
+		"page": 1, "perPage": 1, "today": "2026-12-26", "sort": "updated", "q": "v",
+	}})
+	require.NoError(t, err)
+	require.False(t, result.IsError)
+
+	got, err := json.Marshal(plainStructured(t, result))
+	require.NoError(t, err)
+	_, want := record(t, http.MethodGet, srvURL+"/api/v1/milestones?page=1&perPage=1&today=2026-12-26&sort=updated&q=v", cookie)
 	assert.JSONEq(t, string(want.body), string(got))
 }

@@ -27,7 +27,10 @@ export function nextNavCounts(
   // The server's count of open leaked secrets (#8321), a fact beside the
   // parts: the key on the Branches link, drawn from the same snapshot.
   const leaked = raw.leakedSecrets ?? 0;
+  // Left out until every list has been read once, which is not "nothing".
+  const needsYou = raw.needsYou ?? current?.needsYou;
   return {
+    ...(needsYou && { needsYou }),
     branches: leaked > 0 ? { ...branches, leakedSecrets: leaked } : branches,
     pullRequests: raw.regular,
     issues: { total: raw.issues.total, failed: 0 },

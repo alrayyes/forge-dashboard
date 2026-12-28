@@ -11,6 +11,8 @@ export type EmptyCause = {
   label: string;
   // Said alone when this is the only thing set: "Nothing is failing".
   nothing?: string;
+  // Said instead of anything else: this cause's answer isn't known.
+  unread?: string;
   // The button's text.
   reset: string;
   clear: () => void;
@@ -82,6 +84,8 @@ export function causesFromChips(
     } else
       causes.push({
         label: chip.label,
+        nothing: chip.nothing,
+        unread: chip.unread,
         reset: `Clear ${chip.label}`,
         clear: chip.clear,
       });
@@ -92,6 +96,8 @@ export function causesFromChips(
 export function emptyView(noun: string, causes: EmptyCause[]): EmptyView {
   if (causes.length === 0)
     return { text: `No ${noun} match these filters.`, resets: [] };
+  const unread = causes.find((c) => c.unread)?.unread;
+  if (unread) return { text: unread, resets: causes };
   if (causes.length === 1 && causes[0].nothing)
     return { text: `${causes[0].nothing}.`, resets: causes };
   return {

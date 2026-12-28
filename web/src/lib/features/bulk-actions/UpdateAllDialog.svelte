@@ -16,6 +16,7 @@ listed and the ones unticked; Cancel and Escape ask for nothing.
 
 <script lang="ts" generics="Row extends UpdateAllRow">
   import { flushSync } from "svelte";
+  import { pageSwitchLabel } from "#lib/auto-update.js";
   import { bulkConfirmTitle } from "#lib/bulk-copy.js";
   import { forgeLabelOf } from "#lib/forges.js";
   import ForgeBadge from "#lib/ui/ForgeBadge.svelte";
@@ -35,6 +36,16 @@ listed and the ones unticked; Cancel and Escape ask for nothing.
 
   const ticked = $derived(lines.filter((line) => !line.unticked).length);
   const noun = $derived(`pull request${ticked === 1 ? "" : "s"}`);
+  // With nothing to update the header button is named after the lasting
+  // setting, so the title and the confirm are too (#8930).
+  const settingOnly = $derived(keep.offered && !lines.length);
+  // Why the confirm can't be pressed, or undefined where it can.
+  const why = $derived.by(() => {
+    if (keep.keeping) return undefined;
+    if (keep.choice === undefined)
+      return "Choose Keep updating to turn on Auto-update all.";
+    return ticked ? undefined : "Tick a pull request to update it.";
+  });
   const groups = $derived([
     ...Map.groupBy(lines, ({ item }) => `${item.forge} ${item.repo}`),
   ]);
@@ -70,7 +81,9 @@ listed and the ones unticked; Cancel and Escape ask for nothing.
   aria-labelledby="update-all-title"
 >
   <h2 id="update-all-title">
-    {#if keep.keeping}
+    {#if settingOnly}
+      {pageSwitchLabel(false)} pull requests?
+    {:else if keep.keeping}
       Keep pull requests up to date?
     {:else}
       {lines.length
@@ -81,7 +94,7 @@ listed and the ones unticked; Cancel and Escape ask for nothing.
   {#if keep.offered}
     <ModeChoice
       name="update-all-mode"
-      keeping={keep.keeping}
+      choice={keep.choice}
       keepLabel="Keep updating"
       nothing={lines.length ? undefined : "update"}
       onpick={keep.pick}
@@ -101,12 +114,12 @@ listed and the ones unticked; Cancel and Escape ask for nothing.
       </p>
     </div>
   {/if}
-  <p id="update-all-intro" hidden={keep.keeping}>
+  <p id="update-all-intro" hidden={keep.keeping || !lines.length}>
     Brings each ticked branch up to date with its base branch.
   </p>
   <ul class="update-all-list" id="update-all-list" hidden={keep.keeping}>
     {#each groups as [key, group] (key)}
-      {@const { forge, repo } = group[0].item}
+      {const { forge, repo } = $derived(group[0].item)}
       <li>
         <h3><ForgeBadge {forge} /> {repo}</h3>
         <ul aria-label={repo}>
@@ -140,6 +153,9 @@ listed and the ones unticked; Cancel and Escape ask for nothing.
       Couldn't turn on Auto-update all. It's still off.
     </p>
   {/if}
+  {#if why}
+    <p id="update-all-why">{why}</p>
+  {/if}
   <div class="update-all-actions">
     <button
       bind:this={cancel}
@@ -152,12 +168,21 @@ listed and the ones unticked; Cancel and Escape ask for nothing.
     <button
       type="button"
       id="update-all-confirm"
-      disabled={!keep.keeping && ticked === 0}
-      aria-disabled={keep.saving ? "true" : undefined}
-      onclick={() =>
-        keep.keeping ? keep.save(() => dialog.close()) : confirm()}
+      aria-disabled={why || keep.saving ? "true" : undefined}
+      aria-describedby={why ? "update-all-why" : undefined}
+      onclick={() => {
+        if (why) return;
+        if (keep.keeping) keep.save(() => dialog.close());
+        else confirm();
+      }}
     >
-      {keep.keeping ? "Keep updating" : `Update ${ticked} ${noun}`}
+      {#if settingOnly}
+        {pageSwitchLabel(false)}
+      {:else if keep.keeping}
+        Keep updating
+      {:else}
+        {lines.length ? `Update ${ticked} ${noun}` : "Update"}
+      {/if}
     </button>
   </div>
   <p class="update-all-hint keyboard-only">Esc closes this.</p>
@@ -181,7 +206,7 @@ listed and the ones unticked; Cancel and Escape ask for nothing.
     background: var(--accent);
     border-color: var(--accent);
   }
-  :global(#update-all-confirm:disabled):where(*) {
+  :global(#update-all-confirm[aria-disabled="true"]):where(*) {
     cursor: default;
     opacity: 0.7;
   }

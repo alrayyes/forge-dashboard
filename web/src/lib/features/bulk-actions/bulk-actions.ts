@@ -27,6 +27,7 @@ import type { NoticeInput } from '../../feedback';
 import { type RateLimit, rateLimitSeverity } from '../../rate-limit';
 import {
   type Probe,
+  type ProbeAnswer,
   type RerunPlan,
   type RerunRow,
   rerunAllLabel,
@@ -45,6 +46,17 @@ import {
 } from '../../update-all';
 
 export type BulkKind = 'update' | 'rebase' | 'rerun';
+
+// How many rerun checks are out at once, over all forges. A check is a read,
+// but it costs the forge several requests, and GitHub asks for requests one at
+// a time to stay clear of its secondary limits, so this stays low.
+// https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api
+const PROBE_WIDTH = 4;
+
+const RATE_LIMITED_PROBE = 'The forge is rate limited. Try again later.';
+
+// For a press whose dialog's chunk never arrived (#8830).
+export const OPEN_FAILED = "Couldn't open. Reload the page.";
 
 // What a refusal left on a row's action.
 type RowLock = { phase?: string; reason?: string; code?: string };
@@ -113,6 +125,8 @@ type Dialogs<Row extends BulkRow> = {
     onconfirm: (shown: Row[], unticked: Row[]) => void,
     keep: KeepOffer,
   ) => void;
+  // What to wait for while the dialogs are still being fetched.
+  ready?: () => Promise<void> | undefined;
   // Shows or hides the line above the rows that says their switches are locked.
   keptLine: (kind: KeepKind, on: boolean) => void;
   rerunDialog: () =>
@@ -177,7 +191,7 @@ export type BulkPage<Row extends BulkRow> = {
   rerun: {
     lockReason: (forge: string, item?: Row) => string | undefined;
     queued: (item: Row) => boolean;
-    probe: (item: Row) => Promise<Probe>;
+    probe: (item: Row) => Promise<ProbeAnswer>;
     // The refusal's message, or null once the forge queued it.
     ask: (item: Row) => Promise<string | null>;
     // Draws the board once a run is over.
@@ -516,19 +530,24 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
   // The listed rows that fail are sorted before anything is sent. Whether a
   // failing row has a job a rerun can restart is the server's to say. Each
   // answer costs the forge REST calls, so it is asked only once the button is
-  // pressed, one row at a time, and remembered until the row's updatedAt moves.
+  // pressed, a few rows at a time, and remembered until the row's updatedAt
+  // moves.
 
   // Bumped each time the dialog closes, so a probe pass stops with it.
   let round = 0;
   const probes = new Map<string, Probe>();
   const probeKey = (item: Row) => `${page.key(item)}@${item.updatedAt}`;
+  // Forges that answered a check with a rate limit, until the dialog closes.
+  const limited = new Set<string>();
 
   function rerunPlan() {
     return rerunAllPlan(rows, {
       probe: (item) => probes.get(probeKey(item)),
       // A forge with no rerun route lists the action blocked, which the plan
       // reads before it asks this.
-      lockReason: page.rerun.lockReason,
+      lockReason: (forge, item) =>
+        page.rerun.lockReason(forge, item) ??
+        (limited.has(forge) ? RATE_LIMITED_PROBE : undefined),
       queued: page.rerun.queued,
     });
   }
@@ -555,6 +574,7 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
   // The check stops with the dialog.
   function rerunClosed() {
     round++;
+    limited.clear();
     for (const [key, answer] of probes)
       if ('unknown' in answer) probes.delete(key);
     drawRerun();
@@ -563,11 +583,22 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
   // A failed probe is kept only while the dialog is open (the row is left in,
   // and the forge decides). It is dropped when the dialog closes, so the next
   // press asks again.
-  function rememberProbe(item: Row, answer: Probe, stillOpen: boolean) {
-    if (stillOpen || !('unknown' in answer)) probes.set(probeKey(item), answer);
+  function rememberProbe(item: Row, answer: ProbeAnswer, stillOpen: boolean) {
+    if ('rateLimited' in answer) {
+      if (stillOpen) limited.add(item.forge);
+    } else if (stillOpen || !('unknown' in answer))
+      probes.set(probeKey(item), answer);
   }
 
-  async function openRerun() {
+  // Waits only while the dialogs are on their way: a press on a drawn one
+  // opens it at once.
+  function openRerun() {
+    const loading = page.dialogs()?.ready?.();
+    if (!loading) return void checkRerun();
+    void loading.then(checkRerun, () => page.say('rerun', OPEN_FAILED));
+  }
+
+  async function checkRerun() {
     const dialog = page.dialogs()?.rerunDialog();
     if (!dialog || dialog.isOpen() || runs.rerun.active()) return;
     const first = rerunPlan();
@@ -576,20 +607,32 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
     dialog.showChecking(rerunClosed);
     const opened = round;
     const total = first.checking.length;
-    let asked = 0;
-    for (;;) {
-      const next = rerunPlan().checking[0];
-      if (!next) break;
-      asked++;
-      dialog.progress(`Checking ${asked} of ${total}.`);
-      const answer = await page.rerun.probe(next);
-      rememberProbe(next, answer, opened === round);
-      if (opened !== round) {
+    const asked = new Set<string>();
+    let answered = 0;
+    const progress = () => {
+      const at = Math.min(answered + 1, total);
+      if (total > 0) dialog.progress(`Checking ${at} of ${total}.`);
+    };
+    // Takes the next row nobody has asked about, until there is none. A rate
+    // limited forge's rows leave the plan's list, so they are never taken.
+    const ask = async () => {
+      while (opened === round) {
+        const next = rerunPlan().checking.find(
+          (item) => !asked.has(probeKey(item)),
+        );
+        if (!next) return;
+        asked.add(probeKey(next));
+        const answer = await page.rerun.probe(next);
+        rememberProbe(next, answer, opened === round);
         // The dialog closed while this was out; the count may have moved.
-        drawRerun();
-        return;
+        if (opened !== round) return drawRerun();
+        answered++;
+        progress();
       }
-    }
+    };
+    progress();
+    await Promise.all(Array.from({ length: PROBE_WIDTH }, ask));
+    if (opened !== round) return;
     dialog.showPlan(rerunPlan(), () => void runRerun());
     drawRerun();
   }
@@ -648,7 +691,7 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
   const open = {
     update: openUpdate,
     rebase: openRebase,
-    rerun: () => void openRerun(),
+    rerun: openRerun,
   };
 
   return {

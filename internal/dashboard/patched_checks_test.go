@@ -197,6 +197,18 @@ func TestPatchedChecks_MissesWhenAFactNamesACheckTheReadLacks(t *testing.T) {
 	assert.False(t, ok)
 }
 
+// A waiting job may be a deployment review or a wait timer, which only a read
+// of the run's deployments tells apart.
+func TestPatchedChecks_MissesWhenAJobStartsWaiting(t *testing.T) {
+	t.Parallel()
+	agg, now := patchedFixture(t, dashboard.ForgeGitHub)
+	deliverChecks(agg, now, jobFact("lint", 22, dashboard.CheckStatusWaiting, ""))
+
+	_, ok := patchedList(agg)
+
+	assert.False(t, ok)
+}
+
 func TestPatchedChecks_MissesWhenAFactIsALaterAttempt(t *testing.T) {
 	t.Parallel()
 	agg, now := patchedFixture(t, dashboard.ForgeGitHub)
@@ -414,6 +426,22 @@ func TestPatchedChecks_ARunTheReadLacksIsAMiss(t *testing.T) {
 	_, ok := patchedList(agg)
 
 	assert.False(t, ok, "a run no check was sent for is a run the read has never listed")
+}
+
+// A held run has no jobs, so its approval sends no check fact: the copy's held
+// check is all that names it, and it would be served still awaiting approval.
+func TestPatchedChecks_ADeliveryOfARunTheReadOnlyHoldsIsAMiss(t *testing.T) {
+	t.Parallel()
+	agg, now := patchedFixture(t, dashboard.ForgeGitHub)
+	agg.KeepChecks(dashboard.ForgeGitHub, patchedRepo, 7, patchedNowBasis, []dashboard.Check{
+		{Name: "ci", State: dashboard.CheckAwaitingApproval, RunID: 12},
+	}, *now)
+	*now = now.Add(time.Second)
+	agg.RecordRunDelivery(dashboard.ForgeGitHub, patchedRepo, patchedHead, 12)
+
+	_, ok := patchedList(agg)
+
+	assert.False(t, ok)
 }
 
 func TestPatchedChecks_ARunDeliveryThatNamesNoRunIsAMiss(t *testing.T) {

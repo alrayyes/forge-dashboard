@@ -28,6 +28,9 @@ The last two matter most for stacks. Merging the bottom pull request leaves its
 branch in place while the next one still targets it. See
 [Merge stacked pull requests](merge-stacked-pull-requests.md).
 
+A pull request added to a merge queue keeps its branch: it hasn't merged yet,
+and deleting the branch would take it out of the queue.
+
 A skipped or failed deletion never turns a merge into a failure. The pull
 request is merged either way, so a caller reads the answer to decide what to
 tell the person.

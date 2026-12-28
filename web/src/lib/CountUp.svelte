@@ -7,7 +7,10 @@
   const counting = $derived(step !== undefined && step !== String(value));
 </script>
 
-<span class="count-up" class:counting data-step={counting ? step : undefined}>
+<span
+  class={["count-up", { counting }]}
+  data-step={counting ? step : undefined}
+>
   <span>{value}</span>
 </span>
 

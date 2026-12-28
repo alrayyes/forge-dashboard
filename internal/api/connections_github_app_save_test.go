@@ -30,6 +30,16 @@ type fakeAppVerifier struct {
 	pages map[int64]string
 	// instCalls counts the reads of installations.
 	instCalls int
+	// accountType answers who an owner is, or accountErr.
+	accountType string
+	accountErr  error
+}
+
+func (f *fakeAppVerifier) AccountType(_ context.Context, _ string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return f.accountType, f.accountErr
 }
 
 func (f *fakeAppVerifier) installationCallCount() int {

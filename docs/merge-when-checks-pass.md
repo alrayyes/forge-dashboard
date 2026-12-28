@@ -12,8 +12,9 @@ point.
 
 In the pop-up, Auto-merge is the first row of the **Automation** card, with
 **Auto-update** under it. While auto-merge waits or has stopped, the row says
-what it waits for or why it stopped. On a closed pull request it is off and
-says that the pull request is closed.
+what it waits for or why it stopped. A **Stopped** chip and its reason are at
+the top of the pop-up instead, as on the pull request list. On a closed pull
+request the switch is off and says that the pull request is closed.
 
 It stays hidden when the forge itself refuses it. A pull request stacked on
 another one targets that branch, not main, so it usually has nothing to wait
@@ -34,6 +35,9 @@ Either way the pull request is merged with a method the repository allows. A
 pull request you didn't arm is never merged. A merge you scheduled on Forgejo
 itself also shows as auto-merging.
 
+On a GitHub repository with a merge queue, checks passing adds the pull request
+to the queue, and the queue merges it if its checks pass there.
+
 When it merges, the board says
 `Auto-merged example-org/example-repo#12 after checks passed`.
 
@@ -50,9 +54,9 @@ The chip says what it waits for:
 
 ## When it stops
 
-A **Stopped** chip means the forge refused the merge, your connection can't
-merge, or the pull request went empty. The forge's reason is beside it, and an
-**Open** button takes you to the pull request there. Fix that, or merge the
+A row stops when the forge refused the merge, your connection can't merge, or
+the pull request went empty. A box or a **Stopped** chip says why, and **Open**
+takes you there. Fix that, or merge the
 pull request yourself.
 
 A failed check shows on the **Failed** pill and a conflict on its own chip, not

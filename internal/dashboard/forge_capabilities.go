@@ -52,6 +52,10 @@ type ForgeCapabilities struct {
 	// "not reported"; one that is "unlimited" has nothing to report. Never
 	// empty in a response.
 	RateLimitKind string `json:"rateLimitKind"`
+	// NotificationMarks is true when the forge's notifications can mark a pull
+	// request or issue as needing the account. With no connected forge that
+	// can, a client has nothing to filter on and doesn't offer the choice.
+	NotificationMarks bool `json:"notificationMarks"`
 	// IssueRefSyntax names the forms the forge's text uses to reference an issue.
 	// Server-side only: a client reads each item's mentionsIssues.
 	IssueRefSyntax string `json:"-"`
@@ -165,6 +169,7 @@ var capabilitiesByForge = map[Forge]ForgeCapabilities{
 		StatusPageURL:              "https://www.githubstatus.com/",
 		RateLimitDocsURL:           "https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api",
 		RateLimitKind:              RateLimitKindLimited,
+		NotificationMarks:          false,
 		IssueRefSyntax:             IssueRefHashOrGHPref,
 		PullRequestPathSegment:     "pull",
 		Label:                      "GitHub",
@@ -214,6 +219,7 @@ var capabilitiesByForge = map[Forge]ForgeCapabilities{
 		StatusPageURL:              "",
 		RateLimitDocsURL:           "",
 		RateLimitKind:              RateLimitKindUnlimited,
+		NotificationMarks:          true,
 		IssueRefSyntax:             IssueRefHash,
 		PullRequestPathSegment:     "pulls",
 		Label:                      "Forgejo",
@@ -275,6 +281,29 @@ func WithCapabilities(forges []ForgeHealth) []ForgeHealth {
 
 		f.Capabilities = caps
 		out[i] = f
+	}
+
+	return out
+}
+
+// ConnectedForge is a forge an account is connected to, with what it can do.
+// It is what a client needs to draw that forge's rows, and says nothing about
+// whether the forge has been read.
+type ConnectedForge struct {
+	Forge        Forge             `json:"forge"`
+	Capabilities ForgeCapabilities `json:"capabilities"`
+}
+
+// Describe is each of forges with its capabilities, filled as WithCapabilities
+// fills a health entry. Never nil, so it serializes as a list.
+func Describe(forges []Forge) []ConnectedForge {
+	health := make([]ForgeHealth, len(forges))
+	for i, f := range forges {
+		health[i].Forge = f
+	}
+	out := make([]ConnectedForge, len(health))
+	for i, h := range WithCapabilities(health) {
+		out[i] = ConnectedForge{Forge: h.Forge, Capabilities: h.Capabilities}
 	}
 
 	return out

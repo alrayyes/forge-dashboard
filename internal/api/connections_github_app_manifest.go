@@ -68,14 +68,18 @@ const (
 var githubOwnerPattern = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$`)
 
 // manifestPermissions is what the board asks the new App for: reads for
-// everything it shows, writes for what it does to a pull request, and the
-// hooks it manages.
+// everything it shows, writes for what it does to a pull request or a waiting
+// deployment, and the hooks it manages. "plan" is the one account permission:
+// GitHub documents no manifest example of it, only the name GET /app reports.
 func manifestPermissions() map[string]string {
 	return map[string]string{
 		"contents": "write", "issues": "write", "pull_requests": "write", "repository_hooks": "write",
-		"actions": "write", "workflows": "write",
-		"checks": "read", "statuses": "read", "administration": "read", "vulnerability_alerts": "read", "secret_scanning_alerts": "read", "repository_advisories": "read", "security_events": "read", "deployments": "read", "metadata": "read",
+		"actions": "write", "workflows": "write", "deployments": "write",
+		"checks": "read", "statuses": "read", "administration": "read", "vulnerability_alerts": "read", "secret_scanning_alerts": "read", "repository_advisories": "read", "security_events": "read", "metadata": "read",
 		"organization_self_hosted_runners": "read", "members": "read",
+		"organization_administration": "read", "organization_plan": "read",
+		"organization_personal_access_tokens": "read",
+		accountPlanPermission:                 "read",
 	}
 }
 

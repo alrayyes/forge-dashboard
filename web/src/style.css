@@ -808,7 +808,10 @@ header,
 
 /* Too narrow yet for the larger items at their usual spacing: close it up, so
    three digit counts stay on the brand's row (#6134). */
-@media (1024px <= width < 1140px) {
+@media (1024px <= width < 1210px) {
+  header {
+    column-gap: 8px;
+  }
   .header-status {
     gap: 4px;
   }
@@ -863,7 +866,7 @@ header,
     grid-column: 2;
   }
 }
-@media (width >= 1140px) {
+@media (width >= 1210px) {
   .app-nav .theme-toggle:has(.nav-label) {
     padding: 1px 5px 1px 4px;
   }
@@ -921,6 +924,90 @@ header,
   height: 15px;
   padding: 0 2px;
   border-left: 0;
+}
+
+/* The bell next to the avatar (#8875). Here rather than in the component, so
+   its rules aren't inlined into every document (#8706). */
+.needs-you-link {
+  text-decoration: none;
+}
+.needs-you-link:has(.nav-pills) {
+  width: auto !important;
+  gap: 6px;
+  padding: 0 7px 0 9px;
+}
+.needs-you-link.urgent .nav-pills {
+  border-color: var(--critical);
+  background: var(--critical-bg);
+}
+.needs-you-link.urgent .nav-total {
+  color: var(--critical);
+}
+.needs-you-link.people .nav-pills {
+  border-color: var(--warning);
+  background: var(--warning-bg);
+}
+.needs-you-link.people .nav-total {
+  color: var(--warning);
+}
+@media (width >= 1024px) {
+  .needs-you-link .nav-pills {
+    height: 24px;
+    font-size: 0.8125rem;
+  }
+}
+@media (width <= 760px) {
+  .needs-you-link {
+    min-width: 44px;
+    height: 44px;
+  }
+  .needs-you-link > svg {
+    width: 20px;
+    height: 20px;
+  }
+  .needs-you-link .nav-pills {
+    height: 24px;
+    font-size: 0.8125rem;
+  }
+}
+/* Three digit counts leave no room at 1024px for a 36px bell (#6134). */
+@media (1024px <= width < 1140px) {
+  .header-status .needs-you-link {
+    width: 30px;
+    min-width: 0;
+    height: 30px;
+  }
+}
+/* Tight: the number sits on the bell's corner, so the menu keeps its row. */
+@media (760px < width < 1280px) {
+  .needs-you-link:has(.nav-pills) {
+    position: relative;
+    width: 30px !important;
+    min-width: 0 !important;
+    height: 30px !important;
+    padding: 0;
+  }
+  .needs-you-link .nav-pills {
+    position: absolute;
+    top: -7px;
+    right: -5px;
+    height: 18px;
+    font-size: 0.6875rem;
+  }
+  .needs-you-link .nav-total {
+    min-width: 16px;
+    padding: 0 4px;
+  }
+  .needs-you-link.urgent .nav-pills,
+  .needs-you-link.people .nav-pills {
+    background: var(--surface);
+  }
+}
+@media (1140px <= width < 1280px) {
+  .needs-you-link:has(.nav-pills) {
+    width: 36px !important;
+    height: 36px !important;
+  }
 }
 
 .bottom-nav-label {
@@ -1006,17 +1093,24 @@ section.board {
    button's reason where it hangs past the last row (#6408). It is lifted only
    while the reason shows; min-width stands in for what the clip gave a flex
    item. */
-section.board:has(.row-action-locked .info-button[aria-expanded="true"]) {
+section.board:has(
+  :is(.row-action-locked, .stack-head) .info-button[aria-expanded="true"]
+) {
   overflow: visible;
   min-width: 0;
 }
 /* The last row keeps the card's corners while the clip is off. */
-section.board:has(.row-action-locked .info-button[aria-expanded="true"])
+section.board:has(
+    :is(.row-action-locked, .stack-head) .info-button[aria-expanded="true"]
+  )
   :is(#pr-rows, #issue-rows)
   > :last-child,
-section.board:has(.row-action-locked .info-button[aria-expanded="true"])
+section.board:has(
+    :is(.row-action-locked, .stack-head) .info-button[aria-expanded="true"]
+  )
   #pr-rows
   > .stack-group:last-child
+  > .stack-steps
   > .stack-member:last-child
   > .row {
   border-radius: 0 0 var(--radius) var(--radius);
@@ -1038,7 +1132,7 @@ section.board > .held-picks:not(:empty) {
   border-bottom: 1px solid var(--border);
 }
 /* The clip would cut off a list of choices opened over a short board. */
-section.board:has(> .filter-bar [aria-expanded="true"]) {
+section.board:has(> .filter-bar [aria-expanded="true"]:not(.filters-trigger)) {
   overflow: visible;
 }
 
@@ -1600,15 +1694,6 @@ html:has(section.board) {
     ) {
       grid-template-columns: 240px minmax(0, 1fr) 282px 22px;
     }
-    /* The check counts hang 4px into that line, and the chip is under them.
-       Offset, not spaced, so the row stays as tall. */
-    .row:not(.issue-row)
-      .status-cell:has(> .state-group .ci-tally):has(
-        > .row-action-bar > .row-action-enable
-      )
-      > .wait-slot {
-      top: 4px;
-    }
   }
 }
 
@@ -1735,15 +1820,10 @@ html:has(section.board) {
          The action track is as wide as its row's buttons on one line, and
          where that would take the title under 200px the buttons wrap instead
          of spilling over the arrow. The title's floor is the list less 842px,
-         so on a list of 1191px it is 349px, and 56px less in a list with a
-         stack (#5137). */
+         so on a list of 1191px it is 349px. */
       grid-template-columns:
-        calc(
-          max(180px, min(var(--repo-free), var(--repo-cap))) +
-          var(--repo-indent, 0px) +
-          18px
-        )
-        minmax(min(200px, calc(100% - 842px - var(--repo-indent, 0px))), 1fr)
+        calc(max(180px, min(var(--repo-free), var(--repo-cap))) + 18px)
+        minmax(min(200px, calc(100% - 842px)), 1fr)
         var(--act)
         minmax(calc(8.75rem + 12px), max-content)
         minmax(8.75rem, min-content)
@@ -1754,22 +1834,18 @@ html:has(section.board) {
     :is(#pr-rows, .hidden-rows) > * {
       grid-column: 1 / -1;
     }
-    /* #470, #5137: room for the indent of the deepest stacked row, three
-       steps of 18px and its 2px rule, added to the column at every width, its
-       growth included, so that row's name has what an unstacked row's has in a
-       list with no stack. The title gives that room up. */
-    :is(#pr-rows, .hidden-rows):has(.stack-member) {
-      --repo-indent: 56px;
-    }
-    /* A stacked row's indent comes out of the repo track, so its other
-       columns stay in line with the rest of the list. */
+    /* A stack's rows keep the list's columns through the group and its list. */
     :is(#pr-rows, .hidden-rows) > .row,
     :is(#pr-rows, .hidden-rows) > .stack-group,
+    :is(#pr-rows, .hidden-rows) .stack-steps,
     :is(#pr-rows, .hidden-rows) .stack-member,
     :is(#pr-rows, .hidden-rows) .stack-member > .row {
       display: grid;
       grid-column: 1 / -1;
       grid-template-columns: subgrid;
+    }
+    :is(#pr-rows, .hidden-rows) .stack-head {
+      grid-column: 1 / -1;
     }
     :is(#pr-rows, .hidden-rows) .row > .row-meta > .status-cell,
     :is(#pr-rows, .hidden-rows) .row > .row-meta > .empty-cell {
@@ -1933,6 +2009,23 @@ html:has(section.board) {
     .row:not(.issue-row) .status-cell > .wait-slot:empty {
       display: none;
     }
+    /* #8929: a chip on a line of its own starts below the counts, which hang
+       16px under the pill, twice the row gap, and 4px further so the two don't
+       read as one (#8954). An armed cell's chip is beside the pill, clear of
+       them, until it wraps. */
+    .row:not(.issue-row)
+      .status-cell:not(.status-cell-armed:not(.status-cell-armed-wrap)):has(
+        > .state-group .ci-tally
+      ):has(
+        > .row-action-bar,
+        > .status-flags,
+        > .wait-slot
+          .wait-chip[data-state="waiting"]
+          .wait-chip-detail:not(:empty)
+      )
+      > .wait-slot {
+      margin-top: 12px;
+    }
     /* #4596, #5006: the chip is wider than any one slot, and a slot never
        moves for it. With no action and no flags pill it sits after the CI pill,
        on the same line, so the row is as tall as a chipless one. Otherwise it
@@ -2092,19 +2185,67 @@ html:has(section.board) {
     .row:not(.issue-row) .status-cell > .state-group:has(.ci-tally) {
       margin-bottom: 6px;
     }
-    /* A button or a switch with a second control sits higher than the counts
-       end, so it starts clear of them and takes none of their taps (#8472). */
+    /* #8929: the counts end 4px below where a wait chip on the next line
+       starts. Offset, not spaced, so the row stays as tall. */
+    .row:not(.issue-row)
+      .status-cell:has(> .state-group .ci-tally)
+      > .wait-slot {
+      position: relative;
+      top: 4px;
+    }
+    /* #8954: 4px more, so the chip doesn't read as part of the counts. Spaced,
+       not offset, so it stays off the row's edge. */
+    .row:not(.issue-row)
+      .status-cell:not(.status-cell-armed:not(.status-cell-armed-wrap)):has(
+        > .state-group .ci-tally
+      )
+      > .wait-slot {
+      margin-top: 4px;
+    }
+    /* The chip gives those 4px back, so the row stays as tall (#5064). 24px is
+       the button's WCAG 2.5.8 floor; a touch screen keeps its 44px (#4663). */
+    @media not (pointer: coarse) {
+      .row:not(.issue-row)
+        .status-cell:not(.status-cell-armed:not(.status-cell-armed-wrap)):has(
+          > .state-group .ci-tally
+        )
+        > .wait-slot
+        > .wait-chip {
+        min-height: 26px;
+
+        .wait-chip-action {
+          min-height: 24px;
+        }
+      }
+    }
+    /* #8959: a reason box, a merge-state pill or a button on the next line
+       starts 4px below where the counts end. A button or a switch with a
+       second control also takes none of their taps there (#8472). A wait chip
+       and a switch keep the offsets above: what they draw is clear already. */
     .row:not(.issue-row)
       .status-cell:has(
+        > .status-area,
         > .row-action-bar
           > :is(
+            .row-action-resolve,
             .row-action-update,
             .row-action-locked,
             .row-action-toggle ~ .row-action-bot
           )
       )
+      > .state-group:has(.ci-tally),
+    .row:not(.issue-row)
+      .status-cell:has(> .status-flags):has(> .wait-slot:empty)
       > .state-group:has(.ci-tally) {
-      margin-bottom: 10px;
+      margin-bottom: 14px;
+    }
+    /* Update branch is the last thing in a short cell, so those 4px come out
+       of the row's bottom padding and the row is no taller (#5064). */
+    .row:not(.issue-row)
+      .status-cell:has(> .state-group .ci-tally):has(
+        > .row-action-bar > .row-action-update
+      ) {
+      margin-bottom: -10px;
     }
     .row:not(.issue-row) .title {
       display: flex;
@@ -2519,9 +2660,9 @@ select.group-select,
   cursor: default;
 }
 
-/* The result bar (#4288): the last row of the filter bar, holding Clear
-   filters and, on a phone, the Filters button. The count and the sort are in
-   the list's header (#5896). */
+/* The result bar (#4288): the last row of the Insights, Milestones and audit
+   log bars, holding Clear filters and, on a phone, the Filters button. The
+   overview pages put both on the search row (#5896). */
 .result-bar {
   display: flex;
   align-items: center;
@@ -3759,6 +3900,18 @@ select.group-select,
     .row:not(.issue-row) .row-action-bar > .row-action.row-action-secondary {
       margin-block: -5px -9px;
     }
+    /* #8963: beside a second control the switch's line starts 4px under the
+       check counts (#8959), so a 5px reach took taps on them. 4px, and 43px
+       tall: 44 would push it further into the next row. */
+    .row:not(.issue-row)
+      .row-action-bar:has(
+        > .row-action-toggle
+          ~ :is(.row-action-update, .row-action-resolve, .row-action-locked)
+      )
+      > .row-action.row-action-toggle {
+      margin-top: -4px;
+      min-height: 43px;
+    }
     .row:not(.issue-row)
       .status-cell:has(> .wait-slot .wait-chip-detail:not(:empty))
       > .row-action-bar
@@ -4432,10 +4585,8 @@ footer a.mono:focus-visible {
   .row:not(.issue-row) .status-cell > .status-flags > .merge-state {
     margin-block: 10px;
   }
-  /* An Approve link is taller than the CI pill and shares its line, so those
-     cards keep the line's parts centred on each other. */
-  .row:not(.issue-row) .status-cell:not(:has(> .approve-link)) > .state-group,
-  .row:not(.issue-row) .status-cell:not(:has(> .approve-link)) > .status-flags {
+  .row:not(.issue-row) .status-cell > .state-group,
+  .row:not(.issue-row) .status-cell > .status-flags {
     align-self: flex-start;
   }
   /* An armed card's chip and its Cancel share a line, so the card is no
@@ -5040,15 +5191,15 @@ button.bottom-nav-link {
   background: var(--critical-bg);
   color: var(--critical);
 }
-.pipeline-check-status.running {
+.pipeline-check-status.running,
+.pipeline-check-status.awaiting_approval {
   background: var(--warning-bg);
   color: var(--warning);
 }
 /* Amber stays Running's colour; Queued is blue. CheckGlyphs.svelte draws the
    spinning arc and the still clock for prefers-reduced-motion. */
 .pipeline-check-status.queued,
-.pipeline-check-status.not_reported,
-.pipeline-check-status.awaiting_approval {
+.pipeline-check-status.not_reported {
   background: var(--queued-bg);
   color: var(--queued);
 }
@@ -5553,6 +5704,60 @@ button.pipeline-check-link:disabled {
 .sheet-only {
   display: none;
 }
+/* The search row ends with Filters and Clear filters (#5896). On the five
+   overview pages (`folds`) the Filters button is drawn at every width. */
+.search-actions {
+  display: flex;
+  flex: none;
+  gap: 10px;
+}
+.search-actions .filters-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: none;
+  padding: 0 14px;
+  font-family: inherit;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+/* Above phone width the button shows and hides the filters in place, and
+   they start shut. <html> carries the setting from before the first paint. */
+@media (width > 760px) and (
+    not ((max-height: 440px) and (orientation: landscape))
+  ) {
+  :root:not([data-filters-open])
+    .filter-bar.folds
+    > :is(
+      .quick-pills,
+      .needs-group,
+      .am-group,
+      .refs-group,
+      .blocked-group,
+      .from-group,
+      .filter-controls
+    ) {
+    display: none;
+  }
+  /* The arrow is drawn, so it is no part of the button's name. A phone's
+     button opens a sheet and has none. */
+  .search-actions .filters-trigger::after {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border: solid currentcolor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: translateY(-2px) rotate(45deg);
+  }
+  .search-actions .filters-trigger[aria-expanded="true"] {
+    border-color: var(--accent);
+  }
+  .search-actions .filters-trigger[aria-expanded="true"]::after {
+    transform: translateY(1px) rotate(225deg);
+  }
+}
 /* One filter to a row, its label in one column and its choices in the next, so
    the eye runs down the labels (#5870). Not on a phone, or a short window held
    sideways: there the groups live in the Filters sheet. */
@@ -5578,15 +5783,15 @@ button.pipeline-check-link:disabled {
   }
   /* A list's search row: the label in its column, the box taking what's left,
      then Sort and Group (#5896). */
-  .filter-bar-top:has(.board-sorting) {
+  .filter-bar-top:has(.board-sorting, #releases-search) {
     display: flex;
     flex-wrap: wrap;
     gap: 10px;
   }
-  .filter-bar-top:has(.board-sorting) > .bar-label {
+  .filter-bar-top:has(.board-sorting, #releases-search) > .bar-label {
     flex: 0 0 var(--filter-label-column, 7.5rem);
   }
-  .filter-bar-top:has(.board-sorting) .search-wrap {
+  .filter-bar-top:has(.board-sorting, #releases-search) .search-wrap {
     flex: 1 1 14rem;
     max-width: none;
   }
@@ -5616,8 +5821,12 @@ button.pipeline-check-link:disabled {
 @media (761px <= width < 1000px) and (
     not ((max-height: 440px) and (orientation: landscape))
   ) {
-  .filter-bar-top:has(.board-sorting) .search-wrap {
+  .filter-bar-top:has(.board-sorting, #releases-search) .search-wrap {
     flex-basis: calc(100% - 7.5rem - 10px);
+  }
+  /* Filters and Clear filters end that second line, at the right. */
+  .filter-bar-top .search-actions {
+    margin-inline-start: auto;
   }
 }
 .sheet-field {
@@ -5671,6 +5880,13 @@ button.pipeline-check-link:disabled {
     flex: 1 1 100%;
     min-width: 0;
   }
+  /* Filters and Clear filters share a line in equal halves (#5896). */
+  .filter-bar-top .search-actions {
+    flex: 1 1 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
   /* Straight in the bar (Insights), the wrap would keep its 260px basis as a
      height in this column (#4144). */
   .filter-bar > .search-wrap {
@@ -5699,6 +5915,7 @@ button.pipeline-check-link:disabled {
   /* Every pill group is in the Filters sheet on a phone; the bar keeps the
      search, the Filters button with its count, and the chips (#3734). */
   .filter-bar > .quick-pills,
+  .filter-bar > .needs-group,
   .filter-bar > .am-group,
   .filter-bar > .refs-group,
   .filter-bar > .blocked-group,
@@ -5875,11 +6092,17 @@ button.pipeline-check-link:disabled {
     min-width: 0;
   }
   /* The search box, Sort and Group share a line where they fit. */
-  .filter-bar-top:has(.board-sorting) {
+  .filter-bar-top:has(.board-sorting, #releases-search) {
     flex-basis: 22rem;
   }
-  .filter-bar-top:has(.board-sorting) .search-wrap {
+  .filter-bar-top:has(.board-sorting, #releases-search) .search-wrap {
     flex: 1 1 12rem;
+  }
+  /* A short screen has no line to spare: the two buttons take their own
+     width, beside Sort and Group where they fit. */
+  .filter-bar-top .search-actions {
+    flex: 0 0 auto;
+    display: flex;
   }
   .board-head {
     padding: 6px 18px 4px;
@@ -5914,105 +6137,81 @@ button.pipeline-check-link:disabled {
   text-decoration: underline;
 }
 
-/* ---- Stacked pull requests (#861) ----
-   A stack is a plain nested list: its rows in position order, each marked
-   by a thin rule and indented by its depth. The chip carries the meaning in
-   words and an icon, so colour is never the only signal. What is inside
-   .stack-info is styled in lib/features/rows/StackLines.svelte; the rows
-   feature draws the block and moves it (place-notes.ts). */
-.stack-group {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-/* Two stacks listed one after the other are told apart by space and a
-   rule above the second, not by colour (#5737). */
+/* ---- Stacked pull requests (#861, #5879) ----
+   A stack is one group: a header row, then its rows as numbered steps, bottom
+   first, with a rule down their left edge. The header and the numbers carry
+   the meaning in words, so colour is never the only signal. */
 .stack-group + .stack-group {
-  margin-top: 12px;
-  padding-top: 12px;
+  /* Two stacks listed one after the other are told apart by space, a rule and
+     the next header (#5737). */
+  margin-top: 18px;
   border-top: 1px solid var(--border-strong);
 }
-.stack-group > .stack-label {
-  display: block;
-  grid-column: 1 / -1;
-  padding: 6px 12px 2px;
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ink-2);
-}
-.stack-member {
-  list-style: none;
-  margin-left: calc(var(--stack-depth, 0) * 18px);
-}
-.stack-member .row {
-  border-left: 2px solid var(--accent);
-}
-.stack-dim {
-  opacity: 0.55;
-}
-.stack-info {
-  flex-basis: 100%;
+.stack-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
-  margin-top: 4px;
-  font-size: 0.75rem;
+  gap: 8px 12px;
+  padding: 10px 18px;
+}
+.stack-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.stack-size {
+  color: var(--ink);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.stack-head > .info {
+  margin-left: auto;
+}
+.stack-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.stack-member > .row {
+  border-left: 2px solid var(--accent);
+}
+.stack-step {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  min-height: 22px;
+  border: 1px solid var(--ink-2);
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+/* A member the filters hide stays, muted. Its words are greyed rather than
+   faded, so they keep 4.5:1. */
+.stack-member > .row.stack-dim {
+  border-left-color: var(--border-strong);
+}
+.row.stack-dim :is(.title, .stack-step, .author-name, .author-link, .go) {
   color: var(--ink-2);
 }
-
-/* #4775: above a phone the chip and its note sit under the row, across its
-   title and status tracks (lib/features/rows/place-notes.ts moves them there),
-   so the note reads at a measure of its own and not in the title track's 200px.
-   The cap keeps a line short enough to scan on a wide list. */
-@media (width > 760px) {
-  /* The stack block and the stacked reason sit side by side, each at least
-     28ch wide, and wrap into two lines of the band when the row is narrow. */
-  .row > .stack-band {
-    grid-column: 2 / -1;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 8px 16px;
-  }
-  .stack-band > .stack-info,
-  .stack-band > .status-area-stacked {
-    flex: 1 1 30ch;
-    min-width: 0;
-    max-width: 72ch;
-    margin-top: 0;
-  }
+.row.stack-dim
+  :is(.ci-slot, .repo-logo, .author-avatar, .state-group, .state-rail) {
+  filter: grayscale(1);
 }
 
-/* #4784: on a tablet the band is 430 to 650px wide. Wrapping the note and
-   the "Stacked on" reason onto two bands made the row 2.3 times a plain one,
-   so they stay side by side, an even share each. */
-@media (760px < width <= 1100px) {
-  .row > .stack-band {
-    /* Under the repo cell too: the first track is 240px of empty space
-       below the row's own line. */
-    grid-column: 1 / -1;
-  }
-  /* Each block keeps 28ch, so at a large text size, where two of them no
-     longer fit, the reason wraps under the note instead of shrinking. */
-  .stack-band > .stack-info {
-    flex: 1 1 28ch;
-    min-width: 28ch;
-  }
-  .stack-band > .status-area-stacked {
-    flex: 1 1 28ch;
-    min-width: 28ch;
-    padding-block: 4px;
-  }
-}
-
-/* On a phone the indentation gives way to the rule, and the title is what
-   gets cut. The chip and what it waits for share a line. */
 @media (width <= 760px) {
-  .stack-member {
-    margin-left: 0;
+  .stack-summary {
+    flex-basis: 100%;
   }
   .stack-member .row .title-cell .title-text {
     white-space: nowrap;
@@ -7000,7 +7199,7 @@ footer a[aria-current="page"] {
   }
   /* On a list the box, Sort and Group share one line, so each gives way
      (#5896). */
-  .filter-bar-top:has(.board-sorting) .search-wrap {
+  .filter-bar-top:has(.board-sorting, #releases-search) .search-wrap {
     flex: 1 1 8rem;
   }
   .filter-bar-top .board-sorting {
@@ -7223,6 +7422,10 @@ footer a[aria-current="page"] {
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
   opacity: 0.85;
+}
+/* A choice whose count isn't known yet shows none (#8877). */
+.filter-pill-count:empty {
+  display: none;
 }
 .filter-pill:is([aria-pressed="true"], [aria-checked="true"])
   .filter-pill-count {
@@ -7738,7 +7941,6 @@ footer a[aria-current="page"] {
   .shipped-pill,
   .job-chip,
   .review-pill,
-  .stack-chip,
   .wait-chip,
   .mb-advisory,
   .new-pill,

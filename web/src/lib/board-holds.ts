@@ -53,26 +53,34 @@ export function createBoardHolds<Item>(page: BoardHolds<Item>) {
     },
   });
 
-  const focusIn = (list: string) =>
-    Boolean(document.activeElement?.closest(list));
+  const keyboardFocusIn = (list: string) =>
+    pointer.movedByKeyboard() && Boolean(document.activeElement?.closest(list));
+  // A row's open explanation, menu or label list would be drawn away under
+  // the reader. Its unfolded pills are part of the row, not a pop-up.
+  const popupOpenIn = (list: string) =>
+    Boolean(
+      document
+        .querySelector(list)
+        ?.querySelector(
+          ':is(.info-button, .label-more, [aria-haspopup="menu"])[aria-expanded="true"]',
+        ),
+    );
+  const inUse = (list: string) => keyboardFocusIn(list) || popupOpenIn(list);
 
-  // Below the top (a little slack for a resting scroll position) or a control
-  // in the list has focus: rows must not move under the reader.
+  // The reader is on the list: rows must not move under them. Scrolling is
+  // not one way to be on it, since a draw keeps the rows on screen in place.
   function issuesHeld(): boolean {
-    const scrolled = window.scrollY > 8;
     return (
-      scrolled ||
-      focusIn('#issue-rows') ||
+      inUse('#issue-rows') ||
       pointer.restsOnList() ||
       otherModalOpen() ||
       page.paused()
     );
   }
 
-  // The pointer rests on the list or a control in it has focus, as on the
-  // issue list (#7897): rows must not move under keyboard focus either.
+  // The same for the pointer, keyboard focus and an open pop-up (#7897).
   function pullsHeld(): boolean {
-    return pointer.restsOnList() || focusIn('#pr-rows');
+    return pointer.restsOnList() || inUse('#pr-rows');
   }
 
   // The Repo, Author and Label choices follow the list on screen, which can

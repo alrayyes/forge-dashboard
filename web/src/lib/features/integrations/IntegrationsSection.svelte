@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fromAction } from "svelte/attachments";
   import { onMount } from "svelte";
   import type { Schema } from "../../data/api.js";
   import { goToSignIn } from "../../data/sign-in.js";
@@ -246,7 +247,7 @@
   <div class="field" id="token-reveal-field" hidden={!tokenRevealVisible}>
     <label for="token-reveal-value"> New token &mdash; copy it now </label>
     <div class="token-reveal-row">
-      <div class="token-input" use:reserveButtons>
+      <div class="token-input" {@attach fromAction(reserveButtons)}>
         <input
           id="token-reveal-value"
           type="text"
@@ -321,7 +322,7 @@
     </p>
     <div class="field">
       <label for="mcp-url">MCP endpoint address</label>
-      <div class="token-input" use:reserveButtons>
+      <div class="token-input" {@attach fromAction(reserveButtons)}>
         <input id="mcp-url" type="text" readonly value={mcpUrl} />
         <button type="button" class="token-copy-button" onclick={copyMcpUrl}>
           Copy MCP URL

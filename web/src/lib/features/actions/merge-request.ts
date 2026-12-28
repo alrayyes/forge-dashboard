@@ -5,11 +5,15 @@ import type { Loose } from '#lib/data/api.js';
 import { goToSignIn } from '#lib/data/sign-in.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
 
-/** Resolves once merged; anything else rejects with what the server said. */
+/**
+ * Resolves 'merged', or 'queued' when the base branch merges through a queue
+ * and the pull request is only in it; anything else rejects with what the
+ * server said.
+ */
 export async function postMerge(
   item: PullRequestItem,
   headSha: string | undefined,
-): Promise<void> {
+): Promise<'merged' | 'queued'> {
   const res = await fetch('/api/v1/pull-requests/merge', {
     method: 'POST',
     headers: {
@@ -31,5 +35,7 @@ export async function postMerge(
     goToSignIn();
     throw new Error('session expired');
   }
+  if (res.status === 202) return 'queued';
   if (res.status !== 204) throw await readActionFailure(res);
+  return 'merged';
 }

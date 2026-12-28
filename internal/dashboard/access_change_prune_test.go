@@ -74,7 +74,7 @@ func TestAggregator_AccessChangePruneRunsAtMostOncePerHour(t *testing.T) {
 	assert.Len(t, pruner.seen(), 2)
 }
 
-func TestAggregator_AFailedForgeKeepsItsReposInTheAccessChangePrune(t *testing.T) {
+func TestAggregator_AFailedForgesReposAreLeftOutOfTheAccessChangePrune(t *testing.T) {
 	t.Parallel()
 	pruner := &memAccessPruner{}
 	now := time.Date(2026, 12, 21, 9, 0, 0, 0, time.UTC)
@@ -89,7 +89,7 @@ func TestAggregator_AFailedForgeKeepsItsReposInTheAccessChangePrune(t *testing.T
 
 	calls := pruner.seen()
 	require.Len(t, calls, 2)
-	assert.Equal(t, []string{"o/r"}, calls[1].repos, "the repos carried over from the last good read still count as tracked")
+	assert.Empty(t, calls[1].repos, "a forge that didn't answer is pruned by age alone")
 }
 
 func TestAggregator_AFailingAccessChangePruneDoesNotStopTheRefresh(t *testing.T) {

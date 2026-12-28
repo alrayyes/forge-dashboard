@@ -5,6 +5,7 @@ package dashboard
 
 import (
 	"context"
+	"slices"
 	"time"
 )
 
@@ -195,11 +196,21 @@ type Check struct {
 	// run's workflow, set on every Actions job, finished or not. Whether the
 	// run can still be cancelled, the unit a cancel acts on since no forge
 	// cancels one job, is read from State. 0 and omitted for a legacy commit
-	// status, a third-party check or a held workflow. On GitHub the name and
+	// status or a third-party check. A held GitHub workflow has one and no
+	// JobID: it is what approving it takes. On GitHub the name and
 	// number are best effort: the id comes from the job's address, and a failed
 	// or partial lookup leaves them empty.
-	RunID   int64  `json:"runId,omitempty"`
-	RunName string `json:"runName,omitempty"`
+	RunID int64 `json:"runId,omitempty"`
+	// Approvable says the check is a run waiting for an approval the server
+	// can give, and HeadSHA is the commit its run is for, which the approval is
+	// pinned to. These are left
+	// out otherwise, so a client never asks which forge this is.
+	Approvable bool   `json:"approvable,omitempty"`
+	HeadSHA    string `json:"headSha,omitempty"`
+	// HeadOwner owns the repository that commit is in, a fork's owner for a
+	// fork's run: a comparison needs it, as owner:sha.
+	HeadOwner string `json:"headOwner,omitempty"`
+	RunName   string `json:"runName,omitempty"`
 	// RunNumber is the forge's own number for that run (the one in its page
 	// address), which tells two runs of one workflow apart. 0 and omitted when
 	// the forge didn't say.
@@ -350,6 +361,10 @@ type PullRequest struct {
 	// field stays orthogonal there too, for the same reason CI sits
 	// beside MergeStatus rather than inside it: one fact per field.
 	Behind bool `json:"behind"`
+	// ForgeSaysBehind is GitHub naming "behind" as the merge state, which it
+	// does only with no conflict. Behind alone can come from a comparison made
+	// while GitHub was still working the state out.
+	ForgeSaysBehind bool `json:"-"`
 	// EditedByOthers is true when the head branch holds a commit its author
 	// didn't make, such as a bot refreshing a lockfile on a Dependabot branch.
 	// Dependabot refuses to rebase such a branch, so its pull request offers
@@ -429,7 +444,8 @@ type PullRequest struct {
 	AwaitingWorkflowApproval bool `json:"awaitingWorkflowApproval"`
 	// Rechecking is true while the checks, CI state and merge state shown were
 	// read before a delivery the server trusts said they moved, and the pull
-	// request is being read again. A check delivery sets it, and so does a push
+	// request is being read again. A check delivery sets it (on Forgejo, which
+	// sends none per check, an Actions run delivery), and so does a push
 	// to the pull request's head or base branch or a review that states a
 	// verdict, once the forge's comparisons of that kind are proven, and a rerun
 	// or cancel through this app sets it too. Those values are not guessed.
@@ -454,6 +470,10 @@ type PullRequest struct {
 	// request in the total but not as failed. Server-side only, so the API shape
 	// is unchanged.
 	FailingOnlyForApproval bool `json:"-"`
+	// DeploymentWaitOnly is true when AwaitingWorkflowApproval is set by a
+	// deployment review alone. No run is held, so a new head isn't either, and
+	// the rules that hold one back leave it out. Server-side only.
+	DeploymentWaitOnly bool `json:"-"`
 	// MergeRaw is what the forge said about mergeability before it became
 	// MergeStatus. Server-side only: MergeStateLog reads it to explain a wait
 	// chip.
@@ -467,6 +487,12 @@ type PullRequest struct {
 	// request forked from. A push to that branch is compared with it. Empty
 	// when the forge didn't say. Server-side only.
 	BaseSHA string `json:"-"`
+	// MergeQueue says the base branch merges through a queue, so a merge adds
+	// the pull request to it. Server-side only.
+	MergeQueue bool `json:"-"`
+	// MergeQueuePlace is the pull request's place in the merge queue, or why it
+	// left the queue without merging. Nil for every other pull request.
+	MergeQueuePlace *MergeQueuePlace `json:"mergeQueuePlace,omitempty"`
 	// AutoUpdateFailure is why the last automatic update of this branch
 	// didn't go through, nil when none failed. Server-side only: the API
 	// serves it under autoUpdate.
@@ -778,6 +804,18 @@ type ForgeFailure struct {
 	Fault Fault `json:"fault,omitempty"`
 }
 
+// StartingReason matches components.schemas.ForgeHealth.startingReason.
+type StartingReason string
+
+const (
+	// StartingServerStart means the server has just started and has not heard
+	// from the forge yet.
+	StartingServerStart StartingReason = "server_start"
+	// StartingReconnect means the server kept running and is reading the forge
+	// again, after a forge was connected or its settings changed.
+	StartingReconnect StartingReason = "reconnect"
+)
+
 // ForgeHealth matches components.schemas.ForgeHealth.
 type ForgeHealth struct {
 	Forge     Forge          `json:"forge"`
@@ -795,6 +833,9 @@ type ForgeHealth struct {
 	// replaces this entry; ForgeFailureThreshold passes in a row with no
 	// answer end it as unreachable.
 	Starting bool `json:"starting,omitempty"`
+	// StartingReason says why the forge has not been heard from, set only with
+	// Starting. The client words it.
+	StartingReason StartingReason `json:"startingReason,omitempty"`
 	// Cause says why the rows are not from the latest read while the forge is
 	// not down: ForgeCauseStarting with Starting, or ForgeCauseSlow when the
 	// forge has not answered yet and its last good rows are held (#4998). The
@@ -1058,6 +1099,10 @@ type Repo struct {
 	missedOutage bool
 }
 
+// PullsUnread reports a repo whose pull requests the last read of the forge
+// could not fetch.
+func (r Repo) PullsUnread() bool { return r.pullsUnread }
+
 // ReadSinceFailure reports a repo with no stale mark whose read no outage has
 // followed.
 func (r Repo) ReadSinceFailure() bool {
@@ -1082,6 +1127,15 @@ type Snapshot struct {
 	// so what is built from one snapshot can be shared between streams. Zero is
 	// a snapshot that was read, not published.
 	Publication uint64 `json:"-"`
+}
+
+// PartlyRead reports whether forge did not fully answer, so a repository
+// missing from the snapshot may still be followed, and nothing stored about it
+// should be dropped.
+func (s Snapshot) PartlyRead(forge Forge) bool {
+	return slices.ContainsFunc(s.Forges, func(h ForgeHealth) bool {
+		return h.Forge == forge && (!h.Reachable || h.Starting || len(h.FailedInstallations) > 0)
+	})
 }
 
 // newEmptySnapshot never has nil slices: the API contract promises arrays,

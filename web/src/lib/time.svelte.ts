@@ -71,17 +71,51 @@ export function tickingNow(): number {
   return Date.now();
 }
 
-export function browserZone(): string {
-  return new Intl.DateTimeFormat().resolvedOptions().timeZone;
+// Building an Intl.DateTimeFormat costs far more than using one, and a list
+// asks for several per row, so each is built once per locale, zone and option
+// set and kept (#8704). A changed zone is another key, so it is followed.
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+export function formatterFor(
+  locale: string | undefined,
+  timeZone: string,
+  options: Omit<Intl.DateTimeFormatOptions, 'timeZone'> = {},
+): Intl.DateTimeFormat {
+  const key = JSON.stringify([locale, timeZone, options]);
+  let formatter = formatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, { ...options, timeZone });
+    formatters.set(key, formatter);
+  }
+  return formatter;
 }
+
+// Kept only until the current task's work is done: one build for a whole list,
+// and a system zone changed under an open page still shows on the next draw.
+let systemZone: string | undefined;
+
+export function browserZone(): string {
+  if (systemZone === undefined) {
+    systemZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+    queueMicrotask(() => {
+      systemZone = undefined;
+    });
+  }
+  return systemZone;
+}
+
+// Names the engine has refused, so a bad saved zone isn't tried once per row.
+const refused = new Set<string>();
 
 // Whether the engine accepts the name, so a saved zone it can't format
 // falls back instead of throwing on every render.
 function usable(zone: string): boolean {
+  if (refused.has(zone)) return false;
   try {
-    new Intl.DateTimeFormat(undefined, { timeZone: zone });
+    formatterFor(undefined, zone);
     return true;
   } catch {
+    refused.add(zone);
     return false;
   }
 }
@@ -95,8 +129,7 @@ export function effectiveZone(): string {
 // The calendar date (2006-01-02) of an instant in a zone. en-CA writes
 // year-month-day, so two of them compare as strings.
 export function dayKey(date: Date, zone: string): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: zone,
+  return formatterFor('en-CA', zone, {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
@@ -122,8 +155,7 @@ export function formatTime(
   const sameDay = dayKey(date, zone) === dayKey(new Date(now), zone);
   const sameYear =
     dayKey(date, zone).slice(0, 4) === dayKey(new Date(now), zone).slice(0, 4);
-  return new Intl.DateTimeFormat(undefined, {
-    timeZone: zone,
+  return formatterFor(undefined, zone, {
     ...(sameDay
       ? {}
       : {
@@ -146,8 +178,7 @@ export function formatClock(
 ): string {
   const date = parse(iso);
   if (!date) return iso;
-  return new Intl.DateTimeFormat(undefined, {
-    timeZone: zone,
+  return formatterFor(undefined, zone, {
     hour: '2-digit',
     minute: '2-digit',
     ...(seconds ? { second: '2-digit' } : {}),
@@ -162,7 +193,7 @@ export function formatDate(
 ): string {
   const date = parse(iso);
   if (!date) return iso;
-  return new Intl.DateTimeFormat(undefined, { timeZone: zone }).format(date);
+  return formatterFor(undefined, zone).format(date);
 }
 
 // Date, time and zone label, whatever day it is: for a log line or a
@@ -173,8 +204,7 @@ export function formatDateTime(
 ): string {
   const date = parse(iso);
   if (!date) return iso;
-  return new Intl.DateTimeFormat(undefined, {
-    timeZone: zone,
+  return formatterFor(undefined, zone, {
     year: 'numeric',
     month: 'numeric',
     day: 'numeric',

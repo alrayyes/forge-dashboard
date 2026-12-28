@@ -2,7 +2,10 @@ package api
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
+	"maps"
+	"strings"
 	"sync"
 	"time"
 )
@@ -80,26 +83,38 @@ type requiredPermission struct {
 	name     string
 	level    string
 	optional bool
+	// upgrade is a level above one asked for earlier in the list, reported
+	// only once the read below it is granted.
+	upgrade bool
 }
 
 // requiredAppPermissions are what the board asks of an app, in the order the
-// manifest lists them. Workflows and the alert, advisory and deployment reads are optional.
+// manifest lists them. Workflows and the alert, advisory and deployment reads are
+// optional, and so is writing deployments, which only approves them.
 var requiredAppPermissions = []requiredPermission{
-	{"contents", "write", false},
-	{"issues", "write", false},
-	{"pull_requests", "write", false},
-	{"repository_hooks", "write", false},
-	{"actions", "write", false},
-	{"workflows", "write", true},
-	{"checks", "read", false},
-	{"statuses", "read", false},
-	{"administration", "read", false},
-	{"vulnerability_alerts", "read", true},
-	{"secret_scanning_alerts", "read", true},
-	{"repository_advisories", "read", true},
-	{"security_events", "read", true},
-	{"deployments", "read", true},
-	{"metadata", "read", false},
+	{"contents", "write", false, false},
+	{"issues", "write", false, false},
+	{"pull_requests", "write", false, false},
+	{"repository_hooks", "write", false, false},
+	{"actions", "write", false, false},
+	{"workflows", "write", true, false},
+	{"checks", "read", false, false},
+	{"statuses", "read", false, false},
+	{"administration", "read", false, false},
+	{"vulnerability_alerts", "read", true, false},
+	{"secret_scanning_alerts", "read", true, false},
+	{"repository_advisories", "read", true, false},
+	{"security_events", "read", true, false},
+	// Warns before an organization's token expires (#8767). Organizations only.
+	{"organization_personal_access_tokens", "read", true, false},
+	{"deployments", "read", true, false},
+	{"deployments", "write", true, true},
+	// What is left of the included Actions use (#8764). Organizations only.
+	{"organization_administration", "read", true, false},
+	{"organization_plan", "read", true, false},
+	// The same for a person's own account.
+	{accountPlanPermission, "read", true, false},
+	{"metadata", "read", false, false},
 }
 
 // missingAppPermissions lists each permission the app has less of than asked,
@@ -109,7 +124,7 @@ func missingAppPermissions(granted map[string]string) []GitHubAppPermission {
 
 	for _, want := range requiredAppPermissions {
 		have := granted[want.name]
-		if permissionRank[have] >= permissionRank[want.level] {
+		if permissionRank[have] >= permissionRank[want.level] || (want.upgrade && permissionRank[have] < permissionRank["read"]) {
 			continue
 		}
 
@@ -121,6 +136,32 @@ func missingAppPermissions(granted map[string]string) []GitHubAppPermission {
 	}
 
 	return missing
+}
+
+// accountPerson is GitHub's type of a person's account.
+const accountPerson = "User"
+
+// accountPlanPermission is the account permission "Plan". The person who
+// linked their account grants it, never an installation.
+const accountPlanPermission = "plan"
+
+// acceptedPermissions is what an installation is taken to have accepted. No
+// installation holds an account permission, and a person's account can't hold
+// an organization one, so neither is left to accept.
+func acceptedPermissions(grant InstallationGrant) map[string]string {
+	person := grant.AccountType == accountPerson
+
+	out := maps.Clone(grant.Permissions)
+	if out == nil {
+		out = map[string]string{}
+	}
+	for _, want := range requiredAppPermissions {
+		if want.name == accountPlanPermission || person && strings.HasPrefix(want.name, "organization_") {
+			out[want.name] = want.level
+		}
+	}
+
+	return out
 }
 
 // checkSavedAppPermissions asks GitHub what the saved app is granted. Nil means
@@ -136,8 +177,16 @@ func checkSavedAppPermissions(ctx context.Context, deps Deps, appID int64, priva
 
 // readSavedApp asks GitHub who the saved app is, and says whether it answered.
 func readSavedApp(ctx context.Context, deps Deps, appID int64, privateKeyPEM string) (GitHubAppIdentity, bool) {
+	identity, err := askSavedApp(ctx, deps, appID, privateKeyPEM)
+
+	return identity, err == nil
+}
+
+// askSavedApp is readSavedApp for a caller that needs to know why GitHub
+// didn't say.
+func askSavedApp(ctx context.Context, deps Deps, appID int64, privateKeyPEM string) (GitHubAppIdentity, error) {
 	if deps.GitHubAppVerifier == nil {
-		return GitHubAppIdentity{}, false
+		return GitHubAppIdentity{}, ErrGitHubAppUnreachable
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, permissionCheckBound(deps.PermissionCheckTimeout))
@@ -149,12 +198,12 @@ func readSavedApp(ctx context.Context, deps Deps, appID int64, privateKeyPEM str
 			slog.Warn("github app: could not read the app's permissions", "error", err)
 		}
 
-		return GitHubAppIdentity{}, false
+		return GitHubAppIdentity{}, fmt.Errorf("asking GitHub about the saved app: %w", err)
 	}
 
 	deps.appPermissionOutage.recovered()
 
-	return identity, true
+	return identity, nil
 }
 
 // checkInstallationPermissions lists each saved installation with what it has
@@ -201,5 +250,5 @@ func readInstallationPermissions(ctx context.Context, deps Deps, reader Installa
 		return nil, ""
 	}
 
-	return missingAppPermissions(grant.Permissions), grant.SettingsURL
+	return missingAppPermissions(acceptedPermissions(grant)), grant.SettingsURL
 }

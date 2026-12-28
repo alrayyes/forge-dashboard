@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import type { PullRequestItem } from '#lib/data/wire.js';
+import { forgeLabelOf } from '#lib/forges.js';
 import { createDialogHeader, type DialogHeaderPage } from './dialog-header.js';
 
 // No DOM in a unit test: just enough of an element to read back what was built.
@@ -82,6 +83,27 @@ function header(over: Partial<DialogHeaderPage<string>> = {}) {
   };
   return { drawn, ...createDialogHeader(page) };
 }
+
+describe('the dialog of a queued pull request', () => {
+  const texts = (node: unknown) =>
+    (node as Element).children.map((child) => child.textContent);
+
+  test('says its position and what happens next, and nothing else', () => {
+    const h = header({
+      statusModel: () => ({ earlier: null }) as never,
+    });
+    const block = h.dialogStatus(
+      pr({ mergeQueuePlace: { state: 'queued', position: 3 } }),
+    );
+    expect((block as never as Element).className).toBe('details-merge-queue');
+    expect(texts(block)).toEqual([
+      'In merge queue',
+      'Position 3.',
+      // Another file's seeded names may still be in the registry.
+      `${forgeLabelOf('github')} merges it when its turn comes and its checks pass there.`,
+    ]);
+  });
+});
 
 describe('the dialog header', () => {
   test('is a Status group, the attributes and the related band', () => {
@@ -223,7 +245,7 @@ describe('the dialog header', () => {
       baseBranch: 'main',
       status: { code, message: 'words' },
     } as never);
-  const model = () => ({ stacked: false, earlier: null }) as never;
+  const model = () => ({ earlier: null }) as never;
 
   test('leaves the conflict words to the dialog note', () => {
     const h = header({ statusModel: model });
@@ -269,17 +291,9 @@ describe('the dialog header', () => {
   test('has no status block for a settled pull request', () => {
     const h = header({
       isSettled: () => true,
-      statusModel: () => ({ stacked: false, earlier: null }) as never,
+      statusModel: () => ({ earlier: null }) as never,
     });
     expect(h.dialogStatus(pr())).toBeNull();
-  });
-
-  test('draws the status block, stacked when the model says so', () => {
-    const h = header({
-      statusModel: () => ({ stacked: true, earlier: null }) as never,
-    });
-    const area = h.dialogStatus(pr()) as never as Element;
-    expect(area.className).toBe('status-area status-area-stacked');
   });
 
   const armed = () =>
@@ -297,7 +311,7 @@ describe('the dialog header', () => {
     const h = header({
       armedChipOf: armed,
       hasAutoMergeSwitch: () => true,
-      statusModel: () => ({ stacked: false, earlier: null }) as never,
+      statusModel: () => ({ earlier: null }) as never,
     });
     expect(h.armedWords(pr())).toEqual([
       'Waiting for CI',
@@ -313,6 +327,36 @@ describe('the dialog header', () => {
     expect(h.armedWords(pr())).toBeNull();
     const block = h.dialogStatus(pr()) as never as Element;
     expect(block.className).toBe('details-auto-merge');
+  });
+
+  const stoppedFacts = () =>
+    ({ stopped: { reason: 'No.', id: 'dialog-reason' } }) as never;
+
+  test.each([true, false])(
+    'leaves a Stopped chip to say it, with a switch: %s',
+    (switched) => {
+      const h = header({
+        armedChipOf: armed,
+        hasAutoMergeSwitch: () => switched,
+        mergeFacts: stoppedFacts,
+      });
+      expect(h.armedWords(pr())).toBeNull();
+      expect(h.dialogStatus(pr())).toBeNull();
+    },
+  );
+
+  test("names the Stopped chip's reason, built in the dialog's scope", () => {
+    const scoped: boolean[] = [];
+    const h = header({
+      inDialogScope: (build) => {
+        scoped.push(true);
+        return build();
+      },
+      mergeFacts: stoppedFacts,
+    });
+    expect(h.stoppedReasonId(pr())).toBe('dialog-reason');
+    expect(scoped).toEqual([true]);
+    expect(header().stoppedReasonId(pr())).toBeUndefined();
   });
 
   test('has no armed words when nothing is armed', () => {

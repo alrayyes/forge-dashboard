@@ -3,7 +3,7 @@ import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { mainBranchesBody } from './main-branches-body-helper';
-import { test } from './server-fixture';
+import { filtersInSheet, test } from './server-fixture';
 
 // The Main branches page draws its Status, Forge and Advisories groups with the
 // one shared filter pill: 32px high, outlined, a visible group label and a
@@ -80,7 +80,7 @@ async function openSheet(page: Page) {
   // are would find no button and leave the sheet shut.
   await expect(page.getByTestId('main-branch-row').first()).toBeVisible();
   const button = page.getByRole('button', { name: /^Filters/ });
-  if (!(await button.isVisible())) return;
+  if (!(await filtersInSheet(page))) return;
   const sheet = page.locator('#filter-sheet');
   await expect(async () => {
     if (!(await sheet.isVisible())) await button.click();

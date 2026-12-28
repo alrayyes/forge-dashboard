@@ -103,6 +103,7 @@
     ImageViewer,
     imageOpener,
     STATE_WORDS,
+    timeSpentText,
   } from "#lib/features/details/index.js";
   import { flushSync, onDestroy, tick } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
@@ -130,6 +131,7 @@
     type DetailsRef,
   } from "#lib/details-cache.js";
   import { repoUrlOf } from "#lib/repo-url.js";
+  import { withoutMigrationFooter } from "#lib/release-notes.js";
   import { lineCommentsNote } from "#lib/line-comments-note.js";
   import { rateLimitResetText } from "#lib/rate-limit.js";
   import { retryRestartRead } from "#lib/features/forge-health/read-retry.js";
@@ -166,7 +168,10 @@
     { current?: boolean; partial?: boolean }
   > &
     Retyped<"IssueDetails", { current?: boolean; partial?: boolean }>;
-  type Details = Retyped<"PullRequestDetails", SharedDetails> &
+  // Only a release's details say who published it.
+  type ReleaseOnly = { releaseAuthor?: Schema<"ReleaseDetails">["author"] };
+  type Details = ReleaseOnly &
+    Retyped<"PullRequestDetails", SharedDetails> &
     Retyped<"IssueDetails", SharedDetails> &
     Retyped<
       "PullRequestDetails",
@@ -199,6 +204,8 @@
         subIssueProgress?: Schema<"SubIssueProgress">;
         subIssues?: Schema<"IssueLink">[];
         blockers?: Schema<"IssueLink">[];
+        // Forgejo's tracked time, left out where there is none.
+        timeSpentSeconds?: number;
       }
     >;
 
@@ -328,6 +335,7 @@
   const facts = $derived(
     itemTarget && !itemTarget.status ? (details?.pullRequest ?? null) : null,
   );
+  const timeSpent = $derived(timeSpentText(details?.timeSpentSeconds));
   // The release that shipped a pull request with no row behind it: the board
   // has no `shippedIn` to draw from, so its details say it (#8393).
   const foundShipped = $derived(
@@ -354,9 +362,23 @@
             ? STATE_WORDS[details.state]
             : "",
   );
+  // The state menu says an issue's once it is drawn, the details the rest.
+  const settled = $derived.by(() => {
+    if (stateMenu) return stateMenu.label === "Closed";
+    const state = details?.pullRequest?.state ?? details?.state;
+    return state === "closed" || state === "merged";
+  });
   // Who opened it: the filer on an issue's row, the author the server named
-  // on a pull request found by number.
+  // on a pull request found by number. A release says who published it.
   const byline = $derived.by(() => {
+    const publisher = releaseTarget ? details?.releaseAuthor : null;
+    if (publisher)
+      return {
+        label: "Published by",
+        name: publisher.login,
+        avatar: publisher.avatarUrl,
+        url: publisher.url,
+      };
     if (itemTarget?.subject === "issue" && itemTarget.author)
       return {
         label: "Filed by",
@@ -855,6 +877,7 @@
         renderMarkdown(text, {
           underHeading: true,
           repoUrl: repoUrlOf(current.url),
+          mentions: isReleaseTarget(current),
           references: trackedRepo
             ? {
                 forge: current.forge,
@@ -896,17 +919,22 @@
     if (!isReleaseTarget(current)) return data as Details;
     const release = data as Retyped<
       "ReleaseDetails",
-      { name: string; notes: Body }
+      { name: string; notes: Body; author: Schema<"Person"> | null }
     >;
     if (release.name && mine === token)
       target = { ...current, title: release.name };
 
+    const notes = {
+      ...release.notes,
+      text: withoutMigrationFooter(release.notes.text),
+    };
     return {
-      description: release.notes,
+      description: notes,
       comments: [],
       commentCount: 0,
       commentsTruncated: false,
-      releaseNotes: release.notes,
+      releaseNotes: notes,
+      releaseAuthor: release.author,
     } as Details;
   }
 
@@ -1291,6 +1319,8 @@
       {target}
       title={facts?.title ?? target.title}
       {refText}
+      number={itemTarget?.number}
+      {settled}
       {stateWord}
       {byline}
       bind:brokenFilerAvatar
@@ -1298,6 +1328,7 @@
       {stateMenu}
       {actionsMenu}
       shipped={foundShipped}
+      timeSpent={wide.current ? null : timeSpent}
       statusInHeader={!wide.current}
       onClose={() => dialogEl?.close()}
     />
@@ -1335,6 +1366,20 @@
         <RelatedBand band={target.status.related} />
       {:else if foundRelated}
         <RelatedBand band={foundRelated} />
+      {/if}
+
+      <!-- Last, as it comes with the details: nothing above it moves. -->
+      {#if wide.current && timeSpent}
+        <section
+          class="details-status-section"
+          aria-labelledby="details-time-spent"
+        >
+          <h3 id="details-time-spent">Time spent</h3>
+          <p class="details-time">
+            <span aria-hidden="true">{timeSpent.short}</span>
+            <span class="visually-hidden">{timeSpent.spoken}</span>
+          </p>
+        </section>
       {/if}
 
       {#snippet autoMergeSwitch(offer: DialogAutoMergeOffer)}
@@ -1616,6 +1661,20 @@
     flex: none;
     padding: 10px 18px 0;
   }
+  /* Where a queued pull request stands, on one line where it fits (#8765). */
+  .details-status-block :global(.details-merge-queue) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 8px;
+    margin: 0;
+    font-size: 0.8125rem;
+    color: var(--ink-2);
+  }
+  .details-status-block :global(.details-merge-queue strong) {
+    font-weight: 600;
+    color: var(--ink);
+  }
   .details-status-block[hidden],
   .details-option[hidden],
   .details-feedback[hidden] {
@@ -1789,6 +1848,11 @@
     align-items: flex-start;
     gap: var(--pill-gap);
     padding: 14px 18px 4px;
+  }
+  .details-time {
+    margin: 0;
+    font-size: 0.8125rem;
+    color: var(--ink);
   }
   .details-status-section h3 {
     margin: 0;

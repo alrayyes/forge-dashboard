@@ -1,5 +1,5 @@
 // The one entry to the filters feature. It exports the phone's Filters sheet
-// and its chips for what is filtered, the note for saved picks the
+// and its chips for what is filtered, the one row of kind pills (KindFilter), the note for saved picks the
 // page doesn't offer, the Auto-merge choice, the Issues page's title rule, the
 // title search, the sort and grouping selects, the Created and Updated filters
 // and `drawListControls`, which shows or hides them, the quick filter pills
@@ -18,7 +18,6 @@ export {
   type FilterChip,
 } from './active-filters.js';
 export { parseAddressFilters } from './address.js';
-export { default as BlockedFromSegments } from './BlockedFromSegments.svelte';
 export {
   clearSegment,
   clearSelect,
@@ -46,6 +45,8 @@ export { wireFilterControls } from './filter-controls.js';
 export { createFilterSheet } from './filter-sheet.js';
 export { default as GroupSelect } from './GroupSelect.svelte';
 export { default as HeldPicks } from './HeldPicks.svelte';
+export { default as KindFilter } from './KindFilter.svelte';
+export { default as ListSegments } from './ListSegments.svelte';
 export { drawListControls } from './list-controls.js';
 export {
   failingFilters,
@@ -56,13 +57,14 @@ export {
   type PoolKey,
 } from './matching.js';
 export { MILESTONE_CONFIG, milestoneChoices } from './milestone-pick.js';
+export { default as NeedsSegment } from './NeedsSegment.svelte';
+export { needsKnowledge, setNeedsKnowledge } from './needs.js';
 export {
   AGE_RANGES,
   ageChoices,
   ageRanges,
   authorChoices,
   type Choice,
-  dateFilterOffered,
   distinctValues,
   FILTER_NAMES,
   filterBarOffered,
@@ -70,14 +72,13 @@ export {
   forgeScope,
   groupChoices,
   groupingOffered,
-  groupOffered,
   milestoneGroupOffered,
   offerAutoMerge,
   offerBlocked,
   offerDrafts,
-  offerFilterBar,
   offerForges,
   offerFrom,
+  offerNeeds,
   offerPills,
   offerRefs,
   pickGroup,
@@ -90,7 +91,6 @@ export {
   searchOffered,
   sharedRange,
   sortChoices,
-  sortOffered,
   staleForgePick,
 } from './offers.js';
 export { createOptionPools } from './option-pools.js';
@@ -146,6 +146,7 @@ export {
 export { CI_PILL_STATUS, forgePillList } from './pill-values.js';
 export { default as RefsSegment } from './RefsSegment.svelte';
 export { restoreSharedControls } from './restore-controls.js';
+export { default as SearchActions } from './SearchActions.svelte';
 export { default as SearchRow } from './SearchRow.svelte';
 export { default as SortSelect } from './SortSelect.svelte';
 export { loadServerCopy } from './server-copy.js';

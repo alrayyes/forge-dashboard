@@ -68,6 +68,13 @@ function open(kind: 'update' | 'rebase', eligible: number[], keep = offer()) {
   };
 }
 
+// The words the confirm is described by, which a screen reader reads with it.
+function described(view: ReturnType<typeof open>) {
+  const id = view.confirm().getAttribute('aria-describedby') ?? '';
+  const why = view.dialog.querySelector<HTMLElement>(`#${id}`);
+  return why?.checkVisibility() ? why.textContent?.trim() : undefined;
+}
+
 afterEach(async () => {
   for (const part of mounted.splice(0)) void unmount(part);
   document.body.replaceChildren();
@@ -114,18 +121,64 @@ test('Keep rebasing says what it asks of the bots', () => {
   expect(view.find('#rebase-all-list').checkVisibility()).toBe(false);
 });
 
+// With nothing to do, the header button is named after the lasting setting
+// (#8930), and the dialog it opens uses the same words.
+const NOTHING = {
+  update: {
+    title: 'Auto-update all pull requests?',
+    confirm: 'Auto-update all',
+  },
+  rebase: {
+    title: 'Auto-rebase all bot pull requests?',
+    confirm: 'Auto-rebase all',
+  },
+};
+
 test.each([
-  ['update', 'Once, now (nothing to update)'],
-  ['rebase', 'Once, now (nothing to rebase)'],
+  [
+    'update',
+    'Once, now (nothing to update)',
+    'Choose Keep updating to turn on Auto-update all.',
+  ],
+  [
+    'rebase',
+    'Once, now (nothing to rebase)',
+    'Choose Keep rebasing to turn on Auto-rebase all.',
+  ],
 ] as const)(
-  'with nothing to %s, Once is off and Keep is chosen',
-  (kind, words) => {
+  'with nothing to %s, nothing is chosen and the button saves nothing',
+  (kind, words, why) => {
     const view = open(kind, []);
 
     expect(view.labels()[0]).toBe(words);
     expect(view.radios()[0].disabled).toBe(true);
-    expect(view.radios()[1].checked).toBe(true);
-    expect(view.confirm().disabled).toBe(false);
+    expect(view.radios().map((r) => r.checked)).toEqual([false, false]);
+    expect(view.confirm().getAttribute('aria-disabled')).toBe('true');
+    expect(described(view)).toBe(why);
+    expect(view.title()).toBe(NOTHING[kind].title);
+    expect(view.confirm().textContent?.trim()).toBe(NOTHING[kind].confirm);
+    expect(view.find(`#${kind}-all-intro`).checkVisibility()).toBe(false);
+    view.confirm().click();
+    flushSync();
+    expect(view.keep.save).not.toHaveBeenCalled();
+    expect(view.ran).not.toHaveBeenCalled();
+    expect(view.dialog.open).toBe(true);
+  },
+);
+
+test.each(['update', 'rebase'] as const)(
+  '%s: choosing Keep by hand lets the confirm save it',
+  async (kind) => {
+    const view = open(kind, []);
+    view.pick(1);
+
+    expect(view.confirm().getAttribute('aria-disabled')).toBeNull();
+    expect(view.confirm().getAttribute('aria-describedby')).toBeNull();
+    expect(view.title()).toBe(NOTHING[kind].title);
+    expect(view.confirm().textContent?.trim()).toBe(NOTHING[kind].confirm);
+    view.confirm().click();
+    await vi.waitFor(() => expect(view.keep.done).toHaveBeenCalledOnce());
+    expect(view.keep.save).toHaveBeenCalledOnce();
   },
 );
 

@@ -189,6 +189,7 @@ for (const width of [1280, 390]) {
           status: {
             code: 'draft',
             message: 'Draft pull request',
+            reason: 'draft',
           },
           allowedActions: [
             {
@@ -196,6 +197,7 @@ for (const width of [1280, 390]) {
               blocked: {
                 code: 'draft',
                 message: 'Draft pull request',
+                reason: 'draft',
               },
             },
             { action: 'close' },

@@ -194,7 +194,8 @@ test('a reset leaves focus on the value shown in place of All', async () => {
     .toBe(pill('mb-advisories', 'Unknown'));
 });
 
-test('Clear filters leaves focus on the value shown in place of All', async () => {
+// Focus goes to the first selected pill, the Show group's All (#8877).
+test('Clear filters leaves focus on the first selected pill', async () => {
   await open();
   await page.getByRole('searchbox').fill('infra');
   await expect.poll(rows).toBe(1);
@@ -203,9 +204,7 @@ test('Clear filters leaves focus on the value shown in place of All', async () =
   );
 
   await expect.poll(rows).toBe(2);
-  await expect
-    .poll(() => document.activeElement)
-    .toBe(pill('mb-status', 'Passing'));
+  await expect.poll(() => document.activeElement).toBe(pill('mb-needs', 'All'));
 });
 
 test.each(['light', 'dark'])(

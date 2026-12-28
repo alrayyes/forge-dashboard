@@ -192,11 +192,15 @@ curl -H "Authorization: Bearer fdb_<the-generated-token>" \
   http://localhost:8080/api/v1/dashboard
 ```
 
-against any endpoint the frontend itself calls, `RequireAuth` accepts either
-credential (session cookie or a live token) the same way. The one exception is
-the saved filters of the web UI (`/api/v1/settings/filter-state`): that is the
-browser's own state, so it takes a session cookie only and answers a token
-with 403. Each save is logged with the user agent, so a filter that changed by
+against the endpoints the frontend calls, `RequireAuth` accepts either
+credential (session cookie or a live token) the same way. The exceptions take a
+session cookie only (`RequireSession`) and answer a token with 403. They are
+what belongs to the browser, and some changes to the account: the saved filters
+of the web UI (`/api/v1/settings/filter-state`), adding a passkey, renaming or
+removing one, creating or revoking a token, and saving the forge settings
+(`PUT /api/v1/settings`). The spec lists those with `cookieAuth` alone. A token
+still reads the passkeys, tokens and settings, and sets the theme and time zone.
+Each filter save is logged with the user agent, so a filter that changed by
 itself can be traced to the client that wrote it. The raw value is shown exactly
 once, right after generating it — only its hash is stored, so losing it means
 generating a new one, same as any other bearer credential. Settings lists every
@@ -266,6 +270,7 @@ The endpoint offers these tools:
 | `get_main_branch_checks`          | The jobs of a default branch's newest pipeline.                              |
 | `get_repository_advisories`       | A GitHub repository's open dependency advisories in full.                    |
 | `get_check_log`                   | One CI job's output, the last 256 KiB at most.                               |
+| `get_scheduled_run_failed_jobs`   | The failed jobs of a workflow's failed scheduled run.                        |
 | `list_queued_actions`             | Actions waiting on a rate-limited forge, and the recently done.              |
 | `get_version`                     | The running server's release tag.                                            |
 | `get_forge_api_stats`             | The forge request counters and budgets.                                      |
@@ -277,11 +282,27 @@ The endpoint offers these tools:
 | `retry_pull_request_auto_update`  | Retries a failed automatic branch update.                                    |
 | `request_pull_request_bot_rebase` | Asks Dependabot or Renovate to rebase, or Dependabot to recreate.            |
 | `cancel_pull_request_bot_rebase`  | Takes back a rebase asked of Renovate.                                       |
+| `close_issue`                     | Closes an issue.                                                             |
+| `reopen_issue`                    | Reopens an issue.                                                            |
+| `comment_on_issue`                | Posts a comment on an issue.                                                 |
+| `rerun_main_branch_checks`        | Reruns the failed checks on a default branch.                                |
+| `cancel_workflow_run`             | Cancels a workflow run.                                                      |
+| `queue_action`                    | Queues an action until a rate limited forge has budget again.                |
+| `cancel_queued_action`            | Removes a queued action.                                                     |
+| `ignore_repo`                     | Hides a repository from the board.                                           |
+| `unignore_repo`                   | Shows an ignored repository again.                                           |
+| `enable_auto_update_branch`       | Turns Auto-update on for one repository.                                     |
+| `disable_auto_update_branch`      | Turns Auto-update off for one repository.                                    |
+| `enable_rebase_bots`              | Turns Rebase bots on for one repository.                                     |
+| `disable_rebase_bots`             | Turns Rebase bots off for one repository.                                    |
+| `refresh_dashboard`               | Fetches the board from the forges now.                                       |
 
-Four tools write. `set_pull_request_auto_update` changes only this app's own
-setting. The retry tool and the two bot rebase tools write to the forge, and take
-the same checks and refusal codes as the buttons do. Several of the reads spend
-forge request budget.
+`set_pull_request_auto_update` changes only this app's own setting. The retry
+tool, the two bot rebase tools, the issue tools and the run tools write to the
+forge, and take the same checks and refusal codes as the buttons do. Several of
+the reads spend forge request budget. What `queue_action` stores is written to
+the forge later, and turning Auto-update or Rebase bots on makes the server write
+on its own. `refresh_dashboard` spends budget too.
 
 ## First-login setup
 
@@ -670,7 +691,8 @@ in with a passkey to do any of them. With no passkey registered, a forge session
 may add one, since the owner could otherwise never have a passkey again (it
 saves one and no more), and may disconnect a forge if another way in remains.
 
-A personal API token isn't a session and is not affected. Settings reads the
+This rule is about forge sessions. What a personal API token is refused is
+listed under [API tokens](#api-tokens). Settings reads the
 session's `kind` from `GET /api/v1/auth/session` and, once a passkey is
 registered, shows Add passkey and Disconnect locked in a forge session, with the
 reason "sign in with a passkey to do this". With one passkey, its Remove is

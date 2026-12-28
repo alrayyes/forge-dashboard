@@ -421,7 +421,7 @@ test.describe('Repo and Author: logos and avatars', () => {
       pr(1, 'dave', 'acme/api', {
         authorAvatarUrl: 'http://avatars.example.com/dave.png',
       }),
-      // A second author keeps the filter in the bar (#3496).
+      // A second author, so the filter offers a choice.
       pr(2, 'erin', 'acme/api'),
     ];
     await open(page, '/pull-requests.html', prs);
@@ -490,7 +490,7 @@ test.describe('Repo and Author: logos and avatars', () => {
       .click();
     await expect(chips).toHaveCount(1);
     await expect(prRows(page)).toHaveCount(1);
-    await expect(pickButton(page, 'author')).toHaveText('All authors');
+    await expect(pickButton(page, 'author')).toHaveText('alice');
   });
 });
 

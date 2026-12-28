@@ -62,9 +62,21 @@ describe('filtersAreDefault', () => {
     expect(filtersAreDefault(issue, page(true))).toBe(true);
   });
 
-  test('grouping by milestone counts on the Issues page alone', () => {
-    const grouped = state({ view: { issueGroup: 'milestone' } });
+  // Grouping arranges the list and hides nothing (#8687).
+  test.each([
+    { view: { issueGroup: 'milestone' } },
+    { shared: { groupBy: 'repo' } },
+    { shared: { groupBy: 'forge' } },
+  ])('grouping is not a filter: %o', (grouped) => {
+    expect(filtersAreDefault(state(grouped), page(true))).toBe(true);
+    expect(filtersAreDefault(state(grouped), page(false))).toBe(true);
+  });
+
+  test('a filter still counts while the list is grouped', () => {
+    const grouped = state({
+      shared: { groupBy: 'repo', author: 'a' },
+      view: { issueGroup: 'milestone' },
+    });
     expect(filtersAreDefault(grouped, page(false))).toBe(false);
-    expect(filtersAreDefault(grouped, page(true))).toBe(true);
   });
 });

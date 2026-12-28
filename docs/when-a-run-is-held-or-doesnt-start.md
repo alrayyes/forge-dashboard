@@ -1,29 +1,43 @@
 # When a run is held or doesn't start
 
-Two things stop a pull request's checks without anything having failed. A
-workflow run can wait for someone to approve it, and a run can end before it
-starts any job. Neither is a red check, so the board words them differently.
+A workflow run can wait for someone to approve it, or end before it starts any
+job. Neither is a red check, so the board words them differently.
 
 ## A run held for approval
 
 A pull request whose runs wait for approval doesn't read **Failed**. The CI
-pill says `Waiting for workflow approval` and still opens the pipeline panel.
-Next to it is an **Approve on {forge}** link that opens the checks page in a
-new tab, where the forge's own button approves the runs. The dashboard
-doesn't approve anything itself.
+pill says `Waiting for workflow approval`, and the row has an **Approve**
+button that opens the pipeline panel. So does a default branch with held runs.
+
+## Approving a run
+
+In the panel, press **Approve run**, or **Approve all** for every held run.
+Approving runs code that may come from a fork you don't control, so the panel
+asks first. Read the changes behind **See the changes**, above all in
+`.github/workflows`, then press **Yes, approve run** or **Not now**.
+
+If the branch has moved since you were shown the commit, nothing is approved;
+look again.
 
 The Merge button locks and says `Workflow runs are waiting for approval`. With
 auto-merge armed, its status line reads
-`Auto-merge is waiting for workflow approval.` It carries on once you approve
-the runs.
+`Auto-merge is waiting for workflow approval.`
 
-In the pipeline panel each held workflow is listed as **Waiting for approval**,
-with its own **Approve on {forge}** link. When a required check never
-reported, the held workflow is what holds the merge back, so it sits with the
-required checks and says **Blocking**.
+The panel lists each held workflow as **Waiting for approval**, with a link to
+it. A held required check that never reported says **Blocking**. The Failing
+count leaves out pull requests whose only problem is held runs.
 
-The Failing count leaves these pull requests out when held runs are the only
-problem. Nothing failed, someone has to approve.
+## A deployment waiting for review
+
+A job waiting for a deployment review reads the same way. Cancel run and Update
+branch stay available. A job waiting only on a wait timer is still queued. When
+one run waits for both, GitHub doesn't say which job is which.
+
+**Approve run** approves every environment of that run you may approve, so
+**Approve all** leaves deployments out. The panel offers it only if you're a
+required reviewer and the dashboard may write deployments. With a GitHub App,
+that takes the optional **Deployments: Read and write** permission and a linked
+account. Otherwise, open the job on the forge.
 
 ## A run that ends before it starts
 

@@ -7,8 +7,9 @@ one for the Pull requests page and one for the Bots page.
 ## Turn it on and off
 
 Press **Update all** (**Rebase all** on Bots), choose **Keep updating** (**Keep
-rebasing**) and confirm. An **Auto-update all** (**Auto-rebase all**) switch
-takes the button's place. Turn the switch off to get the button back.
+rebasing**) and confirm. With nothing to do, the button reads **Auto-update
+all…** (**Auto-rebase all…**). Either way, an **Auto-update all** (**Auto-rebase
+all**) switch takes its place. Turn the switch off to get the button back.
 
 While it is on, each row's **Auto-update** switch shows on and is locked, and a
 line above the list says why. Rows it leaves alone keep their own switch. A

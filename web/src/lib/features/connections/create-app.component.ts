@@ -17,6 +17,7 @@ const none = (over = {}) => ({
   app: null,
   canSave: true,
   savedUnreadable: false,
+  replacement: null,
   publicAddress: true,
   urls: { homepage: '', callback: '', setup: '' },
   ...over,

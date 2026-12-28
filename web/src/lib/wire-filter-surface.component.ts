@@ -24,6 +24,18 @@ const made = vi.hoisted(() => ({
   aborts: [] as string[],
   saved: [] as unknown[],
   released: [] as unknown[],
+  // What the needs wiring was given, and whether it was stopped.
+  recount: null as (() => void) | null,
+  needsStopped: 0,
+}));
+
+vi.mock('#lib/wire-needs.svelte.js', () => ({
+  wireNeeds: (recount: () => void) => {
+    made.recount = recount;
+    return () => {
+      made.needsStopped += 1;
+    };
+  },
 }));
 
 vi.mock('#lib/features/filters/index.js', () => ({
@@ -43,7 +55,6 @@ vi.mock('#lib/features/filters/index.js', () => ({
 vi.mock('#lib/features/rows/index.js', () => ({
   wireHoldRelease: (page: Rec) => {
     made.order.push('hold');
-    page.signal.addEventListener('abort', () => made.aborts.push('hold'));
     made.hold = page;
   },
   createRevealRow: (page: Rec) => {
@@ -83,7 +94,7 @@ function setup(view = 'pulls') {
       calls.push({ name, args });
     };
   const controller = new AbortController();
-  const sharedState = { name: 'state' };
+  const sharedState = { name: 'state', shared: {} as { needs?: string } };
   const draftsButton = document.createElement('button');
   const page = {
     sharedState,
@@ -94,11 +105,16 @@ function setup(view = 'pulls') {
     syncPills: note('syncPills'),
     reads: { draftsOn: () => false, draftsButton },
     dashboard: {
+      knownUpdatedAt: null as number | null,
       settingsHideDependencyDashboard: false,
       settingsIgnoreTitles: false,
     },
+    keepFocusAcross: (draw: () => void) => {
+      calls.push({ name: 'keepFocusAcross', args: [] });
+      draw();
+    },
     prRows: { reconcile: note('prReconcile') },
-    issueRows: { reconcile: note('issueReconcile'), waiting: false },
+    issueRows: { reconcile: note('issueReconcile') },
     signal: controller.signal,
     boardState: { visibleResultCount: 1 },
     prBoard: { resetPage: note('prReset') },
@@ -112,7 +128,7 @@ function setup(view = 'pulls') {
     drawEmpty: note('drawEmpty'),
   };
   const wired = wireFilterSurface(page as never);
-  return { page, calls, wired, draftsButton, controller };
+  return { page, sharedState, calls, wired, draftsButton, controller };
 }
 
 beforeEach(() => {
@@ -121,6 +137,46 @@ beforeEach(() => {
   made.aborts.length = 0;
   made.released.length = 0;
   made.hold = made.bar = made.reveal = made.controls = null;
+  made.recount = null;
+  made.needsStopped = 0;
+});
+
+test('a change to what needs me recounts the choices and leaves the rows', () => {
+  const { page, calls } = setup();
+  page.dashboard.knownUpdatedAt = 1;
+  made.recount?.();
+  expect(calls).toEqual([
+    { name: 'keepFocusAcross', args: [] },
+    { name: 'options', args: [false, true] },
+  ]);
+});
+
+test('with Needs you chosen the change redraws the rows too', () => {
+  const { page, calls, sharedState } = setup();
+  sharedState.shared.needs = 'you';
+  page.dashboard.knownUpdatedAt = 1;
+  made.recount?.();
+  expect(calls).toEqual([
+    { name: 'keepFocusAcross', args: [] },
+    { name: 'options', args: [false, true] },
+    { name: 'renderBoth', args: [] },
+  ]);
+});
+
+test('before the first rows are in there is nothing to recount', () => {
+  const { page, calls } = setup();
+  page.dashboard.knownUpdatedAt = null;
+  made.recount?.();
+  expect(calls).toEqual([]);
+});
+
+test('leaving the page stops the recounting, and Releases never starts it', () => {
+  const { controller } = setup();
+  controller.abort();
+  expect(made.needsStopped).toBe(1);
+  made.recount = null;
+  setup('releases');
+  expect(made.recount).toBeNull();
 });
 
 test('makes the hold release, the bar, the reveal and the controls in order', () => {
@@ -128,10 +184,24 @@ test('makes the hold release, the bar, the reveal and the controls in order', ()
   expect(made.order).toEqual(['hold', 'bar', 'reveal', 'controls']);
 });
 
-test('the abort listeners run the hold release first and the bar after', () => {
+test('the Releases page has its own filters, so the bar and its controls stay unwired', () => {
+  const { wired } = setup('releases');
+  expect(made.order).toEqual(['hold', 'reveal']);
+  const bar = wired.filterBar;
+  bar.chrome.updateClearFiltersButton();
+  bar.chrome.clearHeldPick({} as never);
+  bar.pillClick(document.createElement('button'));
+  bar.pillsDrawn();
+  bar.syncAutoMerge();
+  bar.syncRefs();
+  bar.stopSlashShortcut();
+  expect(made.saved).toEqual([]);
+});
+
+test('leaving the page aborts what the bar listens to', () => {
   const { controller } = setup();
   controller.abort();
-  expect(made.aborts).toEqual(['hold', 'bar']);
+  expect(made.aborts).toEqual(['bar']);
 });
 
 test('returns the bar and the reveal that were made', () => {
@@ -140,12 +210,8 @@ test('returns the bar and the reveal that were made', () => {
   expect(wired.revealRow).toBe(made.revealApi);
 });
 
-test('the hold release reads the view once and the rows when used', () => {
+test('the hold release reads the rows when used', () => {
   const { page, calls } = setup();
-  expect(at.hold.view).toBe('pulls');
-  expect(at.hold.signal).toBe(page.signal);
-  page.view = () => 'issues';
-  expect(at.hold.view).toBe('pulls');
   page.prRows.reconcile = () => {
     calls.push({ name: 'later pulls', args: [] });
   };
@@ -155,14 +221,6 @@ test('the hold release reads the view once and the rows when used', () => {
   at.hold.reconcilePulls();
   at.hold.reconcileIssues();
   expect(calls.map((c) => c.name)).toEqual(['later pulls', 'later issues']);
-  expect(at.hold.issuesWaiting()).toBe(false);
-  page.issueRows.waiting = true;
-  expect(at.hold.issuesWaiting()).toBe(true);
-});
-
-test('the hold release gets the issues view as it is when made', () => {
-  setup('issues');
-  expect(at.hold.view).toBe('issues');
 });
 
 test('the bar gets the state, the toggles and the picks the page made', () => {

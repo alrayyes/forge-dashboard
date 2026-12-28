@@ -1,34 +1,60 @@
 <!--
 @component
-A stack of pull requests in the list: a nested list with its members in order,
-each indented by its depth (#861), with each member's row in its item. A small
-visible "Stack of N" label opens the group (#5737). The list's own name says the
-same with the bottom pull request, so the label is hidden from a screen reader
-and nothing is read twice. It has no <style>: its look is global.
+A stack of pull requests in the list: one group with a header row saying what
+the stack is (size, repository, base branch, one CI state for all of it) and
+its members as an ordered list of steps, bottom first, each member's row in its
+item (#5879). The step number is drawn by the row itself. It has no <style>:
+its look is global.
 -->
 <script lang="ts" module>
-  import type { itemKey } from "#lib/filters.js";
-  import type { StackRow } from "./list-layout.js";
+  import type { StackHeaderMember } from "./stack-header.js";
 
-  type Member = Pick<StackRow<Parameters<typeof itemKey>[0]>, "item" | "depth">;
+  /** Which step of its stack a row is. */
+  export type StackStep = { n: number; of: number };
 </script>
 
-<script lang="ts" generics="M extends Member">
+<script lang="ts" generics="M extends StackHeaderMember">
   import type { Snippet } from "svelte";
-  import { itemKey as keyOf } from "#lib/filters.js";
+  import { itemKey } from "#lib/filters.js";
+  import InfoButton from "#lib/InfoButton.svelte";
+  import CiPill from "#lib/ui/CiPill.svelte";
+  import { stackHeader, stepOf } from "./stack-header.js";
 
-  let { members, row }: { members: M[]; row: Snippet<[M]> } = $props();
+  let { members, row }: { members: M[]; row: Snippet<[M, StackStep]> } =
+    $props();
+
+  const id = $props.id();
+  const header = $derived(stackHeader(members));
 </script>
 
-<ul
-  class="stack-group"
-  aria-label="Stack of {members.length} pull requests, from #{members[0]?.item
-    .number}"
->
-  <li class="stack-label" aria-hidden="true">Stack of {members.length}</li>
-  {#each members as member (keyOf(member.item))}
-    <li class="stack-member" style:--stack-depth={member.depth}>
-      {@render row(member)}
-    </li>
-  {/each}
-</ul>
+<!-- No whitespace inside the summary's facts but what the sentence says. -->
+<div class="stack-group" role="group" aria-labelledby={id}>
+  <div class="stack-head">
+    <p class="stack-summary" {id}>
+      <span class="stack-size">Stack of {header.size}</span>
+      <span class="stack-facts">
+        <b>{header.repo}</b>{#if header.base}{" · base "}<b>
+            {header.base}
+          </b>{/if} · {header.open} open{#if header.merged}{` · ${header.merged.merged} of ${header.merged.total} merged`}{/if}{#if header.hidden}{` · ${header.hidden} hidden by filters`}{/if}
+      </span>
+    </p>
+    <CiPill model={header.ci} />
+    <InfoButton label="About this stack" align="end">
+      These pull requests build on each other. Each one's branch starts from the
+      one above it, so they merge in number order, step 1 first. Only the next
+      step can be merged. Once it lands, the one below moves onto
+      {header.base ?? "the base branch"} and becomes the next step.
+    </InfoButton>
+  </div>
+  <ol
+    class="stack-steps"
+    aria-label="Stack of {header.size} pull requests, from #{members[0]?.item
+      .number}"
+  >
+    {#each members as member, i (itemKey(member.item))}
+      <li class="stack-member">
+        {@render row(member, stepOf(member, i, members.length))}
+      </li>
+    {/each}
+  </ol>
+</div>

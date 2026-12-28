@@ -47,6 +47,11 @@ export const EXCEPTIONS: { file?: RegExp; allow?: RegExp; why: string }[] = [
     why: 'a connection setting the API names',
   },
   {
+    file: /^web\/src\/lib\/forge-notifications\.ts$/,
+    allow: /\bforgejo\b(?= === 'on'|, notifications \})/g,
+    why: "the API's field for whether the notifications can be read",
+  },
+  {
     file: /^web\/src\/lib\/action-error\.ts$/,
     allow: /\(forgejo\|github\): /g,
     why: 'hides a raw server prefix, and decides no behaviour',
@@ -63,6 +68,11 @@ export const EXCEPTIONS: { file?: RegExp; allow?: RegExp; why: string }[] = [
     file: /^web\/src\/lib\/Footer\.svelte$/,
     allow: /\bgithub-link\b|<\/svg>GitHub\b/g,
     why: "the footer's link to this project",
+  },
+  {
+    file: /^web\/src\/lib\/(actions-allowance\.ts|ActionsAllowanceCard\.svelte)$/,
+    allow: /\bGitHub\b/g,
+    why: "the words of the card about GitHub's Actions allowance, which the API reports for that forge alone; nothing is decided from a name",
   },
   {
     file: /^web\/src\/lib\/ForgeMark\.svelte$/,
@@ -88,7 +98,7 @@ export const EXCEPTIONS: { file?: RegExp; allow?: RegExp; why: string }[] = [
   { file: /\.fixture\.json$/, why: 'test data' },
   {
     // Named one by one, so a shipped file can't slip through.
-    file: /^web\/src\/lib\/(forge-labels|milestones-page|features\/rows\/pull-row)-fixture\.ts$/,
+    file: /^web\/src\/lib\/(forge-labels|milestones-page|releases|features\/rows\/pull-row)-fixture\.ts$/,
     why: 'test data',
   },
 ];

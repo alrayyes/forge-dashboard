@@ -1,10 +1,10 @@
 # Leaked secrets under Needs you
 
-A GitHub secret scanning alert that is open in a repository you track puts a
-card headed **Needs you** above the list on the
-[Branches page](read-the-branches-page.md). Each line names the repository and
-the kind of secret, says whether GitHub found it still works, no longer works or
-couldn't be checked, and how old the alert is. **Show** opens the alert on
+A GitHub secret scanning alert that is open in a repository you track adds a line
+to the [Needs you page](open-what-needs-you.md), behind the bell next to your
+picture. Each line names the repository and the kind of secret, says whether
+GitHub found it still works, no longer works or couldn't be checked, and how old
+the alert is. **Show** opens the alert on
 GitHub. Revoke the secret where it was issued, then close the alert.
 
 A vulnerability someone reported to you privately, and that is still waiting for
@@ -12,7 +12,7 @@ your answer, adds a line after the secrets. It names the repository, the
 severity if the reporter set one, and how old the report is. With no severity it
 reads "Reported to you". **Show** opens the report on GitHub. The title and
 description stay on GitHub: this line never draws them. A report you accept,
-publish or close leaves the card within 15 minutes, because GitHub only tells
+publish or close leaves the page within 15 minutes, because GitHub only tells
 the dashboard when a report arrives or is published.
 
 A self-hosted Actions runner that is offline adds a line too. See
@@ -21,22 +21,28 @@ A self-hosted Actions runner that is offline adds a line too. See
 A new deploy key, a new collaborator or a repository made public adds a line
 after the reports. See [Review new access](review-new-access.md).
 
-The card keeps three lines, or two on a phone, and **Show more** draws the
-rest. Search and filters don't change it, and it isn't drawn when nothing is
-open or hidden.
+A [failed scheduled run](failed-scheduled-runs-under-needs-you.md) adds one
+too.
+
+A [mention, assignment, or review request](mentions-and-review-requests-under-needs-you.md)
+on Forgejo follows.
+
+An organization's [access token about to
+expire](expiring-access-tokens-under-needs-you.md) comes last.
 
 ## Hide lines
 
 The **…** menu on a line has **Hide this**, **Hide for 7 days** and, when the
-card holds more of that kind, **Hide all** of them. The menu in the card's
+page holds more of that kind, **Hide all** of them. The menu in the page's
 heading hides every open line, for good or for 7 days. **Undo** takes back the
 last hide. **N hidden** shows the hidden lines, each with **Restore**.
 
 A hidden line stays hidden on any device, until you restore it or its 7 days
 are up. It covers that one occurrence: if the same thing happens again, the new
-line is open. Hiding changes this card only. It doesn't resolve anything on the
-forge, the repository's row keeps its security pill, and the Branches page still
-doesn't say every default branch is passing.
+line is open. A
+[failed scheduled run](failed-scheduled-runs-under-needs-you.md) is the
+exception. Hiding changes this page and the bell's number only. It doesn't
+resolve anything on the forge, and the repository's row keeps its security pill.
 
 ## What it needs
 

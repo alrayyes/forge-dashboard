@@ -62,8 +62,9 @@ describe('branchChoiceGroups', () => {
     expect(g.status.pressed('passed')).toBe(true);
   });
 
-  test('does not name the forge of a board with one forge', () => {
-    expect(groups([row(), row()]).forge.shared).toBeUndefined();
+  // Every forge set up has a pill, so the one all rows are on is shown (#6171).
+  test('names the one forge every row is on', () => {
+    expect(groups([row(), row()]).forge.shared).toBe('github');
   });
 
   test('leaves a picked date range alone', () => {

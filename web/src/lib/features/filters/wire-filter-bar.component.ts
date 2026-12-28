@@ -60,6 +60,10 @@ beforeEach(() => {
       <button role="radio" data-ref="any" type="button">Any</button>
       <button role="radio" data-ref="on" type="button">On</button>
     </div>
+    <div class="needs-group">
+      <button role="radio" data-needs="any" type="button">All</button>
+      <button role="radio" data-needs="you" type="button">Needs you</button>
+    </div>
     <div class="from-group">
       <button role="radio" data-from="any" type="button">Anyone</button>
       <button role="radio" data-from="outside" type="button">Outside</button>
@@ -115,6 +119,17 @@ test('the From segment is the shared pick, the same on both pages', () => {
   onPulls = false;
   click('.from-group [data-from="any"]');
   expect(state.shared.from).toBeUndefined();
+});
+
+test('the Needs you segment is the shared pick, and All clears it', () => {
+  wire();
+  click('.needs-group [data-needs="you"]');
+  expect(state.shared.needs).toBe('you');
+  expect(calls).toEqual(['reset pulls', 'reset issues', 'options', 'render']);
+
+  onPulls = false;
+  click('.needs-group [data-needs="any"]');
+  expect(state.shared.needs).toBeUndefined();
 });
 
 test('the Blocked segment is the issue board only, and Any clears it', () => {

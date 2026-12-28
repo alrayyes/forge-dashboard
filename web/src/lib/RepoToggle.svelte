@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fromAction } from "svelte/attachments";
   import RepoControlIcon from "./RepoControlIcon.svelte";
   import { tipDismiss } from "./tip-dismiss";
 
@@ -31,11 +32,10 @@
   } = $props();
 </script>
 
-<span class="repo-control" data-tip={tip} use:tipDismiss>
+<span class="repo-control" data-tip={tip} {@attach fromAction(tipDismiss)}>
   <button
     type="button"
-    class="repo-toggle"
-    class:on={pressed}
+    class={["repo-toggle", { on: pressed }]}
     aria-label={name}
     aria-pressed={pressed}
     aria-busy={busy ? "true" : undefined}

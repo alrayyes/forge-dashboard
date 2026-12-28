@@ -26,6 +26,7 @@ const status = (over = {}) => ({
   savedUnreadable: false,
   publicAddress: true,
   urls: { homepage: '', callback: '', setup: '' },
+  replacement: null,
   ...over,
 });
 
@@ -135,8 +136,67 @@ async function fill(
     ...over,
   };
   for (const [name, value] of Object.entries(v)) {
+    // Only replacing and retrying ask for the App ID.
+    if (name === 'App ID' && !field(screen, name).query()) continue;
     if (value) await field(screen, name).fill(value);
   }
+}
+
+test('an existing app is entered without an App ID (#8409)', async () => {
+  server(status({ app: null }));
+  const screen = await render(GitHubAppCard, {});
+  await enter(screen);
+
+  await expect.element(field(screen, 'Client ID')).toBeVisible();
+  await expect.element(field(screen, 'App ID')).not.toBeInTheDocument();
+  await expect
+    .element(screen.getByText(/reads the App ID, name and permissions/))
+    .toBeVisible();
+  await expectNoViolations();
+});
+
+test('a saved app says what was read from GitHub (#8409)', async () => {
+  server(status({ app: { ...app, missingPermissions: [] } }));
+  const screen = await render(GitHubAppCard, {});
+
+  await expect
+    .element(screen.getByText(/Read from GitHub/))
+    .toHaveTextContent(
+      'Read from GitHub: App ID 42, slug demo-forge-board. The app asks for every permission the board needs.',
+    );
+  await expectNoViolations();
+});
+
+test('permissions that could not be checked are not claimed (#8409)', async () => {
+  server(status({ app: { ...app, slug: '', missingPermissions: null } }));
+  const screen = await render(GitHubAppCard, {});
+
+  await expect
+    .element(screen.getByText(/Read from GitHub/))
+    .toHaveTextContent('Read from GitHub: App ID 42.');
+});
+
+for (const [opener, setup] of [
+  ['Replace secret or key', {}],
+  ['Try the webhook again', { webhook: 'not_set' }],
+] as const) {
+  test(`removing the app forgets an open "${opener}" form (#8409)`, async () => {
+    server(status({ app: { ...app, ...setup } }), {
+      body: change(status({ app: null })),
+    });
+    const screen = await render(GitHubAppCard, {});
+    await button(screen, opener).click();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    await button(screen, 'Remove saved app').click();
+    vi.setSystemTime(Date.now() + 500);
+    await button(screen, 'Confirm removal').click();
+    await enter(screen);
+
+    await expect
+      .element(screen.getByRole('heading', { name: 'Enter an existing app' }))
+      .toBeVisible();
+    await expect.element(field(screen, 'App ID')).not.toBeInTheDocument();
+  });
 }
 
 test('with no app it explains the two ways to get one', async () => {
@@ -159,7 +219,7 @@ test('with no app only the create form shows, with a way to enter an existing ap
 
   await expect.element(button(screen, 'Create a GitHub App')).toBeVisible();
   await expect.element(enterButton(screen)).toBeVisible();
-  await expect.element(field(screen, 'App ID')).not.toBeInTheDocument();
+  await expect.element(field(screen, 'Client ID')).not.toBeInTheDocument();
   await expect
     .element(button(screen, 'Save GitHub App'))
     .not.toBeInTheDocument();
@@ -176,7 +236,7 @@ test('Enter an existing app instead swaps the forms, and Cancel brings the creat
   await expect
     .element(screen.getByRole('heading', { name: 'Enter an existing app' }))
     .toHaveFocus();
-  await expect.element(field(screen, 'App ID')).toBeVisible();
+  await expect.element(field(screen, 'Client ID')).toBeVisible();
   await expect
     .element(button(screen, 'Create a GitHub App'))
     .not.toBeInTheDocument();
@@ -186,7 +246,7 @@ test('Enter an existing app instead swaps the forms, and Cancel brings the creat
   await field(screen, 'Client secret').fill('typed');
   await button(screen, 'Cancel: enter an existing app').click();
   await expect.element(button(screen, 'Create a GitHub App')).toBeVisible();
-  await expect.element(field(screen, 'App ID')).not.toBeInTheDocument();
+  await expect.element(field(screen, 'Client ID')).not.toBeInTheDocument();
   await expect.element(enterButton(screen)).toHaveFocus();
   await expectNoViolations();
 
@@ -204,7 +264,7 @@ test('both forms pass axe at phone, tablet and desktop widths', async () => {
     const screen = await render(GitHubAppCard, {});
     await expectNoViolations();
     await enter(screen);
-    await expect.element(field(screen, 'App ID')).toBeVisible();
+    await expect.element(field(screen, 'Client ID')).toBeVisible();
     await expectNoViolations();
     // No sideways scrolling at any width.
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
@@ -218,7 +278,7 @@ test('with no app a form offers to enter the one the owner has', async () => {
   const screen = await render(GitHubAppCard, {});
   await enter(screen);
 
-  await expect.element(field(screen, 'App ID')).toBeVisible();
+  await expect.element(field(screen, 'Client ID')).toBeVisible();
   expect(methods).toEqual(['GET']);
   await expect
     .element(field(screen, 'Client secret'))
@@ -239,9 +299,9 @@ test('an empty form marks each field, sends nothing and focuses the first', asyn
   await enter(screen);
   await button(screen, 'Save GitHub App').click();
 
-  const id = field(screen, 'App ID');
+  const id = field(screen, 'Client ID');
   await expect.element(id).toHaveAttribute('aria-invalid', 'true');
-  await expect.element(id).toHaveAccessibleDescription(/Enter the App ID/);
+  await expect.element(id).toHaveAccessibleDescription(/Enter the Client ID/);
   await expect.element(id).toHaveFocus();
   await expect
     .element(field(screen, 'Client secret'))
@@ -266,7 +326,7 @@ test('Enter in a field saves the app and does not submit the page', async () => 
     const screen = await render(GitHubAppCard, {});
     await enter(screen);
     await fill(screen);
-    await field(screen, 'App ID').click();
+    await field(screen, 'Client ID').click();
     await userEvent.keyboard('{Enter}');
     await expect.poll(() => methods).toEqual(['GET', 'PUT']);
     expect(submitted).toEqual([]);
@@ -289,7 +349,12 @@ test('saving sends the details, shows the app and forgets the secrets', async ()
 
   await expect.poll(() => methods).toEqual(['GET', 'PUT']);
   expect(sent).toEqual([
-    { appId: 42, clientId: 'Iv1.demo', clientSecret: 'shh', privateKey: PEM },
+    {
+      clientId: 'Iv1.demo',
+      clientSecret: 'shh',
+      privateKey: PEM,
+      webhook: false,
+    },
   ]);
   await expect
     .element(screen.getByText('demo-forge-board').first())
@@ -367,7 +432,7 @@ test('a failed save that may have applied forgets the secrets, a refusal keeps t
   await expect.element(lost.getByRole('alert')).toBeVisible();
   await expect.element(field(lost, 'Client secret')).toHaveValue('');
   await expect.element(field(lost, 'Private key')).toHaveValue('');
-  await expect.element(field(lost, 'App ID')).toHaveValue('42');
+  await expect.element(field(lost, 'Client ID')).toHaveValue('Iv1.demo');
   await lost.unmount();
 
   server(status({ app: null }), { status: 502, body: { error: 'x' } });
@@ -534,13 +599,13 @@ test('removing the last app leaves a confirmation and the way to create another'
     .element(screen.getByRole('button', { name: 'Create a GitHub App' }))
     .toBeVisible();
   await expect.element(enterButton(screen)).toBeVisible();
-  await expect.element(field(screen, 'App ID')).not.toBeInTheDocument();
+  await expect.element(field(screen, 'Client ID')).not.toBeInTheDocument();
 });
 
 const hookBox = (screen: Awaited<ReturnType<typeof render>>) =>
   screen.getByRole('checkbox', { name: 'Set up instant updates' });
 
-test('the webhook box starts unticked and a plain save does not send it', async () => {
+test('the webhook box starts unticked and a plain save says no to it', async () => {
   server(status({ app: null }), { body: change(status()) });
   const screen = await render(GitHubAppCard, {});
   await enter(screen);
@@ -553,7 +618,7 @@ test('the webhook box starts unticked and a plain save does not send it', async 
   await fill(screen);
   await button(screen, 'Save GitHub App').click();
   await expect.poll(() => sent.length).toBe(1);
-  expect(sent[0]).not.toHaveProperty('webhook');
+  expect(sent[0]).toMatchObject({ webhook: false });
 });
 
 test('ticking the webhook box sends webhook: true', async () => {
@@ -564,7 +629,8 @@ test('ticking the webhook box sends webhook: true', async () => {
   await fill(screen);
   await button(screen, 'Save GitHub App').click();
   await expect.poll(() => sent.length).toBe(1);
-  expect(sent[0]).toMatchObject({ appId: 42, webhook: true });
+  expect(sent[0]).toMatchObject({ webhook: true });
+  expect(sent[0]).not.toHaveProperty('appId');
 });
 
 test('with an address GitHub cannot reach the box is off and says why', async () => {
@@ -722,18 +788,11 @@ test('missing permissions are named, optional ones are kept out of the warning',
     }),
   );
   const screen = await render(GitHubAppCard, {});
+  const warning = screen.getByRole('group', { name: /Required: 1 missing/ });
   await expect
-    .element(
-      screen.getByText('Pull requests: needs write access, has read access'),
-    )
-    .toBeVisible();
-  await expect
-    .element(
-      screen
-        .getByRole('group', { name: /Permissions missing/ })
-        .getByText(/Workflows/),
-    )
-    .not.toBeInTheDocument();
+    .element(warning.getByRole('listitem').first())
+    .toMatchTextContent(/Pull requests.*Merge and close.*Needs write/);
+  await expect.element(warning.getByText(/Workflows/)).not.toBeInTheDocument();
 });
 
 test('optional permissions not granted are a quiet note, not a warning', async () => {
@@ -754,14 +813,45 @@ test('optional permissions not granted are a quiet note, not a warning', async (
   );
   const screen = await render(GitHubAppCard, {});
   await expect
-    .element(screen.getByText('Optional permissions not granted'))
+    .element(screen.getByText('Optional: 1 not turned on'))
     .toBeVisible();
   await expect
-    .element(screen.getByText('Security events: code scanning alerts'))
-    .toBeVisible();
+    .element(screen.getByRole('listitem').first())
+    .toMatchTextContent(/Code scanning alerts.*Needs read/);
   await expect
-    .element(screen.getByRole('group', { name: /Permissions missing/ }))
+    .element(screen.getByRole('group', { name: /Required:/ }))
     .not.toBeInTheDocument();
+});
+
+test('writing deployments is offered as its own line, over the read', async () => {
+  server(
+    status({
+      app: {
+        ...app,
+        missingPermissions: [
+          {
+            name: 'deployments',
+            required: 'write',
+            granted: 'read',
+            optional: true,
+          },
+        ],
+      },
+    }),
+  );
+  const screen = await render(GitHubAppCard, {});
+  await expect
+    .element(screen.getByRole('listitem').first())
+    .toMatchTextContent(
+      /Deployments.*Approve waiting deployments.*Needs write/,
+    );
+  await expect
+    .element(
+      screen.getByText(
+        'Under Repository permissions, set Deployments to Read and write.',
+      ),
+    )
+    .toBeVisible();
 });
 
 const APP_PAGE =
@@ -829,7 +919,7 @@ test('permissions that were not checked, or none missing, say nothing', async ()
     .element(screen.getByText('demo-forge-board').first())
     .toBeVisible();
   await expect
-    .element(screen.getByText(/needs (read|write) access/))
+    .element(screen.getByText(/Needs (read|write)/))
     .not.toBeInTheDocument();
 });
 
@@ -857,8 +947,12 @@ test('each installation lacking a permission is named with it', async () => {
   const screen = await render(GitHubAppCard, {});
 
   await expect
-    .element(screen.getByRole('listitem').filter({ hasText: 'acme-demo' }))
-    .toMatchTextContent(/Contents: needs read access, has no access/);
+    .element(
+      screen.getByRole('group', {
+        name: /Required: 1 not accepted on acme-demo/,
+      }),
+    )
+    .toMatchTextContent(/Contents.*Needs read/);
   await expect
     .element(screen.getByText(/globex-demo.*couldn't be checked/))
     .toBeVisible();
@@ -891,13 +985,13 @@ test('each installation is told apart for the optional permissions it has not ac
   const screen = await render(GitHubAppCard, {});
 
   await expect
-    .element(screen.getByText('Optional permissions not accepted'))
+    .element(screen.getByText('Optional: 1 not accepted on acme-demo'))
     .toBeVisible();
   await expect
-    .element(screen.getByRole('listitem').filter({ hasText: 'acme-demo' }))
-    .toMatchTextContent(/Security events: code scanning alerts/);
+    .element(screen.getByRole('listitem').first())
+    .toMatchTextContent(/Code scanning alerts.*Needs read/);
   await expect
-    .element(screen.getByText(/haven't accepted everything the board needs/))
+    .element(screen.getByRole('group', { name: /Required:/ }))
     .not.toBeInTheDocument();
 });
 
@@ -974,7 +1068,7 @@ test('a different app is confirmed first, and Cancel and Escape return focus', a
   await expect
     .element(screen.getByText(/forgets this app and its secrets/))
     .toBeVisible();
-  await expect.element(field(screen, 'App ID')).not.toBeInTheDocument();
+  await expect.element(field(screen, 'Client ID')).not.toBeInTheDocument();
   await expectNoViolations();
 
   await button(screen, `Cancel: ${confirmHeading}`).click();
@@ -993,7 +1087,7 @@ test('a double click on Use a different app does not continue', async () => {
   await different(screen).click();
   await button(screen, 'Continue').click();
 
-  await expect.element(field(screen, 'App ID')).not.toBeInTheDocument();
+  await expect.element(field(screen, 'Client ID')).not.toBeInTheDocument();
 });
 
 test('continuing offers to create or enter an app, and can keep the current one', async () => {
@@ -1008,13 +1102,13 @@ test('continuing offers to create or enter an app, and can keep the current one'
     .toHaveFocus();
   await expect.element(button(screen, 'Create a GitHub App')).toBeVisible();
   await expect.element(enterButton(screen)).toBeVisible();
-  await expect.element(field(screen, 'App ID')).not.toBeInTheDocument();
+  await expect.element(field(screen, 'Client ID')).not.toBeInTheDocument();
   await expect.element(different(screen)).not.toBeInTheDocument();
   await expectNoViolations();
 
   // Entering one is a turn of its own, and Cancel there comes back to creating.
   await enter(screen);
-  await expect.element(field(screen, 'App ID')).toBeVisible();
+  await expect.element(field(screen, 'Client ID')).toBeVisible();
   await expect
     .element(button(screen, 'Create a GitHub App'))
     .not.toBeInTheDocument();
@@ -1024,7 +1118,7 @@ test('continuing offers to create or enter an app, and can keep the current one'
 
   // Cancel on the create form keeps the current app.
   await button(screen, 'Cancel: use a different app').click();
-  await expect.element(field(screen, 'App ID')).not.toBeInTheDocument();
+  await expect.element(field(screen, 'Client ID')).not.toBeInTheDocument();
   await expect.element(different(screen)).toHaveFocus();
 
   await openDifferent(screen);
@@ -1047,8 +1141,8 @@ test('saving a different app shows it in place of the form', async () => {
   await expect
     .element(screen.getByText('demo-forge-board').first())
     .toBeVisible();
-  expect(sent[0]).toMatchObject({ appId: 42 });
-  await expect.element(field(screen, 'App ID')).not.toBeInTheDocument();
+  expect(sent[0]).toMatchObject({ clientId: 'Iv1.demo' });
+  await expect.element(field(screen, 'Client ID')).not.toBeInTheDocument();
   await expect
     .element(button(screen, 'Create a GitHub App'))
     .not.toBeInTheDocument();
@@ -1130,11 +1224,11 @@ test('missing permissions are a warning under the name, with Check again', async
   };
   const screen = await render(GitHubAppCard, {});
 
-  const warning = screen.getByRole('group', { name: /Permissions missing/ });
+  const warning = screen.getByRole('group', { name: /Required: \d+ missing/ });
   await expect.element(warning).toBeVisible();
   await expect
     .element(warning)
-    .toMatchTextContent(/Pull requests: needs write access, has read access/);
+    .toMatchTextContent(/Pull requests.*Needs write/);
   await expect
     .element(warning.getByRole('link', { name: /Open the app on GitHub/ }))
     .toHaveAttribute('target', '_blank');
@@ -1166,7 +1260,7 @@ test('a failed check again says so and keeps the warning', async () => {
     .toMatchTextContent(/could not be checked just now/);
   await expect.element(button(screen, 'Check again')).toBeVisible();
   await expect
-    .element(screen.getByRole('group', { name: /Permissions missing/ }))
+    .element(screen.getByRole('group', { name: /Required: \d+ missing/ }))
     .toBeVisible();
 });
 
@@ -1239,7 +1333,7 @@ test('each address has its own copy button, and Copied is announced once written
   server(manual());
   const screen = await render(GitHubAppCard, {});
   await enter(screen);
-  await expect.element(field(screen, 'App ID')).toBeVisible();
+  await expect.element(field(screen, 'Client ID')).toBeVisible();
   expect(statuses(screen).map((s) => s.textContent?.trim())).toEqual([
     '',
     '',
@@ -1286,7 +1380,7 @@ test('a status that gave no addresses shows no copy buttons', async () => {
   server(status({ app: null }));
   const screen = await render(GitHubAppCard, {});
   await enter(screen);
-  await expect.element(field(screen, 'App ID')).toBeVisible();
+  await expect.element(field(screen, 'Client ID')).toBeVisible();
   await expect
     .element(button(screen, 'Copy homepage URL'))
     .not.toBeInTheDocument();
@@ -1339,7 +1433,7 @@ test('a file that is not a key is refused beside the field, keeping what was typ
   const screen = await render(GitHubAppCard, {});
   await enter(screen);
   await field(screen, 'Private key').fill('typed key text');
-  await field(screen, 'App ID').fill('42');
+  await field(screen, 'Client ID').fill('42');
   await userEvent.upload(
     pemInput(screen),
     pemFile('hunter2 not a key', 'notes.pem'),
@@ -1351,7 +1445,7 @@ test('a file that is not a key is refused beside the field, keeping what was typ
     .toHaveAccessibleDescription(/does not hold a private key/);
   await expect.element(key).toHaveFocus();
   await expect.element(key).toHaveValue('typed key text');
-  await expect.element(field(screen, 'App ID')).toHaveValue('42');
+  await expect.element(field(screen, 'Client ID')).toHaveValue('42');
   expect(screen.container.textContent).not.toContain('hunter2');
 });
 
@@ -1359,7 +1453,7 @@ test('a file over the size limit or of another kind is refused unread', async ()
   server(manual());
   const screen = await render(GitHubAppCard, {});
   await enter(screen);
-  await expect.element(field(screen, 'App ID')).toBeVisible();
+  await expect.element(field(screen, 'Client ID')).toBeVisible();
   await userEvent.upload(pemInput(screen), pemFile('x'.repeat(20000)));
   await expect
     .element(field(screen, 'Private key'))
@@ -1395,3 +1489,251 @@ test('Cancel forgets a key that came from a file', async () => {
   await open.click();
   await expect.element(field(screen, 'Private key')).toHaveValue('');
 });
+
+for (const width of [320, 390, 768, 1280]) {
+  test(`the permission rows fit ${width}px and pass axe`, async () => {
+    await page.viewport(width, 900);
+    const wanted = (name: string, optional: boolean) => ({
+      name,
+      required: 'write',
+      granted: 'none',
+      optional,
+    });
+    const lacking = [
+      wanted('actions', false),
+      wanted('repository_advisories', true),
+    ];
+    server(
+      status({
+        app: {
+          ...app,
+          missingPermissions: [wanted('issues', false)],
+          installations: [
+            {
+              id: 2,
+              accountLogin: 'an-organization-with-a-very-long-demo-name',
+              settingsUrl: INSTALLATION_PAGE,
+              missingPermissions: lacking,
+            },
+          ],
+        },
+      }),
+    );
+    const screen = await render(GitHubAppCard, {});
+    await expect
+      .element(screen.getByText('Repository security advisories'))
+      .toBeVisible();
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+    // Inside a warning the rows line up with its title, with no list indent.
+    const left = (element: Element) => element.getBoundingClientRect().left;
+    const title = screen.getByText('Required: 1 missing').element();
+    const row = screen.getByText('Issues', { exact: true }).element();
+    expect(left(row)).toBe(left(title));
+    await expectNoViolations();
+  });
+}
+
+const stepTexts = (screen: Awaited<ReturnType<typeof render>>) =>
+  Array.from(
+    screen.getByRole('list', { name: 'Steps to turn these on' }).element()
+      .children,
+    // A link's formatting leaves a space before its full stop, which the
+    // browser drops.
+    (li) => li.textContent?.replace(/\s+/g, ' ').replace(/ \./g, '.').trim(),
+  );
+
+const installation = (id: number, accountLogin: string) => ({
+  id,
+  accountLogin,
+  settingsUrl: `https://github.com/settings/installations/${id}`,
+  missingPermissions: [],
+});
+const lacking = (name: string, optional = true) => ({
+  name,
+  required: 'read',
+  granted: 'none',
+  optional,
+});
+const shownWith = (missingPermissions: unknown[], over = {}) => {
+  server(
+    status({
+      app: {
+        ...app,
+        permissionsUrl: APP_PAGE,
+        missingPermissions,
+        installations: [
+          installation(1, 'octo-demo'),
+          installation(2, 'acme-demo'),
+        ],
+        ...over,
+      },
+    }),
+  );
+  return render(GitHubAppCard, {});
+};
+
+test('numbered steps name the section and level, then each installation (#8911)', async () => {
+  await page.viewport(390, 844);
+  const screen = await shownWith([
+    lacking('security_events'),
+    lacking('members'),
+  ]);
+
+  await expect
+    .element(screen.getByRole('list', { name: 'Steps to turn these on' }))
+    .toBeVisible();
+  expect(stepTexts(screen)).toEqual([
+    "Open the app's permissions page: App permissions on GitHub (opens in a new tab)",
+    'Under Repository permissions, set Code scanning alerts to Read-only.',
+    'Under Organization permissions, set Members to Read-only.',
+    'Save changes.',
+    'Accept the new permissions on each installation: octo-demo (opens in a new tab)acme-demo (opens in a new tab)',
+  ]);
+  const link = screen.getByRole('link', {
+    name: 'acme-demo (opens in a new tab)',
+  });
+  await expect
+    .element(link)
+    .toHaveAttribute('href', 'https://github.com/settings/installations/2');
+  await expect.element(link).toHaveAttribute('target', '_blank');
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
+  await expectNoViolations();
+});
+
+test('only the account permission ends in linking GitHub again (#8911)', async () => {
+  await page.viewport(390, 844);
+  const screen = await shownWith([lacking('plan')]);
+
+  await expect
+    .element(screen.getByRole('list', { name: 'Steps to turn these on' }))
+    .toBeVisible();
+  expect(stepTexts(screen)).toEqual([
+    "Open the app's permissions page: App permissions on GitHub (opens in a new tab)",
+    'Under Account permissions, set Plan to Read-only.',
+    'Save changes.',
+    'Link GitHub again under Account. If it is already linked, disconnect it there first, link it, then turn sign in with GitHub back on. If Disconnect is locked, add or use a passkey first.',
+  ]);
+  await expect
+    .element(screen.getByRole('link', { name: 'Account', exact: true }))
+    .toHaveAttribute('href', '/account.html#linked-accounts');
+  await expectNoViolations();
+});
+
+test('a required permission gets the same steps, with no page or installation known (#8911)', async () => {
+  const screen = await shownWith([lacking('checks', false)], {
+    permissionsUrl: '',
+    installations: [],
+  });
+
+  await expect
+    .element(screen.getByRole('list', { name: 'Steps to turn these on' }))
+    .toBeVisible();
+  expect(stepTexts(screen)).toEqual([
+    "Open the app's settings on GitHub, then Permissions & events.",
+    'Under Repository permissions, set Checks to Read-only.',
+    'Save changes.',
+    'Accept the new permissions where the app is installed.',
+  ]);
+});
+
+// A reload between deleting the app on GitHub and telling the board.
+function missingApp(check: { status: number; body: unknown }) {
+  const calls: string[] = [];
+  const base = {
+    oldAppGone: false,
+    oldAppMissing: true,
+    owner: 'octo-demo',
+    ownerType: 'User',
+    deleteUrl: 'https://github.com/settings/apps/demo-forge-board/advanced',
+    appsUrl: 'https://github.com/settings/apps',
+  };
+  let replacement: typeof base = base;
+  const original = window.fetch;
+  window.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+    const path = requestUrl(input).pathname;
+    if (!path.startsWith('/api/v1/connections/github/app'))
+      return original(input, init);
+    calls.push(`${init?.method ?? 'GET'} ${path.split('/github/')[1]}`);
+    if (path.endsWith('/check')) {
+      // GitHub has the app after all.
+      if (check.status === 409) replacement = { ...base, oldAppMissing: false };
+      return Promise.resolve(
+        new Response(JSON.stringify(check.body), { status: check.status }),
+      );
+    }
+    return Promise.resolve(
+      new Response(JSON.stringify(status({ replacement })), { status: 200 }),
+    );
+  }) as unknown as typeof fetch;
+  restore = () => {
+    window.fetch = original;
+  };
+  return calls;
+}
+
+test('an app already missing from GitHub is not said to be there, and finishing checks first', async () => {
+  const calls = missingApp({
+    status: 200,
+    body: change(
+      status({
+        replacement: {
+          oldAppGone: true,
+          oldAppMissing: false,
+          owner: 'octo-demo',
+          ownerType: 'User',
+          deleteUrl: '',
+          appsUrl: '',
+        },
+      }),
+    ),
+  });
+  const screen = await render(GitHubAppCard, {});
+
+  await expect
+    .element(screen.getByText(/demo-forge-board is gone from GitHub/))
+    .toBeVisible();
+  await expect
+    .element(screen.getByText(/is still on GitHub/))
+    .not.toBeInTheDocument();
+  await expect.element(button(screen, 'Remove saved app')).toBeVisible();
+  await expect
+    .element(button(screen, 'Cancel replacement'))
+    .not.toBeInTheDocument();
+  await button(screen, 'Finish replacing').click();
+
+  await expect
+    .element(screen.getByRole('heading', { name: /Step 2 of 2/ }))
+    .toBeVisible();
+  expect(calls).toContain('POST app/replacement/check');
+  await expectNoViolations();
+});
+
+for (const [why, check, says] of [
+  [
+    'GitHub still has it',
+    { status: 409, body: { error: 'x', code: 'old_app_exists' } },
+    'GitHub still has demo-forge-board, so nothing has changed.',
+  ],
+  [
+    'GitHub cannot be asked',
+    { status: 502, body: { error: 'x', code: 'github_unreachable' } },
+    "Couldn't check with GitHub, so nothing has changed.",
+  ],
+  [
+    'GitHub sign-in is the only way in',
+    { status: 409, body: { error: 'x', code: 'last_way_in' } },
+    'GitHub sign-in is your only way in. Add a passkey or allow another account first.',
+  ],
+] as const) {
+  test(`finishing says why it stopped when ${why}`, async () => {
+    missingApp(check);
+    const screen = await render(GitHubAppCard, {});
+
+    await button(screen, 'Finish replacing').click();
+
+    await expect.element(screen.getByRole('alert')).toHaveTextContent(says);
+    await expect
+      .element(screen.getByRole('heading', { name: /Step 2 of 2/ }))
+      .not.toBeInTheDocument();
+  });
+}

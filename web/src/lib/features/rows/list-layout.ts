@@ -1,22 +1,13 @@
 import { itemKey, repoKey } from '#lib/filters.js';
 import { forgeLabelOf } from '#lib/forges.js';
+import { groupSameTitle, type TitledItem } from '#lib/same-title.js';
 import * as Stacks from '#lib/stacks.js';
 
 // What the list holds, in the order it is drawn: rows and whole stacks, flat or
 // under group headings, and which page holds a row. `Stacks.pagesOf` does the
 // splitting into pages. The board makes the elements.
 
-/** The deepest a stack member is indented, however long the stack. */
-const MAX_DEPTH = 3;
-
-/** A stack member. `matched` is false for one shown only to keep the stack
- * whole. */
-export interface StackRow<T> extends Stacks.StackMember<T> {
-  /** How many steps the member is indented. */
-  depth: number;
-}
-
-export type ListEntry<T> = Stacks.Entry<T, StackRow<T>>;
+export type ListEntry<T> = Stacks.Entry<T>;
 
 export interface ListGroup<T> {
   /** What the group is ordered by: the repository or the forge's name. */
@@ -30,24 +21,22 @@ export interface ListGroup<T> {
 }
 
 /** The entries for the rows that matched. `all` is every row the board holds,
- * which is where a stack's other members come from. */
+ * which is where a stack's other members come from. `sameTitle` also gathers
+ * one bot's update in several repositories, which the Bots page does in its
+ * flat list only. */
 export function listEntries<T extends Stacks.StackItem>(
   matched: T[],
   all: T[],
   stacked: boolean,
+  sameTitle = false,
 ): ListEntry<T>[] {
   if (!stacked) return matched.map((item) => ({ kind: 'single', item }));
-  return Stacks.arrange(matched, all).map((entry) =>
-    entry.kind === 'single'
-      ? entry
-      : {
-          kind: 'stack',
-          members: entry.members.map((member) => ({
-            ...member,
-            depth: Math.min((member.item.stack?.position ?? 1) - 1, MAX_DEPTH),
-          })),
-        },
-  );
+  const entries = Stacks.arrange(matched, all);
+  if (!sameTitle) return entries;
+  // Pull requests all carry a title and an author; issues never get here.
+  return groupSameTitle(
+    entries as ListEntry<T & TitledItem>[],
+  ) as ListEntry<T>[];
 }
 
 /** The matched rows grouped by repository or by forge, alphabetically. A forge

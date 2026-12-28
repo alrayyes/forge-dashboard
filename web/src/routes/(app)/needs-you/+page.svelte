@@ -1,0 +1,445 @@
+<script lang="ts">
+  import { onDestroy, onMount, tick, untrack } from "svelte";
+  import { SvelteSet } from "svelte/reactivity";
+  import {
+    createAccessChanges,
+    createAccessTokens,
+    createOfflineRunners,
+    createPushMirrors,
+    createSecretAlerts,
+    createVulnerabilityReports,
+    hideNeedsYou,
+    type HideItem,
+    type LineKind,
+    lineRefOf,
+    NeedsYou,
+    type NeedsYouList,
+    pollWhileVisible,
+    syncPushMirrors,
+    unhideNeedsYou,
+    waitingRunCount,
+    type AccessChange,
+    type ExpiringAccessToken,
+    type ForgeNotification,
+    type OfflineRunner,
+    type PushMirror,
+    type SecretAlert,
+    type VulnerabilityReport,
+  } from "#lib/features/needs-you/index.js";
+  import { forgeNotices } from "#lib/forge-notices.svelte.js";
+  import { KindFilter } from "#lib/features/filters/index.js";
+  import { catchItemLinks, type ForgeItem } from "#lib/in-app-links.js";
+  import PullRequestDetailsDialog from "#lib/PullRequestDetailsDialog.svelte";
+  import { detailsCache, detailsKey } from "#lib/details-cache.js";
+  import { cachedKind, referenceTitle } from "#lib/changelog-references.js";
+  import { followMainBranchPage } from "#lib/main-branch-stream.js";
+  import {
+    sortMainBranches,
+    withSnapshotRuns,
+    type MainBranches,
+  } from "#lib/main-branches.js";
+  import { failedDeployments } from "#lib/main-branches-deployed.js";
+  import { failedScheduledRuns } from "#lib/main-branches-scheduled.js";
+  import { firstRefreshCallsForRead } from "#lib/first-refresh.js";
+  import { firstRefresh } from "#lib/first-refresh.svelte.js";
+  import { createConnection } from "#lib/connection.svelte.js";
+  import {
+    dashboardRead,
+    retryDashboardRead,
+  } from "#lib/dashboard-read.svelte.js";
+  import {
+    dashboardReadFailureMessage,
+    failedRead,
+  } from "#lib/dashboard-read-error.js";
+  import { navCounts } from "#lib/nav-counts.svelte.js";
+  import { dropFromAddress } from "#lib/features/details/index.js";
+  import {
+    parseAccessTarget,
+    parseLineTarget,
+    parseNoticeTarget,
+    type NoticeTarget,
+  } from "#lib/features/notifications/index.js";
+  import { relativeTime } from "#lib/features/rows/index.js";
+  import ListSkeleton from "#lib/ListSkeleton.svelte";
+  import ReadFailureAlert from "#lib/ReadFailureAlert.svelte";
+
+  // The lists the server can name as unread, in the order it names them.
+  const LISTS: readonly NeedsYouList[] = [
+    "leaked-secrets",
+    "vulnerability-reports",
+    "offline-runners",
+    "access-changes",
+    "push-mirrors",
+    "forge-notifications",
+    "main-branches",
+    "access-tokens",
+  ];
+
+  // The lists whose last read from this page failed, and why the first did.
+  const failed = new SvelteSet<NeedsYouList>();
+  let failureText = $state("");
+
+  // A fetch that records whether its list could be read.
+  const reading =
+    (list: NeedsYouList) => async (url: string, init?: RequestInit) => {
+      try {
+        const res = await fetch(url, init);
+        if (res.ok) failed.delete(list);
+        else {
+          failed.add(list);
+          failureText = failedRead(res).message;
+        }
+        return res;
+      } catch (err) {
+        failed.add(list);
+        failureText = dashboardReadFailureMessage(err as Error, false);
+        throw err;
+      }
+    };
+
+  let secretAlerts = $state.raw<SecretAlert[]>([]);
+  const readSecretAlerts = createSecretAlerts(
+    (alerts) => (secretAlerts = alerts),
+    reading("leaked-secrets"),
+  );
+  let vulnerabilityReports = $state.raw<VulnerabilityReport[]>([]);
+  const readVulnerabilityReports = createVulnerabilityReports(
+    (reports) => (vulnerabilityReports = reports),
+    reading("vulnerability-reports"),
+  );
+  // The line a tapped notification asked for (#8763, #8781, #8888). One that
+  // the first list lacks has gone, and nothing takes the focus later.
+  let asked = $state.raw<
+    NoticeTarget | { line: string } | { accessId: string } | null
+  >(null);
+  function giveUp(kind: LineKind, listed: string[]) {
+    if (
+      asked &&
+      "line" in asked &&
+      asked.line.startsWith(`${kind}:`) &&
+      !listed.includes(asked.line)
+    )
+      asked = null;
+  }
+  let offlineRunners = $state.raw<OfflineRunner[]>([]);
+  const readOfflineRunners = createOfflineRunners((runners) => {
+    offlineRunners = runners;
+    giveUp(
+      "runner",
+      runners.map((r) => lineRefOf("runner", r, r.hideId)),
+    );
+  }, reading("offline-runners"));
+  let accessChanges = $state.raw<AccessChange[]>([]);
+  const readAccessChanges = createAccessChanges((changes) => {
+    accessChanges = changes;
+    const id = asked && "accessId" in asked ? asked.accessId : null;
+    if (id && !changes.some((c) => c.id === id)) asked = null;
+  }, reading("access-changes"));
+  let pushMirrors = $state.raw<PushMirror[]>([]);
+  const readPushMirrors = createPushMirrors((mirrors) => {
+    pushMirrors = mirrors;
+    giveUp(
+      "mirror",
+      mirrors.map((m) => lineRefOf("mirror", m, m.hideId)),
+    );
+  }, reading("push-mirrors"));
+  let accessTokens = $state.raw<ExpiringAccessToken[]>([]);
+  const readAccessTokens = createAccessTokens(
+    (tokens) => (accessTokens = tokens),
+    reading("access-tokens"),
+  );
+  // The notifications are the app's one copy, which the store keeps.
+  const unlisten = forgeNotices.listen((list) => {
+    const notice = asked && "number" in asked ? asked : null;
+    if (
+      notice &&
+      !list.some(
+        (n) =>
+          n.forge === notice.forge &&
+          n.fullName === notice.fullName &&
+          n.number === notice.number,
+      )
+    )
+      asked = null;
+  });
+  onDestroy(unlisten);
+
+  // Failed deployments and scheduled runs are read off the default branches.
+  const connection = createConnection();
+  let branchPage = $state.raw<MainBranches | null>(null);
+  // An empty list read before the first refresh finished may only be unread.
+  let emptyReadBeforeDone = false;
+  const readBranches = async () => {
+    const askedBeforeDone = firstRefresh.done !== true;
+    const stillFilling = firstRefresh.done === false;
+    try {
+      const res = await reading("main-branches")("/api/v1/main-branches", {
+        headers: { Accept: "application/json" },
+      });
+      if (!res.ok) return;
+      const list = (await res.json()) as MainBranches;
+      branchPage = list;
+      emptyReadBeforeDone = askedBeforeDone && list.branches.length === 0;
+      // Rows can still be coming to a read asked while the first refresh runs.
+      if (!stillFilling && firstRefresh.done !== false && list.branches.length)
+        giveUp(
+          "deployment",
+          failedDeployments(list.branches).map((d) =>
+            lineRefOf("deployment", d, d.environment),
+          ),
+        );
+    } catch {
+      // Recorded by the read.
+    }
+  };
+  const branches = $derived(
+    sortMainBranches(withSnapshotRuns(branchPage?.branches ?? []), "commit"),
+  );
+  const deployments = $derived(failedDeployments(branches));
+  const scheduled = $derived(failedScheduledRuns(branches));
+
+  const readLists = () =>
+    Promise.all([
+      forgeNotices.read(),
+      readSecretAlerts(),
+      readVulnerabilityReports(),
+      readPushMirrors(),
+      readOfflineRunners(),
+      readAccessChanges(),
+      readAccessTokens(),
+    ]);
+
+  let listsRead = $state(false);
+  const count = $derived(navCounts.value?.needsYou);
+  const unread = $derived(
+    LISTS.filter(
+      (l) =>
+        failed.has(l) ||
+        count?.unread.includes(l) ||
+        (l === "forge-notifications" && !!forgeNotices.problem),
+    ),
+  );
+  const nothing = $derived(
+    [
+      secretAlerts,
+      vulnerabilityReports,
+      offlineRunners,
+      accessChanges,
+      pushMirrors,
+      forgeNotices.list,
+      deployments,
+      scheduled,
+      accessTokens,
+    ].every((list) => list.length === 0),
+  );
+  // With no line to show, a dashboard read that failed before any count means
+  // nothing is known about what the server counts.
+  const uncounted = $derived(
+    !count &&
+      (dashboardRead.state === "failed" || dashboardRead.lastError !== null),
+  );
+  const unreadable = $derived(
+    nothing && (uncounted || unread.length === LISTS.length),
+  );
+  // An empty page is only said once the server has read each list too: until
+  // then nothing may claim all is well.
+  const ready = $derived(
+    listsRead && !unreadable && (!nothing || !!count || unread.length > 0),
+  );
+
+  // Retry asks the forges again, not only this server's last answer.
+  async function retry() {
+    try {
+      await fetch("/api/v1/needs-you/refresh", { method: "POST" });
+    } catch {
+      // The reads below say what can't be reached.
+    }
+    retryDashboardRead();
+    await Promise.all([readLists(), readBranches()]);
+  }
+  // The server republishes after a hide, and the lists are asked for afresh so
+  // the page agrees without waiting for that.
+  async function answer(sent: Promise<boolean>) {
+    const kept = await sent;
+    if (kept) void readLists();
+    return kept;
+  }
+  // A repository that syncs again is asked for afresh, so its line goes.
+  async function syncMirrors(fullName: string) {
+    const mirror = pushMirrors.find((m) => m.fullName === fullName);
+    if (!mirror) return { result: "failed" as const };
+    const result = await syncPushMirrors(mirror.forge, fullName);
+    if (result.result !== "failed") void readPushMirrors();
+    return result;
+  }
+
+  let detailsDialog = $state<PullRequestDetailsDialog>();
+  // A plain click opens the item here; a modified or middle one is the
+  // browser's (#6150).
+  function openItem({ forge, repo, number, url }: ForgeItem, from: string) {
+    const ref = { forge, repo, number };
+    const kind = cachedKind(
+      detailsCache.get(detailsKey({ ...ref, subject: "issue" })),
+    );
+    // No footer and no status of the row's own to draw.
+    detailsDialog?.setChrome({
+      status: null,
+      feedback: null,
+      option: null,
+      actions: [],
+    });
+    detailsDialog?.open(
+      { ...ref, subject: "issue", title: referenceTitle(kind, number), url },
+      from,
+    );
+  }
+  // The line that opened the dialog can be gone when it closes.
+  const afterDetails = () => {
+    void readLists();
+    void tick().then(() => {
+      if (document.activeElement === document.body)
+        document.getElementById("needs-you-heading")?.focus();
+    });
+  };
+
+  // Neither says when it changes: a runner coming back, or a notification
+  // read on the forge.
+  $effect(() => pollWhileVisible(readOfflineRunners));
+  $effect(() => forgeNotices.poll());
+  // A token comes into its window by the date alone, which no event says.
+  $effect(() => pollWhileVisible(readAccessTokens, { every: 600_000 }));
+
+  // Read again when the first refresh finishes, as Branches does.
+  let lastDone: boolean | undefined;
+  $effect(() => {
+    const done = firstRefresh.done;
+    if (firstRefreshCallsForRead(lastDone, done, emptyReadBeforeDone)) {
+      emptyReadBeforeDone = false;
+      untrack(() => void readBranches());
+    }
+    lastDone = done;
+  });
+
+  onMount(() => {
+    const { search } = window.location;
+    asked =
+      parseNoticeTarget(search) ??
+      parseLineTarget(search) ??
+      parseAccessTarget(search);
+    if (asked)
+      for (const name of ["notice", "line", "access"]) dropFromAddress(name);
+    void Promise.all([readLists(), readBranches()]).then(
+      () => (listsRead = true),
+    );
+    // A gap in the stream may have held a change to either.
+    const catchUp = () => {
+      void readBranches();
+      void readLists();
+    };
+    const unfollow = followMainBranchPage({
+      onPage: (next) => (branchPage = next),
+      onDown: catchUp,
+      onUp: catchUp,
+      onNeedsYou: () => void readLists(),
+      onStream: connection.hooks.streamDown,
+    });
+    const uncatch = catchItemLinks(() => branches, openItem);
+    return () => {
+      unfollow();
+      uncatch();
+    };
+  });
+</script>
+
+<svelte:head>
+  <title>Needs you — Forge Board</title>
+  <meta
+    name="description"
+    content="Everything that waits on you, in one list."
+  />
+</svelte:head>
+
+<div class="wrap">
+  {#if ready}
+    <NeedsYou
+      typeBar={KindFilter}
+      alerts={secretAlerts}
+      reports={vulnerabilityReports}
+      runners={offlineRunners}
+      {deployments}
+      {scheduled}
+      waitingRuns={(runner) => waitingRunCount(runner, branches)}
+      access={accessChanges}
+      {accessTokens}
+      mirrors={pushMirrors}
+      notifications={forgeNotices.list}
+      {asked}
+      {unread}
+      onretry={() => void retry()}
+      onasked={() => (asked = null)}
+      onSync={syncMirrors}
+      ago={relativeTime}
+      onhide={(items: HideItem[], days?: number) =>
+        answer(hideNeedsYou(items, days))}
+      onrestore={(items: HideItem[]) => answer(unhideNeedsYou(items))}
+    />
+  {:else}
+    <section class="needs-you-shell" aria-labelledby="needs-you-heading">
+      <h1 id="needs-you-heading" tabindex="-1">Needs you</h1>
+      {#if unreadable}
+        <div class="failed">
+          <ReadFailureAlert
+            message={failureText || forgeNotices.problem || undefined}
+            onretry={retry}
+          />
+        </div>
+      {:else}
+        <p class="sr-only" role="status">Loading what needs you</p>
+        <ListSkeleton />
+      {/if}
+    </section>
+  {/if}
+</div>
+
+<PullRequestDetailsDialog
+  bind:this={detailsDialog}
+  onClosed={afterDetails}
+  trackedRepo={(forge, repo) =>
+    branches.some(
+      (b) =>
+        b.forge === forge && b.fullName.toLowerCase() === repo.toLowerCase(),
+    )}
+/>
+
+<style>
+  .needs-you-shell {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+  h1 {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    margin: 0;
+    padding: 6px 18px;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.875rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--ink-2);
+  }
+  .failed {
+    padding: 14px 18px;
+  }
+  .failed :global(.error-banner) {
+    margin: 0;
+  }
+  @media (max-width: 760px) {
+    h1,
+    .failed {
+      padding-inline: 12px;
+    }
+  }
+</style>

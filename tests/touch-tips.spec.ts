@@ -281,8 +281,24 @@ for (const family of families) {
       const host = family.host(page);
       expect(await family.shown(host)).toBe(false);
 
-      await swipeOnto(host);
+      // axe runs first, on the real clock it needs. A finger held down has no
+      // timer to run out meanwhile.
+      await touch(host, 'pointerover');
+      await touch(host, 'pointerdown');
       await expect.poll(() => family.shown(host)).toBe(true);
+      const results = await new AxeBuilder({ page })
+        .withTags(AXE_TAGS)
+        .analyze();
+      expect(results.violations).toEqual([]);
+      expect(await family.shown(host)).toBe(true);
+
+      // An installed clock still runs on in real time, which would eat the
+      // 100ms between a fast-forward and the four seconds. Paused, only the
+      // fast-forwards below move it. The pause has to be in the future.
+      const now = await page.evaluate(() => Date.now());
+      await page.clock.pauseAt(now + 10_000);
+      await touch(host, 'pointerup');
+      await touch(host, 'pointerleave', false);
       // Lifting off and leaving did not close it, and a stuck :hover does not
       // hold it open past the time.
       await page.clock.fastForward(3900);
@@ -292,12 +308,6 @@ for (const family of families) {
       await touch(host, 'pointermove');
       await page.clock.fastForward(3900);
       expect(await family.shown(host)).toBe(true);
-
-      const results = await new AxeBuilder({ page })
-        .withTags(AXE_TAGS)
-        .analyze();
-      expect(results.violations).toEqual([]);
-
       await page.clock.fastForward(200);
       await expect.poll(() => family.shown(host)).toBe(false);
     });

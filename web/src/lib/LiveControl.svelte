@@ -131,8 +131,7 @@
   />
   <button
     type="button"
-    class="live-refresh"
-    class:is-refreshing={refreshing}
+    class={["live-refresh", { "is-refreshing": refreshing }]}
     id="force-refresh-button"
     aria-label="Refresh now"
     aria-disabled={refreshing || locked ? "true" : undefined}

@@ -502,6 +502,15 @@ The skip trusts the last rollup the server saw. A status posted on a commit that
 had none is left out of its list until a poll or a webhook refresh has counted
 it.
 
+## Time spent on a Forgejo issue
+
+An issue's pop-up reads its timeline for what refers to it, and the timeline
+also says whether anyone logged time. Without any, the time costs nothing. With
+some, or with a timeline longer than the 10 pages read, the dashboard reads the
+tracked times, one request for each page and at most 10. A repository with time
+tracking off refuses that read, and the answer then has no time in it. GitHub
+has no time tracking.
+
 ## Conditional requests
 
 Every REST read the dashboard sends to GitHub goes through one cache. The first
@@ -918,7 +927,8 @@ second case costs no request. Forgejo has no such case, so it always reads.
 
 The dashboard keeps what closed in the last 90 days, pull requests and issues
 in separate lists. `GET /api/v1/pull-requests/closed` and
-`GET /api/v1/issues/closed` answer from those lists and never read a forge.
+`GET /api/v1/issues/closed` answer from those lists and never read a forge,
+and so do their `/compact` forms, which carry the same items with less in each.
 Each list is read from a forge when the server starts, then every 15 minutes
 for what changed since. The lists live in memory, so a restart reads the whole
 window again. With more than 10 repositories, each first reads the last two

@@ -230,6 +230,15 @@ func TestStore_ForgejoSameInstanceAgain_KeepsItsPerRepositoryChoices(t *testing.
 	}
 }
 
+func TestStore_ForgejoMovedToAnotherInstance_ForgetsItsScheduledRuns(t *testing.T) {
+	t.Parallel()
+	store, _ := linkedWithChoices(t)
+
+	left := failedScheduledForges(t, store, func() error { return store.Set(t.Context(), forgejoAt(instanceB)) })
+
+	assert.Equal(t, []dashboard.Forge{dashboard.ForgeGitHub}, left)
+}
+
 // The API contract states these rules (components.schemas.SetupForgejoChoices),
 // since a client applies them to a typed address.
 func TestInstanceIdentity_FollowsTheRulesTheContractStates(t *testing.T) {

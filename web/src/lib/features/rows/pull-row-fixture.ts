@@ -60,7 +60,6 @@ export function pullRow(number: number, over: Over = {}): One {
       update: null,
       chips: [{ name: 'draft', label: 'Draft' }],
       status: null,
-      stack: null,
       ci: {
         model: ciPillModel({
           cls: 'failure',

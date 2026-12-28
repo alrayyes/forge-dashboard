@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import Insights from '../routes/(app)/insights/+page.svelte';
+import { closedKindOf, compactClosed } from './closed-compact-fixture';
 import {
   resetDashboardRead,
   settleDashboardRead,
@@ -49,15 +50,10 @@ function holdClosed(answer: Answer) {
     release = resolve;
   });
   window.fetch = (async (input: RequestInfo | URL) => {
-    if (!/\/api\/v1\/(issues|pull-requests)\/closed$/.test(String(input)))
-      return new Response('{}', { status: 404 });
+    if (!closedKindOf(input)) return new Response('{}', { status: 404 });
     await gate;
     if (answer === 'fails') return new Response('', { status: 500 });
-    return Response.json({
-      windowDays: 90,
-      filling: false,
-      items: answer === 'full' ? closedItems : [],
-    });
+    return compactClosed(input, answer === 'full' ? closedItems : []);
   }) as typeof fetch;
   return release;
 }

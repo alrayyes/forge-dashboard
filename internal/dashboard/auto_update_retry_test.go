@@ -19,6 +19,7 @@ type refusingUpdater struct {
 	calls     int
 	behind    bool
 	updatedAt time.Time
+	head      string
 }
 
 func (u *refusingUpdater) Forge() dashboard.Forge { return dashboard.ForgeGitHub }
@@ -30,7 +31,7 @@ func (u *refusingUpdater) Fetch(context.Context) dashboard.Result {
 	return dashboard.Result{
 		Health: dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: true},
 		PullRequests: []dashboard.PullRequest{
-			{Forge: dashboard.ForgeGitHub, Repo: "alrayyes/a", Number: 1, Behind: u.behind, UpdatedAt: u.updatedAt},
+			{Forge: dashboard.ForgeGitHub, Repo: "alrayyes/a", Number: 1, Behind: u.behind, UpdatedAt: u.updatedAt, HeadSHA: u.head},
 		},
 	}
 }
@@ -47,6 +48,12 @@ func (u *refusingUpdater) set(behind bool, updatedAt time.Time) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	u.behind, u.updatedAt = behind, updatedAt
+}
+
+func (u *refusingUpdater) setHead(head string) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	u.head = head
 }
 
 func (u *refusingUpdater) callCount() int {

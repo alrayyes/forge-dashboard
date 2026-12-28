@@ -2,16 +2,19 @@
   import { defineMeta } from "@storybook/sveltekit";
   import { expect, userEvent, within } from "storybook/test";
   import type { AccessChange } from "./access-changes.js";
+  import type { ExpiringAccessToken } from "./access-tokens.js";
+  import type { ForgeNotification } from "#lib/forge-notifications.js";
   import NeedsYou from "./NeedsYou.svelte";
   import type { PushMirror } from "./push-mirrors.js";
   import type { OfflineRunner } from "./offline-runners.js";
   import type { SecretAlert } from "./secret-alerts.js";
   import type { FailedDeployment } from "#lib/main-branches-deployed.js";
+  import type { FailedScheduledRun } from "#lib/main-branches-scheduled.js";
   import type { VulnerabilityReport } from "./vulnerability-reports.js";
 
-  // The card above the default branches. Dummy data only.
+  // The list on the Needs you page. Dummy data only.
   const { Story } = defineMeta({
-    title: "Needs you/Card",
+    title: "Needs you/Page",
     component: NeedsYou,
     args: { ago: () => "2h ago" },
   });
@@ -29,6 +32,21 @@
     validity,
     createdAt: new Date(Date.now() - number * 3_600_000).toISOString(),
     url: `https://example.com/${fullName}/alerts/${number}`,
+  });
+
+  const accessToken = (
+    name: string,
+    owner: string,
+    days: number,
+  ): ExpiringAccessToken => ({
+    forge: "github",
+    organization: "demo-org",
+    hideId: `${name}:${days}`,
+    name,
+    owner,
+    expiresAt: new Date(Date.now() + days * 86_400_000).toISOString(),
+    expired: days <= 0,
+    url: "https://example.com/demo-org/tokens",
   });
 
   const report = (
@@ -66,6 +84,16 @@
     url: "https://example.com/octo-demo/gadgets/actions/runs/9",
   });
 
+  const scheduledRun = (workflow: string): FailedScheduledRun => ({
+    forge: "github",
+    fullName: "octo-demo/gadgets",
+    workflow,
+    hideId: `scheduled-${workflow}`,
+    at: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+    url: "https://example.com/octo-demo/gadgets/actions/runs/12",
+    commit: "0123456789abcdef0123456789abcdef01234567",
+  });
+
   const runner = (name: string): OfflineRunner => ({
     forge: "github",
     fullName: "acme/widgets",
@@ -98,6 +126,23 @@
     }),
   ];
 
+  const notification = (
+    number: number,
+    kind: ForgeNotification["kind"],
+    title: string,
+  ): ForgeNotification => ({
+    forge: "forgejo",
+    fullName: "demo-org/infra",
+    number,
+    hideId: `notice-${number}`,
+    title,
+    kind,
+    kinds: [kind],
+    isPullRequest: kind === "reviewRequest",
+    at: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+    url: `https://example.com/demo-org/infra/issues/${number}`,
+  });
+
   const ONE = [alert(2, "acme/auth-service", "active")];
   const MANY = [
     ...ONE,
@@ -111,13 +156,10 @@
 <Story name="One leaked secret" args={{ alerts: ONE }} />
 
 <Story
-  name="More than three"
+  name="Every line at once"
   args={{ alerts: MANY }}
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(
-      canvas.getByRole("button", { name: /Show \d+ more/ }),
-    );
     await expect(canvas.getAllByRole("listitem")).toHaveLength(5);
   }}
 />
@@ -152,7 +194,26 @@
   args={{ alerts: [], deployments: [failedDeploy()] }}
 />
 
+<Story
+  name="Failed scheduled runs"
+  args={{
+    alerts: [],
+    scheduled: [scheduledRun("nightly.yml"), scheduledRun("weekly.yml")],
+  }}
+/>
+
 <Story name="Access changes" args={{ alerts: [], access: ACCESS }} />
+
+<Story
+  name="Expiring access tokens"
+  args={{
+    alerts: [],
+    accessTokens: [
+      accessToken("nightly-sync", "demo-maintainer", -1),
+      accessToken("release-bot", "demo-user", 3),
+    ],
+  }}
+/>
 
 <Story
   name="One hidden, with Undo"
@@ -165,9 +226,9 @@
       }),
     );
     await userEvent.click(canvas.getByRole("menuitem", { name: "Hide this" }));
-    await expect(canvas.getByRole("status")).toHaveTextContent(
-      "Hid leaked secret in acme/auth-service.",
-    );
+    await expect(
+      canvas.getByText("Hid leaked secret in acme/auth-service."),
+    ).toBeInTheDocument();
     await expect(canvas.getByRole("button", { name: /Undo/ })).toHaveFocus();
   }}
 />
@@ -196,4 +257,26 @@
   args={{ alerts: MANY.map((a) => ({ ...a, hidden: true })) }}
 />
 
+<Story
+  name="Forge notifications"
+  args={{
+    alerts: [],
+    notifications: [
+      notification(97, "mention", "Update terraform to v1.12.3"),
+      notification(98, "assigned", "Rotate the demo certificate"),
+      notification(99, "reviewRequest", "Add a health check"),
+    ],
+  }}
+/>
+
 <Story name="Nothing" args={{ alerts: [] }} />
+
+<Story
+  name="Some lists unread"
+  args={{ alerts: ONE, unread: ["leaked-secrets", "main-branches"] }}
+/>
+
+<Story
+  name="Nothing known, one list unread"
+  args={{ alerts: [], unread: ["push-mirrors"] }}
+/>

@@ -25,7 +25,6 @@ const status = {
   message: 'Behind the base branch',
   fix: true,
   saidOnPhone: false,
-  stacked: false,
   earlier: null,
 };
 

@@ -139,6 +139,20 @@ type MainBranchDeployment struct {
 	Hiding
 }
 
+// FailureID names one failure of one environment: the environment and when it
+// failed, or where the forge gave no time, what was deployed. A failed
+// deployment is hidden under Needs you by it.
+func (d MainBranchDeployment) FailureID() string {
+	switch {
+	case d.At != nil:
+		return d.Environment + "@" + d.At.UTC().Format(time.RFC3339)
+	case d.SHA != "":
+		return d.Environment + "@" + d.SHA
+	default:
+		return d.Environment + "@" + d.URL
+	}
+}
+
 // MainBranchDeploymentLive is the deployment an environment still runs.
 type MainBranchDeploymentLive struct {
 	Tag string `json:"tag,omitempty"`
@@ -175,6 +189,10 @@ type MainBranch struct {
 	DurationSeconds *int       `json:"durationSeconds"`
 	// RunURL is where to see the run on the forge, falling back to URL.
 	RunURL string `json:"runUrl"`
+	// AwaitingReview says Status reads awaiting approval for a deployment
+	// review rather than a held run. Its notification comes from the delivery
+	// that said so, not from the status. Never sent.
+	AwaitingReview bool `json:"-"`
 	// Checks says how many of the checks of the commit the status is read from passed, are running,
 	// are waiting and failed, tallied from what the status was worked out
 	// from, so it costs no request. Always present, all zero when unknown.
@@ -199,9 +217,16 @@ type MainBranch struct {
 	// environment, failed ones first. Absent when it has none, when the forge
 	// wasn't asked (Forgejo) or when the read was refused.
 	Deployments []MainBranchDeployment `json:"deployments,omitempty"`
+	// DeploymentsRead says the forge answered for Deployments, so an empty list
+	// is an answer. Never sent.
+	DeploymentsRead bool `json:"-"`
 	// RegistryReleases are releases inferred, from a successful deployment, to
 	// be published to PyPI or Packagist, which send no package event (#8442).
 	RegistryReleases []PublishedPackage `json:"registryReleases,omitempty"`
+	// ScheduledFailures is each scheduled workflow whose newest finished run
+	// failed. Set when a response is built, from what the server keeps, so a
+	// row the board holds leaves it empty.
+	ScheduledFailures []ScheduledFailure `json:"scheduledFailures,omitempty"`
 	// StaleSince is set on a row carried over from an earlier refresh because
 	// its forge couldn't be read (#922): when it was last fetched. The API
 	// derives the stale flag from it.

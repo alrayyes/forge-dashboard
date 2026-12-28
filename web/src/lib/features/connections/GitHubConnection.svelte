@@ -6,7 +6,9 @@
   import ConnectionButton from "./ConnectionButton.svelte";
   import GitHubAppCard from "./GitHubAppCard.svelte";
   import type { CardView } from "./github-app.js";
+  import { offGitHub } from "./replacement.js";
   import InstallSteps from "./InstallSteps.svelte";
+  import NotificationsBox from "./NotificationsBox.svelte";
   import PrimaryLink from "./PrimaryLink.svelte";
   import SetupDetailsFailed from "./SetupDetailsFailed.svelte";
   import SignInCheck from "./SignInCheck.svelte";
@@ -99,6 +101,13 @@
     onbusy?.(busy);
   }
 
+  // An app being replaced, with the old one already gone, is installed nowhere.
+  let appGone = $state(false);
+  function seeApp(view: CardView) {
+    appGone = offGitHub(view.replacement);
+    onapp?.(view);
+  }
+
   const linked = $derived(settings.githubOAuthConnected);
   // githubLogin is empty when GitHub could not be asked just now.
   const login = $derived(settings.githubLogin || facts?.github.account || "");
@@ -142,7 +151,11 @@
 </script>
 
 <!-- The app the board signs in through, above where it is installed. -->
-<GitHubAppCard blocked={blocked || appBusy} onbusy={busyWithApp} {onapp} />
+<GitHubAppCard
+  blocked={blocked || appBusy}
+  onbusy={busyWithApp}
+  onapp={seeApp}
+/>
 
 {#if error}
   <p class="problem" role="alert" tabindex="-1" {@attach (el) => el.focus()}>
@@ -150,7 +163,12 @@
   </p>
 {/if}
 
-<div class="installations" class:bare tabindex="-1" bind:this={area}>
+<div
+  class={["installations", { bare: bare || appGone }]}
+  hidden={appGone}
+  tabindex="-1"
+  bind:this={area}
+>
   {#if hasSection}
     <h3>Installations</h3>
   {/if}
@@ -200,7 +218,7 @@
   {/snippet}
 
   {#if install}
-    {@const unavailable = install.state === "unavailable"}
+    {const unavailable = $derived(install.state === "unavailable")}
     {#if missing && linked}
       <InstallSteps
         waiting={install.state === "waiting"}
@@ -216,7 +234,10 @@
         </p>
         {#snippet actions()}
           <p>
-            <a class="btn btn-secondary" href="/account.html#linked-accounts">
+            <a
+              class="btn btn-secondary account-link"
+              href="/account.html#linked-accounts"
+            >
               Link GitHub in Account
             </a>
           </p>
@@ -346,6 +367,16 @@
       </p>
     </div>
   {/if}
+  {#if linked || settings.githubAppInstalled}
+    <NotificationsBox
+      title="Mentions, assignments and review requests aren’t shown for GitHub"
+    >
+      <p>
+        GitHub only shares notifications with a classic personal access token,
+        and the board doesn’t use one. Nothing else is affected.
+      </p>
+    </NotificationsBox>
+  {/if}
 </div>
 
 <SignInCheck
@@ -369,6 +400,11 @@
   :global(.connection .github-app:has(+ .installations.bare))
     > :global(:is(.guide-link, :last-child)) {
     margin-bottom: 0;
+  }
+  /* Inline, its box spills over the text above it. */
+  .account-link {
+    display: inline-flex;
+    align-items: center;
   }
   .account-line {
     margin-top: 12px;

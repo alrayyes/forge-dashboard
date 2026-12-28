@@ -50,6 +50,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'merge',
   },
   {
+    slug: 'use-a-merge-queue',
+    title: 'Use a merge queue',
+    description: 'What a queued row says, and what happens when it drops out.',
+    group: 'merge',
+  },
+  {
     slug: 'bring-a-branch-up-to-date',
     title: 'Bring a branch up to date',
     description: 'Update a branch that is behind, or ask a bot to rebase it.',
@@ -60,6 +66,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     title: 'Rerun failed checks',
     description: "Start failed jobs again, and what to do when you can't.",
     group: 'merge',
+  },
+  {
+    slug: 'run-a-workflow-by-hand',
+    title: 'Run a workflow by hand',
+    description: 'Start a workflow that only runs when you ask.',
+    group: 'understand',
   },
   {
     slug: 'merge-stacked-pull-requests',
@@ -89,6 +101,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     slug: 'act-on-many-pull-requests',
     title: 'Act on many pull requests',
     description: 'Update, rebase or rerun every pull request a page lists.',
+    group: 'merge',
+  },
+  {
+    slug: 'merge-the-same-update-in-several-repositories',
+    title: 'Merge the same update in several repositories',
+    description: 'One bot update across repositories, merged in one run.',
     group: 'merge',
   },
   {
@@ -187,6 +205,13 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'understand',
   },
   {
+    slug: 'actions-allowance',
+    title: 'Read the GitHub Actions allowance',
+    description:
+      "What's left of the free Actions use, and why a figure is missing.",
+    group: 'understand',
+  },
+  {
     slug: 'the-reserve-for-your-own-actions',
     title: 'The reserve for your own actions',
     description: 'The part of a budget background work leaves for you.',
@@ -280,6 +305,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'connect',
   },
   {
+    slug: 'what-an-ai-client-can-do',
+    title: 'What an AI client can do',
+    description: 'The tools the MCP endpoint offers, and which of them write.',
+    group: 'connect',
+  },
+  {
     slug: 'create-a-github-app-from-settings',
     title: 'Create a GitHub App from Settings',
     description: 'Let the dashboard make its own GitHub App for you.',
@@ -308,6 +339,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     slug: 'use-a-github-app-you-already-have',
     title: 'Use a GitHub App you already have',
     description: 'Save an existing App in the board, or swap the saved one.',
+    group: 'connect',
+  },
+  {
+    slug: 'delete-and-recreate-a-github-app',
+    title: 'Delete and recreate a GitHub App',
+    description: 'Start over with a new App from the board.',
     group: 'connect',
   },
   {
@@ -398,9 +435,21 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'understand',
   },
   {
+    slug: 'open-what-needs-you',
+    title: 'Open what needs you',
+    description: 'The bell, its number, the page it opens and its filter.',
+    group: 'understand',
+  },
+  {
     slug: 'leaked-secrets-under-needs-you',
     title: 'Leaked secrets under Needs you',
-    description: 'What the card lists, and what it needs from GitHub.',
+    description: 'What a line says, hiding lines and what it needs.',
+    group: 'understand',
+  },
+  {
+    slug: 'failed-scheduled-runs-under-needs-you',
+    title: 'Failed scheduled runs under Needs you',
+    description: 'When the line shows, and when it goes.',
     group: 'understand',
   },
   {
@@ -411,9 +460,21 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'understand',
   },
   {
+    slug: 'expiring-access-tokens-under-needs-you',
+    title: 'Expiring access tokens under Needs you',
+    description: 'Which tokens are listed, and what it needs.',
+    group: 'understand',
+  },
+  {
     slug: 'failing-push-mirrors-under-needs-you',
     title: 'Failing push mirrors under Needs you',
     description: 'Spot a Forgejo push mirror that fails, and sync it now.',
+    group: 'understand',
+  },
+  {
+    slug: 'mentions-and-review-requests-under-needs-you',
+    title: 'Mentions and review requests under Needs you',
+    description: 'Turn on Forgejo notifications, and when a line goes.',
     group: 'understand',
   },
   {
@@ -669,6 +730,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'understand',
   },
   {
+    slug: 'find-and-open-a-release',
+    title: 'Find and open a release',
+    description: 'Published releases, their search box and filters.',
+    group: 'understand',
+  },
+  {
     slug: 'filter-pull-requests-by-status',
     title: 'Filter pull requests by status',
     description: 'The CI, merge and review pills, and Auto-merge.',
@@ -713,6 +780,7 @@ export const OLD_ADDRESSES: Readonly<Record<string, OldAddress>> = {
       'install-the-github-app',
       'use-a-github-app-you-already-have',
       'replace-or-reset-a-github-app',
+      'delete-and-recreate-a-github-app',
       'github-app-webhooks',
       'fix-github-app-creation-errors',
       'fix-github-app-sign-in-errors',

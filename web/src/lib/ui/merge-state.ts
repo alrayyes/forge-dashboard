@@ -10,6 +10,8 @@ export type ConflictFacts = {
   // The unconfirmed pill's reason and the id Merge is described by (#3965).
   reason?: string;
   reasonId?: string;
+  /** The status box says it (#8934), so no pill and no reason here. */
+  boxed?: boolean;
 };
 
 export type MergeFacts = {
@@ -20,11 +22,15 @@ export type MergeFacts = {
   earlier: string;
   /** The wait chip already says "Checking for conflicts" (#4663). */
   lineSaysChecking?: boolean;
-  /** The status block already says "Merge conflict" (#4655). */
-  blockSaysConflict?: boolean;
   /** The auto-merge stopped and needs a person (rowState's chip is Stopped,
    * #6482). Its reason is drawn as text and named by the switch. */
-  stopped?: { reason: string; id: string };
+  stopped?: {
+    reason: string;
+    id: string;
+    /** The status box says why (#8934): a row draws no pill, and the pop-up
+     * keeps the pill alone, red for an error. */
+    boxed?: { onRow: boolean; error: boolean };
+  };
   /** A confirmed conflict drawn as a chip, not a boxed note (#4655): the
    * server's words as hidden text. */
   conflictText?: { text: string; id: string };
@@ -60,7 +66,15 @@ function conflictWhere(files: string[]): string {
 // noise. "blocked" is also silent while ci is "pending" (#418: the forge says
 // blocked until required checks complete) or "failure" (#1561: the failing CI
 // pill says why). A real conflict is true whatever ci says.
-function stoppedParts(stopped: NonNullable<MergeFacts['stopped']>): MergeParts {
+function stoppedParts(
+  stopped: NonNullable<MergeFacts['stopped']>,
+): MergeParts | null {
+  const { boxed } = stopped;
+  if (boxed?.onRow) return null;
+  if (boxed) {
+    const status = boxed.error ? 'stopped error' : 'stopped';
+    return { pill: { status, label: 'Stopped', earlier: '' } };
+  }
   return {
     pill: { status: 'stopped', label: 'Stopped', earlier: '' },
     where: { text: stopped.reason, id: stopped.id },
@@ -104,7 +118,6 @@ function labelledParts(
   status: MergeFacts['status'],
   conflict: MergeFacts['conflict'],
   earlier: MergeFacts['earlier'],
-  blockSaysConflict: boolean,
   conflictText?: MergeFacts['conflictText'],
 ): MergeParts | null {
   const label = LABELS[status];
@@ -112,9 +125,6 @@ function labelledParts(
   const text =
     status === 'conflicting' ? conflictWhere(conflict.files ?? []) : '';
   const where = text ? { text } : undefined;
-  // The block says the conflict; only the files it adds stay (#4655).
-  if (status === 'conflicting' && blockSaysConflict)
-    return where ? { where } : null;
   const pill = { status, label, earlier };
   return conflictText ? { pill, where, hidden: conflictText } : { pill, where };
 }
@@ -125,7 +135,6 @@ export function mergeParts({
   conflict,
   earlier,
   lineSaysChecking = false,
-  blockSaysConflict = false,
   stopped,
   behind,
   conflictText,
@@ -136,13 +145,8 @@ export function mergeParts({
   if (behind && status !== 'conflicting') return behindParts(behind, earlier);
   if (status === 'blocked' && !showBlockedChip(status, ci)) return null;
   if (status === 'checking' && lineSaysChecking) return null;
+  if (conflict.boxed) return null;
   const unconfirmed = unconfirmedParts(status, conflict);
   if (unconfirmed) return unconfirmed;
-  return labelledParts(
-    status,
-    conflict,
-    earlier,
-    blockSaysConflict,
-    conflictText,
-  );
+  return labelledParts(status, conflict, earlier, conflictText);
 }

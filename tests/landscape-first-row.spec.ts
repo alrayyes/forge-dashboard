@@ -270,9 +270,8 @@ for (const size of UNCHANGED) {
         };
       });
     // The bar's height is a fractional sum of wrapped rows rounded to a pixel,
-    // and the mock here has one repo, so Group is not drawn (#4680). That
-    // can land on either side of the integer, so the bar is checked to a
-    // pixel and every other height exactly.
+    // which can land on either side of the integer, so the bar is checked to
+    // a pixel and every other height exactly.
     const expected = EXPECTED[`${size.width}x${size.height}`];
     await expect
       .poll(async () => {
@@ -324,6 +323,11 @@ const EXPECTED: Record<
     // title box and the selects were 29 and 30px, over the bar's rows.
     // 41px taller: Sort and Group are on the search row, which at this width
     // wraps them under the box (#5896).
+    // Shorter by the result bar: Filters and Clear filters end the search
+    // row (#5896).
+    // 42px taller: Group is drawn over the mock's one repo (#6171).
+    // No Show row: the mock holds GitHub only, whose rows can't be marked
+    // as needing you (#8956).
     filterBar: 473,
   },
   '1280x800': {
@@ -350,7 +354,10 @@ const EXPECTED: Record<
     // with the dropdowns' "Narrow to" row after the pill groups (#5870).
     // Eight more: every filter control is one 32px size (#8331), where the
     // title box and the selects were 29 and 30px.
-    filterBar: 394,
+    // Shorter by the result bar: Filters and Clear filters end the search
+    // row (#5896).
+    // No Show row, as at 820x1180 (#8956).
+    filterBar: 351,
   },
 };
 

@@ -15,8 +15,11 @@ const cpuMs = () => {
   return (user + system) / 1000;
 };
 
-// CPU time in milliseconds of one run.
+// CPU time in milliseconds of one run. The heap is collected first: the CPU
+// time of the collector counts too, and what earlier tests left behind would
+// otherwise be charged to whichever run it happens to interrupt.
 async function timed(run: () => Promise<unknown> | unknown): Promise<number> {
+  Bun.gc(true);
   const start = cpuMs();
   await run();
   return cpuMs() - start;

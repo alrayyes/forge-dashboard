@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -30,8 +31,9 @@ var ErrAppUnreachable = errors.New("github: the app could not be checked")
 
 var errUnexpectedClaims = errors.New("github: unexpected claims to sign")
 
-// errAppNotFound is a 404, which only VerifyClientID reads as a refusal.
-var errAppNotFound = errors.New("status 404")
+// ErrAppNotFound is a 404: GitHub knows no such App. Verify answers it wrapped
+// with ErrAppUnreachable, and VerifyClientID reads it as a refusal.
+var ErrAppNotFound = errors.New("status 404")
 
 // AppIdentity is what GitHub says about an App.
 type AppIdentity struct {
@@ -94,7 +96,7 @@ func (v *AppVerifier) VerifyClientID(ctx context.Context, clientID, privateKeyPE
 	got, err := v.identity(ctx, transport)
 
 	switch {
-	case errors.Is(err, errAppNotFound):
+	case errors.Is(err, ErrAppNotFound):
 		return AppIdentity{}, ErrAppKeyRejected
 	case err == nil && got.ID < 1:
 		return AppIdentity{}, fmt.Errorf("%w: the answer has no App ID", ErrAppUnreachable)
@@ -157,6 +159,8 @@ type InstallationGrant struct {
 	Permissions map[string]string
 	// SettingsURL is the installation's own settings page; empty when unsaid.
 	SettingsURL string
+	// AccountType is GitHub's "User" or "Organization"; empty when unsaid.
+	AccountType string
 }
 
 // InstallationPermissions reads what one installation of the App has
@@ -167,6 +171,9 @@ func (v *AppVerifier) InstallationPermissions(ctx context.Context, appID int64, 
 	var body struct {
 		HTMLURL     string            `json:"html_url"`
 		Permissions map[string]string `json:"permissions"`
+		Account     struct {
+			Type string `json:"type"`
+		} `json:"account"`
 	}
 
 	transport, err := appTransport(appID, privateKeyPEM)
@@ -178,10 +185,24 @@ func (v *AppVerifier) InstallationPermissions(ctx context.Context, appID int64, 
 		return InstallationGrant{}, err
 	}
 
-	return InstallationGrant{Permissions: body.Permissions, SettingsURL: body.HTMLURL}, nil
+	return InstallationGrant{Permissions: body.Permissions, SettingsURL: body.HTMLURL, AccountType: body.Account.Type}, nil
 }
 
-// get asks GitHub for path over transport, which signs as the App, and decodes
+// AccountType reads GitHub's "User" or "Organization" for a login. The page is
+// public, so nothing signs it: it answers when no App can.
+func (v *AppVerifier) AccountType(ctx context.Context, login string) (string, error) {
+	var body struct {
+		Type string `json:"type"`
+	}
+
+	if err := v.get(ctx, http.DefaultTransport, "/users/"+url.PathEscape(login), &body); err != nil {
+		return "", err
+	}
+
+	return body.Type, nil
+}
+
+// get asks GitHub for path over transport, which signs as the App if it signs at all, and decodes
 // the answer into out.
 func (v *AppVerifier) get(ctx context.Context, transport http.RoundTripper, path string, out any) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, v.baseURL+path, nil)
@@ -201,7 +222,7 @@ func (v *AppVerifier) get(ctx context.Context, transport http.RoundTripper, path
 	case resp.StatusCode == http.StatusUnauthorized:
 		return ErrAppKeyRejected
 	case resp.StatusCode == http.StatusNotFound:
-		return fmt.Errorf("%w: %w", ErrAppUnreachable, errAppNotFound)
+		return fmt.Errorf("%w: %w", ErrAppUnreachable, ErrAppNotFound)
 	case resp.StatusCode != http.StatusOK:
 		return fmt.Errorf("%w: status %d", ErrAppUnreachable, resp.StatusCode)
 	}

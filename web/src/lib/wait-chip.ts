@@ -13,6 +13,7 @@
 // pure; buildWaitChip() draws one. feedback-ui.ts decides when a chip shows
 // for an action, Dashboard.svelte for an armed auto-merge.
 
+import { EARLIER_DATA_LABEL } from './earlier-data';
 import { forgeLabelOf } from './forges';
 import { tipDismiss } from './tip-dismiss';
 
@@ -557,6 +558,20 @@ export function mergeWaitChip(
   }
 }
 
+// A row carried over from earlier data waits for the forge too (#6880). The
+// second line says the data is old, and the tooltip says why.
+export function carriedOverChip(why: string): Chip {
+  return {
+    state: 'waiting',
+    icon: 'hourglass',
+    label: 'Waiting for the forge',
+    detail: EARLIER_DATA_LABEL,
+    tooltip: why,
+    showAgo: false,
+    countdown: false,
+  };
+}
+
 // Whether the row draws a chip for this wait (#5886). The CI pill already says
 // Running or Queued, so "Waiting for CI" is not said a second time. The other
 // waits are about the forge, which no pill shows.
@@ -650,6 +665,33 @@ export type ChipDrawing = {
   // The id of the tooltip, when something else on the row is described by it.
   tipId?: string;
 };
+
+// Why a carried-over row is old: the words its title button is described by,
+// under the id that button names.
+export type CarriedWhy = { id: string; message: string };
+
+// Another chip standing for a carried-over row, a queued action's or one in
+// flight, says the data is old itself, so the row still draws one (#6880). The
+// reason leads its tooltip.
+export function sayCarriedOver(chip: HTMLElement, why: CarriedWhy): void {
+  chip.classList.add('earlier-data');
+  const detail = chip.querySelector('.wait-chip-detail');
+  if (detail?.hasChildNodes()) detail.append(' · ');
+  detail?.append(EARLIER_DATA_LABEL);
+  const reason = span('', why.message);
+  reason.id = why.id;
+  reason.dataset.carriedWhy = '';
+  chip.querySelector('.wait-chip-tip')?.prepend(reason, ' ');
+}
+
+// The reason a chip in a carried-over row holds, for the chip that takes its
+// place. The waiting chip's whole tooltip is the reason.
+export function carriedWhyOf(chip: HTMLElement): CarriedWhy {
+  const reason =
+    chip.querySelector('[data-carried-why]') ??
+    chip.querySelector('.wait-chip-tip');
+  return { id: reason?.id ?? '', message: reason?.textContent ?? '' };
+}
 
 let chipCounter = 0;
 

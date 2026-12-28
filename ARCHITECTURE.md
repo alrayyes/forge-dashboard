@@ -27,6 +27,8 @@ One Go binary serves all of it. `web/` builds to static files that
 
 ## The parts
 
+- **Workflow files** are read by `internal/workflowfile`, for both adapters:
+  which workflows can be run by hand, and what each asks for.
 - **Adapters** turn a forge's answer into `dashboard.PullRequest`, `Issue` and
   `Repo`. Nothing outside them knows what a GraphQL node looks like.
   They also read a webhook delivery: its signature and ID headers
@@ -660,13 +662,17 @@ One Go binary serves all of it. `web/` builds to static files that
 
 `internal/push` tells the owner's devices about what needs them. A browser
 subscribes with the server's VAPID public key and `PUT`s the subscription to
-`/api/v1/settings/notifications/subscription`. The five choices (a main branch
+`/api/v1/settings/notifications/subscription`. The sixteen choices (a main branch
 goes red, it is green again, a review is requested, a security alert opens, a
-run waits for approval) apply to every device alike. `GET` and
-`PUT` on `/api/v1/settings/notifications` read and save them. The routes take
-a browser session only. `internal/settings` keeps the devices, the choices and
-the key pair, with the private key sealed with `ENCRYPTION_KEY`. The pair is
-made on first use.
+run waits for approval, a scheduled run fails, a runner goes offline, a push
+mirror starts failing, a deployment fails, your own pull request gets changes
+requested, fails its checks or conflicts, a mention or assignment, an
+account's included Actions use running low, a private vulnerability report, a
+repository's access growing) apply to every device alike.
+`GET` and `PUT` on `/api/v1/settings/notifications` read and save them. The
+routes take a browser session only. `internal/settings` keeps the devices, the
+choices and the key pair, with the private key sealed with `ENCRYPTION_KEY`.
+The pair is made on first use.
 
 Triggers hang off the recorder the default-branch tracking already has:
 `cmd/forge-dashboard` records each status change as a server event, then hands
@@ -691,6 +697,13 @@ carries its kind and number and nothing else. The process remembers which it
 has told, so a redelivery or a second hook sends nothing more; after a restart a
 redelivery is told again. A notice never carries a title, a description or any
 text a forge sent: severity is one of four fixed words.
+
+A scheduled run's trigger is its recorder. Webhook deliveries and the Forgejo
+read hand each finished run to `cmd/forge-dashboard`, which records it and then
+claims the workflow's failing streak in `internal/settings`. Only the first
+claim of a streak answers, and it is kept with the streak, so a restart tells
+nothing twice. A hidden streak, or a repository ignored for pull requests, is
+claimed and not sent.
 
 ### Server events
 
@@ -953,6 +966,100 @@ is false, so the page never claims a run has no runner on a guess. The page
 uses it to say that a queued run is waiting for a runner. It can't tell which
 runner a run needs, so any online runner silences it.
 
+### Runner and push mirror notifications
+
+With no webhook and maybe no page open, `WaitingWatch`
+(`internal/api/waiting_watch.go`) reads the followed repositories' runners and
+push mirrors at start-up and then every 15 minutes. It asks only while a device
+is subscribed and the kind is on. It shares `RunnerWatch` and `MirrorReads`
+with the pages: a second mirror cache could clear the failure record the first
+had written, and with it a hide. What it has seen is kept in memory. The first
+answer from a repository is silent, and so is anything hidden under Needs you or
+on a repository ignored for pull requests. A runner, mirror or failed deployment
+notice opens
+`/needs-you.html?line=kind:forge:owner/name:item`, its line on the Needs you
+page. While a forge is only partly read (unreachable, starting or missing an
+installation), only an ignored repository is forgotten, the access change pruning
+leaves that forge alone apart from old age, and no auto-update choice is dropped
+as stale.
+
+The same watch reads the unread Forgejo notifications for mentions and
+assignments (`internal/api/notice_watch.go`), through the cache the page reads,
+so a tapped notice finds its line. A review request is skipped. What was told is
+kept in the database, so a restart repeats nothing and still tells what arrived
+while it was down. An account's first read is silent, and so is the first one
+after the switch, the last device or the permission went away. The notice opens
+`/needs-you.html?notice=forge:owner/name#number`. A failed scheduled run notice
+opens `/needs-you.html`.
+
+The same watch reads the billing for the low-allowance notice, every 6 hours,
+only while a device is subscribed and the switch is on, and only for accounts
+not yet told this UTC month. It waits until GitHub has been read, since an
+unknown repository counts as private. What was told is kept in SQLite.
+
+The watch warns of an organization's expiring access tokens too
+(`internal/api/access_token_watch.go`), only while a device is subscribed and
+the switch is on. It shares `TokenReads` with
+`GET /api/v1/expiring-access-tokens`, which reads each organization's approved
+tokens at most every 6 hours. What was seen is kept in SQLite, because a token
+may drop off GitHub's list once it expires, and so is what was told. A token
+already expired tells nothing.
+
+It reads the private vulnerability reports too (`internal/api/report_watch.go`),
+and again when a `repository_advisory` delivery nudges it, after the delivery
+dropped what was cached. Told reports and the repositories already read are kept
+in the database. A repository's first answer is silent, a refused or failed read
+says nothing, and a hidden report is marked told. While GitHub is starting,
+unreachable or missing an installation, only an ignored repository is forgotten.
+The notice opens the repository's security alerts.
+
+### Notices about access changes
+
+`internal/settings` tells an observer of each access change it records for the
+first time, so a webhook delivery and the Forgejo read share one trigger, and a
+redelivery, a dismissed line or a restart sends nothing again.
+`cmd/forge-dashboard` sends the notice off that goroutine; it opens
+`/needs-you.html?access=<id>`, its line on the Needs you page. Forgejo sends no
+event and scheduled refreshes
+rest while no page is open, so the waiting watch also asks for the
+hourly access read (`Service.ReadAccess`) while a device is subscribed and the
+switch is on. That read takes the repository's visibility itself, because the
+board's snapshot can be old. A change made while the server was down is told at
+the next read. Replacing the sources stops the pass. A disconnect or a saved
+Forgejo address also holds it (`Service.HoldAccessWatch`) from before the rows
+are deleted until the new sources are in place.
+
+While no device is subscribed or the switch is off, the watch marks the access
+baselines quiet: the next good read of each repository lists what is new and
+announces none of it. Rows saved before the notices existed start that way, and
+disconnecting Forgejo or moving to another instance deletes them, so the first
+read afterwards is silent. Both delete Forgejo's stored lines and their hides
+in the same transaction. A GitHub unlink keeps GitHub's: a webhook raised them
+and won't again.
+
+### Notices about failed deployments
+
+The board's snapshots carry each default-branch row's deployments, so this asks
+no forge anything. A `deployment_status` delivery drops the repository's
+kept answer and has the repository fetched, and that fetch reads its
+deployments again, whether or not a page is open. An environment is told once,
+kept in SQLite until a deployment to it succeeds. A row on saved data, or whose
+deployments weren't read, says nothing. The first read of a repository is silent,
+with one exception: a repository that a forge connected at start-up listed in its
+first full answer tells of a failure dated after the server started. A forge
+connected later, a repository followed later and a forge starting over stay
+silent. A missing installation doesn't make a repository new again.
+
+### Notices about your own pull requests
+
+`cmd/forge-dashboard` watches every snapshot the board publishes
+(`dashboard.WithSnapshotObserver`), so webhooks, reads, and the check poll all
+reach it, and it asks no forge anything. A row counts when the forge answered,
+your login there is known, and you wrote it. What was told is kept in SQLite,
+and forgotten only when the forge says otherwise: checks passing, a different
+review decision, or no conflict. Running checks or a merge state still being
+worked out change nothing. The first read of a repository after a start is silent.
+
 ## Where logic lives
 
 A rule that decides what a pull request may do or which issues count as work
@@ -1161,7 +1268,7 @@ and the cost are in
   owner's tokens server-side, encrypted at rest, and only ever hands the
   frontend its own already-filtered JSON. Confirm this yourself: open the
   browser's network tab and watch it call only this app's own routes
-  (`/api/v1/...` and the static `/changelog.json`), never a forge — and that
+  (`/api/v1/...` and the static changelog files), never a forge — and that
   `/api/v1/settings` never echoes a forge token back, only whether one is set.
 - **The release dialog opens from the release a delivery stated.** A
   `release` delivery carries the release itself, so each forge's
@@ -1197,14 +1304,14 @@ and the cost are in
   checks guard the rest. The reactions on them, and the review comment count,
   are still not read. A deleted or transferred issue drops its held
   description. Held descriptions live in memory and go with a restart.
-- **An MCP endpoint for agents, `/api/v1/mcp`, mostly reads (the web app
-  itself can do far more to pull requests).**
+- **An MCP endpoint for agents, `/api/v1/mcp`, reads the board and acts on
+  pull requests.**
   Authenticated the same way any other `/api/v1/*` route already
   is — a personal API token (Settings → API tokens),
   `Authorization: Bearer <token>` — not a separate credential system. Its
   tools so far are `get_dashboard`, which mirrors `GET /api/v1/dashboard`
   (it takes no arguments, and the old `owner` argument is refused;
-  it leaves out the main branch runs and the older `mainBranchPage` name),
+  it leaves out the main branch runs),
   and `get_main_branches`, which mirrors
   `GET /api/v1/main-branches` (default-branch CI status and open dependency
   advisories, no forge budget), and
@@ -1222,8 +1329,12 @@ and the cost are in
   that. A Forgejo repository is also read again after each full catch-up, since
   its Branches row takes the latest release from the same store
   (`internal/dashboard/release_rows.go`). `list_milestones` mirrors
-  `GET /api/v1/milestones` (every milestone, open and closed) the same way:
-  the server keeps the list in SQLite, reads each repository once, applies a
+  `GET /api/v1/milestones` (every milestone, open and closed) the same way. It
+  filters, sorts, searches and counts them in memory when asked to
+  (`internal/dashboard/milestone_query.go`), with the caller's date deciding
+  what is overdue, and answers the whole list without `page` or `perPage`. The
+  Milestones page asks for one page at a time.
+  The server keeps the list in SQLite, reads each repository once, applies a
   GitHub `milestone` delivery with no forge read, and re-reads a repository an
   issue event marked stale within a minute or two. Forgejo sends no milestone
   event, so each of its repositories is also read hourly. A further tool is
@@ -1246,6 +1357,11 @@ and the cost are in
   one request on Forgejo and one plus a short-lived download on GitHub. It refuses
   a repository you don't track with a 404, before any forge call, and answers
   503 while your repositories haven't loaded yet.
+  `get_scheduled_run_failed_jobs` mirrors `GET /api/v1/checks/scheduled-run` (the
+  failed jobs of one workflow's failed scheduled run). It finds the run from
+  what webhooks recorded, so a workflow or repository that isn't listed costs no
+  forge call, then spends one request per page of jobs. A run with no readable
+  job list answers 200 with a reason.
   `list_queued_actions` mirrors `GET /api/v1/queued-actions` (your actions
   waiting on a rate-limited forge, and the finished ones from the last 24
   hours, under a `queuedActions` key). It costs no forge budget.
@@ -1253,6 +1369,12 @@ and the cost are in
   tag, under a `version` key). It costs no forge budget.
   `get_forge_api_stats` mirrors `GET /api/v1/stats/forge-api` (the forge request
   counters and budgets). It costs no forge budget.
+  `get_actions_allowance` mirrors `GET /api/v1/actions-allowance` (each
+  organization installation's included GitHub Actions use left this UTC month).
+  A reading costs the installation at most one read of its permissions, one usage
+  report and one organization read, and is kept for 15 minutes (a failure for
+  one). GitHub sends no remainder, so it's the plan's published amount less the
+  compute discounted on repositories the board doesn't know to be public.
   `get_memory_stats` mirrors `GET /api/v1/stats/memory` (the Go runtime's heap
   and GC figures and the large in-memory stores, biggest first). It costs no
   forge budget.
@@ -1266,8 +1388,9 @@ and the cost are in
   `ignoredTitleCounts` too, null per entry until the first refresh ends.
   Over HTTP the same body is `GET /api/v1/settings/summary`, which also
   creates and returns no webhook credentials.
-  Four tools write. `set_repo_default` mirrors `PUT /api/v1/repos/defaults`
-  and changes only this app's own setting. `set_pull_request_auto_update` mirrors
+  Among the tools that write, `set_repo_default` mirrors
+  `PUT /api/v1/repos/defaults` and changes only this app's own setting.
+  `set_pull_request_auto_update` mirrors
   `POST /api/v1/pull-requests/auto-update` and turns the automatic branch update
   on or off for one pull request, or hands it back to its repo with `enabled`
   null or omitted. It changes only this app's own setting, sends nothing to a
@@ -1276,6 +1399,20 @@ and the cost are in
   `POST /api/v1/pull-requests/bot-rebase` and its `/cancel`: they write to the
   forge, by running the endpoint's own handler, so the guards and refusal codes
   can't drift. A token that can call a route can call its tool.
+  The tools that merge, close, reopen, update a branch, rerun checks, arm or
+  cancel auto-merge, and hide or show a pull request mirror their
+  `POST /api/v1/pull-requests/…` routes the same way. Merge, close and arming
+  auto-merge are annotated destructive. `close_issue`,
+  `reopen_issue` and `comment_on_issue` run the handlers of
+  `POST /api/v1/issues/close`, `/reopen` and `/comment` the same way, and so do
+  `rerun_main_branch_checks` (`POST /api/v1/main-branches/rerun-checks`) and
+  `cancel_workflow_run` (`POST /api/v1/checks/cancel-run`). `queue_action` and
+  `cancel_queued_action` mirror `POST /api/v1/queued-actions` and
+  `DELETE /api/v1/queued-actions/{id}`. `ignore_repo`, `unignore_repo` and the
+  enable and disable tools for one repository's Auto-update and Rebase bots run
+  the `POST /api/v1/repos/...` handlers. `refresh_dashboard` runs
+  `POST /api/v1/dashboard/refresh` and answers only whether it fetched, never
+  the board.
   Each tool shares its code with its handler rather than adding a second,
   parallel path to the same data. Built on the official
   [MCP Go SDK](https://github.com/modelcontextprotocol/go-sdk), over the
@@ -1284,8 +1421,9 @@ and the cost are in
   never blocked by something only the API or the page can do. A test lists
   every `operationId` in `api/openapi.yaml` and fails unless it has a tool,
   a written exclusion (the operation's `x-mcp-excluded` reason in
-  `api/openapi.yaml`: sign-in ceremonies, token management, webhook receivers,
-  probes and the cookie-only filter state), or a place on the list of tools
+  `api/openapi.yaml`: sign-in ceremonies, token and account management, forge
+  credentials, display preferences, webhook receivers, probes and the
+  cookie-only filter state), or a place on the list of tools
   still to come in `internal/api/mcp_operations.go`. Tools arrive in small pull
   requests, one resource each.
 - **The SDK spec is a filtered copy.** `internal/sdkspec` drops every

@@ -39,7 +39,11 @@ export type DetailsDialogPage = {
   > & {
     chrome: Omit<
       BoardDialogPage['chrome'],
-      'status' | 'ownFailureLines' | 'armedWords' | 'conflict'
+      | 'status'
+      | 'ownFailureLines'
+      | 'armedWords'
+      | 'stoppedReasonId'
+      | 'conflict'
     >;
     footer: Omit<BoardDialogPage['footer'], 'named' | 'extras' | 'menu'>;
   };
@@ -78,6 +82,7 @@ export function wireDetailsDialog(page: DetailsDialogPage) {
       ...page.boardDialog.chrome,
       status: (item) => dialogStatus(item),
       armedWords: (item) => armedWords(item),
+      stoppedReasonId: (item) => stoppedReasonId(item),
       ownFailureLines: (item) => reruns.failureLines(item),
       conflict: (item) => conflict(item),
     },
@@ -99,7 +104,8 @@ export function wireDetailsDialog(page: DetailsDialogPage) {
     parts: headerParts,
     related: (item) => following.relatedBand(item),
   });
-  const { detailsStatus, dialogStatus, armedWords, conflict } = dialogHeader;
+  const { detailsStatus, dialogStatus, armedWords, stoppedReasonId, conflict } =
+    dialogHeader;
 
   const reruns = createRerunRun(page.reruns);
 

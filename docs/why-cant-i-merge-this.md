@@ -1,6 +1,7 @@
 # Why can't I merge this?
 
-Find the words you see on the pull request's row.
+Find the words on the row or in its pop-up. A box's icon gives its level: **i**
+for information, a triangle for a warning, and a cross for an error.
 
 ## You need to do something
 
@@ -24,16 +25,16 @@ Forgejo.
 
 ### Conflict not confirmed
 
-Forgejo can't say whether there is a conflict. Press **Update branch**, on the row
-or in the pop-up, to find out. If neither has that button, open the pull request
-on Forgejo.
+A warning box. Forgejo can't say whether there is a conflict. Press **Update
+branch** to find out, or open the pull request on Forgejo.
 
-![Conflict not confirmed label and Update branch button](pictures/conflict-not-confirmed.webp)
+![Conflict not confirmed and the Update branch button](pictures/conflict-not-confirmed.webp)
 
 ### Blocked, CI is failing
 
-Press **Failed** to see what went wrong. Fix it, or press **Rerun failed
-checks** there to try again.
+The row shows **Failed**, and the pop-up adds these words. Press **Failed** to
+see what went wrong. Fix it, or press **Rerun failed checks** there to try
+again.
 
 ### Blocked, the only run was cancelled
 
@@ -41,27 +42,35 @@ Open the pull request on GitHub or Forgejo and run the checks again there.
 
 ### Approval
 
-GitHub won't run the checks until someone allows it. Press **Approve on
-GitHub**.
+GitHub won't run the checks until someone allows it. Press **Approve** on the
+row, check the changes, and approve the runs.
 
 ### Blocked by the forge
 
 The repository asks for a check or review that isn't there yet. Open the pull
 request on GitHub or Forgejo to see which one.
 
+### A repository with a merge queue
+
+**Merge** adds the pull request to the queue. A dropped one has a box saying
+why. See
+[Use a merge queue](use-a-merge-queue.md).
+
 ### Stopped
 
-Auto-merge was on, but GitHub or Forgejo didn't merge it. The reason is beside
-the label. Fix that, or open the pull request there and merge it yourself.
+Auto-merge was on, but GitHub or Forgejo didn't merge it. A box says why, or
+else the reason is beside the label. Fix that, or merge it there yourself.
 
 ### Stacked on another pull request
 
-Merge the pull request it names first. If its own checks failed, **Rerun failed**
-is still on the row, and **Rerun failed checks** in the header includes it.
+Merge the steps below it in its group first, starting at step 1. If its own
+checks failed, **Rerun failed** is still on the row, and **Rerun failed checks**
+in the header includes it.
 
 ### Draft pull request
 
-Mark it ready for review on GitHub or Forgejo.
+The row shows the **Draft** label, and the pop-up adds these words. Mark it
+ready for review on GitHub or Forgejo.
 
 ## Wait for it
 
@@ -79,6 +88,10 @@ a half. Then the board refreshes.
 The checks are done, but GitHub or Forgejo hasn't unlocked Merge yet. If it
 stays locked, open the pull request there. It may want a check the board
 doesn't list.
+
+With **Earlier data** on the chip, the row itself is old because the forge
+hasn't answered. See
+[When a forge can't be reached](when-a-forge-cant-be-reached.md).
 
 ### Status unknown
 

@@ -3,7 +3,7 @@ import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
 import MilestonesPage from './MilestonesPage.svelte';
-import { LIST, ready, reply } from './milestones-page-fixture';
+import { ready, server } from './milestones-page-fixture';
 
 // A group with nothing picked shows the value all its results share (#8585).
 
@@ -29,7 +29,7 @@ const radio = (of: string, name: RegExp) =>
   group(of).getByRole('radio', { name });
 
 async function open() {
-  window.fetch = reply(LIST);
+  window.fetch = server();
   await page.viewport(1280, 900);
   await render(MilestonesPage);
   await expect.element(ready()).toBeVisible();

@@ -134,6 +134,7 @@ const appStatus = (app: object | null, over = {}) => ({
   app,
   canSave: true,
   savedUnreadable: false,
+  replacement: null,
   publicAddress: true,
   urls: {
     homepage: 'https://board.example.com',
@@ -1115,7 +1116,6 @@ test('back from creating the app: the confirmation is announced and step 1 has f
 test('entering an app by hand saves it, reads the page again and says it is saved', async () => {
   await open(noApp);
   await userEvent.click(button('Enter an existing app instead'));
-  await userEvent.fill(appField('App ID'), '42');
   await userEvent.fill(appField('Client ID'), 'Iv1.demo');
   await userEvent.fill(appField('Client secret'), 'shh');
   await userEvent.fill(
@@ -1140,7 +1140,7 @@ test('the manual form fills the card, and the step number and heading stay on on
   for (const width of [390, 768, 1280]) {
     const screen = await open(noApp, '', width);
     await userEvent.click(button('Enter an existing app instead'));
-    const input = appField('App ID');
+    const input = appField('Client ID');
     await expect.element(input).toBeVisible();
     const card = (
       document.querySelector('.setup-card') as HTMLElement
@@ -1167,7 +1167,7 @@ test('the manual form fills the card, and the step number and heading stay on on
 test('the app text fields on this page use the control border (#5343)', async () => {
   await open(noApp);
   await userEvent.click(button('Enter an existing app instead'));
-  const style = getComputedStyle(appField('App ID').element());
+  const style = getComputedStyle(appField('Client ID').element());
   const probe = document.createElement('i');
   probe.style.borderColor = 'var(--control-border)';
   document.body.append(probe);

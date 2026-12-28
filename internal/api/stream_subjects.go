@@ -95,6 +95,18 @@ type subjectFeed struct {
 	// sawGitHub says a snapshot of this connection has held a GitHub
 	// repository.
 	sawGitHub bool
+	// scheduled is the failed scheduled runs of the snapshot last written.
+	scheduled string
+}
+
+// scheduledMoved reports whether a connection that has had its first snapshot
+// lists other failed scheduled runs than it did. Like needsYou, it comes
+// before apply, which primes the feed.
+func (f *subjectFeed) scheduledMoved(scheduled string) bool {
+	moved := f.primed && f.scheduled != scheduled
+	f.scheduled = scheduled
+
+	return moved
 }
 
 // needsYou reports whether a connection that has had its first snapshot is to

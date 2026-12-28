@@ -9,7 +9,7 @@ export const labelButton = (page: Page): Locator =>
 export const labelPanel = (page: Page): Locator =>
   page.locator('#shared-label-filter-panel').first();
 
-// A filter with one choice and no pick is hidden (#3496); its choices are
+// A filter with no choice and no pick is not drawn; its choices are
 // still in the markup, so reading them needs no click.
 async function shown(button: Locator): Promise<boolean> {
   return button

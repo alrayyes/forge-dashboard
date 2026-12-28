@@ -81,6 +81,10 @@ async function setup(
 ): Promise<string[]> {
   const asked: string[] = [];
   await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
+  // The layout below is measured without a message about the workflow list.
+  await page.route('**/api/v1/workflows?*', (route) =>
+    route.fulfill({ json: { workflows: [], canRun: false } }),
+  );
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       status: 200,

@@ -31,16 +31,28 @@ const QUOTES: [string, string, string, string][] = [
     "isn't answering yet, so rows marked Earlier data may be an earlier answer from 10m ago, and no action can run on them until it does.",
   ],
   [
-    'the marker on a row',
+    "the words on a queued row's chip",
     'web/src/lib/earlier-data.ts',
     "EARLIER_DATA_LABEL = 'Earlier data'",
-    '**Earlier data** marker',
+    'the chip says **Earlier data**',
+  ],
+  [
+    'the chip on a row',
+    'web/src/lib/wait-chip.ts',
+    "label: 'Waiting for the forge',\n    detail: EARLIER_DATA_LABEL",
+    'one chip, **Waiting for the forge**, with **Earlier data**',
   ],
   [
     'the notice after a restart',
     'web/src/lib/earlier-data.ts',
     'is starting up, so rows marked ${EARLIER_DATA_LABEL} are saved',
     'the dashboard is starting up and the rows are saved until the forge answers',
+  ],
+  [
+    'the notice after a reconnect',
+    'web/src/lib/earlier-data.ts',
+    'is reading ${named(c.starting)} again, so rows marked ${EARLIER_DATA_LABEL} are saved',
+    'the notice says instead that the dashboard is reading the forge again',
   ],
   [
     'the message when a forge answers again',

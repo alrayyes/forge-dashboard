@@ -2,8 +2,11 @@ package dashboard
 
 import (
 	"maps"
+	"slices"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 // AutoMergeState is whether an armed pull request's auto-merge will clear by
@@ -27,6 +30,8 @@ type AutoMergeStatus struct {
 	State   AutoMergeState `json:"state"`
 	Code    ActionCode     `json:"code,omitempty"`
 	Message string         `json:"message"`
+	// Notice is the reason as a row's box, where a stop has short words.
+	Notice *Notice `json:"notice,omitempty"`
 }
 
 // AutoMergeFailure is the refusal of the last merge tried on a pull request.
@@ -70,6 +75,17 @@ type AutoMergeCancelled struct {
 // autoMergedKeep is how long a merge stays in the report.
 const autoMergedKeep = 10 * time.Minute
 
+// autoMergeCI is pr's CI as auto-merge reads it. A job waiting on a deployment
+// review reads as failing for the row's pill, but to auto-merge it is a check
+// that hasn't finished.
+func autoMergeCI(pr PullRequest) CIStatus {
+	if pr.CI == CIFailure && pr.FailingOnlyForApproval && pr.DeploymentWaitOnly {
+		return CIPending
+	}
+
+	return pr.CI
+}
+
 // AutoMergeStatusOf explains an armed pull request. Its sentences say "the
 // forge", never a forge's name: the page words that with the forge's label
 // (#4072). A refusal of the current version outranks what the fields say,
@@ -85,18 +101,26 @@ func AutoMergeStatusOf(pr PullRequest, failure *AutoMergeFailure) AutoMergeStatu
 			return status(AutoMergeWaiting, ActionRateLimited, "Auto-merge is waiting: "+lowerFirst(failure.Refusal.Message))
 		}
 
-		return status(AutoMergeStopped, failure.Refusal.Code, "Auto-merge stopped: "+lowerFirst(failure.Refusal.Message))
+		stopped := status(AutoMergeStopped, failure.Refusal.Code, "Auto-merge stopped: "+lowerFirst(failure.Refusal.Message))
+		stopped.Notice = stopNotice(failure.Refusal.Code, failure.Refusal.Message)
+
+		return stopped
 	}
+
+	ci := autoMergeCI(pr)
 
 	switch {
 	case pr.MergeStatus == MergeConflicting:
 		return status(AutoMergeStopped, ActionConflict, "Auto-merge stopped: merge conflict. Resolve it on the forge and it carries on.")
-	case pr.CI == CIFailure && pr.FailingOnlyForApproval:
+	case ci == CIFailure && pr.FailingOnlyForApproval:
 		return status(AutoMergeWaiting, ActionBlockedByProtection, "Auto-merge is waiting for workflow approval. Approve the runs on the forge and it carries on.")
-	case pr.CI == CIFailure:
+	case ci == CIFailure:
 		return status(AutoMergeStopped, ActionChecksFailing, "Auto-merge stopped: a check failed.")
 	case pr.Empty:
-		return status(AutoMergeStopped, ActionAlreadyUpToDate, "Auto-merge stopped: nothing left to merge.")
+		empty := status(AutoMergeStopped, ActionAlreadyUpToDate, "Auto-merge stopped: nothing left to merge.")
+		empty.Notice = nothingToMergeNotice()
+
+		return empty
 	case pr.Draft:
 		return status(AutoMergeWaiting, ActionNotMergeable, "Auto-merge is waiting for the draft to be marked ready.")
 	case pr.StackedOn != nil:
@@ -106,8 +130,8 @@ func AutoMergeStatusOf(pr PullRequest, failure *AutoMergeFailure) AutoMergeStatu
 		// itself, so it waits until someone does (#3428). Without the rule a
 		// behind branch merges as soon as checks pass, so it isn't blamed.
 		return status(AutoMergeWaiting, ActionBehind, "Auto-merge is waiting for the branch to be updated.")
-	case waitingOnChecks(pr.CI) != "":
-		return status(AutoMergeWaiting, ActionChecksPending, waitingOnChecks(pr.CI))
+	case waitingOnChecks(ci) != "":
+		return status(AutoMergeWaiting, ActionChecksPending, waitingOnChecks(ci))
 	case pr.MergeStatus != MergeMergeable:
 		return status(AutoMergeWaiting, ActionNotMergeable, "Auto-merge is waiting for the forge to say it can merge.")
 	}
@@ -128,7 +152,18 @@ func AutoMergeOverdueStatusOf(pr PullRequest) AutoMergeStatus {
 		State:   AutoMergeStopped,
 		Code:    ActionForgeHasNotMerged,
 		Message: "Auto-merge hasn't happened: checks passed, but " + reason + ".",
+		Notice:  overdueNotice(pr),
 	}
+}
+
+// CancelledAutoMergeStatus explains an auto-merge this app just took off.
+func CancelledAutoMergeStatus(refusal ActionRefusal) AutoMergeStatus {
+	notice := stopNotice(refusal.Code, refusal.Message)
+	if refusal.Code == ActionAlreadyUpToDate {
+		notice = &Notice{Level: NoticeWarning, Title: "Auto-merge was cancelled", Line: "Nothing left to merge"}
+	}
+
+	return AutoMergeStatus{State: AutoMergeStopped, Code: refusal.Code, Message: refusal.Message, Notice: notice}
 }
 
 // heldForBranchUpdate is true when the base branch needs a pull request to be
@@ -152,12 +187,24 @@ func waitingOnChecks(ci CIStatus) string {
 	}
 }
 
+// properNouns are the names a refusal can start with that are capitalised like
+// ordinary words. GitHub, GitLab and acronyms show it by a later capital.
+var properNouns = []string{"Codeberg", "Dependabot", "Forgejo", "Gitea", "Renovate"}
+
+// lowerFirst lowercases the first letter of s so it can follow a colon, unless
+// its first word is a name or an acronym.
 func lowerFirst(s string) string {
-	if s == "" {
+	first, size := utf8.DecodeRuneInString(s)
+	word := s
+	if end := strings.IndexFunc(s, func(r rune) bool { return !unicode.IsLetter(r) }); end >= 0 {
+		word = s[:end]
+	}
+
+	if size == 0 || slices.Contains(properNouns, word) || strings.IndexFunc(word[min(size, len(word)):], unicode.IsUpper) >= 0 {
 		return s
 	}
 
-	return strings.ToLower(s[:1]) + s[1:]
+	return string(unicode.ToLower(first)) + s[size:]
 }
 
 // AutoMergeReport returns a copy of what the pass knows, with merges older

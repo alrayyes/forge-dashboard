@@ -5,6 +5,7 @@ import { render } from 'vitest-browser-svelte';
 import Branches from '../routes/(app)/+page.svelte';
 import { resetDashboardRead } from './dashboard-read.svelte.js';
 import '../style.css';
+import { railColour, tokenColour } from '../rail-colour';
 
 // A Main branches row as one repo's default branch draws it: the repo link, the
 // status pill and its slot, the date of the run and the note for a repo with no
@@ -277,4 +278,19 @@ test('the running glyph keeps still under reduced motion', async () => {
       .filter((a) => a.playState === 'running')
       .map((a) => a.id),
   ).toEqual([]);
+});
+
+test('each row draws a rail in the colour of the words for its state (#6930)', async () => {
+  await draw();
+
+  expect(rows().map(railColour)).toEqual(
+    [
+      '--critical',
+      '--critical',
+      '--warning',
+      '--good',
+      '--good',
+      '--neutral',
+    ].map(tokenColour),
+  );
 });

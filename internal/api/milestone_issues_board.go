@@ -61,7 +61,7 @@ func boardMilestoneRead(r *http.Request, deps Deps, req milestoneIssuesRequest) 
 		OpenCount: header.OpenCount,
 		Items:     items,
 	}
-	resp := joinMilestoneIssues(r, deps, req.state, read)
+	resp := joinMilestoneIssues(r.Context(), deps, req.state, read)
 	resp.ClosedCount, resp.Complete = nil, false
 
 	return resp, true

@@ -291,7 +291,14 @@ test.describe('pull request rows follow their jobs', () => {
     const posts = feed.posts.length;
 
     // Rows 1 and 10 to 19 match, and none of them was in view.
-    await page.locator('#title-filter').fill('Change 1');
+    // Scrolled, typed and entered in one task: through fill() the typing pause
+    // would give the observer time to report the top rows first.
+    await page.locator('#title-filter').evaluate((box: HTMLInputElement) => {
+      window.scrollTo(0, 0);
+      box.value = 'Change 1';
+      box.dispatchEvent(new Event('input'));
+      box.dispatchEvent(new Event('change'));
+    });
     await expect(rows).toHaveCount(11);
     await expect(rows.first()).toContainText('Passed');
     await page.evaluate(

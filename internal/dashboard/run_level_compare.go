@@ -9,10 +9,10 @@ import (
 // A forge that sends no check deliveries, only one when a whole run ends
 // (Forgejo's action_run_success and action_run_failure), has no check facts to
 // set against a read of its jobs. What it says of a run is set against the
-// run's own state in the read instead, and counted as a check comparison, so
-// the comparison record shows whether those deliveries can be believed before
-// anything is shown from one (#8233). Nothing here marks a pull request: that
-// rests on check facts, which such a forge never sends.
+// run's own state in the read instead, and counted as a check comparison. Once
+// that record proves the deliveries, one of them marks the rows of its commit
+// as being rechecked, as a check fact does. It never sets what a row shows: the
+// read the delivery causes does (#8233).
 
 // runVerdict is how one read of a run compared with what its delivery said.
 type runVerdict struct {
@@ -132,4 +132,14 @@ func (l *checkLedger) recordRunLevel(forge Forge, repo, commit string, found []r
 func (a *Aggregator) compareRunLevel(forge Forge, repo, commit string, read []Check, began time.Time) {
 	at := a.now()
 	a.checkFacts.recordRunLevel(forge, repo, commit, a.runLedger.compareWhole(forge, repo, commit, read, began, at), at)
+}
+
+// doubtFromRun reports the run delivery f as a check fact of its commit, for a
+// forge that sends no check deliveries, once the record proves them. A run run
+// again sends nothing as it starts, so this marks rows only when a run ends.
+func (a *Aggregator) doubtFromRun(f RunFact) {
+	if checksViaWebhook(f.Forge) || !a.checkFacts.trusted(f.Forge) {
+		return
+	}
+	a.Report(Fact{Kind: FactCheck, Forge: f.Forge, Repo: f.Repo, Commit: f.Commit})
 }

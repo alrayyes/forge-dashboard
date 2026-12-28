@@ -43,7 +43,8 @@ async function mismatches(page: Page): Promise<string[]> {
       // word: "12 total" ("12 Branches" on a tab, which shows its numbers
       // first) and "3 failing". An icon with only pills (the header's) would
       // otherwise pass unchecked, and swapped numbers would pass a looser rule.
-      const total = el.querySelector('.nav-total');
+      // A pending dash is no number.
+      const total = el.querySelector('.nav-pills:not(.nav-pending) .nav-total');
       if (total) {
         const n = squash(total.textContent ?? '');
         if (!new RegExp(`(^${n} |, ${n} total)`).test(name))

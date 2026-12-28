@@ -5,10 +5,22 @@
   import ConnectionButton from "./ConnectionButton.svelte";
   import { type AppReturn, appReturn } from "./create-app.js";
   import GitHubAppCreate from "./GitHubAppCreate.svelte";
+  import GitHubAppReplace from "./GitHubAppReplace.svelte";
+  import GitHubAppReplaceNote from "./GitHubAppReplaceNote.svelte";
   import GitHubAppSteps from "./GitHubAppSteps.svelte";
   import { readPemFile } from "./pem-file.js";
+  import PermissionRows from "./PermissionRows.svelte";
+  import PermissionSteps from "./PermissionSteps.svelte";
   import GitHubAppInstallations from "./GitHubAppInstallations.svelte";
   import WarningNote from "./WarningNote.svelte";
+  import {
+    goneRemoveConfirmation,
+    offGitHub,
+    replacedNotice,
+    replacementReturn,
+    takeReplaced,
+  } from "./replacement.js";
+  import { cancelReplacement, checkReplacement } from "./replacement-api.js";
   import { returnSearch } from "./return.js";
   import {
     type AppField,
@@ -16,8 +28,6 @@
     appFormProblems,
     type CardView,
     differentAppConfirmation,
-    missingPermissionLines,
-    optionalPermissionLines,
     recheckNotice,
     readGitHubApp,
     removeConfirmation,
@@ -103,9 +113,114 @@
     oldSignIn: "",
   });
 
+  // Replacing the app with a new one: which step is open.
+  let replaceStep = $state<"" | "confirm" | "delete" | "create">("");
+  let deleteButton = $state<HTMLButtonElement>();
+  let cancelling = $state(false);
+  let search = $state("");
+  const gone = $derived(offGitHub(view?.replacement));
+  // The finish button is running the check the board has not yet recorded.
+  let finishing = $state(false);
+  const replacementEnding = $derived(
+    view?.replacement ? replacementReturn(search) : null,
+  );
+
+  function show(next: CardView) {
+    const dropped =
+      !view?.replacement?.oldAppGone && (next.replacement?.oldAppGone ?? false);
+    view = next;
+    onapp?.(next);
+    if (dropped) {
+      hookFailure = "";
+      formFor = "";
+      onchange?.();
+    }
+  }
+
+  function openReplace() {
+    error = "";
+    done = "";
+    replaceStep = "confirm";
+  }
+
+  async function goToStep(next: "delete" | "create" | "") {
+    replaceStep = next;
+    if (next) return;
+    await tick();
+    if (deleteButton) deleteButton.focus();
+    else focusTitle();
+  }
+
+  async function kept() {
+    done = "Nothing was changed.";
+    await goToStep("");
+  }
+
+  async function cancelUnfinished() {
+    if (cancelling) return;
+    error = "";
+    done = "";
+    cancelling = true;
+    onbusy?.(true);
+    const result = await cancelReplacement();
+    if (result.kind === "signed-out") {
+      goToSignIn();
+      return;
+    }
+    cancelling = false;
+    onbusy?.(false);
+    if (result.kind !== "ok") {
+      error = "The replacement could not be cancelled. Try again.";
+      return;
+    }
+    show(result.view);
+    done = "Nothing was changed.";
+    await tick();
+    focusTitle();
+  }
+
+  const FINISH_REFUSALS = {
+    unreachable: "Couldn't check with GitHub, so nothing has changed.",
+    refused:
+      "GitHub sign-in is your only way in. Add a passkey or allow another account first.",
+    failed: "The replacement could not be finished. Try again.",
+  };
+
+  // Creating the new app waits for the check that drops the old one.
+  async function finishUnfinished() {
+    if (finishing || !view?.app) return;
+    error = "";
+    done = "";
+    if (view.replacement?.oldAppGone) {
+      replaceStep = "create";
+      return;
+    }
+    const { name } = view.app;
+    finishing = true;
+    onbusy?.(true);
+    const result = await checkReplacement();
+    if (result.kind === "signed-out") {
+      goToSignIn();
+      return;
+    }
+    if (result.kind === "exists") {
+      const read = await readGitHubApp();
+      if (read.kind === "read") show(read.view);
+    }
+    finishing = false;
+    onbusy?.(false);
+    if (result.kind === "ok") {
+      show(result.view);
+      replaceStep = "create";
+    } else if (result.kind === "exists") {
+      error = `GitHub still has ${name}, so nothing has changed.`;
+    } else error = FINISH_REFUSALS[result.kind];
+  }
+
   onMount(async () => {
     // Before the read, so a failed read still says how the way back ended.
-    back = appReturn(returnSearch());
+    search = returnSearch();
+    back = appReturn(search);
     const read = await readGitHubApp();
     if (read.kind === "signed-out") {
       goToSignIn();
@@ -114,8 +229,16 @@
     if (read.kind === "read") {
       view = read.view;
       onapp?.(read.view);
+      sayReplaced(read.view);
     } else readFailed = true;
   });
+
+  // Back from GitHub with a new app in the place of the one being replaced.
+  function sayReplaced(read: CardView) {
+    if (!read.app || read.replacement || back.message) return;
+    const old = takeReplaced(read.app);
+    if (old) done = replacedNotice(old, read.app.name);
+  }
 
   // What is removed: the saved app, or the one that can't be opened.
   const target = $derived({ name: view?.app?.name ?? null });
@@ -130,13 +253,17 @@
   const confirmation = $derived(
     confirming === "different"
       ? differentAppConfirmation(view?.app?.name ?? "")
-      : removeConfirmation(target),
+      : gone
+        ? goneRemoveConfirmation(target.name ?? "the app")
+        : removeConfirmation(target),
   );
 
   // The form for an app entered by hand. The secrets are write-only: they
   // are cleared once saved and never come back from the server.
-  const empty = (): AppFields => ({
-    appId: "",
+  // Only replacing the secret or key, or trying the webhook again, asks for the
+  // App ID; GitHub says it for any other app (#8409).
+  const empty = (appId?: string): AppFields => ({
+    appId,
     clientId: "",
     clientSecret: "",
     privateKey: "",
@@ -157,6 +284,14 @@
   const retrying = $derived(formFor === "webhook");
   const replacing = $derived(formFor === "replace");
   const moving = $derived(formFor === "different");
+  const replaceable = $derived(
+    !!view?.app &&
+      view.canSave &&
+      !view.unreadable &&
+      !locked &&
+      !embedded &&
+      !formFor,
+  );
   let replaceButton = $state<HTMLButtonElement>();
   let differentButton = $state<HTMLButtonElement>();
   let differentHeading = $state<HTMLElement>();
@@ -180,8 +315,8 @@
   const hookNotice = $derived(
     view?.app ? webhookNotice(view.app, view.publicAddress, hookFailure) : null,
   );
-  const missing = $derived(view?.app ? missingPermissionLines(view.app) : []);
-  const optional = $derived(view?.app ? optionalPermissionLines(view.app) : []);
+  const missing = $derived(view?.app?.missing ?? []);
+  const optional = $derived(view?.app?.optionalMissing ?? []);
 
   // Ask again what the app has on GitHub, after it was changed there. The
   // answer is announced; the warning goes by itself once nothing is missing.
@@ -215,7 +350,7 @@
   }
 
   async function retryHook() {
-    fields = { ...empty(), webhook: true };
+    fields = { ...empty(""), webhook: true };
     fieldErrors = {};
     formError = "";
     done = "";
@@ -225,7 +360,7 @@
   }
 
   async function replaceSecret() {
-    fields = empty();
+    fields = empty("");
     fieldErrors = {};
     formError = "";
     error = "";
@@ -416,6 +551,9 @@
       return;
     }
     hookFailure = "";
+    // A form or step left open was about the app that is gone.
+    formFor = "";
+    replaceStep = "";
     view = result.view;
     onapp?.(result.view);
     done = removedNotice(result);
@@ -514,12 +652,16 @@
         secret or private key. Saving keeps the app's sign-in and installations.
       </p>
     {/if}
-    {@render input(
-      "appId",
-      "App ID",
-      "The number at the top of the app's settings page on GitHub.",
-      "text",
-    )}
+    {#if retrying || replacing}
+      {@render input(
+        "appId",
+        "App ID",
+        "The number at the top of the app's settings page on GitHub.",
+        "text",
+      )}
+    {:else}
+      <p>The board reads the App ID, name and permissions from GitHub.</p>
+    {/if}
     {@render input(
       "clientId",
       "Client ID",
@@ -573,8 +715,8 @@
       <p class="field-hint" id="github-app-hook-hint">
         {#if view?.publicAddress}
           GitHub tells the board about changes as they happen. The board sets
-          the app's webhook for you. Leave this empty and nothing changes on
-          GitHub.
+          the app's webhook and makes its secret, which is never shown. Leave
+          this empty and nothing changes on GitHub.
         {:else}
           This board's address is one GitHub can't reach, so instant updates are
           off. The board checks for changes on its own schedule instead.
@@ -642,24 +784,57 @@
     if (e.key !== "Escape" || busy || saving || creating) return;
     if (!scope?.contains(e.target as Node)) return;
     if (confirming) cancel();
+    else if (replaceStep === "confirm" || replaceStep === "create")
+      goToStep("");
     else if (entering && !moving) stopEntering();
     else if (formFor && view?.app) stopForm();
   }}
 />
 
 {#if view && (view.app || view.unreadable)}
-  <div class="github-app" class:embedded bind:this={scope}>
+  <div class={["github-app", { embedded }]} bind:this={scope}>
     {#if !embedded}
       <h3 tabindex="-1" bind:this={heading}>GitHub App</h3>
     {/if}
 
-    {#if back.message}
+    {#if replacementEnding}
+      <p
+        class="problem"
+        role="alert"
+        tabindex="-1"
+        {@attach (el) => el.focus()}
+      >
+        {replacementEnding.message}
+        {#if replacementEnding.deleteNewApp && view.replacement?.appsUrl}
+          <a
+            href={view.replacement.appsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Open your GitHub Apps (opens in a new tab)
+          </a>
+        {/if}
+      </p>
+    {:else if back.message}
       <p class="problem" role="alert">
         {back.message}
         {#if movable && !locked}It is under Use a different app.{/if}
       </p>
     {/if}
     {@render oldSignIn()}
+    {#if view.app && view.replacement && !locked && !confirming && !replaceStep}
+      <GitHubAppReplaceNote
+        name={view.app.name}
+        {gone}
+        busy={cancelling}
+        {finishing}
+        disabled={blocked}
+        bind:removeButton
+        onfinish={finishUnfinished}
+        onremove={() => open("remove")}
+        oncancel={cancelUnfinished}
+      />
+    {/if}
     {#if back.webhookNotSet}
       <p class="note">
         The app was created and saved, but GitHub's webhook could not be set, so
@@ -678,9 +853,18 @@
       </p>
     {/if}
 
-    {#if view.app}
+    {#if view.app && !gone}
       <p class="connection-status app-name">
         <strong>{view.app.name}</strong>
+      </p>
+      <p>
+        Read from GitHub: App ID {view.app.appId}{view.app.slug
+          ? `, slug ${view.app.slug}`
+          : ""}.{view.app.checked &&
+        missing.length === 0 &&
+        optional.length === 0
+          ? " The app asks for every permission the board needs."
+          : ""}
       </p>
       {#if view.app.settingsUrl}
         <p>
@@ -700,20 +884,14 @@
       </p>
       {#if missing.length > 0}
         <div id="github-app-missing">
-          <WarningNote title="Permissions missing">
-            <p>
-              This app has less access on GitHub than the board needs, so some
-              things won't work yet:
-            </p>
-            <ul>
-              {#each missing as line (line)}
-                <li>{line}</li>
-              {/each}
-            </ul>
-            <p>
-              Change this in the app's settings on GitHub, then accept the new
-              permissions where the app is installed.
-            </p>
+          <WarningNote title="Required: {missing.length} missing">
+            <p>These parts of the board don't work until you turn them on.</p>
+            <PermissionRows items={missing} required />
+            <PermissionSteps
+              items={missing}
+              pages={view.app.installationPages}
+              permissionsUrl={view.app.permissionsUrl}
+            />
             {#snippet actions()}
               {#if checkError}
                 <p class="problem" role="alert">{checkError}</p>
@@ -745,27 +923,14 @@
       {/if}
       {#if optional.length > 0}
         <div class="note" id="github-app-optional">
-          <strong>Optional permissions not granted</strong>
-          <ul>
-            {#each optional as line (line)}
-              <li>{line}</li>
-            {/each}
-          </ul>
-          <p>
-            The board works without them. To turn one on, add it in the app's
-            settings on GitHub, then accept it where the app is installed.
-          </p>
-          {#if view.app.permissionsUrl}
-            <p class="guide-link">
-              <a
-                href={view.app.permissionsUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                App permissions on GitHub (opens in a new tab)
-              </a>
-            </p>
-          {/if}
+          <strong>Optional: {optional.length} not turned on</strong>
+          <p>Everything else works without these.</p>
+          <PermissionRows items={optional} />
+          <PermissionSteps
+            items={optional}
+            pages={view.app.installationPages}
+            permissionsUrl={view.app.permissionsUrl}
+          />
         </div>
       {/if}
       {#if !embedded}
@@ -841,7 +1006,21 @@
       {/if}
     {/if}
 
-    {#if confirming}
+    {#if replaceStep && view.app && !confirming}
+      <GitHubAppReplace
+        step={replaceStep}
+        {view}
+        {returnTo}
+        {blocked}
+        onstep={goToStep}
+        onview={show}
+        oncancelled={kept}
+        onbusy={(value) => {
+          creating = value;
+          onbusy?.(value);
+        }}
+      />
+    {:else if confirming}
       <div class="confirmation" id="github-app-confirm-text">
         <h4>{confirmation.heading}</h4>
         {#each confirmation.paragraphs as paragraph (paragraph)}
@@ -874,8 +1053,17 @@
           You can change this app in Settings once the board is yours.
         </p>
       {/if}
-    {:else if removable || (movable && !moving)}
+    {:else if !gone && (replaceable || removable || (movable && !moving))}
       <ConnectionActions>
+        {#if replaceable}
+          <ConnectionButton
+            label="Delete and recreate app"
+            busyLabel="Delete and recreate app"
+            disabled={blocked}
+            bind:element={deleteButton}
+            onclick={openReplace}
+          />
+        {/if}
         {#if movable && !moving}
           <ConnectionButton
             label="Use a different app"
@@ -925,7 +1113,7 @@
     {/if}
   </div>
 {:else if view}
-  <div class="github-app" class:embedded bind:this={scope}>
+  <div class={["github-app", { embedded }]} bind:this={scope}>
     {#if !embedded}
       <h3 tabindex="-1" bind:this={heading}>GitHub App</h3>
     {/if}
@@ -1018,17 +1206,16 @@
   .app-form {
     margin-top: 12px;
   }
-  /* The optional-permissions note sits between two cards' worth of warnings:
-     the same tight spacing as the warning above it, not the browser's. */
+  /* Optional permissions are a plain bordered box under the warning, with the
+     warning's spacing. */
   #github-app-optional {
     margin: 0 0 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
   }
-  #github-app-optional ul,
   #github-app-optional p {
     margin: 4px 0 0;
-  }
-  #github-app-optional ul {
-    padding-left: 20px;
   }
   /* A link on a line of its own is a target of its own: at least 24px. */
   .guide-link a {

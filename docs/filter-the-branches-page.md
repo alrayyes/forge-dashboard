@@ -1,12 +1,14 @@
 # Filter the Branches page
 
-The filter bar sits above the list and reads like the one on the other pages:
-search, a labelled row per group, the pickers under **Narrow to**, then **Clear
-filters**. Each pill shows how many rows choosing it would give. A group's own
-pick never narrows its own counts.
+The filter bar reads like the one on the other pages:
+search, **Sort**, **Filters** and **Clear filters**. **Filters** opens a
+labelled row per group and the pickers under **Narrow to**. Each pill shows how
+many rows choosing it would give. A group's own pick never narrows its counts.
 
 ## The groups
 
+- **Show**: All, or only the rows that
+  [need you](open-what-needs-you.md#only-the-rows-that-need-you).
 - **Status**: All, Failing, Passing, Running, Queued, Cancelled, Waiting for
   approval, Unknown and No pipeline. Queued and Running are separate, so a
   branch sits under one of the two.
@@ -20,14 +22,15 @@ pick never narrows its own counts.
 - **Package**: Any, each package type the latest releases published, and None
   for rows with no package.
 - **Author**: tick one or more people. It filters on who wrote the newest
-  commit. A bot shows a **bot** tag. The control appears once the rows have at
-  least two authors.
+  commit. A bot shows a **bot** tag. You see the control if there's an author to
+  list, or one is picked.
 - **Committed**: newest commit under 1 hour, 24 hours, 7 days or 30 days old.
 
-Every **Status**, **Alerts**, **Release** and **Package** pill shows.
+Every **Forge**, **Status**, **Alerts**, **Release** and **Package** pill shows.
 One with no rows is dimmed, and its tooltip and a screen reader say why. You can
-still press it, and your pick is never dimmed. A **Forge** pill is offered only
-when a row would show under it, or while picked.
+still press it, and your pick is never dimmed. There's no **Forge** group when
+only one forge is configured. When every row is on one forge, its pill shows
+picked in place of **All**.
 
 ## Search
 
@@ -46,8 +49,7 @@ sort excluded. It's disabled while nothing is set.
 On a screen 760 pixels wide or narrower, the groups move behind a **Filters**
 button, which reads **Filters (2)** while two are set. It opens the same sheet
 as the pull request pages. A pick applies at once, **Show N results** closes the
-sheet and its own **Clear filters** does the same. The person picker there is
-named **Author**. The search box stays on the page.
+sheet.
 
 ## When nothing matches
 

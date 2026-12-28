@@ -14,8 +14,8 @@ They wait only while something would be disturbed, and land the moment it ends:
 
 - a row action waits for its answer, or a **Merge** waits for its second click,
 - a pop-up other than the pull request pop-up is open,
-- the mouse rests on the list, or a control in it has focus (a click leaves it
-  there), until you leave,
+- the mouse, keyboard focus (not a tap or click) or an open pop-up is on the
+  list, until you leave,
 - a finger just touched or scrolled the page, for about a second.
 
 A refresh you asked for, with **Refresh now** or after your own merge, lands at
@@ -36,9 +36,9 @@ request and ignores changes to other rows.
 
 Every list card has one live control in its header: a status word, the time of
 the last update, a **Live updates** switch and a refresh button.
-The word is one of **Live**, **Paused**, **Slow to answer**, **Starting up**
-or **Not updating**. [Read the live control](read-the-live-control.md) explains
-them.
+The word is one of **Live**, **Paused**, **Slow to answer**, **Starting up**,
+**Reading again** or **Not updating**.
+[Read the live control](read-the-live-control.md) explains them.
 
 The switch is yours. Turning it off stops automatic updates until you turn it on
 again, which applies what waited. **Refresh now** still works while

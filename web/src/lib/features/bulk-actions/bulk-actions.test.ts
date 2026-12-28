@@ -1,6 +1,7 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
 import type { NoticeInput } from '../../feedback';
+import type { ProbeAnswer, RerunPlan } from '../../rerun-all';
 import {
   type BulkButtonState,
   type BulkKind,
@@ -44,7 +45,9 @@ function setup(
     // What the refusal behind a false answer left on the row.
     code?: string;
     // What the server says when asked whether a row has a job to restart.
-    probe?: (number: number) => Promise<{ unknown: true }>;
+    probe?: (number: number) => Promise<ProbeAnswer>;
+    // The dialogs' chunk, when it is still to arrive or never does.
+    dialogsReady?: () => Promise<void>;
   } = {},
 ) {
   const queuedRows: number[] = [];
@@ -60,6 +63,8 @@ function setup(
   const refused = new Set<number>();
   const confirm: Partial<Record<BulkKind, () => void>> = {};
   const results: (readonly string[])[] = [];
+  const progressed: string[] = [];
+  let plan: RerunPlan<Row> | undefined;
   let open = false;
   let closed = () => {};
   let headline = '';
@@ -91,6 +96,7 @@ function setup(
       },
     }),
     dialogs: () => ({
+      ready: forge.dialogsReady,
       focusSummary: (kind) => {
         focused.push(`${kind} summary: ${said.at(-1)}`);
       },
@@ -113,8 +119,11 @@ function setup(
           open = true;
           closed = onclose;
         },
-        progress: () => {},
-        showPlan: (_plan, yes) => {
+        progress: (line) => {
+          progressed.push(line);
+        },
+        showPlan: (shown, yes) => {
+          plan = shown;
           confirm.rerun = () => {
             open = false;
             yes();
@@ -228,6 +237,8 @@ function setup(
     headline: () => headline,
     refreshes: () => refreshes,
     probes: () => probes,
+    progressed,
+    plan: () => plan,
     refuse: (why: string) => {
       refusal = why;
     },
@@ -334,12 +345,12 @@ describe('keeping a page up to date', () => {
     t.bulk.draw();
     expect(t.drawn.update).toMatchObject({
       show: true,
-      label: 'Update all',
+      label: 'Auto-update all…',
       pending: false,
     });
     expect(t.drawn.rebase).toMatchObject({
       show: true,
-      label: 'Rebase all',
+      label: 'Auto-rebase all…',
       pending: false,
     });
     t.bulk.press('update');
@@ -430,12 +441,112 @@ describe('the rerun check behind the dialog', () => {
     t.close();
     answer();
     await settle();
-    expect(probed).toEqual([1]);
+    expect(probed).toEqual([1, 2]);
     expect(t.confirm.rerun).toBeUndefined();
     t.bulk.press('rerun');
     await settle();
-    // The first row again: nothing was kept from the closed dialog.
-    expect(probed).toEqual([1, 1]);
+    // Both again: nothing was kept from the closed dialog.
+    expect(probed).toEqual([1, 2, 1, 2]);
+  });
+
+  // A forge whose answers come when the test says so.
+  function held() {
+    const waiting = new Map<number, (answer: ProbeAnswer) => void>();
+    const probed: number[] = [];
+    return {
+      probed,
+      out: () => [...waiting.keys()],
+      probe: (number: number) => {
+        probed.push(number);
+        return new Promise<ProbeAnswer>((resolve) => {
+          waiting.set(number, resolve);
+        });
+      },
+      async answer(number: number, answer: ProbeAnswer = { unknown: true }) {
+        waiting.get(number)?.(answer);
+        waiting.delete(number);
+        await settle();
+      },
+    };
+  }
+
+  const rows = (count: number) =>
+    Array.from({ length: count }, (_, i) => row(i + 1));
+
+  test('four checks are out at once, and the groups keep the rows order', async () => {
+    const forge = held();
+    const t = setup(['rerun'], { probe: forge.probe });
+    t.bulk.setRows(rows(6));
+    t.bulk.press('rerun');
+    expect(forge.out()).toEqual([1, 2, 3, 4]);
+    await forge.answer(4, { rerunnable: false, reason: 'no d' });
+    expect(forge.out()).toEqual([1, 2, 3, 5]);
+    await forge.answer(5);
+    await forge.answer(2, { rerunnable: false, reason: 'no b' });
+    for (const number of [6, 3, 1]) await forge.answer(number);
+    expect(t.plan()?.eligible.map((r) => r.number)).toEqual([1, 3, 5, 6]);
+    expect(t.plan()?.leftOut.map((l) => l.item.number)).toEqual([2, 4]);
+    expect(t.progressed).toEqual(
+      [1, 2, 3, 4, 5, 6, 6].map((n) => `Checking ${n} of 6.`),
+    );
+  });
+
+  test('closing the dialog starts no new check', async () => {
+    const forge = held();
+    const t = setup(['rerun'], { probe: forge.probe });
+    t.bulk.setRows(rows(6));
+    t.bulk.press('rerun');
+    t.close();
+    for (const number of [1, 2, 3, 4]) await forge.answer(number);
+    expect(forge.probed).toEqual([1, 2, 3, 4]);
+    expect(t.plan()).toBeUndefined();
+  });
+
+  test('a rate limited forge is asked nothing more, and its rows say why', async () => {
+    const forge = held();
+    const t = setup(['rerun'], { probe: forge.probe });
+    t.bulk.setRows([
+      ...rows(5),
+      row(6, { forge: 'forgejo' }),
+      row(7, { forge: 'forgejo' }),
+    ]);
+    t.bulk.press('rerun');
+    await forge.answer(1, { rateLimited: true });
+    // The free slot goes past the rest of that forge to the other one.
+    expect(forge.probed).toEqual([1, 2, 3, 4, 6]);
+    for (const number of [2, 3, 4, 6, 7]) await forge.answer(number);
+    expect(forge.probed).toEqual([1, 2, 3, 4, 6, 7]);
+    expect(t.plan()?.eligible.map((r) => r.number)).toEqual([6, 7]);
+    expect(t.plan()?.leftOut.map((l) => [l.item.number, l.reason])).toEqual(
+      [1, 2, 3, 4, 5].map((n) => [
+        n,
+        'The forge is rate limited. Try again later.',
+      ]),
+    );
+  });
+
+  test('the next press asks a rate limited forge again', async () => {
+    const forge = held();
+    const t = setup(['rerun'], { probe: forge.probe });
+    t.bulk.setRows([row(1)]);
+    t.bulk.press('rerun');
+    await forge.answer(1, { rateLimited: true });
+    t.close();
+    t.bulk.press('rerun');
+    expect(forge.probed).toEqual([1, 1]);
+  });
+});
+
+describe('when the dialogs cannot be loaded', () => {
+  test('pressing Rerun says so and asks the forge nothing', async () => {
+    const t = setup(['rerun'], {
+      dialogsReady: () => Promise.reject(new TypeError('import failed')),
+    });
+    t.bulk.setRows([row(1)]);
+    t.bulk.press('rerun');
+    await settle();
+    expect(t.said).toEqual(["Couldn't open. Reload the page."]);
+    expect(t.probes()).toBe(0);
   });
 });
 

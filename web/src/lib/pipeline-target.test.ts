@@ -98,3 +98,23 @@ describe('pipelineTarget forge names', () => {
     ).toBe(forge);
   });
 });
+
+describe('the branch a workflow run starts from', () => {
+  const pr = { forge: 'github', fullName: 'o/r', number: 1 };
+
+  test("a branch's own, and a pull request's head branch", () => {
+    expect(
+      pipelineTarget({ forge: 'github', fullName: 'o/r', branch: 'main' })
+        .runRef,
+    ).toBe('main');
+    expect(pipelineTarget({ ...pr, headBranch: 'fix' }).runRef).toBe('fix');
+  });
+
+  test('none when the head is in a fork, or not known', () => {
+    expect(
+      pipelineTarget({ ...pr, headBranch: 'fix', crossRepository: true })
+        .runRef,
+    ).toBeUndefined();
+    expect(pipelineTarget(pr).runRef).toBeUndefined();
+  });
+});

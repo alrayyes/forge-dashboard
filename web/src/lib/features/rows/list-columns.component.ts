@@ -252,7 +252,6 @@ function pr(number: number, title: string, spec: Spec = {}): One {
       update: null,
       chips: bot ? [{ name: 'dependency', label: 'Dependencies' }] : [],
       status: null,
-      stack: null,
       ci: {
         model: ciPillModel({
           cls: ci,
@@ -609,11 +608,10 @@ for (const theme of ['light', 'dark'] as const) {
 // A stack nests its rows in a list, and they still share the list's columns.
 for (const width of [1280, 1920]) {
   test(`stacked rows keep the list's columns, ${width}px`, async () => {
-    const member = (one: One, depth: number) => ({
+    const member = (one: One) => ({
       row: one.row,
       built: one.built,
       drawn: one.drawn,
-      depth,
       matched: true,
     });
     const stacked = (...rows: One[]): PullPart<never> => ({

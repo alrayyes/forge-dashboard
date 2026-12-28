@@ -1,14 +1,17 @@
 <!--
 @component
-What needs the person now, one line each, above the default branches. Lines can
+What needs the person now, one line each, on the Needs you page. Lines can
 be hidden and brought back (#8463). It draws nothing where there is nothing to
 say.
 -->
 <script lang="ts">
-  import { tick } from "svelte";
-  import { MediaQuery } from "svelte/reactivity";
+  import { onDestroy, onMount, tick, untrack } from "svelte";
+  import { CopyFlow } from "#lib/copy-flow.svelte.js";
+  import { forgeLabelOf } from "#lib/forges.js";
   import ActionsMenu from "#lib/ui/ActionsMenu.svelte";
   import FilterToggle from "#lib/ui/FilterToggle.svelte";
+  import { missingSentence, type NeedsYouList } from "./missing.js";
+  import type { Component } from "svelte";
   import type { ActionsMenuItem } from "#lib/ui/actions-menu-types.js";
   import {
     backIn,
@@ -23,44 +26,135 @@ say.
     resolveHiding,
   } from "./hiding.js";
   import type { AccessChange } from "./access-changes.js";
+  import { lineRefOf } from "./line-ref.js";
+  import { type ExpiringAccessToken, expiryWords } from "./access-tokens.js";
   import { type SecretAlert, SECRET_WORKS } from "./secret-alerts.js";
+  import type { ForgeNotification } from "#lib/forge-notifications.js";
   import type { OfflineRunner } from "./offline-runners.js";
   import type { PushMirror, PushMirrorSyncResult } from "./push-mirrors.js";
   import type { VulnerabilityReport } from "./vulnerability-reports.js";
   import type { FailedDeployment } from "#lib/main-branches-deployed.js";
+  import type { FailedScheduledRun } from "#lib/main-branches-scheduled.js";
+  import type { CopyOutcome } from "#lib/run-log.js";
+  import { effectiveZone, formatterFor, tickingNow } from "#lib/time.svelte.js";
 
   // `ago` words an age the way the rows below do. Leaked secrets come first,
-  // then vulnerability reports, offline runners, failed deployments, access
-  // changes and failing
-  // push mirrors last. `onhide` and `onrestore` say whether the server kept the
-  // answer. `onSync` asks for a repository's mirrors to sync and resolves with
+  // then vulnerability reports, offline runners, failed deployments, failed
+  // scheduled runs, access changes, failing push mirrors, the forge
+  // notifications that need the account and, last, the access tokens about to
+  // expire, each as the server ordered them. `onhide`
+  // and `onrestore` say whether the server kept the answer. `onSync` asks for a repository's mirrors to sync and resolves with
   // how it came out.
   let {
+    typeBar: TypeBar,
+    unread = [],
+    onretry = () => {},
     alerts,
     reports = [],
     runners = [],
     deployments = [],
+    scheduled = [],
     waitingRuns = () => 0,
     access = [],
     mirrors = [],
+    notifications = [],
+    accessTokens = [],
+    asked = null,
+    onasked = () => {},
     ago,
     onSync = async () => ({ result: "failed" }),
     onhide = async () => true,
     onrestore = async () => true,
   }: {
+    // Draws the type filter. The page passes it in: it belongs to filters.
+    typeBar?: Component<{
+      label: string;
+      name: string;
+      groupId: string;
+      options: { value: string; label: string; n: number }[];
+      picked: string;
+      results: number;
+      onpick: (value: string) => void;
+    }>;
+    // The lists the server couldn't read, and what asks for them again.
+    unread?: NeedsYouList[];
+    onretry?: () => void;
     alerts: SecretAlert[];
     reports?: VulnerabilityReport[];
     runners?: OfflineRunner[];
     deployments?: FailedDeployment[];
+    scheduled?: FailedScheduledRun[];
     // How many runs wait for a runner that has nothing else online.
     waitingRuns?: (runner: OfflineRunner) => number;
     access?: AccessChange[];
     mirrors?: PushMirror[];
+    notifications?: ForgeNotification[];
+    accessTokens?: ExpiringAccessToken[];
+    // The item a tapped notification asked for. Its line is shown and focused
+    // once it is listed, and `onasked` says so.
+    asked?:
+      | { forge: string; fullName: string; number: number }
+      | { line: string }
+      | { accessId: string }
+      | null;
+    onasked?: () => void;
     ago: (iso: string) => string;
     onSync?: (fullName: string) => Promise<PushMirrorSyncResult>;
     onhide?: (items: HideItem[], days?: number) => Promise<boolean>;
     onrestore?: (items: HideItem[]) => Promise<boolean>;
   } = $props();
+
+  // One copy flow per failed scheduled run's line. What it copied or shows
+  // belongs to one run: a later run of the workflow starts it over.
+  const copies = new Map<string, { flow: CopyFlow; run: string }>();
+  const runId = (run: FailedScheduledRun) => `${run.url}|${run.at}`;
+  function copyOf(key: string, run: FailedScheduledRun): CopyFlow {
+    let held = copies.get(key);
+    if (!held) {
+      const forge = () => forgeLabelOf(run.forge);
+      held = { flow: new CopyFlow(forge, "details"), run: runId(run) };
+      copies.set(key, held);
+    }
+    return held.flow;
+  }
+  $effect.pre(() => {
+    const listed = new Map(
+      scheduled.map((run) => [
+        `scheduled:${run.forge}:${run.fullName}/${run.workflow}`,
+        runId(run),
+      ]),
+    );
+    untrack(() => {
+      for (const [key, held] of copies) {
+        const now = listed.get(key);
+        if (now === held.run) continue;
+        held.flow.reset();
+        if (now === undefined) copies.delete(key);
+        else held.run = now;
+      }
+    });
+  });
+  onDestroy(() => {
+    for (const { flow } of copies.values()) flow.destroy();
+  });
+  const scheduledRunName = (run: FailedScheduledRun) =>
+    `scheduled run of ${run.workflow} in ${run.fullName}`;
+  // The words and the reads behind the button load on its first press.
+  function copyDetails(flow: CopyFlow, run: FailedScheduledRun) {
+    const forgeName = forgeLabelOf(run.forge);
+    let words = (_: CopyOutcome, __: boolean) => "";
+    void flow.copy(
+      async (guard) => {
+        const copying = await import("./scheduled-copy.js");
+        const details = await copying.scheduledDetails(run, forgeName);
+        guard();
+        words = (outcome, keyboard) =>
+          copying.scheduledCopyStatus(outcome, details, forgeName, keyboard);
+        return details.prepared;
+      },
+      (outcome, _, keyboard) => words(outcome, keyboard),
+    );
+  }
 
   const KIND_WORDS = {
     public: "the visibility settings of",
@@ -79,8 +173,11 @@ say.
     | { kind: "report"; key: string; report: VulnerabilityReport }
     | { kind: "runner"; key: string; runner: OfflineRunner }
     | { kind: "deployment"; key: string; deployment: FailedDeployment }
+    | { kind: "scheduled"; key: string; run: FailedScheduledRun }
     | { kind: "access"; key: string; change: AccessChange }
-    | { kind: "mirror"; key: string; mirror: PushMirror };
+    | { kind: "mirror"; key: string; mirror: PushMirror }
+    | { kind: "notification"; key: string; notification: ForgeNotification }
+    | { kind: "token"; key: string; token: ExpiringAccessToken };
   const lines = $derived<Line[]>([
     ...alerts.map((alert) => ({
       kind: "secret" as const,
@@ -102,13 +199,41 @@ say.
       key: `deployment:${deployment.forge}:${deployment.fullName}/${deployment.environment}`,
       deployment,
     })),
+    ...scheduled.map((run) => ({
+      kind: "scheduled" as const,
+      key: `scheduled:${run.forge}:${run.fullName}/${run.workflow}`,
+      run,
+    })),
     ...access.map((change) => ({
       kind: "access" as const,
       key: `access:${change.id}`,
       change,
     })),
     ...mirrorLines(mirrors),
+    ...notifications.map((notification) => ({
+      kind: "notification" as const,
+      key: `notification:${notification.forge}:${notification.fullName}#${notification.number}:${notification.kind}`,
+      notification,
+    })),
+    ...accessTokens.map((token) => ({
+      kind: "token" as const,
+      key: `token:${token.organization}/${token.hideId}:${token.owner}/${token.name}`,
+      token,
+    })),
   ]);
+  const day = (iso: string) =>
+    formatterFor("en-GB", effectiveZone(), {
+      day: "numeric",
+      month: "short",
+    }).format(new Date(iso));
+  const itemRef = (n: ForgeNotification) => `${n.fullName}#${n.number}`;
+  const lineRef = (n: { forge: string; fullName: string; number: number }) =>
+    `${n.forge}:${n.fullName}#${n.number}`;
+  const NOTIFIED: Record<ForgeNotification["kind"], string> = {
+    mention: "You were mentioned in",
+    assigned: "You’re assigned to",
+    reviewRequest: "Your review is requested on",
+  };
   // Two failing mirrors of one repository can push to the same host and fail
   // at the same moment, and the server gives them no name, so the count of
   // lines already seen for that repository and host keeps each key its own.
@@ -228,6 +353,12 @@ say.
           line.deployment,
           `failed deployment to ${line.deployment.environment} of ${line.deployment.fullName}`,
         ];
+      case "scheduled":
+        return [
+          "scheduledFailure",
+          line.run,
+          `failed scheduled run of ${line.run.workflow} in ${line.run.fullName}`,
+        ];
       case "access":
         return ["accessChange", line.change, what(line.change)];
       case "mirror":
@@ -235,6 +366,19 @@ say.
           "pushMirror",
           line.mirror,
           `failing push mirror of ${line.mirror.fullName}${forTheHost(line.mirror.host)}`,
+        ];
+      case "notification":
+        return [
+          "notification",
+          line.notification,
+          `notification about ${itemRef(line.notification)}`,
+        ];
+      case "token":
+        // The organization stands where a repository's name does elsewhere.
+        return [
+          "expiringToken",
+          { ...line.token, fullName: line.token.organization },
+          `access token “${line.token.name}” in ${line.token.organization}`,
         ];
     }
   }
@@ -279,17 +423,124 @@ say.
     overrides = next;
   });
 
-  const openRows = $derived(rows.filter((r) => !r.hidden));
-  const hiddenRows = $derived(rows.filter((r) => r.hidden));
-  const open = $derived(openRows.length);
+  type Type = "pull" | "issue" | "branch" | "repo";
+  const TYPES: { value: Type; label: string }[] = [
+    { value: "pull", label: "Pull requests" },
+    { value: "issue", label: "Issues" },
+    { value: "branch", label: "Branches" },
+    { value: "repo", label: "Repositories" },
+  ];
+  const typeOf = (line: Line): Type => {
+    if (line.kind === "notification")
+      return line.notification.isPullRequest ? "pull" : "issue";
+    return line.kind === "deployment" || line.kind === "scheduled"
+      ? "branch"
+      : "repo";
+  };
+  let picked = $state<Type | "">("");
+  const everyOpen = $derived(rows.filter((r) => !r.hidden));
+  const offered = $derived(
+    TYPES.map((t) => ({
+      ...t,
+      n: everyOpen.filter((r) => typeOf(r.line) === t.value).length,
+    })).filter((t) => t.n > 0),
+  );
+  // A type whose last line went is not offered, so it can't stay picked.
+  const type = $derived(offered.some((t) => t.value === picked) ? picked : "");
+  const ofType = (r: { line: Line }) => type === "" || typeOf(r.line) === type;
+  const openRows = $derived(everyOpen.filter(ofType));
+  const hiddenRows = $derived(rows.filter((r) => r.hidden && ofType(r)));
 
-  const phone = new MediaQuery("max-width: 760px");
-  const kept = $derived(phone.current ? 2 : 3);
-  let all = $state(false);
-  const shown = $derived(all ? openRows : openRows.slice(0, kept));
-  const more = $derived(open - kept);
+  const LIST_OF: Record<Line["kind"], NeedsYouList> = {
+    secret: "leaked-secrets",
+    report: "vulnerability-reports",
+    runner: "offline-runners",
+    access: "access-changes",
+    mirror: "push-mirrors",
+    notification: "forge-notifications",
+    deployment: "main-branches",
+    scheduled: "main-branches",
+    token: "access-tokens",
+  };
+  const missing = $derived(
+    missingSentence(
+      unread,
+      (list) => everyOpen.some((r) => LIST_OF[r.line.kind] === list),
+      everyOpen.length > 0,
+    ),
+  );
+  // A live region is announced only for what changes in it, and a list can be
+  // unread before this card is drawn: the sentence goes in a frame later.
+  let announcing = $state(false);
+  onMount(() => {
+    const frame = requestAnimationFrame(() => (announcing = true));
+    return () => cancelAnimationFrame(frame);
+  });
+  // With a list unread and no line known, a number would claim too much.
+  const count = $derived.by(() => {
+    if (unread.length > 0 && everyOpen.length === 0) return "";
+    return type === ""
+      ? `${openRows.length}`
+      : `${openRows.length} of ${everyOpen.length}`;
+  });
+
+  const open = $derived(openRows.length);
+  // Only people asking or a token running out, nothing broken: the card warns
+  // rather than alarms.
+  const onlyWarnings = $derived(
+    everyOpen.length > 0 &&
+      everyOpen.every(
+        (r) => r.kind === "notification" || r.kind === "expiringToken",
+      ),
+  );
+
   let showHidden = $state(false);
   const showingHidden = $derived(showHidden && hiddenRows.length > 0);
+
+  // The name a tapped notification asks for a line by, where it can.
+  const askable = (line: Line) => {
+    switch (line.kind) {
+      case "notification":
+        return lineRef(line.notification);
+      case "runner":
+        return lineRefOf("runner", line.runner, line.runner.hideId);
+      case "mirror":
+        return lineRefOf("mirror", line.mirror, line.mirror.hideId);
+      case "deployment": {
+        const { deployment } = line;
+        return lineRefOf("deployment", deployment, deployment.environment);
+      }
+      case "access":
+        return line.key;
+      default:
+        return undefined;
+    }
+  };
+
+  // The line a tapped notification asked for is scrolled to and focused, once.
+  $effect(() => {
+    if (!asked) return;
+    const ref =
+      "line" in asked
+        ? asked.line
+        : "accessId" in asked
+          ? `access:${asked.accessId}`
+          : lineRef(asked);
+    const row = rows.find((r) => askable(r.line) === ref);
+    if (!row) return;
+    untrack(() => {
+      picked = "";
+      if (row.hidden) showHidden = true;
+      onasked();
+      void tick().then(() => {
+        const found = document.querySelector<HTMLElement>(
+          `[data-line="${CSS.escape(ref)}"]`,
+        );
+        found?.scrollIntoView({ block: "center" });
+        found?.focus();
+      });
+    });
+  });
 
   // What was last hidden, with what Undo would bring back, or what failed.
   let told = $state.raw<{ text: string; undo?: HideItem[] }>({ text: "" });
@@ -390,8 +641,14 @@ say.
 {/each}
 
 {#snippet item(row: Row)}
-  {@const line = row.line}
-  <li class:needs-you-hidden={row.hidden}>
+  {const line = $derived(row.line)}
+  <li
+    class={{
+      "needs-you-hidden": row.hidden,
+      "needs-you-warned": line.kind === "notification" || line.kind === "token",
+    }}
+    {...askable(line) ? { "data-line": askable(line), tabindex: -1 } : {}}
+  >
     <span class="needs-you-icon" aria-hidden="true">
       <svg viewBox="0 0 16 16" focusable="false">
         {#if line.kind === "secret"}
@@ -403,6 +660,9 @@ say.
         {:else if line.kind === "deployment"}
           <circle cx="8" cy="8" r="6" />
           <path d="M5.5 5.5l5 5M10.5 5.5l-5 5" />
+        {:else if line.kind === "scheduled" || line.kind === "token"}
+          <circle cx="8" cy="8" r="6" />
+          <path d="M8 4.5V8l2.5 1.5" />
         {:else if line.kind === "runner"}
           <rect x="2" y="2.5" width="12" height="4" rx="1" />
           <rect x="2" y="9.5" width="12" height="4" rx="1" />
@@ -420,6 +680,17 @@ say.
               d="M1.5 14c0-2.7 2-4.5 4.5-4.5s4.5 1.8 4.5 4.5M13 4v4M11 6h4"
             />
           {/if}
+        {:else if line.kind === "notification"}
+          {#if line.notification.kind === "mention"}
+            <circle cx="8" cy="8" r="2.5" />
+            <path d="M10.5 8v1a2 2 0 0 0 4 0V8a6.5 6.5 0 1 0-3 5.5" />
+          {:else if line.notification.kind === "assigned"}
+            <circle cx="8" cy="5" r="2.5" />
+            <path d="M3 14c0-2.8 2.2-4.5 5-4.5s5 1.7 5 4.5" />
+          {:else}
+            <path d="M1 8s2.5-4.5 7-4.5S15 8 15 8s-2.5 4.5-7 4.5S1 8 1 8z" />
+            <circle cx="8" cy="8" r="2" />
+          {/if}
         {:else}
           <path
             d="M8 1.5 13.5 3.5v4c0 3-2.3 5.6-5.5 7-3.2-1.4-5.5-4-5.5-7v-4z"
@@ -436,7 +707,7 @@ say.
         <span class="needs-you-age">{ago(line.alert.createdAt)}</span>
       </p>
     {:else if line.kind === "runner"}
-      {@const waiting = waitingRuns(line.runner)}
+      {const waiting = $derived(waitingRuns(line.runner))}
       <p>
         <strong>Runner “{line.runner.name}” is offline.</strong>
         {#if waiting > 0}
@@ -456,6 +727,19 @@ say.
         {#if line.deployment.at}
           <span class="needs-you-age">{ago(line.deployment.at)}</span>
         {/if}
+      </p>
+    {:else if line.kind === "scheduled"}
+      {const flow = $derived(copyOf(line.key, line.run))}
+      <p>
+        <strong>
+          Scheduled run of {line.run.workflow} failed for {line.run.fullName}.
+        </strong>
+        {#if line.run.at}
+          <span class="needs-you-age">{ago(line.run.at)}</span>
+        {/if}
+        <span class="needs-you-said" role="status">
+          {flow.busy ? "Copying" : flow.status}
+        </span>
       </p>
     {:else if line.kind === "access"}
       <p>
@@ -491,6 +775,26 @@ say.
             {SAYS(outcomes[line.mirror.fullName])}
           </span>
         {/if}
+      </p>
+    {:else if line.kind === "token"}
+      <p>
+        <strong>
+          Access token “{line.token.name}” {expiryWords(
+            line.token,
+            tickingNow(),
+          )}.
+        </strong>
+        {line.token.owner} in {line.token.organization}
+        <span class="needs-you-age">{day(line.token.expiresAt)}</span>
+      </p>
+    {:else if line.kind === "notification"}
+      <p>
+        <strong>
+          {NOTIFIED[line.notification.kind]}
+          {itemRef(line.notification)}.
+        </strong>
+        {line.notification.title}
+        <span class="needs-you-age">{ago(line.notification.at)}</span>
       </p>
     {:else}
       <p>
@@ -536,6 +840,27 @@ say.
             </span>
           </a>
         {/if}
+      {:else if line.kind === "scheduled"}
+        {const flow = $derived(copyOf(line.key, line.run))}
+        {#if line.run.url}
+          <a href={line.run.url} target="_blank" rel="noopener noreferrer">
+            Open run
+            <span class="sr-only">
+              the failed scheduled run of {line.run.workflow} in {line.run
+                .fullName}
+            </span>
+          </a>
+        {/if}
+        <button
+          bind:this={flow.button}
+          type="button"
+          aria-label={`Copy error details: ${scheduledRunName(line.run)}`}
+          aria-disabled={flow.busy}
+          aria-busy={flow.busy}
+          onclick={() => copyDetails(flow, line.run)}
+        >
+          Copy error details
+        </button>
       {:else if line.kind === "access"}
         <a href={line.change.url} target="_blank" rel="noopener noreferrer">
           Open
@@ -562,6 +887,22 @@ say.
             the push mirror of {line.mirror.fullName}
           </span>
         </button>
+      {:else if line.kind === "notification"}
+        <a
+          href={line.notification.url}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Open
+          <span class="sr-only">{itemRef(line.notification)}</span>
+        </a>
+      {:else if line.kind === "token"}
+        <a href={line.token.url} target="_blank" rel="noopener noreferrer">
+          Open
+          <span class="sr-only">
+            the access tokens of {line.token.organization}
+          </span>
+        </a>
       {:else}
         <a href={line.report.url} target="_blank" rel="noopener noreferrer">
           Show
@@ -571,7 +912,7 @@ say.
         </a>
       {/if}
       {#if row.item && row.hidden}
-        {@const target = row.item}
+        {const target = $derived(row.item)}
         <button
           type="button"
           class="needs-you-restore"
@@ -587,76 +928,102 @@ say.
         />
       {/if}
     </span>
+    {#if line.kind === "scheduled"}
+      {const flow = $derived(copyOf(line.key, line.run))}
+      {#if flow.manual}
+        <textarea
+          bind:this={flow.field}
+          class="pipeline-check-manual"
+          readonly
+          rows="6"
+          aria-label={`Details to copy: ${scheduledRunName(line.run)}`}
+          value={flow.manual}></textarea>
+      {/if}
+    {/if}
   </li>
 {/snippet}
 
-{#if open > 0 || hiddenRows.length > 0 || told.text}
-  <section
-    class="needs-you"
-    class:needs-you-quiet={open === 0}
-    aria-labelledby="needs-you-heading"
-  >
-    <div class="needs-you-head">
-      <h2 id="needs-you-heading" tabindex="-1" bind:this={heading}>
-        Needs you <span class="needs-you-count">{open}</span>
-      </h2>
-      {#if hiddenRows.length > 0}
-        <FilterToggle
-          pressed={showingHidden}
-          onclick={() => (showHidden = !showingHidden)}
-        >
-          {hiddenRows.length} hidden
-        </FilterToggle>
-      {/if}
-      {#if hideable.length > 1}
-        <ActionsMenu
-          label="More actions for Needs you"
-          groups={[headingMenu]}
-        />
-      {/if}
-    </div>
-    <div class="needs-you-told" class:needs-you-told-empty={!told.text}>
-      <span class="needs-you-said-hidden" role="status">{told.text}</span>
-      {#if told.undo}
-        {@const undo = told.undo}
-        <button
-          type="button"
-          bind:this={undoButton}
-          onclick={() => restore(undo)}
-        >
-          Undo
-          <span class="sr-only">hiding</span>
-        </button>
-      {/if}
-    </div>
-    {#if showingHidden}
-      <h3>Hidden ({hiddenRows.length})</h3>
-      <ul>
-        {#each hiddenRows as row (row.key)}
-          {@render item(row)}
-        {/each}
-      </ul>
-      {#if open > 0}<h3>Open ({open})</h3>{/if}
+<section
+  class={[
+    "needs-you",
+    { "needs-you-quiet": open === 0, "needs-you-people": onlyWarnings },
+  ]}
+  aria-labelledby="needs-you-heading"
+>
+  <div class="needs-you-head">
+    <h1 id="needs-you-heading" tabindex="-1" bind:this={heading}>
+      Needs you <span class="needs-you-count">{count}</span>
+    </h1>
+    {#if hiddenRows.length > 0}
+      <FilterToggle
+        pressed={showingHidden}
+        onclick={() => (showHidden = !showingHidden)}
+      >
+        {hiddenRows.length} hidden
+      </FilterToggle>
     {/if}
-    {#if open > 0}
-      <ul>
-        {#each shown as row (row.key)}
-          {@render item(row)}
-        {/each}
-      </ul>
+    {#if hideable.length > 1}
+      <ActionsMenu label="More actions for Needs you" groups={[headingMenu]} />
     {/if}
-    {#if more > 0}
+  </div>
+  {#if TypeBar && offered.length > 1}
+    <TypeBar
+      label="Filter what needs you"
+      name="Type"
+      groupId="needs-you-type"
+      options={offered}
+      picked={type}
+      results={openRows.length}
+      onpick={(value) => (picked = value as Type | "")}
+    />
+  {/if}
+  <!-- The live region stays, and is filled, so that it is announced. -->
+  <div class={["needs-you-missing", { "needs-you-missing-empty": !missing }]}>
+    <p role="status">{announcing ? missing : ""}</p>
+    {#if missing}
+      <button type="button" onclick={onretry}>Retry</button>
+    {/if}
+  </div>
+  <div class={["needs-you-told", { "needs-you-told-empty": !told.text }]}>
+    <span class="needs-you-said-hidden" role="status">{told.text}</span>
+    {#if told.undo}
+      {const undo = $derived(told.undo)}
       <button
         type="button"
-        class="needs-you-more"
-        aria-expanded={all}
-        onclick={() => (all = !all)}
+        bind:this={undoButton}
+        onclick={() => restore(undo)}
       >
-        {all ? "Show fewer" : `Show ${more} more`}
+        Undo
+        <span class="sr-only">hiding</span>
       </button>
     {/if}
-  </section>
-{/if}
+  </div>
+  {#if showingHidden}
+    <h2>Hidden ({hiddenRows.length})</h2>
+    <ul>
+      {#each hiddenRows as row (row.key)}
+        {@render item(row)}
+      {/each}
+    </ul>
+    {#if open > 0}<h2>Open ({open})</h2>{/if}
+  {/if}
+  {#if open > 0}
+    <ul>
+      {#each openRows as row (row.key)}
+        {@render item(row)}
+      {/each}
+    </ul>
+  {:else}
+    <p class="needs-you-none">
+      {#if unread.length > 0}
+        Nothing else needs you right now.
+      {:else}
+        Nothing needs you right now. Problems in your repositories, and issues
+        and pull requests where someone waits for you, show up here.
+      {/if}
+    </p>
+  {/if}
+</section>
 
 <style>
   .needs-you {
@@ -666,8 +1033,44 @@ say.
     box-shadow: var(--shadow);
     margin-bottom: 14px;
   }
+  .needs-you > :global(.filter-bar) {
+    margin: 0;
+    background: none;
+    border-width: 0 0 1px;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  /* One group only, so Clear filters shares its line. */
+  @media (width > 760px) {
+    .needs-you > :global(.filter-bar > .filter-controls) {
+      flex: 1 1 0 !important;
+    }
+    .needs-you > :global(.filter-bar > .result-bar) {
+      flex: 0 0 auto !important;
+      width: auto;
+    }
+  }
+  .needs-you-missing:not(.needs-you-missing-empty) {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 18px;
+    border-bottom: 1px solid var(--border);
+    background: var(--warning-bg);
+    color: var(--warning);
+  }
+  .needs-you-missing-empty p {
+    margin: 0;
+  }
+  .needs-you-none {
+    padding: 14px 18px;
+    color: var(--ink-2);
+  }
   .needs-you-quiet {
     border-color: var(--border);
+  }
+  .needs-you-people {
+    border-color: var(--warning);
   }
   .needs-you-head {
     display: flex;
@@ -682,7 +1085,7 @@ say.
   .needs-you-head:has(+ .needs-you-told-empty:last-child) {
     border-bottom: 0;
   }
-  h2 {
+  h1 {
     flex: 1;
     margin: 0;
     font-size: 0.875rem;
@@ -690,7 +1093,7 @@ say.
     letter-spacing: 0.06em;
     color: var(--ink-2);
   }
-  h3 {
+  h2 {
     margin: 0;
     padding: 8px 18px;
     border-top: 1px solid var(--border);
@@ -707,7 +1110,7 @@ say.
   .needs-you-told-empty {
     padding: 0;
   }
-  h3 + ul,
+  h2 + ul,
   .needs-you-told:not(.needs-you-told-empty) + ul {
     border-top: 1px solid var(--border);
   }
@@ -786,6 +1189,10 @@ say.
     justify-content: flex-end;
     gap: 8px;
   }
+  /* The text to copy by hand takes a line of its own under the rest. */
+  li:has(> textarea) {
+    flex-wrap: wrap;
+  }
   .needs-you-tag {
     flex: none;
   }
@@ -800,6 +1207,9 @@ say.
   }
   .needs-you-hidden p {
     color: var(--ink-2);
+  }
+  .needs-you-warned .needs-you-icon {
+    background: var(--warning);
   }
   .needs-you-hidden .needs-you-icon {
     background: var(--surface-sunken);
@@ -820,13 +1230,12 @@ say.
     border-radius: var(--radius);
     background: var(--surface);
   }
-  .needs-you-more {
-    margin: 0 18px 12px;
-  }
   @media (max-width: 760px) {
     .needs-you-head,
+    .needs-you-missing:not(.needs-you-missing-empty),
+    .needs-you-none,
     .needs-you-told:not(.needs-you-told-empty),
-    h3 {
+    h2 {
       padding-inline: 12px;
     }
     li {
@@ -837,9 +1246,6 @@ say.
     button {
       min-width: 44px;
       min-height: 44px;
-    }
-    .needs-you-more {
-      margin: 0 12px 12px;
     }
   }
   @media (width <= 480px) {

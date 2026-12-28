@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -67,48 +68,13 @@ type milestoneIssueLink struct {
 // old CI status.
 func handleMilestoneIssues(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		req, serr := parseMilestoneIssues(r)
+		req, serr := parseMilestoneIssues(r.PathValue("forge"), r.PathValue("owner")+"/"+r.PathValue("repo"), r.PathValue("number"), r.URL.Query())
 		if serr != nil {
 			serr.write(w, r)
 
 			return
 		}
-		forge, fullName := req.forge, req.fullName
-		number, state, cursor, limit := req.number, req.state, req.cursor, req.limit
-
-		src, _, serr := lookupForgeSource(r.Context(), deps, forge)
-		if serr != nil {
-			serr.write(w, r)
-
-			return
-		}
-		reader, serr := capabilityFor[dashboard.MilestoneIssueReader](src, forge, "doesn't support reading a milestone's issues")
-		if serr != nil {
-			serr.write(w, r)
-
-			return
-		}
-
-		ref := settings.DetailsRef{
-			Forge: forge, Kind: milestoneIssuesKind, Repo: fullName,
-			ID: strconv.Itoa(number) + ":" + string(state) + ":" + strconv.Itoa(limit) + ":" + cursor,
-		}
-		var ended dashboard.MilestoneIssuesRead
-		read, serr := readDetails(r.Context(), deps, ref, cachedOnly(r), milestoneIssuesFreshness, func() (dashboard.MilestoneIssuesRead, *statusError) {
-			page, perr := readMilestonePage(r.Context(), deps, src, reader, req)
-			if errors.Is(perr, errPastTheLast) {
-				ended = page
-			}
-
-			return page, perr
-		})
-		if errors.Is(serr, errPastTheLast) {
-			// The list ended where the client was: an empty last page. Nothing
-			// is saved, since a cursor nobody was given is not a read worth keeping.
-			ended.NextCursor, ended.MoreURL = nil, nil
-			ended.ReadAt = time.Now().UTC().Format(time.RFC3339)
-			read, serr = ended, nil
-		}
+		read, serr := readMilestoneIssuesFor(r.Context(), deps, req, cachedOnly(r))
 		if board, ok := boardAnswer(r, deps, req, serr); ok {
 			writeJSON(w, http.StatusOK, board)
 
@@ -119,8 +85,46 @@ func handleMilestoneIssues(deps Deps) http.HandlerFunc {
 
 			return
 		}
-		writeJSON(w, http.StatusOK, joinMilestoneIssues(r, deps, state, read))
+		writeJSON(w, http.StatusOK, joinMilestoneIssues(r.Context(), deps, req.state, read))
 	}
+}
+
+// readMilestoneIssuesFor is one page of a milestone's issues, read from the
+// forge or, where cached, from the last read kept.
+func readMilestoneIssuesFor(ctx context.Context, deps Deps, req milestoneIssuesRequest, cached bool) (dashboard.MilestoneIssuesRead, *statusError) {
+	var none dashboard.MilestoneIssuesRead
+	src, _, serr := lookupForgeSource(ctx, deps, req.forge)
+	if serr != nil {
+		return none, serr
+	}
+	reader, serr := capabilityFor[dashboard.MilestoneIssueReader](src, req.forge, "doesn't support reading a milestone's issues")
+	if serr != nil {
+		return none, serr
+	}
+
+	ref := settings.DetailsRef{
+		Forge: req.forge, Kind: milestoneIssuesKind, Repo: req.fullName,
+		ID: strconv.Itoa(req.number) + ":" + string(req.state) + ":" + strconv.Itoa(req.limit) + ":" + req.cursor,
+	}
+	var ended dashboard.MilestoneIssuesRead
+	read, serr := readDetails(ctx, deps, ref, cached, milestoneIssuesFreshness, func() (dashboard.MilestoneIssuesRead, *statusError) {
+		page, perr := readMilestonePage(ctx, deps, src, reader, req)
+		if errors.Is(perr, errPastTheLast) {
+			ended = page
+		}
+
+		return page, perr
+	})
+	if errors.Is(serr, errPastTheLast) {
+		// The list ended where the client was: an empty last page. Nothing
+		// is saved, since a cursor nobody was given is not a read worth keeping.
+		ended.NextCursor, ended.MoreURL = nil, nil
+		ended.ReadAt = time.Now().UTC().Format(time.RFC3339)
+
+		return ended, nil
+	}
+
+	return read, serr
 }
 
 // readMilestonePage asks the forge for one page and says what an answer to the
@@ -155,26 +159,26 @@ type milestoneIssuesRequest struct {
 	cursor                       string
 }
 
-func parseMilestoneIssues(r *http.Request) (milestoneIssuesRequest, *statusError) {
+func parseMilestoneIssues(forge, fullName, number string, query url.Values) (milestoneIssuesRequest, *statusError) {
 	bad := func(message string) (milestoneIssuesRequest, *statusError) {
 		return milestoneIssuesRequest{}, &statusError{status: http.StatusBadRequest, message: message}
 	}
-	req := milestoneIssuesRequest{forge: r.PathValue("forge"), fullName: r.PathValue("owner") + "/" + r.PathValue("repo")}
+	req := milestoneIssuesRequest{forge: forge, fullName: fullName}
 	var ok bool
 	var err error
-	if req.number, err = strconv.Atoi(r.PathValue("number")); err != nil || req.number < 1 {
+	if req.number, err = strconv.Atoi(number); err != nil || req.number < 1 {
 		return bad("number must be a positive integer")
 	}
 	if req.owner, req.name, ok = splitFullName(req.fullName); !ok {
 		return bad(`the repository must be "owner/repo"`)
 	}
-	if req.limit, ok = milestonePageSize(r); !ok {
+	if req.limit, ok = milestonePageSize(query.Get("limit")); !ok {
 		return bad("limit must be an integer from 1 to " + strconv.Itoa(dashboard.MaxMilestoneIssues))
 	}
-	if req.state, ok = dashboard.ParseMilestoneIssueState(r.URL.Query().Get("state")); !ok {
+	if req.state, ok = dashboard.ParseMilestoneIssueState(query.Get("state")); !ok {
 		return bad("state must be open, closed or all")
 	}
-	if req.cursor, ok = cursorForState(r.URL.Query().Get("cursor"), req.state); !ok {
+	if req.cursor, ok = cursorForState(query.Get("cursor"), req.state); !ok {
 		return bad(badCursor)
 	}
 
@@ -182,8 +186,7 @@ func parseMilestoneIssues(r *http.Request) (milestoneIssuesRequest, *statusError
 }
 
 // milestonePageSize reads limit: 30 when absent, otherwise 1 to the cap.
-func milestonePageSize(r *http.Request) (int, bool) {
-	raw := r.URL.Query().Get("limit")
+func milestonePageSize(raw string) (int, bool) {
 	if raw == "" {
 		return dashboard.DefaultMilestoneIssues, true
 	}
@@ -198,8 +201,7 @@ func milestoneIssuesFreshness(d *dashboard.MilestoneIssuesRead) *dashboard.Detai
 
 // joinMilestoneIssues adds each item's linked pull requests, from the open ones
 // the snapshot holds, with no forge call.
-func joinMilestoneIssues(r *http.Request, deps Deps, state dashboard.MilestoneIssueState, read dashboard.MilestoneIssuesRead) milestoneIssuesResponse {
-	ctx := r.Context()
+func joinMilestoneIssues(ctx context.Context, deps Deps, state dashboard.MilestoneIssueState, read dashboard.MilestoneIssuesRead) milestoneIssuesResponse {
 	warmUpAggregator(ctx, deps)
 	deps.Service.WaitFirstRefresh(ctx, deps.firstLoadWait())
 	snap := deps.Service.Get()

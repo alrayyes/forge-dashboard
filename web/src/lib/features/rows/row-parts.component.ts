@@ -1,5 +1,6 @@
 import { expect, test, vi } from 'vitest';
 import type { IssueItem, PullRequestItem } from '#lib/data/wire.js';
+import { buildWaitChip, queuedChip } from '#lib/wait-chip.js';
 import { createRowParts } from './row-parts.js';
 
 // The "+N" on a row opens the item's dialog at its Related band (#5888): the
@@ -20,6 +21,7 @@ function parts() {
       openIssueDialog,
       view: () => 'pulls',
       ciPillProps: () => ({ status: 'none', model: {} }),
+      attributeChips: () => [],
     },
     {
       get: (target, name) =>
@@ -144,6 +146,21 @@ test('a built main control is appended after Update branch, so it stands to its 
   expect(part.built.actions).toEqual([built]);
 });
 
+// #5879: a waiting step says why to a screen reader only, not in a note.
+test('a step of a stack carries the reason it waits', () => {
+  const message = 'Stacked on #3. Merge that one first.';
+  const blocked = [{ action: 'merge', blocked: { code: 'stacked', message } }];
+  const { part } = mergeRow(
+    'success',
+    {},
+    { stack: { position: 2, size: 2 }, allowedActions: blocked },
+  );
+  expect(part.row.waitsOn).toBe(message);
+  expect(
+    mergeRow('success', {}, { allowedActions: blocked }).part.row.waitsOn,
+  ).toBeUndefined();
+});
+
 test("a pull request row's +N opens its dialog at the Related band", () => {
   const { parts: p, openDetailsDialog } = parts();
   p.pullPart(pr).row.onOpenRelated?.('x');
@@ -178,4 +195,87 @@ test("an issue row's +N opens its dialog at the Related band", () => {
   if (part.kind !== 'row') throw new Error('expected a row');
   part.row.onOpenRelated?.('x');
   expect(openIssueDialog).toHaveBeenCalledWith(issue, 'x', '', true);
+});
+
+// A row carried over from earlier data draws one chip, the waiting chip, and
+// not the marker beside it (#6880).
+const marker = {
+  name: 'earlier-data',
+  label: 'Earlier data',
+  stale: { forge: 'github', message: 'Why this is old.', id: 'why-4' },
+};
+
+function carried(over: Record<string, unknown> = {}) {
+  return mergeRow('success', {
+    attributeChips: () => [marker, { name: 'bot', label: 'Bot' }],
+    mergeFacts: () => ({ lineSaysChecking: true }),
+    autoMergeWaitChip: () => null,
+    queuedWaitChip: () => null,
+    unarmedWaitChip: () => null,
+    ...over,
+  }).part;
+}
+
+const otherChip = () => {
+  const chip = document.createElement('div');
+  chip.textContent = 'other';
+  return chip;
+};
+
+const chipNames = (part: ReturnType<typeof carried>) =>
+  part.row.chips.map((chip) => chip.name);
+
+test.each([
+  ['nothing else', {}],
+  ['an unarmed wait', { unarmedWaitChip: otherChip }],
+  ['an armed wait', { autoMergeWaitChip: otherChip }],
+])('a carried-over row with %s draws one waiting chip', (_, over) => {
+  const part = carried(over);
+  const chip = part.built.wait as HTMLElement;
+  expect(chip.querySelector('.wait-chip-label')?.textContent).toBe(
+    'Waiting for the forge',
+  );
+  expect(chip.querySelector('.wait-chip-detail')?.textContent).toBe(
+    'Earlier data',
+  );
+  expect(chip.classList).toContain('earlier-data');
+  expect(chip.dataset.state).toBe('waiting');
+  expect(chip.getAttribute('aria-label')).toBe('Waiting for the forge, a/b#4');
+  expect(chip.querySelector('#why-4')?.textContent).toBe('Why this is old.');
+  expect(chipNames(part)).toEqual(['bot']);
+  // The chip no longer says it is checking, so the merge state may.
+  expect(part.row.merge?.lineSaysChecking).toBe(false);
+});
+
+// The queued action keeps its chip and Cancel, and that chip says the rest.
+test('a carried-over row with a queued action says Earlier data in its chip', () => {
+  const queued = buildWaitChip(
+    queuedChip({ time: '14:32', at: '14:32 UTC', verb: 'update' }),
+    { source: 'queued', subject: 'a/b#4' },
+  );
+  const part = carried({ queuedWaitChip: () => queued });
+  const chip = part.built.wait as HTMLElement;
+  expect(chip).toBe(queued);
+  expect(chip.querySelector('.wait-chip-label')?.textContent).toBe(
+    'Queued · 14:32',
+  );
+  expect(chip.querySelector('.wait-chip-detail')?.textContent).toBe(
+    'Earlier data',
+  );
+  expect(chip.classList).toContain('earlier-data');
+  expect(chip.querySelector('#why-4')?.textContent).toBe('Why this is old.');
+  expect(chip.querySelector('.wait-chip-tip')?.textContent).toContain(
+    "The forge's rate limit resets at 14:32 UTC.",
+  );
+  expect(chipNames(part)).toEqual(['bot']);
+});
+
+test('a row with current data keeps its own wait chip', () => {
+  const own = otherChip();
+  const part = carried({
+    attributeChips: () => [],
+    unarmedWaitChip: () => own,
+  });
+  expect(part.built.wait).toBe(own);
+  expect(part.row.merge?.lineSaysChecking).toBe(true);
 });

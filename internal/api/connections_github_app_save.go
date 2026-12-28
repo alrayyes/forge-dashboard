@@ -23,6 +23,10 @@ var ErrGitHubAppKeyRejected = errors.New("GitHub refused the private key for thi
 // could not be asked, or answered something unexpected.
 var ErrGitHubAppUnreachable = errors.New("GitHub could not be reached")
 
+// ErrGitHubAppUnknown is what a GitHubAppVerifier joins to
+// ErrGitHubAppUnreachable when GitHub says it knows no such App.
+var ErrGitHubAppUnknown = errors.New("GitHub knows no such App")
+
 // GitHubAppIdentity is what GitHub says about an App, from `GET /app`.
 type GitHubAppIdentity struct {
 	ID       int64
@@ -49,6 +53,8 @@ type InstallationGrant struct {
 	Permissions map[string]string
 	// SettingsURL is the installation's own settings page; empty when unsaid.
 	SettingsURL string
+	// AccountType is GitHub's "User" or "Organization"; empty when unsaid.
+	AccountType string
 }
 
 // InstallationPermissionReader is what a GitHubAppVerifier may also do: read
@@ -56,6 +62,12 @@ type InstallationGrant struct {
 // App was granted. A verifier without it leaves installations unchecked.
 type InstallationPermissionReader interface {
 	InstallationPermissions(ctx context.Context, appID int64, privateKeyPEM string, installationID int64) (InstallationGrant, error)
+}
+
+// AccountTypeReader is what a GitHubAppVerifier may also do: read GitHub's
+// "User" or "Organization" for a login, without the App.
+type AccountTypeReader interface {
+	AccountType(ctx context.Context, login string) (string, error)
 }
 
 // GitHubAppInput matches components.schemas.GitHubAppInput.

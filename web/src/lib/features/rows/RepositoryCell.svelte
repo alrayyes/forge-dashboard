@@ -21,9 +21,18 @@ would become text there.
     titleHover: TitleHover;
     /** Which of the cell's parts the list leaves out (#5857). */
     fields?: Pick<RowFields, "forge" | "repo" | "logo">;
+    /** A stacked row's step, drawn in the name's place (#5879). The stack's
+     * header names the repository, so the name is left to screen readers. */
+    step?: { n: number; of: number };
   }
 
-  let { item, logoUrl, titleHover, fields = ALL_FIELDS }: Props = $props();
+  let {
+    item,
+    logoUrl,
+    titleHover,
+    fields = ALL_FIELDS,
+    step,
+  }: Props = $props();
 
   // The repository's own logo, only when the forge has one; a repository
   // without one draws nothing, so the row doesn't shift.
@@ -89,7 +98,11 @@ would become text there.
             <ForgeBadge forge={item.forge} />
           </span>{/snippet}
       </ForgeMark><span class="sr-only">{forgeLabelOf(item.forge)}</span>
-    </span>{/if}{#if fields.logo && src && !failed}<img
+    </span>{/if}{#if step}<span class="stack-step">
+      <span aria-hidden="true">{step.n}</span><span class="sr-only">
+        Step {step.n} of {step.of}
+      </span>
+    </span>{/if}{#if !step && fields.logo && src && !failed}<img
       class="repo-logo"
       {src}
       alt=""
@@ -99,9 +112,9 @@ would become text there.
       referrerpolicy="no-referrer"
       onerror={dropLogo}
     />{/if}{#if fields.repo}<span
-      class="repo-name"
-      {@attach hoverText}
-      {@attach passClick}
+      class={["repo-name", step && "sr-only"]}
+      {@attach step ? undefined : hoverText}
+      {@attach step ? undefined : passClick}
     >
       {item.repo}
     </span>{/if}

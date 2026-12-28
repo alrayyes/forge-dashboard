@@ -1,8 +1,15 @@
-import { describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { resetForgeCapabilities } from '../../forges.js';
 import { teachShippedForges } from '../../forges-fixture.js';
-import { parseTapTarget } from './tap-target.js';
+import {
+  parseAccessTarget,
+  parseLineTarget,
+  parseNoticeTarget,
+  parseTapTarget,
+} from './tap-target.js';
 
-teachShippedForges();
+beforeEach(teachShippedForges);
+afterEach(resetForgeCapabilities);
 
 describe('parseTapTarget', () => {
   test('reads the dialog a tapped notification asked for', () => {
@@ -32,4 +39,58 @@ describe('parseTapTarget', () => {
   ])('%s asks for nothing', (_, search) => {
     expect(parseTapTarget(search)).toBeNull();
   });
+});
+
+describe('parseNoticeTarget', () => {
+  test('reads the line a tapped mention asked for', () => {
+    expect(
+      parseNoticeTarget('?notice=forgejo%3Ademo-lab%2Fportal%2312'),
+    ).toEqual({ forge: 'forgejo', fullName: 'demo-lab/portal', number: 12 });
+  });
+
+  test.each([
+    ['nothing', ''],
+    ['no number', '?notice=forgejo%3Ademo-lab%2Fportal'],
+    ['no repository', '?notice=forgejo%3A%2312'],
+    ['an unknown forge', '?notice=nope%3Ademo-lab%2Fportal%2312'],
+  ])('%s asks for nothing', (_, search) => {
+    expect(parseNoticeTarget(search)).toBeNull();
+  });
+});
+
+describe('parseLineTarget', () => {
+  test.each([
+    'runner:github:octo-demo/widgets:7',
+    'mirror:forgejo:demo-lab/portal:origin@2026-01-02T03:04:05Z',
+    'deployment:github:octo-demo/widgets:production',
+  ])('reads the line %s', (line) => {
+    expect(parseLineTarget(`?line=${encodeURIComponent(line)}`)).toEqual({
+      line,
+    });
+  });
+
+  test.each([
+    ['nothing', ''],
+    ['a kind with no line', '?line=secret%3Agithub%3Aocto-demo%2Fa%3A1'],
+    ['an unknown forge', '?line=runner%3Anope%3Aocto-demo%2Fa%3A1'],
+    ['no repository', '?line=runner%3Agithub%3A%3A1'],
+    ['no item', '?line=runner%3Agithub%3Aocto-demo%2Fa'],
+  ])('%s asks for nothing', (_, search) => {
+    expect(parseLineTarget(search)).toBeNull();
+  });
+});
+
+describe('parseAccessTarget', () => {
+  test('reads the line a tapped access notice asked for', () => {
+    expect(
+      parseAccessTarget('?access=github%2Fdemo-lab%2Fportal%2Fpublic%2F'),
+    ).toEqual({ accessId: 'github/demo-lab/portal/public/' });
+  });
+
+  test.each(['', '?access=', '?notice=forgejo%3Ademo-lab%2Fportal%2312'])(
+    '%o asks for nothing',
+    (search) => {
+      expect(parseAccessTarget(search)).toBeNull();
+    },
+  );
 });

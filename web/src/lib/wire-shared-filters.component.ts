@@ -129,7 +129,6 @@ function setup() {
       return answer;
     };
   const s = { view: 'pulls', pulls: true, subject: 'pull requests' };
-  const draftsButton = { drafts: true };
   const raw = {
     dashboard: {
       pulls: ['pull'],
@@ -144,7 +143,6 @@ function setup() {
     loadingSubject: () => s.subject,
     reads: {
       draftsPreferenceArrived: rec('prefArrived', 'arrived'),
-      draftsButton,
     } as Record<string, unknown>,
     feedback: { notify: rec('notify') },
     prRows: { applyPending: rec('pullsPending') },
@@ -207,6 +205,13 @@ test('makes the pieces in the inline order and hands back what the page uses lat
   expect(wired.sharedControls.syncPills).toBe('syncPills');
 });
 
+test("the Releases page's address holds its own filters, not a visit's", () => {
+  const { s, page } = setup();
+  s.view = 'releases';
+  wireSharedFilters(page);
+  expect(made.order).toContain('visit:true:');
+});
+
 test('registers nothing of its own to tear down', () => {
   const { page } = setup();
   const wired = wireSharedFilters(page) as Record<string, unknown>;
@@ -217,17 +222,14 @@ test('registers nothing of its own to tear down', () => {
 test('what the inline code read once is the value captured at construction', () => {
   const { page, raw } = setup();
   wireSharedFilters(page);
-  const first = { drafts: raw.reads.draftsButton, destroyed: raw.destroyed };
-  raw.reads.draftsButton = { drafts: 'later' };
+  const first = { destroyed: raw.destroyed };
   raw.destroyed = () => 'later';
-  expect(at.bar.draftsButton).toBe(first.drafts);
   expect(at.copy.destroyed).toBe(first.destroyed);
   expect(at.pools.withSettings).toBe(raw.withSettings);
   expect(at.pools.sharedState).toBe(made.sharedState);
   expect(at.options.sharedState).toBe(made.sharedState);
   expect(at.bar.sharedState).toBe(made.sharedState);
   expect(at.copy.sharedState).toBe(made.sharedState);
-  expect(at.bar.titlePool).toBe('poolExcluding');
   expect(at.options.sharedPoolExcluding).toBe('poolExcluding');
   expect(at.options.pillPicks).toBe('pillPicks');
   expect(at.options.forgePillPool).toBe('forgePool');
@@ -298,7 +300,6 @@ test('the bar reads the store, the counters and the loading subject when asked',
   expect((at.bar.listKnown as Fn)()).toBe(true);
   raw.dashboard.listKnown = false;
   expect((at.bar.listKnown as Fn)()).toBe(false);
-  expect((at.bar.rowsOnScreen as Fn)()).toBe(3);
   expect((at.bar.visibleCount as Fn)()).toBe(0);
   const rows = [{ forge: 'github', repo: 'a/b' }];
   raw.boardState.visibleResultCount = 4;

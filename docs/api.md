@@ -10,9 +10,23 @@ them), `POST /api/v1/pull-requests/hide` and `/unhide` to hide one pull request
 `POST /api/v1/needs-you/hide` and `/unhide` to hide up to 100 Needs you items
 (until restored, or for `days`) and bring them back; a hide is stored on the
 server and covers one occurrence, so the same thing happening again is open.
-The six kinds carry `hideId`, `hidden` and `hiddenUntil` in their own lists
+The kinds carry `hideId`, `hidden` and `hiddenUntil` in their own lists
 (failed deployments on `GET /api/v1/main-branches`), for a signed-in browser
 only,
+`POST /api/v1/checks/approve-run` to approve a GitHub Actions run or deployment
+waiting for approval, for a signed-in browser only (a deployment review needs
+the optional Deployments (Read and write), which an App created from
+Settings asks for (add it by hand on an older one), and a linked account that
+is a reviewer of the environment; a client offers it on a check marked
+`approvable` and sends that check's `headSha` as `expectedHeadSha`, and
+nothing is approved when the run or the pull request has moved off it),
+`GET /api/v1/forge-notifications` for the followed Forgejo issues and pull
+requests with an unread notification that mentions you, is assigned to you or
+asks for your review, with `forgejo` saying whether it could be asked (see
+`api/openapi.yaml`; nothing is marked as read, and a list is kept for a
+minute; unlike the kinds above, their `hideId` is answered to an API token too),
+`PUT /api/v1/connections/forgejo/notifications` to record that you are turning
+those on, so the next Forgejo sign-in asks for `read:notification`,
 `GET /api/v1/pull-requests/details` for one pull request's description, comments
 and thumbs up and down reactions (on demand, never in the snapshot; Markdown
 as the forge stores it, cut at 20,000 characters, the first 50 comments, a
@@ -47,6 +61,10 @@ answer at the next full read. Each full read adds three comparisons, so twenty a
 ones take about seven reads. The webhook and gap checks guard the rest. Then
 they are listed and `partial` is dropped. Read
 `current`, not `partial`, to tell such an answer from a full read,
+`GET /api/v1/issues/closed` and `GET /api/v1/pull-requests/closed` for what
+closed in the last 90 days, each with its own `ETag`, so an unchanged list answers
+304 to `If-None-Match`, and `.../closed/compact` under each for the same items
+packed for the Insights cards (`titles=true` adds numbers and titles),
 `GET /api/v1/main-branches` for
 the CI status of every default branch, `GET`/`PUT
 /api/v1/settings` for the GitHub/Forgejo configuration — the
@@ -86,6 +104,10 @@ stops hooks from being created, so a client can say it once. See
 `not_mergeable` while a merge of the same pull request is under way, and never
 call the forge. Once the merge has finished or failed they behave as before.
 
+`GET /api/v1/actions-allowance` answers what is left of each organization's
+included GitHub Actions use this month:
+[how the figure is worked out](actions-allowance.md).
+
 `GET/POST /api/v1/queued-actions` and `DELETE /api/v1/queued-actions/{id}` list,
 queue and cancel the actions that wait for a rate limit reset (see
 [Queue an update for the rate limit](queue-an-update-for-the-rate-limit.md)).
@@ -100,6 +122,17 @@ dashboard doesn't know a 400. `GET
 /api/v1/merge-stack-jobs/{id}` reads the job: how many members merged, the
 step it is at and, once it stops, a `code` and a `message` saying why. See
 [Merging a stack](../ARCHITECTURE.md#merging-a-stack-in-order).
+
+`POST /api/v1/pull-requests/merge` answers 202 `{"queued": true}` when the base
+branch requires a merge queue: the pull request is in the queue and hasn't
+merged, and its branch is kept. A merge stack job stops at a queued member. If
+that member is the last one, the job is `done` with `merged` one short and a
+`message` saying it's in the queue.
+
+A pull request's `mergeQueuePlace` says where it stands: `queued` with a
+`position`, or `dropped` with a `reason` once it left without merging. It's
+absent otherwise. Neither state lists `merge` or `auto_merge` in
+`allowedActions`.
 
 `GET/POST/DELETE /api/v1/mcp` sits outside this contract — it's the MCP
 Streamable HTTP transport (JSON-RPC over HTTP, not a REST resource

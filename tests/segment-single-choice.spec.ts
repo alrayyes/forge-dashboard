@@ -10,11 +10,10 @@ import { test } from './server-fixture';
 // page that has the control.
 // https://github.com/alrayyes/forge-dashboard/issues/6171
 
-type Kind = 'regular' | 'dependency' | 'release';
+type Kind = 'regular' | 'dependency';
 const PAGES = [
   { name: 'Pull requests', path: '/pull-requests.html', kind: 'regular' },
   { name: 'Bots', path: '/bots.html', kind: 'dependency' },
-  { name: 'Releases', path: '/releases.html', kind: 'release' },
 ] as const;
 
 function pr(

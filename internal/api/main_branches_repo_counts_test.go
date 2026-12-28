@@ -43,7 +43,7 @@ func TestMainBranches_CarryTheRepositorysVisibilityAndCounts(t *testing.T) {
 
 	rows := func(body map[string]any) map[string][3]any {
 		got := map[string][3]any{}
-		section, _ := body["mainBranchPage"].(map[string]any)
+		section, _ := body["mainBranches"].(map[string]any)
 		list, _ := section["branches"].([]any)
 		for _, row := range list {
 			r := row.(map[string]any)

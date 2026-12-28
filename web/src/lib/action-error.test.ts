@@ -115,6 +115,7 @@ describe('every ActionError.code the spec lists', () => {
     forge_error: 'failed',
     forge_unreachable: 'failed',
     not_rate_limited: 'failed',
+    forge_refused: 'failed',
     unknown: 'failed',
   };
 

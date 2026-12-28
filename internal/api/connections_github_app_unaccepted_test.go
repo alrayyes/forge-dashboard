@@ -1,9 +1,11 @@
 package api_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -23,6 +25,7 @@ func boardPermissions(without ...string) map[string]string {
 		"actions": "write", "workflows": "write", "checks": "read", "statuses": "read", "administration": "read",
 		"vulnerability_alerts": "read", "secret_scanning_alerts": "read", "repository_advisories": "read",
 		"security_events": "read", "metadata": "read",
+		"organization_administration": "read", "organization_plan": "read", "organization_personal_access_tokens": "read", "plan": "read",
 	}
 	for _, name := range without {
 		delete(all, name)
@@ -99,6 +102,63 @@ func TestGitHubAppUnaccepted_ListsWhatEachAccountHasNotAccepted(t *testing.T) {
 			{Name: "secret_scanning_alerts", Required: "read"},
 		},
 	}}, getUnaccepted(t, srv, cookie))
+}
+
+// The level matters for deployments: read is one thing to accept, write another.
+// A person's account can't hold organization permissions, so there is nothing
+// for it to accept.
+func TestGitHubAppUnaccepted_APersonOwesNoOrganizationPermission(t *testing.T) {
+	t.Parallel()
+
+	person := api.InstallationGrant{Permissions: boardPermissions("organization_administration", "organization_plan"), AccountType: "User"}
+	verifier := grantVerifier{
+		fakeAppVerifier: &fakeAppVerifier{identity: api.GitHubAppIdentity{Permissions: boardPermissions()}},
+		grants:          map[int64]api.InstallationGrant{100: person, 200: person},
+	}
+	srv, cookie, _ := unacceptedFixture(t, verifier)
+
+	assert.Empty(t, getUnaccepted(t, srv, cookie))
+}
+
+func TestGitHubAppUnaccepted_NamesTheDeploymentsLevelTheAppHolds(t *testing.T) {
+	t.Parallel()
+
+	with := func(level string) map[string]string {
+		granted := boardPermissions()
+		if level != "" {
+			granted["deployments"] = level
+		}
+
+		return granted
+	}
+
+	for name, tc := range map[string]struct{ app, installation, want string }{
+		"write, installation has read":    {"write", "read", "write"},
+		"write, installation has nothing": {"write", "", "write"},
+		"read, installation has nothing":  {"read", "", "read"},
+		"read, installation has read":     {"read", "read", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			verifier := &fakeAppVerifier{
+				identity: api.GitHubAppIdentity{Permissions: with(tc.app)},
+				accepted: map[int64]map[string]string{100: with(tc.app), 200: with(tc.installation)},
+			}
+			srv, cookie, _ := unacceptedFixture(t, verifier)
+
+			var got []api.GitHubAppUnacceptedPermission
+			for _, account := range getUnaccepted(t, srv, cookie) {
+				got = append(got, account.Permissions...)
+			}
+
+			var want []api.GitHubAppUnacceptedPermission
+			if tc.want != "" {
+				want = []api.GitHubAppUnacceptedPermission{{Name: "deployments", Required: tc.want}}
+			}
+			assert.Equal(t, want, got)
+		})
+	}
 }
 
 func TestGitHubAppUnaccepted_LeavesOutSuspendedHiddenAndUnreadableInstallations(t *testing.T) {
@@ -197,4 +257,21 @@ func TestGitHubAppUnaccepted_NeedsTheOwnersSession(t *testing.T) {
 	resp := doWithBearer(t, http.MethodGet, srv.URL+unacceptedURL, "", token)
 	_ = resp.Body.Close()
 	assert.Equal(t, http.StatusForbidden, resp.StatusCode)
+}
+
+// grantVerifier answers each installation's grant in full, account type
+// included.
+type grantVerifier struct {
+	*fakeAppVerifier
+	grants map[int64]api.InstallationGrant
+	down   *atomic.Bool
+}
+
+func (v grantVerifier) InstallationPermissions(_ context.Context, _ int64, _ string, id int64) (api.InstallationGrant, error) {
+	grant, ok := v.grants[id]
+	if !ok || v.down != nil && v.down.Load() {
+		return api.InstallationGrant{}, api.ErrGitHubAppUnreachable
+	}
+
+	return grant, nil
 }

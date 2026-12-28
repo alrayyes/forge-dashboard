@@ -2,7 +2,9 @@ import { describe, expect, test } from 'bun:test';
 import type { NavCounts } from './nav-counts.svelte';
 import { applyLiveCi, type CountedPullRequest } from './nav-counts-live';
 import { pillParts } from './nav-labels';
-import type { PullRequestFold } from './pr-fold';
+import type { Check } from './pipeline-checks';
+import { foldPullRequest, type PullRequestFold } from './pr-fold';
+import { ciPillModel } from './ui/ci-pill-model';
 
 const jobs = {
   passed: 0,
@@ -260,28 +262,46 @@ describe('applyLiveCi', () => {
   });
 });
 
-// The Queued filter reads the server's queuedOnly, so a live read has to call
-// a run queued by the server's rule and not the CI pill's (#7306).
+// The menu count and the Running and Queued filters have to say what the row's
+// pill says, whatever waits beside the queued job (#8789). The folds here come
+// from real job lists, as the page reads them.
 describe('a queued job beside one that waits for something else', () => {
-  for (const [what, extra] of [
-    ['held for approval', { held: 1 }],
-    ['nobody reported', { waiting: 2, unreported: 1 }],
-    ['of a state nobody can grade', { unknown: 1 }],
-  ] as const) {
-    test(`a check ${what} moves nothing`, () => {
-      const counts = nav({
-        pullRequests: page({ total: 1, running: 1 }),
-      });
-      const read: PullRequestFold = {
-        ci: 'pending',
-        awaiting: false,
-        counts: { ...jobs, waiting: 1, ...extra },
-        reportsQueued: true,
-      };
+  const url = 'https://forge.example/job';
+  const queued: Check = { name: 'build', status: 'queued', url };
 
+  for (const [what, other, word] of [
+    [
+      'nobody reported',
+      { name: 'lint', status: 'queued', notReported: true, url: '' },
+      'queued',
+    ],
+    ['held for approval', { name: 'e2e', status: 'waiting', url }, 'queued'],
+    [
+      'of a state nobody can grade',
+      { name: 'x', status: 'mystery', url },
+      'running',
+    ],
+  ] as const) {
+    test(`beside a check ${what} is counted as ${word}, as its pill reads`, () => {
+      const read = foldPullRequest('unknown', [queued, other]);
+      if (!read) throw new Error('no fold');
+
+      const after = applyLiveCi(
+        nav({ pullRequests: page({ total: 1, running: 1 }) }),
+        [pr(1, { ci: 'pending' })],
+        live([1, read]),
+      );
+
+      expect(after?.pullRequests).toEqual(page({ total: 1, [word]: 1 }));
       expect(
-        applyLiveCi(counts, [pr(1, { ci: 'pending' })], live([1, read])),
-      ).toBe(counts);
+        ciPillModel({
+          cls: read.ci,
+          glyph: 'running',
+          word: 'Running',
+          counts: read.counts,
+          reportsQueued: read.reportsQueued,
+        }).word.toLowerCase(),
+      ).toBe(word);
     });
   }
 

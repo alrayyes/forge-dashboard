@@ -5,10 +5,9 @@ account.spec.ts,,17,4,C,web/src/lib/account.test.ts;web/src/lib/features/connect
 actions-dialog-helper.spec.ts,3.922,4,3,A,,1.0
 actions-menu-narrow.spec.ts,4.27,2,2,A,web/src/lib/features/details/actions-menu.test.ts,0.0
 activity-cell.spec.ts,3.339,2,1,A,web/src/lib/features/rows/activity.test.ts;web/src/lib/features/rows/activity-cell.component.ts (proven),1.7
-address-open-focus.spec.ts,2.206,3,3,A,,0.0
+address-open-focus.spec.ts,2.206,2,2,A,,0.0
 advisories-dialog-cached-list.spec.ts,3.413,2,0,C,web/src/lib/advisories-dialog.test.ts;web/src/lib/AdvisoriesDialog.component.ts (proven),3.4
 ambiguous-action-outcome.spec.ts,10.916,7,4,A,,4.7
-armed-behind-status.spec.ts,30.945,10,3,C,,21.7
 armed-row-large-text.spec.ts,5.409,3,3,A,,0.0
 armed-wait-reason.spec.ts,4.019,4,1,C,,3.0
 audit-log.spec.ts,36.977,34,20,A,web/src/lib/audit-log-facets.test.ts;web/src/lib/audit-log-query.test.ts;web/src/lib/audit-log-read.test.ts;web/src/lib/audit-log-view.test.ts,15.2
@@ -20,9 +19,8 @@ auto-merge-filter.spec.ts,11.939,9,4,C,,6.6
 auto-merge-focus.spec.ts,6.204,5,3,A,,2.5
 auto-merge-inert-while-merging.spec.ts,11.016,3,1,C,,7.3
 auto-merge-switch-steady.spec.ts,11.26,3,3,A,,0.0
-avatar-placeholder-edge.spec.ts,21.994,7,2,C,web/src/lib/avatar.test.ts,15.7
 avatar-sizes.spec.ts,5.925,4,3,A,web/src/lib/avatar.test.ts,1.5
-awaiting-approval.spec.ts,4.992,5,3,A,,2.0
+awaiting-approval.spec.ts,4.992,6,4,A,,1.7
 back-closes-dialog.spec.ts,5.202,4,3,A,web/src/lib/ui/back-closes-dialog.test.ts,1.3
 behind-chip.spec.ts,12.317,9,3,C,,8.2
 behind-fix-button.spec.ts,7.998,8,4,A,,4.0
@@ -43,8 +41,9 @@ branches-insights-from-snapshot.spec.ts,1.665,1,1,A,,0.0
 branches-load-failure.spec.ts,2.014,3,1,C,,1.3
 bulk-actions-header.spec.ts,23.003,13,13,A,web/src/lib/features/bulk-actions/bulk-actions.test.ts,0.0
 cancelled-only-row.spec.ts,7.04,5,1,C,,5.6
+carried-over-chip.spec.ts,,2,2,A,,0.0
 changelog-reference-dialogs.spec.ts,15.406,8,7,A,,1.9
-changelog.spec.ts,23.6,8,2,C,web/src/lib/changelog-notes.test.ts;web/src/lib/changelog-notes-render.test.ts;web/src/lib/changelog-range.test.ts;web/src/lib/changelog-readable.test.ts;web/src/lib/changelog-references.test.ts,17.7
+changelog.spec.ts,23.6,8,2,C,web/src/lib/changelog-feed.test.ts;web/src/lib/changelog-notes.test.ts;web/src/lib/changelog-notes-render.test.ts;web/src/lib/changelog-range.test.ts;web/src/lib/changelog-readable.test.ts;web/src/lib/changelog-references.test.ts,17.7
 checking-for-conflicts.spec.ts,13.162,2,1,A,,6.6
 checks-incomplete-pill.spec.ts,2.933,3,1,C,,2.0
 ci-counts.spec.ts,22.917,9,9,A,web/src/lib/ui/ci-tally.component.ts (proven),0.0
@@ -57,7 +56,6 @@ closing-issues.spec.ts,13.807,12,6,A,web/src/lib/closing-issues.test.ts,6.9
 comments-column-reserved.spec.ts,11.192,2,1,A,web/src/lib/features/details/comments.test.ts,5.6
 conflict-not-confirmed-reason.spec.ts,4.931,4,1,C,,3.7
 conflict-row-warning-only.spec.ts,15.929,9,5,A,,7.1
-conflicts-filter.spec.ts,5.131,5,1,C,,4.1
 copy-failure.spec.ts,17.694,18,5,C,CopyDetails.stories.svelte (proven),12.8
 copy-while-toast-open.spec.ts,16.1,7,4,A,,6.9
 csp-img-src.spec.ts,2.52,3,1,C,,1.7
@@ -69,7 +67,6 @@ dependabot-recreate-menu.spec.ts,7.83,11,5,C,web/src/lib/features/actions/depend
 dependabot-stale-actions-layout.spec.ts,4.189,1,1,A,web/src/lib/features/actions/dependabot.test.ts,0.0
 details-kept-current.spec.ts,6.346,2,2,A,,0.0
 details-phone-sheet.spec.ts,6.862,2,2,A,,0.0
-dialog-chain-close-focus.spec.ts,44.363,20,20,A,,0.0
 dialog-patches-in-place.spec.ts,16.147,4,1,C,,12.1
 dialog-scroll-lock.spec.ts,4.233,3,3,A,,0.0
 earlier-data-once.spec.ts,16.877,11,7,A,web/src/lib/earlier-data.test.ts,6.1
@@ -80,8 +77,6 @@ failure-line-stays.spec.ts,7.506,9,3,C,,5.0
 filter-address.spec.ts,5.905,3,2,A,,2.0
 filter-bar-one-control.spec.ts,10.048,6,5,A,,1.7
 filter-bar-overlap.spec.ts,3.478,1,1,A,,0.0
-filter-bar-short-list.spec.ts,30.373,8,7,A,,3.8
-filter-bar-single-row.spec.ts,55.284,14,11,A,web/src/lib/features/filters/list-controls.component.ts (proven),11.8
 filter-bar-widths.spec.ts,1.735,1,1,A,,0.0
 filter-choices-edges.spec.ts,1.809,4,2,A,,0.9
 filter-choices-held.spec.ts,5.33,7,7,A,,0.0
@@ -102,7 +97,6 @@ filter-pill-shared.spec.ts,5.449,5,4,A,,1.1
 filter-save-refused.spec.ts,3.061,2,1,A,,1.5
 filter-sheet-forced-colors.spec.ts,5.704,1,1,A,,0.0
 filter-sheet-layout.spec.ts,12.392,3,3,A,,0.0
-filter-single-option.spec.ts,5.078,5,3,A,,2.0
 first-login-setup.spec.ts,7.655,11,5,C,,4.2
 first-refresh-first-paint.spec.ts,18.228,15,2,C,web/src/lib/first-refresh.test.ts,15.8
 first-refresh-loading.spec.ts,25.289,10,5,A,web/src/lib/first-refresh.test.ts;FirstRefreshStatus.stories.svelte (proven);NavPills.stories.svelte (proven),12.6
@@ -120,11 +114,10 @@ forge-health-budgets.spec.ts,8.901,7,4,A,ForgeHealth.stories.svelte (proven),3.8
 forge-mark-rows.spec.ts,3.901,5,2,C,,2.3
 forge-odd-ids.spec.ts,2.478,6,0,C,,2.5
 forgejo-auto-merge.spec.ts,8.091,13,2,C,,6.8
-header-widths.spec.ts,11.872,15,4,C,,8.7
+header-widths.spec.ts,11.872,16,4,C,,8.9
 help.spec.ts,62.187,15,11,A,,16.6
 hidden-attribute-phone.spec.ts,4.44,1,1,A,,0.0
 hidden-list-rows.spec.ts,20.68,5,3,A,,8.3
-hide-pull-request.spec.ts,23.575,25,8,C,,16.0
 hit-areas.spec.ts,32.423,21,21,A,,0.0
 in-place-dialogs.spec.ts,20.775,21,11,A,,9.9
 inline-feedback.spec.ts,14.636,12,7,A,web/src/lib/feedback-toasts.component.ts (proven),6.1
@@ -132,25 +125,26 @@ insights-chart-read-failure.spec.ts,2.807,1,1,A,web/src/lib/insights.test.ts,0.0
 insights-hide-title-regex.spec.ts,0.476,1,0,C,web/src/lib/insights.test.ts,0.5
 insights-webhooks-pending.spec.ts,4.043,6,3,A,web/src/lib/insights.test.ts,2.0
 insights-webhooks-read-failure.spec.ts,1.356,4,1,C,web/src/lib/insights.test.ts;ReadFailureAlert.stories.svelte (proven),1.0
-insights.spec.ts,28.096,26,9,C,web/src/lib/insights.test.ts;web/src/lib/insights-filters.test.ts;web/src/lib/insights-motion.test.ts,18.4
+insights.spec.ts,28.096,27,10,C,web/src/lib/insights.test.ts;web/src/lib/insights-filters.test.ts;web/src/lib/insights-motion.test.ts,17.7
 install-app.spec.ts,1.605,3,1,C,,1.1
 issue-author-avatar.spec.ts,5.621,10,6,A,,2.2
 issue-close.spec.ts,25.376,3,3,A,,0.0
 issue-dialog-closing-pr.spec.ts,9.742,11,8,A,,2.7
 issue-dialog-live.spec.ts,23.7,24,12,A,,11.8
 issue-dialog-refresh-subject.spec.ts,12.972,3,3,A,,0.0
-issue-dialog.spec.ts,8.143,11,4,C,web/src/lib/issue-dialog-actions.test.ts,5.2
+issue-dialog.spec.ts,8.143,12,5,C,web/src/lib/issue-dialog-actions.test.ts,4.8
 issue-hide-title-regex.spec.ts,11.017,13,4,C,,7.6
 issue-milestone-chip.spec.ts,15.816,10,8,A,,3.2
 issue-rows-live.spec.ts,1.233,2,1,A,,0.6
 issue-rows-references.spec.ts,3.099,2,1,A,,1.5
 issue-settings-effect.spec.ts,10.461,16,2,C,web/src/lib/issue-settings.test.ts,9.2
-issues-dialog-close-focus.spec.ts,14.473,11,9,A,,2.6
+issues-dialog-close-focus.spec.ts,14.473,11,11,A,,0.0
 issues-group-milestone.spec.ts,9.33,2,1,A,,4.7
+issues-live.spec.ts,,5,3,A,,0.0
 issues-milestone-filter.spec.ts,8.689,7,5,A,,2.5
 issues-number-filter.spec.ts,5.607,9,3,C,,3.7
 issues-page.spec.ts,15.025,8,2,C,,11.3
-issues-steady.spec.ts,9.798,18,7,C,,6.0
+issues-steady.spec.ts,9.798,15,6,C,,5.9
 label-chip-one-line.spec.ts,23.969,1,1,A,,0.0
 label-chip-pill-overlap.spec.ts,9.393,2,2,A,,0.0
 label-filter-chips.spec.ts,9.479,10,5,A,web/src/lib/label-filter.test.ts,4.7
@@ -206,6 +200,8 @@ nav-pills.spec.ts,7.926,20,7,C,,5.2
 nav-public-pages.spec.ts,7.248,5,3,A,,2.9
 nav-telemetry-pills.spec.ts,8.205,12,5,C,,4.8
 nav.spec.ts,9.968,10,6,A,web/src/lib/nav-counts-hint.test.ts;web/src/lib/nav-counts-live.test.ts;web/src/lib/nav-counts-live-server.test.ts;web/src/lib/nav-counts-next.test.ts;web/src/lib/nav-labels.test.ts;web/src/lib/nav-link-shown.test.ts;web/src/lib/nav-pill-contrast.test.ts,4.0
+needs-you-forge-notifications.spec.ts,3.8,1,1,A,web/src/lib/features/filters/needs.test.ts,0.0
+needs-you-scheduled-run.spec.ts,,1,1,A,web/src/lib/features/filters/needs.test.ts,0.0
 one-line-wait.spec.ts,11.664,4,2,A,,5.8
 one-solid-per-row.spec.ts,20.978,1,1,A,,0.0
 out-of-date-filter.spec.ts,13.667,8,2,C,,10.3
@@ -246,7 +242,7 @@ pr-dialog-actions.spec.ts,33.224,32,18,A,web/src/lib/footer-order.test.ts (prove
 pr-dialog-header-follows.spec.ts,2.787,3,3,A,,0.0
 pr-filter-pill.spec.ts,19.477,12,7,A,,8.1
 pr-list-columns.spec.ts,14.375,9,6,A,web/src/lib/features/rows/list-columns.component.ts (proven),4.8
-pr-repo-column-width.spec.ts,46.366,12,4,C,,30.9
+pr-repo-column-width.spec.ts,46.366,10,2,C,,37.1
 pr-row-callout-columns.spec.ts,3.166,1,1,A,,0.0
 pr-row-centering.spec.ts,17.282,21,8,C,,10.7
 pr-title-root-font-size-band.spec.ts,26.194,6,2,C,,17.5
@@ -280,18 +276,18 @@ reference-to-pull-request.spec.ts,15.597,19,8,C,,9.0
 refresh-interval.spec.ts,1.215,3,1,C,,0.8
 refresh-on-show.spec.ts,3.987,2,1,A,,2.0
 refresh-queue-focus.spec.ts,4.653,2,2,A,,0.0
-refs-issues-filter.spec.ts,33.95,23,12,A,,16.2
+refs-issues-filter.spec.ts,33.95,22,11,A,,17.0
 refs-pills.spec.ts,4.308,8,6,A,,1.1
 related-band.spec.ts,20.668,22,9,C,web/src/lib/related-band.test.ts;RelatedBand.stories.svelte (proven),12.2
 release-pr-behind.spec.ts,0.979,1,1,A,,0.0
-releases-page.spec.ts,3.877,5,1,C,,3.1
+releases-page.spec.ts,3.877,6,2,C,,2.6
 releases-rows.spec.ts,18.635,7,4,A,,8.0
 renovate-rebase-requested.spec.ts,16.391,18,4,C,web/src/lib/features/actions/renovate.test.ts,12.7
 repo-author-multi-select.spec.ts,25.144,24,6,C,,18.9
 repo-logo.spec.ts,8.187,10,3,C,,5.7
 repo-name-hover.spec.ts,10.832,7,5,A,,3.1
 repositories-table-reflow.spec.ts,4.272,1,1,A,web/src/lib/repositories.test.ts,0.0
-rerun-all.spec.ts,37.074,19,9,C,web/src/lib/features/pipeline/rerun.test.ts;web/src/lib/rerun-all.test.ts,19.5
+rerun-all.spec.ts,2.6,1,1,A,web/src/lib/features/pipeline/rerun.test.ts;web/src/lib/rerun-all.test.ts;web/src/lib/dashboard-rerun-all.component.ts (proven),0.0
 restarting-banner.spec.ts,14.765,7,2,C,,10.5
 result-bar.spec.ts,14.81,8,4,A,web/src/lib/result-bar.test.ts,7.4
 result-count.spec.ts,7.661,9,7,A,,1.7
@@ -307,14 +303,15 @@ row-feedback-persistence.spec.ts,1.993,2,0,C,,2.0
 row-layout-fractional-width.spec.ts,3.378,3,2,A,,1.1
 row-motion.spec.ts,10.38,3,3,A,web/src/lib/features/rows/row-motion.test.ts,0.0
 row-opens-dialog.spec.ts,8.152,14,9,A,,2.9
+row-reason-box.spec.ts,3.15,1,1,A,,0.0
 row-references-height.spec.ts,3.178,3,2,A,,1.1
 row-rerun-primary.spec.ts,1.556,5,1,C,,1.2
 row-slot-table.spec.ts,14.481,3,2,A,,4.8
 row-status-grammar.spec.ts,6.493,10,8,A,,1.3
+run-workflow.spec.ts,4.2,1,1,A,web/src/lib/run-workflow.test.ts,0.0
 safe-areas.spec.ts,3.263,3,3,A,,0.0
 search-box-clear.spec.ts,19.933,6,5,A,web/src/lib/help/search.test.ts,3.3
-search-row-order.spec.ts,,2,2,A,web/src/lib/help/search.test.ts,0.0
-search-single-row.spec.ts,29.579,8,4,A,web/src/lib/help/search.test.ts,14.8
+search-row-order.spec.ts,,5,5,A,web/src/lib/help/search.test.ts,0.0
 section-header.spec.ts,16.201,4,3,A,,4.1
 segment-single-choice.spec.ts,27.173,16,12,A,,6.8
 service-status.spec.ts,16.647,9,7,A,web/src/lib/service-status.test.ts,3.7
@@ -323,6 +320,7 @@ settings-control-border.spec.ts,3.074,2,2,A,,0.0
 settings-counts-after-save.spec.ts,13.395,6,2,C,,8.9
 settings-field-errors.spec.ts,1.171,3,2,B,,0.4
 settings-github-app-create.spec.ts,5.841,3,3,A,,0.0
+settings-github-app-replace.spec.ts,3.8,2,2,A,,0.0
 settings-github-app.spec.ts,29.389,10,8,A,,5.9
 settings-groups.spec.ts,41.229,9,7,A,web/src/lib/settings-groups.test.ts,9.2
 settings-ignore-counts.spec.ts,4.144,8,2,C,,3.1
@@ -340,22 +338,22 @@ settings-sign-in-opt-in.spec.ts,3.815,1,1,A,,0.0
 settings.spec.ts,23.131,26,7,C,web/src/lib/settings-groups.test.ts;web/src/lib/settings-leave.test.ts,16.9
 shared-dashboard-read.spec.ts,6.117,6,0,C,,6.1
 shipped-pill-opens-release.spec.ts,,6,4,A,,0.0
-show-drafts-by-page.spec.ts,7.094,2,2,A,,0.0
+show-drafts-by-page.spec.ts,7.094,1,1,A,,0.0
 show-drafts.spec.ts,11.828,8,4,A,,5.9
 show-row-clears-filters.spec.ts,1.57,2,0,C,,1.6
 signin-expired-banner.spec.ts,0.516,1,0,C,,0.5
 stable-rows.spec.ts,16.41,28,17,A,web/src/lib/data/stable-rows.test.ts,6.4
-stack-note-width.spec.ts,24.806,11,10,A,,2.3
 stacked-auto-merge-lock.spec.ts,0.621,1,0,C,,0.6
-stacked-prs.spec.ts,13.571,9,3,C,,9.0
+stacked-prs.spec.ts,13.571,8,4,A,,6.8
 stale-dashboard-instance.spec.ts,0.815,1,0,C,,0.8
 startup-state.spec.ts,3.367,3,2,A,,1.1
+state-rail.spec.ts,,1,1,A,web/src/lib/features/connections/state.test.ts,0.0
 status-banner-400.spec.ts,0.938,2,2,A,,0.0
 status-block-height.spec.ts,5.902,5,4,A,,1.2
 status-pill-glyphs.spec.ts,14.457,11,8,A,,3.9
 status-pills-one-line.spec.ts,4.207,2,1,A,,2.1
 sticky-head-focus.spec.ts,4.279,1,1,A,,0.0
-stopped-blocked-reason.spec.ts,11.468,6,3,A,,5.7
+stopped-blocked-reason.spec.ts,11.468,5,2,C,,6.9
 stopped-merge-chip.spec.ts,7.814,5,3,A,,3.1
 stream-after-first-poll.spec.ts,4.314,4,0,C,,4.3
 stream-subject-events.spec.ts,0.994,2,2,A,,0.0

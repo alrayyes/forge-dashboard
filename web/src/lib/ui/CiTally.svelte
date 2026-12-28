@@ -39,7 +39,7 @@ are no second tab stop and no button of their own, and they say the same words.
 
 <!-- A pointer shortcut to the pill's dialog: the listener is attached, not
      declared, as the pill's is, and the span takes no focus. -->
-{#if tally}<span class="ci-tally" class:opens={!!onopen} {@attach listen}>
+{#if tally}<span class={["ci-tally", { opens: !!onopen }]} {@attach listen}>
     {@render inside(tally)}
   </span>{/if}
 

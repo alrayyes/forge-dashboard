@@ -15,6 +15,7 @@ Cancel and Escape ask for nothing.
 
 <script lang="ts">
   import { flushSync } from "svelte";
+  import { pageSwitchLabel } from "#lib/auto-update.js";
   import { bulkConfirmTitle } from "#lib/bulk-copy.js";
   import { syncScrollRegion } from "#lib/scroll-region.js";
   import type { KeepOffer } from "./bulk-actions.js";
@@ -32,6 +33,16 @@ Cancel and Escape ask for nothing.
 
   const keep = createKeepChoice();
   const nothing = $derived(plan !== undefined && !plan.eligible.length);
+
+  // With nothing to rebase the header button is named after the lasting
+  // setting, so the title and the confirm are too (#8930).
+  const settingOnly = $derived(keep.offered && nothing);
+  // Why the confirm can't be pressed, or undefined where it can.
+  const why = $derived(
+    keep.choice === undefined
+      ? "Choose Keep rebasing to turn on Auto-rebase all."
+      : undefined,
+  );
 
   function stopWatching() {
     stopScroll?.();
@@ -68,10 +79,12 @@ Cancel and Escape ask for nothing.
 
 <ConfirmDialog name="rebase-all" bind:element={dialog} onclose={stopWatching}>
   <h2 id="rebase-all-title">
-    {#if keep.keeping}
+    {#if settingOnly}
+      {pageSwitchLabel(true)} bot pull requests?
+    {:else if keep.keeping}
       Keep bot pull requests rebased?
     {:else}
-      {plan
+      {plan && !nothing
         ? bulkConfirmTitle("Rebase", plan.eligible.length)
         : "Rebase pull requests?"}
     {/if}
@@ -79,7 +92,7 @@ Cancel and Escape ask for nothing.
   {#if keep.offered}
     <ModeChoice
       name="rebase-all-mode"
-      keeping={keep.keeping}
+      choice={keep.choice}
       keepLabel="Keep rebasing"
       nothing={nothing ? "rebase" : undefined}
       onpick={keep.pick}
@@ -105,7 +118,7 @@ Cancel and Escape ask for nothing.
       </p>
     </div>
   {/if}
-  <p hidden={keep.keeping}>
+  <p id="rebase-all-intro" hidden={keep.keeping || nothing}>
     Asks Dependabot and Renovate to rebase. Nothing is pushed by you.
   </p>
   <ul
@@ -141,6 +154,9 @@ Cancel and Escape ask for nothing.
       Couldn't turn on Auto-rebase all. It's still off.
     </p>
   {/if}
+  {#if why}
+    <p id="rebase-all-why">{why}</p>
+  {/if}
   <div class="rebase-all-actions">
     <button
       bind:this={cancel}
@@ -153,11 +169,19 @@ Cancel and Escape ask for nothing.
     <button
       type="button"
       id="rebase-all-confirm"
-      aria-disabled={keep.saving ? "true" : undefined}
-      onclick={() =>
-        keep.keeping ? keep.save(() => dialog?.close()) : confirm()}
+      aria-disabled={why || keep.saving ? "true" : undefined}
+      aria-describedby={why ? "rebase-all-why" : undefined}
+      onclick={() => {
+        if (why) return;
+        if (keep.keeping) keep.save(() => dialog?.close());
+        else confirm();
+      }}
     >
-      {keep.keeping ? "Keep rebasing" : "Rebase"}
+      {#if settingOnly}
+        {pageSwitchLabel(true)}
+      {:else}
+        {keep.keeping ? "Keep rebasing" : "Rebase"}
+      {/if}
     </button>
   </div>
   <p class="rebase-all-hint keyboard-only">Esc closes this.</p>

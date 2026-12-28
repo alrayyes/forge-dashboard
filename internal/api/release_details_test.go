@@ -155,6 +155,23 @@ func TestReleaseDetails_Unauthenticated_Returns401(t *testing.T) {
 	assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
 }
 
+func TestReleaseDetails_ALiveReadLinksTheAuthorToTheirProfile(t *testing.T) {
+	t.Parallel()
+
+	details := sampleReleaseDetails()
+	details.Author = &dashboard.Person{Login: "demo-a"}
+	source := &fakeReleaseDetailerSource{forge: dashboard.ForgeGitHub, details: details}
+	srvURL, sessionCookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
+
+	q := url.Values{"forge": {"github"}, "fullName": {"alrayyes/tempus-fugit"}, "tag": {"v1.2.3"}}
+	req, got := record(t, http.MethodGet, srvURL+"/api/v1/releases/details?"+q.Encode(), sessionCookie)
+
+	require.Equal(t, http.StatusOK, got.status, string(got.body))
+	assert.Contains(t, string(got.body), `"url":"https://github.com/demo-a"`)
+	validateAgainstSpec(t, req, got)
+	assert.Empty(t, details.Author.URL, "the source's own person is not written through")
+}
+
 func TestContract_ReleaseDetails(t *testing.T) {
 	t.Parallel()
 

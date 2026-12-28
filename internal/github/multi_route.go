@@ -90,6 +90,41 @@ func readFrom[T, R any](m *Multi, owner, name string, call func(T) (R, error)) (
 	return zero, firstErr
 }
 
+// ReviewWait implements dashboard.ApprovalReader.
+func (m *Multi) ReviewWait(ctx context.Context, owner, name string, runID int64) (dashboard.ReviewWait, error) {
+	return readFrom(m, owner, name, func(r dashboard.ApprovalReader) (dashboard.ReviewWait, error) {
+		return r.ReviewWait(ctx, owner, name, runID)
+	})
+}
+
+// PullRequestForHead implements dashboard.ApprovalReader.
+func (m *Multi) PullRequestForHead(ctx context.Context, owner, name, headOwner, headBranch, headSHA string) (int, error) {
+	return readFrom(m, owner, name, func(r dashboard.ApprovalReader) (int, error) {
+		return r.PullRequestForHead(ctx, owner, name, headOwner, headBranch, headSHA)
+	})
+}
+
+// RunHead implements dashboard.ApprovalReader.
+func (m *Multi) RunHead(ctx context.Context, owner, name string, runID int64) (string, string, error) {
+	head, err := readFrom(m, owner, name, func(r dashboard.ApprovalReader) ([2]string, error) {
+		headOwner, headBranch, err := r.RunHead(ctx, owner, name, runID)
+
+		return [2]string{headOwner, headBranch}, err
+	})
+
+	return head[0], head[1], err
+}
+
+// ApproveRun implements dashboard.RunApprover.
+func (m *Multi) ApproveRun(ctx context.Context, owner, name string, approval dashboard.RunApproval) error {
+	t, err := routeWrite[dashboard.RunApprover](m, owner, name)
+	if err != nil {
+		return err
+	}
+
+	return t.ApproveRun(ctx, owner, name, approval)
+}
+
 // CancelRun implements dashboard.RunCanceler.
 func (m *Multi) CancelRun(ctx context.Context, owner, name string, runID int64) error {
 	t, err := routeWrite[dashboard.RunCanceler](m, owner, name)
@@ -98,6 +133,26 @@ func (m *Multi) CancelRun(ctx context.Context, owner, name string, runID int64) 
 	}
 
 	return t.CancelRun(ctx, owner, name, runID)
+}
+
+// ListRunnableWorkflows implements dashboard.WorkflowRunner.
+func (m *Multi) ListRunnableWorkflows(ctx context.Context, owner, name, ref string) ([]dashboard.RunnableWorkflow, error) {
+	t, err := routeWrite[dashboard.WorkflowRunner](m, owner, name)
+	if err != nil {
+		return nil, err
+	}
+
+	return t.ListRunnableWorkflows(ctx, owner, name, ref)
+}
+
+// RunWorkflow implements dashboard.WorkflowRunner.
+func (m *Multi) RunWorkflow(ctx context.Context, owner, name string, dispatch dashboard.WorkflowDispatch) error {
+	t, err := routeWrite[dashboard.WorkflowRunner](m, owner, name)
+	if err != nil {
+		return err
+	}
+
+	return t.RunWorkflow(ctx, owner, name, dispatch)
 }
 
 // ListAdvisories implements dashboard.AdvisoryLister.
@@ -312,6 +367,16 @@ func (m *Multi) ReadPullRequestState(ctx context.Context, owner, name string, nu
 	}
 
 	return t.ReadPullRequestState(ctx, owner, name, number)
+}
+
+// ReadQueueExit implements dashboard.QueueExitReader.
+func (m *Multi) ReadQueueExit(ctx context.Context, owner, name string, number int) (dashboard.QueueExit, bool, error) {
+	t, err := routeTo[dashboard.QueueExitReader](m, owner, name)
+	if err != nil {
+		return dashboard.QueueExit{}, false, err
+	}
+
+	return t.ReadQueueExit(ctx, owner, name, number)
 }
 
 // ClosePullRequest implements dashboard.PullRequestCloser.

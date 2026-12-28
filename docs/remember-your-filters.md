@@ -17,6 +17,9 @@ Text typed in the title search or the hide-titles pattern is sent half a second
 after the last key, and at once when you leave the page. The title search stops
 at 200 characters.
 
+Whether the filters are open above phone width is remembered too, in this
+browser only.
+
 Not remembered: the page you were on, the page size, the open **Filters** sheet
 on a phone, held updates, open menus and pop-ups, the hidden pull requests
 panel and the expanded rows on Branches.

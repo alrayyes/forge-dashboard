@@ -455,6 +455,7 @@ func run() error {
 	drain.OnStart(func() { recordDraining(ctx, serverEvents, version) })
 	deps := api.Deps{
 		Push:               pushService,
+		ScheduledRuns:      newScheduledRunNotify(settingsStore, pushService),
 		Drain:              &drain,
 		Version:            version,
 		AuthService:        authService,
@@ -495,16 +496,45 @@ func run() error {
 	deps.ForgejoOAuth.SetRenewalRecorder(renewalFailureEvents{serverEvents})
 	deps.GitHubOAuth.SetRenewalRecorder(renewalFailureEvents{serverEvents})
 	// Read at the time of each request, so a login saved later is seen.
-	pushService.SetOwnLogins(func(ctx context.Context, forge dashboard.Forge) string {
+	ownLogin := func(ctx context.Context, forge dashboard.Forge) string {
 		return api.OwnLogin(ctx, deps, forge)
+	}
+	pushService.SetOwnLogins(ownLogin)
+	service.SetOwnLogins(ownLogin)
+	ownPRs := newOwnPRNotify(settingsStore, pushService, ownLogin)
+	deployments := newDeploymentNotify(settingsStore, pushService, processStart)
+	service.SetSnapshotObserver(func(snap dashboard.Snapshot) {
+		ownPRs.Observe(snap)
+		deployments.Observe(snap)
 	})
+	go ownPRs.Run(ctx)
+	go deployments.Run(ctx)
+	access := newAccessNotify(pushService)
+	settingsStore.OnAccessChange(access.Observe)
+	go access.Run(ctx)
+	// The reader builds its source at each call, from what deps holds by then.
+	deps.Approvals = newApprovalNotify(settingsStore, pushService,
+		func(ctx context.Context, forge dashboard.Forge) (dashboard.ApprovalReader, bool) {
+			return api.ApprovalReaderFor(ctx, deps, forge)
+		})
 	appRuntime := newGitHubAppRuntime(settingsStore, githubApp, deps.GitHubOAuth)
 	deps.GitHubAppRuntime = appRuntime
 	deps.GitHubAppVerifier = githubAppVerifier{inner: github.NewAppVerifier(githubAPIBaseURL)}
 	deps.GitHubAppCreator = githubAppCreator{inner: github.NewAppManifests(githubAPIBaseURL)}
-	deps.BuildSources = buildSourcesWith(&githubCacheSet{linked: deps.GitHubOAuth, ownBot: appRuntime.ownBot, clientFailures: newAppClientFailures(serverEvents, time.Now)}, authStore, requestLogWriter, appRuntime.app, deps.APIStats, deps.ForgejoOAuth)
+	installationReads := actionsBilling{baseURL: githubAPIBaseURL, recorder: requestlog.NewSQLiteRecorder(authStore, requestlog.WithWriter(requestLogWriter)), stats: deps.APIStats}
+	deps.ActionsBilling = installationReads
+	deps.AccessTokens = accessTokens{installationReads}
+	deps.BuildSources = buildSourcesWith(&githubCacheSet{linked: deps.GitHubOAuth, ownBot: appRuntime.ownBot, clientFailures: newAppClientFailures(serverEvents, time.Now)}, authStore, requestLogWriter, appRuntime.app, deps.APIStats, deps.ForgejoOAuth, deps.ScheduledRuns)
 
-	startDashboardAtBoot(ctx, settingsStore, deps.BuildSources, service)
+	startDashboardAtBoot(ctx, settingsStore, func(c settings.Credentials) []dashboard.Source {
+		sources := deps.BuildSources(c)
+		for _, source := range sources {
+			deployments.connectedAtStart(source.Forge())
+		}
+
+		return sources
+	}, service)
+	startWaitingWatch(ctx, &deps)
 	slog.Info("starting", "version", version, "addr", addr, "refreshInterval", refreshInterval, "ciPollInterval", ciPollInterval)
 
 	err = serveRecorded(ctx, serverEvents, version, processStart, func(ctx context.Context) error {
@@ -513,6 +543,17 @@ func run() error {
 	flushEvents(serverEvents.Done())
 
 	return err
+}
+
+// startWaitingWatch notifies of what only a forge read can tell. It shares what
+// it reads with the pages, so call it before the server is built from deps.
+func startWaitingWatch(ctx context.Context, deps *api.Deps) {
+	deps.RunnerWatch = &dashboard.RunnerWatch{}
+	deps.MirrorReads = api.NewMirrorReads()
+	deps.NoticeReads = api.NewNoticeReads()
+	deps.TokenReads = api.NewTokenReads()
+	deps.ReportDelivered = api.NewNudge()
+	go api.NewWaitingWatch(*deps).Run(ctx)
 }
 
 // resolveIntervals reads how often to refresh everything and how often to poll
@@ -885,17 +926,18 @@ func (c *githubCacheSet) forApp(appID int64) *githubCaches {
 // a saved or removed App applies to the next one with no restart. The caches
 // start over when the App's ID changes (#5337).
 func buildSourcesFor(authStore *auth.Store, requestLogWriter *requestlog.Writer, app func() (int64, []byte), stats *apistats.Counters, linked *oauth.Forgejo, linkedGitHub *oauth.GitHub) func(c settings.Credentials) []dashboard.Source {
-	return buildSourcesWith(&githubCacheSet{linked: linkedGitHub}, authStore, requestLogWriter, app, stats, linked)
+	return buildSourcesWith(&githubCacheSet{linked: linkedGitHub}, authStore, requestLogWriter, app, stats, linked, nil)
 }
 
 // buildSourcesWith is buildSourcesFor with the cache set it resets given, so a
 // test can watch it.
-func buildSourcesWith(cacheSet *githubCacheSet, authStore *auth.Store, requestLogWriter *requestlog.Writer, app func() (int64, []byte), stats *apistats.Counters, linked *oauth.Forgejo) func(c settings.Credentials) []dashboard.Source {
+func buildSourcesWith(cacheSet *githubCacheSet, authStore *auth.Store, requestLogWriter *requestlog.Writer, app func() (int64, []byte), stats *apistats.Counters, linked *oauth.Forgejo, scheduled dashboard.ScheduledRunRecorder) func(c settings.Credentials) []dashboard.Source {
 	linkedGitHub := cacheSet.linked
 	scanner := newAdvisoryScanner(os.Getenv("OSV_ADVISORIES"), slog.Default())
 	// One cache for every client this closure builds: a login or a settings
 	// save builds new clients, and they pick up what the old ones learned.
 	advisoryCache := forgejo.NewAdvisoryCache()
+	noticeCache := forgejo.NewNoticeCache()
 	// One status page reader too, so a burst of failing clients makes one
 	// request (#3633).
 	status := githubstatus.New(githubStatusURL, nil)
@@ -912,7 +954,7 @@ func buildSourcesWith(cacheSet *githubCacheSet, authStore *auth.Store, requestLo
 			sources = append(sources, src)
 		}
 
-		if src := buildForgejoSource(c, forgejoDeps{recorder: recorder, scanner: scanner, cache: advisoryCache, stats: stats, linked: linked}); src != nil {
+		if src := buildForgejoSource(c, forgejoDeps{recorder: recorder, scanner: scanner, cache: advisoryCache, notices: noticeCache, stats: stats, linked: linked, scheduled: scheduled}); src != nil {
 			sources = append(sources, src)
 		}
 
@@ -925,8 +967,11 @@ type forgejoDeps struct {
 	recorder requestlog.Recorder
 	scanner  forgejo.AdvisoryScanner
 	cache    *forgejo.AdvisoryCache
+	notices  *forgejo.NoticeCache
 	stats    *apistats.Counters
 	linked   *oauth.Forgejo
+	// scheduled keeps the scheduled runs a client's reads see.
+	scheduled dashboard.ScheduledRunRecorder
 }
 
 // buildForgejoSource is the Forgejo source c asks for, or nil: it takes a
@@ -953,7 +998,9 @@ func buildForgejoSource(c settings.Credentials, d forgejoDeps) dashboard.Source 
 	}
 
 	client.SetAdvisoryScanner(d.scanner)
+	client.SetScheduledRunRecorder(d.scheduled)
 	client.ShareAdvisoryCache(d.cache)
+	client.ShareNoticeCache(d.notices, c.ForgejoAccount)
 	client.SetStats(d.stats, credential)
 	if c.WebhookToken != "" {
 		client.SetWebhookPath("/api/webhooks/forgejo/" + c.WebhookToken)

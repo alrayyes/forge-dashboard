@@ -26,10 +26,12 @@ func TestDashboardStream_ACountAloneSendsTheBranchRowAndAddsNothingThatNeedsYou(
 	var before map[string]any
 	require.Eventually(t, func() bool {
 		before = fetchDashboard(t, srvURL, sessionCookie)
-		page, _ := before["mainBranchPage"].(map[string]any)
+		page, _ := before["mainBranches"].(map[string]any)
 		rows, _ := page["branches"].([]any)
 
-		return len(rows) == 1
+		_, counted := needsYouOf(before)
+
+		return len(rows) == 1 && counted
 	}, pollBudget, 10*time.Millisecond)
 
 	req, err := http.NewRequest(http.MethodGet, srvURL+"/api/v1/dashboard/stream", nil)

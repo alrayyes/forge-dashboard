@@ -15,6 +15,7 @@ const noop = () => {};
 const clears = {
   status: noop,
   forge: noop,
+  needs: noop,
   advisories: noop,
   release: noop,
   query: noop,
@@ -89,6 +90,7 @@ test('each reset clears only its own filter', () => {
     {
       status: () => cleared.push('status'),
       forge: () => cleared.push('forge'),
+      needs: noop,
       advisories: noop,
       release: noop,
       query: noop,

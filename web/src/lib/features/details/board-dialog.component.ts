@@ -88,6 +88,7 @@ function page() {
       option: () => null,
       autoMerge: () => undefined,
       armedWords: () => null,
+      stoppedReasonId: () => undefined,
       inlineLines: () => null,
       ownFailureLines: () => [],
       conflict: () => state.conflict,

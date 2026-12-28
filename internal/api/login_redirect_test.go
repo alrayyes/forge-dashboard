@@ -22,6 +22,7 @@ func TestLoginPage_WithASession_GoesOnToNext(t *testing.T) {
 		"/releases.html":               "/releases.html",
 		"/bots.html":                   "/bots.html",
 		"/issues.html":                 "/issues.html",
+		"/needs-you.html?notice=a":     "/needs-you.html?notice=a",
 		"/insights.html":               "/insights.html",
 		"/milestones.html":             "/milestones.html",
 		"/settings.html":               "/settings.html",

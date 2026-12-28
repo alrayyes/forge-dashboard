@@ -3,6 +3,7 @@ import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import generated from '../../../tests/generated/forge-capabilities.json';
 import Insights from '../routes/(app)/insights/+page.svelte';
+import { closedKindOf, compactClosed } from './closed-compact-fixture';
 import Dashboard from './Dashboard.svelte';
 import {
   resetDashboardRead,
@@ -103,10 +104,7 @@ beforeEach(async () => {
     if (path === '/api/v1/settings/filter-state')
       return Promise.resolve(json({}));
     // Insights reads what has closed; nothing has.
-    if (path.endsWith('/closed'))
-      return Promise.resolve(
-        json({ items: [], windowDays: 90, filling: false }),
-      );
+    if (closedKindOf(path)) return Promise.resolve(compactClosed(path, []));
     unstubbed.push(`${init?.method ?? 'GET'} ${path}`);
     return Promise.resolve(json({ error: 'not stubbed' }, 404));
   }) as typeof fetch;

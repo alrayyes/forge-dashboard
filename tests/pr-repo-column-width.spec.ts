@@ -93,7 +93,7 @@ const ISSUES = [NAME_34, OTHER_34, 'demo/api', TOO_LONG].map((repo, i) => ({
   updatedAt: new Date(Date.now() - (i + 1) * 1000).toISOString(),
 }));
 
-// A stack four deep, the most the list indents, all with the same long name.
+// A stack four deep, all with the same long name.
 const STACK = [1, 2, 3, 4].map((position) =>
   pr(position, NAME_34, {
     stack: { position, size: 4 },
@@ -117,13 +117,11 @@ async function open(
     path = '/pull-requests.html',
     groupBy = '',
     stacked = false,
-    stackOver = {},
     mixed = false,
   }: {
     path?: string;
     groupBy?: string;
     stacked?: boolean;
-    stackOver?: Record<string, unknown>;
     // Rows with and without a comment pill and an action, as a real list has.
     mixed?: boolean | 'bare';
   } = {},
@@ -137,8 +135,7 @@ async function open(
         : PRS;
   // A row with an empty comment or action column is a grid of its own, whose
   // repository column takes what that frees (#5126). These pin the list's own
-  // column, so they fill both. The stack stays as it is, and so covers rows of
-  // their own grid under an indent.
+  // column, so they fill both. The stack stays as it is.
   const filled = base.map((p, i) =>
     mixed && (mixed === 'bare' || i % 2)
       ? { ...p, allowedActions: [] }
@@ -153,7 +150,6 @@ async function open(
           author: base[0].author,
           kind: (base[0] as { kind?: string }).kind,
           title: base[0].title.replace(/\d(?=\)?$)/, String(p.number)),
-          ...stackOver,
         })),
         { ...base[2], number: 5, url: 'https://example.com/pull/5' },
       ]
@@ -195,10 +191,11 @@ async function open(
     await page.locator('#shared-group-select').selectOption(groupBy);
     await expect(page.locator('.group-heading').first()).toBeVisible();
   }
-  // A grouped list leaves the logo with the name to the heading (#5857).
+  // A grouped list leaves the logo with the name to the heading (#5857), and a
+  // stack's steps leave both to the stack's header.
   await expect(
     page.locator('#pr-rows .repo-logo, #issue-rows .repo-logo'),
-  ).toHaveCount(groupBy ? 0 : prs.length);
+  ).toHaveCount(groupBy ? 0 : stacked ? 1 : prs.length);
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -282,8 +279,8 @@ for (const [view, options, narrow] of VIEWS) {
   });
 }
 
-// A stacked row is indented by its depth, and the indent comes out of the repo
-// column, so the rows' titles still start at one x.
+// A stack's rows show a step number where the others show the repository name,
+// so the rows' titles still start at one x.
 for (const [view, options] of VIEWS.slice(0, 4)) {
   for (const width of [1920, 2560]) {
     // A grouped list leaves the name to the heading.
@@ -305,102 +302,6 @@ for (const [view, options] of VIEWS.slice(0, 4)) {
           expect(r.title).toBeGreaterThanOrEqual(439.5);
       });
     }
-  }
-}
-
-// A grouped list keeps its repo cell for the mark, so a stack's band starts
-// where it does in a flat list: with the cell, not with the title (#8382).
-test('grouped by repository: a stack band starts like a flat list at 1280px', async ({
-  page,
-}) => {
-  const bandOffsets = async (options: { groupBy?: 'repo' }) => {
-    await open(page, 1280, { ...options, stacked: true });
-    const rows = page.locator('#pr-rows .row:has(> .stack-band)');
-    await expect(rows).toHaveCount(4);
-    return rows.evaluateAll((all) =>
-      all.map((row) => {
-        const left = (selector: string) =>
-          (row.querySelector(selector) as HTMLElement).getBoundingClientRect()
-            .left;
-        return Math.round(left(':scope > .stack-band') - left('.title-cell'));
-      }),
-    );
-  };
-  const flat = await bandOffsets({});
-  const grouped = await bandOffsets({ groupBy: 'repo' });
-  expect(grouped).toEqual(flat);
-});
-
-// The room a row's repository name has, from where it starts to the end of the
-// column, and where the row and its title start.
-function nameRooms(page: Page) {
-  return page.locator('#pr-rows .row').evaluateAll((rows) =>
-    rows.map((row) => {
-      const box = (selector: string) =>
-        (row.querySelector(selector) as HTMLElement).getBoundingClientRect();
-      return {
-        room: box('.repo').right - box('.repo-name').left,
-        left: row.getBoundingClientRect().left,
-        title: box('.title-cell').left,
-        titleWidth: box('.title-cell').width,
-        author: box('.author').left,
-        overflow:
-          document.documentElement.scrollWidth -
-          document.documentElement.clientWidth,
-      };
-    }),
-  );
-}
-
-// The indent of a stack three deep left its name about 37px under 1600px, where
-// the column doesn't grow, and ate into what it grew by until about 1890px.
-// Short names, so that a row with an empty column can't pass on the room a long
-// name asks for (#5126).
-// https://github.com/alrayyes/forge-dashboard/issues/5137
-const SHARED_COLUMNS = { reviewComments: 2, unresolvedThreads: 1 };
-for (const [rows, over] of [
-  ['rows with every column filled', SHARED_COLUMNS],
-  ['rows with an empty column', {}],
-] as const) {
-  for (const width of [1280, 1440, 1600, 1750]) {
-    test(`${rows}: a stack three deep keeps its repository names at ${width}px`, async ({
-      page,
-    }) => {
-      await open(page, width);
-      const unstacked = (await nameRooms(page))[0].room;
-
-      await page.unrouteAll();
-      await open(page, width, {
-        stacked: true,
-        stackOver: { repo: 'demo/web', ...over },
-      });
-      const stack = page.locator('#pr-rows .stack-member > .row');
-      await expect(stack).toHaveCount(4);
-      await expect
-        .poll(async () =>
-          (await nameRooms(page))
-            .slice(0, 4)
-            .filter((r) => r.room < unstacked - 0.5),
-        )
-        .toEqual([]);
-      const measured = (await nameRooms(page)).slice(0, 4);
-      // Each step is still indented, and the columns after the name line up.
-      expect(
-        measured.map((r) => Math.round(r.left - measured[0].left)),
-      ).toEqual([0, 18, 36, 54]);
-      for (const column of ['title', 'author'] as const)
-        expect(new Set(measured.map((r) => Math.round(r[column]))).size).toBe(
-          1,
-        );
-      for (const r of measured)
-        expect(r.titleWidth).toBeGreaterThanOrEqual(150);
-      expect(measured[0].overflow).toBeLessThanOrEqual(0);
-
-      const results = await new AxeBuilder({ page })
-        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-        .analyze();
-      expect(results.violations).toEqual([]);
-    });
   }
 }
 

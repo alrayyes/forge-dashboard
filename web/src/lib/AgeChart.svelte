@@ -41,8 +41,8 @@
   {@attach chartHover}
 >
   {#each AGE_BUCKETS as bucket (bucket.key)}
-    {@const count = counts[bucket.key]}
-    {@const share = shareLabel(count, total)}
+    {const count = $derived(counts[bucket.key])}
+    {const share = $derived(shareLabel(count, total))}
     <div
       class="age-bar-row"
       data-age-bucket={bucket.key}

@@ -107,6 +107,17 @@ func autoMergeOn(pr PullRequest) bool {
 	return pr.AutoMergeEnabled != nil && *pr.AutoMergeEnabled
 }
 
+// forgesReadInFull are the forges whose missing pull requests can be taken as
+// gone.
+func forgesReadInFull(snap Snapshot) map[Forge]bool {
+	full := make(map[Forge]bool, len(snap.Forges))
+	for _, f := range snap.Forges {
+		full[f.Forge] = ClaimOf(ClaimState, f, true).State == ClaimConfirmed && !snap.PartlyRead(f.Forge)
+	}
+
+	return full
+}
+
 // staleAutoUpdateChoices are the keys of choices the pass can forget: those of a
 // pull request that is gone, and those that now equal their repo's setting.
 // Nothing is gone while its forge is unreachable, since an outage returns no
@@ -120,10 +131,7 @@ func autoMergeOn(pr PullRequest) bool {
 // while auto-merge is or may be on, which would otherwise turn updates back on.
 func staleAutoUpdateChoices(snap Snapshot, enabledRepos map[string]struct{}, overrides map[string]bool, botRebased, releases map[string]struct{}) []string {
 	open, armed := openAndArmedKeys(snap.PullRequests)
-	reachable := make(map[Forge]bool, len(snap.Forges))
-	for _, f := range snap.Forges {
-		reachable[f.Forge] = ClaimOf(ClaimState, f, true).State == ClaimConfirmed
-	}
+	reachable := forgesReadInFull(snap)
 
 	// A repo whose fetch failed is still listed, marked stale. Its missing
 	// pull requests say nothing about whether they are gone, and on the first

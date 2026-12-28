@@ -2,6 +2,7 @@
   import { defineMeta } from "@storybook/sveltekit";
   import axe from "axe-core";
   import { expect, userEvent, waitFor } from "storybook/test";
+  import { fromAction } from "svelte/attachments";
   import { copyButton } from "./copy-details.js";
   import type { FailureDetails } from "./feedback.js";
 
@@ -110,7 +111,11 @@
 
 {#snippet row()}
   <div id="host">
-    <div class="row-feedback-line" data-phase="failed" use:place={"row"}>
+    <div
+      class="row-feedback-line"
+      data-phase="failed"
+      {@attach fromAction(place, (): Host => "row")}
+    >
       <span>The forge refused this action and gave no reason.</span>
     </div>
   </div>
@@ -118,7 +123,10 @@
 
 {#snippet toast()}
   <div id="host">
-    <div class="feedback-toast" use:place={"toast"}>
+    <div
+      class="feedback-toast"
+      {@attach fromAction(place, (): Host => "toast")}
+    >
       <span>The forge refused this action and gave no reason.</span>
     </div>
   </div>
@@ -126,7 +134,10 @@
 
 {#snippet pipeline()}
   <div id="host">
-    <div class="pipeline-rerun-failure" use:place={"pipeline"}>
+    <div
+      class="pipeline-rerun-failure"
+      {@attach fromAction(place, (): Host => "pipeline")}
+    >
       <span>The forge refused this action and gave no reason.</span>
     </div>
   </div>

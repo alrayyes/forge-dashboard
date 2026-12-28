@@ -3,7 +3,7 @@
 # internal/api/static before the Go build stage below, not after.
 # scripts/sync-web-build.sh does the merge; see its own header comment
 # for why it's a merge and not a directory replace.
-FROM oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643 AS web-build
+FROM oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d AS web-build
 
 WORKDIR /src
 
@@ -28,7 +28,7 @@ RUN bun run --filter web build && ./scripts/sync-web-build.sh
 # the runtime stage. Distroless because the build is static — there's no libc
 # to bring along, and nothing left in the image to exec into if it's ever
 # reached from outside.
-FROM golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f AS build
+FROM golang:1.27.5-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e AS build
 
 WORKDIR /src
 

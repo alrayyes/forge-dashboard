@@ -60,6 +60,17 @@ func TestGetReleaseDetails_ReturnsTheTitleAndNotes(t *testing.T) {
 	}, details)
 }
 
+func TestGetReleaseDetails_CarriesThePublisherAsTheAuthor(t *testing.T) {
+	t.Parallel()
+
+	details, err := releaseByTag(t, publishedReleaseBody(map[string]any{
+		"author": map[string]any{"login": "demo-a", "avatar_url": "https://x/avatars/1"},
+	}))
+
+	require.NoError(t, err)
+	assert.Equal(t, &dashboard.Person{Login: "demo-a", AvatarURL: "https://x/avatars/1"}, details.Author)
+}
+
 func TestGetReleaseDetails_CapsLongNotes(t *testing.T) {
 	t.Parallel()
 

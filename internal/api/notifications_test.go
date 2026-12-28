@@ -85,7 +85,7 @@ func TestNotificationsPut_ThenGet_RoundTrips(t *testing.T) {
 	t.Parallel()
 	srv, _ := newNotificationsServer(t)
 	cookie, _, _ := registerViaRealCeremony(t, srv)
-	body := `{"branchRed":false,"branchGreen":true,"reviewRequested":false,"securityAlert":true,"runHeld":false}`
+	body := `{"branchRed":false,"branchGreen":true,"reviewRequested":false,"securityAlert":true,"runHeld":false,"scheduledRunFailed":true}`
 
 	put := doJSON(t, http.MethodPut, srv.URL+notificationsURL, body, cookie)
 	require.Equal(t, http.StatusOK, put.StatusCode)
@@ -95,7 +95,33 @@ func TestNotificationsPut_ThenGet_RoundTrips(t *testing.T) {
 	var got api.NotificationsResponse
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&got))
 
-	assert.Equal(t, push.Preferences{BranchGreen: true, SecurityAlert: true}, got.Events)
+	assert.Equal(t, push.Preferences{
+		BranchGreen: true, SecurityAlert: true, ScheduledRunFailed: true,
+		// Not in the body, so left as they were.
+		RunnerOffline: true, MirrorFailed: true,
+		OwnChangesRequested: true, OwnChecksFailed: true, OwnConflict: true, OwnDequeued: true,
+		MentionedOrAssigned: true,
+		DeploymentFailed:    true,
+		ActionsAllowanceLow: true, VulnerabilityReported: true,
+		AccessChanged:       true,
+		AccessTokenExpiring: true,
+	}, got.Events)
+}
+
+func TestNotificationsPut_AKindLeftOutKeepsItsChoice(t *testing.T) {
+	t.Parallel()
+	srv, _ := newNotificationsServer(t)
+	cookie, _, _ := registerViaRealCeremony(t, srv)
+
+	put := doJSON(t, http.MethodPut, srv.URL+notificationsURL, `{"branchRed":false}`, cookie)
+	defer func() { _ = put.Body.Close() }()
+	require.Equal(t, http.StatusOK, put.StatusCode)
+	var got api.NotificationsResponse
+	require.NoError(t, json.NewDecoder(put.Body).Decode(&got))
+
+	want := push.DefaultPreferences()
+	want.BranchRed = false
+	assert.Equal(t, want, got.Events)
 }
 
 func TestNotificationsPut_RefusesABodyThatIsNotChoices(t *testing.T) {

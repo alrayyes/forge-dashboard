@@ -76,7 +76,11 @@ test('each page keeps its own grouping, and Clear filters drops both', async ({
 
   await page.goto('/issues.html');
   await expect(groupBy(page)).toHaveValue('milestone');
-  await page.getByRole('button', { name: 'Clear filters' }).first().click();
+  // Grouping alone is no filter (#8687), so a search turns the button on.
+  const clear = page.getByRole('button', { name: 'Clear filters' }).first();
+  await expect(clear).toBeDisabled();
+  await page.locator('.filter-bar .col-filter[data-col="title"]').fill('Issue');
+  await clear.click();
   await expect(groupBy(page)).toHaveValue('');
   await expect(page.locator('.milestone-heading')).toHaveCount(0);
 });

@@ -55,9 +55,12 @@ func handleOfflineRunners(deps Deps) http.HandlerFunc {
 func readOfflineRunners(ctx context.Context, deps Deps) ([]OfflineRunner, openItems, *statusError) {
 	all := []dashboard.OfflineRunner{}
 	open := openItems{}
+	failed := false
 	for _, forge := range []dashboard.Forge{dashboard.ForgeGitHub, dashboard.ForgeForgejo} {
 		reader, repos, creds, ok, serr := followedForgeReader[dashboard.RunnerReader](ctx, deps, forge)
 		if serr != nil {
+			noteNeeds(ctx, deps, listOfflineRunners, nil, true)
+
 			return nil, nil, serr
 		}
 		if !ok {
@@ -70,6 +73,7 @@ func readOfflineRunners(ctx context.Context, deps Deps) ([]OfflineRunner, openIt
 		all = append(all, deps.RunnerWatch.Read(ctx, reader, forge, repos, func(repo string) string {
 			return base + "/" + repo + "/settings/actions/runners"
 		})...)
+		failed = failed || deps.RunnerWatch.Failed(forge, repos)
 		for repo, ids := range deps.RunnerWatch.Listed(forge, repos) {
 			open[hideRepo{forge, repo}] = ids
 		}
@@ -83,6 +87,10 @@ func readOfflineRunners(ctx context.Context, deps Deps) ([]OfflineRunner, openIt
 			NoRunnerOnline: o.NoRunnerOnline, HideID: o.ID,
 		})
 	}
+
+	noteNeeds(ctx, deps, listOfflineRunners, hiddenItems(settings.HiddenOfflineRunner, out, func(o OfflineRunner) (dashboard.Forge, string, string) {
+		return o.Forge, o.Repo, o.HideID
+	}), failed)
 
 	return out, open, nil
 }

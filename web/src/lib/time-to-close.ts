@@ -4,12 +4,13 @@
 // card only draws the answers (#7420).
 
 import type { Retyped, Schema } from './data/api.js';
+import type { Instant } from './data/instant.js';
 import { AGE_BUCKETS, bucketForAge } from './insights.js';
 
 type ClosedIssue = Schema<'ClosedIssue'>;
 
 // What the cards read of a closed issue or a closed pull request.
-type ClosedTimes = { createdAt: string; closedAt: string };
+type ClosedTimes = { createdAt: Instant; closedAt: Instant };
 export type ClosedItem = Retyped<
   'ClosedIssue',
   ClosedTimes & { closeReason?: ClosedIssue['closeReason'] }
@@ -17,7 +18,7 @@ export type ClosedItem = Retyped<
   Retyped<
     'ClosedPullRequest',
     // Pull requests only: null for one closed without merging.
-    ClosedTimes & { mergedAt?: string | null }
+    ClosedTimes & { mergedAt?: Instant | null }
   >;
 
 // The pills, longest last. The API keeps 90 days (`windowDays`), so 90 is the
@@ -77,16 +78,19 @@ function zoneOffset(ms: number, zone: string): number {
   return zoneClock(ms, zone).asUtc - Math.floor(ms / 1000) * 1000;
 }
 
-// Midnight starting the first of `days` whole calendar days in the zone, with
+// The start of the first of `days` whole calendar days in the zone, with
 // today the last of them (#7420). Not `now - days * 24h`: a day with a clock
-// change is not 24 hours long.
+// change is not 24 hours long. Where the clocks skip midnight, the day starts
+// at the first time it has.
 export function windowStart(now: number, days: number, zone: string): number {
   const { year, month, day } = zoneClock(now, zone);
   const midnight = Date.UTC(year, month - 1, day - (days - 1));
-  // The offset is read at the guess, then again at the answer, so a clock
-  // change between the two does not leave it an hour out.
-  const guess = midnight - zoneOffset(midnight, zone);
-  return midnight - zoneOffset(guess, zone);
+  // Midnight as each side of a nearby clock change would put it. The day starts
+  // at the earliest of the two that the zone already shows as that day.
+  const [first, second] = [midnight - DAY, midnight + DAY]
+    .map((near) => midnight - zoneOffset(near, zone))
+    .sort((a, b) => a - b);
+  return zoneClock(first, zone).asUtc >= midnight ? first : second;
 }
 
 type CloseRow = {
@@ -140,10 +144,12 @@ function shares(counts: number[], total: number): number[] {
 
 // The figures and ranges of how long each counted item was open, from
 // [opened, ended] pairs.
-function spread(counted: [string, string][]) {
+function spread(counted: [Instant, Instant][]) {
   // An end stamped before its creation is clock skew: no time at all.
   const times = counted
-    .map(([from, to]) => Math.max(0, Date.parse(to) - Date.parse(from)))
+    .map(([from, to]) =>
+      Math.max(0, new Date(to).getTime() - new Date(from).getTime()),
+    )
     .sort((a, b) => a - b);
 
   const counts = AGE_BUCKETS.map(() => 0);
@@ -177,7 +183,8 @@ export function timeToClose(
   const start = windowStart(now, days, zone);
   const counted = items.filter(
     (item) =>
-      item.closeReason !== 'not_planned' && Date.parse(item.closedAt) >= start,
+      item.closeReason !== 'not_planned' &&
+      new Date(item.closedAt).getTime() >= start,
   );
   return {
     ...spread(counted.map((item) => [item.createdAt, item.closedAt])),
@@ -195,10 +202,10 @@ export function timeToMerge(
   zone: string,
 ): TimeToClose {
   const start = windowStart(now, days, zone);
-  const merged: [string, string][] = [];
+  const merged: [Instant, Instant][] = [];
   let unmerged = 0;
   for (const item of items) {
-    if (Date.parse(item.mergedAt ?? item.closedAt) < start) continue;
+    if (new Date(item.mergedAt ?? item.closedAt).getTime() < start) continue;
     if (item.mergedAt) merged.push([item.createdAt, item.mergedAt]);
     else unmerged++;
   }

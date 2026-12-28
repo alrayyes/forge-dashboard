@@ -44,7 +44,9 @@ func loadGitHubApp(ctx context.Context, store githubAppStore) (githubAppIdentity
 		return githubAppIdentity{}, fmt.Errorf("read the saved GitHub App: %w", err)
 	}
 
-	if !found {
+	// An App being replaced that GitHub no longer knows can do nothing, so the
+	// board runs with none until the new one is saved.
+	if !found || saved.Replacing == settings.ReplacingOldAppGone {
 		return githubAppIdentity{}, nil
 	}
 

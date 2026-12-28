@@ -66,7 +66,9 @@ func (w *branchWatch) observe(c dashboard.BranchStatusChange) (branchEvent, time
 	case dashboard.MainBranchPassed:
 		return w.passed(k, prior, c.At)
 	case dashboard.MainBranchAwaitingApproval:
-		if !w.held[k] {
+		// A deployment review is announced from its delivery, which can tell
+		// whose it is.
+		if !c.Review && !w.held[k] {
 			w.held[k] = true
 
 			return branchRunHeld, 0
@@ -153,6 +155,10 @@ func (s *Service) send(ctx context.Context, c dashboard.BranchStatusChange, even
 func branchTag(c dashboard.BranchStatusChange) string {
 	return "branch:" + string(c.Forge) + ":" + c.Repo
 }
+
+// needsYouURL opens the page of what needs the person, where a line with no
+// place on the Branches page is.
+const needsYouURL = "/needs-you.html"
 
 // branchURL opens the Branches page filtered to the repository's row. The
 // page's address filter ignores a repository named without its forge.

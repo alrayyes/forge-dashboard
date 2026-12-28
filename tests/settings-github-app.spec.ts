@@ -31,6 +31,7 @@ const status = (over: Record<string, unknown>) => ({
   savedUnreadable: false,
   publicAddress: true,
   urls: { homepage: '', callback: '', setup: '' },
+  replacement: null,
   ...over,
 });
 
@@ -80,7 +81,9 @@ for (const [width, scheme] of [
     await page.goto('/settings.html#connections');
 
     const section = page.locator('.github-app');
-    await expect(section.getByText('demo-forge-board')).toBeVisible();
+    await expect(
+      section.getByText('demo-forge-board', { exact: true }),
+    ).toBeVisible();
     await expectNoViolations(page);
 
     await section.getByRole('button', { name: 'Remove saved app' }).click();
@@ -194,6 +197,7 @@ test('the app card waits for the settings to be read', async ({ page }) => {
 
 for (const [width, scheme] of [
   [390, 'light'],
+  [768, 'light'],
   [1280, 'dark'],
 ] as const) {
   test(`an app entered by hand is checked, marked and saved, ${width}px ${scheme}`, async ({
@@ -204,9 +208,13 @@ for (const [width, scheme] of [
     const methods = await answerApp(page, status({ app: null }), undefined, {
       code: 400,
       json: {
-        error: 'The private key does not belong to this App ID.',
+        error: 'GitHub did not accept privateKey for this clientId.',
         field: 'privateKey',
       },
+    });
+    const sent: unknown[] = [];
+    page.on('request', (request) => {
+      if (request.method() === 'PUT') sent.push(request.postDataJSON());
     });
     await page.goto('/settings.html#connections');
 
@@ -220,21 +228,23 @@ for (const [width, scheme] of [
     );
     await expectNoViolations(page);
 
+    // No App ID to type: GitHub says it (#8409).
+    await expect(section.getByLabel('App ID')).toHaveCount(0);
+
     // Nothing typed: every field says so, beside itself, and none is sent.
     await section.getByRole('button', { name: 'Save GitHub App' }).click();
-    await expect(section.getByLabel('App ID')).toBeFocused();
-    await expect(section.getByLabel('App ID')).toHaveAttribute(
+    await expect(section.getByLabel('Client ID')).toBeFocused();
+    await expect(section.getByLabel('Client ID')).toHaveAttribute(
       'aria-invalid',
       'true',
     );
-    await expect(section.getByLabel('App ID')).toHaveAccessibleDescription(
-      /Enter the App ID/,
+    await expect(section.getByLabel('Client ID')).toHaveAccessibleDescription(
+      /Enter the Client ID/,
     );
     expect(methods).toEqual(['GET']);
     await expectNoViolations(page);
 
     // The server refuses the key: the message sits beside the key.
-    await section.getByLabel('App ID').fill('42');
     await section.getByLabel('Client ID').fill('Iv1.demo');
     await section.getByLabel('Client secret').fill('shh');
     await section
@@ -245,9 +255,18 @@ for (const [width, scheme] of [
     await section.getByRole('button', { name: 'Save GitHub App' }).click();
     await expect(section.getByLabel('Private key')).toBeFocused();
     await expect(section.getByLabel('Private key')).toHaveAccessibleDescription(
-      /does not belong to this App ID/,
+      /did not accept Private key for this Client ID/,
     );
     expect(methods).toEqual(['GET', 'PUT']);
+    expect(sent).toEqual([
+      {
+        clientId: 'Iv1.demo',
+        clientSecret: 'shh',
+        privateKey:
+          '-----BEGIN RSA PRIVATE KEY-----\nabc\n-----END RSA PRIVATE KEY-----',
+        webhook: false,
+      },
+    ]);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -286,7 +305,15 @@ for (const [width, scheme] of [
           id: 1,
           accountLogin: 'an-organization-with-a-very-long-demo-name',
           settingsUrl: '',
-          missingPermissions,
+          missingPermissions: [
+            ...missingPermissions,
+            {
+              name: 'issues',
+              required: 'write',
+              granted: 'read',
+              optional: false,
+            },
+          ],
         },
         {
           id: 2,
@@ -316,27 +343,27 @@ for (const [width, scheme] of [
     await page.goto('/settings.html#connections');
 
     const section = page.locator('.github-app');
+    const warning = section.getByRole('group', { name: 'Required: 2 missing' });
+    // The first list is the permissions; the second is the steps.
     await expect(
-      section
-        .getByText('Pull requests: needs write access, has read access')
-        .first(),
-    ).toBeVisible();
-    await expect(
-      section.getByText('Checks: needs read access, has no access').first(),
-    ).toBeVisible();
+      warning.getByRole('list').first().getByRole('listitem'),
+    ).toHaveText([/Pull requests.*Needs write/s, /Checks.*Needs read/s]);
     await expect(
       section.getByText(/globex-demo: its permissions couldn't be checked/),
     ).toBeVisible();
-    // Optional permissions are not warned about: not in the warning, nor in an
-    // installation's list. They have their own quiet note.
+    // Optional permissions are not warned about: they have their own quiet box.
+    // The installation's block leaves out the three the app itself lacks.
+    await expect(warning.getByText('Workflows')).toHaveCount(0);
     await expect(
       section
-        .locator('#github-app-missing, .note:not(#github-app-optional)')
-        .getByText(/Workflows/),
-    ).toHaveCount(0);
-    await expect(
-      section.locator('#github-app-optional').getByText(/Workflows/),
-    ).toBeVisible();
+        .locator('#github-app-optional')
+        .getByRole('list')
+        .first()
+        .getByRole('listitem'),
+    ).toHaveText([/Workflows.*Needs write/s]);
+    await expect(section.getByText(/not accepted on/)).toHaveText([
+      /Required: 1 not accepted on an-organization-with/,
+    ]);
     await expect(
       section.getByText(/The webhook could not be set/),
     ).toBeVisible();

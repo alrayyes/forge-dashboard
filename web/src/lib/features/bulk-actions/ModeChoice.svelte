@@ -7,13 +7,14 @@ app's tap floor (style.css).
 <script lang="ts">
   let {
     name,
-    keeping,
+    choice,
     keepLabel,
     nothing,
     onpick,
   }: {
     name: string;
-    keeping: boolean;
+    /** True to keep, false for once, undefined while neither is chosen. */
+    choice: boolean | undefined;
     keepLabel: string;
     /** What there is nothing of to do once, or undefined where there is. */
     nothing?: "update" | "rebase";
@@ -27,7 +28,7 @@ app's tap floor (style.css).
     <input
       type="radio"
       {name}
-      checked={!keeping}
+      checked={choice === false}
       disabled={nothing !== undefined}
       onchange={() => onpick(false)}
     />
@@ -37,7 +38,7 @@ app's tap floor (style.css).
     <input
       type="radio"
       {name}
-      checked={keeping}
+      checked={choice === true}
       onchange={() => onpick(true)}
     />
     {keepLabel}

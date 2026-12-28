@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { createBoardHolds } from './board-holds.js';
 
 // What holds a list update back (#6989), against a real document.
@@ -43,7 +43,21 @@ afterEach(() => {
   stop?.();
   stop = undefined;
   document.body.innerHTML = '';
+  document.body.removeAttribute('style');
+  window.scrollTo(0, 0);
+  vi.useRealTimers();
 });
+
+const press = (pointerType: string) => {
+  for (const type of ['pointerdown', 'pointerup'])
+    document.body.dispatchEvent(
+      new PointerEvent(type, { pointerType, bubbles: true }),
+    );
+};
+
+const bothLists =
+  '<ul id="issue-rows"><li><button>Issue</button></li></ul>' +
+  '<div id="pr-rows"><button>Pull</button></div>';
 
 test('a row action in flight freezes the board', () => {
   const { made, rows } = holds();
@@ -87,6 +101,84 @@ test('the pull request list is held while a control in it has focus', () => {
   expect(made.pullsHeld()).toBe(true);
   document.querySelector<HTMLElement>('#out')?.focus();
   expect(made.pullsHeld()).toBe(false);
+});
+
+test('a scrolled page holds no list', () => {
+  document.body.style.minHeight = '4000px';
+  window.scrollTo(0, 600);
+  const { made } = holds();
+  stop = () => made.pointer.stop();
+  expect(window.scrollY).toBeGreaterThan(8);
+  expect(made.issuesHeld()).toBe(false);
+  expect(made.pullsHeld()).toBe(false);
+});
+
+test.each(['mouse', 'touch'])(
+  'focus a %s press left on a row holds neither list, until a key is pressed',
+  (pointerType) => {
+    vi.useFakeTimers();
+    document.body.innerHTML = bothLists;
+    const { made } = holds();
+    stop = () => made.pointer.stop();
+    press(pointerType);
+    vi.advanceTimersByTime(1500);
+    document.querySelector<HTMLElement>('#issue-rows button')?.focus();
+    expect(made.issuesHeld()).toBe(false);
+    document.querySelector<HTMLElement>('#pr-rows button')?.focus();
+    expect(made.pullsHeld()).toBe(false);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
+    expect(made.pullsHeld()).toBe(true);
+    // A modifier held with a click is not moving by keyboard.
+    press('mouse');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift' }));
+    expect(made.pullsHeld()).toBe(false);
+  },
+);
+
+test.each([
+  'class="label-more"',
+  'class="info-button"',
+  'aria-haspopup="menu"',
+])('an open row pop-up (%s) holds its list', (attribute) => {
+  document.body.innerHTML = `<ul id="issue-rows"><li><button ${attribute} aria-expanded="true">a</button></li></ul><div id="pr-rows"><button ${attribute} aria-expanded="true">b</button></div>`;
+  const { made } = holds();
+  stop = () => made.pointer.stop();
+  expect(made.issuesHeld()).toBe(true);
+  expect(made.pullsHeld()).toBe(true);
+  for (const button of document.querySelectorAll('button'))
+    button.setAttribute('aria-expanded', 'false');
+  expect(made.issuesHeld()).toBe(false);
+  expect(made.pullsHeld()).toBe(false);
+});
+
+test('a click, which may close a pop-up, lets what waited land', () => {
+  vi.useFakeTimers();
+  const { made, settled } = holds();
+  stop = () => made.pointer.stop();
+  document.body.click();
+  vi.advanceTimersByTime(1);
+  expect(settled).toHaveLength(1);
+});
+
+// A label list also closes on scroll or resize, with no click and no key.
+test.each(['issue-rows', 'pr-rows'])(
+  'a pop-up closing by itself in #%s lets what waited land',
+  async (id) => {
+    document.body.innerHTML = `<div id="${id}"><button class="label-more" aria-expanded="true">+1</button></div>`;
+    const { made, settled } = holds();
+    stop = () => made.pointer.stop();
+    const button = document.querySelector('button');
+    button?.setAttribute('aria-expanded', 'false');
+    await expect.poll(() => settled.length).toBe(1);
+  },
+);
+
+test('pills unfolded in a row are not a pop-up and hold nothing', () => {
+  document.body.innerHTML =
+    '<ul id="issue-rows"><li><button class="linked-pr-more related-toggle" aria-expanded="true">Show fewer</button></li></ul>';
+  const { made } = holds();
+  stop = () => made.pointer.stop();
+  expect(made.issuesHeld()).toBe(false);
 });
 
 test('a landed list offers titles, or rebuilds the choices', () => {

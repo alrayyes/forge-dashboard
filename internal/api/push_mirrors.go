@@ -44,7 +44,7 @@ const (
 // signed-in session only: the address and the error of a mirror can name what
 // it signs in with, so MCP, API tokens, the snapshot and the logs never
 // carry them.
-func handlePushMirrors(deps Deps, reads *mirrorReads) http.HandlerFunc {
+func handlePushMirrors(deps Deps, reads *MirrorReads) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		mirrors, read, serr := readFollowedPushMirrors(r.Context(), deps, reads)
 		if serr == nil {
@@ -63,24 +63,28 @@ func handlePushMirrors(deps Deps, reads *mirrorReads) http.HandlerFunc {
 // the board follows and answers the failing ones. A repository the forge won't
 // list for this account draws nothing, and so does one whose read failed. read
 // is the repositories that answered.
-func readFollowedPushMirrors(ctx context.Context, deps Deps, reads *mirrorReads) (mirrors []dashboard.PushMirror, read []string, serr *statusError) {
+func readFollowedPushMirrors(ctx context.Context, deps Deps, reads *MirrorReads) (mirrors []dashboard.PushMirror, read []string, serr *statusError) {
 	reader, repos, _, ok, serr := followedForgeReader[dashboard.PushMirrorReader](ctx, deps, dashboard.ForgeForgejo)
 	if !ok {
+		noteNeeds(ctx, deps, listPushMirrors, nil, serr != nil)
+
 		return []dashboard.PushMirror{}, nil, serr
 	}
 
 	var (
-		mu  sync.Mutex
-		wg  sync.WaitGroup
-		out = []dashboard.PushMirror{}
-		sem = make(chan struct{}, mirrorReadParallel)
+		mu     sync.Mutex
+		wg     sync.WaitGroup
+		out    = []dashboard.PushMirror{}
+		sem    = make(chan struct{}, mirrorReadParallel)
+		failed bool
 	)
 	for _, full := range repos {
 		wg.Go(func() {
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			found, answered := readRepoPushMirrors(ctx, deps, reads, reader, full)
+			found, answered, broke := readRepoPushMirrors(ctx, deps, reads, reader, full)
 			mu.Lock()
+			failed = failed || broke
 			if answered {
 				read = append(read, full)
 			}
@@ -93,32 +97,43 @@ func readFollowedPushMirrors(ctx context.Context, deps Deps, reads *mirrorReads)
 		return cmp.Or(a.FailingSince.Compare(b.FailingSince), cmp.Compare(a.Repo, b.Repo), cmp.Compare(a.Host, b.Host))
 	})
 
+	items := hiddenItems(settings.HiddenPushMirror, out, func(m dashboard.PushMirror) (dashboard.Forge, string, string) {
+		return m.Forge, m.Repo, m.HideID
+	})
+	noteNeeds(ctx, deps, listPushMirrors, unlessUnread(items, read, failed), failed)
+
 	return out, read, nil
 }
 
-func readRepoPushMirrors(ctx context.Context, deps Deps, reads *mirrorReads, reader dashboard.PushMirrorReader, full string) ([]dashboard.PushMirror, bool) {
+// readRepoPushMirrors is one repository's failing mirrors. answered says the
+// forge listed them now. broke says the read failed, when the mirrors of the
+// last one that worked are given.
+func readRepoPushMirrors(ctx context.Context, deps Deps, reads *MirrorReads, reader dashboard.PushMirrorReader, full string) (failing []dashboard.PushMirror, answered, broke bool) {
 	owner, name, ok := splitFullName(full)
 	if !ok {
-		return nil, false
+		return nil, false, false
 	}
-	states, err := reads.read(ctx, reader, full, owner, name, false)
-	if err != nil {
-		// A refusal or a failed read says nothing of the mirrors, so the
-		// ledger keeps what it holds.
-		if !errors.Is(err, dashboard.ErrMirrorsUnavailable) {
-			slog.Warn("push mirrors read failed", "repo", full, "error", err)
+	states, err := reads.read(ctx, reader, full, owner, name, dashboard.FreshAdvisories(ctx))
+	switch {
+	case errors.Is(err, dashboard.ErrMirrorsUnavailable):
+		// A refusal says nothing of the mirrors, so the ledger keeps what it
+		// holds.
+		return nil, false, false
+	case err != nil:
+		slog.WarnContext(ctx, "push mirrors read failed", "repo", full, "error", err)
+		states, broke = reads.last(full), true
+		if states == nil {
+			return nil, false, true
 		}
-
-		return nil, false
 	}
-	failing, err := failingMirrors(ctx, deps, full, states)
+	failing, err = failingMirrors(ctx, deps, full, states)
 	if err != nil {
 		slog.Warn("push mirror ledger failed", "repo", full, "error", err)
 
-		return nil, false
+		return nil, false, true
 	}
 
-	return failing, true
+	return failing, !broke, broke
 }
 
 // failingMirrors turns the states of one repository's mirrors into the failing
@@ -162,7 +177,7 @@ type syncPushMirrorsRequest struct {
 // repository, then waits a few seconds for the forge to report how it went.
 // Forgejo syncs in the background and says nothing when it is done, so the
 // answer is read from the mirrors' own last-update times.
-func handleSyncPushMirrors(deps Deps, reads *mirrorReads) http.HandlerFunc {
+func handleSyncPushMirrors(deps Deps, reads *MirrorReads) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		target, ok := resolveMirrorSync(w, r, deps)
 		if !ok {
@@ -253,7 +268,7 @@ func answerSyncRefusal(w http.ResponseWriter, req syncPushMirrorsRequest, err er
 
 // awaitMirrorSync polls the repository's mirrors until each has been tried
 // again since before, or the wait is over.
-func awaitMirrorSync(ctx context.Context, deps Deps, reads *mirrorReads, reader dashboard.PushMirrorReader, t actionTarget, before []dashboard.PushMirrorState) PushMirrorSync {
+func awaitMirrorSync(ctx context.Context, deps Deps, reads *MirrorReads, reader dashboard.PushMirrorReader, t actionTarget, before []dashboard.PushMirrorState) PushMirrorSync {
 	wait := cmp.Or(deps.MirrorSyncWait, defaultMirrorSyncWait)
 	deadline := time.Now().Add(wait)
 	interval := max(wait/8, 5*time.Millisecond)

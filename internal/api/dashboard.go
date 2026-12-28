@@ -71,6 +71,9 @@ type repoDefaults struct {
 type dashboardResponse struct {
 	GeneratedAt time.Time               `json:"generatedAt"`
 	Forges      []dashboard.ForgeHealth `json:"forges"`
+	// ConnectedForges describes every forge the viewer is connected to, also
+	// one Forges has no entry for yet, so its rows can be drawn (#8921).
+	ConnectedForges []dashboard.ConnectedForge `json:"connectedForges"`
 	// SharedFailure is set only while every forge's latest refresh failed in
 	// the same window, and says whether that looks like this server's own
 	// fault (#4977). Omitted otherwise.
@@ -110,13 +113,9 @@ type dashboardResponse struct {
 	// WebhookOriginProblem is why no hook can be created while the public
 	// origin stays as it is (#4682), stated once instead of on every repo.
 	WebhookOriginProblem string `json:"webhookOriginProblem,omitempty"`
-	// MainBranchPage is what GET /api/v1/main-branches answers, so the Main branches
-	// page takes its rows from the same message as every other page and
-	// keeps no poll of its own.
-	MainBranchPage *mainBranchesResponse `json:"mainBranchPage,omitempty"`
-	// MainBranches is MainBranchPage under a name that assumes no page
-	// (#5256). The older name stays while an open page still reads it; the MCP
-	// tool leaves it out, so the rows are sent once.
+	// MainBranches is what GET /api/v1/main-branches answers, so the Main
+	// branches page takes its rows from the same message as every other page
+	// and keeps no poll of its own.
 	MainBranches mainBranchesResponse `json:"mainBranches"`
 	// HiddenDrafts is how many draft pull requests PullRequests leaves out
 	// (#791). Always serialized, and zero when the request included drafts.
@@ -445,6 +444,9 @@ type pullRequestView struct {
 	// Status is what the pull request is waiting on or blocked by, for one
 	// fixed place on a row (#1375). Null when nothing holds it back.
 	Status *dashboard.Status `json:"status"`
+	// ConflictNotice is the box for a conflict the forge hasn't confirmed
+	// (#8934). Absent otherwise.
+	ConflictNotice *dashboard.Notice `json:"conflictNotice,omitempty"`
 	// ReadyToMerge and NeedsReview are the Ready and Needs review quick
 	// filters' answers (#807), so a second client lists the same pull
 	// requests the page does.
@@ -579,7 +581,7 @@ func (b boardSettings) autoMergeStatus(pr dashboard.PullRequest) *dashboard.Auto
 		// went empty, say so for a few minutes, so the row doesn't go quiet
 		// without a reason (#1375).
 		if c, ok := b.autoMergeReport.Cancelled[settings.AutoMergeKey(string(pr.Forge), pr.Repo, pr.Number)]; ok {
-			return &dashboard.AutoMergeStatus{State: dashboard.AutoMergeStopped, Code: c.Refusal.Code, Message: c.Refusal.Message}
+			return new(dashboard.CancelledAutoMergeStatus(c.Refusal))
 		}
 
 		return nil
@@ -645,8 +647,7 @@ func buildDashboardResponse(ctx context.Context, deps Deps, snap dashboard.Snaps
 	resolveMentions(pullRequests, issues)
 	resolveTitles(pullRequests, snap.Issues, snap.PullRequests)
 
-	branches := board.mainBranchRows(snap.MainBranches)
-
+	branches, scheduledRead := board.scheduledBranchRows(ctx, deps.SettingsStore, snap)
 	repos := board.repoStatuses(snap.Repos)
 	done := firstRefreshDone(deps.Service)
 	// A snapshot with forges in it was either refreshed or restored from the
@@ -656,17 +657,21 @@ func buildDashboardResponse(ctx context.Context, deps Deps, snap dashboard.Snaps
 	shown := (done || len(snap.Forges) > 0) && !emptyUnread(snap)
 
 	counts := buildCountsByKind(pullRequests, openIssues)
-	counts.LeakedSecrets = deps.leaked.current(deps, snap.SecretAlertsRevision)
+	if shown {
+		counts.NeedsYou = deps.needs.current(ctx, deps, needsInputs{snap: snap, board: board, branches: branches, scheduledUnread: !scheduledRead})
+	}
+	counts.LeakedSecrets = deps.needs.leakedSecrets()
 	counts.Milestones = openMilestoneCount(ctx, deps, snap, board.ignored)
 	mainBranches := buildMainBranchesResponse(snap.GeneratedAt, snap.Forges, branches, snap.Repos)
 
 	return dashboardResponse{
-		GeneratedAt:    snap.GeneratedAt,
-		Forges:         dashboard.WithActionLocks(dashboard.WithCapabilities(snap.Forges), board.now),
-		SharedFailure:  dashboard.SharedFailureOf(snap.Forges),
-		PullRequests:   pullRequests,
-		Issues:         issues,
-		OpenIssueCount: openIssues,
+		GeneratedAt:     snap.GeneratedAt,
+		Forges:          dashboard.WithActionLocks(dashboard.WithCapabilities(snap.Forges), board.now),
+		SharedFailure:   dashboard.SharedFailureOf(snap.Forges),
+		ConnectedForges: dashboard.Describe(deps.Service.ConnectedForges()),
+		PullRequests:    pullRequests,
+		Issues:          issues,
+		OpenIssueCount:  openIssues,
 
 		FirstRefreshDone: shown,
 
@@ -675,7 +680,6 @@ func buildDashboardResponse(ctx context.Context, deps Deps, snap dashboard.Snaps
 		IgnoredTitlesSet:         filter.titlesSet,
 		NavCounts:                counts.byPage(),
 		CountsByKind:             counts,
-		MainBranchPage:           &mainBranches,
 		MainBranches:             mainBranches,
 		Repos:                    repos,
 		RepoDefaults:             repoDefaults{AutoUpdateBranch: board.autoUpdateBranch.Default, RebaseBots: board.rebaseBots.Default},
@@ -989,6 +993,7 @@ func (b boardSettings) pullRequestViews(prs []dashboard.PullRequest, view boardV
 			RefsIssues:      referencedIssues(pr),
 			ShippedIn:       b.shipped.For(pr.Forge, pr.Repo, pr.Number),
 			Status:          dashboard.PullRequestStatus(pr, actions),
+			ConflictNotice:  dashboard.ConflictNotice(pr),
 			ReadyToMerge:    dashboard.IsReadyToMerge(pr),
 			NeedsReview:     dashboard.NeedsReview(pr),
 			FailingCI:       dashboard.IsFailingCI(pr),
@@ -1000,6 +1005,7 @@ func (b boardSettings) pullRequestViews(prs []dashboard.PullRequest, view boardV
 			Queued:                b.waitingQueuedAction(pr),
 			Hidden:                isHidden,
 		}
+		item.MergeQueuePlace = item.MergeQueuePlace.Explained()
 		item.OutOfDate = pr.IsOutOfDate()
 		item.GreenBehindBase = item.countsAsBehind()
 		item.NavBehind, item.NavConflict = item.holdsBehind(), item.holdsConflict()
@@ -1531,10 +1537,14 @@ func writeSnapshot(w http.ResponseWriter, flusher http.Flusher, snap dashboard.S
 		}
 	}
 	hasGitHub := slices.ContainsFunc(snap.Repos, func(r dashboard.Repo) bool { return r.Forge == dashboard.ForgeGitHub })
-	if feed.needsYou(snap.SecretAlertsRevision, hasGitHub) && !writeEvent(w, flusher, "event: needsYou\n", []byte("{}")) {
+	digest := board.digest()
+	// Both are asked every time: each remembers what it last saw.
+	lists := feed.needsYou(snap.SecretAlertsRevision, hasGitHub)
+	scheduled := feed.scheduledMoved(digest.scheduled)
+	if (lists || scheduled) && !writeEvent(w, flusher, "event: needsYou\n", []byte("{}")) {
 		return false
 	}
-	for _, e := range feed.apply(board.digest()) {
+	for _, e := range feed.apply(digest) {
 		if !writeEvent(w, flusher, "event: "+e.name+"\n", e.data) {
 			return false
 		}

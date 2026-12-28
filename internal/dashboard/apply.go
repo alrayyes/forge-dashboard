@@ -110,6 +110,9 @@ type board struct {
 	// shownTitles is the title a proven delivery put on each subject's row, so
 	// that a read begun before it can't take it back.
 	shownTitles map[titleSubject]pendingFact
+	// queueSeen and queueDrops are the merge queue's memory (keepQueuePlaces).
+	queueSeen  map[queueKey]queueSeen
+	queueDrops map[queueKey]queueDrop
 	// shownLabels is the label set a proven delivery put on each subject's row,
 	// kept for the same reason.
 	shownLabels map[labelSubject]pendingFact
@@ -150,6 +153,8 @@ func newBoard() board {
 		settleWindow:  defaultSettleWindow,
 		rechecking:    make(map[string]recheck),
 		shownTitles:   make(map[titleSubject]pendingFact),
+		queueSeen:     make(map[queueKey]queueSeen),
+		queueDrops:    make(map[queueKey]queueDrop),
 		shownLabels:   make(map[labelSubject]pendingFact),
 		shownComments: make(map[string]pendingFact),
 		shownReleases: make(map[repoKey]pendingFact),
@@ -175,6 +180,8 @@ func (b board) clone() board {
 	b.settled = maps.Clone(b.settled)
 	b.rechecking = maps.Clone(b.rechecking)
 	b.shownTitles = maps.Clone(b.shownTitles)
+	b.queueSeen = maps.Clone(b.queueSeen)
+	b.queueDrops = maps.Clone(b.queueDrops)
 	b.shownLabels = maps.Clone(b.shownLabels)
 	b.shownComments = maps.Clone(b.shownComments)
 	b.shownReleases = maps.Clone(b.shownReleases)
@@ -426,6 +433,8 @@ func apply(b board, c change, at time.Time) (board, effects) {
 	next.compareFacts(at, func(pendingFact) (factAnswer, bool) { return factAnswer{}, false })
 	next.settleRechecking(at)
 	maps.DeleteFunc(next.shownTitles, func(_ titleSubject, p pendingFact) bool { return at.Sub(p.at) >= pendingLife })
+	maps.DeleteFunc(next.queueSeen, func(_ queueKey, s queueSeen) bool { return at.Sub(s.at) >= pendingLife })
+	maps.DeleteFunc(next.queueDrops, func(_ queueKey, d queueDrop) bool { return at.Sub(d.at) >= pendingLife })
 	maps.DeleteFunc(next.shownLabels, func(_ labelSubject, p pendingFact) bool { return at.Sub(p.at) >= pendingLife })
 	maps.DeleteFunc(next.shownComments, func(_ string, p pendingFact) bool { return at.Sub(p.at) >= pendingLife })
 	maps.DeleteFunc(next.shownReleases, func(_ repoKey, p pendingFact) bool { return at.Sub(p.at) >= pendingLife })
@@ -986,6 +995,7 @@ func (b *board) applyRemoval(c removal, at time.Time) effects {
 // and is kept past the window while such a read is left behind (#5067).
 func (b *board) withoutHeld(prs []PullRequest, issues []Issue, seq uint64, covered func(Forge, string, bool) bool, behind, open map[Forge]uint64, at time.Time) ([]PullRequest, []Issue) {
 	b.keepShownTitles(prs, issues, seq, at)
+	b.keepQueuePlaces(prs, seq, at)
 	b.keepShownLabels(prs, issues, seq, at)
 	b.keepShownComments(prs, issues, seq, at)
 	if len(b.settled) == 0 {

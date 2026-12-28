@@ -239,6 +239,7 @@ export function readCookieState(): SharedFilterState {
   dropUnknownAutoMerge(state);
   dropUnknownClosing(state);
   dropUnknownFrom(state);
+  dropUnknownNeeds(state);
   dropUnknownBlocked(state);
   dropNonStringTitleRule(state);
   dropRetiredKeys(state);
@@ -385,6 +386,12 @@ function dropUnknownAutoMerge(state: SharedFilterState): void {
 function dropUnknownFrom(state: SharedFilterState): void {
   const value = state.shared.from;
   if (value !== undefined && value !== 'outside') delete state.shared.from;
+}
+
+// The Show choice is only 'you' (#8877).
+function dropUnknownNeeds(state: SharedFilterState): void {
+  const value = state.shared.needs;
+  if (value !== undefined && value !== 'you') delete state.shared.needs;
 }
 
 // The Blocked choice is only 'can-start' or 'blocked' (#8047).
@@ -595,9 +602,10 @@ function shortText(text: string): string {
 }
 
 // How the pick reads in a sentence: a name and value for the text kinds, and
-// "filter" with the control's name for the date and CI kinds.
+// "filter" with the control's name for the date, CI and Needs you kinds.
 function heldPickPhrase(pick: HeldPick): string {
   const value = shortText(pick.text);
+  if (pick.key === 'needs') return 'filter "Needs you"';
   if (['created', 'updated'].includes(pick.key))
     return `filter "${FILTER_NAMES[pick.key]}: ${value}"`;
   return `${pick.name} "${value}"`;
@@ -1032,14 +1040,15 @@ export function applyServerState(
   dropUnknownAutoMerge(state);
   dropUnknownClosing(state);
   dropUnknownFrom(state);
+  dropUnknownNeeds(state);
   dropUnknownBlocked(state);
   dropNonStringTitleRule(state);
   dropRetiredKeys(state);
   trimPicks(state);
 }
 
-// True once nothing this page offers differs from the defaults: shared is
-// empty, no CI, merge or review pill, no title pattern, and hideDependencyDashboard is back
+// True once nothing this page offers differs from the defaults: shared holds no
+// filter (Group by is layout, #8687), no CI, merge or review pill, no title pattern, and hideDependencyDashboard is back
 // at its default-checked '1'. The refs pick counts only on its own page.
 export function filtersAreDefault(
   state: SharedFilterState,
@@ -1050,14 +1059,15 @@ export function filtersAreDefault(
   },
 ): boolean {
   return (
-    Object.keys(state.shared).every((k) =>
-      k === 'forge' ? !effectiveForge(state.shared[k]) : !state.shared[k],
+    Object.keys(state.shared).every(
+      (k) =>
+        !isFilter('shared', k) ||
+        (k === 'forge' ? !effectiveForge(state.shared[k]) : !state.shared[k]),
     ) &&
     !state.pr.ci &&
     !state.pr.merge &&
     !state.pr.review &&
     !state.pr.autoMerge &&
-    (page.pullsView || !state.view.issueGroup) &&
     !pickGroup(state, page.pullsView)[refsKey(page.pullsView)] &&
     (page.pullsView || !state.issue.blocked) &&
     // A saved pick this page does not offer is still a filter (#1620).

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import Branches from '../routes/(app)/+page.svelte';
@@ -6,9 +6,8 @@ import { resetDashboardRead } from './dashboard-read.svelte.js';
 import { resetForgeCapabilities } from './forges.js';
 import { teachShippedForges } from './forges-fixture.js';
 
-// The Main branches page puts "Needs you" above the branches: read with the
-// page, and read again whenever the stream may have missed a change. No server
-// behind it.
+// What needs the account has its own page. Branches keeps what a row says about
+// it, and says all is well from the branches alone. No server behind it.
 
 const realFetch = window.fetch;
 
@@ -61,44 +60,34 @@ const offlineRunner = {
 };
 
 let runners: (typeof offlineRunner)[] = [];
-let asked: [string, unknown][] = [];
 let rows: (typeof branch)[] = [branch];
-let alerts: (typeof alert & { hideId?: string; hidden?: boolean })[] = [];
+let alerts: (typeof alert)[] = [];
 let reports: (typeof vulnerabilityReport)[] = [];
-let mirrors: unknown[] = [];
+
+// What each read of the page answers with, as things stand.
+const reads: Record<string, () => Response> = {
+  '/api/v1/secret-alerts': () => Response.json({ alerts }),
+  '/api/v1/offline-runners': () => Response.json({ runners }),
+  '/api/v1/vulnerability-reports': () => Response.json({ reports }),
+  '/api/v1/main-branches': () =>
+    Response.json({
+      generatedAt: new Date().toISOString(),
+      forges: [],
+      branches: rows,
+    }),
+};
 
 beforeEach(async () => {
   teachShippedForges();
   await page.viewport(1280, 844);
   alerts = [alert];
   reports = [];
-  mirrors = [];
   runners = [];
   rows = [branch];
-  asked = [];
-  window.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+  window.fetch = ((input: RequestInfo | URL) => {
     const url = String(input instanceof Request ? input.url : input);
-    if (url.includes('/api/v1/needs-you/')) {
-      asked.push([url, JSON.parse(String(init?.body))]);
-      alerts = alerts.map((a) => ({ ...a, hidden: url.endsWith('/hide') }));
-      return Promise.resolve(new Response(null, { status: 204 }));
-    }
-    if (url.includes('/api/v1/secret-alerts'))
-      return Promise.resolve(Response.json({ alerts }));
-    if (url.includes('/api/v1/push-mirrors'))
-      return Promise.resolve(Response.json({ mirrors }));
-    if (url.includes('/api/v1/offline-runners'))
-      return Promise.resolve(Response.json({ runners }));
-    if (url.includes('/api/v1/vulnerability-reports'))
-      return Promise.resolve(Response.json({ reports }));
-    if (url.includes('/api/v1/main-branches'))
-      return Promise.resolve(
-        Response.json({
-          generatedAt: new Date().toISOString(),
-          forges: [],
-          branches: rows,
-        }),
-      );
+    const found = Object.entries(reads).find(([path]) => url.includes(path));
+    if (found) return Promise.resolve(found[1]());
     return Promise.resolve(new Response('{}', { status: 404 }));
   }) as typeof fetch;
 });
@@ -110,64 +99,26 @@ afterEach(() => {
   localStorage.clear();
 });
 
-test('a leaked secret is above the branches, and nothing says all is well', async () => {
-  await render(Branches);
-
-  await expect
-    .element(page.getByRole('heading', { name: /Needs you/ }))
-    .toBeVisible();
-  await expect
-    .element(page.getByText('Leaked secret in acme/target.'))
-    .toBeVisible();
-  await expect
-    .poll(() => page.getByTestId('main-branch-row').query())
-    .not.toBeNull();
-  expect(page.getByTestId('all-green').query()).toBeNull();
-});
-
-test('an alert closed while the tab was away is gone when it is shown again', async () => {
-  await render(Branches);
-  await expect
-    .element(page.getByRole('heading', { name: /Needs you/ }))
-    .toBeVisible();
-
-  alerts = [];
-  document.dispatchEvent(new Event('visibilitychange'));
-
-  await expect.element(page.getByTestId('all-green')).toBeVisible();
-  expect(page.getByRole('heading', { name: /Needs you/ }).query()).toBeNull();
-});
-
-test('a report alone is above the branches, and nothing says all is well', async () => {
-  alerts = [];
-  reports = [vulnerabilityReport];
-  await render(Branches);
-
-  await expect
-    .element(page.getByText('New vulnerability report for acme/target.'))
-    .toBeVisible();
-  expect(page.getByText('only the dialog').query()).toBeNull();
-  await expect
-    .poll(() => page.getByTestId('main-branch-row').query())
-    .not.toBeNull();
-  expect(page.getByTestId('all-green').query()).toBeNull();
-});
-
-test('an offline runner alone is above the branches, and nothing says all is well', async () => {
-  alerts = [];
+test('what needs the account is not listed here', async () => {
   runners = [offlineRunner];
   await render(Branches);
 
   await expect
-    .element(page.getByText('Runner “demo-runner-1” is offline.'))
-    .toBeVisible();
-  await expect
     .poll(() => page.getByTestId('main-branch-row').query())
     .not.toBeNull();
-  expect(page.getByTestId('all-green').query()).toBeNull();
+  await expect.element(page.getByTestId('main-branch-secrets')).toBeVisible();
+  expect(page.getByRole('heading', { name: /Needs you/ }).query()).toBeNull();
+  expect(page.getByText('Leaked secret in acme/target.').query()).toBeNull();
 });
 
-test('a queued run says it waits when no runner is online, in the line and the row', async () => {
+test('all green depends on the branches alone', async () => {
+  runners = [offlineRunner];
+  await render(Branches);
+
+  await expect.element(page.getByTestId('all-green')).toBeVisible();
+});
+
+test('a queued run says it waits when no runner is online, in the row', async () => {
   alerts = [];
   runners = [offlineRunner];
   rows = [
@@ -180,9 +131,6 @@ test('a queued run says it waits when no runner is online, in the line and the r
   ];
   await render(Branches);
 
-  await expect
-    .poll(() => document.body.textContent?.replace(/\s+/g, ' '))
-    .toContain('is offline. 1 run is waiting for it. Seen offline');
   await expect
     .element(
       page.getByText('No runner is online to take this run.', { exact: false }),
@@ -209,67 +157,11 @@ test('a running branch is not said to wait while a runner is online', async () =
   await render(Branches);
 
   await expect
-    .element(page.getByText('Runner “demo-runner-1” is offline.'))
-    .toBeVisible();
-  expect(page.getByText('waiting for it').query()).toBeNull();
+    .poll(() => page.getByTestId('main-branch-row').query())
+    .not.toBeNull();
   expect(
     page.getByText('No runner is online to take this run.').query(),
   ).toBeNull();
-});
-
-test('an offline runner shows up on a page left open, and goes when it returns', async () => {
-  alerts = [];
-  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
-  try {
-    await render(Branches);
-    await expect
-      .poll(() => page.getByTestId('main-branch-row').query())
-      .not.toBeNull();
-    expect(
-      page.getByText('Runner “demo-runner-1” is offline.').query(),
-    ).toBeNull();
-
-    runners = [offlineRunner];
-    await vi.advanceTimersByTimeAsync(60_000);
-    await expect
-      .element(page.getByText('Runner “demo-runner-1” is offline.'))
-      .toBeVisible();
-
-    runners = [];
-    await vi.advanceTimersByTimeAsync(60_000);
-    await expect
-      .poll(() => page.getByText('Runner “demo-runner-1” is offline.').query())
-      .toBeNull();
-  } finally {
-    vi.useRealTimers();
-  }
-});
-
-test('a failing push mirror alone is above the branches, and nothing says all is well', async () => {
-  alerts = [];
-  mirrors = [
-    {
-      forge: 'forgejo',
-      fullName: 'demo-lab/infra',
-      host: 'mirror.example.net',
-      error: 'Authentication failed.',
-      failingSince: new Date().toISOString(),
-      mirrors: 1,
-    },
-  ];
-  await render(Branches);
-
-  await expect
-    .element(
-      page.getByText(
-        'Push mirror of demo-lab/infra to mirror.example.net is failing.',
-      ),
-    )
-    .toBeVisible();
-  await expect
-    .poll(() => page.getByTestId('main-branch-row').query())
-    .not.toBeNull();
-  expect(page.getByTestId('all-green').query()).toBeNull();
 });
 
 test('a repository with a leaked secret gets one pill that opens the security alerts', async () => {
@@ -290,37 +182,30 @@ test('a repository with a leaked secret gets one pill that opens the security al
   await expect.element(page.getByTestId('secret-alert-row')).toBeVisible();
 });
 
-test('hiding a leaked secret changes the card alone: the row keeps its pill', async () => {
-  alerts = [{ ...alert, hideId: '7' }];
+test('a branch with a Needs you line says so on its row, and only that', async () => {
+  rows = [
+    {
+      ...branch,
+      deployments: [
+        {
+          environment: 'production',
+          state: 'failed',
+          sha: 'd98f3c2',
+          tag: 'v1.2.0',
+          at: new Date().toISOString(),
+          url: '',
+        },
+      ],
+    } as typeof branch,
+    { ...branch, fullName: 'acme/quiet' },
+  ];
   await render(Branches);
 
-  await page
-    .getByRole('button', {
-      name: 'More actions for leaked secret in acme/target',
-    })
-    .click();
-  await page.getByRole('menuitem', { name: 'Hide this' }).click();
-
   await expect
-    .element(page.getByRole('button', { name: '1 hidden' }))
-    .toBeVisible();
-  expect(asked).toEqual([
-    [
-      '/api/v1/needs-you/hide',
-      {
-        items: [
-          {
-            kind: 'secretAlert',
-            forge: 'github',
-            fullName: 'acme/target',
-            id: '7',
-          },
-        ],
-      },
-    ],
-  ]);
-  await expect
-    .element(page.getByTestId('main-branch-secrets'))
-    .toHaveTextContent('1 leaked secret');
-  expect(page.getByTestId('all-green').query()).toBeNull();
+    .poll(() =>
+      [...document.querySelectorAll('.needs-red')].map((c) =>
+        c.textContent?.replace(/\s+/g, ' ').trim(),
+      ),
+    )
+    .toEqual(['Deployment failed (needs you)']);
 });

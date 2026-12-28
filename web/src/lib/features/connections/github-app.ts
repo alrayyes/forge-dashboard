@@ -5,15 +5,20 @@
 import type { Retyped, Schema, Unchecked } from '#lib/data/api.js';
 import { hasKeyHeader } from './pem-file';
 import { wayInRefusal } from './refusal';
+import { type Replacement, replacementOf } from './replacement';
 
 type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
 
 const URL_PATH = '/api/v1/connections/github/app';
 
-type MissingPermission = {
+// A permission the board has less of than it asks for, with the level to set.
+export type MissingPermission = { name: string; need: 'read' | 'write' };
+
+// Where one installation accepts a permission; '' when there is no https link.
+export type InstallationPage = {
+  id: number;
   name: string;
-  need: 'read' | 'write';
-  have: 'none' | 'read';
+  settingsUrl: string;
 };
 
 export type InstallationView = {
@@ -23,8 +28,8 @@ export type InstallationView = {
   // Null when its permissions could not be checked.
   missing: MissingPermission[] | null;
   // The optional permissions the app has and this installation has not
-  // accepted, by name.
-  optional: string[];
+  // accepted.
+  optional: MissingPermission[];
   // Its settings page on GitHub; '' when unknown, or not an https link.
   settingsUrl: string;
 };
@@ -34,6 +39,9 @@ export type AppView = {
   name: string;
   // The server gave a name or slug, so `name` is not just the App ID.
   named: boolean;
+  appId: number;
+  // '' when GitHub gave none.
+  slug: string;
   // '' when unknown, or when it is not an https link.
   settingsUrl: string;
   // Where the app's permissions are changed; '' likewise.
@@ -44,15 +52,18 @@ export type AppView = {
   // The permissions the app has less of than the board needs, optional ones
   // left out. Empty when none, or when they could not be checked.
   missing: MissingPermission[];
-  // The optional permissions the app has less of, by name, for a quiet note
-  // apart from the warning. Empty when none, or when not checked.
-  optionalMissing: string[];
+  // The optional permissions the app has less of, for a quiet note apart from
+  // the warning. Empty when none, or when not checked.
+  optionalMissing: MissingPermission[];
   // The server could check the app's permissions: false for `null`, which is
   // not the same as none missing.
   checked: boolean;
   // The installations there is something to say about: each one lacking a
   // permission, or that could not be checked.
   installations: InstallationView[];
+  // Every saved installation, whether or not it lacks anything: a permission
+  // the app gains is accepted on each.
+  installationPages: InstallationPage[];
 };
 
 export type CardView = {
@@ -66,6 +77,8 @@ export type CardView = {
   // The three addresses the owner sets on GitHub when entering an app by hand,
   // from the board's configured origin. Empty when the server didn't say.
   urls: AppUrls;
+  // An unfinished replacement of the saved app.
+  replacement: Replacement | null;
 };
 
 export type AppUrls = { homepage: string; callback: string; setup: string };
@@ -92,35 +105,35 @@ function httpsOnly(v: unknown): string {
   }
 }
 
-// Only what the board warns about: a permission the app has less of and the
-// board needs. An entry this page can't read is skipped, not guessed at.
-function missingOf(raw: unknown): MissingPermission[] {
-  if (!Array.isArray(raw)) return [];
-  const out: MissingPermission[] = [];
-  for (const p of raw) {
-    if (!isObject<Unchecked<'GitHubAppPermission'>>(p) || p.optional !== false)
-      continue;
-    if (typeof p.name !== 'string' || !p.name) continue;
-    if (p.required !== 'read' && p.required !== 'write') continue;
-    if (p.granted !== 'none' && p.granted !== 'read') continue;
-    out.push({ name: p.name, need: p.required, have: p.granted });
-  }
-  return out;
+// One row, or null for the other kind or an entry this page can't read, which is
+// skipped rather than guessed at.
+function missingEntry(p: unknown, optional: boolean): MissingPermission | null {
+  if (!isObject<Unchecked<'GitHubAppPermission'>>(p)) return null;
+  if (p.optional !== optional) return null;
+  if (typeof p.name !== 'string' || !p.name) return null;
+  if (p.required !== 'read' && p.required !== 'write') return null;
+  if (p.granted !== 'none' && p.granted !== 'read') return null;
+  return { name: p.name, need: p.required };
 }
 
-// The optional permissions the app has less of: what the board can do without,
-// but would do more with. An entry this page can't read is skipped.
-function optionalNamesOf(raw: unknown): string[] {
+// The permissions the app has less of than asked, the ones the board warns
+// about (`optional` false) or the ones it can do without.
+function missingOf(raw: unknown, optional = false): MissingPermission[] {
   if (!Array.isArray(raw)) return [];
-  const out: string[] = [];
-  for (const p of raw) {
-    if (!isObject<Unchecked<'GitHubAppPermission'>>(p) || p.optional !== true)
-      continue;
-    if (typeof p.name !== 'string' || !p.name) continue;
-    if (p.granted !== 'none' && p.granted !== 'read') continue;
-    out.push(p.name);
-  }
-  return out;
+  return raw.flatMap((p) => missingEntry(p, optional) ?? []);
+}
+
+const installationName = (accountLogin: unknown, id: number) =>
+  text(accountLogin) || `Installation ${id}`;
+
+function installationPagesOf(raw: unknown): InstallationPage[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((i) => {
+    if (!isObject<Unchecked<'GitHubAppInstallation'>>(i)) return [];
+    if (typeof i.id !== 'number') return [];
+    const name = installationName(i.accountLogin, i.id);
+    return [{ id: i.id, name, settingsUrl: httpsOnly(i.settingsUrl) }];
+  });
 }
 
 // An installation with everything the board needs is left out, and so is an
@@ -128,19 +141,22 @@ function optionalNamesOf(raw: unknown): string[] {
 function installationsOf(
   raw: unknown,
   // What the app as a whole lacks: no installation can accept that.
-  appLacks: string[],
+  appLacks: MissingPermission[],
 ): InstallationView[] {
   if (!Array.isArray(raw)) return [];
+  // By level too: an app without write can still have a read to accept.
+  const lacked = new Set(appLacks.map((p) => `${p.name}:${p.need}`));
+  const appAsks = (p: MissingPermission) => !lacked.has(`${p.name}:${p.need}`);
   const out: InstallationView[] = [];
   for (const i of raw) {
     if (!isObject<Unchecked<'GitHubAppInstallation'>>(i)) continue;
     if (typeof i.id !== 'number') continue;
     const read = i.missingPermissions;
     if (read !== null && !Array.isArray(read)) continue;
-    const missing = read === null ? null : missingOf(read);
-    const optional = optionalNamesOf(read).filter((n) => !appLacks.includes(n));
+    const missing = read === null ? null : missingOf(read).filter(appAsks);
+    const optional = missingOf(read, true).filter(appAsks);
     if (missing?.length === 0 && optional.length === 0) continue;
-    const name = text(i.accountLogin) || `Installation ${i.id}`;
+    const name = installationName(i.accountLogin, i.id);
     const settingsUrl = httpsOnly(i.settingsUrl);
     out.push({ id: i.id, name, missing, optional, settingsUrl });
   }
@@ -150,61 +166,157 @@ function installationsOf(
 function appOf(raw: unknown): AppView | null {
   if (!isObject<Unchecked<'GitHubApp'>>(raw) || typeof raw.appId !== 'number')
     return null;
+  const missing = missingOf(raw.missingPermissions);
+  const optionalMissing = missingOf(raw.missingPermissions, true);
   return {
     name: nameOf(raw.name, raw.slug, raw.appId),
     named: text(raw.name) !== '' || text(raw.slug) !== '',
+    appId: raw.appId,
+    slug: text(raw.slug),
     settingsUrl: httpsOnly(raw.settingsUrl),
     permissionsUrl: httpsOnly(raw.permissionsUrl),
     webhook:
       raw.webhook === 'set' || raw.webhook === 'not_set' ? raw.webhook : '',
-    missing: missingOf(raw.missingPermissions),
-    optionalMissing: optionalNamesOf(raw.missingPermissions),
+    missing,
+    optionalMissing,
     checked: Array.isArray(raw.missingPermissions),
-    installations: installationsOf(
-      raw.installations,
-      optionalNamesOf(raw.missingPermissions),
-    ),
+    installations: installationsOf(raw.installations, [
+      ...missing,
+      ...optionalMissing,
+    ]),
+    installationPages: installationPagesOf(raw.installations),
   };
 }
 
-// GitHub's permission names, said as words: pull_requests is Pull requests.
-function permissionWords(name: string): string {
-  const words = name.replace(/_/g, ' ');
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
-
-// One line per permission the app lacks, for a first-timer: what the board
-// needs, what the app has.
-export function missingPermissionLines(app: {
-  missing: MissingPermission[];
-}): string[] {
-  return app.missing.map(
-    (p) =>
-      `${permissionWords(p.name)}: needs ${p.need} access, has ${
-        p.have === 'none' ? 'no' : p.have
-      } access`,
-  );
-}
-
-// What each optional permission switches on, so the note says what the person
-// gains rather than naming GitHub's setting alone.
-const UNLOCKS: Record<string, string> = {
-  secret_scanning_alerts: 'leaked secrets',
-  security_events: 'code scanning alerts',
-  vulnerability_alerts: 'vulnerability reports',
-  deployments: 'failed deployments',
-  repository_advisories: 'repository advisories',
+// Each permission under the name GitHub's own settings page gives it, and what
+// the board uses it for.
+const PERMISSIONS: Record<string, { label: string; gives: string }> = {
+  contents: {
+    label: 'Contents',
+    gives: 'Merge pull requests and update branches',
+  },
+  issues: { label: 'Issues', gives: 'Close, reopen and comment on issues' },
+  pull_requests: {
+    label: 'Pull requests',
+    gives: 'Merge and close pull requests',
+  },
+  repository_hooks: { label: 'Webhooks', gives: 'Instant updates' },
+  actions: { label: 'Actions', gives: 'See, start, rerun and cancel runs' },
+  workflows: {
+    label: 'Workflows',
+    gives: 'Update a branch that changes workflow files',
+  },
+  checks: { label: 'Checks', gives: 'Check results' },
+  statuses: {
+    label: 'Commit statuses',
+    gives: 'Check results from other services',
+  },
+  administration: {
+    label: 'Administration',
+    gives: 'Branch protection and required checks',
+  },
+  vulnerability_alerts: {
+    label: 'Dependabot alerts',
+    gives: 'Security alerts on the Branches page',
+  },
+  secret_scanning_alerts: {
+    label: 'Secret scanning alerts',
+    gives: 'Leaked secrets under Needs you',
+  },
+  repository_advisories: {
+    label: 'Repository security advisories',
+    gives: 'Vulnerability reports under Needs you',
+  },
+  security_events: {
+    label: 'Code scanning alerts',
+    gives: 'Code scanning findings',
+  },
+  deployments: {
+    label: 'Deployments',
+    gives: 'What was deployed, and failed deployments',
+  },
+  organization_administration: {
+    label: 'Organization administration',
+    gives: 'Included Actions use on Insights',
+  },
+  organization_personal_access_tokens: {
+    label: 'Personal access tokens (organization)',
+    gives: 'Expiring access tokens under Needs you',
+  },
+  organization_plan: {
+    label: 'Organization plan',
+    gives: "The organization's plan, for what is left of that use",
+  },
+  plan: {
+    label: 'Plan (account permission)',
+    gives: 'Included Actions use of your own account on Insights',
+  },
+  metadata: { label: 'Metadata', gives: 'The list of your repositories' },
 };
 
-// One line per optional permission the app lacks: its name, and what it adds.
-export function optionalPermissionLines(app: {
-  optionalMissing: string[];
-}): string[] {
-  return app.optionalMissing.map((name) =>
-    UNLOCKS[name]
-      ? `${permissionWords(name)}: ${UNLOCKS[name]}`
-      : permissionWords(name),
+// A permission this page does not know is said as words, with no claim about
+// what it is for.
+export function permissionInfo(
+  name: string,
+  need?: MissingPermission['need'],
+): { label: string; gives: string } {
+  // Reading deployments and approving them are turned on apart.
+  if (name === 'deployments' && need === 'write') {
+    return { label: 'Deployments', gives: 'Approve waiting deployments' };
+  }
+  const words = name.replace(/_/g, ' ');
+  return (
+    PERMISSIONS[name] ?? {
+      label: words.charAt(0).toUpperCase() + words.slice(1),
+      gives: '',
+    }
   );
+}
+
+// One thing to set on GitHub's permissions page, in that page's own words.
+export type PermissionSetting = {
+  key: string;
+  section: 'Repository' | 'Organization' | 'Account';
+  label: string;
+  level: 'Read-only' | 'Read and write';
+};
+
+function sectionOf(name: string): PermissionSetting['section'] {
+  if (name === 'plan') return 'Account';
+  return name === 'members' || name.startsWith('organization_')
+    ? 'Organization'
+    : 'Repository';
+}
+
+// The names that differ from the row's, which has to say what the section
+// otherwise says.
+const SECTION_LABELS: Record<string, string> = {
+  plan: 'Plan',
+  organization_administration: 'Administration',
+  organization_personal_access_tokens: 'Personal access tokens',
+};
+
+// The steps for turning permissions on. Repository and organization ones are
+// then accepted on each installation; the account one is granted by the person,
+// by linking GitHub again.
+export function permissionSteps(items: MissingPermission[]): {
+  set: PermissionSetting[];
+  accept: boolean;
+  relink: boolean;
+} {
+  const set = items.map(
+    ({ name, need }): PermissionSetting => ({
+      key: `${name}:${need}`,
+      section: sectionOf(name),
+      label: SECTION_LABELS[name] ?? permissionInfo(name, need).label,
+      level: need === 'write' ? 'Read and write' : 'Read-only',
+    }),
+  );
+  return {
+    set,
+    accept: set.some((s) => s.section !== 'Account'),
+    relink: set.some((s) => s.section === 'Account'),
+  };
 }
 
 // What to announce after Check again: whether the app, and each installation
@@ -305,6 +417,7 @@ export function viewOf(body: unknown): CardView | null {
     canSave: body.canSave === true,
     publicAddress: body.publicAddress === true,
     urls: urlsOf(body.urls),
+    replacement: replacementOf(body.replacement),
   };
 }
 
@@ -483,7 +596,8 @@ export function differentAppConfirmation(name: string): Confirmation {
 export type AppFields = Retyped<
   'GitHubAppInput',
   {
-    appId: string;
+    // Undefined when the form doesn't ask for it: GitHub says it (#8409).
+    appId: string | undefined;
     clientId: string;
     clientSecret: string;
     privateKey: string;
@@ -525,8 +639,10 @@ export function appFormProblems(
   f: AppFields,
 ): Partial<Record<AppField, string>> {
   const problems: Partial<Record<AppField, string>> = {};
-  const appId = f.appId.trim();
-  if (!appId) problems.appId = 'Enter the App ID.';
+  const appId = f.appId?.trim();
+  if (appId === undefined) {
+    // Not asked for.
+  } else if (!appId) problems.appId = 'Enter the App ID.';
   else if (
     !/^\d+$/.test(appId) ||
     !Number.isSafeInteger(Number(appId)) ||
@@ -557,17 +673,18 @@ export function appFormProblems(
 }
 
 // The request body for a form that has no problems.
-// `webhook` is sent only when ticked: left out, nothing changes on GitHub.
+// With an App ID, `webhook` is sent only when ticked: left out, nothing changes
+// on GitHub. Without one the server reads "left out" as yes, so it is said.
 export function appBody(f: AppFields) {
   // The generated type requires `webhook`, which has a default.
   const body: Omit<Schema<'GitHubAppInput'>, 'webhook'> &
     Partial<Pick<Schema<'GitHubAppInput'>, 'webhook'>> = {
-    appId: Number(f.appId.trim()),
     clientId: f.clientId.trim(),
     clientSecret: f.clientSecret.trim(),
     privateKey: f.privateKey.trim(),
   };
-  if (f.webhook) body.webhook = true;
+  if (f.appId !== undefined) body.appId = Number(f.appId.trim());
+  if (f.webhook || f.appId === undefined) body.webhook = f.webhook;
   return body;
 }
 

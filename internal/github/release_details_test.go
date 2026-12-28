@@ -37,6 +37,7 @@ func TestGetReleaseDetails_ReadsTheReleaseByTagInOneQuery(t *testing.T) {
 		"publishedAt": "2026-10-01T10:00:00Z", "description": "## Fixes\n- One.",
 		"updatedAt":      "2026-10-01T10:00:00Z",
 		"reactionGroups": []map[string]any{reactionGroup("THUMBS_UP", 2, "demo-a", "demo-b")},
+		"author":         map[string]any{"login": "demo-a", "avatarUrl": "https://avatars.githubusercontent.com/u/1"},
 	}, &queries)
 	client := github.NewClient("test-token", srv.URL)
 
@@ -48,6 +49,19 @@ func TestGetReleaseDetails_ReadsTheReleaseByTagInOneQuery(t *testing.T) {
 	assert.Equal(t, "Spring cleaning", got.Name)
 	assert.Equal(t, "## Fixes\n- One.", got.Notes.Text)
 	assert.Equal(t, 2, got.Notes.Reactions.ThumbsUp.Count)
+	assert.Equal(t, &dashboard.Person{Login: "demo-a", AvatarURL: "https://avatars.githubusercontent.com/u/1"}, got.Author)
+	assert.Contains(t, queries[0].Query, "author { login avatarUrl }")
+}
+
+func TestGetReleaseDetails_ARemovedAuthorIsNoAuthor(t *testing.T) {
+	t.Parallel()
+
+	srv := releaseServer(t, map[string]any{"tagName": "v1", "publishedAt": "2026-10-01T10:00:00Z", "author": nil}, nil)
+
+	got, err := github.NewClient("test-token", srv.URL).GetReleaseDetails(t.Context(), "a", "b", "v1")
+
+	require.NoError(t, err)
+	assert.Nil(t, got.Author)
 }
 
 func TestGetReleaseDetails_APreReleaseIsReadAndMarked(t *testing.T) {

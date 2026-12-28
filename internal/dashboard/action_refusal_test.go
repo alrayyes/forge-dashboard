@@ -2,6 +2,7 @@ package dashboard_test
 
 import (
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -41,7 +42,7 @@ func TestClassifyActionRefusal(t *testing.T) {
 		{"blocked, review text", review, &dashboard.PullRequestState{Blocked: true}, dashboard.ActionBlockedByProtection},
 		{"open and clean, generic 405", notMergeable, &dashboard.PullRequestState{}, dashboard.ActionNotMergeable},
 		{"open and clean, 409 head modified", headModified, &dashboard.PullRequestState{}, dashboard.ActionNotMergeable},
-		{"re-read failed", notMergeable, nil, dashboard.ActionUnknown},
+		{"re-read failed", notMergeable, nil, dashboard.ActionForgeRefused},
 		{"permission needs no re-read", refusal(dashboard.ForgeErrorUnauthorized, "github: PUT x: Resource not accessible"), nil, dashboard.ActionPermission},
 		{"rate limited needs no re-read", refusal(dashboard.ForgeErrorRateLimited, "github: PUT x: rate limit exceeded"), nil, dashboard.ActionRateLimited},
 		{"unreachable forge", refusal(dashboard.ForgeErrorUnreachable, "github: PUT x: dial tcp: refused"), nil, dashboard.ActionUnknown},
@@ -117,7 +118,7 @@ func TestClassifyActionRefusal_UnknownKeepsTheForgesOwnReasonWithoutTheDiagnosti
 
 	got := dashboard.ClassifyActionRefusal(refusal(dashboard.ForgeErrorUnknown, "github: PUT /repos/o/r/pulls/5/merge: Something odd"), nil)
 
-	assert.Equal(t, dashboard.ActionUnknown, got.Code)
+	assert.Equal(t, dashboard.ActionForgeRefused, got.Code)
 	assert.Equal(t, "Something odd", got.Message)
 }
 
@@ -161,6 +162,24 @@ func TestClassifyActionRefusal_UnknownMessageIsPlainWords(t *testing.T) {
 		{"an API path is not shown", refusal(dashboard.ForgeErrorUnknown, "forgejo: PATCH /repos/o/r/pulls/5: 422 unprocessable"), noReason},
 		{"a URL is not shown", refusal(dashboard.ForgeErrorUnknown, "forgejo: PATCH x: [Body]: see https://git.example/api/swagger"), noReason},
 		{"JSON is not shown", refusal(dashboard.ForgeErrorUnknown, `forgejo: PATCH x: {"message":"nope","url":"y"}`), noReason},
+		{"a branch with a slash is the forge's own words", refusal(dashboard.ForgeErrorUnknown, "github: POST x: No ref found for feature/x"), "No ref found for feature/x"},
+		{"a quoted ref is kept", refusal(dashboard.ForgeErrorUnknown, "github: POST x: Branch 'release/team/1.2' not found"), "Branch 'release/team/1.2' not found"},
+		{"a path in a sentence is not shown", refusal(dashboard.ForgeErrorUnknown, "github: PUT x: Nothing at /repos/o/r/pulls"), noReason},
+		{"a relative API path is not shown", refusal(dashboard.ForgeErrorUnknown, "github: PUT x: Nothing at (repos/o/r/pulls)"), noReason},
+		{"a host and path is not shown", refusal(dashboard.ForgeErrorUnknown, "forgejo: PATCH x: See git.example/swagger"), noReason},
+		{"the client's own wrapper is not part of the forge's words", refusal(dashboard.ForgeErrorUnknown, "forgejo: POST x: refused: Workflow is disabled"), "Workflow is disabled"},
+		{"a sentence of the server's own is kept, but not as the forge's", refusal(dashboard.ForgeErrorConflict, "no failed job to rerun on this branch"), "no failed job to rerun on this branch"},
+		{"a host and port is not shown", refusal(dashboard.ForgeErrorUnknown, "github: PUT x: See localhost:3000/x"), noReason},
+		{"a bare local host is not shown", refusal(dashboard.ForgeErrorUnknown, "github: PUT x: See localhost/x"), noReason},
+		{"a path after an equals sign is not shown", refusal(dashboard.ForgeErrorUnknown, "github: PUT x: Failed with path=/var/lib/x"), noReason},
+		{"a path after a colon in brackets is not shown", refusal(dashboard.ForgeErrorUnknown, "github: PUT x: Failed (see:/api/v1/x)"), noReason},
+		{"a path after a host name is not shown", refusal(dashboard.ForgeErrorUnknown, "github: PUT x: Failed at x:/srv/git"), noReason},
+		{"a repository path further in is not shown", refusal(dashboard.ForgeErrorUnknown, "github: PUT x: Cannot lock data/repos/o/r.git"), noReason},
+		{"a repository directory on its own is not shown", refusal(dashboard.ForgeErrorUnknown, "github: PUT x: Cannot lock data/o/r.git."), noReason},
+		{"a JSON array is not shown", refusal(dashboard.ForgeErrorUnknown, "github: PUT x: Errors: [\"a\",\"b\"]"), noReason},
+		{"a spaced JSON array is not shown", refusal(dashboard.ForgeErrorUnknown, "github: PUT x: Errors were [ 1, 2 ]"), noReason},
+		{"a branch with several slashes is kept", refusal(dashboard.ForgeErrorUnknown, "github: POST x: No ref found for feature/api/x"), "No ref found for feature/api/x"},
+		{"a bracketed reason is kept", refusal(dashboard.ForgeErrorUnknown, "github: PUT x: Not allowed [reason: not enough approvals]"), "Not allowed [reason: not enough approvals]"},
 		{"an empty answer says no reason", refusal(dashboard.ForgeErrorUnknown, "forgejo: PATCH x: "), noReason},
 		{"an unreachable forge says it didn't answer", refusal(dashboard.ForgeErrorUnreachable, "github: PUT x: dial tcp: refused"), "The forge didn't answer. Try again in a moment."},
 		{"a refused sign-in asks for a new one", refusal(dashboard.ForgeErrorSigninExpired, `forgejo: PATCH x: oauth: refresh token: invalid_grant`), dashboard.HumanizeForgeError(dashboard.ForgeErrorSigninExpired)},
@@ -172,7 +191,17 @@ func TestClassifyActionRefusal_UnknownMessageIsPlainWords(t *testing.T) {
 
 			got := dashboard.ClassifyActionRefusal(tc.err, nil)
 
-			assert.Equal(t, dashboard.ActionUnknown, got.Code)
+			// The forge's own words have their own code, so a client can say
+			// who refused. A fixed sentence of ours stays unknown.
+			wantCode := dashboard.ActionForgeRefused
+			if tc.want == noReason || slices.Contains([]string{
+				"a sentence of the server's own is kept, but not as the forge's",
+				"an unreachable forge says it didn't answer",
+				"a refused sign-in asks for a new one",
+			}, tc.name) {
+				wantCode = dashboard.ActionUnknown
+			}
+			assert.Equal(t, wantCode, got.Code)
 			assert.Equal(t, tc.want, got.Message)
 		})
 	}

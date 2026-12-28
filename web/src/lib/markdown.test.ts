@@ -1,12 +1,13 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
+import { fastest } from './cpu-time';
 import { renderMarkdown } from './markdown';
 import { repoUrlOf } from './repo-url';
 
-// A wall-clock budget fails on a loaded machine, so the cost of an input that
-// opens comments and never closes them is compared with the cost of the same
-// input with each comment closed. Load slows both alike; a render that goes
-// quadratic on the unclosed ones does not.
+// A wall-clock budget fails on a loaded machine, so the CPU time of an input
+// that opens comments and never closes them is compared with that of the same
+// input with each comment closed. A faster or slower machine moves both alike;
+// a render that goes quadratic on the unclosed ones does not.
 const MAX_SLOWDOWN = 20;
 
 function openerInputs(n: number) {
@@ -21,24 +22,14 @@ function openerInputs(n: number) {
   ];
 }
 
-async function bestOf3(render: (src: string) => Promise<string>, src: string) {
-  let best = Number.POSITIVE_INFINITY;
-  for (let i = 0; i < 3; i++) {
-    const start = performance.now();
-    await render(src);
-    best = Math.min(best, performance.now() - start);
-  }
-  return best;
-}
-
 async function slowdown(
   render: (src: string) => Promise<string>,
   hostile: string,
   baseline: string,
 ) {
   return (
-    (await bestOf3(render, hostile)) /
-    Math.max(await bestOf3(render, baseline), 1)
+    (await fastest(() => render(hostile), 3)) /
+    Math.max(await fastest(() => render(baseline), 3), 1)
   );
 }
 
@@ -983,4 +974,69 @@ test('underHeading moves headings below h3 and keeps their size class', async ()
   expect(html).toContain('<h4 class="md-h1">A</h4>');
   expect(html).toContain('<h5 class="md-h2">B</h5>');
   expect(html).toContain('<h6 class="md-h3">C</h6>');
+});
+
+// Release notes open at "##" with no "#" above them: a heading takes the next
+// level under its parent, so none is skipped (#8065).
+test('underHeading skips no level', async () => {
+  const html = await renderMarkdown('## 1.2.0\n\n### Features\n\n## 1.1.0', {
+    underHeading: true,
+  });
+  expect(html).toContain('<h4 class="md-h2">1.2.0</h4>');
+  expect(html).toContain('<h5 class="md-h3">Features</h5>');
+  expect(html).toContain('<h4 class="md-h2">1.1.0</h4>');
+});
+
+describe('@mentions', () => {
+  const repoUrl = 'https://git.example.org/me/app';
+  const render = (text: string) =>
+    renderMarkdown(text, { repoUrl, mentions: true });
+  const linked = (login: string) => `href="https://git.example.org/${login}"`;
+
+  test('keep the path prefix of a forge served under one', async () => {
+    const html = await renderMarkdown('@demo-a', {
+      repoUrl: 'https://example.org/git/acme/widgets',
+      mentions: true,
+    });
+    expect(html).toContain('href="https://example.org/git/demo-a"');
+  });
+
+  test('link to the profile on the forge the text came from', async () => {
+    const html = await render('* Fix it by @demo-a in #4');
+    expect(html).toContain(linked('demo-a'));
+    expect(html).toContain('(opens on the forge in a new tab)');
+  });
+
+  test('stop before the punctuation that follows the name', async () => {
+    const html = await render('Thanks @demo-a, @demo_b.c. (@demo-d)');
+    for (const login of ['demo-a', 'demo_b.c', 'demo-d'])
+      expect(html).toContain(linked(login));
+  });
+
+  test.each([
+    ['inline code', 'run `@demo-a` now'],
+    ['a code block', '```\n@demo-a\n```'],
+    ['raw code', 'run <code>@demo-a</code> now'],
+    ['a raw pre block', '<pre>\n@demo-a\n</pre>'],
+    ['an email address', 'mail demo@example.org'],
+    ['a link', '[@demo-a](https://example.org/x)'],
+    ['a linked address', 'https://example.org/@demo-a'],
+    ['a package name', 'bump @types/node to 2'],
+    ['a version pin', 'use actions/checkout@v4'],
+    ['a team', 'ping @my-org/reviewers'],
+    ['an escaped at sign', 'not \\@demo-a'],
+  ])('leave %s alone', async (_, text) => {
+    const html = await render(text);
+    expect(html).not.toContain('href="https://git.example.org/');
+  });
+
+  test('are linked only where asked for', async () => {
+    const html = await renderMarkdown('by @demo-a', { repoUrl });
+    expect(html).not.toContain('<a ');
+  });
+
+  test('need a repository address', async () => {
+    const html = await renderMarkdown('by @demo-a', { mentions: true });
+    expect(html).not.toContain('<a ');
+  });
 });

@@ -22,7 +22,12 @@ export type FilterAdapterWiring = {
 // Made before the filter bar, so read as values.
 export type FilterAdapterNow = Pick<
   Page,
-  'reads' | 'dashboard' | 'prRows' | 'issueRows' | 'boardState'
+  | 'reads'
+  | 'dashboard'
+  | 'prRows'
+  | 'issueRows'
+  | 'boardState'
+  | 'keepFocusAcross'
 > & {
   leaving: { signal: Page['signal'] };
   empty: {

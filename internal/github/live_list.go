@@ -2,6 +2,7 @@ package github
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -34,7 +35,8 @@ func readLive[T any](
 	read func(context.Context) ([]T, int, error),
 ) ([]T, error) {
 	last, fresh, _ := cache.Get(key)
-	if fresh {
+	// A retry asks again where the cached answer is a failure.
+	if fresh && (!errors.Is(last.err, notRead) || !dashboard.FreshAdvisories(ctx)) {
 		return slices.Clone(last.items), last.err
 	}
 

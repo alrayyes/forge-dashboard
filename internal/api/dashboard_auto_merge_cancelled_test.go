@@ -77,5 +77,6 @@ func TestDashboard_ACancelledAutoMergeOnAnEmptyPullRequestSaysWhy(t *testing.T) 
 	assert.Equal(t, "stopped", status["state"])
 	assert.Equal(t, "already_up_to_date", status["code"])
 	assert.Equal(t, "Auto-merge was cancelled: there is nothing left to merge.", status["message"])
+	assert.Equal(t, map[string]any{"level": "warning", "title": "Auto-merge was cancelled", "line": "Nothing left to merge"}, status["notice"])
 	assert.Equal(t, int32(1), src.disables.Load(), "and only once")
 }

@@ -9,6 +9,8 @@ import (
 	"github.com/alrayyes/forge-dashboard/internal/auth"
 )
 
+const needsYouPagePath = "/needs-you.html"
+
 // signedInPages are the pages behind a session that sign-in may lead to: the
 // same list as web/src/lib/data/sign-in.ts.
 var signedInPages = []string{
@@ -17,6 +19,7 @@ var signedInPages = []string{
 	"/releases.html",
 	"/bots.html",
 	"/issues.html",
+	needsYouPagePath,
 	"/insights.html",
 	"/milestones.html",
 	"/audit-log.html",

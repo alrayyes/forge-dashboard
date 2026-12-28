@@ -133,9 +133,10 @@ test.describe('stable rows', () => {
     await expect(page.locator('#pr-rows .row')).toHaveCount(3);
   });
 
-  // Closing a dialog opened from a row hands focus back to the button that
-  // opened it, so the list stays held on focus until focus moves.
-  test('closing a dialog leaves focus on the row button, and the rows land once it blurs', async ({
+  // Closing a dialog with Escape hands focus back to the button that opened it,
+  // and the key press makes that keyboard focus, so the list stays held until
+  // focus moves.
+  test('closing a dialog with Escape leaves focus on the row button, and the rows land once it blurs', async ({
     page,
   }) => {
     const open = page.locator('#pr-rows .row').first().locator('button.title');
@@ -152,9 +153,9 @@ test.describe('stable rows', () => {
     await expect(page.locator('#pr-rows .row')).toHaveCount(3);
   });
 
-  // A click leaves focus on the button. The pointer leaving the list must not
-  // release a hold that focus still keeps.
-  test('after a click and the pointer moving away, focus alone still holds the list', async ({
+  // Escape is a key press, so the focus the dialog hands back counts as keyboard
+  // focus. The pointer leaving the list must not release that hold.
+  test('after Escape and the pointer moving away, keyboard focus alone still holds the list', async ({
     page,
   }) => {
     const open = page.locator('#pr-rows .row').first().locator('button.title');
@@ -257,7 +258,7 @@ test.describe('stable rows', () => {
     await expect(page.locator('#list-updates-status')).toHaveText('');
   });
 
-  test('when the pull request in the open dialog left the board, closing it puts focus on the first row, not the page', async ({
+  test('when the pull request in the open dialog left the board, closing it puts focus on the title box, not the page', async ({
     page,
   }) => {
     await page.locator('#pr-rows .row').first().locator('button.title').click();
@@ -267,7 +268,7 @@ test.describe('stable rows', () => {
     await expect(page.locator('#pr-rows .row')).toHaveCount(1);
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
-    await expect(page.locator('#pr-rows button.title').first()).toBeFocused();
+    await expect(page.getByLabel('Filter by title')).toBeFocused();
   });
 
   test('losing the window clears the pointer hold, so rows land after an alt-tab', async ({
@@ -511,7 +512,7 @@ test.describe('stable rows: a long list', () => {
 });
 
 test.describe('stable rows: choices the server saves', () => {
-  // Two repos, since sorting by repository is offered only over more than one (#4680).
+  // Two repos, so that sorting by repository has something to order.
   const initial = [makePR(1), makePR(2, { repo: 'alrayyes/other' })];
 
   test.beforeEach(async ({ page }) => {
@@ -630,7 +631,7 @@ test.describe('a saved Repository sort over one repo', () => {
     await expect(page.getByLabel('Sort pull requests by')).toHaveValue('');
   });
 
-  test('a push that leaves one row takes the controls away, and a push that adds one back returns them', async ({
+  test('a push that leaves one row keeps the controls', async ({
     page,
     context,
     baseURL,
@@ -640,10 +641,7 @@ test.describe('a saved Repository sort over one repo', () => {
     await expect(page.getByLabel('Sort pull requests by')).toBeVisible();
     await push(page, [rows[1]]);
     await expect(page.locator('#pr-rows .row')).toHaveCount(1);
-    await expect(page.getByLabel('Sort pull requests by')).toBeHidden();
-    await expect(page.locator('#shared-group-select')).toBeHidden();
-    await push(page, [rows[1], rows[2]]);
-    await expect(page.locator('#pr-rows .row')).toHaveCount(2);
     await expect(page.getByLabel('Sort pull requests by')).toBeVisible();
+    await expect(page.locator('#shared-group-select')).toBeVisible();
   });
 });

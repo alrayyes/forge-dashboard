@@ -26,12 +26,36 @@ type needsYouSource struct {
 	resolved  bool
 	readErr   error
 	runnerErr error
+	down      bool
+}
+
+func (f *needsYouSource) setDown(down bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.down = down
+}
+
+func (f *needsYouSource) Fetch(ctx context.Context) dashboard.Result {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.down {
+		return dashboard.Result{Health: dashboard.ForgeHealth{Forge: f.forge}}
+	}
+
+	return f.fakeSecretSource.Fetch(ctx)
 }
 
 func (f *needsYouSource) set(resolved bool, err error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.resolved, f.readErr, f.runnerErr = resolved, err, err
+}
+
+// setRunners fails only the runner read.
+func (f *needsYouSource) setRunners(err error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.runnerErr = err
 }
 
 func (f *needsYouSource) ReadSecretAlerts(ctx context.Context, owner, name string) ([]dashboard.SecretAlert, error) {
@@ -77,7 +101,15 @@ type needsYouServer struct {
 
 func newNeedsYouServer(t *testing.T) *needsYouServer {
 	t.Helper()
-	s := &needsYouServer{t: t, source: &needsYouSource{forge: dashboard.ForgeGitHub}}
+
+	return newNeedsYouServerOver(t, &needsYouSource{forge: dashboard.ForgeGitHub})
+}
+
+// newNeedsYouServerOver is newNeedsYouServer over a source set up beforehand,
+// for what the first refresh has to see.
+func newNeedsYouServerOver(t *testing.T, source *needsYouSource) *needsYouServer {
+	t.Helper()
+	s := &needsYouServer{t: t, source: source}
 	clock := &runnerClock{now: time.Date(2026, 12, 21, 9, 0, 0, 0, time.UTC)}
 	s.url, s.cookie = newTestServerWithForgeSource(t, dashboard.ForgeGitHub, s.source, func(d *api.Deps) {
 		d.RunnerWatch = &dashboard.RunnerWatch{Now: clock.tick}

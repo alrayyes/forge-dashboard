@@ -4,6 +4,8 @@
   // one "Open on <forge>" button to the item on the forge (#8250), and Close. The dialog hands over what it worked out
   // and closes itself on `onClose`.
   import type { Snippet } from "svelte";
+  import NeedsYouChip from "#lib/NeedsYouChip.svelte";
+  import { forgeNotices } from "#lib/forge-notices.svelte.js";
   import OutsideContributorChip from "#lib/OutsideContributorChip.svelte";
   import { type Waiting, waitingDays } from "#lib/data/outside-contributor.js";
   import ForgeMark from "#lib/ForgeMark.svelte";
@@ -15,6 +17,7 @@
   import ShippedPill from "#lib/ui/ShippedPill.svelte";
   import type { ShippedModel } from "#lib/shipped-in.js";
   import { adopt, type Byline } from "./header.js";
+  import type { TimeSpent } from "./time-spent.js";
   import DetailsStatusPill from "./DetailsStatusPill.svelte";
   import ActionsMenuButton from "#lib/ui/ActionsMenu.svelte";
   import type { ActionsMenu } from "#lib/ui/actions-menu-types.js";
@@ -24,6 +27,8 @@
     target,
     title,
     refText,
+    number,
+    settled = false,
     stateWord,
     byline,
     brokenFilerAvatar = $bindable(),
@@ -32,6 +37,7 @@
     actionsMenu = [],
     controls,
     shipped = null,
+    timeSpent = null,
     statusInHeader = true,
     onClose,
   }: {
@@ -43,6 +49,10 @@
     };
     title: string;
     refText: string;
+    // The pull request's or issue's; a release has none.
+    number?: number;
+    // Closed or merged, so nothing on it waits on anyone.
+    settled?: boolean;
     // null: the row drew its own chip; "": held at the chip's height.
     stateWord: string | null;
     byline: Byline | null;
@@ -58,6 +68,8 @@
     // The release that shipped an item with no row behind it, so no status
     // block of its own (#8393).
     shipped?: ShippedModel | null;
+    // The time logged on the issue. Two columns draw it in a section instead.
+    timeSpent?: TimeSpent | null;
     // False on two columns (#6179): the state pill sits in the right column.
     statusInHeader?: boolean;
     onClose: () => void;
@@ -65,6 +77,16 @@
 
   const forgeId = $derived(target.forge);
   const forgeLabel = $derived(forgeLabelOf(target.forge));
+  // The row's "Needs you" chip (#8876).
+  const needsYou = $derived(
+    number === undefined || settled
+      ? null
+      : forgeNotices.markFor({
+          forge: target.forge,
+          repo: target.repo,
+          number,
+        }),
+  );
 </script>
 
 <div class="details-header">
@@ -96,7 +118,7 @@
       {@render controls?.()}
       {#if byline}
         {#snippet filer()}
-          {@const src = avatarSrc(forgeId, byline?.avatar)}
+          {const src = $derived(avatarSrc(forgeId, byline?.avatar))}
           {#if src && !brokenFilerAvatar}
             <img
               class="filer-avatar"
@@ -133,8 +155,22 @@
           {/if}
         </p>
       {/if}
+      {#if timeSpent}
+        <p class="details-author">
+          <span>Time spent</span>
+          <span class="filer-name">
+            <span aria-hidden="true">{timeSpent.short}</span>
+            <span class="visually-hidden">{timeSpent.spoken}</span>
+          </span>
+        </p>
+      {/if}
       <OutsideContributorChip item={target} waiting={waitingDays(target)} />
     </div>
+    {#if needsYou}
+      <div class="details-needs-you">
+        <NeedsYouChip label={needsYou} />
+      </div>
+    {/if}
     {#if target.status?.attributes.hasChildNodes()}
       <div
         class="details-attributes"
@@ -333,6 +369,7 @@
     background: var(--avatar-backing);
     object-fit: cover;
   }
+  .details-needs-you,
   .details-attributes {
     margin-top: 8px;
   }
@@ -360,9 +397,13 @@
       grid-column: 1 / -1;
       grid-row: 4;
     }
-    .details-attributes {
+    .details-needs-you {
       grid-column: 1 / -1;
       grid-row: 5;
+    }
+    .details-attributes {
+      grid-column: 1 / -1;
+      grid-row: 6;
     }
     .details-buttons {
       grid-column: 2;

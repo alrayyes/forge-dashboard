@@ -10,8 +10,8 @@ import (
 
 // A Forgejo run delivery says only how a whole run ended. It is set against
 // what a read says of the same run, and counted as a check comparison, so the
-// comparison record shows whether Forgejo's run deliveries can be believed. It
-// changes nothing shown (#8233).
+// comparison record shows whether Forgejo's run deliveries can be believed. The
+// comparing changes nothing shown (#8233).
 
 const (
 	fjRepo   = "o/f"
@@ -20,6 +20,7 @@ const (
 
 type fjRunFixture struct {
 	agg *dashboard.Aggregator
+	src *batchSource
 	now *time.Time
 }
 
@@ -28,13 +29,14 @@ func newFjRunFixture(t *testing.T, forge dashboard.Forge) *fjRunFixture {
 
 	now := time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC)
 	src := newBatchSource()
+	src.forge = forge
 	src.setRepo(fjRepo, []dashboard.PullRequest{{
 		Forge: forge, Repo: fjRepo, Number: 1, Title: "one", BaseBranch: "main", HeadBranch: "x", HeadSHA: fjCommit,
 	}})
 	agg := dashboard.NewAggregator([]dashboard.Source{src}, dashboard.WithClock(func() time.Time { return now }))
 	agg.Refresh(t.Context())
 
-	return &fjRunFixture{agg: agg, now: &now}
+	return &fjRunFixture{agg: agg, src: src, now: &now}
 }
 
 func (f *fjRunFixture) delivered(forge dashboard.Forge, id int64, status dashboard.CheckStatus, conclusion dashboard.CheckConclusion) {
@@ -248,18 +250,4 @@ func TestCompareChecks_AGitHubRunIsNotCountedAsACheckComparison(t *testing.T) {
 	f.compare(dashboard.ForgeGitHub, jobOfRun(9, dashboard.CheckStatusCompleted, dashboard.CheckConclusionFailure))
 
 	assert.Equal(t, dashboard.FactComparisonCount{}, f.counted(dashboard.ForgeGitHub))
-}
-
-// Twenty agreeing comparisons prove a forge's check facts and mark pull
-// requests as being rechecked. A run delivery is no check fact, so it can't.
-func TestCompareChecks_AForgejoRunNeverMarksAPullRequest(t *testing.T) {
-	t.Parallel()
-	f := newFjRunFixture(t, dashboard.ForgeForgejo)
-	for id := int64(1); id <= 25; id++ {
-		f.delivered(dashboard.ForgeForgejo, id, dashboard.CheckStatusCompleted, dashboard.CheckConclusionSuccess)
-		f.compare(dashboard.ForgeForgejo, jobOfRun(id, dashboard.CheckStatusCompleted, dashboard.CheckConclusionSuccess))
-	}
-
-	assert.Equal(t, 25, f.counted(dashboard.ForgeForgejo).Agreed)
-	assert.False(t, f.agg.Get().PullRequests[0].Rechecking)
 }

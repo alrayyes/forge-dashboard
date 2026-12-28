@@ -48,7 +48,9 @@ import {
   settingsSummaryBody,
 } from '../tests/settings-body-helper';
 import { addVirtualAuthenticator } from '../tests/webauthn-helper';
+import { compactBody } from '../web/src/lib/closed-compact-fixture';
 import type { ListedMilestone } from '../web/src/lib/milestones-view';
+import { release, body as releasesBody } from '../web/src/lib/releases-fixture';
 import type { SetupFacts } from '../web/src/lib/setup';
 
 const BASE_URL = process.env.BASE_URL || 'http://localhost:8080';
@@ -418,6 +420,68 @@ const DASHBOARD = dashboardBody({
   ),
 });
 
+// The Published list of the Releases page, newest first.
+function published(
+  id: number,
+  forge: 'github' | 'forgejo',
+  repo: string,
+  tag: string,
+  over: Record<string, unknown>,
+) {
+  const host =
+    forge === 'github' ? 'https://github.com' : 'https://git.example.com';
+  return release({
+    id,
+    forge,
+    repo,
+    tag,
+    name: tag,
+    url: `${host}/${repo}/releases/tag/${tag}`,
+    ...over,
+  });
+}
+
+const RELEASES = [
+  published(1, 'github', GH_APP, 'v0.8.0', {
+    publishedAt: daysAgo(0.1),
+    summary: 'Pull request conversations open in a dialog.',
+  }),
+  published(2, 'github', 'example-org/api-gateway', 'v2.0.0-rc.1', {
+    name: 'Per-client rate limits',
+    publishedAt: daysAgo(1),
+    prerelease: true,
+    latest: false,
+    summary: 'Try the new limits before they become the default.',
+  }),
+  published(3, 'forgejo', 'sandbox/proxy-stack', 'v1.4.1', {
+    publishedAt: daysAgo(3),
+    summary: 'Keeps the host header through a redeploy.',
+  }),
+  published(4, 'github', 'example-org/docs-site', 'v3.2.0', {
+    publishedAt: daysAgo(9),
+    summary: 'Adds a getting started guide.',
+  }),
+  published(5, 'forgejo', 'sandbox/dotfiles', 'v0.3.0', {
+    publishedAt: daysAgo(20),
+    summary: 'One shell setup for the laptop and the server.',
+  }),
+];
+
+const RELEASES_PAGE = releasesBody(RELEASES, {
+  counts: {
+    published: 4,
+    prerelease: 1,
+    github: 3,
+    forgejo: 2,
+    latest: 4,
+    repositories: RELEASES.map(({ forge, repo }) => ({
+      forge,
+      repo,
+      count: 1,
+    })),
+  },
+});
+
 // The pipeline checks panel of pull request 139: one check in every state the
 // panel shows, a required failure with its failed step and log excerpt, and
 // one that is advisory.
@@ -477,6 +541,167 @@ const CHECKS = [
     completedAt: minutes(8),
   },
 ];
+
+// The Needs you page: one line of every type it lists. The bell on every other
+// page shows the same number.
+const onGithub = (repo: string, at: string) => ({
+  forge: 'github',
+  fullName: repo,
+  url: `https://github.com/${repo}${at}`,
+});
+const onForgejo = (repo: string, at: string) => ({
+  forge: 'forgejo',
+  fullName: repo,
+  url: `https://git.example.com/${repo}${at}`,
+});
+
+const NEEDS_YOU: Record<string, unknown> = {
+  'secret-alerts': {
+    alerts: [
+      {
+        ...onGithub('example-org/api-gateway', '/security/secret-scanning/4'),
+        hideId: 'secret-4',
+        number: 4,
+        secretType: 'Example API Token',
+        validity: 'active',
+        createdAt: daysAgo(1),
+      },
+    ],
+  },
+  'vulnerability-reports': {
+    reports: [
+      {
+        ...onGithub('example-org/docs-site', '/security/advisories/demo'),
+        id: 'demo-report',
+        hideId: 'report-demo',
+        title: 'Path traversal in the preview server',
+        reporter: 'demo-reviewer',
+        severity: 'high',
+        createdAt: daysAgo(2),
+      },
+    ],
+  },
+  'offline-runners': {
+    runners: [
+      {
+        ...onForgejo('sandbox/proxy-stack', '/settings/actions/runners'),
+        hideId: 'runner-demo',
+        name: 'demo-runner-1',
+        noRunnerOnline: true,
+        offlineSince: minutes(190),
+      },
+    ],
+  },
+  'access-changes': {
+    changes: [
+      {
+        ...onGithub('example-org/wiki', '/settings/keys'),
+        id: 'demo-key',
+        hideId: 'access-demo-key',
+        kind: 'deployKey',
+        subject: 'demo deploy key',
+        canWrite: true,
+        at: daysAgo(3),
+      },
+    ],
+  },
+  'push-mirrors': {
+    mirrors: [
+      {
+        forge: 'forgejo',
+        fullName: 'sandbox/dotfiles',
+        host: 'mirror.example.com',
+        hideId: 'mirror-demo',
+        error: 'remote: repository not found',
+        failingSince: daysAgo(2),
+        mirrors: 1,
+      },
+    ],
+  },
+  'expiring-access-tokens': {
+    tokens: [
+      {
+        forge: 'github',
+        organization: 'demo-org',
+        hideId: 'token-demo',
+        name: 'release-bot',
+        owner: 'demo-user',
+        expiresAt: new Date(Date.now() + 3 * 86_400_000).toISOString(),
+        expired: false,
+        url: 'https://github.com/organizations/demo-org/settings/personal-access-tokens',
+      },
+    ],
+  },
+  'forge-notifications': {
+    notifications: [
+      {
+        ...onForgejo('sandbox/proxy-stack', '/pulls/58'),
+        hideId: 'event-58',
+        number: 58,
+        title: 'chore: bump traefik to v3.2',
+        kind: 'reviewRequest',
+        kinds: ['reviewRequest'],
+        isPullRequest: true,
+        at: minutes(50),
+      },
+      {
+        ...onGithub(GH_APP, '/issues/131'),
+        hideId: 'event-131',
+        number: 131,
+        title: 'Support saved filter presets, not just cookie persistence',
+        kind: 'mention',
+        kinds: ['mention'],
+        isPullRequest: false,
+        at: minutes(240),
+      },
+    ],
+  },
+};
+
+// The failed scheduled run and the failed deployment are read off the default
+// branches.
+const NEEDS_YOU_BRANCHES = {
+  ...BRANCHES,
+  branches: BRANCH_ROWS.map((row) => {
+    if (row.fullName === GH_APP) {
+      return {
+        ...row,
+        scheduledFailures: [
+          {
+            hideId: 'demo-nightly',
+            workflow: 'nightly.yml',
+            url: `https://github.com/${GH_APP}/actions/runs/9`,
+            commit: 'd98f3c2',
+            finishedAt: minutes(300),
+          },
+        ],
+      };
+    }
+    if (row.fullName === 'example-org/docs-site') {
+      return {
+        ...row,
+        deployments: [
+          {
+            hideId: 'demo-deployment',
+            environment: 'production',
+            state: 'failed',
+            sha: 'a1b2c3d',
+            tag: 'v3.2.0',
+            at: minutes(130),
+            url: 'https://github.com/example-org/docs-site/deployments',
+            live: null,
+          },
+        ],
+      };
+    }
+    return row;
+  }),
+};
+
+// One line per entry above, and the two read off the branches. Everything but
+// the two notifications is urgent.
+const NEEDS_YOU_COUNT = { total: 10, urgent: 7, unread: [] };
+Object.assign(DASHBOARD.countsByKind, { needsYou: NEEDS_YOU_COUNT });
 
 // Placeholder avatars: a flat coloured circle with an initial, served for
 // every avatar URL so no real person's picture appears.
@@ -683,8 +908,12 @@ async function mockApi(page: Page) {
   await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
   await page.route('**/api/v1/main-branches', (route) => json(route, BRANCHES));
   await page.route('**/api/v1/dashboard*', (route) => json(route, DASHBOARD));
-  await page.route('**/api/v1/issues/closed*', (route) =>
-    json(route, { items: CLOSED_ISSUES, filling: false, windowDays: 90 }),
+  // The query mark keeps the details of one release out of this.
+  await page.route('**/api/v1/releases?*', (route) =>
+    json(route, RELEASES_PAGE),
+  );
+  await page.route('**/api/v1/issues/closed/compact*', (route) =>
+    json(route, compactBody(route.request().url(), CLOSED_ISSUES)),
   );
   await page.route('**/api/v1/server-events*', (route) => {
     const type = new URL(route.request().url()).searchParams.get('type');
@@ -708,16 +937,29 @@ async function mockApi(page: Page) {
       }),
     ),
   );
-  await page.route('**/api/v1/milestones', (route) =>
-    json(route, {
+  // The page asks for one page of the open ones, which is all of them here.
+  await page.route('**/api/v1/milestones*', (route) => {
+    const count = (forge: string) =>
+      MILESTONE_LIST.filter((m) => m.forge === forge).length;
+    const n = MILESTONE_LIST.length;
+    return json(route, {
       milestones: MILESTONE_LIST,
       forges: [
         { forge: 'github', readable: true },
         { forge: 'forgejo', readable: true },
       ],
       filling: false,
-    }),
-  );
+      total: n,
+      all: n,
+      page: 1,
+      perPage: 25,
+      counts: {
+        state: { open: n, closed: 0, all: n },
+        due: { any: n, overdue: 1, soon: 1, none: 2 },
+        forge: { all: n, github: count('github'), forgejo: count('forgejo') },
+      },
+    });
+  });
   await page.route('**/api/v1/milestones/**', (route) => {
     const closed = route.request().url().includes('state=closed');
     const items = closed
@@ -852,7 +1094,55 @@ async function mockAccount(page: Page, theme: Theme) {
   };
 }
 
+// Answers routed for one page's shots, over the ones every page gets.
+async function mockOnly(page: Page, answers: Record<string, unknown>) {
+  const routes = Object.entries(answers).map(([name, payload]) => ({
+    url: `**/api/v1/${name}`,
+    answer: (route: Route) => json(route, payload),
+  }));
+  for (const { url, answer } of routes) await page.route(url, answer);
+  return async () => {
+    for (const { url, answer } of routes) await page.unroute(url, answer);
+  };
+}
+
 const failures: string[] = [];
+
+const mockNeedsYou = (page: Page) =>
+  mockOnly(page, { ...NEEDS_YOU, 'main-branches': NEEDS_YOU_BRANCHES });
+
+// One row of each of the three pages carries the "Needs you" mark.
+const mockMarkedBranch = (page: Page) =>
+  mockOnly(page, {
+    'main-branches': {
+      ...BRANCHES,
+      branches: NEEDS_YOU_BRANCHES.branches.map((row, i) =>
+        row.fullName === GH_APP ? BRANCH_ROWS[i] : row,
+      ),
+    },
+  });
+const notified = (over: Record<string, unknown>) => (page: Page) =>
+  mockOnly(page, { 'forge-notifications': { notifications: [over] } });
+const mockMarkedPull = notified({
+  ...onForgejo('sandbox/proxy-stack', '/pulls/58'),
+  hideId: 'event-58',
+  number: 58,
+  title: 'chore: bump traefik to v3.2',
+  kind: 'reviewRequest',
+  kinds: ['reviewRequest', 'mention'],
+  isPullRequest: true,
+  at: minutes(50),
+});
+const mockMarkedIssue = notified({
+  ...onForgejo('sandbox/proxy-stack', '/issues/52'),
+  hideId: 'event-52',
+  number: 52,
+  title: 'Proxy dashboard occasionally 502s right after a redeploy',
+  kind: 'assigned',
+  kinds: ['assigned'],
+  isPullRequest: false,
+  at: minutes(90),
+});
 
 // Runs one shot. A failure is kept and reported at the end, so one stale
 // selector doesn't hide the others.
@@ -920,16 +1210,48 @@ const PAGES: {
   {
     name: 'branches',
     url: '/',
-    ready: rows('[data-testid="main-branch-row"]'),
+    mock: mockMarkedBranch,
+    ready: async (page) => {
+      await rows('[data-testid="main-branch-row"] .needs-red')(page);
+    },
+    phone: true,
+  },
+  {
+    name: 'needs-you',
+    url: '/needs-you.html',
+    mock: mockNeedsYou,
+    full: true,
+    ready: async (page) => {
+      await page
+        .getByText('Leaked secret in example-org/api-gateway.')
+        .waitFor();
+      await page.getByText('Scheduled run of nightly.yml failed').waitFor();
+      await page.getByText('release-bot').waitFor();
+      await page.getByRole('link', { name: /^Needs you: 10/ }).waitFor();
+    },
     phone: true,
   },
   {
     name: 'pull-requests',
     url: '/pull-requests.html',
-    ready: rows('#pr-rows .row'),
+    mock: mockMarkedPull,
+    ready: rows('#pr-rows .row .needs-amber'),
   },
-  { name: 'issues', url: '/issues.html', ready: rows('#issue-rows .row') },
-  { name: 'releases', url: '/releases.html', ready: rows('#pr-rows .row') },
+  {
+    name: 'issues',
+    url: '/issues.html',
+    mock: mockMarkedIssue,
+    ready: rows('#issue-rows .row .needs-amber'),
+  },
+  {
+    name: 'releases',
+    url: '/releases.html',
+    // Both halves of the page: what waits to ship and the Published list.
+    ready: async (page) => {
+      await rows('#pr-rows .row')(page);
+      await rows('.releases-published .release-row')(page);
+    },
+  },
   { name: 'bots', url: '/bots.html', ready: rows('#pr-rows .row') },
   {
     name: 'milestones',
@@ -1112,9 +1434,14 @@ async function main() {
       if (phone) {
         await shot(`${name}-phone-${theme}`, async () => {
           await page.setViewportSize(PHONE);
-          await openPage(page, url, theme);
-          await ready(page);
-          await save(page, `${name}-phone-${theme}`);
+          const unmock = await mock?.(page, theme);
+          try {
+            await openPage(page, url, theme);
+            await ready(page);
+            await save(page, `${name}-phone-${theme}`);
+          } finally {
+            await unmock?.();
+          }
         });
       }
     }

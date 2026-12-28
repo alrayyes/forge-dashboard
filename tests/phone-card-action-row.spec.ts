@@ -99,8 +99,8 @@ test('a locked Merge stays in the action row, greyed, with its reason', async ({
   const bar = row.locator('.row-action-bar');
   const button = bar.getByRole('button', { name: 'Merge' });
   await expect(button).toHaveAttribute('aria-disabled', 'true');
-  // The status block above the bar says why, and the button is described by
-  // it, so the reason is on screen and read out with the button.
+  // The Draft chip above the bar says why (#4655), and the button is described
+  // by it, so the reason is on screen and read out with the button.
   const describedBy = await button.getAttribute('aria-describedby');
   expect(describedBy).toBeTruthy();
   const status = page.locator(`[id="${describedBy}"]`);
@@ -114,7 +114,7 @@ test('a locked Merge stays in the action row, greyed, with its reason', async ({
 });
 
 // #4975: failing CI stacked behind a higher-priority reason (here a draft)
-// still offers no Merge. The status keeps naming the draft, and the CI pill
+// still offers no Merge. The Draft chip keeps naming the draft, and the CI pill
 // beside it carries the failing fact.
 test('a draft with failing CI draws no Merge and keeps the draft reason', async ({
   page,
@@ -126,19 +126,26 @@ test('a draft with failing CI draws no Merge and keeps the draft reason', async 
   );
   await expect(row.getByRole('button', { name: 'Merge' })).toHaveCount(0);
   await expect(row.locator('.row-action-locked')).toHaveCount(0);
-  await expect(row.locator('.status-area')).toContainText('Draft pull request');
+  await expect(row.locator('.attr-chip.draft')).toContainText(
+    'Draft pull request',
+  );
 });
 
-// #4953: failing CI never offers Merge, armed or not. The status block says
-// why, once, as visible text.
-test('a failing-CI row draws no Merge and says why in the status block', async ({
+// #4953: failing CI never offers Merge, armed or not. The Failed pill says why,
+// once: no note repeats it (#4655).
+test('a failing-CI row draws no Merge and says why in the CI pill alone', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   const row = await open(page, pr({ ci: 'failure', mergeStatus: 'blocked' }));
   await expect(row.getByRole('button', { name: 'Merge' })).toHaveCount(0);
   await expect(row.locator('.row-action-locked')).toHaveCount(0);
-  await expect(row.getByText('CI is failing')).toBeVisible();
+  await expect(row.locator('.ci-pill')).toContainText('Failed');
+  await expect(row.locator('.status-area')).toHaveCount(0);
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  expect(results.violations).toEqual([]);
 });
 
 test('a plain Merge is centred by the phone bar rule, as wide as its label', async ({

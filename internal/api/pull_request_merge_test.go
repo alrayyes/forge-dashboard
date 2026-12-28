@@ -267,7 +267,7 @@ func TestPullRequestMerge_RefusedWithAConflict_AnswersConflictFromTheReRead(t *t
 	assert.Equal(t, 1, source.stateReads)
 }
 
-func TestPullRequestMerge_ReReadFails_ReturnsTheOriginalErrorWithCodeUnknown(t *testing.T) {
+func TestPullRequestMerge_ReReadFails_ReturnsTheOriginalErrorAsTheForgesOwn(t *testing.T) {
 	t.Parallel()
 
 	source := &fakePullRequestMergerSource{
@@ -283,7 +283,7 @@ func TestPullRequestMerge_ReReadFails_ReturnsTheOriginalErrorWithCodeUnknown(t *
 	assert.Equal(t, http.StatusConflict, resp.StatusCode)
 	var body actionErrorBody
 	require.NoError(t, readJSON(resp, &body))
-	assert.Equal(t, "unknown", body.Code)
+	assert.Equal(t, "forge_refused", body.Code)
 	assert.Contains(t, body.Error, "Head branch was modified")
 	assert.Equal(t, "Head branch was modified. Review and try the merge again.", body.Message)
 }
@@ -308,7 +308,7 @@ func TestPullRequestMerge_UncodedFailure_KeepsTheRawTextOutOfTheResponse(t *test
 	assert.Equal(t, body.Message, body.Error, "the raw text belongs in the server log, not the response")
 }
 
-func TestPullRequestMerge_SourceWithoutStateReader_AnswersUnknownWithTheOriginalStatus(t *testing.T) {
+func TestPullRequestMerge_SourceWithoutStateReader_AnswersForgeRefusedWithTheOriginalStatus(t *testing.T) {
 	t.Parallel()
 
 	source := &mergeOnlySource{forge: dashboard.ForgeGitHub, err: mergeRefusal(dashboard.ForgeErrorConflict, "github: PUT x: Pull Request is not mergeable")}
@@ -320,7 +320,7 @@ func TestPullRequestMerge_SourceWithoutStateReader_AnswersUnknownWithTheOriginal
 	assert.Equal(t, http.StatusConflict, resp.StatusCode)
 	var body actionErrorBody
 	require.NoError(t, readJSON(resp, &body))
-	assert.Equal(t, "unknown", body.Code)
+	assert.Equal(t, "forge_refused", body.Code)
 }
 
 func TestPullRequestMerge_PermissionAndRateLimit_KeepTheirStatus(t *testing.T) {

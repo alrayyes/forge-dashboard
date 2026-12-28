@@ -32,7 +32,8 @@ const componentCss = (path: string) =>
   );
 
 const outsideCss = componentCss('./OutsideContributorChip.svelte');
-const chipCss = `${componentCss('./ui/AttrChip.svelte')}\n${outsideCss}\n${css}`;
+const needsCss = componentCss('./NeedsYouChip.svelte');
+const chipCss = `${componentCss('./ui/AttrChip.svelte')}\n${outsideCss}\n${needsCss}\n${css}`;
 
 function block(source: string, selector: string): string {
   const start = source.indexOf(selector);
@@ -103,8 +104,14 @@ function ratio(a: string, b: string): number {
 const declared = (body: string, prop: string) =>
   body.match(new RegExp(`(?:^|[\\s;])${prop}:\\s*([^;]+?)\\s*(?:;|$)`))?.[1];
 
-// The chips with a fill of their own: Out of date, and an overdue due date.
-const filled = ['.attr-chip.behind', '.attr-chip.overdue'];
+// The chips with a fill of their own: Out of date, an overdue due date, and
+// "Needs you" in amber and red (#8876).
+const filled = [
+  '.attr-chip.behind',
+  '.attr-chip.overdue',
+  '.attr-chip.needs-amber',
+  '.attr-chip.needs-red',
+];
 
 // The chips that keep no fill but draw their words in a colour of their own:
 // the outside contributor mark.

@@ -6,7 +6,7 @@ import { countFields, navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // The count, the Filtered tag and the sort in the list header (#5896), and
-// Clear filters in the result bar under the filters (#4288). The menu pill keeps the unfiltered total, and a
+// Clear filters at the end of the search row (#4288, #5896). The menu pill keeps the unfiltered total, and a
 // polite live region says "N of M" when a filter changes it.
 // https://github.com/alrayyes/forge-dashboard/issues/4288
 
@@ -59,7 +59,7 @@ async function open(page: Page) {
   await page.goto('/pull-requests.html');
 }
 
-const bar = (page: Page) => page.locator('#result-bar');
+const bar = (page: Page) => page.locator('.search-actions');
 const filterTo = (page: Page, text: string) =>
   page.locator('#title-filter').fill(text);
 
@@ -67,7 +67,7 @@ for (const [name, width, height] of [
   ['desktop', 1280, 800],
   ['phone', 390, 844],
 ] as const) {
-  test.describe(`result bar, ${name} (#4288)`, () => {
+  test.describe(`the list header and Clear filters, ${name} (#4288)`, () => {
     test.beforeEach(async ({ page }) => {
       await page.setViewportSize({ width, height });
       await open(page);
@@ -187,7 +187,7 @@ for (const [name, width, height] of [
           text ? '2 of 4' : '4 pull',
         );
         const results = await new AxeBuilder({ page })
-          .include('#result-bar')
+          .include('.filter-bar')
           .include('section.board .board-head')
           .analyze();
         expect(results.violations).toEqual([]);

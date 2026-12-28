@@ -57,6 +57,12 @@ type RepoChange struct {
 	// the list of recently closed ones. Nil for any other delivery, and for one
 	// that says too little to list.
 	ClosedPullRequest *ClosedPullRequest
+	// QueueExit is a pull request leaving its merge queue without merging. Nil
+	// for any other delivery.
+	QueueExit *QueueExit
+	// QueueMoved says the repository's merge queue changed, so the places the
+	// other queued pull requests hold may have too.
+	QueueMoved bool
 }
 
 // OnlyMilestone says the change carries a milestone and names no row, so the
@@ -96,8 +102,11 @@ func (a *Aggregator) Delivered(c RepoChange) bool {
 	for _, f := range c.Facts {
 		a.reportDelivered(f)
 	}
+	if c.QueueExit != nil {
+		a.queueExited(c.Forge, c.Repo, *c.QueueExit)
+	}
 	a.recordOpenedAlert(c)
-	if a.announceSecretAlerts(c.Facts, c.Access != nil || c.AccessGone != "" || c.Package != nil) {
+	if a.announceSecretAlerts(c.Facts, c.Access != nil || c.AccessGone != "" || c.Package != nil || c.Release != nil) {
 		return false
 	}
 	if len(c.Facts) == 0 {
@@ -115,12 +124,12 @@ func (a *Aggregator) Delivered(c RepoChange) bool {
 }
 
 // announceSecretAlerts tells subscribers that a secret alert, a code scanning
-// alert, a vulnerability report, an access change or a published package (accessChanged is set for
-// those last two) moved, and reports
+// alert, a vulnerability report, an access change, a published package or a
+// release (accessChanged is set for those last three) moved, and reports
 // whether facts say nothing else: nothing on the board holds one, so a fetch
 // would move nothing. The stream's needsYou event is how the page learns to
-// read the list again, so a package bumps the same revision and republishes,
-// as an access change does.
+// read the list again, so a package or a release bumps the same revision and
+// republishes, as an access change does.
 func (a *Aggregator) announceSecretAlerts(facts []Fact, accessChanged bool) bool {
 	isSecret := func(f Fact) bool {
 		return f.Kind == FactSecretAlert || f.Kind == FactVulnerabilityReport || f.Kind == FactCodeScanningAlert || f.Kind == FactAccessChange || f.Kind == FactPackage
@@ -226,6 +235,12 @@ type Delivery struct {
 	// Run is the state a workflow run delivery gives the run, for the run
 	// ledger. Nil when the delivery isn't about a run or doesn't name its commit.
 	Run *RunFact
+	// Scheduled is the finished scheduled run a delivery reports. Nil for any
+	// other delivery, and for a run that was cancelled or skipped.
+	Scheduled *ScheduledRun
+	// Approval is what the delivery says about a run that may need approving.
+	// Nil for any other delivery.
+	Approval *ApprovalSignal
 }
 
 // InstallationKind is what happened to an app installation.

@@ -16,6 +16,7 @@ import {
   parseRunAwaitingApproval,
   snapshotOf,
 } from '#lib/pr-fold.js';
+import { repoUrlOf } from '#lib/repo-url.js';
 import type { RerunState } from '#lib/rerun-state.js';
 import type { CiPillModel } from '#lib/ui/ci-pill-model.js';
 import { buttonEl, el, isPending, markPending } from '#lib/ui/dom.js';
@@ -206,7 +207,7 @@ export function createPullChecks(page: ChecksPage) {
       page.draw();
   }
 
-  function open(opened: PullRequestItem) {
+  function open(opened: PullRequestItem, opener?: HTMLElement) {
     // The pull request dialog's header is drawn once, so its pill hands over
     // the pull request as it was then. The checks show it as it is now.
     const key = prKey(opened);
@@ -223,6 +224,8 @@ export function createPullChecks(page: ChecksPage) {
         forge: item.forge,
         fullName: item.repo,
         number: item.number,
+        headBranch: item.headBranch,
+        crossRepository: item.crossRepository,
       }),
       paused: page.paused,
       notice: (pill) => page.notice(pipelineItem ?? item, pill),
@@ -245,6 +248,13 @@ export function createPullChecks(page: ChecksPage) {
           ? pipelineRerunControl(pipelineItem, checks)
           : null;
       },
+      approve: {
+        forge: item.forge,
+        fullName: item.repo,
+        number: item.number,
+        repoUrl: repoUrlOf(item.url) ?? item.url,
+        base: item.baseBranch,
+      },
       // Cancel run is offered while the server lists cancel_run for the row,
       // which it does for a pull request whose CI is running.
       cancel: {
@@ -265,7 +275,11 @@ export function createPullChecks(page: ChecksPage) {
         page.folds.setLive(null);
         pipelineRerunLock.reset();
         page.draw();
-        if (rowKey) {
+        // The row's Approve button takes the focus back while it is still
+        // there; once the run is approved it is gone and the pill takes it.
+        if (opener?.isConnected) {
+          opener.focus();
+        } else if (rowKey) {
           // Opened from the pull request's dialog, focus goes back to the
           // pill there; otherwise to the row's.
           const id = `pipeline-trigger-${domSafeId(rowKey)}`;

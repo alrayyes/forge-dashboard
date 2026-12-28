@@ -484,8 +484,7 @@ pop-ups follow one another through pills (an issue, its pull request, the issue
 again), closing the last returns focus to where the first swap would have
 returned it, which is the pill or title that opened the first pop-up. If a
 refresh has taken that row away, focus goes to the first filter control that is
-drawn, or, when one row and no filter hide the whole filter bar, to that row's
-title. The links follow the board while the pop-up stays open, and only what
+drawn. The links follow the board while the pop-up stays open, and only what
 changed is written: a pill whose pull request changed (merged, closed, its
 checks) stays the same element, so keyboard focus and an open "+N more" fold
 stay, the label chips are drawn again only when the labels changed, and a pull
@@ -634,7 +633,7 @@ The issues page filters like the pull request page: forge, repo, title, author,
 label, created and updated, plus Group by. Those filters are shared and saved
 with your other filters, so a filter set on one page is still set on the other.
 A **Refs PR** control adds Any, **Has PR**, **Closes**, **Refs only** and **No
-PR**, each with its count; the full wording is the button's tooltip. **Can
+PR**, all but Any with its count; the full wording is the button's tooltip. **Can
 start**, **Blocked** and **Outside contributors** carry counts in the same way,
 and Any and Anyone carry none. **Has PR** and **No PR** say whether any pull
 request references the issue. A close is the strong form of a ref, so **Has PR**
@@ -652,18 +651,18 @@ conflicting pull requests, Show drafts) are not on the issues page. Which
 choices a page offers, and how filters are remembered, is in [Remember your
 filters](../remember-your-filters.md).
 
-The issue list holds still while you read it. A refresh that would add, remove
-or move rows waits while you're scrolled below the top, a control in the list
-has focus, the pointer rests on the list, another pop-up is open, or live
-updates are paused, and then lands by itself: scroll back to the top, move the
-pointer off the list, close the pop-up or resume. Nothing needs pressing, and a
+The issue list holds still only while it's in use. A refresh that would add,
+remove or move rows waits while keyboard focus is on a control in the list, the
+mouse rests on it, a menu or explanation on a row or another pop-up is open, or
+live updates are paused, and then lands by itself: move focus or the pointer off
+the list, close the pop-up or resume. A tap or a click leaves nothing held.
+Being scrolled down holds nothing either: the page scrolls by what landed above,
+so the rows you're reading stay where they are. Nothing needs pressing, and a
 change to a filter or the sort applies it too. Only issues the list would show
 count: a change to one the filters or the hidden Dependency Dashboard keep out
 of sight waits for nothing, and neither does a change to pull requests. When
 rows do land, one polite line tells a screen reader ("List updated: 1 added").
 A row whose own content changed updates where it stands, and a refresh with no
 change leaves every row alone. Sort works as it does for pull requests, and
-like them the filter bar and sort control are hidden while the list has one row
-or none (see Short lists in the pull request pages doc). When filters narrow
-a longer list to one row, sort and group are disabled instead, and the repo,
-author and label filters hide unless something is picked in that filter.
+like them the filter bar is drawn however short the list (see Short lists in
+the pull request pages doc).

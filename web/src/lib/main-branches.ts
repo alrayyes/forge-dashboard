@@ -333,7 +333,11 @@ export type MainBranchFilter = {
   // A package type the release published, 'none' for no package, or 'all'
   // (#8484).
   package: string;
+  // 'you' keeps the rows with the "Needs you" mark (#8877).
+  needs: NeedsFilter;
 };
+
+export type NeedsFilter = 'all' | 'you';
 
 export const DEFAULT_FILTER: MainBranchFilter = {
   status: 'all',
@@ -344,6 +348,7 @@ export const DEFAULT_FILTER: MainBranchFilter = {
   author: '',
   committed: '',
   package: 'all',
+  needs: 'all',
 };
 
 export const STATUS_LABEL: Record<MainBranchStatus, string> = {
@@ -569,7 +574,8 @@ export function isFiltered(filter: MainBranchFilter): boolean {
     filter.query !== '' ||
     filter.author !== '' ||
     filter.committed !== '' ||
-    filter.package !== 'all'
+    filter.package !== 'all' ||
+    filter.needs !== 'all'
   );
 }
 
@@ -586,6 +592,19 @@ const committedWithin = (b: MainBranch, minutes: string) =>
 const matchesCommit = (b: MainBranch, authors: string[], minutes: string) =>
   (authors.length === 0 || authors.includes(authorKey(b))) &&
   (minutes === '' || committedWithin(b, minutes));
+
+// The one author every row the other filters keep was last committed by,
+// named on the button in place of All (#8585).
+export function sharedAuthor(
+  branches: MainBranch[],
+  filter: MainBranchFilter,
+): string | undefined {
+  const rows = applyFilter(branches, { ...filter, author: '' });
+  const [first] = rows;
+  if (!first?.commit?.author) return undefined;
+  const key = authorKey(first);
+  return rows.every((b) => authorKey(b) === key) ? key : undefined;
+}
 
 // The authors the pick offers, each counted over the rows the other filters
 // keep. A picked one stays at zero, so it can be unticked.
@@ -702,6 +721,18 @@ const matchesAlerts = (b: MainBranch, pick: AdvisoryFilter) => {
 
 const hasLeakedSecret = (b: MainBranch) => (b.leakedSecrets ?? 0) > 0;
 
+// What marks a branch row "Needs you" (#8876), read by its chip and by the
+// filter. A line is hidden only when it can be named to hide.
+export const failedDeployments = (b: MainBranch) =>
+  (b.deployments ?? []).filter(
+    (d) => d.state === 'failed' && !(d.hideId && d.hidden),
+  );
+export const shownScheduledFailures = (b: MainBranch) =>
+  (b.scheduledFailures ?? []).filter((r) => !r.hidden);
+
+const needsYou = (b: MainBranch) =>
+  failedDeployments(b).length > 0 || shownScheduledFailures(b).length > 0;
+
 // Whether the row is under the forge, alert and release picks.
 const matchesChoices = (
   b: MainBranch,
@@ -726,6 +757,7 @@ export function applyFilter(
       return false;
     if (!matchesChoices(b, filter)) return false;
     if (!matchesPackage(b, filter.package)) return false;
+    if (filter.needs === 'you' && !needsYou(b)) return false;
     if (!query) return true;
     return [
       b.fullName,
@@ -789,25 +821,6 @@ export function offeredStatuses(
   return offered;
 }
 
-// The forge pills worth offering, the same way: given the status and the
-// search, plus "All forges" and the one that is active.
-export function offeredForges(
-  branches: MainBranch[],
-  filter: MainBranchFilter,
-): Set<ForgeFilter> {
-  const offered = new Set<ForgeFilter>(['all', filter.forge]);
-  // A forge the server reports is registered when the page reads, so
-  // forgeIds() lists it and the page gives it a pill.
-  const seen = new Set<ForgeFilter>();
-  for (const b of applyFilter(branches, { ...filter, forge: 'all' }))
-    seen.add(b.forge as ForgeFilter);
-  // A board on one forge has no forge to choose between. On any other, the one
-  // forge the rows are all on is offered too: it takes All's place (#8585).
-  const boardForges = new Set(branches.map((b) => b.forge));
-  if (boardForges.size > 1) for (const f of seen) offered.add(f);
-  return offered;
-}
-
 // Per-forge counts for the toggle, from the rows themselves: one key for
 // each forge forgeIds() lists, so a forge the server added is counted too.
 export function forgeCounts(branches: MainBranch[]): Record<string, number> {
@@ -826,7 +839,9 @@ export function chipCounts(branches: MainBranch[], filter: MainBranchFilter) {
     applyFilter(branches, { ...filter, ...group });
   const forAdvisories = without({ advisories: 'all' });
   const forRelease = without({ release: 'all' });
+  const forNeeds = without({ needs: 'all' });
   return {
+    needs: { all: forNeeds.length, you: forNeeds.filter(needsYou).length },
     status: countMainBranches(without({ status: 'all' })),
     forge: forgeCounts(without({ forge: 'all' })),
     advisories: {
@@ -861,20 +876,14 @@ export function branchChoiceGroups(
   filter: MainBranchFilter,
   chips: ReturnType<typeof chipCounts>,
 ) {
-  const offered = offeredForges(branches, filter);
   const status = Object.fromEntries(
     STATUS_KEYS.map((key) => [key, statusCount(chips.status, key)]),
   );
-  // Only a forge with a pill can stand in for All.
-  const forge = Object.fromEntries(
-    Object.entries(chips.forge).filter(([key]) =>
-      offered.has(key as ForgeFilter),
-    ),
-  );
   const { types, ...packages } = chips.package;
   return {
+    needs: choiceGroup<NeedsFilter>(filter.needs, 'all', chips.needs),
     status: choiceGroup<StatusPill>(filter.status, 'all', status),
-    forge: choiceGroup<ForgeFilter>(filter.forge, 'all', forge),
+    forge: choiceGroup<ForgeFilter>(filter.forge, 'all', chips.forge),
     // Unread alert lists make rows Unknown for now, which is no answer to show.
     advisories: choiceGroup<AdvisoryFilter>(
       filter.advisories,
@@ -974,6 +983,7 @@ export function filterFromState(
     author,
     committed,
     package: pick,
+    needs: saved?.needs === 'you' ? 'you' : 'all',
   };
 }
 
@@ -1004,6 +1014,7 @@ export function filterToState(
     author: filter.author,
     committed: filter.committed,
     package: filter.package,
+    needs: filter.needs,
   };
 }
 

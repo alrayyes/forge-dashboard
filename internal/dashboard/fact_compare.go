@@ -47,8 +47,14 @@ type pendingFact struct {
 	// at the next read without being compared.
 	ambiguous bool
 	// differed is, for a push that was compared, what differed from the read,
-	// until a newer push explains it.
+	// until newer pushes explain it.
 	differed []Comparison
+	// later is, for a push whose difference is unexplained, the pushes to its
+	// branch delivered since it was compared.
+	later []Fact
+	// earlier is, for a push, the tips earlier pushes said its branch was at,
+	// the newest last.
+	earlier []string
 }
 
 // Comparison is what a fact said about one row, set against what a later read
@@ -73,6 +79,9 @@ type Comparison struct {
 	// Behind is set on a push whose read still has the commit the branch was at
 	// before it: the read has not caught up, and no other push is in between.
 	Behind bool
+	// Earlier is the same for a read further back, at a tip an earlier push
+	// named.
+	Earlier bool
 }
 
 // notePush remembers a push that states a tip, once per branch. A delivery out
@@ -95,32 +104,84 @@ func (b *board) notePush(c factArrived, at time.Time) []Comparison {
 	if b.alreadyCompared(f, at) {
 		return withdrawn
 	}
+	earlier := b.earlierTips(f, at)
 	b.keepPending(c, at, same)
+	b.pending[len(b.pending)-1].earlier = earlier
 
 	return withdrawn
 }
 
-// withdrawExplained takes back the differences of the push that f follows, when
-// every one of them read f's commit. A push can land between a delivery and the
-// read that follows it, and its own delivery can arrive once that read was
-// compared: the read then holds a tip newer than the delivery's, which is no
-// difference. A push that follows it but names another commit than the read
-// had explains nothing, and nor does one that explains only some of them, since
-// the rest are still unexplained. A push is withdrawn once.
+// withdrawExplained takes back the differences of the pushes that f explains. A
+// push can land between a delivery and the read that follows it, and its own
+// delivery can arrive once that read was compared: the read then holds a tip
+// newer than the delivery's, which is no difference. Several can land, and their
+// deliveries arrive in any order, so f is kept until the pushes that follow one
+// another from the compared one reach every commit the read had. One that
+// explains only some of them explains nothing, since the rest are still
+// unexplained. A push is withdrawn once.
 func (b *board) withdrawExplained(f Fact, at time.Time) []Comparison {
-	i := slices.IndexFunc(b.compared, func(o pendingFact) bool {
-		return len(o.differed) > 0 && at.Sub(o.at) < pendingLife && o.fact.Forge == f.Forge && o.fact.Repo == f.Repo &&
-			o.fact.Branch == f.Branch && sameCommit(f.Previous, o.fact.Commit) &&
-			!slices.ContainsFunc(o.differed, func(c Comparison) bool { return !sameCommit(c.Read, f.Commit) })
-	})
-	if i < 0 {
-		return nil
+	var withdrawn []Comparison
+	cloned := false
+	for i, o := range b.compared {
+		if len(o.differed) == 0 || at.Sub(o.at) >= pendingLife || !o.fact.sameBranch(f) || slices.Contains(o.later, f) {
+			continue
+		}
+		if !cloned {
+			b.compared, cloned = slices.Clone(b.compared), true
+		}
+		o.later = slices.Concat(o.later[max(len(o.later)-maxLaterPushes+1, 0):], []Fact{f})
+		if o.explained() {
+			withdrawn = append(withdrawn, o.differed...)
+			o.differed, o.later = nil, nil
+		}
+		b.compared[i] = o
 	}
-	withdrawn := b.compared[i].differed
-	b.compared = slices.Clone(b.compared)
-	b.compared[i].differed = nil
 
 	return withdrawn
+}
+
+// maxLaterPushes bounds the pushes kept to explain one difference, and the tips
+// remembered of a branch.
+const maxLaterPushes = 20
+
+// explained says whether the pushes that followed p, one after another, reach
+// every commit a read differed at.
+func (p pendingFact) explained() bool {
+	reached := []string{p.fact.Commit}
+	for i := 0; i < len(reached); i++ {
+		for _, f := range p.later {
+			if sameCommit(f.Previous, reached[i]) && !hasCommit(reached, f.Commit) {
+				reached = append(reached, f.Commit)
+			}
+		}
+	}
+
+	return !slices.ContainsFunc(p.differed, func(c Comparison) bool { return !hasCommit(reached, c.Read) })
+}
+
+func hasCommit(commits []string, sha string) bool {
+	return slices.ContainsFunc(commits, func(other string) bool { return sameCommit(other, sha) })
+}
+
+func (f Fact) sameBranch(o Fact) bool {
+	return f.Forge == o.Forge && f.Repo == o.Repo && f.Branch == o.Branch
+}
+
+// earlierTips is where the pushes known so far say f's branch was before f: what
+// the push waiting for a read, or else the one compared last, knew and named.
+func (b *board) earlierTips(f Fact, at time.Time) []string {
+	last, found := pendingFact{}, false
+	for _, o := range slices.Concat(b.compared, b.pending) {
+		if o.fact.Kind == FactPush && at.Sub(o.at) < pendingLife && o.fact.sameBranch(f) {
+			last, found = o, true
+		}
+	}
+	if !found {
+		return nil
+	}
+	tips := slices.Concat(last.earlier, []string{last.fact.Previous, last.fact.Commit})
+
+	return tips[max(len(tips)-maxLaterPushes, 0):]
 }
 
 // keepPending remembers c in place of what same matches, and bounds the list
@@ -377,10 +438,11 @@ func (p pendingFact) compareMain(m MainBranch) []Comparison {
 
 func (p pendingFact) compared(row ItemKindRow, number int, read string) Comparison {
 	differs := !sameCommit(p.fact.Commit, read)
+	behind := differs && p.fact.Kind == FactPush && sameCommit(p.fact.Previous, read)
 
 	return Comparison{
 		Fact: p.fact, Row: row, Number: number, Stated: p.fact.Commit, Read: read, Differs: differs,
-		Behind: differs && p.fact.Kind == FactPush && sameCommit(p.fact.Previous, read),
+		Behind: behind, Earlier: differs && !behind && hasCommit(p.earlier, read),
 	}
 }
 
@@ -476,7 +538,7 @@ func (a *Aggregator) recordComparisons(compared []Comparison) {
 			attrs := []any{
 				"forge", c.Fact.Forge, "kind", c.Fact.Kind, "repo", c.Fact.Repo,
 				"branch", c.Fact.Branch, "row", c.Row, "number", c.Number, "base", c.Base, "stated", c.Stated, "read", c.Read,
-				"behind", c.Behind,
+				"behind", c.Behind, "earlier", c.Earlier,
 			}
 			if c.Field != "" {
 				attrs = append(attrs, "field", c.Field)

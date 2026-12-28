@@ -52,23 +52,78 @@ export const LIST = [
   }),
 ];
 
-export const reply = (
-  milestones: unknown[],
-  extra: Record<string, unknown> = {},
-) =>
-  (async () =>
-    new Response(
-      JSON.stringify({
-        milestones,
-        forges: [
-          { forge: 'github', readable: true },
-          { forge: 'forgejo', readable: true },
-        ],
-        filling: false,
-        ...extra,
+// What the server says about LIST under the page's first query: open, by due.
+export const counts = (over: Record<string, unknown> = {}) => ({
+  state: { open: 4, closed: 1, all: 5 },
+  due: { any: 4, overdue: 1, soon: 1, none: 1 },
+  forge: { all: 4, github: 3, forgejo: 1 },
+  ...over,
+});
+
+// One page of `rows`, as GET /api/v1/milestones answers a paged read.
+export const body = (rows: unknown[], extra: Record<string, unknown> = {}) => ({
+  milestones: rows,
+  forges: [
+    { forge: 'github', readable: true },
+    { forge: 'forgejo', readable: true },
+  ],
+  filling: false,
+  total: rows.length,
+  all: rows.length,
+  page: 1,
+  perPage: 25,
+  counts: counts(),
+  ...extra,
+});
+
+export const json = (value: unknown, status = 200) =>
+  new Response(JSON.stringify(value), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+// A canned answer per query, not a second server: filtering and ordering are
+// the server's and tested there.
+export const listAnswer = (query: URLSearchParams) => {
+  const [late, soon, far, done, shipped] = LIST;
+  if (query.get('q')) return body([], { all: 5 });
+  if (query.get('due') === 'overdue' && query.get('state') === 'closed')
+    return body([], {
+      all: 5,
+      counts: counts({
+        state: { open: 1, closed: 0, all: 1 },
+        due: { any: 1, overdue: 0, soon: 0, none: 0 },
+        forge: { all: 0, github: 0, forgejo: 0 },
       }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } },
-    )) as unknown as typeof fetch;
+    });
+  if (query.get('due') === 'overdue')
+    return body([late], {
+      all: 5,
+      counts: counts({ forge: { all: 1, github: 1, forgejo: 0 } }),
+    });
+  if (query.get('forge') === 'forgejo')
+    return body([done], {
+      all: 5,
+      counts: counts({ due: { any: 1, overdue: 0, soon: 0, none: 1 } }),
+    });
+  if (query.get('state') === 'closed') return body([shipped], { all: 5 });
+  if (query.get('state') === null) return body(LIST);
+  if (query.get('sort') === 'repo')
+    return body([done, late, soon, far], { all: 5 });
+  return body([late, soon, far, done], { all: 5 });
+};
+
+/** A fetch that answers each read of the list from `answer`. */
+export const server = (
+  answer: (query: URLSearchParams) => unknown = listAnswer,
+  asked: string[] = [],
+) =>
+  ((url: string) => {
+    asked.push(String(url));
+    return Promise.resolve(
+      json(answer(new URL(String(url), location.origin).searchParams)),
+    );
+  }) as unknown as typeof fetch;
 
 export const ready = () =>
   page.getByRole('heading', { name: 'Milestones', level: 1 });

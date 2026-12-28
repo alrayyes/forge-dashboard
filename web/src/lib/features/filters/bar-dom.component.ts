@@ -45,3 +45,31 @@ test('a closing dialog passes over the pills that are neither All nor shown', ()
 
   expect(document.activeElement?.textContent).toBe('shown');
 });
+
+for (const rows of [0, 1]) {
+  test(`a closing dialog over ${rows} pull request rows ${rows ? 'enters the bar' : 'leaves the list to take focus'}`, () => {
+    document.body.innerHTML = `<div class="filter-bar">${group('Forge', '')}</div>
+      <div id="pr-rows">${'<div class="row"></div>'.repeat(rows)}</div>`;
+
+    focusFirstDrawn([]);
+
+    const active = document.activeElement;
+    expect(active === document.body ? 'nothing' : active?.textContent).toBe(
+      rows ? 'Forge All' : 'nothing',
+    );
+  });
+}
+
+test('with the filters open the pill takes the focus, shut the button does', () => {
+  // The button is drawn at every width now (#5896).
+  document.body.innerHTML = `<div class="filter-bar">
+    <button id="filters-button">Filters</button>${group('Forge', '')}
+  </div>`;
+
+  focusFilterBar();
+  expect(document.activeElement?.textContent).toBe('Forge All');
+
+  document.querySelector<HTMLElement>('.quick-pills')!.style.display = 'none';
+  focusFilterBar();
+  expect(document.activeElement?.id).toBe('filters-button');
+});

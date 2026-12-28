@@ -3,6 +3,9 @@
 // two cannot drift: the CI slot and the merge state first, the attributes (the
 // row's cluster, then labels and the release version) below the title.
 import type { PullRequestItem } from '#lib/data/wire.js';
+import { forgeLabelOf } from '#lib/forges.js';
+import { queuedDetails } from '#lib/merge-queue.js';
+import { isQueued } from '#lib/row-state.js';
 import { shippedModel } from '#lib/shipped-in.js';
 import { labelChips } from '#lib/ui/attr-chip-model.js';
 import { el } from '#lib/ui/dom.js';
@@ -92,9 +95,10 @@ export function createDialogHeader<Related>(page: DialogHeaderPage<Related>) {
     if (item.status?.code === 'conflict' && conflictShown(item)) return null;
     const model = page.statusModel(item, false);
     if (!model) return null;
-    const { stacked, earlier, ...block } = model;
+    const { earlier, ...block } = model;
+    // The stop's id is the dialog's own, not the row's behind it.
+    if (block.stopId) block.stopId = stoppedReasonId(item);
     const area = el('div', 'status-area');
-    if (stacked) area.classList.add('status-area-stacked');
     page.parts.drawStatusBlock(area, block);
     return earlier === null ? area : page.claimed(area, item);
   }
@@ -106,7 +110,8 @@ export function createDialogHeader<Related>(page: DialogHeaderPage<Related>) {
     status: HTMLElement | null,
   ): string[] | null {
     const chip = page.armedChipOf(item);
-    if (!chip) return null;
+    // The header's Stopped chip already says it, so nothing below does (#6482).
+    if (!chip || stoppedReasonId(item)) return null;
     const reason = stoppedCiReason(item);
     if (reason && !status?.textContent?.includes(reason)) chip.detail = reason;
     return armedDetails(chip);
@@ -127,6 +132,11 @@ export function createDialogHeader<Related>(page: DialogHeaderPage<Related>) {
   }
 
   // The armed wait, said in the Auto-merge row of the Automation card (#7281).
+  // The reason beside the header's Stopped chip, for the switch to name.
+  function stoppedReasonId(item: PullRequestItem): string | undefined {
+    return page.inDialogScope(() => page.mergeFacts(item, false)).stopped?.id;
+  }
+
   // Null where there is no switch, which leaves the words in the status block.
   function armedWords(item: PullRequestItem): string[] | null {
     if (page.isSettled(item) || !page.hasAutoMergeSwitch(item)) return null;
@@ -135,6 +145,9 @@ export function createDialogHeader<Related>(page: DialogHeaderPage<Related>) {
 
   function dialogStatus(item: PullRequestItem): HTMLElement | null {
     if (page.isSettled(item)) return null;
+    // Nothing else is waited on while the merge queue has it (#8765).
+    if (item.mergeQueuePlace && isQueued(item))
+      return queuedDetails(item.mergeQueuePlace, forgeLabelOf(item.forge));
     const status = statusArea(item);
     if (page.hasAutoMergeSwitch(item)) return status;
     const armed = autoMergeDetails(item, status);
@@ -155,5 +168,11 @@ export function createDialogHeader<Related>(page: DialogHeaderPage<Related>) {
     };
   }
 
-  return { detailsStatus, dialogStatus, armedWords, conflict };
+  return {
+    detailsStatus,
+    dialogStatus,
+    armedWords,
+    stoppedReasonId,
+    conflict,
+  };
 }

@@ -6,22 +6,23 @@ from the bottom on a phone.
 
 ## The words
 
-- **Live**: no forge is starting up or slow to answer. It doesn't promise that
-  every row is fresh. A held server error, an unreachable forge's last rows or
-  a spent rate limit can leave older rows under **Live**.
+- **Live**: no forge is starting up, being read again or slow. It doesn't
+  promise that every row is fresh. A held server error, an unreachable forge's
+  last rows or a spent rate limit can leave older rows under **Live**.
 - **Paused**: you turned the **Live updates** switch off. It wins over all the
   others.
 - **Slow to answer**: a forge is taking longer than the server waits.
 - **Starting up**: a forge is still being read after a restart. It wins over
   **Slow to answer** when both apply.
+- **Reading again**: likewise, after a settings change.
 - **Not updating**: the server hasn't answered for twice the poll interval, or
   the live stream has been down for longer than one interval (never under 30
   seconds). It goes back by itself when updates arrive. Time in a hidden tab
   doesn't count.
 
-The Main branches page has no poll, so only the stream rule applies. It has no forge
-chips either, so one polite line tells a screen reader which forge is slow or
-starting up.
+The Main branches page has no poll, so only the stream rule applies. Nor has it
+forge chips, so one polite line tells a screen reader which forge is slow,
+starting up or reading again.
 
 ## The status details
 

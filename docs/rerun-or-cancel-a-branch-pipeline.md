@@ -31,8 +31,12 @@ this branch".
 
 ## Cancel a run
 
-A row that's running offers **Cancel run** with the workflow's name, for each
-run that has a queued or running job. It asks you to confirm first.
+A panel with a queued or running run offers one button over the checks. With
+one such run it reads **Cancel run…** and opens straight on a question to
+confirm. With more it reads **Cancel runs** and how many, and opens a list to
+pick from: each run with its unfinished jobs. You're asked about one run at a
+time, and **Yes, cancel run** stops the whole run. **Close** or Escape shuts the
+list, and a second Escape closes the panel.
 
 ## When the buttons aren't there
 

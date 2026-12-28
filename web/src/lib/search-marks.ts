@@ -37,11 +37,29 @@ export function textMarks(text: string, term: string): Range[] {
 }
 
 /**
+ * Whether textMarks would mark anything, without working out where. Filtering
+ * asks this of every row (#8710).
+ */
+export function hasText(text: string, term: string): boolean {
+  const wanted = term.toLowerCase();
+  if (!wanted) return false;
+  // Only Σ lower-cases by its place in a word, so the whole text at once can
+  // differ from textMarks' letter at a time.
+  if (text.includes('Σ')) return textMarks(text, term).length > 0;
+  return text.toLowerCase().includes(wanted);
+}
+
+/** The digits of a term that names a number, `41` or `#41`. */
+export function numberTerm(term: string): string | undefined {
+  return /^#?(\d+)$/.exec(term.trim())?.[1];
+}
+
+/**
  * A number typed as `41` or `#41` matches the numbers that start with it, and
  * marks that start of the number's digits.
  */
 export function numberMarks(number: number, term: string): Range[] {
-  const digits = /^#?(\d+)$/.exec(term.trim())?.[1];
+  const digits = numberTerm(term);
   return digits && String(number).startsWith(digits)
     ? [[0, digits.length]]
     : [];

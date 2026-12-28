@@ -37,3 +37,6 @@ for](which-events-the-webhook-listens-for.md).
 GitHub has no log you can read while a job runs. A running check has no **Show
 output**, only **Watch on GitHub**, and a queued one reads **Open on GitHub**.
 Watch it there, or wait for the end.
+
+GitHub notifications aren't shown. See [Mentions and review requests under Needs
+you](mentions-and-review-requests-under-needs-you.md).

@@ -213,7 +213,7 @@ func TestSetupCode_AnAPITokenCannotAddAPasskeyAroundIt(t *testing.T) {
 	defer func() { _ = resp.Body.Close() }()
 
 	assert.Equal(t, http.StatusForbidden, resp.StatusCode)
-	assert.Contains(t, readAll(t, resp), `"code":"setup_code_required"`)
+	assert.Contains(t, readAll(t, resp), "signed-in browser session")
 }
 
 func TestSetupCode_ForgeSignInStaysOffUntilTheNewOwnerAllowsIt(t *testing.T) {

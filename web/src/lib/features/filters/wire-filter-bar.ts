@@ -54,6 +54,7 @@ export function wireFilterBar(page: FilterBarPage) {
     updateOptions: (typing) => page.updateOptions(typing),
     save: (col) => saveState(sharedState, col),
     render: page.renderBoth,
+    typed: () => chrome.updateClearFiltersButton(),
   });
 
   page.picks.mount(
@@ -113,6 +114,15 @@ export function wireFilterBar(page: FilterBarPage) {
     resetBoth,
   );
 
+  // All or only the rows that need you, on both pages (#8877).
+  const syncNeeds = toggles.wireSegment(
+    'needs-group',
+    'needs',
+    () => sharedState.shared.needs,
+    (v) => setSegment(sharedState, 'shared', 'needs', v),
+    resetBoth,
+  );
+
   const titleSearch = document.querySelector<HTMLInputElement>(
     '.filter-bar .col-filter[data-col="title"]',
   );
@@ -137,9 +147,10 @@ export function wireFilterBar(page: FilterBarPage) {
     pillClick: toggles.pressPill,
     pillsDrawn,
     syncAutoMerge,
-    // Refs and From are redrawn together: both follow the saved picks.
+    // Show, Refs and From are redrawn together: all follow the saved picks.
     syncRefs: () => {
       syncRefs();
+      syncNeeds();
       syncFrom();
       syncBlocked();
     },

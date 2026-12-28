@@ -1,19 +1,21 @@
 # Read an issue's pop-up
 
-Press an issue's title to open its pop-up. It shows the description and the
-comments. It loads when it opens.
+Press an issue's title to open its pop-up. It shows the description and
+comments.
 
 The header shows whether the issue is open or closed, who filed it with their
 avatar, and its labels. **Open on GitHub** (or **Open on Forgejo**) in the header
 opens the issue on its forge. Escape or
 **Close details** returns you to the issue's row.
 
+A Forgejo issue with logged time shows **Time spent**. If your token can't
+write issues, that's only your own time.
+
 It also lists an issue's open blockers under **Blocked by**, above the
 description. A GitHub issue's sub-issues come after it, with a progress bar.
 Finished ones sit behind **Show N done**. Press a row to open that issue.
 
-If the forge can't be read, the pop-up says why and offers **Try again**
-instead of an empty thread.
+If the forge can't be read, the pop-up says why and offers **Try again**.
 
 The status follows the forge while the pop-up is open. Close or reopen the
 issue there and the badge turns to **Closed** or **Open** without reopening

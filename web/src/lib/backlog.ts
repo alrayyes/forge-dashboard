@@ -4,6 +4,7 @@
 // when it ended, plus the two figures above the chart. Pure, so it is tested
 // without a browser (backlog.test.ts); the card only draws the answers (#7665).
 
+import type { Instant } from './data/instant.js';
 import { type ClosedItem, windowStart, zoneClock } from './time-to-close.js';
 
 type BacklogDay = {
@@ -30,6 +31,14 @@ export type Backlog = {
   maxOpen: number;
 };
 
+// Built once: building a formatter costs far more than using it.
+const dayFormat = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'UTC',
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+});
+
 const pad = (n: number) => String(n).padStart(2, '0');
 const keyOf = (year: number, month: number, day: number) =>
   `${year}-${pad(month)}-${pad(day)}`;
@@ -51,7 +60,7 @@ function median(values: number[]): number {
 // what closed after that day. A stamp after now is clock skew and lands on today.
 export function backlog(
   closedItems: ClosedItem[],
-  openItems: { createdAt: string }[],
+  openItems: { createdAt: Instant }[],
   days: number,
   now: number,
   zone: string,
@@ -67,13 +76,12 @@ export function backlog(
       open: 0,
     });
   }
-  const slotOf = new Map(slots.map((slot) => [slot.key, slot]));
-  const todaySlot = slots[slots.length - 1];
-  const start = windowStart(now, days, zone);
-  const slotAt = (at: number) => {
-    const clock = zoneClock(at, zone);
-    return slotOf.get(keyOf(clock.year, clock.month, clock.day)) ?? todaySlot;
-  };
+  // Where each day begins, worked out once: reading the zone's clock for every
+  // item froze the page on a large board (#8701). A stamp after now is past the
+  // last start, so it lands on today.
+  const starts = slots.map((_, i) => windowStart(now, days - i, zone));
+  const start = starts[0];
+  const slotAt = (at: number) => slots[starts.findLastIndex((s) => at >= s)];
 
   let opened = 0;
   let closed = 0;
@@ -81,13 +89,13 @@ export function backlog(
     ...openItems.map((i) => i.createdAt),
     ...closedItems.map((i) => i.createdAt),
   ]) {
-    const at = Date.parse(created);
+    const at = new Date(created).getTime();
     if (at < start) continue;
     slotAt(at).opened++;
     opened++;
   }
   for (const item of closedItems) {
-    const at = Date.parse(item.closedAt);
+    const at = new Date(item.closedAt).getTime();
     if (at < start) continue;
     slotAt(at).closed++;
     closed++;
@@ -99,7 +107,9 @@ export function backlog(
     slots[i].open = Math.max(0, level);
     level += slots[i].closed - slots[i].opened;
   }
-  const ages = openItems.map((i) => Math.max(0, now - Date.parse(i.createdAt)));
+  const ages = openItems.map((i) =>
+    Math.max(0, now - new Date(i.createdAt).getTime()),
+  );
   return {
     days: slots,
     opened,
@@ -114,14 +124,7 @@ export function backlog(
 
 // "Thu 10 Dec" for `YYYY-MM-DD`, in English whatever the viewer's zone.
 export function dayLabel(key: string): string {
-  return new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'UTC',
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-  })
-    .format(new Date(`${key}T00:00:00Z`))
-    .replace(',', '');
+  return dayFormat.format(new Date(`${key}T00:00:00Z`)).replace(',', '');
 }
 
 // What the card is of, following the pill.

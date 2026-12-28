@@ -298,6 +298,23 @@ func (a *Aggregator) wanted(c RepoChange, refresher RepoRefresher) ([]PullReques
 			}
 		}
 	}
+	if c.QueueMoved && canPull {
+		refs = append(refs, a.queuedRefs(c.Forge, c.Repo)...)
+	}
 
 	return refs, branch, true
+}
+
+// queuedRefs is the pull requests of repo the board shows waiting in a merge
+// queue. A delivery names one, and the others move with it.
+func (a *Aggregator) queuedRefs(forge Forge, repo string) []PullRequestRef {
+	var refs []PullRequestRef
+	owner, name, _ := strings.Cut(repo, "/")
+	for _, pr := range a.Get().PullRequests {
+		if pr.Forge == forge && pr.Repo == repo && pr.queued() {
+			refs = append(refs, PullRequestRef{Forge: forge, Owner: owner, Name: name, FullName: repo, Number: pr.Number})
+		}
+	}
+
+	return refs
 }

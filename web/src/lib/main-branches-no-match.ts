@@ -34,6 +34,7 @@ const ADVISORIES: Record<
 };
 
 export type BranchClears = {
+  needs: () => void;
   status: () => void;
   forge: () => void;
   advisories: () => void;
@@ -68,12 +69,20 @@ export function branchCauses(
   clear: BranchClears,
   focus: Partial<
     Record<
-      'status' | 'forge' | 'advisories' | 'release' | 'package',
+      'needs' | 'status' | 'forge' | 'advisories' | 'release' | 'package',
       () => HTMLElement | null
     >
   > = {},
 ): EmptyCause[] {
   const causes: EmptyCause[] = [];
+  if (filter.needs === 'you')
+    causes.push({
+      label: 'Needs you',
+      nothing: 'Nothing needs you',
+      reset: 'Clear Needs you',
+      clear: clear.needs,
+      focus: focus.needs,
+    });
   if (filter.status !== 'all') {
     const s = STATUS[filter.status];
     causes.push({

@@ -18,6 +18,7 @@ type ReleaseDelivery struct {
 	URL         string
 	PublishedAt string
 	Notes       string
+	Author      *Person
 	// Gone says the delivery took the release away: a deletion, a draft, or a
 	// release that was unpublished. The dialog finds no such release, as a live
 	// read does. A pre-release is not gone: the dialog opens it.
@@ -66,7 +67,8 @@ func (a *Aggregator) holdRelease(c RepoChange) {
 	s.releases[heldReleaseKey{c.Forge, c.Repo, r.Tag}] = heldRelease{
 		details: ReleaseDetails{
 			Tag: r.Tag, Name: r.Name, URL: r.URL, PublishedAt: r.PublishedAt, Prerelease: r.Prerelease,
-			Notes: DetailsBody{Text: text, Format: FormatMarkdown, Truncated: truncated},
+			Author: r.Author,
+			Notes:  DetailsBody{Text: text, Format: FormatMarkdown, Truncated: truncated},
 		},
 		at: now, gone: r.Gone,
 	}

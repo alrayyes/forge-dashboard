@@ -1,16 +1,20 @@
 # The changelog page
 
 The version in the footer links to `/changelog.html`, which needs a session like
-the dashboard does, and so does its data, `/changelog.json`: the newest entry is
+the dashboard does, and so does its data, `/changelog.json` and
+`/changelog-older.json`: the newest entry is
 the running version, so a signed-out visitor is sent to sign in and gets neither
 from them. The release tag alone is also public on `/api/v1/status`. The login
 page's footer shows no version. The page lists the releases in
 `CHANGELOG.md`, newest first, 20 at a time with a button for the older ones, and
-makes no request to GitHub. The web build turns `CHANGELOG.md` into
-`/changelog.json` (`scripts/changelog-json.ts`, a build output that isn't
-committed) and the page reads that one same-origin file. It therefore lists
-exactly the releases the running version was built from, so the footer version
-and the newest entry agree. The notes are Markdown, drawn with the same renderer
+makes no request to GitHub. The web build turns `CHANGELOG.md` into two
+same-origin files (`scripts/changelog-json.ts`, build outputs that aren't
+committed): `/changelog.json` with the newest 20 releases and the total, and
+`/changelog-older.json` with the rest. Opening the page reads only the first;
+the second is read the first time you ask for older releases, and if that fails
+the page says so and the button tries again. It therefore lists exactly the
+releases the running version was built from, so the footer version and the
+newest entry agree. The notes are Markdown, drawn with the same renderer
 as pull request descriptions. A leading scope such as `web` shows as a chip in
 plain words ("Web app"), and the commit hash links are left out. A section's
 dependency entries fold into one "N dependency updates" entry, which drops

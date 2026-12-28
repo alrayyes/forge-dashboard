@@ -18,6 +18,7 @@ const PAGES: readonly { route: string; href: string; name: string }[] = [
   { route: '/bots', href: '/bots.html', name: 'Bots' },
   { route: '/issues', href: '/issues.html', name: 'Issues' },
   { route: '/insights', href: '/insights.html', name: 'Insights' },
+  { route: '/needs-you', href: '/needs-you.html', name: 'Needs you' },
   { route: '/settings', href: '/settings.html', name: 'Settings' },
   { route: '/changelog', href: '/changelog.html', name: 'Changelog' },
 ];

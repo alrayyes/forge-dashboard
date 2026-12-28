@@ -40,7 +40,24 @@ export function cardState(f: DeviceFacts): CardState {
 }
 
 export type EventKey =
-  'branchRed' | 'branchGreen' | 'reviewRequested' | 'securityAlert' | 'runHeld';
+  | 'branchRed'
+  | 'branchGreen'
+  | 'reviewRequested'
+  | 'securityAlert'
+  | 'runHeld'
+  | 'scheduledRunFailed'
+  | 'runnerOffline'
+  | 'mirrorFailed'
+  | 'ownChangesRequested'
+  | 'ownChecksFailed'
+  | 'ownConflict'
+  | 'mentionedOrAssigned'
+  | 'deploymentFailed'
+  | 'actionsAllowanceLow'
+  | 'accessTokenExpiring'
+  | 'vulnerabilityReported'
+  | 'ownDequeued'
+  | 'accessChanged';
 
 export interface EventChoice {
   key: EventKey;
@@ -78,7 +95,85 @@ export const EVENT_CHOICES: readonly EventChoice[] = [
   {
     key: 'runHeld',
     label: 'A run waits for approval',
-    hint: 'When a workflow is held until someone approves it.',
+    hint: 'When a run is held or a deployment awaits your review.',
+    heard: true,
+  },
+  {
+    key: 'accessTokenExpiring',
+    label: 'An organization’s access token is about to expire',
+    hint: 'Once per token, 7 days before.',
+    heard: true,
+  },
+  {
+    key: 'scheduledRunFailed',
+    label: 'A scheduled run fails',
+    hint: 'Once, not again until it has passed.',
+    heard: true,
+  },
+  {
+    key: 'runnerOffline',
+    label: 'A self-hosted runner goes offline',
+    hint: 'Once, not again until it has come back.',
+    heard: true,
+  },
+  {
+    key: 'mirrorFailed',
+    label: 'A push mirror starts failing',
+    hint: 'Once for each failure, not again while it lasts.',
+    heard: true,
+  },
+  {
+    key: 'ownChangesRequested',
+    label: 'Changes are requested on your pull request',
+    hint: 'Once, until the review says otherwise.',
+    heard: true,
+  },
+  {
+    key: 'ownChecksFailed',
+    label: 'Checks fail on your pull request',
+    hint: 'Once, not again until they have passed.',
+    heard: true,
+  },
+  {
+    key: 'ownConflict',
+    label: 'Your pull request gets a merge conflict',
+    hint: 'Once, until it can be merged again.',
+    heard: true,
+  },
+  {
+    key: 'mentionedOrAssigned',
+    label: 'Someone mentions or assigns you',
+    hint: 'Once each. Needs mention notifications, on from Account.',
+    heard: true,
+  },
+  {
+    key: 'deploymentFailed',
+    label: 'A deployment fails',
+    hint: 'Once, not again until one to it succeeds.',
+    heard: true,
+  },
+  {
+    key: 'actionsAllowanceLow',
+    label: 'Included Actions use runs low',
+    hint: 'Once a month for each account, under 20% left.',
+    heard: true,
+  },
+  {
+    key: 'vulnerabilityReported',
+    label: 'A vulnerability is reported privately',
+    hint: 'Once per report. Not for the ones already waiting.',
+    heard: true,
+  },
+  {
+    key: 'accessChanged',
+    label: 'A deploy key or collaborator is added, or a repository goes public',
+    hint: 'Once each. Not for what was already there.',
+    heard: true,
+  },
+  {
+    key: 'ownDequeued',
+    label: 'Your pull request drops out of the merge queue',
+    hint: 'When it leaves without merging. Not when it moves up or merges.',
     heard: true,
   },
 ];

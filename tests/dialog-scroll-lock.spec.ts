@@ -122,6 +122,16 @@ for (const path of ['/pull-requests.html', '/insights.html']) {
   test(`every modal dialog on ${path} locks the page`, async ({ page }) => {
     await board(page);
     await page.goto(path);
+    // Some dialogs come in a chunk fetched after the page is drawn (#8832).
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          [...document.querySelectorAll('dialog')]
+            .map((el) => el.id || el.classList[0])
+            .sort(),
+        ),
+      )
+      .toEqual([...expected[path]].sort());
     await settle(page);
     const found = await page.evaluate(() => {
       const results: {
@@ -151,7 +161,8 @@ for (const path of ['/pull-requests.html', '/insights.html']) {
       }
       return results;
     });
-    // Not vacuous: the dialogs each page renders are named.
+    // Not vacuous: the dialogs each page renders are named, and none arrived
+    // since the wait above.
     expect(found.map((d) => d.id).sort()).toEqual(expected[path].sort());
     for (const d of found) {
       expect(d, d.id).toEqual({ id: d.id, locked: true, contained: true });

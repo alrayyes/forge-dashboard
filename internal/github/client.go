@@ -30,6 +30,7 @@ import (
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/forgereply"
 	"github.com/alrayyes/forge-dashboard/internal/requestlog"
+	"github.com/alrayyes/forge-dashboard/internal/workflowfile"
 	"github.com/bradleyfalzon/ghinstallation/v2"
 	ghsdk "github.com/google/go-github/v75/github"
 )
@@ -106,6 +107,9 @@ type Client struct {
 	// read again only when the release or the branch head moves (#8046).
 	comparisons sync.Map
 
+	// workflows keeps what each version of a workflow file declares.
+	workflows workflowfile.Cache
+
 	// deployments keeps each repository's last deployment read, so the
 	// refresh asks again only after deploymentsTTL (#8052).
 	deployments sync.Map
@@ -176,6 +180,9 @@ type Client struct {
 	upToDate dashboard.UpToDateRuleCache
 	// linearHistory is each base branch's linear-history rule, for MergeMethod.
 	linearHistory dashboard.UpToDateRuleCache
+	// mergeQueues holds the base branches that merge through a queue, by
+	// owner/name@branch.
+	mergeQueues sync.Map
 
 	// headChecks remembers what a head commit's checks said that its counts
 	// can't (#5116, #5167).
@@ -990,6 +997,9 @@ func (c *Client) MergePullRequest(ctx context.Context, owner, name string, numbe
 	// which is not always the default branch (a release branch, a stack
 	// parent). A failed lookup falls back to the default branch.
 	base := cmp.Or(pr.GetBase().GetRef(), repo.GetDefaultBranch())
+	if pr != nil && c.hasMergeQueue(owner, name, base) {
+		return c.enqueue(ctx, owner, name, number, pr, expectedHeadSHA)
+	}
 	slog.Debug("github request", "method", http.MethodPut, "url", path)
 	var commitBody string
 	opts := &ghsdk.PullRequestOptions{
@@ -1019,6 +1029,9 @@ func (c *Client) MergePullRequest(ctx context.Context, owner, name string, numbe
 		refused := asClientError(c.restError(ctx, http.MethodPut, path, mergeResp, err))
 		if c.headMovedSince(ctx, owner, name, number, expectedHeadSHA, err) {
 			return fmt.Errorf("%w: %w", dashboard.ErrHeadMoved, refused)
+		}
+		if pr != nil && refusedForMergeQueue(err) {
+			return c.enqueue(ctx, owner, name, number, pr, expectedHeadSHA)
 		}
 
 		return refused
@@ -2304,6 +2317,10 @@ type graphqlPullRequest struct {
 	// whether enablePullRequestAutoMerge would be accepted (#738). A
 	// pointer so a response without the field maps to unknown, not false.
 	ViewerCanEnableAutoMerge *bool `json:"viewerCanEnableAutoMerge"`
+	// IsMergeQueueEnabled says the base branch merges through a queue.
+	IsMergeQueueEnabled bool `json:"isMergeQueueEnabled"`
+	// MergeQueueEntry is null unless the pull request is in the queue.
+	MergeQueueEntry *graphqlMergeQueueEntry `json:"mergeQueueEntry"`
 	// The three review fields ride on the existing query, so review state
 	// costs no per-PR calls (#683). ReviewDecision is null when no review
 	// is required by branch protection; the two pointers being nil means
@@ -2658,6 +2675,8 @@ query($cursor: String, $since: DateTime) {
               enabledBy { __typename login }
             }
             viewerCanEnableAutoMerge
+            isMergeQueueEnabled
+            mergeQueueEntry { position state }
             reviewDecision
             reviewRequests(first: 20) {
               totalCount
@@ -2841,6 +2860,8 @@ const appRepoFieldsTemplate = `
           enabledBy { __typename login }
         }
         viewerCanEnableAutoMerge
+        isMergeQueueEnabled
+        mergeQueueEntry { position state }
         reviewDecision
         reviewRequests(first: 20) {
           totalCount
@@ -3177,6 +3198,19 @@ func (e graphqlErrorEntry) isBranchFailure(ctx context.Context, partial map[stri
 	return !onlyPermanentPartial(ctx) || e.permanent()
 }
 
+// refusedQueueEntry reports whether the error is GitHub not letting the caller
+// read a pull request's merge queue entry. The field is nullable, so the data
+// beside it is whole and the row goes without its queue chip. No App permission
+// is documented for it, so a refusal can't be ruled out.
+func (e graphqlErrorEntry) refusedQueueEntry(header http.Header) bool {
+	if !slices.Contains(e.Path, any("mergeQueueEntry")) || e.throttled(header) {
+		return false
+	}
+
+	return graphqlErrorKind(cmp.Or(e.Type, e.Extensions.Type)) == dashboard.ForgeErrorUnauthorized ||
+		strings.Contains(e.Message, integrationRefusal)
+}
+
 // permanent reports whether the error is GitHub saying the thing is not there
 // or not reachable for this caller, which it says the same way every time.
 func (e graphqlErrorEntry) permanent() bool {
@@ -3416,12 +3450,9 @@ func (c *Client) graphqlSend(ctx context.Context, query string, variables map[st
 		return nil, c.graphqlDecodeError(ctx, resp, err)
 	}
 	c.countGraphQLCost(ctx, envelope.Data)
-	failed := make(map[string]struct{})
-	for _, entry := range envelope.Errors {
-		if !entry.isBranchFailure(ctx, partial, resp.Header) {
-			return nil, c.graphqlQueryError(ctx, resp, entry)
-		}
-		failed[entry.alias()] = struct{}{}
+	failed, err := c.branchFailures(ctx, resp, partial, envelope.Errors)
+	if err != nil {
+		return nil, err
 	}
 	c.recordRequest(ctx, http.MethodPost, c.graphqlURL, resp.StatusCode, requestlog.OutcomeSuccess, rateLimitFromHeaders(resp.Header))
 	if out = target(out, resp); out == nil {
@@ -3433,6 +3464,24 @@ func (c *Client) graphqlSend(ctx context.Context, query string, variables map[st
 		forgereply.Warn(ctx, dashboard.ForgeGitHub, http.MethodPost, "/graphql", resp, err)
 
 		return nil, fmt.Errorf("github: decode graphql data: %w", err)
+	}
+
+	return failed, nil
+}
+
+// branchFailures sorts the errors of a 200 reply: the aliases that failed
+// alone, or the error that fails the whole request. A refused queue entry is
+// neither.
+func (c *Client) branchFailures(ctx context.Context, resp *http.Response, partial map[string]struct{}, entries []graphqlErrorEntry) (map[string]struct{}, error) {
+	failed := make(map[string]struct{})
+	for _, entry := range entries {
+		if entry.refusedQueueEntry(resp.Header) {
+			continue
+		}
+		if !entry.isBranchFailure(ctx, partial, resp.Header) {
+			return nil, c.graphqlQueryError(ctx, resp, entry)
+		}
+		failed[entry.alias()] = struct{}{}
 	}
 
 	return failed, nil
@@ -3926,9 +3975,11 @@ func (c *Client) fetchViaGraphQL(ctx context.Context) dashboard.Result {
 	result.FailedRepos = withFailedPullRequests(result.FailedRepos, append(incompletePulls, refused...))
 	c.withCheckedCommits(ctx, fetched)
 	c.withNewestRuns(ctx, fetched)
+	c.withReviewWaits(ctx, fetched)
 	advisories := <-advisoriesDone
-	result.Repos = c.repoRows(tracked, probes)
 	c.appendFetched(ctx, &result, fetched, issuesByRepo, advisories)
+	// After the pull requests: a stamp keeps what reading them learned.
+	result.Repos = c.repoRows(tracked, probes)
 
 	return result
 }
@@ -4063,11 +4114,20 @@ func (c *Client) appendFetched(ctx context.Context, res *dashboard.Result, fetch
 		row := withAdvisories(mainBranchFrom(fullName, r.URL, r.LatestRelease, r.DefaultBranchRef), advisories[fullName])
 		row.Unreleased = unreleased[fullName]
 		row.Deployments = deployments[fullName]
+		row.DeploymentsRead = c.deploymentsRead(fullName)
 		row.RegistryReleases = c.keptRegistryReleases(fullName)
 		res.MainBranches = append(res.MainBranches, row)
 	}
 	c.resolveAmbiguousBehind(ctx, res.PullRequests, behindChecks)
 	c.settleUnreportedRequiredChecks(ctx, res.PullRequests, unreported)
+	// After the required checks, which may have found the pull request held.
+	at := len(res.PullRequests) - len(nodes)
+	for _, r := range fetched {
+		for _, p := range r.PullRequests.Nodes {
+			c.settleReviewWait(ctx, &res.PullRequests[at], r.Owner.Login, r.Name, p)
+			at++
+		}
+	}
 	c.annotateUpToDateRule(ctx, res.PullRequests)
 }
 
@@ -4387,6 +4447,7 @@ func mapPullRequest(fullName string, p graphqlPullRequest) dashboard.PullRequest
 		RunAwaitingApproval:      runAwaiting,
 		FailingOnlyForApproval:   failingOnlyForApproval,
 		Behind:                   p.MergeStateStatus == "BEHIND",
+		ForgeSaysBehind:          p.MergeStateStatus == "BEHIND",
 		HeadSHA:                  p.HeadRefOid,
 		BaseBranch:               p.BaseRefName,
 		BaseSHA:                  p.BaseRef.tip(),
@@ -4877,6 +4938,8 @@ const pullRequestFields = `        number
           enabledBy { __typename login }
         }
         viewerCanEnableAutoMerge
+        isMergeQueueEnabled
+        mergeQueueEntry { position state }
         reviewDecision
         reviewRequests(first: 20) {
           totalCount
@@ -5038,6 +5101,9 @@ func (c *Client) mapPullRequestsAcross(ctx context.Context, entries []repoPullRe
 	}
 	c.resolveAmbiguousBehind(ctx, prs, behindChecks)
 	c.settleUnreportedRequiredChecks(ctx, prs, unreported)
+	for i, e := range entries {
+		c.settleReviewWait(ctx, &prs[i], e.owner, e.name, e.node)
+	}
 	c.annotateUpToDateRule(ctx, prs)
 
 	return prs
@@ -5176,23 +5242,34 @@ func restErrorReason(errResp *ghsdk.ErrorResponse) string {
 // request_log entry (#482) rather than repeating the same call at every
 // site.
 func (c *Client) restError(ctx context.Context, method, path string, resp *ghsdk.Response, err error) error {
+	return c.restFailure(ctx, method, path, resp, err, true)
+}
+
+// userRestError is restError for a call made with the linked user's token,
+// whose budget is their own: nothing about it is kept as this Client's.
+func (c *Client) userRestError(ctx context.Context, method, path string, resp *ghsdk.Response, err error) error {
+	return c.restFailure(ctx, method, path, resp, err, false)
+}
+
+func (c *Client) restFailure(ctx context.Context, method, path string, resp *ghsdk.Response, err error, ownBudget bool) error {
 	if rateLimitErr, ok := errors.AsType[*ghsdk.RateLimitError](err); ok {
-		c.recordRESTRate(rateLimitErr.Rate)
-		c.recordRequest(ctx, method, path, statusCodeOf(rateLimitErr.Response), string(dashboard.ForgeErrorRateLimited), rateLimitOf(rateLimitErr.Rate))
+		var rl *dashboard.RateLimit
+		if ownBudget {
+			c.recordRESTRate(rateLimitErr.Rate)
+			rl = rateLimitOf(rateLimitErr.Rate)
+		}
+		c.recordRequest(ctx, method, path, statusCodeOf(rateLimitErr.Response), string(dashboard.ForgeErrorRateLimited), rl)
 
 		return &apiError{
 			msg:       fmt.Sprintf("github: %s %s: rate limit exceeded", method, path),
 			kind:      dashboard.ForgeErrorRateLimited,
-			rateLimit: rateLimitOf(rateLimitErr.Rate),
+			rateLimit: rl,
 		}
 	}
 	if abuseErr, ok := errors.AsType[*ghsdk.AbuseRateLimitError](err); ok {
 		var rl *dashboard.RateLimit
 		if abuseErr.Response != nil {
-			if fromHeaders := rateLimitFromHeaders(abuseErr.Response.Header); fromHeaders != nil {
-				rl = fromHeaders
-				c.recordRESTHeaders(abuseErr.Response.Header, rl)
-			}
+			rl = c.keepBudget(abuseErr.Response.Header, ownBudget)
 		}
 		c.recordRequest(ctx, method, path, statusCodeOf(abuseErr.Response), string(dashboard.ForgeErrorRateLimited), rl)
 
@@ -5207,10 +5284,7 @@ func (c *Client) restError(ctx context.Context, method, path string, resp *ghsdk
 		var rl *dashboard.RateLimit
 		if errResp.Response != nil {
 			kind = forgeErrorKindFromStatus(errResp.Response.StatusCode)
-			if fromHeaders := rateLimitFromHeaders(errResp.Response.Header); fromHeaders != nil {
-				rl = fromHeaders
-				c.recordRESTHeaders(errResp.Response.Header, rl)
-			}
+			rl = c.keepBudget(errResp.Response.Header, ownBudget)
 		}
 		c.recordRequest(ctx, method, path, statusCodeOf(errResp.Response), string(kind), rl)
 
@@ -5226,12 +5300,24 @@ func (c *Client) restError(ctx context.Context, method, path string, resp *ghsdk
 	}
 
 	if repliedInFull(resp, err) {
-		return c.unreadableReply(ctx, method, path, resp, err)
+		return c.unreadableReply(ctx, method, path, resp, err, c.keepBudget(resp.Header, ownBudget))
 	}
 	failure := noResponse(fmt.Sprintf("github: %s %s", method, path), err)
 	c.recordRequest(ctx, method, path, 0, string(failure.kind), nil)
 
 	return failure
+}
+
+// keepBudget reads and remembers the budget h reports, when it is this
+// Client's own.
+func (c *Client) keepBudget(h http.Header, own bool) *dashboard.RateLimit {
+	rl := rateLimitFromHeaders(h)
+	if rl == nil || !own {
+		return nil
+	}
+	c.recordRESTHeaders(h, rl)
+
+	return rl
 }
 
 // repliedInFull reports a success reply that arrived whole, so what failed is
@@ -5263,12 +5349,8 @@ func warnUnreadable(ctx context.Context, path string, resp *ghsdk.Response, err 
 // such as a page that is not JSON. The message deliberately does not take the
 // "github: METHOD path: " shape ForgeMessage strips: the decoder's text is not
 // the forge speaking, so it must not be shown to a person as its reason.
-func (c *Client) unreadableReply(ctx context.Context, method, path string, resp *ghsdk.Response, err error) *apiError {
+func (c *Client) unreadableReply(ctx context.Context, method, path string, resp *ghsdk.Response, err error, rl *dashboard.RateLimit) *apiError {
 	forgereply.Warn(ctx, dashboard.ForgeGitHub, method, path, resp.Response, err)
-	rl := rateLimitFromHeaders(resp.Header)
-	if rl != nil {
-		c.recordRESTHeaders(resp.Header, rl)
-	}
 	c.recordRequest(ctx, method, path, resp.StatusCode, string(dashboard.ForgeErrorUnknown), rl)
 	_, requestID := forgeFailure(resp.Response)
 
@@ -5490,6 +5572,12 @@ func (c *Client) ListChecks(ctx context.Context, owner, name string, number int)
 	// The row doesn't count a cancelled job a later run replaced, so the list
 	// doesn't hold it either (#5116).
 	checks = dashboard.WithoutReplacedCancelled(checks)
+	// A waiting deployment of a fork's run is approved from the fork's owner.
+	for i := range checks {
+		if checks[i].Approvable {
+			checks[i].HeadOwner = pr.GetHead().GetRepo().GetOwner().GetLogin()
+		}
+	}
 	// The head's workflow runs are read first so that a pull request with
 	// nothing but held or unstarted workflows (no check run reported) still asks
 	// which checks are required.
@@ -5699,9 +5787,10 @@ func (c *Client) headWorkflowRuns(ctx context.Context, owner, name, sha string, 
 	}
 	c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
 	held, failed := sortWorkflowRuns(runs.WorkflowRuns)
-	c.requiredChecks.storeRuns(sha, held, failed, began)
+	waiting := waitingRuns(runs.WorkflowRuns)
+	c.requiredChecks.storeRuns(sha, held, failed, waiting, began)
 
-	return heldAnswer{held: len(held) > 0, checks: held, failed: failed}
+	return heldAnswer{held: len(held) > 0, checks: held, failed: failed, waiting: waiting}
 }
 
 // sortWorkflowRuns picks the held runs and the runs that failed to start out
@@ -5726,6 +5815,10 @@ func sortWorkflowRuns(runs []*ghsdk.WorkflowRun) (held, failed []dashboard.Check
 					URL:        r.GetHTMLURL(),
 					Workflow:   nameInRun(r),
 					WorkflowID: id,
+					RunID:      r.GetID(),
+					Approvable: true,
+					HeadSHA:    r.GetHeadSHA(),
+					HeadOwner:  r.GetHeadRepository().GetOwner().GetLogin(),
 				})
 			}
 
@@ -5756,7 +5849,11 @@ func (c *Client) listChecksForSHA(ctx context.Context, owner, name, sha string) 
 	}
 	if len(runs) > 0 {
 		checks := make([]dashboard.Check, 0, len(runs))
+		var waiting []int
 		for _, r := range runs {
+			if r.GetStatus() == waitingStatus {
+				waiting = append(waiting, len(checks))
+			}
 			checks = append(checks, dashboard.Check{
 				Name:  r.GetName(),
 				State: checkStateFromRun(r),
@@ -5771,6 +5868,7 @@ func (c *Client) listChecksForSHA(ctx context.Context, owner, name, sha string) 
 		}
 		c.addFailureDetail(ctx, owner, name, runs, checks)
 		c.attachRuns(ctx, owner, name, sha, checks)
+		c.markReviewWaits(ctx, owner, name, sha, checks, waiting)
 
 		return c.withStatuses(ctx, owner, name, sha, checks), nil
 	}

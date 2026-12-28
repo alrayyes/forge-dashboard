@@ -165,9 +165,7 @@ func reasonOfEveryHost(hosts []ForgeHealth, reason func(ForgeHealth) string) str
 
 func allowedActions(pr PullRequest, renovateAuthors []string) []ActionAvailability {
 	out := []ActionAvailability{}
-	// An empty pull request can't become mergeable by waiting, so it offers no
-	// Merge at all, only Close. PullRequestStatus says why (#1375).
-	if !pr.Empty {
+	if mergeOffered(pr) {
 		out = append(out, mergeAvailability(pr))
 	}
 	out = append(out, ActionAvailability{Action: ActionClose})
@@ -179,16 +177,10 @@ func allowedActions(pr PullRequest, renovateAuthors []string) []ActionAvailabili
 	}
 	// Armed on either forge: Forgejo's intent is this app's own, GitHub's is
 	// turned off with disablePullRequestAutoMerge (#1293).
-	if pr.AutoMergeEnabled != nil && *pr.AutoMergeEnabled {
+	if autoMergeOn(pr) {
 		out = append(out, ActionAvailability{Action: ActionCancelAutoMerge})
 	}
-	// One bot's actions at most: a response doesn't name the bot, so two
-	// rebases would read the same.
-	if answersDependabot(pr.Forge) && isDependabotPR(pr) {
-		out = append(out, dependabotActions(pr)...)
-	} else if isRenovatePR(pr, renovateAuthors) {
-		out = append(out, renovateRebaseActions(pr)...)
-	}
+	out = append(out, botActions(pr, renovateAuthors)...)
 	// Failed checks can be rerun on either forge. The list only knows the CI
 	// is failing, not whether an Actions run is behind it, so a Forgejo pull
 	// request on an external CI offers it and the rerun answers that there is
@@ -210,6 +202,30 @@ func allowedActions(pr PullRequest, renovateAuthors []string) []ActionAvailabili
 	markPrimary(pr, out, renovateAuthors)
 
 	return out
+}
+
+// mergeOffered: an empty pull request can't become mergeable by waiting, so it
+// offers no Merge at all, only Close; PullRequestStatus says why (#1375).
+// Neither does one in the merge queue, or one the queue dropped: there is
+// nothing to merge it with from here (#8765).
+func mergeOffered(pr PullRequest) bool {
+	return !pr.Empty && !pr.queued() && !pr.dropped()
+}
+
+// botActions is one bot's actions at most: a response doesn't name the bot, so
+// two rebases would read the same. A queued pull request gets none, since a new
+// commit takes it out of the queue.
+func botActions(pr PullRequest, renovateAuthors []string) []ActionAvailability {
+	switch {
+	case pr.queued():
+		return nil
+	case answersDependabot(pr.Forge) && isDependabotPR(pr):
+		return dependabotActions(pr)
+	case isRenovatePR(pr, renovateAuthors):
+		return renovateRebaseActions(pr)
+	}
+
+	return nil
 }
 
 // dependabotActions: the commands Dependabot answers. A command it has yet to
@@ -296,6 +312,10 @@ func approvalReason() Blocked {
 //   - anything else (checks running, conflict, draft, blocked by the forge, a
 //     stack with passing checks): none, since the status area gives the reason.
 func markPrimary(pr PullRequest, actions []ActionAvailability, renovateAuthors []string) {
+	// A queued row waits on the queue, and a dropped one is opened on GitHub.
+	if pr.queued() || pr.dropped() {
+		return
+	}
 	for _, name := range primaryCandidates(pr, actions, renovateAuthors) {
 		for i := range actions {
 			if actions[i].Action == name && actions[i].Blocked == nil {
@@ -380,9 +400,9 @@ func botRebaseWorthOffering(pr PullRequest) bool {
 // Merge is closed: the forge says blocked or hasn't said yet, and the checks
 // aren't running. Merge gives that as its reason, ahead of being behind, since
 // a new head would be held again. Pending checks are a plain wait and stay
-// their own reason.
+// their own reason. A deployment review holds no run, so it is left out.
 func heldForApproval(pr PullRequest) bool {
-	return pr.AwaitingWorkflowApproval && pr.CI != CIPending &&
+	return pr.AwaitingWorkflowApproval && !pr.DeploymentWaitOnly && pr.CI != CIPending &&
 		(pr.MergeStatus == MergeBlocked || pr.MergeStatus == MergeUnknown)
 }
 
@@ -467,6 +487,8 @@ func mergeAvailability(pr PullRequest) ActionAvailability {
 		r := approvalReason()
 
 		return mergeBlocked(r.Code, r.Message, r.Next, r.Reason)
+	case pr.MergeQueue && queueCanTake(pr):
+		return ActionAvailability{Action: ActionMerge}
 	case pr.Behind && pr.MergeStatus != MergeMergeable:
 		return mergeBlocked(ActionBehind, "Behind the base branch", "", ReasonBehind)
 	default:
@@ -484,7 +506,7 @@ func mergeBlocked(code ActionCode, message, next string, reason BlockedReason) A
 // CI or behind.
 func forgeMergeAvailability(pr PullRequest) ActionAvailability {
 	switch {
-	case pr.MergeStatus == MergeBlocked && pr.CI == CIFailure:
+	case pr.MergeStatus == MergeBlocked && IsFailingCI(pr):
 		return mergeBlocked(ActionChecksFailing, "Blocked, CI is failing", "", ReasonCIFailing)
 	case pr.MergeStatus == MergeBlocked && pr.CI == CICancelled:
 		return mergeBlocked(ActionBlockedByProtection, "Blocked, the only run was cancelled", "Run the checks again to unlock Merge", ReasonRunCancelled)
@@ -512,7 +534,8 @@ func unconfirmedConflictMerge(pr PullRequest) ActionAvailability {
 // something to merge. A Dependabot or Renovate pull request gets it too,
 // beside its bot's rebase, which stays the primary action (#5430).
 func updateBranchAvailability(pr PullRequest) (ActionAvailability, bool) {
-	if !pr.IsOutOfDate() {
+	// A new commit takes a pull request out of the queue.
+	if !pr.IsOutOfDate() || pr.queued() {
 		return ActionAvailability{}, false
 	}
 	if conflictKnown(pr) {
@@ -541,12 +564,16 @@ func autoMergeOffered(pr PullRequest) bool {
 // nothing to merge, conflicts to fix first, a stacked pull request (#860), or
 // one that is clean so Merge covers it (#662).
 func AutoMergeBlock(pr PullRequest) (ActionRefusal, bool) {
+	if refusal, ok := mergeQueueBlock(pr); ok {
+		return refusal, true
+	}
+
 	switch {
 	case !AppMergesArmed(pr.Forge) && !forgeMergesArmed(pr.Forge):
 		return ActionRefusal{Code: ActionNotMergeable, Message: "Auto-merge is only available on GitHub and Forgejo."}, true
 	case AppMergesArmed(pr.Forge) && pr.Draft:
 		return ActionRefusal{Code: ActionNotMergeable, Message: "Draft pull request. Mark it ready for review to turn on auto-merge."}, true
-	case pr.AutoMergeEnabled != nil && *pr.AutoMergeEnabled:
+	case autoMergeOn(pr):
 		return ActionRefusal{Code: ActionNotMergeable, Message: "Auto-merge is already on for this pull request."}, true
 	case pr.AutoMergeAllowed != nil && !*pr.AutoMergeAllowed:
 		return ActionRefusal{Code: ActionAutoMergeNotAllowed, Message: "Auto-merge isn't allowed for this pull request. Turn it on in the repo's settings."}, true
@@ -558,6 +585,19 @@ func AutoMergeBlock(pr PullRequest) (ActionRefusal, bool) {
 		return ActionRefusal{Code: ActionStacked, Message: "Stacked on another pull request. Merge that one first."}, true
 	case pr.MergeStatus == MergeMergeable && pr.CI == CISuccess && !pr.Behind:
 		return ActionRefusal{Code: ActionReadyToMerge, Message: "This pull request is already ready to merge, so there's nothing for auto-merge to wait for. Use Merge instead."}, true
+	}
+
+	return ActionRefusal{}, false
+}
+
+// mergeQueueBlock is AutoMergeBlock's answer for a pull request the merge queue
+// holds or dropped.
+func mergeQueueBlock(pr PullRequest) (ActionRefusal, bool) {
+	switch {
+	case pr.queued():
+		return ActionRefusal{Code: ActionNotMergeable, Message: "Already in the merge queue."}, true
+	case pr.dropped():
+		return ActionRefusal{Code: ActionNotMergeable, Message: "Dropped from the merge queue. Open it on GitHub."}, true
 	}
 
 	return ActionRefusal{}, false

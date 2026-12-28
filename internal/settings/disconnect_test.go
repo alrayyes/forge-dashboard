@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/settings"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -127,6 +128,37 @@ func TestStore_DisconnectForge_Forgejo_RemovesEverythingSavedForIt(t *testing.T)
 	linked, err := store.HasOAuthToken(t.Context(), "forgejo")
 	require.NoError(t, err)
 	assert.False(t, linked, "the sign-in")
+}
+
+// failedScheduledForges records a failed scheduled run for each forge, then
+// runs act and names the forges that still have one.
+func failedScheduledForges(t *testing.T, store *settings.Store, act func() error) []dashboard.Forge {
+	t.Helper()
+	for _, forge := range []dashboard.Forge{dashboard.ForgeForgejo, dashboard.ForgeGitHub} {
+		run := scheduledRun(1, true, time.Now())
+		run.Forge = forge
+		require.NoError(t, store.RecordScheduledRun(t.Context(), run))
+	}
+
+	require.NoError(t, act())
+
+	runs, err := store.FailedScheduledRuns(t.Context())
+	require.NoError(t, err)
+	var forges []dashboard.Forge
+	for _, run := range runs {
+		forges = append(forges, run.Forge)
+	}
+
+	return forges
+}
+
+func TestStore_DisconnectForge_Forgejo_ForgetsItsScheduledRuns(t *testing.T) {
+	t.Parallel()
+	store, _ := bothForgesSaved(t)
+
+	left := failedScheduledForges(t, store, func() error { return store.DisconnectForge(t.Context(), "forgejo") })
+
+	assert.Equal(t, []dashboard.Forge{dashboard.ForgeGitHub}, left)
 }
 
 // The owner typed both, so signing in again needs neither a second time.

@@ -18,6 +18,8 @@ export const DURATION = {
   leave: 150,
   // A row that glides to a new place.
   move: 250,
+  // The pause in typing before a search filters the list (#8710).
+  searchPause: 200,
   // A search's marks: the pause in typing before they flash, and the flash
   // (#8468).
   markPause: 200,

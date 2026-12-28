@@ -1,10 +1,7 @@
 package api
 
 import (
-	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
+	"context"
 	"net/http"
 	"slices"
 	"time"
@@ -25,43 +22,32 @@ type closedPullRequestsReply struct {
 // long and changes rarely, so it carries an ETag.
 func handleClosedPullRequests(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		reply := closedPullRequestsReply{
-			WindowDays: int(dashboard.ClosedIssueWindow / (24 * time.Hour)),
-			Items:      []dashboard.ClosedPullRequest{},
-		}
-		if deps.ClosedPullRequests != nil {
-			reply.Filling = deps.ClosedPullRequests.IsFilling()
-			reply.Items = shownClosedPullRequests(r, deps, deps.ClosedPullRequests.List(time.Now()))
-		}
-
-		var body bytes.Buffer
-		if err := json.NewEncoder(&body).Encode(reply); err != nil {
-			serverError(w, r, err, "could not write closed pull requests")
-
-			return
-		}
-		sum := sha256.Sum256(body.Bytes())
-		etag := `"` + hex.EncodeToString(sum[:16]) + `"`
-		w.Header().Set("ETag", etag)
-		w.Header().Set("Cache-Control", "private, no-cache")
-		if r.Header.Get("If-None-Match") == etag {
-			w.WriteHeader(http.StatusNotModified)
-
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write(body.Bytes())
+		writeJSONWithETag(w, r, resolveClosedPullRequestsFor(r.Context(), deps), "could not write closed pull requests")
 	}
+}
+
+// resolveClosedPullRequestsFor is the reply handleClosedPullRequests serves.
+func resolveClosedPullRequestsFor(ctx context.Context, deps Deps) closedPullRequestsReply {
+	reply := closedPullRequestsReply{
+		WindowDays: int(dashboard.ClosedIssueWindow / (24 * time.Hour)),
+		Items:      []dashboard.ClosedPullRequest{},
+	}
+	if deps.ClosedPullRequests != nil {
+		reply.Filling = deps.ClosedPullRequests.IsFilling()
+		reply.Items = shownClosedPullRequests(ctx, deps, deps.ClosedPullRequests.List(time.Now()))
+	}
+
+	return reply
 }
 
 // shownClosedPullRequests leaves out what the open list leaves out: a
 // repository ignored for pull requests, and one the board no longer lists, such
 // as a hidden installation's. A forge the board lists nothing for yet, right
 // after a start, keeps its items.
-func shownClosedPullRequests(r *http.Request, deps Deps, items []dashboard.ClosedPullRequest) []dashboard.ClosedPullRequest {
-	ignored, err := deps.SettingsStore.IgnoredRepos(r.Context())
+func shownClosedPullRequests(ctx context.Context, deps Deps, items []dashboard.ClosedPullRequest) []dashboard.ClosedPullRequest {
+	ignored, err := deps.SettingsStore.IgnoredRepos(ctx)
 	if err != nil {
-		deps.degrade(r.Context(), "could not load ignored repos for closed pull requests", degradedIgnoredRepos, err)
+		deps.degrade(ctx, "could not load ignored repos for closed pull requests", degradedIgnoredRepos, err)
 	}
 	listed := map[string]bool{}
 	forges := map[dashboard.Forge]bool{}

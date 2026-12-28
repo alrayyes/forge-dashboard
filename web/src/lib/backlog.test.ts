@@ -1,5 +1,5 @@
 /// <reference types="bun" />
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, spyOn, test } from 'bun:test';
 import {
   ageText,
   axisTop,
@@ -204,6 +204,60 @@ describe('time zone', () => {
   });
 });
 
+describe('cost', () => {
+  // Reading the zone's clock is slow, and a board closes tens of thousands of
+  // items in the window (#8701).
+  test("reads the zone's clock per day, not per item", () => {
+    const reads = spyOn(Intl.DateTimeFormat.prototype, 'formatToParts');
+    const clockReads = (count: number) => {
+      reads.mockClear();
+      take(Array.from({ length: count }, () => closed('2026-12-14T10:00:00Z')));
+      return reads.mock.calls.length;
+    };
+    const few = clockReads(1);
+    expect(clockReads(500)).toBe(few);
+    reads.mockRestore();
+  });
+
+  // The days are cut at each midnight, so a clock change keeps its own.
+  test('each side of a midnight lands on its own day across a clock change', () => {
+    // Amsterdam went from UTC+2 to UTC+1 on 25 October 2026.
+    const now = Date.parse('2026-10-27T12:00:00Z');
+    const { days } = take(
+      [
+        closed('2026-10-24T21:59:59Z'),
+        closed('2026-10-24T22:00:00Z'),
+        closed('2026-10-25T22:59:59Z'),
+        closed('2026-10-25T23:00:00Z'),
+      ],
+      [],
+      4,
+      'Europe/Amsterdam',
+      now,
+    );
+    expect(days.map((d) => d.closed)).toEqual([1, 2, 1, 0]);
+  });
+});
+
+// Where the clocks skip midnight, the day begins at the first hour there is.
+describe('skipped midnight', () => {
+  test.each([
+    ['America/Havana', '2026-03-08T05:00:00Z', '2026-03-09T12:00:00Z'],
+    ['America/Santiago', '2026-09-06T04:00:00Z', '2026-09-07T12:00:00Z'],
+    ['Atlantic/Azores', '2026-03-29T01:00:00Z', '2026-03-30T12:00:00Z'],
+  ])('%s keeps the last hour on its own day', (zone, begins, now) => {
+    const before = new Date(Date.parse(begins) - 1000).toISOString();
+    const { days } = take(
+      [closed(before), closed(begins)],
+      [],
+      3,
+      zone,
+      Date.parse(now),
+    );
+    expect(days.map((d) => d.closed)).toEqual([1, 1, 0]);
+  });
+});
+
 describe('words', () => {
   test('dayLabel reads like "Thu 10 Dec"', () => {
     expect(dayLabel('2026-12-10')).toBe('Thu 10 Dec');
@@ -249,5 +303,24 @@ describe('axisTop', () => {
     expect(axisTop(21)).toBe(30);
     expect(axisTop(41)).toBe(50);
     expect(axisTop(101)).toBe(150);
+  });
+});
+
+describe('times as numbers', () => {
+  // A closed row from the compact reply carries milliseconds (#8710).
+  test('counts the same days as date text', () => {
+    const items = [
+      closed('2026-12-15T01:00:00Z', '2026-12-10T05:00:00Z'),
+      closed('2026-12-12T09:00:00Z'),
+    ];
+    const numbers = items.map((i) => ({
+      ...i,
+      createdAt: Date.parse(i.createdAt),
+      closedAt: Date.parse(i.closedAt),
+    }));
+    const stillOpen = [open('2026-12-11T09:00:00Z')];
+    expect(backlog(numbers, stillOpen, 7, NOW, 'UTC')).toEqual(
+      take(items, stillOpen),
+    );
   });
 });

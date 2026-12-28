@@ -129,6 +129,8 @@ test.describe('help', { tag: '@smoke' }, () => {
       expect(
         await style('.legal-body pre code', 'font-size', 'line-height'),
       ).toEqual(['14px', '21.7px']);
+      // The tool table is on a page of its own.
+      await page.goto('/help/what-an-ai-client-can-do');
       expect(await style('.legal-body table', 'font-size')).toEqual(['15px']);
       expect(await style('.legal-body td', 'padding')).toEqual(['9px 14px']);
     });

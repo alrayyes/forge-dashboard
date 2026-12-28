@@ -1,6 +1,12 @@
-// The "Needs you" card: what can't wait, above the default branches.
+// The "Needs you" card: what can't wait, one line each, on its own page.
 
+export type { ForgeNotification } from '#lib/forge-notifications.js';
+export { pollWhileVisible } from '#lib/poll-while-visible.js';
 export { type AccessChange, createAccessChanges } from './access-changes.js';
+export {
+  createAccessTokens,
+  type ExpiringAccessToken,
+} from './access-tokens.js';
 export { alertPillText } from './alert-pill.js';
 export {
   type CodeScanningAlert,
@@ -8,11 +14,12 @@ export {
   createCodeScanningAlerts,
 } from './code-scanning-alerts.js';
 export { type HideItem, hideNeedsYou, unhideNeedsYou } from './hiding.js';
+export { type LineKind, lineRefOf } from './line-ref.js';
+export { missingSentence, type NeedsYouList } from './missing.js';
 export { default as NeedsYou } from './NeedsYou.svelte';
 export {
   createOfflineRunners,
   type OfflineRunner,
-  pollWhileVisible,
 } from './offline-runners.js';
 export {
   createPushMirrors,

@@ -122,7 +122,62 @@ function helpPictures(): Plugin {
   };
 }
 
+// Whether a module is, or statically imports, a component with its own styles.
+// A shared chunk holding one takes its CSS with it (a group takes its modules'
+// dependencies) to pages that never draw it, where it can block the first paint
+// (#1069).
+function bringsStyles(
+  id: string,
+  importsOf: (module: string) => readonly string[],
+): boolean {
+  const queue = [id];
+  const seen = new Set(queue);
+  // A for...of over an array reaches what the loop itself appends.
+  for (const module of queue) {
+    if (module.endsWith('.css')) return true;
+    for (const next of importsOf(module)) {
+      if (seen.has(next)) continue;
+      seen.add(next);
+      queue.push(next);
+    }
+  }
+  return false;
+}
+
 export default defineConfig({
+  build: {
+    // Split per module, every shared module becomes its own tiny script, and a
+    // first load on a slow phone preloads some fifty of them. Merging the small
+    // ones cuts the requests, and a larger threshold makes pages load code they
+    // don't use (#8706). A page that shares most of another's modules moves these:
+    // measure every page's scripts and bytes after adding one (#8875).
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: (id, context) =>
+                // The notification store and what it reads with: grouped, they
+                // pull other modules onto pages that mark nothing (#8876).
+                /\/(forge-notices\.svelte|forge-notifications|row-marks|poll-while-visible)\./.test(
+                  id,
+                ) ||
+                bringsStyles(
+                  id,
+                  (module) => context.getModuleInfo(module)?.importedIds ?? [],
+                )
+                  ? null
+                  : 'shared',
+              test: /\.(js|ts|svelte)$/,
+              minShareCount: 4,
+              entriesAware: true,
+              entriesAwareMergeThreshold: 30000,
+            },
+          ],
+        },
+      },
+    },
+  },
   plugins: [
     helpDocs(),
     licenceText(),
@@ -158,7 +213,9 @@ export default defineConfig({
       // (#1069). style.css stays a separate file: inlining it would resend its
       // 45 KB with every no-cache HTML response, where today a repeat
       // visit revalidates it with a 304, for no measurable gain (#1288).
-      inlineStyleThreshold: 8192,
+      // The limit stays under the dashboard's own stylesheet: inlined, it
+      // pushed the Issues document past the first round trip (#8706).
+      inlineStyleThreshold: 6144,
 
       // The layout's own links (nav, footer, brand) all resolve inside this
       // app's own route tree, so a broken one is a real error. The exception

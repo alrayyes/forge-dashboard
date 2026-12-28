@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"time"
 )
@@ -123,7 +124,11 @@ type recordedStackForge struct {
 
 func (f recordedStackForge) MergePullRequest(ctx context.Context, owner, name string, number int, head string) error {
 	err := f.StackMergeForge.MergePullRequest(ctx, owner, name, number, head)
-	f.record(ctx, "merge", owner+"/"+name, number, err)
+	if errors.Is(err, ErrMergeQueued) {
+		f.record(ctx, "enqueue", owner+"/"+name, number, nil)
+	} else {
+		f.record(ctx, "merge", owner+"/"+name, number, err)
+	}
 
 	return err //nolint:wrapcheck // the job classifies the forge's own error as is
 }

@@ -6,11 +6,13 @@ import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
 // One test per pop-up call site that hands the dialog `POPUP_CANDIDATES`
-// (#4498). The two lists differ only when the Filters button and the Title box
-// are both hidden, which is a desktop width with one row left on the page. So
-// every test here runs in that state, and swapping any one site's list for
-// `ADDRESS_CANDIDATES` changes the id the pop-up is told to try first (the
-// attribute) and where focus lands on close.
+// (#4498). The row each pop-up would return to is filtered out, so every site
+// has to name a control of the filter bar. It and `ADDRESS_CANDIDATES` start
+// alike and differ only with the Title box and the Filters button both unable
+// to take focus. Every list page now draws the Title box, over one row too
+// (#6171), so the tests hide it with a stylesheet: swapping any one site's
+// list for `ADDRESS_CANDIDATES` then changes the id the pop-up is told to try
+// first (the attribute).
 //
 // The seven sites, in Dashboard.svelte:
 //   openClosingIssue          a closing-issue pill in a pull request pop-up
@@ -150,20 +152,14 @@ const prDialog = (page: Page) =>
 const issueDialog = (page: Page) =>
   page.getByRole('dialog', { name: /^Issue details/ });
 
-// The pop-up is told the Title box, which is hidden here, and the Filters
-// button is hidden at this width. `ADDRESS_CANDIDATES` would name a later
-// control that is drawn, so the id alone tells the lists apart.
+// The pop-up is told the Title box, the last of its list, when neither it nor
+// the Filters button (no sheet at this width) can take focus.
+// `ADDRESS_CANDIDATES` would name a later control that is drawn, so the id
+// alone tells the lists apart.
 const POPUP_LAST_CANDIDATE = 'title-filter';
-// The first control of the bar that is drawn and enabled once both are hidden.
-// The Pull requests page draws its pill groups whatever the rows hold (#6171),
-// so there it is the CI group's checked pill, the value the one row shows in
-// place of All (#8585); the Issues page has no pills.
-const firstDrawnControl = (page: Page) =>
-  new URL(page.url()).pathname === '/issues.html'
-    ? page.locator('#shared-author-filter-button')
-    : page.locator(
-        '.filter-bar .quick-pills[data-group="ci"] .quick-pill[aria-checked="true"]',
-      );
+// The first control of the bar that is drawn and enabled with the Title box
+// hidden: the Sort select, which follows it in the search row.
+const firstDrawnControl = (page: Page) => page.locator('#pr-sort-select');
 
 async function expectPopupFallback(dialog: ReturnType<typeof prDialog>) {
   const page = dialog.page();
@@ -175,10 +171,17 @@ async function expectPopupFallback(dialog: ReturnType<typeof prDialog>) {
   await expect(firstDrawnControl(page)).toBeFocused();
 }
 
-test.describe('the pop-up fallback at each call site, both candidates hidden', () => {
+test.describe('the pop-up fallback at each call site, the row filtered out, no Title box', () => {
   test.beforeEach(async ({ page, baseURL }) => {
     await page.setViewportSize({ width: 1280, height: 844 });
     await mockBoard(page);
+    // A constructed sheet, so it applies to a pop-up opened from the address
+    // as the page loads, and the page's CSP does not refuse it.
+    await page.addInitScript(() => {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync('#title-filter { display: none !important }');
+      document.adoptedStyleSheets = [sheet];
+    });
     await page.context().addCookies([
       {
         name: 'forge-board-filters',
@@ -201,10 +204,9 @@ test.describe('the pop-up fallback at each call site, both candidates hidden', (
       await page.goto(`/pull-requests.html?pr=github/${REPO}/1`);
       await expect(prDialog(page)).toContainText('Pull request 1');
       await expect(page.locator('#pr-rows .row')).toHaveCount(1);
-      await expect(page.locator('#title-filter')).toBeHidden();
     });
 
-    test('a closing-issue pill: the issue pop-up names the Title box and closing lands on the bar', async ({
+    test('a closing-issue pill: the issue pop-up names the last candidate and closing lands on the Sort select', async ({
       page,
     }) => {
       await prDialog(page).locator('.closing-issue').first().click();
@@ -213,7 +215,7 @@ test.describe('the pop-up fallback at each call site, both candidates hidden', (
       await expectPopupFallback(issueDialog(page));
     });
 
-    test('a #N naming a listed pull request: its pop-up names the Title box and closing lands on the bar', async ({
+    test('a #N naming a listed pull request: its pop-up names the last candidate and closing lands on the Sort select', async ({
       page,
     }) => {
       await prDialog(page)
@@ -224,7 +226,7 @@ test.describe('the pop-up fallback at each call site, both candidates hidden', (
       await expectPopupFallback(prDialog(page));
     });
 
-    test('a #N naming an issue: its pop-up names the Title box and closing lands on the bar', async ({
+    test('a #N naming an issue: its pop-up names the last candidate and closing lands on the Sort select', async ({
       page,
     }) => {
       await prDialog(page)
@@ -235,7 +237,7 @@ test.describe('the pop-up fallback at each call site, both candidates hidden', (
       await expectPopupFallback(issueDialog(page));
     });
 
-    test('a linked pill naming a listed pull request: its pop-up names the Title box and closing lands on the bar', async ({
+    test('a linked pill naming a listed pull request: its pop-up names the last candidate and closing lands on the Sort select', async ({
       page,
     }) => {
       await prDialog(page).locator('.closing-issue').first().click();
@@ -252,16 +254,15 @@ test.describe('the pop-up fallback at each call site, both candidates hidden', (
       await page.goto(`/issues.html?issue=github/${REPO}/5`);
       await expect(issueDialog(page)).toContainText('Issue 5');
       await expect(page.locator('#issue-rows .row')).toHaveCount(1);
-      await expect(page.locator('#title-filter')).toBeHidden();
     });
 
-    test('an issue named in the address: its pop-up names the Title box and closing lands on the bar', async ({
+    test('an issue named in the address: its pop-up names the last candidate and closing lands on the Sort select', async ({
       page,
     }) => {
       await expectPopupFallback(issueDialog(page));
     });
 
-    test('a linked pill naming a pull request the board has: its pop-up names the Title box and closing lands on the bar', async ({
+    test('a linked pill naming a pull request the board has: its pop-up names the last candidate and closing lands on the Sort select', async ({
       page,
     }) => {
       await issueDialog(page).locator('.linked-pr', { hasText: '#1' }).click();
@@ -270,7 +271,7 @@ test.describe('the pop-up fallback at each call site, both candidates hidden', (
       await expectPopupFallback(prDialog(page));
     });
 
-    test('a linked pill naming a pull request the board lacks: its pop-up names the Title box and closing lands on the bar', async ({
+    test('a linked pill naming a pull request the board lacks: its pop-up names the last candidate and closing lands on the Sort select', async ({
       page,
     }) => {
       await issueDialog(page).locator('.linked-pr', { hasText: '#9' }).click();

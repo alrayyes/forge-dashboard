@@ -92,6 +92,21 @@ test('a draw at the top of the page scrolls nothing', () => {
   expect(scrolledTo).not.toHaveBeenCalled();
 });
 
+test('a row that leaves the reader for the top does not take the page with it', () => {
+  const list = control('#pr-rows');
+  const row = (key: string) =>
+    `<div class="row" data-pr-key="${key}" style="height:200px"></div>`;
+  list.innerHTML = ['b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'].map(row).join('');
+  document.body.style.minHeight = '4000px';
+  document.body.style.overflowAnchor = 'none';
+  // e is the first row on screen.
+  window.scrollTo(0, control('[data-pr-key="e"]').offsetTop + 10);
+  const before = control('[data-pr-key="f"]').getBoundingClientRect().top;
+  keepPlace(() => list.prepend(control('[data-pr-key="e"]')));
+  const after = control('[data-pr-key="f"]').getBoundingClientRect().top;
+  expect(Math.abs(after - before)).toBeLessThan(1);
+});
+
 // The rows of these keys, each with a title button and a Merge button.
 function drawRows(...keys: string[]) {
   document.getElementById('pr-rows')!.innerHTML = keys

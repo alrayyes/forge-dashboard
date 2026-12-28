@@ -12,6 +12,7 @@ import Releases from '../routes/(app)/releases/+page.svelte';
 import { AXE_TAGS } from './dialog-axe';
 import { resetForgeCapabilities } from './forges';
 import { teachShippedForges } from './forges-fixture';
+import { body } from './releases-fixture';
 
 // A Forgejo row the forge says conflicts says so on every page that lists it:
 // a conflict chip and no Out of date chip, and no Stopped chip over it. A
@@ -105,6 +106,7 @@ const bodies: Record<string, () => unknown> = {
   '/api/v1/status': () => ({ phase: 'ready', version: 'dev' }),
   '/api/v1/settings/filter-state': () => ({}),
   '/api/v1/packages': () => ({ packages: [], registryReleases: [] }),
+  '/api/v1/releases': () => body([]),
 };
 
 function clearState() {

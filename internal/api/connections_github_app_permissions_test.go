@@ -52,7 +52,11 @@ func TestGitHubApp_NamesEachMissingPermissionWithItsLevel(t *testing.T) {
 		{Name: "secret_scanning_alerts", Required: "read", Granted: "none", Optional: true},
 		{Name: "repository_advisories", Required: "read", Granted: "none", Optional: true},
 		{Name: "security_events", Required: "read", Granted: "none", Optional: true},
+		{Name: "organization_personal_access_tokens", Required: "read", Granted: "none", Optional: true},
 		{Name: "deployments", Required: "read", Granted: "none", Optional: true},
+		{Name: "organization_administration", Required: "read", Granted: "none", Optional: true},
+		{Name: "organization_plan", Required: "read", Granted: "none", Optional: true},
+		{Name: "plan", Required: "read", Granted: "none", Optional: true},
 	}, got.App.MissingPermissions)
 }
 
@@ -62,13 +66,35 @@ func TestGitHubApp_AFullyPermittedAppHasAnEmptyMissingList(t *testing.T) {
 	verifier := &fakeAppVerifier{identity: api.GitHubAppIdentity{Permissions: map[string]string{
 		"contents": "write", "issues": "write", "pull_requests": "write", "repository_hooks": "write",
 		"actions": "write", "workflows": "write", "checks": "write", "statuses": "read",
-		"administration": "read", "vulnerability_alerts": "read", "secret_scanning_alerts": "read", "repository_advisories": "read", "security_events": "read", "deployments": "read", "metadata": "read",
+		"administration": "read", "vulnerability_alerts": "read", "secret_scanning_alerts": "read", "repository_advisories": "read", "security_events": "read", "deployments": "write", "metadata": "read",
+		"organization_administration": "read", "organization_plan": "read", "organization_personal_access_tokens": "read", "plan": "read",
 	}}}
 	srv, cookie := permissionsFixture(t, verifier)
 
 	_, raw := getApp(t, srv, cookie)
 
 	assert.Contains(t, raw, `"missingPermissions":[]`)
+}
+
+// Writing deployments only approves them: an App with read keeps what it has,
+// and the level above is an optional extra, never a gap in what's required.
+func TestGitHubApp_ReadOnDeployments_OffersWriteAsOptional(t *testing.T) {
+	t.Parallel()
+
+	verifier := &fakeAppVerifier{identity: api.GitHubAppIdentity{Permissions: map[string]string{
+		"contents": "write", "issues": "write", "pull_requests": "write", "repository_hooks": "write",
+		"actions": "write", "workflows": "write", "checks": "read", "statuses": "read",
+		"administration": "read", "vulnerability_alerts": "read", "secret_scanning_alerts": "read", "repository_advisories": "read", "security_events": "read", "deployments": "read", "metadata": "read",
+		"organization_administration": "read", "organization_plan": "read", "organization_personal_access_tokens": "read", "plan": "read",
+	}}}
+	srv, cookie := permissionsFixture(t, verifier)
+
+	got, _ := getApp(t, srv, cookie)
+
+	require.NotNil(t, got.App)
+	assert.Equal(t, []api.GitHubAppPermission{
+		{Name: "deployments", Required: "write", Granted: "read", Optional: true},
+	}, got.App.MissingPermissions)
 }
 
 func TestGitHubApp_WhenGitHubCannotBeAsked_PermissionsAreUnchecked(t *testing.T) {
@@ -204,7 +230,8 @@ func TestGitHubApp_NamesWhatEachInstallationHasNotAccepted(t *testing.T) {
 	all := map[string]string{
 		"contents": "write", "issues": "write", "pull_requests": "write", "repository_hooks": "write",
 		"actions": "write", "workflows": "write", "checks": "read", "statuses": "read",
-		"administration": "read", "vulnerability_alerts": "read", "secret_scanning_alerts": "read", "repository_advisories": "read", "security_events": "read", "deployments": "read", "metadata": "read",
+		"administration": "read", "vulnerability_alerts": "read", "secret_scanning_alerts": "read", "repository_advisories": "read", "security_events": "read", "deployments": "write", "metadata": "read",
+		"organization_administration": "read", "organization_plan": "read", "organization_personal_access_tokens": "read", "plan": "read",
 	}
 	held := map[string]string{
 		"contents": "write", "issues": "write", "pull_requests": "write",
@@ -233,8 +260,33 @@ func TestGitHubApp_NamesWhatEachInstallationHasNotAccepted(t *testing.T) {
 		{Name: "secret_scanning_alerts", Required: "read", Granted: "none", Optional: true},
 		{Name: "repository_advisories", Required: "read", Granted: "none", Optional: true},
 		{Name: "security_events", Required: "read", Granted: "none", Optional: true},
+		{Name: "organization_personal_access_tokens", Required: "read", Granted: "none", Optional: true},
 		{Name: "deployments", Required: "read", Granted: "none", Optional: true},
+		{Name: "organization_administration", Required: "read", Granted: "none", Optional: true},
+		{Name: "organization_plan", Required: "read", Granted: "none", Optional: true},
 	}, got.App.Installations[1].MissingPermissions)
+}
+
+func TestGitHubApp_APersonsInstallationLacksNoOrganizationPermission(t *testing.T) {
+	t.Parallel()
+
+	person := api.InstallationGrant{Permissions: boardPermissions("organization_administration", "organization_plan", "organization_personal_access_tokens"), AccountType: "User"}
+	verifier := grantVerifier{
+		fakeAppVerifier: &fakeAppVerifier{identity: api.GitHubAppIdentity{Permissions: boardPermissions()}},
+		grants:          map[int64]api.InstallationGrant{1: person},
+	}
+	srv, _, _, store := newTestServerWithSettingsStore(t, noSources, false, 0, func(d *api.Deps) { d.GitHubAppVerifier = verifier })
+	cookie, _, _ := registerViaRealCeremony(t, srv)
+	require.NoError(t, store.SaveGitHubApp(t.Context(), savedApp()))
+	require.NoError(t, store.SaveInstallation(t.Context(), settings.Installation{ID: 1, AccountLogin: "me", Enabled: true}))
+
+	got, _ := getApp(t, srv.URL, cookie)
+
+	require.NotNil(t, got.App)
+	require.Len(t, got.App.Installations, 1)
+	for _, p := range got.App.Installations[0].MissingPermissions {
+		assert.NotContains(t, p.Name, "organization_")
+	}
 }
 
 func TestGitHubApp_LinksToThePermissionsPageOfTheAppsOwner(t *testing.T) {

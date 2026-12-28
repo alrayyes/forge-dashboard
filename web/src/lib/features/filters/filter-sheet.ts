@@ -1,4 +1,8 @@
-// ---- phones: the Filters sheet (#828) ----
+// ---- the Filters button: a sheet on phones (#828) ----
+// On the five overview pages (a bar with the class `folds`) the button is
+// drawn at every width, and above phone width it shows and hides the filters
+// in place (#5896).
+//
 // Below 760px, or in a short window held sideways (#3406), the bar is a search row, one scrolling row of quick
 // filters and chips for what's active. Everything else lives in a
 // bottom sheet (a <dialog>): the controls move into it while it's open
@@ -6,6 +10,12 @@
 // always had. Filters apply as you change them, and the sheet's "Show
 // N results" says what you'd see, so a refresh can't disturb an edit.
 // The page draws the elements; this finds them by id.
+
+import {
+  filtersPanelOpen,
+  restoreFiltersPanel,
+  setFiltersPanelOpen,
+} from './filters-panel.js';
 
 export type FilterSheetCounts = {
   // How many filters are on.
@@ -70,8 +80,34 @@ export function createFilterSheet() {
       filterSheetCount.textContent = countText;
   }
 
-  function open() {
-    if (!phoneQuery.matches || !filterSheet || !filterControls) return;
+  const folds = !!filtersButton?.closest('.folds');
+
+  // What the button does, and whether that is open, at this width.
+  function describe() {
+    if (!folds || !filtersButton) return;
+    const phone = phoneQuery.matches;
+    if (phone) filtersButton.setAttribute('aria-haspopup', 'dialog');
+    else filtersButton.removeAttribute('aria-haspopup');
+    filtersButton.setAttribute(
+      'aria-controls',
+      phone ? 'filter-sheet' : 'filter-controls',
+    );
+    const open = phone ? !!filterSheet?.open : filtersPanelOpen();
+    filtersButton.setAttribute('aria-expanded', String(open));
+  }
+  if (folds) restoreFiltersPanel();
+  describe();
+
+  function press() {
+    if (phoneQuery.matches) openSheet();
+    else if (folds) {
+      setFiltersPanelOpen(!filtersPanelOpen());
+      describe();
+    }
+  }
+
+  function openSheet() {
+    if (!filterSheet || !filterControls) return;
     filterControlsHome = {
       parent: filterControls.parentElement as HTMLElement,
       before: filterControls.nextSibling,
@@ -91,9 +127,10 @@ export function createFilterSheet() {
       );
     filterControlsHome = null;
     filtersButton?.setAttribute('aria-expanded', 'false');
+    describe();
     filtersButton?.focus();
   });
-  filtersButton?.addEventListener('click', open);
+  filtersButton?.addEventListener('click', press);
   filterSheetShow?.addEventListener('click', () => filterSheet?.close());
   document
     .getElementById('filter-sheet-close')
@@ -109,6 +146,7 @@ export function createFilterSheet() {
   // the controls back in the bar.
   function onWiden() {
     if (!phoneQuery.matches && filterSheet?.open) filterSheet.close();
+    describe();
   }
   phoneQuery.addEventListener('change', onWiden);
 

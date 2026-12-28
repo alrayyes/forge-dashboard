@@ -33,7 +33,8 @@ const patchedChecksWindow = 10 * time.Minute
 //     to running to finished). A check the copy lacks, a later attempt, a state
 //     behind the copy's, a state that can't be graded and a check the read said
 //     nothing reported for are all a miss.
-//   - Every workflow run delivery since names a run the copy lists.
+//   - Every workflow run delivery since names a run the copy lists a job of. A
+//     run held for approval has no jobs, so its held check doesn't count.
 //   - No fact that arrived since the read began was dropped from the ledger,
 //     whether to make room or for age.
 //
@@ -70,7 +71,7 @@ func (a *Aggregator) PatchedChecks(forge Forge, repo string, number int, basis C
 // deliveredSince is the facts that arrived for the head since the read began,
 // and false when the deliveries can't be shown to be all of them or can't be
 // applied: nothing was delivered, a check delivery left no fact, or a run
-// delivery names a run the read doesn't list.
+// delivery names a run the read lists no job of.
 func (a *Aggregator) deliveredSince(forge Forge, repo, head string, held keptChecksCopy) ([]CheckFact, bool) {
 	key := commitKey{forge, a.credentialFor(forge), repo, head}
 	if a.checkFacts.lostSince(held.began) {
@@ -87,7 +88,9 @@ func (a *Aggregator) deliveredSince(forge Forge, repo, head string, held keptChe
 		return nil, false
 	}
 	for _, id := range runs {
-		if id == 0 || !slices.ContainsFunc(held.checks, func(c Check) bool { return c.RunID == id }) {
+		if id == 0 || !slices.ContainsFunc(held.checks, func(c Check) bool {
+			return c.RunID == id && c.State != CheckAwaitingApproval
+		}) {
 			return nil, false
 		}
 	}
@@ -129,7 +132,9 @@ func (l *checkLedger) since(forge Forge, repo, commit string, since time.Time) (
 // and says whether it could: false where f names no check, several, or one it
 // can't move forward. A fact that says what the check already is changes nothing.
 func applyFact(checks []Check, f CheckFact) bool {
-	if !f.Status.known() {
+	// Waiting is a deployment review or a wait timer, which only a read tells
+	// apart.
+	if !f.Status.known() || f.Status == CheckStatusWaiting {
 		return false
 	}
 	at := checkOf(checks, f)

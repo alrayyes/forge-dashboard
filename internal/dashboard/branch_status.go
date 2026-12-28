@@ -27,6 +27,8 @@ type BranchStatusChange struct {
 	Branch   string
 	From, To MainBranchStatus
 	Source   string
+	// Review marks a change to awaiting approval for a deployment review.
+	Review bool
 }
 
 // BranchStatusDiscard is a read of a default branch the board dropped because a
@@ -119,6 +121,7 @@ func (a *Aggregator) noteBranchOutcomes(ctx context.Context, before, after []Mai
 		if now != nil && was != nil && now.Status != was.Status {
 			news.changes = append(news.changes, BranchStatusChange{
 				At: at, Forge: o.key.forge, Repo: o.key.repo, Branch: now.Branch, From: was.Status, To: now.Status, Source: source,
+				Review: now.AwaitingReview,
 			})
 		}
 	}

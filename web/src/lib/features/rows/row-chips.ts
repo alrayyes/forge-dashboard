@@ -23,16 +23,19 @@ import {
 } from '#lib/effective-ci.js';
 import type { ForgeHealthEntry } from '#lib/forge-lock.js';
 import { isQuietRestart, type StartingHealth } from '#lib/forge-starting.js';
+import { forgeLabelOf } from '#lib/forges.js';
 import { mergeHelpLink } from '#lib/help/merge-help-link.js';
 import type { LinkedPullRequest, PillCi } from '#lib/linked-pull-requests.js';
 import type { LockInfo } from '#lib/lock-info.js';
+import { droppedReason } from '#lib/merge-queue.js';
 import type { PullRequestFold } from '#lib/pr-fold.js';
 import {
   type RowClaim,
   rowClaim,
   UNCONFIRMED_CONFLICT_WHY,
 } from '#lib/row-claim.js';
-import { rowState } from '#lib/row-state.js';
+import { type RowNotice, rowNotice, stopNotice } from '#lib/row-notice.js';
+import { isDropped, rowState } from '#lib/row-state.js';
 import type { AttrChipModel } from '#lib/ui/attr-chip-model.js';
 import { ciPillModel, isRechecking } from '#lib/ui/ci-pill-model.js';
 import type { ConflictFacts, MergeFacts } from '#lib/ui/merge-state.js';
@@ -42,7 +45,6 @@ import {
   CI_LABELS,
   CI_SLOT_GLYPHS,
   conflictChipText,
-  conflictShown,
   earlierWhyId,
   holderNote,
   liveUpdateBranch,
@@ -59,7 +61,7 @@ export type RowChipsPage = {
   // '' on a row, the dialog's scope while its header is built.
   idScope: () => string;
   stateClaim: (item: { forge: string }) => RowClaim;
-  openPipelineDialog: (item: PullRequestItem) => void;
+  openPipelineDialog: (item: PullRequestItem, opener?: HTMLElement) => void;
   proactiveActionLockReason: (item: PullRequestItem) => LockInfo | null;
   isSettled: (item: PullRequestItem) => boolean;
   fixRequested: (item: PullRequestItem) => boolean;
@@ -170,7 +172,9 @@ export function createRowChips(page: RowChipsPage) {
       model,
       earlier: earlierWords(item, onRow),
       id: `${page.idScope()}pipeline-trigger-${domSafeId(prKey(item))}`,
-      onopen: open ? () => page.openPipelineDialog(item) : undefined,
+      onopen: open
+        ? (opener?: HTMLElement) => page.openPipelineDialog(item, opener)
+        : undefined,
     };
   }
 
@@ -183,7 +187,7 @@ export function createRowChips(page: RowChipsPage) {
   // locked button has to print its own.
   function conflictReasonOf(item: PullRequestItem): string | undefined {
     if (item.status?.code !== 'conflict') return undefined;
-    return unconfirmedConflict(item)
+    return unconfirmedConflict(item) && !item.conflictNotice
       ? conflictReasonId(item)
       : page.statusAreaId(item);
   }
@@ -194,6 +198,7 @@ export function createRowChips(page: RowChipsPage) {
       files: item.conflictFiles,
     };
     if (unconfirmedConflict(item)) {
+      facts.boxed = !!item.conflictNotice;
       facts.reasonId = conflictReasonId(item);
       facts.reason =
         page.idScope() === '' && isEarlierData(item.status)
@@ -218,8 +223,9 @@ export function createRowChips(page: RowChipsPage) {
       conflict: conflictFacts(item),
       earlier: earlierWords(item, onRow),
       lineSaysChecking: page.checkingLineShown(item),
-      blockSaysConflict: conflictBlockShown(item, onRow),
-      stopped: onRow ? stoppedFacts(item) : undefined,
+      // The dialog's header draws the row's Stopped chip too (#6482).
+      stopped:
+        onRow || !page.isSettled(item) ? boxedStop(item, onRow) : undefined,
       behind: behindFacts(item),
       conflictText: onRow
         ? conflictChipText(item, page.statusAreaId(item))
@@ -239,15 +245,35 @@ export function createRowChips(page: RowChipsPage) {
       page.statusAreaId(item),
     );
 
-  // A refused merge or an empty pull request: the chip and its reason as
-  // text (#6482). rowState decides, so a conflict is never Stopped too.
+  // A refused merge, a drop from the merge queue or an empty pull request: the
+  // chip and its reason as text (#6482). rowState decides, so a conflict is
+  // never Stopped too.
   function stoppedFacts(item: PullRequestItem): MergeFacts['stopped'] {
-    if (rowState(item).chip !== 'stopped' || !item.autoMerge) return undefined;
+    if (rowState(item).chip !== 'stopped') return undefined;
+    const reason = stoppedWords(item);
+    if (reason === undefined) return undefined;
     const id = `${page.idScope()}stopped-reason-${domSafeId(prKey(item))}`;
-    return {
-      reason: autoMergeWording(item.autoMerge.message, item.forge),
-      id,
-    };
+    return { reason, id };
+  }
+
+  // The stop as the merge state draws it: without its words where the box has
+  // them.
+  function boxedStop(
+    item: PullRequestItem,
+    onRow: boolean,
+  ): MergeFacts['stopped'] {
+    const stopped = stoppedFacts(item);
+    const notice = stopNotice(item);
+    if (!stopped || !notice) return stopped;
+    return { ...stopped, boxed: { onRow, error: notice.level === 'error' } };
+  }
+
+  // The drop is the newer news, so it is said over an armed auto-merge's own.
+  function stoppedWords(item: PullRequestItem): string | undefined {
+    if (item.mergeQueuePlace && isDropped(item))
+      return droppedReason(item.mergeQueuePlace, forgeLabelOf(item.forge));
+    if (!item.autoMerge) return undefined;
+    return autoMergeWording(item.autoMerge.message, item.forge);
   }
 
   // The earlier-answer words for a pill: a row says it briefly, since the
@@ -266,16 +292,6 @@ export function createRowChips(page: RowChipsPage) {
     onRow = false,
   ): AttrChipModel {
     return { name, icon: name, label, earlier: earlierWords(item, onRow) };
-  }
-
-  // The status block draws the conflict, so no pill repeats it (#4655).
-  function conflictBlockShown(item: PullRequestItem, withFix: boolean) {
-    return (
-      conflictShown(item) &&
-      item.status?.code === 'conflict' &&
-      !page.isSettled(item) &&
-      statusShown(item, withFix) !== null
-    );
   }
 
   // Silent unless auto-merge is genuinely enabled — autoMergeEnabled
@@ -338,7 +354,7 @@ export function createRowChips(page: RowChipsPage) {
     const chips: (AttrChipModel | null)[] = [
       onRow ? earlierDataMarker(pr) : null,
       onRow && pr.autoMerge ? null : autoMergePill(pr, onRow),
-      pr.draft ? { name: 'draft', icon: 'draft', label: 'Draft' } : null,
+      pr.draft ? draftChip(pr, onRow) : null,
       showBot && pr.kind === 'dependency'
         ? { name: 'bot', icon: 'bot', label: 'Bot' }
         : null,
@@ -347,13 +363,39 @@ export function createRowChips(page: RowChipsPage) {
     return chips.filter((chip) => chip !== null);
   }
 
+  // A row's Draft chip stands in for the "Draft pull request" note, so it
+  // takes the note's id (a locked Merge is described by it) and, for a screen
+  // reader, its words (#4655).
+  function draftChip(pr: PullRequestItem, onRow: boolean): AttrChipModel {
+    const chip = { name: 'draft', icon: 'draft', label: 'Draft' } as const;
+    return onRow && pr.status?.reason === 'draft'
+      ? { ...chip, id: page.statusAreaId(pr), more: 'pull request' }
+      : chip;
+  }
+
+  // What a row already states without a note: the marker and the notice above
+  // the list (#5127), the Draft chip or the Failed pill (#4655, #6482). The
+  // pop-up keeps every note.
+  function rowSays(
+    item: PullRequestItem,
+    status: NonNullable<PullRequestItem['status']>,
+  ) {
+    if (isSaidAbove(status)) return true;
+    // A stack's numbered steps say the order (#5879).
+    if (status.code === 'stacked') return !!item.stack;
+    if (status.reason === 'draft') return item.draft;
+    return (
+      status.reason === 'ci_failing' &&
+      ciRead(item, liveFold(item)).status === 'failure'
+    );
+  }
+
   // The pop-up passes withFix false: its footer already lists every action,
   // and it keeps the behind message while a rebase is requested.
   function statusShown(item: PullRequestItem, withFix: boolean) {
     const status = item.status;
     if (!status) return null;
-    // The row's marker and the notice above the list say it (#5127).
-    if (withFix && isSaidAbove(status)) return null;
+    if (withFix && rowSays(item, status)) return null;
     if (page.ciWaitIsStale(item)) return null;
     if (waitSaysIt(item, status.code, withFix)) return null;
     if (chipSaysIt(item, status.code, withFix)) return null;
@@ -378,42 +420,76 @@ export function createRowChips(page: RowChipsPage) {
     return withFix && snapshotWaitsOnCi(item) && page.armedSaysCiWait(item);
   }
 
+  // The claim an unconfirmed or confirmed conflict carries while the forge
+  // can't be asked (#3994, #4655).
+  function conflictEarlier(
+    item: PullRequestItem,
+    withFix: boolean,
+  ): string | null {
+    const claim = page.stateClaim(item);
+    if (claim.state !== 'carried_over' && !isEarlierData(item.status))
+      return null;
+    const words = withFix ? claim.brief : claim.earlier;
+    return words || null;
+  }
+
+  // The action that clears the warning sits under its words (#1943). The
+  // server names it; the row leaves its own copy out. The slot keeps the
+  // button's height while the server names an action, so the block keeps its
+  // size when the button goes (queued, hidden). An armed row's one button is
+  // Cancel auto-merge, so its warning is words only (#4971).
+  function fixShown(
+    item: PullRequestItem,
+    status: PullRequestItem['status'],
+    withFix: boolean,
+  ): boolean {
+    return (
+      withFix &&
+      !!status?.action &&
+      status.action !== 'update_branch' &&
+      !findAction(item, 'cancel_auto_merge')
+    );
+  }
+
+  // The words of the block: the box the server worded (#8934), or the status's
+  // own long ones where it has no short form.
+  function statusWords(
+    item: PullRequestItem,
+    status: PullRequestItem['status'],
+    notice: RowNotice | null,
+  ) {
+    if (!notice) return { message: status?.message ?? '', next: status?.next };
+    return {
+      message: notice.title,
+      next: notice.line,
+      level: notice.level,
+      second: notice.second,
+      stopId: notice.stop ? stoppedFacts(item)?.id : undefined,
+    };
+  }
+
   // What the status block is drawn from, on a row and in the dialog; null
   // when there is nothing to say.
   function statusModel(item: PullRequestItem, withFix: boolean) {
     const status = statusShown(item, withFix);
-    if (!status) return null;
-    const claim = status.code === 'conflict' ? page.stateClaim(item) : null;
+    const unconfirmed = unconfirmedConflict(item);
+    const earlier =
+      unconfirmed || status?.code === 'conflict'
+        ? conflictEarlier(item, withFix)
+        : null;
+    const notice = rowNotice(item, status, earlier !== null);
+    if (!status && !notice) return null;
     return {
       // Merge is described by the words alone, never by the button beside
       // them.
       id: page.statusAreaId(item),
-      message: status.message,
-      next: status.next,
+      ...statusWords(item, status, notice),
       // From the server's reason, never the message (#7576).
-      help: mergeHelpLink(status.reason),
-      // The action that clears the warning sits under its words (#1943).
-      // The server names it; the row leaves its own copy out. The slot
-      // keeps the button's height while the server names an action, so the
-      // block keeps its size when the button goes (queued, hidden). An
-      // armed row's one button is Cancel auto-merge, so its warning is
-      // words only (#4971).
-      fix:
-        withFix &&
-        !!status.action &&
-        status.action !== 'update_branch' &&
-        !findAction(item, 'cancel_auto_merge'),
-      // A stacked pull request's reason is a sentence, and the row gives it
-      // the width of the row (#4775).
-      stacked: status.code === 'stacked',
+      help: mergeHelpLink(status?.reason),
+      fix: fixShown(item, status, withFix),
       // The block took the Conflicting pill's place, so it carries the same
-      // earlier-answer claim while the forge can't be asked (#3994, #4655).
-      earlier:
-        claim?.state === 'carried_over'
-          ? withFix
-            ? claim.brief
-            : claim.earlier
-          : null,
+      // earlier-answer claim while the forge can't be asked.
+      earlier,
     };
   }
 
@@ -455,7 +531,6 @@ export function createRowChips(page: RowChipsPage) {
     conflictFacts,
     mergeFacts,
     stoppedFacts,
-    conflictBlockShown,
     autoMergePill,
     attributeChips,
     statusShown,

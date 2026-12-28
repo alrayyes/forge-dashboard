@@ -44,27 +44,18 @@ describe('listEntries', () => {
     ]);
   });
 
-  test('keeps a stack whole, saying which members matched and how deep each sits', () => {
+  test('keeps a stack whole, saying which members matched', () => {
     const [bottom, top] = stack(1, 2);
 
     expect(listEntries([top], [bottom, top], true)).toEqual([
       {
         kind: 'stack',
         members: [
-          { item: bottom, matched: false, depth: 0 },
-          { item: top, matched: true, depth: 1 },
+          { item: bottom, matched: false },
+          { item: top, matched: true },
         ],
       },
     ]);
-  });
-
-  test('indents no further than three steps', () => {
-    const rows = stack(1, 6);
-    const [entry] = listEntries(rows, rows, true);
-
-    expect(entry.kind === 'stack' && entry.members.map((m) => m.depth)).toEqual(
-      [0, 1, 2, 3, 3, 3],
-    );
   });
 
   test('does not stack a list that has no stacks, such as issues', () => {
@@ -149,9 +140,9 @@ describe('listGroups', () => {
       {
         kind: 'stack',
         members: [
-          { item: rows[0], matched: false, depth: 0 },
-          { item: rows[1], matched: true, depth: 1 },
-          { item: rows[2], matched: true, depth: 2 },
+          { item: rows[0], matched: false },
+          { item: rows[1], matched: true },
+          { item: rows[2], matched: true },
         ],
       },
     ]);
@@ -186,5 +177,30 @@ describe('pageHolding', () => {
 
   test('is zero for a row on no page', () => {
     expect(pageHolding(pages, 'github:acme/widgets#99')).toBe(0);
+  });
+});
+
+describe('listEntries with same titles', () => {
+  const update = (number: number, repo: string) => ({
+    ...row(number, { repo }),
+    title: 'Bump vite to v8.1.0',
+    author: 'renovate[bot]',
+  });
+  const rows = [update(1, 'acme/api'), update(2, 'acme/web')];
+
+  test('gathers them into one entry only where it is asked to', () => {
+    const kinds = (sameTitle: boolean) =>
+      listEntries(rows, rows, true, sameTitle).map((entry) => entry.kind);
+
+    expect(kinds(true)).toEqual(['same-title']);
+    expect(kinds(false)).toEqual(['single', 'single']);
+  });
+
+  test('leaves them in one list per repository when the list is grouped', () => {
+    const entries = listGroups(rows, rows, 'forge', true).flatMap(
+      (group) => group.entries,
+    );
+
+    expect(entries.map((entry) => entry.kind)).toEqual(['single', 'single']);
   });
 });

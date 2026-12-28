@@ -5,14 +5,25 @@
 //
 // The chip is the design's merge-state slot (#6482). Its priority is Conflict,
 // Stopped, Waiting for the forge, Behind; a ready row has no chip (none).
-// Stopped is a refused merge or an empty pull request only: failing checks
-// (`checks_failing`) are the CI pill's to say (effective-ci.ts).
+// Stopped is a refused merge, a drop from the merge queue or an empty pull
+// request only: failing checks (`checks_failing`) are the CI pill's to say
+// (effective-ci.ts).
 // The row draws Stopped and Behind from it. Conflict and Waiting for the forge
 // still follow the page's older helpers, which read the same facts through
 // this function where they agree.
 
 import { findAction } from './allowed-actions.js';
 import type { PullRequestItem } from './data/wire.js';
+
+// Asked here rather than of merge-queue.ts, whose words would then ship with
+// every page's first load (#8706).
+export function isQueued(item: Pick<PullRequestItem, 'mergeQueuePlace'>) {
+  return item.mergeQueuePlace?.state === 'queued';
+}
+
+export function isDropped(item: Pick<PullRequestItem, 'mergeQueuePlace'>) {
+  return item.mergeQueuePlace?.state === 'dropped';
+}
 
 export type MergeChip = 'conflict' | 'stopped' | 'waiting' | 'behind' | 'none';
 
@@ -41,6 +52,7 @@ type Facts = Pick<
   | 'allowedActions'
   | 'empty'
   | 'baseBranch'
+  | 'mergeQueuePlace'
 >;
 
 // A stopped auto-merge that is not a refusal: a failing check is the CI pill's
@@ -56,8 +68,9 @@ export function rowState(
   const conflict = conflictOf(pr);
   const wait = waitOf(pr, ciDone);
   const stopped =
-    pr.autoMerge?.state === 'stopped' &&
-    !NOT_STOPPED_CODES.has(pr.autoMerge.code ?? '');
+    isDropped(pr) ||
+    (pr.autoMerge?.state === 'stopped' &&
+      !NOT_STOPPED_CODES.has(pr.autoMerge.code ?? ''));
   const waiting = wait !== null || pr.autoMerge?.state === 'waiting';
 
   const chip = chipOf(pr, { conflict, stopped, waiting, wait });
@@ -112,6 +125,8 @@ function chipOf(
 ): MergeChip {
   if (on.conflict) return 'conflict';
   if (on.stopped) return 'stopped';
+  // The queue updates and checks it from here, so nothing else is news.
+  if (isQueued(pr)) return 'none';
   if (on.wait === 'status-unknown' || on.wait === 'conflict-check')
     return 'waiting';
   if (pr.mergeStatus === 'checking') return 'waiting';

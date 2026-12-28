@@ -26,8 +26,16 @@ vi.mock(import('./markdown.js'), async (original) => {
   };
 });
 
+// Going to sign-in would navigate the test's own frame away.
+const signIn = vi.hoisted(() => ({ goToSignIn: vi.fn() }));
+vi.mock(import('./data/sign-in.js'), async (original) => ({
+  ...(await original()),
+  goToSignIn: signIn.goToSignIn,
+}));
+
 let unstubbed: string[] = [];
 let changelog: () => Response;
+let older: () => Response;
 
 const release = (version: string, notes: string) => ({
   version,
@@ -49,6 +57,7 @@ beforeEach(async () => {
   unstubbed = [];
   vi.spyOn(window, 'fetch').mockImplementation(async (input) => {
     if (String(input) === '/changelog.json') return changelog();
+    if (String(input) === '/changelog-older.json') return older();
     unstubbed.push(String(input));
     return new Response('{}', { status: 500 });
   });
@@ -156,6 +165,77 @@ for (const width of [390, 1280]) {
     }
   });
 }
+
+// Only the releases first shown are read on opening; the older ones are
+// read once, when asked for (#8706).
+const history = (from: number, to: number) =>
+  Array.from({ length: from - to + 1 }, (_, i) =>
+    release(`${from - i}.0.0`, '* a note'),
+  );
+
+function serveHistory(olderFile: () => Response) {
+  changelog = () =>
+    new Response(JSON.stringify({ releases: history(25, 6), total: 25 }));
+  older = olderFile;
+}
+
+const moreReleases = () => page.getByRole('button', { name: /older releases/ });
+
+test('the older releases are read only when asked for', async () => {
+  let reads = 0;
+  serveHistory(() => {
+    reads++;
+    return new Response(JSON.stringify({ releases: history(5, 1) }));
+  });
+  await openRendered();
+  expect(all('.release')).toHaveLength(20);
+  await expect
+    .element(moreReleases())
+    .toHaveTextContent('Show 5 older releases (5 more)');
+  expect(reads).toBe(0);
+
+  await moreReleases().click();
+  await expect.poll(() => all('.release').length).toBe(25);
+  await expect.element(moreReleases()).not.toBeInTheDocument();
+  expect(reads).toBe(1);
+});
+
+test('an ended session on reading the older releases goes to sign-in', async () => {
+  signIn.goToSignIn.mockClear();
+  serveHistory(() =>
+    Object.defineProperties(new Response('<html>'), {
+      redirected: { value: true },
+      url: { value: `${location.origin}/login.html` },
+    }),
+  );
+  await openRendered();
+  await moreReleases().click();
+  await expect.poll(() => signIn.goToSignIn.mock.calls.length).toBe(1);
+  await tick();
+  expect(document.querySelector('.older-failed')).toBeNull();
+});
+
+test('a failed read of the older releases says so and can be retried', async () => {
+  let fail = true;
+  serveHistory(() =>
+    fail
+      ? new Response('', { status: 500 })
+      : new Response(JSON.stringify({ releases: history(5, 1) })),
+  );
+  await openRendered();
+
+  await moreReleases().click();
+  await expect
+    .element(page.getByRole('alert'))
+    .toHaveTextContent('Could not load older releases.');
+  expect(all('.release')).toHaveLength(20);
+  expect(await violations()).toEqual([]);
+
+  fail = false;
+  await moreReleases().click();
+  await expect.poll(() => all('.release').length).toBe(25);
+  await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+});
 
 // The card shows its text from the first paint, so the Markdown swap of a
 // short note does not push the cards below it.

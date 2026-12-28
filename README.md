@@ -41,12 +41,22 @@ see [Configuration](docs/configuration.md).
 
 The pages:
 
+- **Needs you**. One list of what waits for you, behind a bell next to your
+  picture that says how many. See
+  [Open what needs you](docs/open-what-needs-you.md). The rows that wait for you
+  carry a "Needs you" [mark](docs/open-what-needs-you.md#marks-on-rows) on the
+  other pages too, and **Needs you** under **Show** in their filters
+  [keeps only those rows](docs/open-what-needs-you.md#only-the-rows-that-need-you).
 - **Branches**. The CI status of every default branch, latest commit first, and
-  the GitHub ones with merged work that isn't released yet.
+  the GitHub ones with merged work that isn't released yet. A scheduled
+  workflow whose last run failed shows under **Needs you**, and the API and MCP
+  server report it too.
 - **Pull requests**. Open pull requests across both forges, with CI status,
   filters, sorting, and an update-all action. A row someone else wrote is marked
   "Outside contributor" or "First-time contributor", and so is its details
-  pop-up. On GitHub the mark adds how long they have waited for a reply.
+  pop-up. On GitHub the mark adds how long they have waited for a reply. On a
+  GitHub repository that requires a merge queue, Merge adds the pull request to
+  the queue. A queued row shows its position, and one the queue drops says why.
 - **Pull request details**. A pull request's description, comments, and thumbs
   reactions.
 - **Phone sheet**. The same details on a 360px screen.
@@ -59,8 +69,8 @@ The pages:
 - **Issues**. Open issues across both forges. Close one from its dialog,
   commenting if you like. Someone else's issue is marked the same way as a pull
   request. A Forgejo issue with a due date says when, or since when it's
-  overdue. Group by milestone for each one's progress and due date, overdue
-  first.
+  overdue, and its dialog says how much time is logged on it. Group by milestone
+  for each one's progress and due date, overdue first.
 - **Milestone details**. A milestone's progress and issues: those with an open
   pull request first, then the other open ones, then the closed. Opened from the
   milestone chip on an issue or pull request row. On an issue the chip fills
@@ -69,7 +79,8 @@ The pages:
   its progress and due date. Open ones by due date, an amber edge on the overdue
   and a green one on those with everything closed. Filter by state, due date,
   forge and search.
-- **Releases**. Release pull requests waiting to ship.
+- **Releases**. Release pull requests waiting to ship, above the releases
+  already published.
 - **Release details**. The release notes a release pull request publishes.
 - **Bots**. Dependabot and Renovate pull requests, with a rebase-all action.
 - **Bot details**. A bot pull request, its generated text collapsed.
@@ -78,7 +89,8 @@ The pages:
   repos. **Pull requests** charts its own open backlog, how long pull requests
   take to merge, their age, CI state and busiest repos. Both tabs share one set
   of filters, and the forge counts and dropdown choices follow the tab you're
-  on. The **API limits** tab shows each forge's rate limits. A link such as
+  on. The **Limits** tab shows each forge's rate limits and what's left of the
+  included GitHub Actions use. A link such as
   `/insights.html#pull-requests` opens a tab. All charts but the rate limits grow
   their bars and count their numbers up, unless your device asks for reduced
   motion.
@@ -119,6 +131,8 @@ the history of `main`.
 | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Branches                                 | ![Screenshot of Branches in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/branches-light.png)                                      | ![Screenshot of Branches in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/branches-dark.png)                                      |
 | Branches on a phone                      | ![Screenshot of Branches on a phone in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/branches-phone-light.png)                     | ![Screenshot of Branches on a phone in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/branches-phone-dark.png)                     |
+| Needs you                                | ![Screenshot of Needs you in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/needs-you-light.png)                                    | ![Screenshot of Needs you in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/needs-you-dark.png)                                    |
+| Needs you on a phone                     | ![Screenshot of Needs you on a phone in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/needs-you-phone-light.png)                   | ![Screenshot of Needs you on a phone in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/needs-you-phone-dark.png)                   |
 | Pull requests                            | ![Screenshot of Pull requests in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/pull-requests-light.png)                            | ![Screenshot of Pull requests in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/pull-requests-dark.png)                            |
 | Pull request details                     | ![Screenshot of Pull request details in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/pull-request-dialog-light.png)               | ![Screenshot of Pull request details in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/pull-request-dialog-dark.png)               |
 | Phone sheet                              | ![Screenshot of Phone sheet in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/pull-request-sheet-light.png)                         | ![Screenshot of Phone sheet in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/pull-request-sheet-dark.png)                         |
@@ -202,10 +216,20 @@ notifications; it caches nothing. To turn them on, see
   set it in the [configuration](docs/configuration.md), or create one from
   Settings.
 - **Optional: leaked secrets.** With **`Secret scanning alerts: Read-only`**,
-  the Branches page lists open secret scanning alerts under **Needs you**. The
+  the **Needs you** page lists open secret scanning alerts. The
   dashboard never asks for the secret. Without the permission, or with secret
   scanning off, nothing is drawn. See
   [Leaked secrets under Needs you](docs/leaked-secrets-under-needs-you.md).
+- **Optional: expiring access tokens.** With the organization permission
+  **`Personal access tokens: Read-only`**, a fine-grained token an organization
+  approved shows under **Needs you** from 7 days before it expires, and can
+  notify you once. See
+  [Expiring access tokens under Needs you](docs/expiring-access-tokens-under-needs-you.md).
+- **Failed scheduled runs.** A scheduled workflow whose last run failed shows
+  under **Needs you** with an **Open run** link, until a later run passes.
+  **Copy error details** copies the run and its failed jobs' output. On GitHub
+  this needs the webhook. See
+  [Failed scheduled runs under Needs you](docs/failed-scheduled-runs-under-needs-you.md).
 - **Hide what you've seen.** Hide one line under **Needs you**, all of a kind or
   the lot, for good or for 7 days, and restore it later. See
   [Hide lines](docs/leaked-secrets-under-needs-you.md#hide-lines).
@@ -223,6 +247,12 @@ notifications; it caches nothing. To turn them on, see
   long it has failed, never the mirror's address. **Sync now** asks Forgejo to
   sync it. Your account must own or administer the repository. See
   [Failing push mirrors under Needs you](docs/failing-push-mirrors-under-needs-you.md).
+- **Optional: mentions and review requests.** An unread Forgejo notification
+  that mentions you, is assigned to you or asks for your review shows under
+  **Needs you** until you read it there. Turn it on from **Account**. GitHub
+  notifications aren't shown. A new mention or assignment can notify your
+  devices too. See
+  [Mentions and review requests under Needs you](docs/mentions-and-review-requests-under-needs-you.md).
 - **Optional: offline runners.** A self-hosted runner on a followed repository,
   on GitHub or Forgejo, that two checks in a row saw offline shows under **Needs
   you**. GitHub needs **Administration: Read-only**, which the App already asks
@@ -237,7 +267,8 @@ notifications; it caches nothing. To turn them on, see
   GitHub these come from the webhook and need the **`Deployments: Read-only`**
   and **`Members: Read-only`** (organization) permissions for the first two. On
   Forgejo they come from an hourly read of repositories the account owns or
-  administers. Nothing of a key is stored. See
+  administers. Nothing of a key is stored. A new line can
+  [notify your devices](docs/turn-on-notifications.md). See
   [Review new access](docs/review-new-access.md).
 - **Optional: package pills.** A repo's row shows a small pill beside its
   release tag for each kind of package (npm, container, …) published for that
@@ -253,9 +284,17 @@ notifications; it caches nothing. To turn them on, see
   row gets a **Deployed** line with each environment, what it runs and how long
   ago, and a failed deploy shows what is still live, also under **Needs you**
   until the next one succeeds. Without the permission nothing is drawn. An App
-  created from Settings asks for it. See
+  created from Settings asks for **Read and write**, which also lets the board
+  approve a waiting deployment; add it by hand on an older one. See
   [Read the Branches page](docs/read-the-branches-page.md) and
   [Read the Deployed line](docs/read-the-deployed-line.md).
+- **Optional: included Actions use.** With the **`Administration: Read-only`**
+  and **`Organization plan: Read-only`** organization permissions, Insights, the
+  API and MCP report what an organization has left of this month's
+  included GitHub Actions use. The **`Plan: Read-only`** account permission does
+  the same for your linked personal account, and an App created from Settings asks
+  for it; add it by hand on an older one. See
+  [Read the GitHub Actions allowance](docs/actions-allowance.md).
 - **Optional: advisories.** Read-only access is enough. The GitHub App reads
   Dependabot alerts with **`Dependabot alerts: Read-only`**. Alerts must also be
   switched on for the repo. Without access the page shows advisories as unknown,
@@ -340,6 +379,8 @@ checks it).
   [see which issues a pull request closes](docs/see-which-issues-a-pull-request-closes.md),
   [how references and mentions are read](docs/how-references-and-mentions-are-read.md),
   [use the Releases and Bots pages](docs/use-the-releases-and-bots-pages.md),
+  [find and open a release](docs/find-and-open-a-release.md),
+  [merge the same update in several repositories](docs/merge-the-same-update-in-several-repositories.md),
   [filter pull requests by status](docs/filter-pull-requests-by-status.md),
   [when no pull request matches](docs/when-no-pull-request-matches.md) and
   [hide a pull request](docs/hide-a-pull-request.md).
@@ -364,9 +405,9 @@ checks it).
   [filter it](docs/filter-the-branches-page.md),
   [read the advisory dialog](docs/read-the-advisory-dialog.md),
   [check advisories on Forgejo](docs/check-advisories-on-forgejo.md),
-  [fix advisories that can't be read](docs/fix-advisories-that-cant-be-read.md)
-  and
-  [rerun or cancel a branch pipeline](docs/rerun-or-cancel-a-branch-pipeline.md).
+  [fix advisories that can't be read](docs/fix-advisories-that-cant-be-read.md),
+  [rerun or cancel a branch pipeline](docs/rerun-or-cancel-a-branch-pipeline.md)
+  and [run a workflow by hand](docs/run-a-workflow-by-hand.md).
 - [Main branches: how the page works](docs/design/main-branches.md): the
   reference behind the page and `GET /api/v1/main-branches`.
 - [How the board stays current](docs/how-the-board-stays-current.md),

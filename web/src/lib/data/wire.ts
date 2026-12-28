@@ -42,6 +42,8 @@ export type PullRequestItem = FilterableItem &
       | 'lastCommentAt'
       | 'lastCommentIsMe'
       | 'baseBranch'
+      | 'headBranch'
+      | 'crossRepository'
       | 'conflictConfirmed'
       | 'headSha'
       | 'conflictFiles'
@@ -61,6 +63,8 @@ export type PullRequestItem = FilterableItem &
       | 'shippedIn'
       | 'updateRequest'
       | 'autoMerge'
+      | 'mergeQueuePlace'
+      | 'conflictNotice'
       | 'mergeMethod'
       | 'mergeDeletesBranch'
       | 'hidden'
@@ -170,6 +174,7 @@ export type DashboardSnapshot = Pick<Schema<'Dashboard'>, 'generatedAt'> &
       | 'hiddenPullRequests'
       | 'hideDependencyDashboard'
       | 'ignoredTitlesSet'
+      | 'connectedForges'
     >
   > &
   Retyped<

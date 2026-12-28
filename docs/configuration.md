@@ -428,14 +428,21 @@ To use it:
    you** (optional), plus **Repository security advisories (Read-only)** for
    vulnerability reports under **Needs you** (optional), plus **Code scanning
    alerts (Read-only)** for code scanning findings (optional), plus
-   **Deployments (Read-only)** for the **Deployed** line (optional), plus
-   **Actions (Read and write)** for "Rerun failed checks", "Cancel run" and for
-   listing workflow runs held for approval; plus **Checks (Read-only)** and
-   **Commit statuses (Read-only)** for CI results; plus **Administration
-   (Read-only)** for the events that report a branch rule changing; plus
-   **Workflows (Read and write)**, optional, for **Update branch** on a pull
-   request that changes files under `.github/workflows/`; Metadata (read) comes
-   along automatically. (GitHub also has an _organization_ Webhooks permission;
+   **Deployments (Read and write)**, optional: read gives the **Deployed**
+   line. Write is only for approving a waiting deployment (see below), plus
+   **Actions (Read and write)** for "Rerun failed checks", "Cancel run",
+   running a workflow through the API or MCP, and for listing and approving
+   workflow runs held for approval; plus **Checks (Read-only)** and **Commit
+   statuses (Read-only)** for CI results. Approving a waiting deployment through
+   the API needs **Deployments (Read and write)** and a linked user who is a
+   required reviewer; that level also lets the App create deployments. Without
+   it, keep read-only: everything else works, and nothing changes an App you
+   already have. Plus
+   **Administration (Read-only)** for the events that report a branch rule
+   changing; plus **Workflows (Read and write)**, optional, for
+   **Update branch** on a pull request that changes files under
+   `.github/workflows/`; Metadata (read) comes along automatically. (GitHub
+   also has an _organization_ Webhooks permission;
    that is not the one.) An installation has no role on a repo, so the dashboard
    tries a repo wherever listing its webhooks works. That proves read access
    only; write is confirmed when it creates one. If you add or change a
@@ -462,8 +469,8 @@ To use it:
    made without one of these, Administration say, has to add and approve it, as
    in step 1.
 2. Generate a client secret and a private key on the App's own settings page.
-3. Save the App in Settings with its App ID, client ID, client secret and
-   private key. It applies at once.
+3. Save the App in Settings with its client ID, client secret, and private key.
+   It applies at once.
 4. Install the App. It needs [GitHub account sign-in](#github-account-sign-in):
    set the **Setup URL** with **Redirect on update** on, as it describes under
    **Installations**. Then choose **Link GitHub** on the **Account** page, sign

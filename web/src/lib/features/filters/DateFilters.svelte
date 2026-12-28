@@ -1,7 +1,7 @@
 <script lang="ts">
   // The Created and Updated filters in the filter bar and the phone Filters
-  // sheet. The page finds them by id and hides them over one row, unless one is
-  // set so it can be undone (#4680).
+  // sheet. The page finds them by id and hides one while it has no range to list,
+  // unless one is set so it can be undone (#8494).
   //
   // Main branches draws its one Committed filter with it (#6163), and drives
   // it: `value` is the pick, `offered` the ranges to show.

@@ -1,7 +1,7 @@
 # Review new access
 
-Three changes to who can reach a repository put a line under **Needs you** on the
-[Branches page](read-the-branches-page.md), after the secrets and reports:
+Three changes to who can reach a repository put a line on the
+[Needs you page](open-what-needs-you.md), after the secrets and reports:
 
 - **A repository went public.** The line names it and says anyone can read its
   code and history.
@@ -15,14 +15,16 @@ because the dashboard can't tell them from anyone else's.
 
 **Open** goes to the matching settings page on the forge that holds the
 repository. You can hide a line, as you can
-[any line on the card](leaked-secrets-under-needs-you.md#hide-lines). A key or
+[any line on the page](leaked-secrets-under-needs-you.md#hide-lines). A key or
 collaborator that is removed, or a repository made private again, leaves the
-card by itself.
+page by itself.
 
 A line also leaves when its repository does: one that is deleted, archived or no
 longer reachable by the dashboard's access takes its lines, hidden ones
 included, within the hour. Any line, hidden or not, is deleted 90 days after
-the change it reports.
+the change it reports. [Disconnecting Forgejo](disconnect-a-forge.md) or
+[moving to another instance](move-to-another-forgejo-instance.md) deletes the
+Forgejo lines at once. GitHub's stay.
 
 ## What it needs
 
@@ -46,5 +48,15 @@ drawn for that repository. A change is seen within the hour, not at once.
 **The dashboard estimates this.** On Forgejo it compares one
 read with the next, so something added and removed between two reads is never
 seen.
+
+With [notifications on](turn-on-notifications.md), a line that first appears
+also reaches your devices once. The notice names the repository and what
+happened, never the key or the account, and tapping it shows the line. Switch it
+off under **Tell me when**.
+
+What piled up on Forgejo while the switch was off or no device had notifications
+on isn't sent: the next read only lists it, within the hour. After you
+[disconnect Forgejo](disconnect-a-forge.md) and link again, or move to another
+instance, the first read is silent too.
 
 The list is for a signed-in browser only: API tokens and AI clients can't read it.

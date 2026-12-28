@@ -41,11 +41,9 @@ export type SharedFiltersWiring = Pick<PoolsPage, 'withSettings'> &
     view: () => string;
     pullsView: () => boolean;
     loadingSubject: BarPage['subject'];
-    // Made by the page already. The properties are read when used, except
-    // draftsButton, which the bar takes once.
+    // Made by the page already. The properties are read when used.
     reads: {
       draftsPreferenceArrived: CopyPage['draftsPreferenceArrived'];
-      draftsButton: BarPage['draftsButton'];
     };
     feedback: { notify: Parameters<typeof reportDroppedPicks>[0] };
     prRows: RowSource;
@@ -79,7 +77,11 @@ export function wireSharedFilters(page: SharedFiltersWiring) {
     reportDroppedPicks((t) => page.feedback.notify(t));
   sayDroppedPicks();
   // Drops held picks; filters in the address apply to this visit (#6196).
-  Filters.startFilterVisit(sharedState, window.location.search);
+  // Releases keeps its own filters in the address (#8065).
+  Filters.startFilterVisit(
+    sharedState,
+    page.view() === 'releases' ? '' : window.location.search,
+  );
   const sharedControls = createSharedControls({
     quickPills: () => toggles.syncQuickPills(),
     autoMerge: () => page.syncAutoMerge(),
@@ -161,12 +163,9 @@ export function wireSharedFilters(page: SharedFiltersWiring) {
     pulls: () => page.pullsView(),
     settings: () => dashboard,
     listKnown: () => dashboard.listKnown,
-    rowsOnScreen: () => itemsOnScreen().length,
-    titlePool: sharedPoolExcluding,
     visibleCount: () => boardState.visibleResultCount,
     visibleRows: () => boardState.visibleRows,
     subject: () => page.loadingSubject(),
-    draftsButton: page.reads.draftsButton,
   });
 
   return {

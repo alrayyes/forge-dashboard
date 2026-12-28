@@ -1,13 +1,17 @@
 import axe from 'axe-core';
 import { flushSync, mount, unmount } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import type { FailedDeployment } from '../../main-branches-deployed.js';
+import type { FailedScheduledRun } from '../../main-branches-scheduled.js';
 import {
   type AccessChange,
+  type ExpiringAccessToken,
+  type ForgeNotification,
   type HideItem,
   NeedsYou,
+  type NeedsYouList,
   type OfflineRunner,
   type PushMirror,
   type PushMirrorSyncResult,
@@ -15,7 +19,7 @@ import {
   type VulnerabilityReport,
 } from './index.js';
 
-// The card above the default branches that lists what needs the person.
+// The Needs you card: every line that needs the person.
 
 const mounted: ReturnType<typeof mount>[] = [];
 
@@ -95,11 +99,20 @@ function draw(
   answer: {
     runners?: OfflineRunner[];
     deployments?: FailedDeployment[];
+    scheduled?: FailedScheduledRun[];
     waitingRuns?: (runner: OfflineRunner) => number;
     mirrors?: PushMirror[];
     onSync?: (fullName: string) => Promise<PushMirrorSyncResult>;
     onhide?: (items: HideItem[], days?: number) => Promise<boolean>;
     onrestore?: (items: HideItem[]) => Promise<boolean>;
+    notifications?: ForgeNotification[];
+    asked?:
+      | { forge: string; fullName: string; number: number }
+      | { accessId: string };
+    onasked?: () => void;
+    accessTokens?: ExpiringAccessToken[];
+    unread?: NeedsYouList[];
+    onretry?: () => void;
   } = {},
 ) {
   const el = document.body.appendChild(document.createElement('main'));
@@ -111,6 +124,7 @@ function draw(
         reports,
         runners: [],
         deployments: [],
+        scheduled: [],
         access: changes,
         ago: () => '2h ago',
         onhide: async () => true,
@@ -127,17 +141,21 @@ const titles = (el: Element) =>
   [...el.querySelectorAll('li strong')].map((n) => n.textContent);
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   for (const part of mounted.splice(0)) void unmount(part);
   document.body.replaceChildren();
   document.documentElement.removeAttribute('data-theme');
   await page.viewport(1280, 800);
 });
 
-test('draws nothing where nothing needs the person', () => {
+test('says so where nothing needs the person, under the heading', () => {
   const el = draw([]);
 
-  expect(el.textContent?.trim()).toBe('');
-  expect(el.querySelector('section')).toBeNull();
+  expect(flat(el.querySelector('h1'))).toBe('Needs you 0');
+  expect(flat(el.querySelector('.needs-you-none'))).toBe(
+    'Nothing needs you right now. Problems in your repositories, and issues and pull requests where someone waits for you, show up here.',
+  );
+  expect(el.querySelector('[role="search"]')).toBeNull();
 });
 
 test('a line names the repository, the secret, what to do and its age', () => {
@@ -168,25 +186,11 @@ for (const [validity, words] of [
     expect(el.textContent).toContain(words);
   });
 
-test('keeps three lines, then shows the rest and hides them again', async () => {
-  const el = draw([1, 2, 3, 4, 5].map((n) => alert(n)));
-  expect(titles(el)).toHaveLength(3);
-
-  await page.getByRole('button', { name: 'Show 2 more' }).click();
-  expect(titles(el)).toHaveLength(5);
-
-  await page.getByRole('button', { name: 'Show fewer' }).click();
-  expect(titles(el)).toHaveLength(3);
-});
-
-test('keeps two lines on a phone, with a target a finger can hit', async () => {
+test('lists every line, on a phone too, with targets a finger can hit', async () => {
   await page.viewport(390, 800);
-  const el = draw([1, 2, 3].map((n) => alert(n)));
+  const el = draw([1, 2, 3, 4, 5].map((n) => alert(n)));
 
-  expect(titles(el)).toHaveLength(2);
-  await expect
-    .element(page.getByRole('button', { name: 'Show 1 more' }))
-    .toBeVisible();
+  expect(titles(el)).toHaveLength(5);
   for (const target of el.querySelectorAll('a, button')) {
     expect(target.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
   }
@@ -225,20 +229,9 @@ test('a leaked secret comes before a report, and both are counted', () => {
     'Leaked secret in acme/repo-1.',
     'New vulnerability report for acme/widgets.',
   ]);
-  expect(el.querySelector('h2')?.textContent?.replace(/\s+/g, ' ')).toContain(
+  expect(el.querySelector('h1')?.textContent?.replace(/\s+/g, ' ')).toContain(
     'Needs you 2',
   );
-});
-
-test('reports alone draw the card, and fold past three lines', async () => {
-  const el = draw(
-    [],
-    [1, 2, 3, 4].map((n) => report(`GHSA-${n}`)),
-  );
-  expect(titles(el)).toHaveLength(3);
-
-  await page.getByRole('button', { name: 'Show 1 more' }).click();
-  expect(titles(el)).toHaveLength(4);
 });
 
 test('an offline runner line names it, where, and how long it has been seen offline', () => {
@@ -289,7 +282,7 @@ test('an offline runner comes after leaked secrets and reports, and is counted',
     'New vulnerability report for acme/widgets.',
     'Runner “r1” is offline.',
   ]);
-  expect(el.querySelector('h2')?.textContent?.replace(/\s+/g, ' ')).toContain(
+  expect(el.querySelector('h1')?.textContent?.replace(/\s+/g, ' ')).toContain(
     'Needs you 3',
   );
 });
@@ -351,7 +344,7 @@ test('access lines come after secrets and reports, and are counted', () => {
     'New',
     'demo-lab/portal',
   ]);
-  expect(el.querySelector('h2')?.textContent?.replace(/\s+/g, ' ')).toContain(
+  expect(el.querySelector('h1')?.textContent?.replace(/\s+/g, ' ')).toContain(
     'Needs you 3',
   );
 });
@@ -370,7 +363,7 @@ test('access changes alone draw the card', () => {
 
 const flat = (node: Element | null | undefined) =>
   node?.textContent?.replace(/\s+/g, ' ').trim();
-const heading = (el: Element) => flat(el.querySelector('h2'));
+const heading = (el: Element) => flat(el.querySelector('h1'));
 const said = (el: Element) => flat(el.querySelector('.needs-you-said-hidden'));
 const openMenu = (name: string) =>
   page.getByRole('button', { name, exact: true }).click();
@@ -507,7 +500,7 @@ test('Undo brings the lines back and moves focus to the heading', async () => {
   expect(asked.restored[0]?.map((i) => i.id)).toEqual(['secret-1', 'secret-2']);
   expect(titles(el)).toHaveLength(2);
   expect(said(el)).toBe('');
-  await expect.poll(() => document.activeElement).toBe(el.querySelector('h2'));
+  await expect.poll(() => document.activeElement).toBe(el.querySelector('h1'));
 });
 
 test('a refused hide puts the line back and says so', async () => {
@@ -546,7 +539,7 @@ test('"N hidden" shows the hidden lines above the open ones, each with its chip'
   await toggle.click();
 
   await expect.element(toggle).toHaveAttribute('aria-pressed', 'true');
-  expect([...el.querySelectorAll('h3')].map((h) => flat(h))).toEqual([
+  expect([...el.querySelectorAll('h2')].map((h) => flat(h))).toEqual([
     'Hidden (2)',
     'Open (1)',
   ]);
@@ -571,11 +564,11 @@ test('Restore returns a line to the open ones and moves focus to the heading', a
 
   expect(asked.restored[0]?.map((i) => i.id)).toEqual(['secret-1']);
   expect(heading(el)).toContain('Needs you 2');
-  expect(el.querySelectorAll('h3')).toHaveLength(0);
-  await expect.poll(() => document.activeElement).toBe(el.querySelector('h2'));
+  expect(el.querySelectorAll('h2')).toHaveLength(0);
+  await expect.poll(() => document.activeElement).toBe(el.querySelector('h1'));
 });
 
-test('with everything hidden the card is one line with a neutral border', () => {
+test('with everything hidden the card says nothing needs you, in a neutral border', () => {
   const el = draw([alert(1, { hidden: true })]);
 
   expect(heading(el)).toContain('Needs you 0');
@@ -583,7 +576,7 @@ test('with everything hidden the card is one line with a neutral border', () => 
   expect(flat(el.querySelector('[aria-pressed]'))).toBe('1 hidden');
   const card = el.querySelector('section') as HTMLElement;
   expect(card.classList.contains('needs-you-quiet')).toBe(true);
-  expect(card.getBoundingClientRect().height).toBeLessThan(70);
+  expect(el.querySelector('.needs-you-none')).not.toBeNull();
 });
 
 test('an item the server cannot name has no menu', () => {
@@ -663,7 +656,7 @@ for (const theme of ['light', 'dark'])
       [1, 2].map((n) => alert(n)),
       [report('a'), report('b', { severity: undefined })],
       [],
-      { runners: [runner('r1')] },
+      { runners: [runner('r1')], unread: ['push-mirrors'] },
     );
 
     const found = await axe.run(document.body, {
@@ -759,7 +752,7 @@ test('a mirror that works again leaves the card and is told of in a note', async
       ),
     )
     .toBeVisible();
-  expect(el.querySelector('section')).toBeNull();
+  expect(el.querySelectorAll('li')).toHaveLength(0);
   expect(el.querySelector('.needs-you-note')?.textContent).toContain(
     'Synced just now.',
   );
@@ -886,4 +879,429 @@ test('a failed deployment alone draws the card, after the runners', () => {
     'Deployment to production failed for octo-demo/gadgets.',
   ]);
   expect(el.querySelector('.needs-you-count')?.textContent).toBe('2');
+});
+
+const scheduledRun = (
+  workflow: string,
+  over: Partial<FailedScheduledRun> = {},
+): FailedScheduledRun => ({
+  forge: 'github',
+  fullName: 'octo-demo/gadgets',
+  workflow,
+  hideId: `scheduled-${workflow}`,
+  at: new Date(Date.now() - 2 * 3600_000).toISOString(),
+  url: 'https://forge.example/octo-demo/gadgets/actions/runs/9',
+  commit: '0123456789abcdef0123456789abcdef01234567',
+  ...over,
+});
+
+test('a failed scheduled run names the workflow and repository and links the run', () => {
+  const el = draw([], [], [], { scheduled: [scheduledRun('nightly.yml')] });
+
+  expect(titles(el)).toEqual([
+    'Scheduled run of nightly.yml failed for octo-demo/gadgets.',
+  ]);
+  expect(flat(el.querySelector('li'))).toContain('2h ago');
+  const open = el.querySelector('a');
+  expect(open?.getAttribute('href')).toBe(
+    'https://forge.example/octo-demo/gadgets/actions/runs/9',
+  );
+  expect(flat(open)).toBe(
+    'Open run the failed scheduled run of nightly.yml in octo-demo/gadgets',
+  );
+  expect(el.querySelector('.needs-you-count')?.textContent).toBe('1');
+});
+
+test('a failed scheduled run with no time or page draws neither', () => {
+  const el = draw([], [], [], {
+    scheduled: [scheduledRun('nightly.yml', { at: null, url: null })],
+  });
+
+  expect(el.querySelector('.needs-you-age')).toBeNull();
+  expect(el.querySelector('a')).toBeNull();
+});
+
+test('failed scheduled runs follow the deployments and come before access changes', () => {
+  const el = draw([], [], [access('public')], {
+    deployments: [deployment()],
+    scheduled: [scheduledRun('nightly.yml')],
+  });
+
+  expect(titles(el)).toEqual([
+    'Deployment to production failed for octo-demo/gadgets.',
+    'Scheduled run of nightly.yml failed for octo-demo/gadgets.',
+    expect.stringContaining('demo-lab/portal'),
+  ]);
+});
+
+test('failed scheduled runs are hidden together, and only them', async () => {
+  const hidden: HideItem[][] = [];
+  const el = draw([alert(1)], [], [], {
+    scheduled: [scheduledRun('nightly.yml'), scheduledRun('weekly.yml')],
+    onhide: async (items) => {
+      hidden.push(items);
+      return true;
+    },
+  });
+
+  await page
+    .getByRole('button', {
+      name: 'More actions for failed scheduled run of nightly.yml in octo-demo/gadgets',
+    })
+    .click();
+  await pick('Hide all 2 failed scheduled runs');
+
+  expect(hidden[0]?.map((i) => [i.kind, i.id])).toEqual([
+    ['scheduledFailure', 'scheduled-nightly.yml'],
+    ['scheduledFailure', 'scheduled-weekly.yml'],
+  ]);
+  expect(titles(el)).toEqual(['Leaked secret in acme/repo-1.']);
+  expect(said(el)).toContain('Hid 2 failed scheduled runs.');
+});
+
+for (const theme of ['light', 'dark']) {
+  test(`a failed scheduled run fits 390px with no axe findings in ${theme}`, async () => {
+    await page.viewport(390, 800);
+    document.documentElement.setAttribute('data-theme', theme);
+    draw([], [], [], {
+      scheduled: [
+        scheduledRun('nightly-integration-and-mirroring.yml', {
+          fullName: 'octo-demo/a-repository-with-a-rather-long-name',
+        }),
+      ],
+    });
+
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
+    const found = await axe.run(document.body, {
+      runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
+    });
+    expect(found.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+  });
+}
+
+// The server's two answers behind the copy button.
+function answerWithOutput() {
+  vi.spyOn(window, 'fetch').mockImplementation(async (input) =>
+    Response.json(
+      String(input).startsWith('/api/v1/checks/log')
+        ? { text: 'boom', truncated: false }
+        : { jobs: [{ jobId: 7, name: 'test' }] },
+    ),
+  );
+}
+
+const copyButton = () =>
+  page.getByRole('button', {
+    name: 'Copy error details: scheduled run of nightly.yml in octo-demo/gadgets',
+  });
+
+const copyStatusOf = (el: Element) =>
+  flat(el.querySelector('.needs-you-said[role="status"]'));
+
+function refuseTheClipboard() {
+  vi.spyOn(navigator.clipboard, 'write').mockRejectedValue(new Error('no'));
+  vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('no'));
+  vi.spyOn(document, 'execCommand').mockReturnValue(false);
+}
+
+test('one press copies the failed run with its job output and says Copied', async () => {
+  answerWithOutput();
+  const written: Promise<string>[] = [];
+  vi.spyOn(navigator.clipboard, 'write').mockImplementation(async ([item]) => {
+    written.push((await item.getType('text/plain')).text());
+  });
+  const el = draw([], [], [], { scheduled: [scheduledRun('nightly.yml')] });
+
+  await copyButton().click();
+
+  await expect.poll(() => copyStatusOf(el)).toBe('Copied');
+  const text = await written[0];
+  expect(text).toContain('Repository: octo-demo/gadgets');
+  expect(text).toContain('Job: test\nboom');
+});
+
+test('a refused clipboard shows the details selected, on their own line', async () => {
+  answerWithOutput();
+  refuseTheClipboard();
+  const el = draw([], [], [], { scheduled: [scheduledRun('nightly.yml')] });
+
+  await copyButton().click();
+
+  const field = page.getByRole('textbox', {
+    name: 'Details to copy: scheduled run of nightly.yml in octo-demo/gadgets',
+  });
+  await expect.element(field).toHaveFocus();
+  const box = el.querySelector('textarea') as HTMLTextAreaElement;
+  expect(box.value.slice(box.selectionStart, box.selectionEnd)).toContain(
+    'Job: test\nboom',
+  );
+  expect(copyStatusOf(el)).toContain("Couldn't copy automatically.");
+  expect(box.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    (el.querySelector('.needs-you-actions') as Element).getBoundingClientRect()
+      .bottom,
+  );
+});
+
+test('a later failed run of the workflow drops what was copied for the last one', async () => {
+  answerWithOutput();
+  refuseTheClipboard();
+  const runs = new SvelteMap([['now', [scheduledRun('nightly.yml')]]]);
+  const el = document.body.appendChild(document.createElement('main'));
+  mounted.push(
+    mount(NeedsYou, {
+      target: el,
+      props: {
+        alerts: [],
+        get scheduled() {
+          return runs.get('now');
+        },
+        ago: () => '2h ago',
+      },
+    }),
+  );
+  flushSync();
+  await copyButton().click();
+  await expect.poll(() => el.querySelector('textarea')).not.toBeNull();
+
+  runs.set('now', [
+    scheduledRun('nightly.yml', { at: '2030-01-01T00:00:00Z' }),
+  ]);
+  flushSync();
+
+  expect(el.querySelector('textarea')).toBeNull();
+  expect(copyStatusOf(el)).toBe('');
+});
+
+for (const width of [390, 768, 1280])
+  for (const theme of ['light', 'dark'])
+    test(`the details to copy by hand fit ${width}px with no axe findings in ${theme}`, async () => {
+      await page.viewport(width, 800);
+      document.documentElement.setAttribute('data-theme', theme);
+      answerWithOutput();
+      refuseTheClipboard();
+      const el = draw([], [], [], {
+        scheduled: [
+          scheduledRun('nightly.yml'),
+          scheduledRun('nightly-integration-and-mirroring.yml', {
+            fullName: 'octo-demo/a-repository-with-a-rather-long-name',
+          }),
+        ],
+      });
+      await copyButton().click();
+      await expect.poll(() => el.querySelector('textarea')).not.toBeNull();
+
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+      const found = await axe.run(document.body, {
+        runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
+      });
+      expect(found.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+    });
+
+const mention = (number: number, hidden = false): ForgeNotification => ({
+  forge: 'forgejo',
+  fullName: 'demo-lab/portal',
+  number,
+  title: `Title ${number}`,
+  url: `https://forge.example/demo-lab/portal/issues/${number}`,
+  kind: 'mention',
+  kinds: ['mention'],
+  isPullRequest: false,
+  at: new Date(Date.now() - 3600_000).toISOString(),
+  hideId: `event-${number}`,
+  hidden,
+});
+
+test('the line a tapped access notice asked for is shown and focused', async () => {
+  let done = 0;
+  draw(
+    [],
+    [],
+    [
+      access('public'),
+      access('deployKey', { subject: 'demo-ci' }),
+      access('collaborator', { subject: 'demo-user' }),
+      access('public', { id: 'public-9', fullName: 'demo-lab/asked' }),
+    ],
+    { asked: { accessId: 'public-9' }, onasked: () => done++ },
+  );
+
+  await expect
+    .poll(() => document.activeElement?.textContent ?? '')
+    .toContain('demo-lab/asked');
+  expect(document.activeElement?.tagName).toBe('LI');
+  expect(done).toBe(1);
+});
+
+test.each([
+  ['far down the list', false],
+  ['among the hidden ones', true],
+])(
+  'the line a tapped mention asked for, %s, is shown and focused',
+  async (_, hidden) => {
+    let done = 0;
+    draw([], [], [], {
+      notifications: [1, 2, 3, 4]
+        .map((n) => mention(n))
+        .concat(mention(9, hidden)),
+      asked: { forge: 'forgejo', fullName: 'demo-lab/portal', number: 9 },
+      onasked: () => done++,
+    });
+
+    await expect
+      .poll(() => document.activeElement?.textContent ?? '')
+      .toContain('demo-lab/portal#9');
+    expect(document.activeElement?.tagName).toBe('LI');
+    expect(done).toBe(1);
+  },
+);
+
+// Organization access tokens about to expire (#8767).
+
+const DAY_MS = 86_400_000;
+const accessToken = (
+  id: string,
+  days: number,
+  over: Partial<ExpiringAccessToken> = {},
+): ExpiringAccessToken => ({
+  forge: 'github',
+  organization: 'demo-org',
+  hideId: `${id}:2026-12-29`,
+  name: id,
+  owner: 'demo-user',
+  expiresAt: new Date(Date.now() + days * DAY_MS - 3600_000).toISOString(),
+  expired: days <= 0,
+  url: 'https://forge.example/organizations/demo-org/tokens',
+  ...over,
+});
+
+test('a token line names the token, its owner, the organization and the date', () => {
+  const el = draw([], [], [], {
+    accessTokens: [
+      accessToken('release-bot', 3, { expiresAt: '2099-01-02T12:00:00Z' }),
+      accessToken('nightly-sync', -1),
+    ],
+  });
+
+  expect(titles(el)[0]).toContain('Access token “release-bot” expires in');
+  expect(titles(el)[1]).toBe('Access token “nightly-sync” has expired.');
+  const line = el.querySelector('li')?.textContent?.replace(/\s+/g, ' ');
+  expect(line).toContain('demo-user in demo-org');
+  expect(line).toContain('2 Jan');
+  const open = el.querySelector('a');
+  expect(open?.getAttribute('href')).toBe(
+    'https://forge.example/organizations/demo-org/tokens',
+  );
+  expect(open?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+    'Open the access tokens of demo-org',
+  );
+});
+
+test('a token name is shown as text, never as markup', () => {
+  const name = '<img src=x onerror=alert(1)>';
+  const el = draw([], [], [], { accessTokens: [accessToken(name, 3)] });
+
+  expect(el.querySelector('img')).toBeNull();
+  expect(el.textContent).toContain(name);
+});
+
+test('token lines come last, and the card is amber when only they are open', () => {
+  const el = draw([], [], [], { accessTokens: [accessToken('a', 3)] });
+  expect(
+    el.querySelector('section')?.classList.contains('needs-you-people'),
+  ).toBe(true);
+
+  const mixed = draw([alert(1)], [], [], {
+    accessTokens: [accessToken('a', 3)],
+  });
+  expect(titles(mixed)[1]).toContain('Access token');
+  expect(
+    mixed.querySelector('section')?.classList.contains('needs-you-people'),
+  ).toBe(false);
+});
+
+test('a long token name wraps on a phone', async () => {
+  await page.viewport(390, 800);
+  draw([], [], [], { accessTokens: [accessToken('x'.repeat(200), 3)] });
+
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
+});
+
+test('a token line is hidden by organization, token and expiry, and with its kind', async () => {
+  const asked = recording();
+  draw([], [], [], {
+    ...asked,
+    accessTokens: [accessToken('11', 3), accessToken('12', 5)],
+  });
+
+  await openMenu('More actions for access token “11” in demo-org');
+  expect(menuItems()).toEqual([
+    'Hide this',
+    'Hide for 7 days',
+    'Hide all 2 expiring access tokens',
+  ]);
+  await pick('Hide this');
+
+  expect(asked.hid[0]?.[0]).toEqual([
+    {
+      kind: 'expiringToken',
+      forge: 'github',
+      fullName: 'demo-org',
+      id: '11:2026-12-29',
+    },
+  ]);
+});
+
+const warning = (el: Element) =>
+  flat(el.querySelector('.needs-you-missing [role="status"]'));
+
+test.each([
+  {
+    unread: ['push-mirrors'],
+    says: 'Couldn’t check for push mirrors. The rest is shown.',
+  },
+  {
+    unread: ['leaked-secrets'],
+    says: 'Couldn’t check for leaked secrets. The ones shown may be out of date.',
+  },
+  {
+    unread: ['leaked-secrets', 'main-branches'],
+    says: 'Couldn’t check for leaked secrets or failed deployments. Some of those shown may be out of date.',
+  },
+  {
+    unread: ['offline-runners', 'push-mirrors', 'access-changes'],
+    says: 'Couldn’t check for offline runners, push mirrors or access changes. The rest is shown.',
+  },
+] as const)(
+  'says what could not be read: $unread',
+  async ({ unread, says }) => {
+    const el = draw([alert(1)], [], [], { unread: [...unread] });
+
+    await expect.poll(() => warning(el)).toBe(says);
+  },
+);
+
+test('with a list unread and no line known, claims no more than that', async () => {
+  const el = draw([], [], [], { unread: ['leaked-secrets'] });
+
+  await expect
+    .poll(() => warning(el))
+    .toBe('Couldn’t check for leaked secrets.');
+  expect(flat(el.querySelector('h1'))).toBe('Needs you');
+  expect(flat(el.querySelector('.needs-you-none'))).toBe(
+    'Nothing else needs you right now.',
+  );
+});
+
+test('the warning fills a region that was there, with Retry outside it', async () => {
+  const onretry = vi.fn();
+  const el = draw([alert(1)]);
+  expect(el.querySelector('.needs-you-missing [role="status"]')).not.toBeNull();
+  expect(warning(el)).toBe('');
+  expect(el.querySelector('.needs-you-missing button')).toBeNull();
+
+  document.body.replaceChildren();
+  draw([alert(1)], [], [], { unread: ['push-mirrors'], onretry });
+  await page.getByRole('button', { name: 'Retry' }).click();
+
+  expect(onretry).toHaveBeenCalledOnce();
 });

@@ -184,7 +184,7 @@ const CONTROLS: Record<string, string[]> = {
     'button.label-filter-button.col-filter',
   ],
   '/issues.html': ['input.col-filter[data-col="title"]'],
-  '/releases.html': ['input.col-filter[data-col="title"]'],
+  '/releases.html': ['input.col-filter[type="search"]'],
   '/bots.html': ['input.col-filter[data-col="title"]'],
   '/insights.html': ['input.col-filter[data-col="title"]'],
   '/': ['input.mb-search'],
@@ -197,7 +197,17 @@ for (const scheme of ['light', 'dark'] as const) {
     }) => {
       await page.emulateMedia({ colorScheme: scheme });
       await seed(page, path);
+      // `/` draws its search box from the main-branches read, so wait for the
+      // dashboard read too: a test that ends first never has that mock checked
+      // against the spec (#8946).
+      const dashboard =
+        path === '/'
+          ? page.waitForResponse(
+              (res) => new URL(res.url()).pathname === '/api/v1/dashboard',
+            )
+          : undefined;
       await page.goto(path);
+      await dashboard;
       for (const selector of selectors) {
         const control = page.locator(selector).first();
         await expect(control, selector).toBeVisible();

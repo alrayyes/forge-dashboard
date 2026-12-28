@@ -5,7 +5,7 @@
   // its own board and controls; every id the script looks up that the other
   // view lacks is already null-guarded. The releases and bots views are the
   // pull request board over one kind of pull request.
-  let { view }: { view: "pulls" | "issues" | "releases" | "bots" } = $props();
+  let { view, releasesBoard: ReleasesBoard }: DashboardProps = $props();
   // The kind of pull request a view lists, or null for the pull request page,
   // which lists the rest.
   const viewKind = $derived(
@@ -17,6 +17,8 @@
   let forgePills = $state(forgePillList());
   let pillClick: (button: HTMLButtonElement) => void = () => {};
   let pillsDrawn: () => void = () => {};
+  // Redraws the Releases page's open release pull requests, once they're made.
+  let releasesRedraw: () => void = () => {};
   function refreshForgePills() {
     const next = forgePillList();
     if (JSON.stringify(next) === JSON.stringify(forgePills)) return;
@@ -66,7 +68,7 @@
   import { DashboardStore } from "#lib/data/dashboard-store.svelte.js";
   import PullRequestDetailsDialog from "#lib/PullRequestDetailsDialog.svelte";
   import { fitArmedChips } from "#lib/armed-chip-fit.js";
-  import PipelineDialog from "#lib/PipelineDialog.svelte";
+  import { lazyPipelineDialog } from "#lib/lazy-pipeline-dialog.svelte.js";
   import {
     BulkButtons,
     BulkDialogs,
@@ -74,13 +76,12 @@
   } from "#lib/features/bulk-actions/index.js";
   import {
     ActiveFilters,
-    ClearFiltersButton,
     createEmptyBoard,
     EmptyResults,
     FilterSheet,
     AutoMergeSegment,
-    BlockedFromSegments,
-    RefsSegment,
+    ListSegments,
+    NeedsSegment,
     DateFilters,
     type FilterChip,
     HeldPicks,
@@ -92,6 +93,8 @@
   import FilterPill from "#lib/FilterPill.svelte";
 
   import ListHeaderControls from "#lib/ListHeaderControls.svelte";
+  import ListPagination from "#lib/ListPagination.svelte";
+  import type { DashboardProps } from "#lib/dashboard-props.js";
   import IssueHiddenCount from "#lib/IssueHiddenCount.svelte";
   import LiveControl from "#lib/LiveControl.svelte";
   import { createConnection } from "#lib/connection.svelte.js";
@@ -169,7 +172,7 @@
 
   // The read-only details dialog (#943); a pull request's title button opens it.
   let detailsDialog = $state<PullRequestDetailsDialog>();
-  let pipelineDialog = $state<PipelineDialog>();
+  const pipeline = lazyPipelineDialog(() => pullsView);
   let bulkDialogs = $state<BulkDialogs>();
   let bulkButtons = $state<BulkButtons>();
   // Made by startDashboard, which knows the rows.
@@ -324,7 +327,7 @@
       idScope: () => ids.current(),
       forges: () => dashboard.forges,
       statusAreaId: (item) => ids.statusAreaId(item),
-      openPipelineDialog: (item) => pullChecks.open(item),
+      openPipelineDialog: (...of) => pullChecks.open(...of),
       proactiveActionLockReason: (item) =>
         locks.proactiveActionLockReason(item),
       updateRequested: (item) => updateRequested(item),
@@ -644,13 +647,14 @@
       doUpdateBranch,
       bulkButtons: () => bulkButtons,
       bulkDialogs: () => bulkDialogs,
-      pipelineDialog: () => pipelineDialog,
+      pipeline,
       view: () => view,
       livePaused: () => livePaused,
       prBoard: () => prBoard,
       issueBoard: () => issueBoard,
     });
     bulk = bulkActions;
+    releasesRedraw = renderPRBoard;
 
     // ---- what the lists draw, the filters both boards share and the boards,
     // in wire-rows-filters-boards.ts ----
@@ -710,7 +714,7 @@
           rowFolds,
           empty,
           announcer,
-          resume: [() => dashboard.resume(), () => pipelineDialog?.resume()],
+          resume: [() => dashboard.resume(), () => pipeline.dialog?.resume()],
           setPaused: (paused) => {
             livePaused = paused;
           },
@@ -758,6 +762,7 @@
           leaving,
           empty,
           drawNow,
+          keepFocusAcross,
         },
         () => ({ view, pullsView }),
         {
@@ -932,12 +937,6 @@
   {/each}
 {/snippet}
 
-<!-- Refs and From, in the bar and the phone sheet, so they cannot drift. -->
-{#snippet refsSegment(sheet: boolean)}
-  <RefsSegment pulls={pullsView} {sheet} />
-  <BlockedFromSegments {sheet} issues={view === "issues"} />
-{/snippet}
-
 <svelte:head>
   <title>{sectionHeading(view)} — Forge Board</title>
   <meta
@@ -963,13 +962,14 @@
   <ErrorBanner error={banners.error} />
   {#snippet filterBar()}
     <div
-      class="filter-bar"
+      class="filter-bar folds"
       hidden
       role="search"
       aria-label={view === "issues" ? "Filter issues" : "Filter pull requests"}
     >
       <!-- Search leads (#5870), and stays on phones (#828). -->
       <SearchRow {view} noun={pullsView ? "pull requests" : "issues"} />
+      <NeedsSegment />
       {@render pillGroups(false)}
       {#if pullsView}
         <AutoMergeSegment />
@@ -979,6 +979,7 @@
         <span class="filter-group-label bar-label" aria-hidden="true">
           Narrow to
         </span>
+        <NeedsSegment sheet />
         {@render pillGroups(true)}
         {#if pullsView}
           <AutoMergeSegment sheet />
@@ -990,7 +991,7 @@
             ></span>
           </FilterToggle>
         {/if}
-        {@render refsSegment(true)}
+        <ListSegments pulls={pullsView} issues={view === "issues"} sheet />
         <!-- Sheet labels (#4611); the bar's one "Narrow to" stands in (#5870). -->
         {#each [["Repository", "repo"], ["Author", "author"], ["Label", "label"], ["Milestone", "milestone"]] as [name, key] (key)}
           <div class="sheet-field">
@@ -1001,30 +1002,15 @@
         <DateFilters />
       </div>
       <!-- Last: pills appearing above it move only this segment. -->
-      {@render refsSegment(false)}
-      <!-- The result bar (#4288): Clear filters and the phone's Filters button.
-         The region says "N of M" (#5896): the header's line is redrawn. -->
-      <div class="result-bar" id="result-bar">
-        <!-- Phone only: the Filters button leads the line, as in the draft. -->
-        <button
-          type="button"
-          class="filters-trigger"
-          id="filters-button"
-          aria-haspopup="dialog"
-          aria-expanded="false"
-          aria-controls="filter-sheet"
-        >
-          Filters
-        </button>
-        <ClearFiltersButton id="clear-filters-button" disabled />
-        <span
-          class="sr-only"
-          id="result-live"
-          role="status"
-          aria-live="polite"
-          aria-atomic="true"
-        ></span>
-      </div>
+      <ListSegments pulls={pullsView} issues={view === "issues"} />
+      <!-- The region says "N of M" (#5896): the header's line is redrawn. -->
+      <span
+        class="sr-only"
+        id="result-live"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+      ></span>
     </div>
 
     <!-- Saved picks not offered here (#1620); always drawn, so lines are heard. -->
@@ -1032,8 +1018,10 @@
   {/snippet}
 
   <!-- The phone Filters sheet (#828): controls move in while it's open and
-       back after, so their ids and handlers survive. -->
-  <FilterSheet />
+       back after, so their ids and handlers survive. Releases has its own. -->
+  {#if view !== "releases"}
+    <FilterSheet />
+  {/if}
 
   <span
     class="sr-only"
@@ -1042,62 +1030,63 @@
     aria-live="polite"
   ></span>
 
-  {#if pullsView}
+  {#snippet pullList()}
+    <BulkDialogs bind:this={bulkDialogs} {view} />
+
+    {#if view !== "releases"}
+      <HiddenPanel hidden={hiddenPulls} />
+    {/if}
+
+    <FirstRefreshStatus pending={loadingFirst} subject={loadingSubject} />
+    <div class="list-region" aria-busy={loadingFirst ? "true" : undefined}>
+      {#if loadingFirst}<ListSkeleton />{/if}
+      <div hidden={loadingFirst}>
+        <div id="pr-rows"></div>
+        <p class="empty-state" id="pr-empty" hidden>
+          {view === "releases"
+            ? "No release pull requests are open."
+            : view === "bots"
+              ? "No bot pull requests are open. Nothing to review."
+              : "No open pull requests."}
+        </p>
+        <EmptyResults {...empty.props("pr", view)} />
+        {#if view !== "releases"}
+          <ListPagination prefix="pr" pager={pagers.pr} />
+        {/if}
+      </div>
+    </div>
+  {/snippet}
+
+  {#snippet bulkAndLive()}
+    <BulkButtons
+      bind:this={bulkButtons}
+      {view}
+      onpress={(kind) => bulk?.press(kind)}
+    />
+    {@render liveControl()}
+  {/snippet}
+
+  {#if ReleasesBoard}
+    <ReleasesBoard
+      waitingPending={loadingFirst}
+      paused={livePaused}
+      onfilters={() => releasesRedraw()}
+      waiting={pullList}
+      actions={bulkAndLive}
+    />
+  {:else if pullsView}
     <section class="board" aria-label="Open pull requests">
       <SectionHeader heading={sectionHeading(view)}>
         {#snippet controls()}
           <ListHeaderControls>
             <HiddenToggle hidden={hiddenPulls} {view} />
           </ListHeaderControls>
-          <BulkButtons
-            bind:this={bulkButtons}
-            {view}
-            onpress={(kind) => bulk?.press(kind)}
-          />
-          {@render liveControl()}
+          {@render bulkAndLive()}
         {/snippet}
       </SectionHeader>
       {@render filterBar()}
 
-      <BulkDialogs bind:this={bulkDialogs} {view} />
-
-      <HiddenPanel hidden={hiddenPulls} />
-
-      <FirstRefreshStatus pending={loadingFirst} subject={loadingSubject} />
-      <div class="list-region" aria-busy={loadingFirst ? "true" : undefined}>
-        {#if loadingFirst}<ListSkeleton />{/if}
-        <div hidden={loadingFirst}>
-          <div id="pr-rows"></div>
-          <p class="empty-state" id="pr-empty" hidden>
-            {view === "releases"
-              ? "No release pull requests are open. Nothing is waiting to ship."
-              : view === "bots"
-                ? "No bot pull requests are open. Nothing to review."
-                : "No open pull requests."}
-          </p>
-          <EmptyResults {...empty.props("pr", view)} />
-          <div class="pagination" id="pr-pagination" hidden>
-            <div class="pagination-pages" id="pr-pagination-pages">
-              <ListPager {...pagers.pr} />
-            </div>
-            <span
-              class="sr-only"
-              id="pr-pagination-live"
-              role="status"
-              aria-live="polite"
-            ></span>
-            <label class="pagination-size">
-              Per page
-              <select id="pr-page-size" aria-label="Results per page">
-                <option value="10">10</option>
-                <option value="25" selected>25</option>
-                <option value="50">50</option>
-                <option value="100">100</option>
-              </select>
-            </label>
-          </div>
-        </div>
-      </div>
+      {@render pullList()}
     </section>
   {:else}
     <section class="board" aria-label="Open issues">
@@ -1153,26 +1142,7 @@
           <div id="issue-rows"></div>
           <p class="empty-state" id="issue-empty" hidden>No open issues.</p>
           <EmptyResults {...empty.props("issue", view)} />
-          <div class="pagination" id="issue-pagination" hidden>
-            <div class="pagination-pages" id="issue-pagination-pages">
-              <ListPager {...pagers.issue} />
-            </div>
-            <span
-              class="sr-only"
-              id="issue-pagination-live"
-              role="status"
-              aria-live="polite"
-            ></span>
-            <label class="pagination-size">
-              Per page
-              <select id="issue-page-size" aria-label="Results per page">
-                <option value="10">10</option>
-                <option value="25" selected>25</option>
-                <option value="50">50</option>
-                <option value="100">100</option>
-              </select>
-            </label>
-          </div>
+          <ListPagination prefix="issue" pager={pagers.issue} />
         </div>
       </div>
     </section>
@@ -1196,8 +1166,8 @@
   trackedRepo={(forge, repo) => dialogHooks.repoTracked(forge, repo)}
 />
 
-{#if pullsView}
-  <PipelineDialog bind:this={pipelineDialog} />
+{#if pipeline.view}
+  <pipeline.view bind:this={pipeline.dialog} />
 {/if}
 
 <!-- #714: the one polite live region for per-pull-request feedback, and

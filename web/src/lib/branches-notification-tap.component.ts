@@ -33,7 +33,7 @@ const branch = {
   staleSince: null,
 };
 
-let rows: (typeof branch)[] = [];
+let rows: Record<string, unknown>[] = [];
 let reads = 0;
 
 beforeEach(async () => {
@@ -123,4 +123,36 @@ test('a repository that is not on the page opens nothing', async () => {
     .poll(() => new URLSearchParams(location.search).get('open'))
     .toBeNull();
   expect(dialog('advisories-dialog')?.open).toBeFalsy();
+});
+
+// Pushes delivered before Needs you had a page of its own still open `/`.
+test.each([
+  '?notice=forgejo%3Ademo-org%2Finfra%2397',
+  '?line=runner%3Agithub%3Aocto-demo%2Fwidgets%3Ar4',
+  '?access=public-9',
+  '?open=alerts&repo=github%3Aocto-demo%2Fwidgets',
+])('%s goes where its line is', async (search) => {
+  const left: string[] = [];
+  // Holds the page here, so that where it would have gone can be read.
+  const hold = (event: NavigateEvent) => {
+    if (event.destination.sameDocument) return;
+    event.preventDefault();
+    const { pathname, search } = new URL(event.destination.url);
+    left.push(`${event.navigationType} ${pathname}${search}`);
+  };
+  navigation.addEventListener('navigate', hold);
+  try {
+    history.replaceState(history.state, '', search);
+    await render(Branches);
+    if (search.startsWith('?open=')) {
+      await expect.poll(() => dialog('advisories-dialog')?.open).toBe(true);
+      expect(left).toEqual([]);
+    } else {
+      await expect
+        .poll(() => left)
+        .toEqual([`replace /needs-you.html${search}`]);
+    }
+  } finally {
+    navigation.removeEventListener('navigate', hold);
+  }
 });

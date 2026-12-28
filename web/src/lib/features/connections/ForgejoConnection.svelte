@@ -4,6 +4,7 @@
   import { forgejoAppsUrl } from "#lib/setup.js";
   import ForgejoAppGuide from "./ForgejoAppGuide.svelte";
   import ForgejoSignIn from "./ForgejoSignIn.svelte";
+  import NotificationsBox from "./NotificationsBox.svelte";
   import SetupDetailsFailed from "./SetupDetailsFailed.svelte";
   import SignInCheck from "./SignInCheck.svelte";
   import WarningNote from "./WarningNote.svelte";
@@ -25,7 +26,7 @@
     settings: SavedConnection &
       Pick<
         Schema<"SettingsResponse">,
-        "forgejoLogin" | "forgejoOAuthNeedsSignIn"
+        "forgejoLogin" | "forgejoOAuthNeedsSignIn" | "forgejoNotifications"
       >;
     // GET /api/v1/setup, null until it is read.
     facts: Schema<"SetupResponse"> | null;
@@ -116,7 +117,7 @@
 </p>
 
 {#if connected}
-  {@const login = settings.forgejoLogin}
+  {const login = $derived(settings.forgejoLogin)}
   {#if settings.forgejoOAuthNeedsSignIn}
     <WarningNote title="The board can't read Forgejo">
       <p>
@@ -145,6 +146,20 @@
       Manage or disconnect it in Account
     </a>
   </p>
+  {#if !settings.forgejoOAuthNeedsSignIn && !settings.forgejoNotifications}
+    <NotificationsBox
+      title="Optional: mentions, assignments and review requests aren’t shown"
+    >
+      <p>
+        The board can show them under Needs you if it may read your Forgejo
+        notifications. Turning that on disconnects Forgejo until you’ve signed
+        in again.
+      </p>
+      <a class="btn btn-secondary" href="/account.html#linked-accounts">
+        Turn on in Account
+      </a>
+    </NotificationsBox>
+  {/if}
 {:else}
   {#if factsFailed}
     <SetupDetailsFailed forge="Forgejo" onretry={retry} />

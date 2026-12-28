@@ -383,7 +383,7 @@ test.describe('Forgejo auto-merge on a pull request row', () => {
   });
 });
 
-// Two repos, since the group control is not drawn over fewer (#3670, #4680).
+// Two repos, since grouping by repository is offered only over more than one.
 const CALLOUT =
   'Auto-merge on Forgejo is handled by Forge Dashboard, not Forgejo itself.';
 

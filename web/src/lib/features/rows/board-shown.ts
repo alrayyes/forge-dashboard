@@ -32,7 +32,10 @@ export function createBoardShown(page: BoardShownPage) {
   ) => {
     const emptyEl = document.getElementById(emptyId);
     if (emptyEl) emptyEl.hidden = items.length !== 0;
-    setNoResults(visible.length === 0 && items.length !== 0);
+    // The Releases page says that itself, over both of its lists (#8065).
+    setNoResults(
+      page.view() !== 'releases' && visible.length === 0 && items.length !== 0,
+    );
 
     const onThisView = isPR === page.pullsView();
     if (onThisView) {

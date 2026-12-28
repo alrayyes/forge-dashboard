@@ -55,7 +55,9 @@ type SecretAlertReader interface {
 // at a time, newest first. A repository that fails keeps only what its reader
 // still returns with the error, so one failure never hides the others. read is
 // the repositories that answered, the only ones whose list says what is open.
-func ReadSecretAlerts(ctx context.Context, reader SecretAlertReader, repos []string) (alerts []SecretAlert, read []string) {
+// failed says a read went wrong, so the list may be short or old. A refusal is
+// not a failure.
+func ReadSecretAlerts(ctx context.Context, reader SecretAlertReader, repos []string) (alerts []SecretAlert, read []string, failed bool) {
 	var (
 		mu  sync.Mutex
 		wg  sync.WaitGroup
@@ -77,6 +79,7 @@ func ReadSecretAlerts(ctx context.Context, reader SecretAlertReader, repos []str
 			if err == nil {
 				read = append(read, owner+"/"+name)
 			}
+			failed = failed || readFailed(ctx, err)
 			for i := range got {
 				got[i].HideID = strconv.Itoa(got[i].Number)
 			}
@@ -95,5 +98,11 @@ func ReadSecretAlerts(ctx context.Context, reader SecretAlertReader, repos []str
 		return b.Number - a.Number
 	})
 
-	return out, read
+	return out, read, failed
+}
+
+// readFailed says whether err is a list read gone wrong, not a refusal or a
+// read the caller gave up on.
+func readFailed(ctx context.Context, err error) bool {
+	return err != nil && !errors.Is(err, ErrReadRefused) && ctx.Err() == nil
 }

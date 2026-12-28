@@ -7,16 +7,26 @@ carries the package's name and version (#8051).
 -->
 <script lang="ts">
   import type { PackagePills } from "../main-branch-packages.js";
-  import { packageMarkOf } from "../package-marks.js";
+  import {
+    loadPackageMarks,
+    packageMark,
+  } from "./package-marks-loaded.svelte.js";
 
   let { packages }: { packages: PackagePills } = $props();
+
+  loadPackageMarks();
 </script>
 
 <!-- The registry's logo, or the box when the type has none. Decoration only:
      the type stays as text beside it. -->
 {#snippet mark(type: string)}
-  {@const path = packageMarkOf(type)}
-  {#if path !== null}<svg
+  {const path = $derived(packageMark(type))}
+  {#if path === undefined}<svg
+      viewBox="0 0 24 24"
+      class="pkg-icon pkg-logo"
+      aria-hidden="true"
+      focusable="false"
+    ></svg>{:else if path !== null}<svg
       viewBox="0 0 24 24"
       class="pkg-icon pkg-logo"
       data-mark={type}

@@ -124,6 +124,29 @@ func TestFactCounts_AKindComparedByAnotherRuleStartsFromZero(t *testing.T) {
 	assert.Equal(t, FactComparisonCount{}, after.FactComparisons(ForgeGitHub, FactPush))
 }
 
+// Push counts made before several newer pushes were taken back can hold a
+// difference the rule in use would have withdrawn (#8824). Proof allows none,
+// so those counts are not used, on either forge.
+func TestFactCounts_PushesComparedByTheOldRulesStartFromZero(t *testing.T) {
+	t.Parallel()
+	store := &memoryFactStore{}
+	for forge, rule := range map[Forge]int{ForgeForgejo: 1, ForgeGitHub: 0} {
+		for _, kind := range []FactKind{FactPush, factPushHead, factPushBase} {
+			old := FactCount{Kind: kind, Rule: rule, Agreed: trustedAgreements, Differed: 1, Since: t0}
+			require.NoError(t, store.SaveFactCount(t.Context(), forge, "token:a", old))
+		}
+	}
+
+	log := newComparisonLog(t0, store)
+	log.use(t.Context(), map[Forge]string{ForgeForgejo: "token:a", ForgeGitHub: "token:a"})
+
+	for _, forge := range []Forge{ForgeForgejo, ForgeGitHub} {
+		for _, kind := range []FactKind{FactPush, factPushHead, factPushBase} {
+			assert.Equal(t, FactComparisonCount{}, log.count(forge, kind), "%s %s", forge, kind)
+		}
+	}
+}
+
 func TestFactCounts_AnUnreadableStoreIsNotOverwritten(t *testing.T) {
 	t.Parallel()
 	store := &memoryFactStore{}

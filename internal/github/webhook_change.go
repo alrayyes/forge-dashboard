@@ -21,6 +21,19 @@ type webhookRelease struct {
 	Draft       bool   `json:"draft"`
 	Prerelease  bool   `json:"prerelease"`
 	PublishedAt string `json:"published_at"`
+	Author      *struct {
+		Login     string `json:"login"`
+		AvatarURL string `json:"avatar_url"`
+	} `json:"author"`
+}
+
+// author is who published the release, nil when the delivery names nobody.
+func (r *webhookRelease) author() *dashboard.Person {
+	if r.Author == nil || r.Author.Login == "" {
+		return nil
+	}
+
+	return &dashboard.Person{Login: r.Author.Login, AvatarURL: r.Author.AvatarURL}
 }
 
 // webhookMilestone is the milestone a milestone delivery names. Its issue counts
@@ -113,7 +126,16 @@ type webhookBody struct {
 	} `json:"deployment_status"`
 
 	WorkflowRun *webhookRun `json:"workflow_run"`
+	// Reason is why a dequeued delivery's pull request left its merge queue, and
+	// Sender who caused the delivery.
+	Reason string `json:"reason"`
+	Sender struct {
+		Login string `json:"login"`
+	} `json:"sender"`
 	PullRequest *struct {
+		Head struct {
+			SHA string `json:"sha"`
+		} `json:"head"`
 		Number    int            `json:"number"`
 		Merged    *bool          `json:"merged"`
 		Title     string         `json:"title"`
@@ -324,7 +346,7 @@ func (r *webhookRelease) carryTo(c *dashboard.RepoChange, action string) {
 	}
 	removed := action == "deleted" || action == "unpublished" || r.Draft || unixOf(r.PublishedAt) == 0
 	c.Release = &dashboard.ReleaseDelivery{
-		Tag: r.TagName, Name: r.Name, URL: r.HTMLURL, PublishedAt: r.PublishedAt, Notes: r.Body,
+		Tag: r.TagName, Name: r.Name, URL: r.HTMLURL, PublishedAt: r.PublishedAt, Notes: r.Body, Author: r.author(),
 		Gone: removed,
 		ID:   r.ID, Prerelease: r.Prerelease, Removed: removed,
 	}
@@ -454,6 +476,7 @@ func (p *webhookBody) addItem(c *dashboard.RepoChange, body []byte) bool {
 	c.MilestonesStale = p.Issue != nil && p.PullRequest == nil && slices.Contains(milestoneCountActions, p.Action)
 	p.addStates(c, number, s)
 	p.carryItem(c)
+	p.addQueueMove(c)
 	if p.PullRequest != nil && p.Action == "closed" {
 		c.ClosedPullRequest = pulldelivery.Closed(c.Forge, c.Repo, body)
 	}

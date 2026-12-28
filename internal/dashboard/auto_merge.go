@@ -348,6 +348,9 @@ func (c *autoMergeConfig) recordMerged(m AutoMerged, now time.Time) {
 // answered with its own server error, which clear by themselves, or one never
 // sent because the token could not be renewed.
 func isTransientMergeFailure(err error) bool {
+	if errors.Is(err, ErrNothingToMerge) {
+		return false
+	}
 	clientErr, ok := errors.AsType[*ClientError](err)
 
 	return ok && (clientErr.TokenNotRenewed || clientErr.Kind == ForgeErrorUnreachable || clientErr.Kind == ForgeErrorUpstream)

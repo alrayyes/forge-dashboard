@@ -1,3 +1,4 @@
+import type { FilterRow } from './data/filterable-item.js';
 import {
   MILESTONE_CONFIG,
   milestoneChoices,
@@ -6,7 +7,6 @@ import {
 import {
   authorChoices,
   distinctValues,
-  type FilterableItem,
   reconcilePick,
   releaseHeld,
   repoChoices,
@@ -16,7 +16,6 @@ import {
 import { labelChipColors } from './label-color';
 import {
   AUTHOR_CONFIG,
-  carriesAny,
   joinLabels,
   type LabelFilterControl,
   labelKey,
@@ -44,7 +43,7 @@ export interface PickHosts {
 
 // The items each control offers from: the pool with every other filter
 // applied but its own.
-export type PickPools = (key: PickKey) => FilterableItem[];
+export type PickPools = (key: PickKey) => FilterRow[];
 
 // For a page that draws one kind of item at a time (#8418): every kind it
 // draws, so that a pick the shown one has nothing for is kept and stays listed.
@@ -61,13 +60,16 @@ function withElsewhere(
   state: SharedFilterState,
   key: PickKey,
   pools: PickPools,
-  choicesOf: (pool: FilterableItem[]) => PickChoice[],
+  choicesOf: (pool: FilterRow[]) => PickChoice[],
   elsewhere: PickElsewhere | undefined,
 ) {
   const shown = choicesOf(pools(key));
-  const other = elsewhere ? choicesOf(elsewhere.pools(key)) : [];
-  const have = new Set(shown.map((c) => labelKey(c.value)));
   const picked = parsePick(state.shared[key]);
+  // The other kind's items only say where a pick may still be. Working their
+  // choices out is a pass over every one of them (#8702).
+  const other =
+    elsewhere && picked.length ? choicesOf(elsewhere.pools(key)) : [];
+  const have = new Set(shown.map((c) => labelKey(c.value)));
   const missing = other.filter(
     (c) => !have.has(labelKey(c.value)) && picked.includes(labelKey(c.value)),
   );
@@ -77,16 +79,11 @@ function withElsewhere(
   };
 }
 
-// A pick filter earns its place in the bar when it can narrow the list, or
-// when it holds a pick the reader may want to clear (#3496). Over a single row
-// it can only empty the list, so it goes unless it holds a pick (#3886).
-// `rows` is the list it chooses from; left out, only the choices count.
-export function pickFilterVisible(
-  choices: number,
-  picked: number,
-  rows = Number.POSITIVE_INFINITY,
-): boolean {
-  return (choices > 1 && rows > 1) || picked > 0;
+// A pick filter is drawn while it has an entry to list (#6171), or holds a
+// pick the reader may want to clear (#3496). With neither there is nothing to
+// open (#8494).
+export function pickFilterVisible(choices: number, picked: number): boolean {
+  return choices > 0 || picked > 0;
 }
 
 const FOCUSABLE = 'button, select, input, a[href]';
@@ -213,7 +210,14 @@ export class SharedPicks {
     );
     const staleRepo = reconcile('repo', repo.known);
     this.repoChoices = repo.drawn;
-    this.draw('repo', repo.drawn, state, pools('repo').length);
+    this.draw(
+      'repo',
+      repo.drawn,
+      state,
+      sharedEntry(repo.drawn, pools('repo'), (pool) =>
+        repoChoices(pool, this.logoFor),
+      ),
+    );
 
     const author = withElsewhere(
       state,
@@ -224,7 +228,12 @@ export class SharedPicks {
     );
     const staleAuthor = reconcile('author', author.known);
     this.authorChoices = author.drawn;
-    this.draw('author', author.drawn, state, pools('author').length);
+    this.draw(
+      'author',
+      author.drawn,
+      state,
+      sharedEntry(author.drawn, pools('author'), authorChoices),
+    );
 
     const labelPool = pools('label');
     const colors = labelChipColors([
@@ -250,7 +259,6 @@ export class SharedPicks {
       'label',
       this.labelChoices,
       state,
-      labelPool.length,
       sharedLabel(labelNames(labelPool), labelPool),
     );
     let staleMilestone = false;
@@ -273,7 +281,12 @@ export class SharedPicks {
         hold,
       );
       this.milestoneChoices = offered;
-      this.draw('milestone', offered, state, pool.length);
+      this.draw(
+        'milestone',
+        offered,
+        state,
+        sharedEntry(offered, pool, milestoneChoices),
+      );
     }
     return staleRepo || staleAuthor || staleLabel || staleMilestone;
   }
@@ -282,11 +295,10 @@ export class SharedPicks {
     key: PickKey,
     choices: PickChoice[],
     state: SharedFilterState,
-    rows: number,
     shared = '',
   ) {
     const picked = parsePick(state.shared[key]);
-    const signature = JSON.stringify([choices, picked, rows > 1, shared]);
+    const signature = JSON.stringify([choices, picked, shared]);
     if (this.drawn[key] === signature) return;
     this.drawn[key] = signature;
     const host = this.hosts[key];
@@ -298,35 +310,42 @@ export class SharedPicks {
         this.labelColors,
         shared,
       );
-    else this[key]?.render(choices, picked);
+    else this[key]?.render(choices, picked, shared);
     setVisible(
       host,
-      pickFilterVisible(choices.length, picked.length, rows),
+      pickFilterVisible(choices.length, picked.length),
       hadFocus,
       this.focusBar,
     );
   }
 }
 
-const labelNames = (pool: FilterableItem[]) =>
+const labelNames = (pool: FilterRow[]) =>
   distinctValues((item) => (item.labels || []).map((l) => l.name), pool);
 
-// The one label every row carries. Only a row's labels can be shared while
-// there are other choices: a repo, author or milestone every row has is the
-// only one offered, and that control is not drawn (#3496).
-function sharedLabel(
-  labels: string[],
-  pool: FilterableItem[],
+// The one entry of a control, when every row has it: the button names it in
+// place of "All" (#8585).
+function sharedEntry(
+  choices: PickChoice[],
+  pool: FilterRow[],
+  choicesOf: (pool: FilterRow[]) => PickChoice[],
 ): string | undefined {
-  return sharedChoice(
-    Object.fromEntries(
-      labels.map((name) => [
-        labelKey(name),
-        pool.filter((item) => carriesAny(item.labels, name)).length,
-      ]),
-    ),
-    pool.length,
-  );
+  if (choices.length !== 1 || pool.length === 0) return undefined;
+  const [{ value }] = choices;
+  const has = (item: FilterRow) =>
+    choicesOf([item]).some((c) => labelKey(c.value) === labelKey(value));
+  return pool.every(has) ? value : undefined;
+}
+
+// The one label every row carries. Labels can be shared while there are other
+// choices too, a row carrying several.
+function sharedLabel(labels: string[], pool: FilterRow[]): string | undefined {
+  // One pass over the pool: one per label froze the page on a large board (#8701).
+  const counts = new Map(labels.map((name) => [labelKey(name), 0]));
+  for (const item of pool)
+    for (const key of new Set(item.labels?.map((l) => labelKey(l.name))))
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+  return sharedChoice(Object.fromEntries(counts), pool.length);
 }
 
 // Takes a new pick for one control into the state, as every pick is saved:

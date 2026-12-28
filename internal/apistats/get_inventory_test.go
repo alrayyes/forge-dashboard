@@ -252,6 +252,8 @@ func TestRESTGetInventory_NoRequestBypassesTheCount(t *testing.T) {
 	allowedGitHub := map[string]bool{
 		"internal/github/client.go:graphqlSend:NewRequestWithContext": true, // POST
 		"internal/github/client.go:graphqlSend:Do":                    true, // POST
+		"internal/github/approve_run.go:approveHeldRun:NewRequest":    true, // POST; go-github has no method for it
+		"internal/github/approve_run.go:approveHeldRun:Do":            true, // POST
 		"internal/github/client.go:logExcerpt:Do":                     true, // job log download, listed as not conditional
 		"internal/github/job_log.go:fetchLogBlob:Do":                  true, // job log download, listed as not conditional
 		"internal/github/advisory_list.go:readAlertPage:NewRequest":   true, // alert pages read when the advisories dialog opens: a user-driven live read, never cached
@@ -288,6 +290,18 @@ func TestRESTGetInventory_NoRequestBypassesTheCount(t *testing.T) {
 		// would skip error handling and the timeout.
 		"internal/github/required_checks.go:getBranch:NewRequest": true,
 		"internal/github/required_checks.go:getBranch:Do":         true,
+
+		// An organization's usage report and its plan, read for the Actions
+		// allowance and kept there for a while. go-github has no method for the
+		// report. Still conditional through the ETag transport.
+		"internal/github/actions_billing.go:readBilling:NewRequest": true,
+		"internal/github/actions_billing.go:readBilling:Do":         true,
+
+		// The fine-grained tokens an organization approved, read for the expiry
+		// warning and kept for hours. go-github has no method for them. Kept out
+		// of the ETag cache, since the reply carries the names people gave them.
+		"internal/github/access_tokens.go:ReadAccessTokens:NewRequest": true,
+		"internal/github/access_tokens.go:ReadAccessTokens:Do":         true,
 
 		"internal/github/hook_check_persist.go:restoreHookChecks:Do": true, // sync.Once, sends nothing
 

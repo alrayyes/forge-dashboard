@@ -33,7 +33,7 @@ func TestBuildSources_ResetsTheGitHubCachesWhenTheAppIDChanges(t *testing.T) {
 	set := &githubCacheSet{linked: oauth.NewGitHub(t.Context(), "c", "s", "https://x/cb", savedSettings(t))}
 	var id atomic.Int64
 	id.Store(1)
-	build := buildSourcesWith(set, nil, nil, func() (int64, []byte) { return id.Load(), []byte("key") }, nil, nil)
+	build := buildSourcesWith(set, nil, nil, func() (int64, []byte) { return id.Load(), []byte("key") }, nil, nil, nil)
 
 	build(settings.Credentials{})
 	first := set.caches

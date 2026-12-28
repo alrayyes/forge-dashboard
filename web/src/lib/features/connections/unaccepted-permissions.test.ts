@@ -38,6 +38,20 @@ describe('the sentence of the notice', () => {
     });
   });
 
+  test("names the organization permissions as GitHub's pages do (#8764)", () => {
+    expect(
+      permissionsIntro(
+        account('organization_administration', 'organization_plan'),
+      ).list,
+    ).toBe('Organization administration, Organization plan.');
+  });
+
+  test('names the access token permission as GitHub does (#8767)', () => {
+    expect(
+      permissionsIntro(account('organization_personal_access_tokens')).list,
+    ).toBe('Personal access tokens (organization).');
+  });
+
   test('speaks of one permission, and drops read-only when it writes', () => {
     expect(
       permissionsIntro({
@@ -48,6 +62,29 @@ describe('the sentence of the notice', () => {
       lead: "hasn't accepted this permission:",
       list: 'Repository hooks.',
     });
+  });
+});
+
+describe('the level above read', () => {
+  const write = {
+    ...account(),
+    permissions: [{ name: 'deployments', required: 'write' as const }],
+  };
+
+  // The account may already hold read, so only write is named.
+  test('is named, so read is not said to be missing', () => {
+    expect(permissionsIntro(write).list).toBe('Deployments (write).');
+  });
+
+  test('is a different notice from the read', () => {
+    expect(noticeKey(write)).not.toBe(noticeKey(account('deployments')));
+  });
+
+  // Notices dismissed before the level was part of the key stay dismissed.
+  test('leaves the key of a read permission as it was', () => {
+    expect(noticeKey(account('deployments'))).toBe(
+      'github/demo-lab:deployments',
+    );
   });
 });
 

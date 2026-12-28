@@ -115,11 +115,15 @@ type Service struct {
 	accessPruner AccessChangePruner
 	// accessWatch is nil until SetAccessWatch is called.
 	accessWatch AccessWatchStore
+	// accessGate is shared by every Aggregator, for HoldAccessWatch.
+	accessGate *accessGate
 	// hidden is nil until SetHiddenPullRequests is called; the refresh then
 	// reads every pull request.
 	hidden HiddenPullRequestLister
 	// failures is nil until SetRefreshFailureRecorder is called.
 	failures RefreshFailureRecorder
+	// ownLogin is nil until SetOwnLogins is called.
+	ownLogin func(context.Context, Forge) string
 	// hookFailures is nil until SetHookFailureRecorder is called.
 	hookFailures HookFailureRecorder
 	// heldRefreshes is nil until SetHeldRefreshRecorder is called.
@@ -128,6 +132,8 @@ type Service struct {
 	branchStatus BranchStatusRecorder
 	// reviewRequests is nil until SetReviewRequestRecorder is called.
 	reviewRequests ReviewRequestRecorder
+	// observer is nil until SetSnapshotObserver is called.
+	observer func(Snapshot)
 	// securityAlerts is nil until SetSecurityAlertRecorder is called.
 	securityAlerts SecurityAlertRecorder
 	// automationWrites is nil until SetAutomationWriteRecorder is called.
@@ -160,6 +166,7 @@ func NewService(refreshInterval time.Duration) *Service {
 		now:               time.Now,
 		facts:             newComparisonLog(time.Now(), nil),
 		scheduled:         NewScheduledMergeWatch(time.Now, realAfterFunc),
+		accessGate:        newAccessGate(),
 
 		webhookMinInterval: DefaultWebhookMinInterval,
 
@@ -224,6 +231,15 @@ func (s *Service) SetRefreshFailureRecorder(r RefreshFailureRecorder) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.failures = r
+}
+
+// SetOwnLogins makes every Aggregator this Service builds from here on ask
+// login whose removal from a merge queue is the viewer's own (#8765). Call
+// once, before the first Ensure.
+func (s *Service) SetOwnLogins(login func(context.Context, Forge) string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.ownLogin = login
 }
 
 // SetHookFailureRecorder makes every Aggregator this Service builds from here
@@ -306,7 +322,8 @@ func (s *Service) recordOptions() []AggregatorOption {
 		opts = append(opts, WithAccessChangePruner(s.accessPruner))
 	}
 	if s.accessWatch != nil {
-		opts = append(opts, WithAccessWatch(s.accessWatch))
+		gate := s.accessGate
+		opts = append(opts, WithAccessWatch(s.accessWatch), func(a *Aggregator) { a.accessWatch.gate = gate })
 	}
 
 	return opts
@@ -328,6 +345,21 @@ func (s *Service) SetAccessWatch(store AccessWatchStore) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.accessWatch = store
+}
+
+// HoldAccessWatch ends the access pass in flight and starts no other until
+// release is called. Take it before deleting what a pass writes, and release
+// it once the sources are replaced: nothing is stored in between.
+func (s *Service) HoldAccessWatch() (release func()) {
+	return s.accessGate.hold()
+}
+
+// ReadAccess starts the current Aggregator's hourly access read, where it is
+// due. It does nothing with no Aggregator or no access watch.
+func (s *Service) ReadAccess(ctx context.Context) {
+	if agg := s.aggregator(); agg != nil {
+		agg.ReadAccess(ctx)
+	}
 }
 
 // SetAutoMergeStore turns on the Forgejo auto-merge hook for every Aggregator
@@ -594,7 +626,8 @@ func (s *Service) swapLocked(ctx context.Context, n uint64, sources []Source) {
 		s.drainLocked(s.current.agg)
 	}
 
-	s.startLocked(ctx, sources)
+	// Only a settings change swaps, so the server is running: say so to a page.
+	s.startLocked(ctx, sources, WithReconnect())
 }
 
 // EnsureIfAbsent is Ensure, but only takes effect if no Aggregator is running
@@ -634,8 +667,9 @@ func (s *Service) StartAtBoot(ctx context.Context, sources []Source) {
 }
 
 // startLocked builds the Aggregator from sources, with every hook this
-// Service has been given, and starts its background loops. The caller holds s.mu.
-func (s *Service) startLocked(ctx context.Context, sources []Source) {
+// Service has been given and then extra, and starts its background loops. The
+// caller holds s.mu.
+func (s *Service) startLocked(ctx context.Context, sources []Source, extra ...AggregatorOption) {
 	runCtx, cancel := context.WithCancel(ctx)
 	opts := []AggregatorOption{WithDebounceOwner(runCtx), WithActivity(s.activity), WithWebhookMinInterval(s.webhookMinInterval), withComparisonLog(s.facts)}
 	if s.debounceTimer != nil {
@@ -662,13 +696,13 @@ func (s *Service) startLocked(ctx context.Context, sources []Source) {
 	if s.reviewRequests != nil {
 		opts = append(opts, WithReviewRequestRecorder(s.reviewRequests))
 	}
-	// A nil recorder leaves the option a no-op.
-	opts = append(opts, WithSecurityAlertRecorder(s.securityAlerts))
+	// A nil recorder, observer or lookup leaves the option a no-op.
+	opts = append(opts, WithSnapshotObserver(s.observer), WithSecurityAlertRecorder(s.securityAlerts), WithOwnLogins(s.ownLogin))
 	if s.automationWrites != nil {
 		opts = append(opts, WithAutomationWriteRecorder(s.automationWrites))
 	}
 	opts = append(opts, WithMergesInFlight(s.merges), WithScheduledMergeWatch(s.scheduled))
-	agg := NewAggregator(sources, opts...)
+	agg := NewAggregator(sources, append(opts, extra...)...)
 	if s.autoUpdateBranchLister != nil {
 		agg.EnableAutoUpdateBranch(scopeAutoUpdateBranch(s.autoUpdateBranchLister, sources))
 	}
@@ -834,6 +868,17 @@ func (s *Service) Get() Snapshot {
 	}
 
 	return agg.Get()
+}
+
+// ConnectedForges is the forge of each source the current Aggregator reads,
+// whether or not it has been read yet. Empty when there is no Aggregator.
+func (s *Service) ConnectedForges() []Forge {
+	agg := s.aggregator()
+	if agg == nil {
+		return nil
+	}
+
+	return agg.forges()
 }
 
 // WaitFirstRefresh holds until the Aggregator has finished its first refresh,

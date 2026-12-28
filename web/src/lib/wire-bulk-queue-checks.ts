@@ -28,6 +28,7 @@ import type {
   createFooterButtons,
   createKeepPlace,
 } from '#lib/features/rows/index.js';
+import type { lazyPipelineDialog } from '#lib/lazy-pipeline-dialog.svelte.js';
 import type { createPageTeardown } from '#lib/page-teardown.js';
 import { buttonEl } from '#lib/ui/dom.js';
 import type { wireActionFeedback } from '#lib/wire-action-feedback.js';
@@ -89,9 +90,7 @@ export type BulkQueueChecksPage = {
   // Read when used: the page's own state, or made later by the page.
   bulkButtons: () => BulkButtons | undefined;
   bulkDialogs: () => BulkDialogs | undefined;
-  pipelineDialog: () => ReturnType<
-    Parameters<typeof createPullChecks>[0]['dialog']
-  >;
+  pipeline: ReturnType<typeof lazyPipelineDialog>;
   view: () => string;
   livePaused: () => boolean;
   prBoard: () => ReturnType<typeof wireBoards>['prBoard'];
@@ -209,8 +208,8 @@ export function wireBulkQueueChecks(page: BulkQueueChecksPage) {
       drawPulls: renderPRBoard,
     }),
   );
-  const pullChecks = createPullChecks({
-    dialog: () => page.pipelineDialog(),
+  const checks = createPullChecks({
+    dialog: () => page.pipeline.dialog,
     pulls: () => dashboard.pulls,
     paused: () => page.livePaused(),
     draw: () => renderPRBoard(),
@@ -226,6 +225,16 @@ export function wireBulkQueueChecks(page: BulkQueueChecksPage) {
     lockedButton: (label, lock) =>
       locks.lockedActionButton(label, lock, undefined, ''),
   });
+
+  // Whatever opens a row's checks waits for the dialog, which loads late.
+  const open = (...of: Parameters<typeof checks.open>) =>
+    page.pipeline.ready(checks.open, ...of).catch((error: unknown) => {
+      const message = "Couldn't load the checks. Reload the page to try again.";
+      page.feedback.notify({ title: 'Checks', message, announce: message });
+      // Rethrown for the chunk-reload guard.
+      throw error;
+    });
+  const pullChecks = { ...checks, open };
 
   return {
     bulkActions,

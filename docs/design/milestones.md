@@ -10,13 +10,17 @@ phone. A phone lists it in the More sheet, above Insights.
 
 ## Where the data comes from
 
-One read, `GET /api/v1/milestones`, sent with no state (the API returns open
-and closed when state is empty), answers with every milestone of
-every tracked repository, the forges it could and couldn't read, and `filling`
-while the server is still reading. The server emits facts: a state, a due date
-and the open and closed counts. The page decides what is overdue or done, and
-filters, sorts and pages them itself. It reads again every minute and when the
-tab comes back to the front.
+`GET /api/v1/milestones` answers one page of 25 at a time. The request names the
+state, due, forge, search and sort picked and the reader's date, and the server
+filters, sorts, pages and counts. The reply carries the counts on the buttons,
+the forges it could and couldn't read, and `filling` while the server is still
+reading. The server emits facts: a state, a due date and the open and closed
+counts. The page decides what a row says, such as overdue or done.
+
+A pick asks at once, and typing asks once it pauses for a quarter of a second.
+An older answer never replaces a newer one. The page reads the shown page again
+every minute, when the tab comes back to the front, and when the date turns
+over. A pick that can't be read says why above the list, which stays as it was.
 
 Asking for the list reads a Forgejo repository's milestones again first when
 its last read is 90 seconds old or more, since Forgejo sends no webhook for a
@@ -27,7 +31,7 @@ is never read for a request. See [Webhooks](webhooks.md).
 A forge that can't be read is named above the list. The filters, counts and
 list stay as they were for the forges that answered.
 
-## What the page decides
+## What a row and the filters mean
 
 - **Overdue** is an open milestone whose due date is before today. **Done** is
   a milestone with issues and none of them open. **Next 14 days** is today through

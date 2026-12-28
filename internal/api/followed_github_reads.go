@@ -31,6 +31,26 @@ func followedGitHubReader[R any](ctx context.Context, deps Deps) (reader R, repo
 	return reader, repos, ok, serr
 }
 
+// readFollowedList reads one kept list from the followed GitHub repositories
+// with load, and records it, each item as a line of kind named by of. No GitHub
+// connection, or a source that can't read it, has none. read is the
+// repositories that answered.
+func readFollowedList[R, T any](ctx context.Context, deps Deps, list needsList, kind settings.HiddenKind,
+	load func(context.Context, R, []string) ([]T, []string, bool),
+	of func(T) (dashboard.Forge, string, string),
+) (found []T, read []string, serr *statusError) {
+	reader, repos, ok, serr := followedGitHubReader[R](ctx, deps)
+	if !ok {
+		noteNeeds(ctx, deps, list, nil, serr != nil)
+
+		return []T{}, nil, serr
+	}
+	found, read, failed := load(ctx, reader, repos)
+	noteNeeds(ctx, deps, list, unlessUnread(hiddenItems(kind, found, of), read, failed), failed)
+
+	return found, read, nil
+}
+
 // followedForgeReader is followedGitHubReader for either forge. It also gives
 // the settings the source was built from, for the forge's address.
 func followedForgeReader[R any](ctx context.Context, deps Deps, forge dashboard.Forge) (reader R, repos []string, creds settings.Credentials, ok bool, serr *statusError) {

@@ -71,8 +71,8 @@ permissions are in the order of docs/set-the-github-app-permissions.md.
     and the board reads only installations your own GitHub account can see.
   </li>
   <li>
-    Copy the App ID and Client ID, generate a client secret and a private key,
-    and enter them below.
+    Copy the Client ID, generate a client secret and a private key, and enter
+    them below.
   </li>
 </ol>
 

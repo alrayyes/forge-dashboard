@@ -7,6 +7,9 @@ import type { Schema } from '#lib/data/api.js';
 export type UnacceptedAccount = Schema<'GitHubAppUnacceptedAccount'>;
 
 const LABELS: Record<string, string> = {
+  organization_administration: 'Organization administration',
+  organization_personal_access_tokens: 'Personal access tokens (organization)',
+  organization_plan: 'Organization plan',
   repository_advisories: 'Repository security advisories',
   secret_scanning_alerts: 'Secret scanning alerts',
   security_events: 'Code scanning alerts',
@@ -17,6 +20,15 @@ const labelOf = (name: string) => {
   const spaced = name.replaceAll('_', ' ');
   return LABELS[name] ?? spaced.charAt(0).toUpperCase() + spaced.slice(1);
 };
+
+// The account may already read deployments, so a write is said as one.
+const wanted = ({
+  name,
+  required,
+}: UnacceptedAccount['permissions'][number]) =>
+  name === 'deployments' && required === 'write'
+    ? `${labelOf(name)} (write)`
+    : labelOf(name);
 
 // The words around the account's name in the notice.
 export function permissionsIntro({ permissions }: UnacceptedAccount) {
@@ -29,7 +41,7 @@ export function permissionsIntro({ permissions }: UnacceptedAccount) {
       : `these ${kind}permissions`;
   return {
     lead: `hasn't accepted ${these}:`,
-    list: `${permissions.map((p) => labelOf(p.name)).join(', ')}.`,
+    list: `${permissions.map(wanted).join(', ')}.`,
   };
 }
 
@@ -81,7 +93,8 @@ const DISMISSED = 'fd-permissions-dismissed';
 // Changes with what is left to accept, so a new permission is said again.
 export const noticeKey = (a: UnacceptedAccount) =>
   `${a.forge}/${a.account}:${a.permissions
-    .map((p) => p.name)
+    // A read is its name alone, as it was before levels were told apart.
+    .map((p) => (p.required === 'write' ? `${p.name}:write` : p.name))
     .sort()
     .join(',')}`;
 

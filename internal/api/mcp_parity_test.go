@@ -141,15 +141,6 @@ func TestMCPParity_AStreamToolStandsForNoOperation(t *testing.T) {
 // began to ship with its own. The list only shrinks: add a tool and delete the
 // line, never add one.
 var legacyMCPPending = []string{
-	"getSession",
-	"listCredentials",
-	"deleteCredential",
-	"renameCredential",
-	"putSettings",
-	"getTheme",
-	"setTheme",
-	"getTimezone",
-	"setTimezone",
 	"ignoreRepo",
 	"unignoreRepo",
 	"enableAutoUpdateBranch",

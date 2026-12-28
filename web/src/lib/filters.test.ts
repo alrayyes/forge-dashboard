@@ -911,10 +911,9 @@ function fakeSegment(attr: string, names: string[]) {
   const buttons: Record<string, FakeButton> = Object.fromEntries(
     names.map((name) => [
       name,
-      // Only Refs draws a count on Any.
+      // Any has no count pill.
       Object.assign(fakeChoice(), {
-        querySelector: () =>
-          name === 'any' && attr !== 'ref' ? null : counts[name],
+        querySelector: () => (name === 'any' ? null : counts[name]),
       }),
     ]),
   );
@@ -1082,7 +1081,7 @@ describe('the Closes and Refs only choices', () => {
       ],
     ],
   ])(
-    'on %s each button counts what it would list, and dims at none',
+    'on %s each button but Any counts what it would list, and dims at none',
     (_, isPR, pool) => {
       const buttons = new Map(
         ['any', 'yes', 'closes', 'refs', 'no'].map((value) => {
@@ -1111,8 +1110,9 @@ describe('the Closes and Refs only choices', () => {
 
       offerRefs([group], pool, isPR, '');
 
+      // Any has no count pill to write: the list header says the total (#5870).
       expect([...buttons.values()].map((b) => b.count.textContent)).toEqual([
-        '3',
+        '',
         '2',
         '2',
         '0',
@@ -1400,4 +1400,58 @@ describe('the counts on the Auto-merge, From and Blocked choices', () => {
     offerBlocked([group], [blocked, choiceItem(), choiceItem()], '');
     expect(shown()).toEqual(['', '2', '1']);
   });
+});
+
+// From is not a pick that choosing a forge clears, so a forge with nothing
+// from outside is dashed (#8883).
+// https://github.com/alrayyes/forge-dashboard/issues/8883
+describe('the Forge filter under From (#8883)', () => {
+  // Old enough that an age pick under an hour would leave none of them.
+  const old = new Date(NOW - 120 * MINUTE).toISOString();
+  const at = { createdAt: old, updatedAt: old };
+  const items = [
+    choiceItem({ forge: 'github', authorIsMe: true, ...at }),
+    choiceItem({ forge: 'forgejo', authorIsMe: false, ...at }),
+  ];
+
+  function forgePills(isPR: boolean, shared: Record<string, string>) {
+    const count = { github: { textContent: '' }, forgejo: { textContent: '' } };
+    const pill = (name: keyof typeof count) => ({
+      ...fakeChoice({ pill: name }),
+      parentElement: { hidden: false, dataset: {} },
+      querySelector: () => count[name],
+    });
+    const github = pill('github');
+    const forgejo = pill('forgejo');
+    offerPills(
+      [github, forgejo] as unknown as HTMLElement[],
+      pools(forgeScope(items, isPR, shared), []),
+      actives('all'),
+      pools(optionPool(items, isPR, shared, 'forge'), []),
+    );
+    return { github, forgejo, count };
+  }
+
+  test.each([
+    ['Pull requests and Bot pull requests', true],
+    ['Issues', false],
+  ])('%s: the forge with nothing outside is dashed with 0', (_page, isPR) => {
+    const { github, forgejo, count } = forgePills(isPR, { from: 'outside' });
+    expect(dimmed(github)).toBe(true);
+    expect(count.github.textContent).toBe('0');
+    expect(dimmed(forgejo)).toBe(false);
+  });
+
+  test.each([
+    ['author', { author: 'forgejo:someone' }],
+    ['label', { label: 'bug' }],
+    ['age', { created: '60', updated: '60' }],
+  ] as [string, Record<string, string>][])(
+    'a %s pick, which choosing a forge clears, dashes no forge',
+    (_name, shared) => {
+      const { github, forgejo } = forgePills(true, shared);
+      expect(dimmed(github)).toBe(false);
+      expect(dimmed(forgejo)).toBe(false);
+    },
+  );
 });

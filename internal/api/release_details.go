@@ -32,7 +32,28 @@ func resolveReleaseDetailsFor(ctx context.Context, deps Deps, forge, fullName, t
 		return dashboard.ReleaseDetails{}, serr
 	}
 
-	ref := settings.DetailsRef{Forge: forge, Kind: "release", Repo: fullName, ID: tag}
+	details, serr := readReleaseDetails(ctx, deps, src, detailer, settings.DetailsRef{Forge: forge, Kind: "release", Repo: fullName, ID: tag}, owner, name, cached)
+	linkReleaseAuthor(&details, dashboard.Forge(forge), fullName)
+
+	return details, serr
+}
+
+// linkReleaseAuthor gives the publisher a profile page on the forge the
+// release's own address names. It copies the person, which a held or a
+// source's own release may share.
+func linkReleaseAuthor(details *dashboard.ReleaseDetails, forge dashboard.Forge, fullName string) {
+	if details.Author == nil {
+		return
+	}
+	author := *details.Author
+	author.URL = dashboard.ProfileURL(forge, dashboard.WebBase(details.URL, fullName), author.Login)
+	details.Author = &author
+}
+
+// readReleaseDetails answers from the delivery-held release, the kept copy or
+// the forge, in that order.
+func readReleaseDetails(ctx context.Context, deps Deps, src dashboard.Source, detailer dashboard.ReleaseDetailer, ref settings.DetailsRef, owner, name string, cached bool) (dashboard.ReleaseDetails, *statusError) {
+	forge, fullName, tag := ref.Forge, ref.Repo, ref.ID
 	if cached {
 		if held, serr, ok := heldReleaseFor(ctx, deps, ref); ok {
 			return held, serr

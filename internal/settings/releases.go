@@ -262,28 +262,7 @@ func decodeRefs(encoded string) []dashboard.IssueRef {
 // existed. Those releases hold none, and only a read of the notes brings them,
 // so each repository is marked unread and the backfill reads it once more.
 func (s *Store) keepReleaseRefs(ctx context.Context) error {
-	var has int
-	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info('releases') WHERE name = 'refs'`).Scan(&has)
-	if err != nil {
-		return fmt.Errorf("settings: look for release references: %w", err)
-	}
-	if has > 0 {
-		return nil
-	}
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("settings: add release references: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.ExecContext(ctx, `ALTER TABLE releases ADD COLUMN refs TEXT NOT NULL DEFAULT '[]'`); err != nil {
-		return fmt.Errorf("settings: add release references: %w", err)
-	}
-	if _, err := tx.ExecContext(ctx, `UPDATE release_reads SET read_at = NULL`); err != nil {
-		return fmt.Errorf("settings: read releases again: %w", err)
-	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("settings: add release references: %w", err)
-	}
-
-	return nil
+	return s.addColumn(ctx, "releases", "refs", "release references",
+		`ALTER TABLE releases ADD COLUMN refs TEXT NOT NULL DEFAULT '[]'`,
+		`UPDATE release_reads SET read_at = NULL`)
 }
