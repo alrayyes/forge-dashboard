@@ -1,6 +1,7 @@
 // Repopulating the shared bar's choices and pills from what is on screen
 // (#6977).
 import { type PickKey, savePick } from '#lib/shared-picks.js';
+import { canMarkRows } from '../../forges.js';
 import { keptRows } from '../../kept-snapshot.js';
 import { keepFocusInBar, populateEvery, showSharedAge } from './bar-dom.js';
 import {
@@ -166,6 +167,10 @@ export function createSharedOptions(page: OptionsPage) {
     holdPicks = page.reconciling(),
   ): boolean {
     const stalePicks = page.refreshPicks(holdPicks);
+    // With nothing to mark rows, a saved Needs you is held, not cleared: it
+    // applies again once a forge that can is connected (#8956).
+    if (!canMarkRows() && sharedState.shared.needs)
+      holdStale(sharedState, 'shared', 'needs');
     if (!skipTitleSuggestions) offerTitles();
     const clearCreated = offerAges('created', holdPicks);
     const clearUpdated = offerAges('updated', holdPicks);

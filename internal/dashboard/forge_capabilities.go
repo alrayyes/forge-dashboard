@@ -52,6 +52,10 @@ type ForgeCapabilities struct {
 	// "not reported"; one that is "unlimited" has nothing to report. Never
 	// empty in a response.
 	RateLimitKind string `json:"rateLimitKind"`
+	// NotificationMarks is true when the forge's notifications can mark a pull
+	// request or issue as needing the account. With no connected forge that
+	// can, a client has nothing to filter on and doesn't offer the choice.
+	NotificationMarks bool `json:"notificationMarks"`
 	// IssueRefSyntax names the forms the forge's text uses to reference an issue.
 	// Server-side only: a client reads each item's mentionsIssues.
 	IssueRefSyntax string `json:"-"`
@@ -165,6 +169,7 @@ var capabilitiesByForge = map[Forge]ForgeCapabilities{
 		StatusPageURL:              "https://www.githubstatus.com/",
 		RateLimitDocsURL:           "https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api",
 		RateLimitKind:              RateLimitKindLimited,
+		NotificationMarks:          false,
 		IssueRefSyntax:             IssueRefHashOrGHPref,
 		PullRequestPathSegment:     "pull",
 		Label:                      "GitHub",
@@ -214,6 +219,7 @@ var capabilitiesByForge = map[Forge]ForgeCapabilities{
 		StatusPageURL:              "",
 		RateLimitDocsURL:           "",
 		RateLimitKind:              RateLimitKindUnlimited,
+		NotificationMarks:          true,
 		IssueRefSyntax:             IssueRefHash,
 		PullRequestPathSegment:     "pulls",
 		Label:                      "Forgejo",

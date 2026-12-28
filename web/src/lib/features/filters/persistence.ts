@@ -602,9 +602,10 @@ function shortText(text: string): string {
 }
 
 // How the pick reads in a sentence: a name and value for the text kinds, and
-// "filter" with the control's name for the date and CI kinds.
+// "filter" with the control's name for the date, CI and Needs you kinds.
 function heldPickPhrase(pick: HeldPick): string {
   const value = shortText(pick.text);
+  if (pick.key === 'needs') return 'filter "Needs you"';
   if (['created', 'updated'].includes(pick.key))
     return `filter "${FILTER_NAMES[pick.key]}: ${value}"`;
   return `${pick.name} "${value}"`;

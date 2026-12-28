@@ -34,7 +34,8 @@ You can still press a dimmed choice, except a **Forge** pill on Pull requests,
 Releases, Bots and Issues, which takes focus and shows the reason instead. Each
 pill keeps a count from the same pool, so it moves with every filter. **All**,
 **Any** and **Anyone** have no count. Every configured forge has a pill, and
-there's no **Forge** group when only one is configured.
+there's no **Forge** group when only one is configured. Pull requests, Bot pull
+requests and Issues likewise have no **Show** group with no Forgejo connected.
 
 ## Filters that leave the bar
 
