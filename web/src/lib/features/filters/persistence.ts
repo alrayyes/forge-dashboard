@@ -573,22 +573,30 @@ export type HeldPick = {
 // The picks this page cleared for itself but still has saved, so it can say
 // so instead of showing an unfiltered list with nothing to explain it (#1620).
 export function heldPicks(): HeldPick[] {
-  return held.map((h) => {
-    let text = h.value;
-    if (h.key === 'repo') text = parsePick(h.value).map(repoName).join(', ');
-    if (h.key === 'author') text = parsePick(h.value).map(repoName).join(', ');
-    const choices =
-      h.key === 'created' || h.key === 'updated' ? AGE_RANGES : [];
-    text = choices.find((c) => c.value === h.value)?.label ?? text;
-    if (h.key === 'label') text = parsePick(h.value).join(', ');
-    if (h.key === 'milestone') text = milestoneText(h.value);
-    return {
-      group: h.group,
-      key: h.key,
-      name: h.key,
-      text,
-    };
-  });
+  return held.map(asHeldPick);
+}
+
+function asHeldPick(h: (typeof held)[number]): HeldPick {
+  let text = h.value;
+  if (h.key === 'repo') text = parsePick(h.value).map(repoName).join(', ');
+  if (h.key === 'author') text = parsePick(h.value).map(repoName).join(', ');
+  const choices = h.key === 'created' || h.key === 'updated' ? AGE_RANGES : [];
+  text = choices.find((c) => c.value === h.value)?.label ?? text;
+  if (h.key === 'label') text = parsePick(h.value).join(', ');
+  if (h.key === 'milestone') text = milestoneText(h.value);
+  return { group: h.group, key: h.key, name: h.key, text };
+}
+
+// The line reconcilePick would end up holding if nothing more were offered, so
+// a page still reading what it offers can keep room for it (#9019).
+export function heldPickIfUnoffered(
+  state: SharedFilterState,
+  key: 'label' | 'repo' | 'author',
+  offered: string[],
+): HeldPick | undefined {
+  const { dropped } = narrowLabels(parsePick(state.shared[key]), offered);
+  if (dropped.length === 0 || fromAddress(state, 'shared', key)) return;
+  return asHeldPick({ group: 'shared', key, value: joinLabels(dropped) });
 }
 
 const HELD_TEXT_MAX = 40;

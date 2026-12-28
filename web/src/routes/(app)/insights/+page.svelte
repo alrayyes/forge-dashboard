@@ -251,6 +251,7 @@
   function clearFilters() {
     for (const key of ["forge", "repo", "title", "author", "label", "from"])
       setSharedControl(sharedState, key, "");
+    heldRoom = [];
     if (titleBox) titleBox.value = "";
     applyTitle();
     updateSharedFilterOptions();
@@ -457,6 +458,9 @@
   // Saved picks this page does not offer, said out loud with a way to drop
   // each (#1620).
   let heldList: Filters.HeldPick[] = $state([]);
+  let heldRoom = $state.raw<Filters.HeldPick[]>([]);
+  // The filtered note sits on the room while no line fills it, not under it.
+  const noteOnRoom = $derived(heldRoom.length > 0 && heldList.length === 0);
 
   // The forge buttons: every forge the API has reported, so a new one needs no
   // edit here. Reading the answer makes the list follow the registry (#3976).
@@ -471,7 +475,27 @@
     Filters.saveState(sharedState, "forge");
   }
 
+  function giveRoomBack(key: string) {
+    heldRoom = heldRoom.filter((pick) => pick.key !== key);
+  }
+
+  // What is saved for a control, whether it is picked here or held.
+  const savedPick = (key: string) =>
+    sharedState.shared[key] ||
+    Filters.heldPicks().find((p) => p.group === "shared" && p.key === key)
+      ?.text;
+
+  // The server's copy can clear or replace a pick (another device), and its
+  // room goes with it. A pick still unread takes new room on the next refresh.
+  function applyServerCopy(got: Partial<Filters.SharedFilterState>) {
+    const before = heldRoom.map(({ key }) => [key, savedPick(key)] as const);
+    Filters.applyServerState(sharedState, got);
+    for (const [key, saved] of before)
+      if (savedPick(key) !== saved) giveRoomBack(key);
+  }
+
   function releaseHeldPick(pick: Filters.HeldPick) {
+    giveRoomBack(pick.key);
     heldList = releaseHeldPickWiring(sharedState, pick);
   }
 
@@ -510,6 +534,14 @@
       },
     );
     if (settled) picksReconciled = true;
+    // The line for a pick nothing open offers can only be said once the closed
+    // items are read. Its room is taken now and never given back on its own,
+    // so the cards stay put whichever way the read answers (#9019).
+    else if (!awaiting) {
+      const taken = new Set(heldRoom.map((pick) => pick.key));
+      const more = picks.unsettled.filter((pick) => !taken.has(pick.key));
+      if (more.length) heldRoom = [...heldRoom, ...more];
+    }
     // Open titles only: an option for each closed one froze the page (#8701).
     // The box still filters by a closed title typed into it.
     if (!skipTitleSuggestions)
@@ -590,6 +622,7 @@
   });
 
   function applyPicks(key: PickKey, next: string[]) {
+    giveRoomBack(key);
     savePick(sharedState, key, next);
     updateSharedFilterOptions();
     Filters.saveState(sharedState);
@@ -720,7 +753,7 @@
     page = Filters.currentPage();
     Filters.loadStateFromServer().then((got) => {
       if (page !== Filters.currentPage()) return;
-      if (got) Filters.applyServerState(sharedState, got);
+      if (got) applyServerCopy(got);
       applyTitle();
       if (got && Filters.hasTouched()) Filters.saveState(sharedState);
       hideDependencyDashboard =
@@ -882,6 +915,13 @@
       font-size: 0.78125rem;
       color: var(--ink-3);
       margin: 0 0 16px;
+    }
+    .under-bar.on-room {
+      display: grid;
+      align-items: start;
+    }
+    .under-bar.on-room > * {
+      grid-area: 1 / 1;
     }
     .filtered-note {
       display: flex;
@@ -1325,16 +1365,22 @@
         </div>
       </div>
 
-      <!-- Saved picks not offered here (#1620), under the bar as on the list pages. -->
-      <div hidden={id === "api-limits"}>
-        <HeldPicks picks={heldList} onclear={releaseHeldPick} />
-      </div>
-
       <FilterSheet />
 
-      <!-- Always in the page, so a screen reader hears the note arrive. -->
-      <div class="filtered-note">
-        <p role="status">{awaiting ? "" : filteredNote}</p>
+      <!-- Saved picks not offered here (#1620), under the bar as on the list pages. -->
+      <div class={["under-bar", noteOnRoom && "on-room"]}>
+        <div hidden={id === "api-limits"}>
+          <HeldPicks
+            picks={heldList}
+            room={heldRoom}
+            onclear={releaseHeldPick}
+          />
+        </div>
+
+        <!-- Always in the page, so a screen reader hears the note arrive. -->
+        <div class="filtered-note">
+          <p role="status">{awaiting ? "" : filteredNote}</p>
+        </div>
       </div>
 
       <div class="insights-cards">

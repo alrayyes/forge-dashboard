@@ -12,22 +12,36 @@
 
   let {
     picks,
+    room = [],
     onclear,
   }: {
     // The picks still held, in the order to say them.
     picks: HeldPick[];
+    // Picks that may be held: their lines take their room unseen until then,
+    // so nothing below moves (#9019).
+    room?: HeldPick[];
     // The reader chose Clear on one; the page drops it and hands over the rest.
     onclear: (pick: HeldPick) => void;
   } = $props();
 
   let note: HTMLDivElement | undefined = $state();
 
+  const idOf = (pick: HeldPick) => `${pick.group}.${pick.key}`;
+  const held = $derived(new Set(picks.map(idOf)));
+  const lines = $derived([
+    ...picks,
+    ...room.filter((pick) => !held.has(idOf(pick))),
+  ]);
+
   // A gentle place to land once a Clear button is gone: the next one, or the
   // note itself (not a text box, so a phone keeps its keyboard down).
   async function clear(pick: HeldPick) {
     onclear(pick);
     await tick();
-    (note?.querySelector<HTMLElement>(".held-pick-clear") ?? note)?.focus();
+    const next = note?.querySelector<HTMLElement>(
+      ".held-pick:not(.held-room) .held-pick-clear",
+    );
+    (next ?? note)?.focus();
   }
 </script>
 
@@ -38,18 +52,31 @@
   tabindex="-1"
   bind:this={note}
 >
-  {#each picks as pick (`${pick.group}.${pick.key}`)}
-    <p class="held-pick">
-      <span>{heldPickNote(pick)}</span>
-      <button
-        type="button"
-        class="held-pick-clear"
-        aria-label={heldPickClearLabel(pick)}
-        onclick={() => clear(pick)}
+  {#each lines as pick (idOf(pick))}
+    {#if held.has(idOf(pick))}
+      <p class="held-pick">
+        <span>{heldPickNote(pick)}</span>
+        <button
+          type="button"
+          class="held-pick-clear"
+          aria-label={heldPickClearLabel(pick)}
+          onclick={() => clear(pick)}
+        >
+          Clear
+        </button>
+      </p>
+    {:else}
+      <!-- Hidden inline: a rule would be inlined into every page's document. -->
+      <p
+        class="held-pick held-room"
+        style:visibility="hidden"
+        aria-hidden="true"
+        inert
       >
-        Clear
-      </button>
-    </p>
+        <span>{heldPickNote(pick)}</span>
+        <button type="button" class="held-pick-clear">Clear</button>
+      </p>
+    {/if}
   {/each}
 </div>
 
