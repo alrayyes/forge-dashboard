@@ -45,7 +45,7 @@ func handleGitHubWebhook(appCtx context.Context, store *settings.Store, service 
 // themselves, which the board says nothing about.
 func quietOwnQueueExit(c *dashboard.RepoChange, login string) {
 	e := c.QueueExit
-	e.Quiet = e.Reason == dashboard.MergeQueueRemoved && login != "" && strings.EqualFold(e.By, login)
+	e.Quiet = e.RemovedBy(login)
 }
 
 // handleForgejoWebhook verifies a Forgejo repository webhook delivery and

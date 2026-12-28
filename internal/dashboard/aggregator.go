@@ -282,6 +282,7 @@ type Aggregator struct {
 	reviewRequests    ReviewRequestRecorder
 	observer          func(Snapshot)
 	securityAlerts    SecurityAlertRecorder
+	ownLogin          func(ctx context.Context, forge Forge) string
 }
 
 // WithCIPollInterval sets the base interval PollCI spaces its polls from,
@@ -785,6 +786,7 @@ func (a *Aggregator) fetchRepo(ctx context.Context, refresher RepoRefresher, for
 		var branchOK bool
 		prs, issues, err := refresher.FetchRepo(tallied, owner, name, fullName)
 		if err == nil {
+			a.explainQueueExits(tallied, forge, prs)
 			branch, branchOK = a.fetchMainBranch(tallied, refresher, forge, owner, name, fullName)
 		}
 		// Charged for the read alone, failed or not, before the merge goes on
@@ -1167,6 +1169,7 @@ func (a *Aggregator) fetchOne(ctx, fetchCtx context.Context, f *flight, src Sour
 	func() {
 		defer a.fetching[f.i].Store(false)
 		res = src.Fetch(a.reportingHookChecks(fetchCtx))
+		a.explainQueueExits(fetchCtx, src.Forge(), res.PullRequests)
 	}()
 	a.logFetchOutcome(!f.in(flightWaited) || fetchCtx.Err() != nil, f, src.Forge(), res)
 	if f.deliver(answers, res) == flightLeft {

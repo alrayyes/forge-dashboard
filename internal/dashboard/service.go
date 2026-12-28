@@ -122,6 +122,8 @@ type Service struct {
 	hidden HiddenPullRequestLister
 	// failures is nil until SetRefreshFailureRecorder is called.
 	failures RefreshFailureRecorder
+	// ownLogin is nil until SetOwnLogins is called.
+	ownLogin func(context.Context, Forge) string
 	// hookFailures is nil until SetHookFailureRecorder is called.
 	hookFailures HookFailureRecorder
 	// heldRefreshes is nil until SetHeldRefreshRecorder is called.
@@ -229,6 +231,15 @@ func (s *Service) SetRefreshFailureRecorder(r RefreshFailureRecorder) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.failures = r
+}
+
+// SetOwnLogins makes every Aggregator this Service builds from here on ask
+// login whose removal from a merge queue is the viewer's own (#8765). Call
+// once, before the first Ensure.
+func (s *Service) SetOwnLogins(login func(context.Context, Forge) string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.ownLogin = login
 }
 
 // SetHookFailureRecorder makes every Aggregator this Service builds from here
@@ -685,8 +696,8 @@ func (s *Service) startLocked(ctx context.Context, sources []Source, extra ...Ag
 	if s.reviewRequests != nil {
 		opts = append(opts, WithReviewRequestRecorder(s.reviewRequests))
 	}
-	// A nil recorder or observer leaves the option a no-op.
-	opts = append(opts, WithSnapshotObserver(s.observer), WithSecurityAlertRecorder(s.securityAlerts))
+	// A nil recorder, observer or lookup leaves the option a no-op.
+	opts = append(opts, WithSnapshotObserver(s.observer), WithSecurityAlertRecorder(s.securityAlerts), WithOwnLogins(s.ownLogin))
 	if s.automationWrites != nil {
 		opts = append(opts, WithAutomationWriteRecorder(s.automationWrites))
 	}

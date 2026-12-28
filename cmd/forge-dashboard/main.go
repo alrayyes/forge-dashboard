@@ -496,12 +496,12 @@ func run() error {
 	deps.ForgejoOAuth.SetRenewalRecorder(renewalFailureEvents{serverEvents})
 	deps.GitHubOAuth.SetRenewalRecorder(renewalFailureEvents{serverEvents})
 	// Read at the time of each request, so a login saved later is seen.
-	pushService.SetOwnLogins(func(ctx context.Context, forge dashboard.Forge) string {
+	ownLogin := func(ctx context.Context, forge dashboard.Forge) string {
 		return api.OwnLogin(ctx, deps, forge)
-	})
-	ownPRs := newOwnPRNotify(settingsStore, pushService, func(ctx context.Context, forge dashboard.Forge) string {
-		return api.OwnLogin(ctx, deps, forge)
-	})
+	}
+	pushService.SetOwnLogins(ownLogin)
+	service.SetOwnLogins(ownLogin)
+	ownPRs := newOwnPRNotify(settingsStore, pushService, ownLogin)
 	deployments := newDeploymentNotify(settingsStore, pushService, processStart)
 	service.SetSnapshotObserver(func(snap dashboard.Snapshot) {
 		ownPRs.Observe(snap)
