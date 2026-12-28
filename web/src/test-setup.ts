@@ -1,6 +1,7 @@
 /// <reference types="bun" />
 import { beforeEach } from 'bun:test';
 import { releaseAllHeld, resetModuleState, resetTouched } from './lib/filters';
+import { resetForgeCapabilities } from './lib/forges';
 import { resetLeave } from './lib/settings-leave';
 
 // The filters module keeps state between tests: which keys the user touched,
@@ -15,6 +16,12 @@ export function resetFilterState(): void {
 }
 
 beforeEach(resetFilterState);
+
+// What reads taught about the forges is module state too, in the order it was
+// taught: a file that left forgejo behind reordered the forges another file
+// expected (#8945). A test that needs forges teaches them in its own
+// beforeEach, which runs after this one.
+beforeEach(resetForgeCapabilities);
 
 // Leaving on purpose and signing out are module state the same way: a test
 // that sets either changed the first test of the next file (#6702). Every

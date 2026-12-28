@@ -17,6 +17,11 @@ import {
   type SharedFilterState,
   touchKey,
 } from './lib/filters';
+import {
+  forgeIds,
+  registerForgeCapabilities,
+  resetForgeCapabilities,
+} from './lib/forges';
 import { allowLeaving, leaveAllowed } from './lib/settings-leave';
 import { resetFilterState } from './test-setup';
 
@@ -27,7 +32,10 @@ describe('the unit test preload', () => {
   // The last test leaves its state behind too, and nothing follows it in this
   // file. Clear it here, so the next file starts clean with or without the
   // preload (#4214).
-  afterAll(resetFilterState);
+  afterAll(() => {
+    resetFilterState();
+    resetForgeCapabilities();
+  });
   // Every test here leaves state behind, then the next one checks it is gone.
   // Hooks run preload first, so only the preload can make this pass. It holds
   // in any order, since each test but the first follows a leaving one.
@@ -38,10 +46,12 @@ describe('the unit test preload', () => {
       'shared',
       'author',
     );
+    registerForgeCapabilities([{ forge: 'forgejo' }]);
   });
   beforeEach(() => {
     expect(hasTouched()).toBe(false);
     expect(heldPicks()).toHaveLength(0);
+    expect(forgeIds()).toEqual([]);
   });
 
   test('clears touched keys and held picks', () => {
