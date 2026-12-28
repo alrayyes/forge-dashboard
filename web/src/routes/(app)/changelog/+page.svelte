@@ -90,7 +90,7 @@
     list.map((r) => ({ ...r, notes: readableNotes(r.notes) }));
 
   // The older releases are read on the first request for them (#8706).
-  let readingOlder = false;
+  let readingOlder = $state(false);
   async function showOlder() {
     const wanted = visibleCount + PAGE_SIZE;
     if (releases.length < Math.min(wanted, total)) {
@@ -486,11 +486,20 @@
       type="button"
       class="more-releases"
       id="more-releases"
+      aria-busy={readingOlder}
+      aria-disabled={readingOlder}
       onclick={showOlder}
     >
-      Show {Math.min(PAGE_SIZE, hiddenCount)} older releases ({hiddenCount} more)
+      {#if readingOlder}
+        Loading older releases…
+      {:else}
+        Show {Math.min(PAGE_SIZE, hiddenCount)} older releases ({hiddenCount} more)
+      {/if}
     </button>
   {/if}
+  <p class="sr-only" role="status">
+    {readingOlder ? "Loading older releases…" : ""}
+  </p>
   {#if olderFailed}
     <p class="status error older-failed" role="alert">
       Could not load older releases.

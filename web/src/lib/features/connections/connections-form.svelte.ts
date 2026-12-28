@@ -71,6 +71,8 @@ export class ConnectionsForm {
   statusKind = $state<'' | 'error' | 'ok'>('');
   // One write at a time: a Save, or a change to the GitHub App.
   appBusy = $state(false);
+  // The first settings read failed, so none are on their way.
+  readFailed = $state(false);
   // Typed in the Forgejo sign-in fields, so a GitHub sign-in would lose it.
   typedForgejo = $state(false);
   // Set by the section: the question asked before another instance is saved.
@@ -251,6 +253,7 @@ export class ConnectionsForm {
 
   // The first settings read failed, so nothing here may be saved.
   notLoaded(message: string) {
+    this.readFailed = true;
     this.status = message;
     this.statusKind = 'error';
   }

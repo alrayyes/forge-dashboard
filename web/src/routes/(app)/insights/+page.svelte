@@ -1747,7 +1747,13 @@
             </div>
           </div>
 
-          <ActionsAllowanceCard after={answered()} {signedOut} />
+          <ActionsAllowanceCard
+            after={answered()}
+            offered={lastSnapshot.forges.some(
+              (f) => f.capabilities?.actionsAllowance,
+            )}
+            {signedOut}
+          />
         {/if}
       </div>
     {/snippet}

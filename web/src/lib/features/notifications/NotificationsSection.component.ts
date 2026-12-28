@@ -379,3 +379,22 @@ test('turning it off forgets this device', async () => {
   expect(requests.some((r) => r.method === 'DELETE')).toBe(true);
   expect(d.unsubscribe).toHaveBeenCalled();
 });
+
+test('a device that is on holds a placeholder while its choices are read', async () => {
+  const { d } = deps({ request: () => new Promise(() => {}) });
+  document.body.appendChild(root);
+  shown = mount(NotificationsSection, {
+    target: root,
+    props: {
+      deps: { ...d, permission: () => 'granted' },
+      env: { supported: true, subscribed: true },
+    },
+  });
+  await vi.waitFor(() =>
+    expect(
+      root.querySelector('[aria-busy="true"] [data-testid="list-skeleton"]'),
+    ).toBeTruthy(),
+  );
+  await vi.waitFor(() => expect(text()).toContain('Loading your choices…'));
+  await clean();
+});

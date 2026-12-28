@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
+  import LoadingRows from "#lib/LoadingRows.svelte";
   import { CONFIRM_GUARD_MS } from "#lib/confirm-arm.js";
   import ConnectionActions from "./ConnectionActions.svelte";
   import ConnectionButton from "./ConnectionButton.svelte";
@@ -1161,6 +1162,9 @@
     to try again.
   </p>
 {:else}
+  <div aria-busy="true">
+    <LoadingRows message="Loading the GitHub App…" />
+  </div>
   <!-- Here from the start, so that what it says once removed is announced. It
      is not role=status: the Connections cards' own status lines come first. -->
   <p class="done" aria-live="polite" tabindex="-1" bind:this={doneLine}>

@@ -1737,3 +1737,19 @@ for (const [why, check, says] of [
       .not.toBeInTheDocument();
   });
 }
+
+test('the app section holds a placeholder while it is read', async () => {
+  const original = window.fetch;
+  window.fetch = (() =>
+    new Promise<Response>(() => {})) as unknown as typeof fetch;
+  restore = () => {
+    window.fetch = original;
+  };
+  const { container } = await render(GitHubAppCard);
+  expect(
+    container.querySelector('[aria-busy="true"] [data-testid="list-skeleton"]'),
+  ).toBeTruthy();
+  await expect
+    .element(page.getByText('Loading the GitHub App…'))
+    .toBeInTheDocument();
+});

@@ -10,6 +10,7 @@
   } from "#lib/features/connections/index.js";
   import { PasskeysCard } from "#lib/features/integrations/index.js";
   import LinkedAccounts from "#lib/LinkedAccounts.svelte";
+  import LoadingRows from "#lib/LoadingRows.svelte";
   import { keepPicture } from "#lib/session-state.svelte.js";
   import SignedInCard from "#lib/SignedInCard.svelte";
   import CardStyles from "#lib/ui/CardStyles.svelte";
@@ -21,6 +22,8 @@
   let settings = $state<Schema<"SettingsResponse">>();
   let passkeys = $state<number | null>(null);
   let failed = $state("");
+  let userFailed = $state(false);
+  let settingsFailed = $state(false);
   let signInReturn = $state<SignInReturn | null>(null);
 
   // The header draws its picture from what this page holds.
@@ -42,7 +45,7 @@
     return res.json();
   }
 
-  const couldNotRead = (what: string) => () => {
+  const couldNotRead = (what: string) => {
     failed = `Could not load ${what}. Reload the page to try again.`;
   };
 
@@ -54,10 +57,16 @@
     }
     read<Schema<"SessionUser">>("/api/v1/auth/session")
       .then((got) => (user = got))
-      .catch(couldNotRead("who is signed in"));
+      .catch(() => {
+        userFailed = true;
+        couldNotRead("who is signed in");
+      });
     read<Schema<"SettingsResponse">>("/api/v1/settings")
       .then(keep)
-      .catch(couldNotRead("the linked accounts"));
+      .catch(() => {
+        settingsFailed = true;
+        couldNotRead("the linked accounts");
+      });
   });
 </script>
 
@@ -76,6 +85,11 @@
   <p class="problem" role="alert">{failed}</p>
   {#if user}
     <SignedInCard {user} settings={settings ?? null} />
+  {:else if !userFailed}
+    <div class="card" id="signed-in" aria-busy="true">
+      <h2>Signed in as</h2>
+      <LoadingRows message="Loading who is signed in…" rows={1} />
+    </div>
   {/if}
   <PasskeysCard
     onlyWayReason={onlyWay === "passkey" ? onlyWayReason("passkey") : ""}
@@ -83,6 +97,11 @@
   />
   {#if settings}
     <LinkedAccounts {settings} {onlyWay} {signInReturn} onsettings={keep} />
+  {:else if !settingsFailed}
+    <div class="card" id="linked-accounts" aria-busy="true">
+      <h2>Linked accounts</h2>
+      <LoadingRows message="Loading linked accounts…" />
+    </div>
   {/if}
 </div>
 

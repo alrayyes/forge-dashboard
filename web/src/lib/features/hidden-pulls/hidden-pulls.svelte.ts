@@ -91,6 +91,8 @@ export class HiddenPulls {
   // Whether the server has said how many are hidden: 0 means none only then.
   known = $state(false);
   open = $state(false);
+  // Whether a read of the hidden ones is under way.
+  reading = $state(false);
   status = $state.raw<{ text: string; undo?: () => void } | null>(null);
   list = $state.raw<HiddenPull[]>([]);
   // The open rows the page's filters leave, for the heading under the group.
@@ -283,6 +285,7 @@ export class HiddenPulls {
   // The hidden ones come from the same endpoint, asked for with includeHidden,
   // so there is no second list to keep in step.
   async #load() {
+    this.reading = true;
     const data: Retyped<
       'Dashboard',
       { pullRequests?: HiddenPull[] | null }
@@ -291,6 +294,7 @@ export class HiddenPulls {
     })
       .then((res) => (res.ok ? res.json() : null))
       .catch(() => null);
+    this.reading = false;
     if (!data) return;
     this.list = (data.pullRequests || []).filter((p) => p.hidden);
     flushSync();

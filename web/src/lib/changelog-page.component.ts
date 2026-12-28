@@ -200,6 +200,22 @@ test('the older releases are read only when asked for', async () => {
   expect(reads).toBe(1);
 });
 
+test('the button says the older releases are being read', async () => {
+  serveHistory(() => new Promise<Response>(() => {}) as unknown as Response);
+  await openRendered();
+  await moreReleases().click();
+
+  // The name still says what the button is for, so it stays found by it.
+  await expect
+    .element(page.getByRole('button', { name: 'Loading older releases…' }))
+    .toHaveAttribute('aria-busy', 'true');
+  expect(all('[role="status"]').map((s) => s.textContent?.trim())).toContain(
+    'Loading older releases…',
+  );
+  expect(all('.release')).toHaveLength(20);
+  expect(await violations()).toEqual([]);
+});
+
 test('an ended session on reading the older releases goes to sign-in', async () => {
   signIn.goToSignIn.mockClear();
   serveHistory(() =>

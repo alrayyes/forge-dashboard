@@ -5,11 +5,16 @@
 -->
 <script lang="ts">
   import { onMount } from "svelte";
+  import LoadingRows from "../../LoadingRows.svelte";
   import { createHiddenRows } from "../../hidden-list-rows.js";
   import { onPhone } from "../../ui/dom.js";
   import type { HiddenPulls } from "./hidden-pulls.svelte.js";
 
   let { hidden }: { hidden: HiddenPulls } = $props();
+  // Only with nothing to show yet: a reread keeps the rows.
+  const waiting = $derived(
+    hidden.open && hidden.reading && hidden.list.length === 0,
+  );
 
   let host: HTMLElement;
   let drawn: ReturnType<typeof createHiddenRows> | null = null;
@@ -104,6 +109,7 @@
   id="hidden-prs-panel"
   role="region"
   aria-labelledby="hidden-prs-heading"
+  aria-busy={waiting ? "true" : undefined}
   hidden={!hidden.open}
 >
   <h2 class="hidden-prs-heading" id="hidden-prs-heading">
@@ -133,6 +139,12 @@
   >
     No hidden pull requests match these filters.
   </p>
+  {#if waiting}
+    <!-- The panel has no padding of its own. -->
+    <div style:padding="0 12px">
+      <LoadingRows message="Loading hidden pull requests…" />
+    </div>
+  {/if}
   <div class="hidden-rows-region">
     <div class="hidden-rows" id="hidden-prs-list" bind:this={host}></div>
   </div>
