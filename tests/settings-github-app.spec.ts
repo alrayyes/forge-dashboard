@@ -31,6 +31,7 @@ const status = (over: Record<string, unknown>) => ({
   savedUnreadable: false,
   publicAddress: true,
   urls: { homepage: '', callback: '', setup: '' },
+  replacement: null,
   ...over,
 });
 

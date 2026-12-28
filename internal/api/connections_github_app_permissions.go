@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"maps"
 	"strings"
@@ -176,8 +177,16 @@ func checkSavedAppPermissions(ctx context.Context, deps Deps, appID int64, priva
 
 // readSavedApp asks GitHub who the saved app is, and says whether it answered.
 func readSavedApp(ctx context.Context, deps Deps, appID int64, privateKeyPEM string) (GitHubAppIdentity, bool) {
+	identity, err := askSavedApp(ctx, deps, appID, privateKeyPEM)
+
+	return identity, err == nil
+}
+
+// askSavedApp is readSavedApp for a caller that needs to know why GitHub
+// didn't say.
+func askSavedApp(ctx context.Context, deps Deps, appID int64, privateKeyPEM string) (GitHubAppIdentity, error) {
 	if deps.GitHubAppVerifier == nil {
-		return GitHubAppIdentity{}, false
+		return GitHubAppIdentity{}, ErrGitHubAppUnreachable
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, permissionCheckBound(deps.PermissionCheckTimeout))
@@ -189,12 +198,12 @@ func readSavedApp(ctx context.Context, deps Deps, appID int64, privateKeyPEM str
 			slog.Warn("github app: could not read the app's permissions", "error", err)
 		}
 
-		return GitHubAppIdentity{}, false
+		return GitHubAppIdentity{}, fmt.Errorf("asking GitHub about the saved app: %w", err)
 	}
 
 	deps.appPermissionOutage.recovered()
 
-	return identity, true
+	return identity, nil
 }
 
 // checkInstallationPermissions lists each saved installation with what it has

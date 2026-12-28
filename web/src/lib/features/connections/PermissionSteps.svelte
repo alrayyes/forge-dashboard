@@ -74,9 +74,9 @@
     <li>
       Link GitHub again under <a href="/account.html#linked-accounts">
         Account
-      </a>. If it is already linked, disconnect it there first, then turn sign
-      in with GitHub back on. If Disconnect is locked, add or use a passkey
-      first.
+      </a>. If it is already linked, disconnect it there first, link it, then
+      turn sign in with GitHub back on. If Disconnect is locked, add or use a
+      passkey first.
     </li>
   {/if}
 </ol>

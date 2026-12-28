@@ -282,7 +282,7 @@ notifications; it caches nothing. To turn them on, see
   ago, and a failed deploy shows what is still live, also under **Needs you**
   until the next one succeeds. Without the permission nothing is drawn. An App
   created from Settings asks for **Read and write**, which also lets the board
-  approve a waiting deployment. See
+  approve a waiting deployment; add it by hand on an older one. See
   [Read the Branches page](docs/read-the-branches-page.md) and
   [Read the Deployed line](docs/read-the-deployed-line.md).
 - **Optional: included Actions use.** With the **`Administration: Read-only`**
@@ -290,7 +290,7 @@ notifications; it caches nothing. To turn them on, see
   API and MCP report what an organization has left of this month's
   included GitHub Actions use. The **`Plan: Read-only`** account permission does
   the same for your linked personal account, and an App created from Settings asks
-  for it. See
+  for it; add it by hand on an older one. See
   [Read the GitHub Actions allowance](docs/actions-allowance.md).
 - **Optional: advisories.** Read-only access is enough. The GitHub App reads
   Dependabot alerts with **`Dependabot alerts: Read-only`**. Alerts must also be

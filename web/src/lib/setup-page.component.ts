@@ -134,6 +134,7 @@ const appStatus = (app: object | null, over = {}) => ({
   app,
   canSave: true,
   savedUnreadable: false,
+  replacement: null,
   publicAddress: true,
   urls: {
     homepage: 'https://board.example.com',

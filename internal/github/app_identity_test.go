@@ -125,3 +125,22 @@ func TestAppVerifier_InstallationPermissions_AnUnknownInstallationIsUnreachableN
 
 	require.ErrorIs(t, err, github.ErrAppUnreachable)
 }
+
+func TestAppVerifier_AccountType_ReadsThePublicAccountWithoutSigning(t *testing.T) {
+	t.Parallel()
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.EscapedPath() != "/users/acme" || r.Header.Get("Authorization") != "" {
+			http.Error(w, "unexpected request", http.StatusTeapot)
+
+			return
+		}
+		_, _ = w.Write([]byte(`{"login":"acme","type":"Organization"}`))
+	}))
+	t.Cleanup(srv.Close)
+
+	got, err := github.NewAppVerifier(srv.URL).AccountType(t.Context(), "acme")
+
+	require.NoError(t, err)
+	assert.Equal(t, "Organization", got)
+}

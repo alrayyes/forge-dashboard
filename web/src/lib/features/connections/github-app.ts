@@ -5,6 +5,7 @@
 import type { Retyped, Schema, Unchecked } from '#lib/data/api.js';
 import { hasKeyHeader } from './pem-file';
 import { wayInRefusal } from './refusal';
+import { type Replacement, replacementOf } from './replacement';
 
 type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -76,6 +77,8 @@ export type CardView = {
   // The three addresses the owner sets on GitHub when entering an app by hand,
   // from the board's configured origin. Empty when the server didn't say.
   urls: AppUrls;
+  // An unfinished replacement of the saved app.
+  replacement: Replacement | null;
 };
 
 export type AppUrls = { homepage: string; callback: string; setup: string };
@@ -414,6 +417,7 @@ export function viewOf(body: unknown): CardView | null {
     canSave: body.canSave === true,
     publicAddress: body.publicAddress === true,
     urls: urlsOf(body.urls),
+    replacement: replacementOf(body.replacement),
   };
 }
 

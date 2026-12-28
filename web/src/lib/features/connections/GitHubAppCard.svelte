@@ -5,12 +5,22 @@
   import ConnectionButton from "./ConnectionButton.svelte";
   import { type AppReturn, appReturn } from "./create-app.js";
   import GitHubAppCreate from "./GitHubAppCreate.svelte";
+  import GitHubAppReplace from "./GitHubAppReplace.svelte";
+  import GitHubAppReplaceNote from "./GitHubAppReplaceNote.svelte";
   import GitHubAppSteps from "./GitHubAppSteps.svelte";
   import { readPemFile } from "./pem-file.js";
   import PermissionRows from "./PermissionRows.svelte";
   import PermissionSteps from "./PermissionSteps.svelte";
   import GitHubAppInstallations from "./GitHubAppInstallations.svelte";
   import WarningNote from "./WarningNote.svelte";
+  import {
+    goneRemoveConfirmation,
+    offGitHub,
+    replacedNotice,
+    replacementReturn,
+    takeReplaced,
+  } from "./replacement.js";
+  import { cancelReplacement, checkReplacement } from "./replacement-api.js";
   import { returnSearch } from "./return.js";
   import {
     type AppField,
@@ -103,9 +113,114 @@
     oldSignIn: "",
   });
 
+  // Replacing the app with a new one: which step is open.
+  let replaceStep = $state<"" | "confirm" | "delete" | "create">("");
+  let deleteButton = $state<HTMLButtonElement>();
+  let cancelling = $state(false);
+  let search = $state("");
+  const gone = $derived(offGitHub(view?.replacement));
+  // The finish button is running the check the board has not yet recorded.
+  let finishing = $state(false);
+  const replacementEnding = $derived(
+    view?.replacement ? replacementReturn(search) : null,
+  );
+
+  function show(next: CardView) {
+    const dropped =
+      !view?.replacement?.oldAppGone && (next.replacement?.oldAppGone ?? false);
+    view = next;
+    onapp?.(next);
+    if (dropped) {
+      hookFailure = "";
+      formFor = "";
+      onchange?.();
+    }
+  }
+
+  function openReplace() {
+    error = "";
+    done = "";
+    replaceStep = "confirm";
+  }
+
+  async function goToStep(next: "delete" | "create" | "") {
+    replaceStep = next;
+    if (next) return;
+    await tick();
+    if (deleteButton) deleteButton.focus();
+    else focusTitle();
+  }
+
+  async function kept() {
+    done = "Nothing was changed.";
+    await goToStep("");
+  }
+
+  async function cancelUnfinished() {
+    if (cancelling) return;
+    error = "";
+    done = "";
+    cancelling = true;
+    onbusy?.(true);
+    const result = await cancelReplacement();
+    if (result.kind === "signed-out") {
+      goToSignIn();
+      return;
+    }
+    cancelling = false;
+    onbusy?.(false);
+    if (result.kind !== "ok") {
+      error = "The replacement could not be cancelled. Try again.";
+      return;
+    }
+    show(result.view);
+    done = "Nothing was changed.";
+    await tick();
+    focusTitle();
+  }
+
+  const FINISH_REFUSALS = {
+    unreachable: "Couldn't check with GitHub, so nothing has changed.",
+    refused:
+      "GitHub sign-in is your only way in. Add a passkey or allow another account first.",
+    failed: "The replacement could not be finished. Try again.",
+  };
+
+  // Creating the new app waits for the check that drops the old one.
+  async function finishUnfinished() {
+    if (finishing || !view?.app) return;
+    error = "";
+    done = "";
+    if (view.replacement?.oldAppGone) {
+      replaceStep = "create";
+      return;
+    }
+    const { name } = view.app;
+    finishing = true;
+    onbusy?.(true);
+    const result = await checkReplacement();
+    if (result.kind === "signed-out") {
+      goToSignIn();
+      return;
+    }
+    if (result.kind === "exists") {
+      const read = await readGitHubApp();
+      if (read.kind === "read") show(read.view);
+    }
+    finishing = false;
+    onbusy?.(false);
+    if (result.kind === "ok") {
+      show(result.view);
+      replaceStep = "create";
+    } else if (result.kind === "exists") {
+      error = `GitHub still has ${name}, so nothing has changed.`;
+    } else error = FINISH_REFUSALS[result.kind];
+  }
+
   onMount(async () => {
     // Before the read, so a failed read still says how the way back ended.
-    back = appReturn(returnSearch());
+    search = returnSearch();
+    back = appReturn(search);
     const read = await readGitHubApp();
     if (read.kind === "signed-out") {
       goToSignIn();
@@ -114,8 +229,16 @@
     if (read.kind === "read") {
       view = read.view;
       onapp?.(read.view);
+      sayReplaced(read.view);
     } else readFailed = true;
   });
+
+  // Back from GitHub with a new app in the place of the one being replaced.
+  function sayReplaced(read: CardView) {
+    if (!read.app || read.replacement || back.message) return;
+    const old = takeReplaced(read.app);
+    if (old) done = replacedNotice(old, read.app.name);
+  }
 
   // What is removed: the saved app, or the one that can't be opened.
   const target = $derived({ name: view?.app?.name ?? null });
@@ -130,7 +253,9 @@
   const confirmation = $derived(
     confirming === "different"
       ? differentAppConfirmation(view?.app?.name ?? "")
-      : removeConfirmation(target),
+      : gone
+        ? goneRemoveConfirmation(target.name ?? "the app")
+        : removeConfirmation(target),
   );
 
   // The form for an app entered by hand. The secrets are write-only: they
@@ -159,6 +284,14 @@
   const retrying = $derived(formFor === "webhook");
   const replacing = $derived(formFor === "replace");
   const moving = $derived(formFor === "different");
+  const replaceable = $derived(
+    !!view?.app &&
+      view.canSave &&
+      !view.unreadable &&
+      !locked &&
+      !embedded &&
+      !formFor,
+  );
   let replaceButton = $state<HTMLButtonElement>();
   let differentButton = $state<HTMLButtonElement>();
   let differentHeading = $state<HTMLElement>();
@@ -418,8 +551,9 @@
       return;
     }
     hookFailure = "";
-    // A form left open was about the app that is gone.
+    // A form or step left open was about the app that is gone.
     formFor = "";
+    replaceStep = "";
     view = result.view;
     onapp?.(result.view);
     done = removedNotice(result);
@@ -650,6 +784,8 @@
     if (e.key !== "Escape" || busy || saving || creating) return;
     if (!scope?.contains(e.target as Node)) return;
     if (confirming) cancel();
+    else if (replaceStep === "confirm" || replaceStep === "create")
+      goToStep("");
     else if (entering && !moving) stopEntering();
     else if (formFor && view?.app) stopForm();
   }}
@@ -661,13 +797,44 @@
       <h3 tabindex="-1" bind:this={heading}>GitHub App</h3>
     {/if}
 
-    {#if back.message}
+    {#if replacementEnding}
+      <p
+        class="problem"
+        role="alert"
+        tabindex="-1"
+        {@attach (el) => el.focus()}
+      >
+        {replacementEnding.message}
+        {#if replacementEnding.deleteNewApp && view.replacement?.appsUrl}
+          <a
+            href={view.replacement.appsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Open your GitHub Apps (opens in a new tab)
+          </a>
+        {/if}
+      </p>
+    {:else if back.message}
       <p class="problem" role="alert">
         {back.message}
         {#if movable && !locked}It is under Use a different app.{/if}
       </p>
     {/if}
     {@render oldSignIn()}
+    {#if view.app && view.replacement && !locked && !confirming && !replaceStep}
+      <GitHubAppReplaceNote
+        name={view.app.name}
+        {gone}
+        busy={cancelling}
+        {finishing}
+        disabled={blocked}
+        bind:removeButton
+        onfinish={finishUnfinished}
+        onremove={() => open("remove")}
+        oncancel={cancelUnfinished}
+      />
+    {/if}
     {#if back.webhookNotSet}
       <p class="note">
         The app was created and saved, but GitHub's webhook could not be set, so
@@ -686,7 +853,7 @@
       </p>
     {/if}
 
-    {#if view.app}
+    {#if view.app && !gone}
       <p class="connection-status app-name">
         <strong>{view.app.name}</strong>
       </p>
@@ -839,7 +1006,21 @@
       {/if}
     {/if}
 
-    {#if confirming}
+    {#if replaceStep && view.app && !confirming}
+      <GitHubAppReplace
+        step={replaceStep}
+        {view}
+        {returnTo}
+        {blocked}
+        onstep={goToStep}
+        onview={show}
+        oncancelled={kept}
+        onbusy={(value) => {
+          creating = value;
+          onbusy?.(value);
+        }}
+      />
+    {:else if confirming}
       <div class="confirmation" id="github-app-confirm-text">
         <h4>{confirmation.heading}</h4>
         {#each confirmation.paragraphs as paragraph (paragraph)}
@@ -872,8 +1053,17 @@
           You can change this app in Settings once the board is yours.
         </p>
       {/if}
-    {:else if removable || (movable && !moving)}
+    {:else if !gone && (replaceable || removable || (movable && !moving))}
       <ConnectionActions>
+        {#if replaceable}
+          <ConnectionButton
+            label="Delete and recreate app"
+            busyLabel="Delete and recreate app"
+            disabled={blocked}
+            bind:element={deleteButton}
+            onclick={openReplace}
+          />
+        {/if}
         {#if movable && !moving}
           <ConnectionButton
             label="Use a different app"

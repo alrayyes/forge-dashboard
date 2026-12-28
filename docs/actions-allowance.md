@@ -28,11 +28,11 @@ installation's page:
 For your own account:
 
 1. Under **Account permissions**, set **Plan** to **Read-only** and save.
-   An App made from Settings already asks for it.
-2. If you added it, authorize the App again, or the permission has no effect.
-   GitHub sends no email. Already linked? Disconnect GitHub on **Account**, link
-   it, then turn [sign in with GitHub](sign-in-with-a-forge-account.md) back on.
-   If **Disconnect** is locked, add or use a passkey first.
+   An App made from Settings asks for it; add it to an older one.
+2. If you added it, authorize the App again. GitHub sends no email. Already
+   linked? Disconnect GitHub on **Account**, link it, then turn
+   [sign in with GitHub](sign-in-with-a-forge-account.md) back on. If
+   **Disconnect** is locked, add or use a passkey first.
 3. Install the App on your account, and
    [link that account](connect-github.md#link-your-account).
 
