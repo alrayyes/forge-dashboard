@@ -114,7 +114,11 @@
       </li>
     {/each}
   </ul>
-  <p class="empty-state" id="ignored-titles-empty" hidden={titles.length > 0}>
+  <p
+    class="empty-state"
+    id="ignored-titles-empty"
+    hidden={disabled || titles.length > 0}
+  >
     No titles are ignored. Add a pattern to leave matching issues out.
   </p>
   <div class="field" id="ignored-pattern-field">

@@ -298,3 +298,24 @@ test("each card heading leads with its forge's mark, also when the read lands la
   resetDashboardRead();
   resetForgeCapabilities();
 });
+
+test('both cards hold a placeholder while the settings are read', async () => {
+  const { container } = await render(ConnectionsCards, base);
+  const busy = container.querySelectorAll('.card[aria-busy="true"]');
+  expect(busy).toHaveLength(2);
+  for (const card of busy)
+    expect(card.querySelector('[data-testid="list-skeleton"]')).toBeTruthy();
+  for (const forge of ['GitHub', 'Forgejo'])
+    await expect
+      .element(page.getByText(`Loading the ${forge} connection…`))
+      .toBeInTheDocument();
+});
+
+test('settings that could not be read leave no placeholder', async () => {
+  const { container } = await render(ConnectionsCards, {
+    ...base,
+    readFailed: true,
+  });
+  expect(container.querySelector('[aria-busy="true"]')).toBeNull();
+  expect(container.querySelector('[data-testid="list-skeleton"]')).toBeNull();
+});

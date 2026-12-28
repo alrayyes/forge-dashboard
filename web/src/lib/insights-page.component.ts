@@ -2936,12 +2936,22 @@ const everyState = [
   { account: 'demo-user', status: 'personal_account' },
 ];
 
+// The card reads the capability, never the forge's name.
+const allowanceForge = {
+  ...forgeRow('foundry'),
+  capabilities: { actionsAllowance: true },
+};
+
 async function openAllowance(
   answer: object[] | 'fails',
   { width = 1280 } = {},
 ) {
   serveAllowance(answer);
-  await open({ tab: 'api-limits', forges: [forgeRow('github')], width });
+  await open({ tab: 'api-limits', forges: [allowanceForge], width });
+  // Past the placeholder: the card is no longer being read.
+  await expect
+    .poll(() => document.querySelector('.tabpanel .card[aria-busy="true"]'))
+    .toBeNull();
 }
 
 test('the allowance card shows what is left for each account, with a bar', async () => {
@@ -3031,7 +3041,7 @@ test('a later read that fails keeps the earlier figures', async () => {
   window.fetch = failing as unknown as typeof fetch;
   settleDashboardRead({
     generatedAt: new Date(Date.now() + 60_000).toISOString(),
-    forges: [forgeRow('github')],
+    forges: [allowanceForge],
     pullRequests: [],
     issues: [],
     repos: [],
@@ -3067,3 +3077,90 @@ test.each([
     }
   },
 );
+
+// ---- The allowance while it is read (#8986) ----
+
+const skeletonIn = (root?: Element) =>
+  root?.querySelector<HTMLElement>('[data-testid="list-skeleton"]');
+const allowanceStatus = () =>
+  all('.tabpanel [role="status"]')
+    .map((el) => el.textContent?.trim())
+    .find((t) => t?.includes('Actions allowance'));
+
+// Holds the allowance read until the returned function answers it.
+function holdAllowance() {
+  let answer!: (accounts: object[] | 'fails') => void;
+  const gate = new Promise<object[] | 'fails'>((resolve) => {
+    answer = resolve;
+  });
+  window.fetch = (async (input: RequestInfo | URL) => {
+    if (String(input) !== '/api/v1/actions-allowance')
+      return new Response('{}', { status: 404 });
+    const got = await gate;
+    return got === 'fails'
+      ? new Response('{}', { status: 500 })
+      : Response.json({ month: '2026-12', accounts: got });
+  }) as typeof fetch;
+  return answer;
+}
+
+test('while the allowance is read its card holds a placeholder and says so', async () => {
+  holdAllowance();
+  await open({ tab: 'api-limits', forges: [allowanceForge] });
+  await expect.poll(allowanceCard).toBeTruthy();
+  const card = allowanceCard() as HTMLElement;
+  expect(card.querySelector('h2')?.textContent).toBe(
+    'GitHub Actions allowance',
+  );
+  expect(card.getAttribute('aria-busy')).toBe('true');
+  await expect
+    .poll(allowanceStatus)
+    .toBe('Loading the GitHub Actions allowance…');
+  await expect.poll(() => getComputedStyle(card).visibility).toBe('visible');
+  expect(skeletonIn(card)).toBeTruthy();
+  expect(await axeViolations()).toEqual([]);
+});
+
+test('nothing of the placeholder is painted or said within 200 ms', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  holdAllowance();
+  await open({ tab: 'api-limits', forges: [allowanceForge] });
+  flushSync();
+  const card = allowanceCard() as HTMLElement;
+  // The paint waits in CSS, which fake timers do not move.
+  expect(getComputedStyle(card).animationDelay).toBe('0.2s');
+  expect(getComputedStyle(card).visibility).toBe('hidden');
+  expect(allowanceStatus()).toBeUndefined();
+  vi.advanceTimersByTime(200);
+  flushSync();
+  expect(allowanceStatus()).toBe('Loading the GitHub Actions allowance…');
+});
+
+test.each([
+  ['no account', []],
+  ['a failed read', 'fails'],
+] as const)('%s leaves no card behind the placeholder', async (_, got) => {
+  const answer = holdAllowance();
+  await open({ tab: 'api-limits', forges: [allowanceForge] });
+  await expect.poll(allowanceCard).toBeTruthy();
+  answer(got as object[] | 'fails');
+  await expect.poll(allowanceCard).toBeUndefined();
+});
+
+test('the figures replace the placeholder', async () => {
+  const answer = holdAllowance();
+  await open({ tab: 'api-limits', forges: [allowanceForge] });
+  await expect.poll(allowanceCard).toBeTruthy();
+  answer([leftOf('demo-good', 4.56)]);
+  await expect.poll(() => allowanceItem('demo-good')).toBeTruthy();
+  const card = allowanceCard() as HTMLElement;
+  expect(card.getAttribute('aria-busy')).toBeNull();
+  expect(skeletonIn(card)).toBeFalsy();
+  expect(allowanceStatus()).toBeUndefined();
+});
+
+test('a board where no forge has an allowance draws no placeholder', async () => {
+  holdAllowance();
+  await open({ tab: 'api-limits', forges: [forgeRow('foundry')] });
+  expect(allowanceCard()).toBeUndefined();
+});

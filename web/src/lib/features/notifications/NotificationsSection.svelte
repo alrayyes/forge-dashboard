@@ -8,6 +8,7 @@ a test passes in.
 -->
 <script lang="ts">
   import { onMount } from "svelte";
+  import LoadingRows from "../../LoadingRows.svelte";
   import Switch from "../../ui/Switch.svelte";
   import { goToSignIn } from "../../data/sign-in.js";
   import { browserDeps, pushSupported } from "./browser-deps.js";
@@ -55,6 +56,7 @@ a test passes in.
   let testing = $state(false);
 
   const view = $derived(facts ? cardState(facts) : null);
+  const readingChoices = $derived(view === "on" && !choices && !choiceNote);
   const heard = EVENT_CHOICES.filter((c) => c.heard);
 
   function browser(): Deps {
@@ -170,7 +172,11 @@ a test passes in.
   );
 </script>
 
-<div class="card" id="notifications-card">
+<div
+  class="card"
+  id="notifications-card"
+  aria-busy={readingChoices ? "true" : undefined}
+>
   <h2>Notifications</h2>
   <p class="field-hint">
     Hear about the things that need you while the board is closed.
@@ -226,6 +232,9 @@ a test passes in.
       {:else if view === "asking"}
         <p role="status">Waiting for your answer to the browser’s question.</p>
       {:else if view === "on"}
+        {#if readingChoices}
+          <LoadingRows message="Loading your choices…" />
+        {/if}
         {#if choices}
           <h3>Tell me when</h3>
           {#each EVENT_CHOICES as choice (choice.key)}

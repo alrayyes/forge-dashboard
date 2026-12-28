@@ -77,3 +77,8 @@ test('disables the controls while settings load and shows the note', async () =>
     .toBeDisabled();
   await expect.element(page.getByRole('status')).toHaveTextContent('Saved');
 });
+
+test('says nothing about ignored titles before the settings are read', async () => {
+  await render(IssuesSection, { ...base, disabled: true });
+  expect(document.getElementById('ignored-titles-empty')?.hidden).toBe(true);
+});

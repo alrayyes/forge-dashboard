@@ -184,16 +184,21 @@ func resolveActionsAllowanceExcept(ctx context.Context, deps Deps, skip func(set
 		return actionsAllowance{}, fmt.Errorf("list installations: %w", err)
 	}
 
-	warmUpAggregator(ctx, deps)
-	deps.Service.WaitFirstRefresh(ctx, deps.firstLoadWait())
-	public := publicGitHubRepos(deps.Service.Get().Repos)
-
 	shown := make([]settings.Installation, 0, len(stored))
 	for _, in := range stored {
 		if in.Enabled && !in.Hidden && in.Status == settings.InstallationConnected && !skip(in) {
 			shown = append(shown, in)
 		}
 	}
+	// No account, no card: say so at once, not after the forge's first read, so
+	// a page isn't left holding a place for a card that then goes.
+	if len(shown) == 0 {
+		return out, nil
+	}
+
+	warmUpAggregator(ctx, deps)
+	deps.Service.WaitFirstRefresh(ctx, deps.firstLoadWait())
+	public := publicGitHubRepos(deps.Service.Get().Repos)
 
 	out.Accounts = make([]actionsAllowanceAccount, len(shown))
 	var wg sync.WaitGroup

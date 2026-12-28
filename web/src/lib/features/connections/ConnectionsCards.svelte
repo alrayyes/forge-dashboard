@@ -6,6 +6,7 @@
   import type { Schema } from "#lib/data/api.js";
   import { dashboardRead } from "#lib/dashboard-read.svelte.js";
   import ForgeMark from "#lib/ForgeMark.svelte";
+  import LoadingRows from "#lib/LoadingRows.svelte";
   import { skippedAvatarLead } from "#lib/avatar-skipped.js";
   import { awaitsApproval } from "#lib/setup.js";
   import ForgejoConnection from "./ForgejoConnection.svelte";
@@ -15,6 +16,7 @@
   let {
     forgejoUrl = $bindable(),
     savedSettings,
+    readFailed = false,
     setupFacts,
     setupFactsFailed,
     signInReturn,
@@ -31,6 +33,8 @@
   }: {
     forgejoUrl: string;
     savedSettings: Schema<"SettingsResponse"> | null;
+    // The settings could not be read, so nothing is on its way.
+    readFailed?: boolean;
     setupFacts: Schema<"SetupResponse"> | null;
     setupFactsFailed: boolean;
     signInReturn: SignInReturn;
@@ -49,12 +53,14 @@
     onappbusy: (busy: boolean) => void;
   } = $props();
 
+  const reading = $derived(!savedSettings && !readFailed);
+
   function describedBy(field: string, base: string): string {
     return fieldErrors[field] ? `${base}-hint ${base}-error` : `${base}-hint`;
   }
 </script>
 
-<div class="card">
+<div class="card" aria-busy={reading ? "true" : undefined}>
   <!-- The marks are learnt from the dashboard read, which can land late. -->
   <h2>
     {#if dashboardRead.data}<ForgeMark forge="github" />{/if}GitHub
@@ -81,10 +87,12 @@
         onbusy={onappbusy}
       />
     </div>
+  {:else if reading}
+    <LoadingRows message="Loading the GitHub connection…" />
   {/if}
 </div>
 
-<div class="card">
+<div class="card" aria-busy={reading ? "true" : undefined}>
   <h2>
     {#if dashboardRead.data}<ForgeMark forge="forgejo" />{/if}Forgejo
   </h2>
@@ -101,6 +109,8 @@
         {onpending}
       />
     </div>
+  {:else if reading}
+    <LoadingRows message="Loading the Forgejo connection…" />
   {/if}
   <!-- The address lives in the "Connected to" line while connected; the value
        stays in the form state, so Save sends it unchanged. -->

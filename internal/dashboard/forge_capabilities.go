@@ -56,6 +56,9 @@ type ForgeCapabilities struct {
 	// request or issue as needing the account. With no connected forge that
 	// can, a client has nothing to filter on and doesn't offer the choice.
 	NotificationMarks bool `json:"notificationMarks"`
+	// ActionsAllowance is true when an account on the forge can have a monthly
+	// Actions allowance, so a client holds a place for it while it is read.
+	ActionsAllowance bool `json:"actionsAllowance"`
 	// IssueRefSyntax names the forms the forge's text uses to reference an issue.
 	// Server-side only: a client reads each item's mentionsIssues.
 	IssueRefSyntax string `json:"-"`
@@ -170,6 +173,7 @@ var capabilitiesByForge = map[Forge]ForgeCapabilities{
 		RateLimitDocsURL:           "https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api",
 		RateLimitKind:              RateLimitKindLimited,
 		NotificationMarks:          false,
+		ActionsAllowance:           true,
 		IssueRefSyntax:             IssueRefHashOrGHPref,
 		PullRequestPathSegment:     "pull",
 		Label:                      "GitHub",
@@ -220,6 +224,7 @@ var capabilitiesByForge = map[Forge]ForgeCapabilities{
 		RateLimitDocsURL:           "",
 		RateLimitKind:              RateLimitKindUnlimited,
 		NotificationMarks:          true,
+		ActionsAllowance:           false,
 		IssueRefSyntax:             IssueRefHash,
 		PullRequestPathSegment:     "pulls",
 		Label:                      "Forgejo",
