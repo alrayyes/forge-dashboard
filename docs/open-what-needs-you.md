@@ -38,7 +38,7 @@ and pull requests have none, and neither do leaked secrets.
 
 To drop every other row, open **Filters** and pick **Needs you** under **Show**,
 on **Branches**, **Pull requests**, **Bot pull requests**, or **Issues**. The
-pill shows how many rows are marked. With none it shows 0 and is dimmed. The
+pill shows how many rows are marked. With none, it shows 0 and is dimmed. The
 pick is [remembered](remember-your-filters.md): the pull request pages and
 **Issues** share one, and **Branches** has its own.
 
