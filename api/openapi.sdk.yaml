@@ -6569,8 +6569,14 @@ components:
           format: uri
     GitHubAppStatus:
       type: object
-      required: [app, canSave, publicAddress, urls, savedUnreadable]
+      required:
+        [app, canSave, publicAddress, urls, savedUnreadable, replacement]
       properties:
+        replacement:
+          description: An unfinished replacement of the saved app, or null.
+          oneOf:
+            - $ref: "#/components/schemas/GitHubAppReplacement"
+            - type: "null"
         app:
           description: The app in effect, or null when there is none.
           oneOf:
@@ -6598,6 +6604,36 @@ components:
             setup:
               type: string
               description: The app's setup URL, with "Redirect on update" on.
+    GitHubAppReplacement:
+      type: object
+      required:
+        [oldAppGone, oldAppMissing, owner, ownerType, deleteUrl, appsUrl]
+      properties:
+        oldAppGone:
+          type: boolean
+          description: True once GitHub no longer knows the old app. The board then has no app in use.
+        oldAppMissing:
+          type: boolean
+          description: |
+            True while GitHub rejects the saved key or doesn't know the app and
+            the board has not switched off it yet. `POST
+            .../github/app/replacement/check` does that.
+        owner:
+          type: string
+          description: The login that owned the old app, and is to own the new one.
+        ownerType:
+          type: string
+          x-extensible-enum: [User, Organization]
+          description: |
+            GitHub's kind for the owner. A client sends `owner` to the manifest
+            request only for `Organization`, and treats another value as
+            `User`.
+        deleteUrl:
+          type: string
+          description: The old app's Advanced page on GitHub, where it is deleted. Empty when its slug is not known.
+        appsUrl:
+          type: string
+          description: The owner's list of GitHub Apps.
     ActionsAllowance:
       type: object
       required: [month, accounts]
@@ -12189,6 +12225,14 @@ components:
         bots:
           type: integer
           minimum: 0
+    ConnectedForge:
+      type: object
+      required: [forge, capabilities]
+      properties:
+        forge:
+          $ref: "#/components/schemas/Forge"
+        capabilities:
+          $ref: "#/components/schemas/ForgeCapabilities"
     Dashboard:
       type: object
       required:
@@ -12347,6 +12391,17 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ForgeHealth"
+        connectedForges:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConnectedForge"
+          description: |
+            Every forge the user is connected to, with what it can do, also
+            one `forges` has no entry for yet: a webhook or a stored list can
+            show a forge's rows before its first full read. A client takes a
+            forge's label and `brandMark` from here as well as from `forges`.
+            It says nothing about health. Always present on
+            GET /api/v1/dashboard; the stream's `board` event leaves it out.
         sharedFailure:
           allOf:
             - $ref: "#/components/schemas/SharedFailure"

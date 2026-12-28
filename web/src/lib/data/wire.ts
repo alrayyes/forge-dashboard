@@ -173,6 +173,7 @@ export type DashboardSnapshot = Pick<Schema<'Dashboard'>, 'generatedAt'> &
       | 'hiddenPullRequests'
       | 'hideDependencyDashboard'
       | 'ignoredTitlesSet'
+      | 'connectedForges'
     >
   > &
   Retyped<

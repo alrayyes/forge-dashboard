@@ -280,6 +280,29 @@ func WithCapabilities(forges []ForgeHealth) []ForgeHealth {
 	return out
 }
 
+// ConnectedForge is a forge an account is connected to, with what it can do.
+// It is what a client needs to draw that forge's rows, and says nothing about
+// whether the forge has been read.
+type ConnectedForge struct {
+	Forge        Forge             `json:"forge"`
+	Capabilities ForgeCapabilities `json:"capabilities"`
+}
+
+// Describe is each of forges with its capabilities, filled as WithCapabilities
+// fills a health entry. Never nil, so it serializes as a list.
+func Describe(forges []Forge) []ConnectedForge {
+	health := make([]ForgeHealth, len(forges))
+	for i, f := range forges {
+		health[i].Forge = f
+	}
+	out := make([]ConnectedForge, len(health))
+	for i, h := range WithCapabilities(health) {
+		out[i] = ConnectedForge{Forge: h.Forge, Capabilities: h.Capabilities}
+	}
+
+	return out
+}
+
 // answersDependabot is true when a "@dependabot" comment on forge does
 // anything. False for a forge this build doesn't know.
 func answersDependabot(forge Forge) bool {

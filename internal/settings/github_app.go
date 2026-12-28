@@ -32,9 +32,24 @@ const githubAppSchema = `
 		private_key TEXT NOT NULL DEFAULT '',
 		webhook_secret TEXT NOT NULL DEFAULT '',
 		webhook_requested INTEGER NOT NULL DEFAULT 0,
-		updated_at TIMESTAMP NOT NULL
+		updated_at TIMESTAMP NOT NULL,
+		owner_type TEXT NOT NULL DEFAULT '',
+		replacing INTEGER NOT NULL DEFAULT 0
 	);
 `
+
+// Replacing says how far replacing the saved App with a new one has got.
+type Replacing int
+
+const (
+	// ReplacingNothing is no replacement under way.
+	ReplacingNothing Replacing = iota
+	// ReplacingStarted waits for the owner to delete the old App on GitHub.
+	ReplacingStarted
+	// ReplacingOldAppGone is after GitHub stopped knowing the old App. The
+	// board then runs with no App, until a new one is saved.
+	ReplacingOldAppGone
+)
 
 // GitHubApp is a GitHub App saved in the board, the only kind there is.
 type GitHubApp struct {
@@ -49,6 +64,10 @@ type GitHubApp struct {
 	// WebhookRequested is whether the board was asked to set the App's webhook.
 	// With it true, an empty WebhookSecret means that did not work (yet).
 	WebhookRequested bool
+	// OwnerType is GitHub's "User" or "Organization"; empty until GitHub said.
+	OwnerType string
+	// Replacing belongs to this saved App: saving or deleting one ends it.
+	Replacing Replacing
 }
 
 // CanSealSecrets says whether secrets can be stored: the store has a cipher.
@@ -86,7 +105,8 @@ func (s *Store) SaveGitHubApp(ctx context.Context, app GitHubApp) error {
 			app_id = excluded.app_id, client_id = excluded.client_id, slug = excluded.slug,
 			name = excluded.name, owner = excluded.owner, client_secret = excluded.client_secret,
 			private_key = excluded.private_key, webhook_secret = excluded.webhook_secret,
-			webhook_requested = excluded.webhook_requested, updated_at = excluded.updated_at`,
+			webhook_requested = excluded.webhook_requested, updated_at = excluded.updated_at,
+			owner_type = '', replacing = 0`,
 		app.ID, app.ClientID, app.Slug, app.Name, app.Owner, secret, key, hook, app.WebhookRequested, time.Now().UTC())
 	if err != nil {
 		return fmt.Errorf("settings: save github app: %w", err)
@@ -103,9 +123,9 @@ func (s *Store) GitHubApp(ctx context.Context) (GitHubApp, bool, error) {
 	)
 
 	err := s.db.QueryRowContext(ctx, `
-		SELECT app_id, client_id, slug, name, owner, client_secret, private_key, webhook_secret, webhook_requested
+		SELECT app_id, client_id, slug, name, owner, client_secret, private_key, webhook_secret, webhook_requested, owner_type, replacing
 		FROM github_app WHERE id = 1`).
-		Scan(&app.ID, &app.ClientID, &app.Slug, &app.Name, &app.Owner, &secret, &key, &hook, &app.WebhookRequested)
+		Scan(&app.ID, &app.ClientID, &app.Slug, &app.Name, &app.Owner, &secret, &key, &hook, &app.WebhookRequested, &app.OwnerType, &app.Replacing)
 	if errors.Is(err, sql.ErrNoRows) {
 		return GitHubApp{}, false, nil
 	}
@@ -133,6 +153,48 @@ func (s *Store) GitHubApp(ctx context.Context) (GitHubApp, bool, error) {
 	}
 
 	return app, true, nil
+}
+
+// ErrGitHubAppChanged says the saved App is no longer the one meant.
+var ErrGitHubAppChanged = errors.New("settings: another github app was saved meanwhile")
+
+// SetGitHubAppOwnerType records what GitHub says owns App appID. With another
+// App saved it does nothing.
+func (s *Store) SetGitHubAppOwnerType(ctx context.Context, appID int64, ownerType string) error {
+	if _, err := s.db.ExecContext(ctx, `UPDATE github_app SET owner_type = ? WHERE id = 1 AND app_id = ?`, ownerType, appID); err != nil {
+		return fmt.Errorf("settings: record the github app's owner type: %w", err)
+	}
+
+	return nil
+}
+
+// SetGitHubAppReplacing records how far replacing App appID has got. It is
+// ErrGitHubAppChanged when another App is saved by now.
+func (s *Store) SetGitHubAppReplacing(ctx context.Context, appID int64, state Replacing) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE github_app SET replacing = ? WHERE id = 1 AND app_id = ?`, state, appID)
+	if err != nil {
+		return fmt.Errorf("settings: record the github app replacement: %w", err)
+	}
+	rows, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("settings: record the github app replacement: %w", err)
+	}
+	if rows == 0 {
+		return ErrGitHubAppChanged
+	}
+
+	return nil
+}
+
+// keepGitHubAppReplacement adds the columns a replacement needs.
+func (s *Store) keepGitHubAppReplacement(ctx context.Context) error {
+	if err := s.addColumn(ctx, "github_app", "owner_type", "the GitHub App's owner type",
+		`ALTER TABLE github_app ADD COLUMN owner_type TEXT NOT NULL DEFAULT ''`); err != nil {
+		return err
+	}
+
+	return s.addColumn(ctx, "github_app", "replacing", "the GitHub App replacement",
+		`ALTER TABLE github_app ADD COLUMN replacing INTEGER NOT NULL DEFAULT 0`)
 }
 
 // DeleteGitHubApp forgets the saved App. With none saved it does nothing.

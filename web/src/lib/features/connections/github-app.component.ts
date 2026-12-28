@@ -26,6 +26,7 @@ const status = (over = {}) => ({
   savedUnreadable: false,
   publicAddress: true,
   urls: { homepage: '', callback: '', setup: '' },
+  replacement: null,
   ...over,
 });
 
@@ -1610,7 +1611,7 @@ test('only the account permission ends in linking GitHub again (#8911)', async (
     "Open the app's permissions page: App permissions on GitHub (opens in a new tab)",
     'Under Account permissions, set Plan to Read-only.',
     'Save changes.',
-    'Link GitHub again under Account. If it is already linked, disconnect it there first, then turn sign in with GitHub back on. If Disconnect is locked, add or use a passkey first.',
+    'Link GitHub again under Account. If it is already linked, disconnect it there first, link it, then turn sign in with GitHub back on. If Disconnect is locked, add or use a passkey first.',
   ]);
   await expect
     .element(screen.getByRole('link', { name: 'Account', exact: true }))
@@ -1634,3 +1635,105 @@ test('a required permission gets the same steps, with no page or installation kn
     'Accept the new permissions where the app is installed.',
   ]);
 });
+
+// A reload between deleting the app on GitHub and telling the board.
+function missingApp(check: { status: number; body: unknown }) {
+  const calls: string[] = [];
+  const base = {
+    oldAppGone: false,
+    oldAppMissing: true,
+    owner: 'octo-demo',
+    ownerType: 'User',
+    deleteUrl: 'https://github.com/settings/apps/demo-forge-board/advanced',
+    appsUrl: 'https://github.com/settings/apps',
+  };
+  let replacement: typeof base = base;
+  const original = window.fetch;
+  window.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+    const path = requestUrl(input).pathname;
+    if (!path.startsWith('/api/v1/connections/github/app'))
+      return original(input, init);
+    calls.push(`${init?.method ?? 'GET'} ${path.split('/github/')[1]}`);
+    if (path.endsWith('/check')) {
+      // GitHub has the app after all.
+      if (check.status === 409) replacement = { ...base, oldAppMissing: false };
+      return Promise.resolve(
+        new Response(JSON.stringify(check.body), { status: check.status }),
+      );
+    }
+    return Promise.resolve(
+      new Response(JSON.stringify(status({ replacement })), { status: 200 }),
+    );
+  }) as unknown as typeof fetch;
+  restore = () => {
+    window.fetch = original;
+  };
+  return calls;
+}
+
+test('an app already missing from GitHub is not said to be there, and finishing checks first', async () => {
+  const calls = missingApp({
+    status: 200,
+    body: change(
+      status({
+        replacement: {
+          oldAppGone: true,
+          oldAppMissing: false,
+          owner: 'octo-demo',
+          ownerType: 'User',
+          deleteUrl: '',
+          appsUrl: '',
+        },
+      }),
+    ),
+  });
+  const screen = await render(GitHubAppCard, {});
+
+  await expect
+    .element(screen.getByText(/demo-forge-board is gone from GitHub/))
+    .toBeVisible();
+  await expect
+    .element(screen.getByText(/is still on GitHub/))
+    .not.toBeInTheDocument();
+  await expect.element(button(screen, 'Remove saved app')).toBeVisible();
+  await expect
+    .element(button(screen, 'Cancel replacement'))
+    .not.toBeInTheDocument();
+  await button(screen, 'Finish replacing').click();
+
+  await expect
+    .element(screen.getByRole('heading', { name: /Step 2 of 2/ }))
+    .toBeVisible();
+  expect(calls).toContain('POST app/replacement/check');
+  await expectNoViolations();
+});
+
+for (const [why, check, says] of [
+  [
+    'GitHub still has it',
+    { status: 409, body: { error: 'x', code: 'old_app_exists' } },
+    'GitHub still has demo-forge-board, so nothing has changed.',
+  ],
+  [
+    'GitHub cannot be asked',
+    { status: 502, body: { error: 'x', code: 'github_unreachable' } },
+    "Couldn't check with GitHub, so nothing has changed.",
+  ],
+  [
+    'GitHub sign-in is the only way in',
+    { status: 409, body: { error: 'x', code: 'last_way_in' } },
+    'GitHub sign-in is your only way in. Add a passkey or allow another account first.',
+  ],
+] as const) {
+  test(`finishing says why it stopped when ${why}`, async () => {
+    missingApp(check);
+    const screen = await render(GitHubAppCard, {});
+
+    await button(screen, 'Finish replacing').click();
+
+    await expect.element(screen.getByRole('alert')).toHaveTextContent(says);
+    await expect
+      .element(screen.getByRole('heading', { name: /Step 2 of 2/ }))
+      .not.toBeInTheDocument();
+  });
+}

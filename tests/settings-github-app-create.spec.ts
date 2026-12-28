@@ -19,6 +19,7 @@ const none = {
   savedUnreadable: false,
   publicAddress: true,
   urls: { homepage: '', callback: '', setup: '' },
+  replacement: null,
 };
 
 const manifest = { name: 'forge-board-1', public: false };

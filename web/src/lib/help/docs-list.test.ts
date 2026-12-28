@@ -166,8 +166,8 @@ describe('the page for the removed server variables', () => {
 });
 
 describe('the old GitHub App address', () => {
-  test('moves to the nine GitHub App pages', () => {
-    expect(replacementsFor('github-app').map((d) => d.slug)).toHaveLength(9);
+  test('moves to the ten GitHub App pages', () => {
+    expect(replacementsFor('github-app').map((d) => d.slug)).toHaveLength(10);
   });
 
   test('opens the list of its replacements, not a page', () => {

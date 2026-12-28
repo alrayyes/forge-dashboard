@@ -71,6 +71,9 @@ type repoDefaults struct {
 type dashboardResponse struct {
 	GeneratedAt time.Time               `json:"generatedAt"`
 	Forges      []dashboard.ForgeHealth `json:"forges"`
+	// ConnectedForges describes every forge the viewer is connected to, also
+	// one Forges has no entry for yet, so its rows can be drawn (#8921).
+	ConnectedForges []dashboard.ConnectedForge `json:"connectedForges"`
 	// SharedFailure is set only while every forge's latest refresh failed in
 	// the same window, and says whether that looks like this server's own
 	// fault (#4977). Omitted otherwise.
@@ -642,7 +645,6 @@ func buildDashboardResponse(ctx context.Context, deps Deps, snap dashboard.Snaps
 	resolveTitles(pullRequests, snap.Issues, snap.PullRequests)
 
 	branches, scheduledRead := board.scheduledBranchRows(ctx, deps.SettingsStore, snap)
-
 	repos := board.repoStatuses(snap.Repos)
 	done := firstRefreshDone(deps.Service)
 	// A snapshot with forges in it was either refreshed or restored from the
@@ -660,12 +662,13 @@ func buildDashboardResponse(ctx context.Context, deps Deps, snap dashboard.Snaps
 	mainBranches := buildMainBranchesResponse(snap.GeneratedAt, snap.Forges, branches, snap.Repos)
 
 	return dashboardResponse{
-		GeneratedAt:    snap.GeneratedAt,
-		Forges:         dashboard.WithActionLocks(dashboard.WithCapabilities(snap.Forges), board.now),
-		SharedFailure:  dashboard.SharedFailureOf(snap.Forges),
-		PullRequests:   pullRequests,
-		Issues:         issues,
-		OpenIssueCount: openIssues,
+		GeneratedAt:     snap.GeneratedAt,
+		Forges:          dashboard.WithActionLocks(dashboard.WithCapabilities(snap.Forges), board.now),
+		SharedFailure:   dashboard.SharedFailureOf(snap.Forges),
+		ConnectedForges: dashboard.Describe(deps.Service.ConnectedForges()),
+		PullRequests:    pullRequests,
+		Issues:          issues,
+		OpenIssueCount:  openIssues,
 
 		FirstRefreshDone: shown,
 
