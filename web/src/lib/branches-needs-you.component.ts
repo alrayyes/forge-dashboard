@@ -181,3 +181,31 @@ test('a repository with a leaked secret gets one pill that opens the security al
     .toBeVisible();
   await expect.element(page.getByTestId('secret-alert-row')).toBeVisible();
 });
+
+test('a branch with a Needs you line says so on its row, and only that', async () => {
+  rows = [
+    {
+      ...branch,
+      deployments: [
+        {
+          environment: 'production',
+          state: 'failed',
+          sha: 'd98f3c2',
+          tag: 'v1.2.0',
+          at: new Date().toISOString(),
+          url: '',
+        },
+      ],
+    } as typeof branch,
+    { ...branch, fullName: 'acme/quiet' },
+  ];
+  await render(Branches);
+
+  await expect
+    .poll(() =>
+      [...document.querySelectorAll('.needs-red')].map((c) =>
+        c.textContent?.replace(/\s+/g, ' ').trim(),
+      ),
+    )
+    .toEqual(['Deployment failed (needs you)']);
+});

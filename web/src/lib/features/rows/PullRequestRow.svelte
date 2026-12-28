@@ -18,6 +18,8 @@
   import { commentCount } from "./review-pill-tip.js";
   import MilestoneChip from "#lib/ui/MilestoneChip.svelte";
   import type { MilestoneCounts } from "#lib/ui/milestone-counts.js";
+  import NeedsYouChip from "#lib/NeedsYouChip.svelte";
+  import { forgeNotices } from "#lib/forge-notices.svelte.js";
   import OutsideContributorChip from "#lib/OutsideContributorChip.svelte";
   import RepositoryCell from "./RepositoryCell.svelte";
   import type { RowFields } from "./row-fields.js";
@@ -68,6 +70,7 @@
     review,
     runnerWait,
     term = "",
+    closed = false,
     ...title
   }: Omit<TitleProps, "item"> &
     Omit<StatusProps, "item"> & {
@@ -103,6 +106,8 @@
       onOpenLinked: (linked: T, triggerId: string) => void;
       /** Opens the row's pop-up at its Related band, from the "+N" button. */
       onOpenRelated?: (triggerId: string) => void;
+      /** Merged or closed: nothing on it waits on anyone. */
+      closed?: boolean;
       /** The Releases page's version and behind note end the title cell. */
       release: boolean;
       /** Which step of its stack the row is; unset outside one. */
@@ -125,7 +130,7 @@
       {item}
       {titleHover}
       {term}
-    /><OutsideContributorChip {item} waiting={waitingDays(item)} />{#if item.milestone && milestoneOpens && (fields?.milestone ?? true)}<MilestoneChip
+    />{#if !closed}<NeedsYouChip label={forgeNotices.markFor(item)} />{/if}<OutsideContributorChip {item} waiting={waitingDays(item)} />{#if item.milestone && milestoneOpens && (fields?.milestone ?? true)}<MilestoneChip
         title={item.milestone.title}
         {term}
         openCount={item.milestone.openCount}

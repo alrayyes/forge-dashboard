@@ -4,6 +4,8 @@
   // one "Open on <forge>" button to the item on the forge (#8250), and Close. The dialog hands over what it worked out
   // and closes itself on `onClose`.
   import type { Snippet } from "svelte";
+  import NeedsYouChip from "#lib/NeedsYouChip.svelte";
+  import { forgeNotices } from "#lib/forge-notices.svelte.js";
   import OutsideContributorChip from "#lib/OutsideContributorChip.svelte";
   import { type Waiting, waitingDays } from "#lib/data/outside-contributor.js";
   import ForgeMark from "#lib/ForgeMark.svelte";
@@ -25,6 +27,8 @@
     target,
     title,
     refText,
+    number,
+    settled = false,
     stateWord,
     byline,
     brokenFilerAvatar = $bindable(),
@@ -45,6 +49,10 @@
     };
     title: string;
     refText: string;
+    // The pull request's or issue's; a release has none.
+    number?: number;
+    // Closed or merged, so nothing on it waits on anyone.
+    settled?: boolean;
     // null: the row drew its own chip; "": held at the chip's height.
     stateWord: string | null;
     byline: Byline | null;
@@ -69,6 +77,16 @@
 
   const forgeId = $derived(target.forge);
   const forgeLabel = $derived(forgeLabelOf(target.forge));
+  // The row's "Needs you" chip (#8876).
+  const needsYou = $derived(
+    number === undefined || settled
+      ? null
+      : forgeNotices.markFor({
+          forge: target.forge,
+          repo: target.repo,
+          number,
+        }),
+  );
 </script>
 
 <div class="details-header">
@@ -148,6 +166,11 @@
       {/if}
       <OutsideContributorChip item={target} waiting={waitingDays(target)} />
     </div>
+    {#if needsYou}
+      <div class="details-needs-you">
+        <NeedsYouChip label={needsYou} />
+      </div>
+    {/if}
     {#if target.status?.attributes.hasChildNodes()}
       <div
         class="details-attributes"
@@ -346,6 +369,7 @@
     background: var(--avatar-backing);
     object-fit: cover;
   }
+  .details-needs-you,
   .details-attributes {
     margin-top: 8px;
   }
@@ -373,9 +397,13 @@
       grid-column: 1 / -1;
       grid-row: 4;
     }
-    .details-attributes {
+    .details-needs-you {
       grid-column: 1 / -1;
       grid-row: 5;
+    }
+    .details-attributes {
+      grid-column: 1 / -1;
+      grid-row: 6;
     }
     .details-buttons {
       grid-column: 2;

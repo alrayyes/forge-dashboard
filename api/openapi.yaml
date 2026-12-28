@@ -18149,7 +18149,8 @@ components:
 
     ForgeNotification:
       type: object
-      required: [forge, fullName, number, title, url, kind, isPullRequest, at]
+      required:
+        [forge, fullName, number, title, url, kind, kinds, isPullRequest, at]
       properties:
         forge:
           $ref: "#/components/schemas/Forge"
@@ -18171,6 +18172,14 @@ components:
             What is true of the item: the account was mentioned in it, is
             assigned to it, or has its review requested. Where more than one
             holds, the newest wins.
+        kinds:
+          type: array
+          description: |
+            Every reason that holds, in the order review request, assigned,
+            mention. It includes `kind`.
+          items:
+            type: string
+            enum: [mention, assigned, reviewRequest]
         isPullRequest:
           type: boolean
         at:

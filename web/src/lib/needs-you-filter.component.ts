@@ -35,6 +35,7 @@ const mention = (
   title: `Title ${number}`,
   url: `https://forge.example/demo-lab/portal/issues/${number}`,
   kind: 'mention',
+  kinds: ['mention'],
   isPullRequest: false,
   at: hourAgo(),
   hideId: `event-${number}`,

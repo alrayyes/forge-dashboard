@@ -3,7 +3,7 @@
   import { expect, userEvent, within } from "storybook/test";
   import type { AccessChange } from "./access-changes.js";
   import type { ExpiringAccessToken } from "./access-tokens.js";
-  import type { ForgeNotification } from "./forge-notifications.js";
+  import type { ForgeNotification } from "#lib/forge-notifications.js";
   import NeedsYou from "./NeedsYou.svelte";
   import type { PushMirror } from "./push-mirrors.js";
   import type { OfflineRunner } from "./offline-runners.js";
@@ -137,6 +137,7 @@
     hideId: `notice-${number}`,
     title,
     kind,
+    kinds: [kind],
     isPullRequest: kind === "reviewRequest",
     at: new Date(Date.now() - 2 * 3_600_000).toISOString(),
     url: `https://example.com/demo-org/infra/issues/${number}`,

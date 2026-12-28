@@ -362,6 +362,12 @@
             ? STATE_WORDS[details.state]
             : "",
   );
+  // The state menu says an issue's once it is drawn, the details the rest.
+  const settled = $derived.by(() => {
+    if (stateMenu) return stateMenu.label === "Closed";
+    const state = details?.pullRequest?.state ?? details?.state;
+    return state === "closed" || state === "merged";
+  });
   // Who opened it: the filer on an issue's row, the author the server named
   // on a pull request found by number. A release says who published it.
   const byline = $derived.by(() => {
@@ -1313,6 +1319,8 @@
       {target}
       title={facts?.title ?? target.title}
       {refText}
+      number={itemTarget?.number}
+      {settled}
       {stateWord}
       {byline}
       bind:brokenFilerAvatar

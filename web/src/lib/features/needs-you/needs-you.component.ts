@@ -1104,6 +1104,7 @@ const mention = (number: number, hidden = false): ForgeNotification => ({
   title: `Title ${number}`,
   url: `https://forge.example/demo-lab/portal/issues/${number}`,
   kind: 'mention',
+  kinds: ['mention'],
   isPullRequest: false,
   at: new Date(Date.now() - 3600_000).toISOString(),
   hideId: `event-${number}`,

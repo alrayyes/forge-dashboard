@@ -184,7 +184,7 @@ func TestReadNotifications_AMentionInACommentNamesThatComment(t *testing.T) {
 	require.Len(t, got, 1)
 	assert.Equal(t, dashboard.ForgeNotice{
 		Forge: dashboard.ForgeForgejo, Repo: "o/r", Number: 1, Title: "Item 1", URL: f.server.URL + "/o/r/issues/1",
-		Kind: dashboard.NoticeMention, At: noticeDay2, HideID: "event-11",
+		Kind: dashboard.NoticeMention, Kinds: []dashboard.NoticeKind{dashboard.NoticeMention}, At: noticeDay2, HideID: "event-11",
 	}, got[0])
 }
 
@@ -297,6 +297,28 @@ func TestReadNotifications_OneLineForAnItemTheNewestEventWins(t *testing.T) {
 
 	require.Len(t, got, 1)
 	assert.Equal(t, dashboard.NoticeMention, got[0].Kind)
+}
+
+func TestReadNotifications_EveryReasonIsNamedInAFixedOrder(t *testing.T) {
+	t.Parallel()
+
+	f := newNoticeForge(t)
+	item := f.unread(1, true, "")
+	f.found("mentioned", item)
+	f.found("assigned", item)
+	f.found("review_requested", item)
+	f.timeline["o/r#1"] = []obj{
+		comment(19, "bob", "@alice", noticeDay1),
+		{"id": 20, "type": "assignees", "assignee": obj{"login": me}, "created_at": noticeDay2},
+		{"id": 30, "type": "review_request", "assignee": obj{"login": me}, "created_at": noticeDay3},
+	}
+
+	got := f.read(t, f.client())
+
+	require.Len(t, got, 1)
+	assert.Equal(t, []dashboard.NoticeKind{
+		dashboard.NoticeReviewRequest, dashboard.NoticeAssigned, dashboard.NoticeMention,
+	}, got[0].Kinds)
 }
 
 func TestReadNotifications_AnUnreadItemThatNeedsNothingIsNotListed(t *testing.T) {

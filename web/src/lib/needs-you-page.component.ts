@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import { forgeNotices } from '#lib/forge-notices.svelte.js';
 import NeedsYouPage from '../routes/(app)/needs-you/+page.svelte';
 import {
   resetDashboardRead,
@@ -37,6 +38,7 @@ const notice = {
   title: 'Update the pinned version',
   url: 'https://forge.example.test/demo-org/infra/pulls/97',
   kind: 'mention',
+  kinds: ['mention'],
   isPullRequest: true,
   at: new Date().toISOString(),
   hideId: 'n-1',
@@ -149,6 +151,7 @@ beforeEach(async () => {
   }) as typeof fetch;
 });
 
+afterEach(() => forgeNotices.reset());
 afterEach(() => {
   window.fetch = realFetch;
   history.replaceState(history.state, '', realAddress);

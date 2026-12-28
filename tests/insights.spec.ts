@@ -220,6 +220,8 @@ test.describe('insights page', () => {
       '/api/v1/presence',
       // The layout's first-login setup gate: plumbing, not a data read.
       '/api/v1/setup',
+      // The layout's read of the Forgejo notifications behind the row marks (#8876).
+      '/api/v1/forge-notifications',
       // The layout's service-status read (startup and visibility refresh): plumbing, not a data read.
       '/api/v1/status',
       // Time to close (#7420) and Time to merge (#8504) count what closed in

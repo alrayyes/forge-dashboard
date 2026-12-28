@@ -16,6 +16,9 @@ it read for a minute, so give it that long.
 The **…** menu hides a line, as for the
 [other lines](leaked-secrets-under-needs-you.md). A later mention shows again.
 
+The pull request or issue also gets a chip on its own row and in its details,
+as [marks on rows](open-what-needs-you.md#marks-on-rows) says.
+
 ## Notifications
 
 A new mention or assignment can also

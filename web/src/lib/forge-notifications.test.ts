@@ -11,6 +11,7 @@ const notification = (number: number): ForgeNotification => ({
   title: 'Update terraform',
   url: `https://forge.example/demo-org/infra/pulls/${number}`,
   kind: 'mention',
+  kinds: ['mention'],
   isPullRequest: true,
   at: '2026-12-20T06:00:00Z',
 });
