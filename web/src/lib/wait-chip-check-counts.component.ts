@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
+import { cdp, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import {
   allowedActionsFixture,
@@ -469,5 +469,30 @@ for (const width of [768, 1024]) {
     const rows = [...document.querySelectorAll('#pr-rows > .row')];
     expect(document.querySelector('#pr-rows .status-area')).not.toBeNull();
     expect(rows.flatMap(crowding)).toEqual([]);
+  });
+}
+
+// #8963: the switch's tap target is taller than what it draws. Beside Update
+// branch it sits under the counts, and a tap on them must not reach it.
+for (const width of [761, 768, 860]) {
+  test(`the auto-merge switch takes no tap on the check counts at ${width}px`, async () => {
+    await cdp().send('Emulation.setTouchEmulationEnabled', { enabled: true });
+    await page.viewport(width, 900);
+    await open(UNDER);
+    const under: string[] = [];
+    for (const row of document.querySelectorAll('#pr-rows > .row')) {
+      const toggle = row.querySelector('.row-action-toggle');
+      if (!toggle) continue;
+      const counts = (
+        row.querySelector('.ci-tally-marks') as Element
+      ).getBoundingClientRect();
+      const target = toggle.getBoundingClientRect();
+      const title = row.querySelector('.title-text')?.textContent;
+      if (overlaps(counts, target))
+        under.push(`${title}: ${counts.bottom - target.top}px over`);
+      // 44px on touch where it fits: here there is room for 43.
+      if (target.height < 43) under.push(`${title}: ${target.height}px tall`);
+    }
+    expect(under).toEqual([]);
   });
 }

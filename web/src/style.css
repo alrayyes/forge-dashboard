@@ -3900,6 +3900,18 @@ select.group-select,
     .row:not(.issue-row) .row-action-bar > .row-action.row-action-secondary {
       margin-block: -5px -9px;
     }
+    /* #8963: beside a second control the switch's line starts 4px under the
+       check counts (#8959), so a 5px reach took taps on them. 4px, and 43px
+       tall: 44 would push it further into the next row. */
+    .row:not(.issue-row)
+      .row-action-bar:has(
+        > .row-action-toggle
+          ~ :is(.row-action-update, .row-action-resolve, .row-action-locked)
+      )
+      > .row-action.row-action-toggle {
+      margin-top: -4px;
+      min-height: 43px;
+    }
     .row:not(.issue-row)
       .status-cell:has(> .wait-slot .wait-chip-detail:not(:empty))
       > .row-action-bar
