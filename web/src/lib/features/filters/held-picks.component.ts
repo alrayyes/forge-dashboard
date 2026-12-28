@@ -23,7 +23,7 @@ const label: HeldPick = {
   text: 'bug',
 };
 
-function draw(first: HeldPick[]) {
+function draw(first: HeldPick[], room: HeldPick[] = []) {
   const held = new SvelteMap<string, HeldPick[]>([['picks', first]]);
   const cleared: HeldPick[] = [];
   const el = document.body.appendChild(document.createElement('div'));
@@ -34,6 +34,7 @@ function draw(first: HeldPick[]) {
         get picks() {
           return held.get('picks') ?? [];
         },
+        room,
         onclear(pick: HeldPick) {
           cleared.push(pick);
           held.set(
@@ -177,6 +178,33 @@ test('does not take the focus when a pick goes by other means', async () => {
   await tick();
 
   expect(document.activeElement).toBe(other);
+});
+
+// A pick that may be held takes its line's room before it is said (#9019).
+test('keeps the room of a line unseen, unread and unreachable', () => {
+  const { box, lines, show } = draw([], [author]);
+  const [room] = lines();
+  const height = box().getBoundingClientRect().height;
+
+  expect(getComputedStyle(room).visibility).toBe('hidden');
+  expect(room.getAttribute('aria-hidden')).toBe('true');
+  expect(room.inert).toBe(true);
+
+  show([author]);
+
+  expect(lines()).toHaveLength(1);
+  expect(getComputedStyle(lines()[0]).visibility).toBe('visible');
+  expect(box().getBoundingClientRect().height).toBe(height);
+});
+
+test('passes the room by when focus moves on after a Clear', async () => {
+  const { lines, box } = draw([label], [author]);
+  const button = lines()[0].querySelector('button') as HTMLButtonElement;
+  button.focus();
+
+  button.click();
+
+  await vi.waitFor(() => expect(document.activeElement).toBe(box()));
 });
 
 // The note's styles moved with it.
