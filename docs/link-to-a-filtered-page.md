@@ -20,6 +20,7 @@ address, so a reload applies them again.
 | `label`              | a label's name                                                        |
 | `milestone`          | `t:` and the milestone's title, or `none`                             |
 | `title`              | the text to search titles for                                         |
+| `from`               | `outside`, for outside contributors                                   |
 | `created`, `updated` | `60`, `1440`, `10080` or `43200` (minutes)                            |
 | `ci`                 | `failing`, `running`, `queued`, `passing`, `cancelled` or `no-checks` |
 | `merge`              | `conflicting`, `out-of-date` or `behind-base`                         |

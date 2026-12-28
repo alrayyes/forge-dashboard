@@ -107,7 +107,7 @@ describe('parseAddressFilters', () => {
   test('ignores unknown names and values', () => {
     expect(
       parseAddressFilters(
-        '?ci=ready&merge=nope&review=&auto-merge=maybe&refs=1&created=5' +
+        '?ci=ready&merge=nope&review=&auto-merge=maybe&refs=1&created=5&from=me' +
           '&repo=acme/app&author=ann&milestone=v1&forge=No%20Such&pr=x&x=1',
       ),
     ).toBeNull();
