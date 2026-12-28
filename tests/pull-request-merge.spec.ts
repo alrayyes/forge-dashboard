@@ -194,7 +194,9 @@ test.describe('pull request merge button', () => {
     await page.goto('/pull-requests.html');
 
     const row = page.locator('#pr-rows .row').first();
-    await expect(row.locator('.status-area')).toContainText('Nothing to merge');
+    await expect(row.locator('.status-area')).toContainText(
+      'Nothing left to merge',
+    );
     await expect(
       row.getByRole('button', { name: 'Merge', exact: true }),
     ).toHaveCount(0);

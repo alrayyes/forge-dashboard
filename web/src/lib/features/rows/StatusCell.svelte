@@ -182,6 +182,9 @@ values.
         id={status.id}
         message={status.message}
         next={status.next}
+        level={status.level}
+        second={status.second}
+        stopId={status.stopId}
         fix={status.fix}
         button={renovateFix || dependabotFix ? fixButton : undefined}
       />{#if status.earlier}<span class="sr-only">{` ${status.earlier}`}</span>{/if}</div>{/if}<div class="wait-slot"></div>{#if actions || autoMerge || autoUpdate || mergeAction || close || renovate || dependabot || update || resolveLink || openLink || approvable}<div

@@ -1,9 +1,10 @@
-import { describe, expect, test } from 'bun:test';
+import { beforeEach, describe, expect, test } from 'bun:test';
 import { prKey } from '#lib/data/pull-key.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
 import { rowClaim } from '#lib/row-claim.js';
 import { mergeParts } from '#lib/ui/merge-state.js';
 import { updateRequestedIn } from '../../behind-signals.js';
+import { teachShippedForges } from '../../forges-fixture';
 import { createRowChips, type RowChipsPage } from './row-chips.js';
 
 const pr = (over: Record<string, unknown> = {}) =>
@@ -415,5 +416,84 @@ describe('a note that only repeats what the row draws (#4655)', () => {
     const [chip] = chips().attributeChips(draft);
 
     expect(chip?.id).toBeUndefined();
+  });
+});
+
+describe('the box a row says its reason in (#8934)', () => {
+  beforeEach(teachShippedForges);
+
+  const refused = pr({
+    forge: 'forgejo',
+    autoMerge: {
+      state: 'stopped',
+      code: 'permission',
+      message: 'Long words.',
+      notice: {
+        level: 'error',
+        title: 'The forge refused the merge',
+        line: 'Permission missing. Check it in Settings',
+      },
+    },
+  });
+  const unconfirmed = pr({
+    mergeStatus: 'conflicting',
+    conflictConfirmed: false,
+    status: { code: 'conflict', message: 'Long words.' },
+    conflictNotice: {
+      level: 'warning',
+      title: 'Conflict not confirmed',
+      line: 'Update the branch to find out',
+      unansweredLine: 'Check again once the forge answers',
+    },
+  });
+  const stopId = 'stopped-reason-forgejo-demo_howner-demo_hrepo-7';
+
+  test('holds a stop, with the id Cancel is described by', () => {
+    const model = chips().statusModel(refused, true);
+
+    expect(model).toMatchObject({
+      id: 'status-7',
+      level: 'error',
+      next: 'Permission missing. Check it in Settings',
+      second: null,
+      stopId,
+    });
+    expect(chips().stoppedFacts(refused)).toMatchObject({ id: stopId });
+  });
+
+  test('takes the place of the Stopped pill on the row', () => {
+    expect(mergeParts(chips().mergeFacts(refused, true))).toBeNull();
+  });
+
+  test('leaves the pop-up its pill, red for an error', () => {
+    expect(mergeParts(chips().mergeFacts(refused, false))?.pill?.status).toBe(
+      'stopped error',
+    );
+  });
+
+  test('takes the place of the unconfirmed conflict pill', () => {
+    const c = chips();
+
+    expect(mergeParts(c.mergeFacts(unconfirmed, true))).toBeNull();
+    expect(c.statusModel(unconfirmed, true)).toMatchObject({
+      message: 'Conflict not confirmed',
+      next: 'Update the branch to find out',
+      earlier: null,
+    });
+    expect(c.conflictReasonOf(unconfirmed)).toBe('status-7');
+  });
+
+  test('marks an unconfirmed conflict its forge cannot be asked about', () => {
+    const c = chips({
+      stateClaim: () =>
+        rowClaim({
+          kind: 'state',
+          lock: { code: 'forge_unreachable', reason: 'Down.' } as never,
+        }),
+    });
+    const model = c.statusModel(unconfirmed, true);
+
+    expect(model?.next).toBe('Check again once GitHub answers');
+    expect(model?.earlier).toBe('This is an earlier answer.');
   });
 });

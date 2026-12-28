@@ -93,6 +93,43 @@ test('a message the server left out draws as nothing', () => {
   expect(area.textContent).toBe('');
 });
 
+const shape = (area: Element) =>
+  area.querySelector('svg')?.getAttribute('data-level');
+
+test.each([
+  ['info', ''],
+  ['warning', 'Warning: '],
+  ['error', 'Error: '],
+] as const)('a %s box has its own icon and says so', (level, prefix) => {
+  const { area } = draw({ level, message: 'Refused', next: 'No.' });
+
+  expect(shape(area)).toBe(level);
+  expect(area.querySelector('.status-area-message')?.textContent).toBe(
+    `${prefix}Refused`,
+  );
+  expect(area.querySelector('.sr-only')?.textContent ?? '').toBe(prefix);
+});
+
+test('a stop has an id of its own, and a second fact goes under it', () => {
+  const { area } = draw({
+    level: 'error',
+    message: 'Refused',
+    next: 'No.',
+    stopId: 'stopped-7',
+    second: 'Blocked. Review.',
+  });
+
+  expect(area.querySelector('#stopped-7')?.textContent).toBe(
+    'Error: RefusedNo.',
+  );
+  expect(area.querySelector('.status-area-second')?.textContent).toBe(
+    'Blocked. Review.',
+  );
+  expect(area.querySelector('#status-area-7')?.textContent).toBe(
+    'Error: RefusedNo.Blocked. Review.',
+  );
+});
+
 test('hands back an empty slot under the words for the button', () => {
   const { area, fixSlot } = draw({ next: 'Update the branch.', fix: true });
   const text = area.querySelector('.status-area-text') as HTMLElement;

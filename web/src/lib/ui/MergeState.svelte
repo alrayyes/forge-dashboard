@@ -123,4 +123,14 @@ text for a screen reader. mergeParts() says what to draw.
   :global(.merge-pill.blocked .dot) {
     background: var(--warning);
   }
+
+  /* The pop-up's pill for a stop the forge refused outright (#8934). */
+  :global(.merge-pill.stopped.error) {
+    background: var(--critical-bg);
+    color: var(--critical);
+  }
+
+  :global(.merge-pill.stopped.error .dot) {
+    background: var(--critical);
+  }
 </style>

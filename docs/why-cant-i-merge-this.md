@@ -1,6 +1,7 @@
 # Why can't I merge this?
 
-Find the words you see on the pull request's row, or in its pop-up.
+Find the words on the row or in its pop-up. A box's icon gives its level: **i**
+for information, a triangle for a warning, and a cross for an error.
 
 ## You need to do something
 
@@ -24,11 +25,10 @@ Forgejo.
 
 ### Conflict not confirmed
 
-Forgejo can't say whether there is a conflict. Press **Update branch**, on the row
-or in the pop-up, to find out. If neither has that button, open the pull request
-on Forgejo.
+A warning box. Forgejo can't say whether there is a conflict. Press **Update
+branch** to find out, or open the pull request on Forgejo.
 
-![Conflict not confirmed label and Update branch button](pictures/conflict-not-confirmed.webp)
+![Conflict not confirmed and the Update branch button](pictures/conflict-not-confirmed.webp)
 
 ### Blocked, CI is failing
 
@@ -52,14 +52,14 @@ request on GitHub or Forgejo to see which one.
 
 ### A repository with a merge queue
 
-**Merge** adds the pull request to the queue. A queued row has no **Merge**, and
-one the queue dropped says **Stopped** and why. See
+**Merge** adds the pull request to the queue. A dropped one has a box saying
+why. See
 [Use a merge queue](use-a-merge-queue.md).
 
 ### Stopped
 
-Auto-merge was on, but GitHub or Forgejo didn't merge it. The reason is beside
-the label. Fix that, or open the pull request there and merge it yourself.
+Auto-merge was on, but GitHub or Forgejo didn't merge it. A box says why, or
+else the reason is beside the label. Fix that, or merge it there yourself.
 
 ### Stacked on another pull request
 
