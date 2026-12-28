@@ -26,6 +26,10 @@ export type Probe =
   | { rerunnable: false; reason: string }
   | { unknown: true };
 
+// What a check comes back with. A rate limit is about the forge, not the row,
+// so the plan never files it: the forge's rows are locked instead.
+export type ProbeAnswer = Probe | { rateLimited: true };
+
 type LeftOut<T extends RerunRow> = { item: T; reason: string };
 
 export type RerunPlan<T extends RerunRow> = {
