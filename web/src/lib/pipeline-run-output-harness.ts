@@ -1,8 +1,9 @@
 // The part of Playwright's API that pipeline-run-output.component.ts,
 // dashboard-renovate-rebase-requested.component.ts,
 // pull-request-dependabot-action.component.ts,
-// settings-ignore-issues.component.ts and rebase-requested-behind.component.ts
-// use, over Vitest's browser mode. The tests moved here from tests/ (#5931) with their
+// settings-ignore-issues.component.ts, pr-details-dialog.component.ts and
+// rebase-requested-behind.component.ts use, over Vitest's browser mode. The
+// tests moved here from tests/ (#5931) with their
 // bodies as they were: only what `page` means changed. The real pages are
 // mounted with the app's styles; the server is stood in for by `page.route` and
 // the fake EventSource of tests/fake-stream-helper.ts.
@@ -28,6 +29,7 @@ import {
 import { detailsCache } from './details-cache';
 import { resetForgeCapabilities } from './forges';
 import { teachShippedForges } from './forges-fixture';
+import ReleasesBoard from './ReleasesBoard.svelte';
 
 const TIMEOUT = 5000;
 const realFetch = window.fetch;
@@ -60,9 +62,15 @@ type Handler = (route: Route) => unknown;
 
 type Matches = (url: string) => boolean;
 
-let routes: { matches: Matches; handler: Handler }[] = [];
+let routes: {
+  pattern: string | ((url: URL) => boolean);
+  matches: Matches;
+  handler: Handler;
+}[] = [];
 let unstubbed: string[] = [];
 let requestListeners: ((r: { url: () => string }) => void)[] = [];
+type Answered = { url: () => string; ok: () => boolean };
+let responseWaits: ((r: Answered) => void)[] = [];
 
 const glob = (pattern: string) =>
   new RegExp(
@@ -114,7 +122,12 @@ async function stubFetch(input: RequestInfo | URL, init?: RequestInit) {
           method: () => init?.method ?? 'GET',
           postDataJSON: () => JSON.parse(String(sent)),
         }),
-        fulfill: async (answered) => resolve(responseFor(answered)),
+        fulfill: async (answered) => {
+          const { status = 200 } = answered;
+          const seen = { url: () => url, ok: () => status < 300 };
+          for (const wait of responseWaits) wait(seen);
+          resolve(responseFor(answered));
+        },
         abort: async () => reject(new TypeError('Failed to fetch')),
         fallback: () => answer(at + 1),
       });
@@ -168,7 +181,8 @@ function isVisible(el: Element) {
     el.isConnected &&
     box.width > 0 &&
     box.height > 0 &&
-    getComputedStyle(el).visibility !== 'hidden'
+    // False inside a closed <details>, as Playwright reads it.
+    el.checkVisibility({ visibilityProperty: true })
   );
 }
 
@@ -304,6 +318,10 @@ export class Locator {
     return (await this.one()).getAttribute(name);
   }
 
+  async textContent() {
+    return (await this.one()).textContent;
+  }
+
   async press(key: string) {
     await this.focus();
     await keyboard.press(key);
@@ -334,8 +352,11 @@ export class Locator {
     return { x, y, width, height };
   }
 
-  async evaluate<R, E extends Element = HTMLElement>(fn: (el: E) => R) {
-    return fn((await this.one()) as unknown as E);
+  async evaluate<R, E extends Element = HTMLElement, A = undefined>(
+    fn: (el: E, arg: A) => R,
+    arg?: A,
+  ) {
+    return fn((await this.one()) as unknown as E, arg as A);
   }
 
   async evaluateAll<R>(fn: (els: HTMLElement[]) => R) {
@@ -464,8 +485,14 @@ async function mount(address: string) {
     } as never);
     await render(Settings, { target });
   } else {
-    const view = path === '/bots.html' ? 'bots' : 'pulls';
-    await render(Dashboard, { target, props: { view } });
+    const view =
+      path === '/bots.html'
+        ? 'bots'
+        : path === '/releases.html'
+          ? 'releases'
+          : 'pulls';
+    const releasesBoard = view === 'releases' ? ReleasesBoard : undefined;
+    await render(Dashboard, { target, props: { view, releasesBoard } });
   }
 }
 
@@ -483,8 +510,17 @@ export const page = {
       typeof pattern === 'string'
         ? (url) => glob(pattern).test(url)
         : (url) => pattern(new URL(url));
-    routes.push({ matches, handler });
+    routes.push({ pattern, matches, handler });
   },
+  async unroute(pattern: string) {
+    routes = routes.filter((r) => r.pattern !== pattern);
+  },
+  waitForResponse: (match: (r: Answered) => boolean) =>
+    new Promise<Answered>((resolve) => {
+      responseWaits.push((r) => {
+        if (match(r)) resolve(r);
+      });
+    }),
   async addInitScript(script: () => void) {
     initScripts.push(script);
   },
@@ -674,6 +710,10 @@ function locatorMatchers(target: Locator, not: boolean) {
         ),
         o,
       ),
+    async toHaveAccessibleName(want: Name) {
+      const element = vexpect.element(await target.one(), { timeout: TIMEOUT });
+      await (not ? element.not : element).toHaveAccessibleName(want);
+    },
     async toHaveAccessibleDescription(want: Name) {
       const element = vexpect.element(await target.one(), { timeout: TIMEOUT });
       await (not ? element.not : element).toHaveAccessibleDescription(want);
@@ -884,6 +924,7 @@ afterEach(async () => {
   initScripts = [];
   styles = [];
   requestListeners = [];
+  responseWaits = [];
   errorListeners = [];
   const missed = unstubbed;
   unstubbed = [];

@@ -12,6 +12,12 @@ close** (or **Time to merge**) count.
 A filter you picked stays when you switch tabs. It stays listed for you to
 clear, even where the tab has nothing for it.
 
+## From
+
+Insights has no **From** control, but if you pick **Outside contributors** on
+**Pull requests** or **Issues**, that narrows these charts too. It counts in the
+number on **Filters**, and **Clear filters** drops it.
+
 ## Forge
 
 Each **Forge** pill shows how many of the tab's open items are on that forge
