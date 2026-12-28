@@ -68,7 +68,7 @@ const sideways = () => {
   return root.scrollWidth - root.clientWidth;
 };
 
-for (const width of [390, 768, 1280]) {
+for (const width of [390, 768, 1024, 1280]) {
   test(`a stacked row names its repository beside its step at ${width}px`, async () => {
     for (const row of await draw(width, SHORT)) {
       const step = part(row, '.stack-step').getBoundingClientRect();
