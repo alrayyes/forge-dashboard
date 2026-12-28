@@ -337,12 +337,12 @@ describe('keeping a page up to date', () => {
     t.bulk.draw();
     expect(t.drawn.update).toMatchObject({
       show: true,
-      label: 'Update all',
+      label: 'Auto-update all…',
       pending: false,
     });
     expect(t.drawn.rebase).toMatchObject({
       show: true,
-      label: 'Rebase all',
+      label: 'Auto-rebase all…',
       pending: false,
     });
     t.bulk.press('update');

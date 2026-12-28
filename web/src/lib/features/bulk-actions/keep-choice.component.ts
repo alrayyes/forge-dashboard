@@ -121,6 +121,19 @@ test('Keep rebasing says what it asks of the bots', () => {
   expect(view.find('#rebase-all-list').checkVisibility()).toBe(false);
 });
 
+// With nothing to do, the header button is named after the lasting setting
+// (#8930), and the dialog it opens uses the same words.
+const NOTHING = {
+  update: {
+    title: 'Auto-update all pull requests?',
+    confirm: 'Auto-update all',
+  },
+  rebase: {
+    title: 'Auto-rebase all bot pull requests?',
+    confirm: 'Auto-rebase all',
+  },
+};
+
 test.each([
   [
     'update',
@@ -142,9 +155,8 @@ test.each([
     expect(view.radios().map((r) => r.checked)).toEqual([false, false]);
     expect(view.confirm().getAttribute('aria-disabled')).toBe('true');
     expect(described(view)).toBe(why);
-    expect(view.title()).toBe(
-      `${kind === 'update' ? 'Update' : 'Rebase'} pull requests?`,
-    );
+    expect(view.title()).toBe(NOTHING[kind].title);
+    expect(view.confirm().textContent?.trim()).toBe(NOTHING[kind].confirm);
     expect(view.find(`#${kind}-all-intro`).checkVisibility()).toBe(false);
     view.confirm().click();
     flushSync();
@@ -162,6 +174,8 @@ test.each(['update', 'rebase'] as const)(
 
     expect(view.confirm().getAttribute('aria-disabled')).toBeNull();
     expect(view.confirm().getAttribute('aria-describedby')).toBeNull();
+    expect(view.title()).toBe(NOTHING[kind].title);
+    expect(view.confirm().textContent?.trim()).toBe(NOTHING[kind].confirm);
     view.confirm().click();
     await vi.waitFor(() => expect(view.keep.done).toHaveBeenCalledOnce());
     expect(view.keep.save).toHaveBeenCalledOnce();

@@ -9,8 +9,8 @@ Three header buttons act on the pull requests your filters leave.
 | **Rerun failed checks** | Pull requests and Bots | Restarts the failed jobs of failing ones. |
 
 **Update all** and **Rebase all** stay while the page lists any pull request.
-With nothing to do they show no count. **Rerun failed checks** shows only while
-a failed pull request is listed.
+With nothing to do they read **Auto-update all…** and **Auto-rebase all…**.
+**Rerun failed checks** shows only while a failed pull request is listed.
 
 ## Once, or keep updating
 

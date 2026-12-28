@@ -4,7 +4,7 @@
 // pull requests are listed on the Bots page, not here.
 
 import { type AllowedAction, findAction } from './allowed-actions';
-import type { AutoUpdate } from './auto-update';
+import { type AutoUpdate, pageSwitchLabel } from './auto-update';
 
 export type UpdateRow = {
   allowedActions?: AllowedAction[];
@@ -74,7 +74,9 @@ export function showUpdateAll<T extends UpdateRow>(
 }
 
 export function updateAllLabel(count: number): string {
-  return count > 0 ? `Update all (${count})` : 'Update all';
+  // With no row to update, the press can only turn on the lasting setting, so
+  // the button is named after it (#8930).
+  return count > 0 ? `Update all (${count})` : `${pageSwitchLabel(false)}…`;
 }
 
 export function progressLabel(done: number, count: number): string {

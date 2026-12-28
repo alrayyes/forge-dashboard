@@ -134,7 +134,7 @@ test('Rebase all counts the rows behind and asks each bot to rebase', async ({
   expect(posts.find((p) => p.body.number === 1)?.body.action).toBe('rebase');
   // Nothing left to ask: the button stays, without a count (#8611).
   await expect(
-    page.getByRole('button', { name: 'Rebase all', exact: true }),
+    page.getByRole('button', { name: 'Auto-rebase all…', exact: true }),
   ).toBeVisible();
 });
 
@@ -176,7 +176,7 @@ test('Rebase all drops its count once nothing listed is out of date', async ({
     .evaluate((el) => {
       (el as HTMLElement).click();
     });
-  await expect(button).toHaveText('Rebase all');
+  await expect(button).toHaveText('Auto-rebase all…');
   await expect(button).toBeFocused();
   await expectNoAxeViolations(page);
 });
@@ -200,7 +200,9 @@ test('Rebase all is hidden from the moment it is rendered', async ({
     () => (window as unknown as { rebaseAllHidden: boolean[] }).rebaseAllHidden,
   );
   expect(seen).toEqual([true]);
-  await expect(page.locator('#rebase-all-button')).toHaveText('Rebase all');
+  await expect(page.locator('#rebase-all-button')).toHaveText(
+    'Auto-rebase all…',
+  );
   await expectNoAxeViolations(page);
 });
 
@@ -236,7 +238,9 @@ test('Rebase all shows its progress through a run, then goes', async ({
   // The snapshot that follows finds nothing behind: no reload needed.
   for (const row of rows) row.behind = false;
   await page.locator('#force-refresh-button').click();
-  await expect(page.locator('#rebase-all-button')).toHaveText('Rebase all');
+  await expect(page.locator('#rebase-all-button')).toHaveText(
+    'Auto-rebase all…',
+  );
 });
 
 test('Dependabot rows on a GitHub App with no token are not counted', async ({
@@ -400,7 +404,9 @@ test('the reason is its own line and a narrower view narrows the chips and the b
     '1 out of date',
     '0 failing',
   ]);
-  await expect(page.locator('#rebase-all-button')).toHaveText('Rebase all');
+  await expect(page.locator('#rebase-all-button')).toHaveText(
+    'Auto-rebase all…',
+  );
 });
 
 test('with nothing rebasable the reason sits under the headline and describes the button', async ({
@@ -411,7 +417,7 @@ test('with nothing rebasable the reason sits under the headline and describes th
     'Dependabot commands need a personal token on this forge, so these pull requests cannot be asked to rebase from here, and this sentence is long enough to wrap.';
   await open(page, [pr(1, noToken(reason))], [forgeHealth('github')]);
   const button = page.locator('#rebase-all-button');
-  await expect(button).toHaveText('Rebase all');
+  await expect(button).toHaveText('Auto-rebase all…');
   await expect(button).toHaveAttribute(
     'aria-describedby',
     'rebase-all-summary',
@@ -512,7 +518,9 @@ test('on a phone the chips keep their words and the button fills the strip', asy
 
 test('with nothing out of date the chips say so', async ({ page }) => {
   await open(page, [pr(1, { behind: false })]);
-  await expect(page.locator('#rebase-all-button')).toHaveText('Rebase all');
+  await expect(page.locator('#rebase-all-button')).toHaveText(
+    'Auto-rebase all…',
+  );
   await expect(page.locator('.rebase-all-chips > li')).toHaveText([
     '0 out of date',
     '0 failing',
@@ -550,7 +558,9 @@ test('the chips follow a run, one snapshot at a time', async ({ page }) => {
   );
   for (const row of rows) row.behind = false;
   await page.locator('#force-refresh-button').click();
-  await expect(page.locator('#rebase-all-button')).toHaveText('Rebase all');
+  await expect(page.locator('#rebase-all-button')).toHaveText(
+    'Auto-rebase all…',
+  );
   await expect(page.locator('.rebase-all-chips > li')).toHaveText([
     '0 out of date',
     '0 failing',

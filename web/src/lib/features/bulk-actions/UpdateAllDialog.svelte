@@ -16,6 +16,7 @@ listed and the ones unticked; Cancel and Escape ask for nothing.
 
 <script lang="ts" generics="Row extends UpdateAllRow">
   import { flushSync } from "svelte";
+  import { pageSwitchLabel } from "#lib/auto-update.js";
   import { bulkConfirmTitle } from "#lib/bulk-copy.js";
   import { forgeLabelOf } from "#lib/forges.js";
   import ForgeBadge from "#lib/ui/ForgeBadge.svelte";
@@ -35,6 +36,9 @@ listed and the ones unticked; Cancel and Escape ask for nothing.
 
   const ticked = $derived(lines.filter((line) => !line.unticked).length);
   const noun = $derived(`pull request${ticked === 1 ? "" : "s"}`);
+  // With nothing to update the header button is named after the lasting
+  // setting, so the title and the confirm are too (#8930).
+  const settingOnly = $derived(keep.offered && !lines.length);
   // Why the confirm can't be pressed, or undefined where it can.
   const why = $derived.by(() => {
     if (keep.keeping) return undefined;
@@ -77,7 +81,9 @@ listed and the ones unticked; Cancel and Escape ask for nothing.
   aria-labelledby="update-all-title"
 >
   <h2 id="update-all-title">
-    {#if keep.keeping}
+    {#if settingOnly}
+      {pageSwitchLabel(false)} pull requests?
+    {:else if keep.keeping}
       Keep pull requests up to date?
     {:else}
       {lines.length
@@ -170,7 +176,9 @@ listed and the ones unticked; Cancel and Escape ask for nothing.
         else confirm();
       }}
     >
-      {#if keep.keeping}
+      {#if settingOnly}
+        {pageSwitchLabel(false)}
+      {:else if keep.keeping}
         Keep updating
       {:else}
         {lines.length ? `Update ${ticked} ${noun}` : "Update"}

@@ -15,6 +15,7 @@ Cancel and Escape ask for nothing.
 
 <script lang="ts">
   import { flushSync } from "svelte";
+  import { pageSwitchLabel } from "#lib/auto-update.js";
   import { bulkConfirmTitle } from "#lib/bulk-copy.js";
   import { syncScrollRegion } from "#lib/scroll-region.js";
   import type { KeepOffer } from "./bulk-actions.js";
@@ -33,6 +34,9 @@ Cancel and Escape ask for nothing.
   const keep = createKeepChoice();
   const nothing = $derived(plan !== undefined && !plan.eligible.length);
 
+  // With nothing to rebase the header button is named after the lasting
+  // setting, so the title and the confirm are too (#8930).
+  const settingOnly = $derived(keep.offered && nothing);
   // Why the confirm can't be pressed, or undefined where it can.
   const why = $derived(
     keep.choice === undefined
@@ -75,7 +79,9 @@ Cancel and Escape ask for nothing.
 
 <ConfirmDialog name="rebase-all" bind:element={dialog} onclose={stopWatching}>
   <h2 id="rebase-all-title">
-    {#if keep.keeping}
+    {#if settingOnly}
+      {pageSwitchLabel(true)} bot pull requests?
+    {:else if keep.keeping}
       Keep bot pull requests rebased?
     {:else}
       {plan && !nothing
@@ -171,7 +177,11 @@ Cancel and Escape ask for nothing.
         else confirm();
       }}
     >
-      {keep.keeping ? "Keep rebasing" : "Rebase"}
+      {#if settingOnly}
+        {pageSwitchLabel(true)}
+      {:else}
+        {keep.keeping ? "Keep rebasing" : "Rebase"}
+      {/if}
     </button>
   </div>
   <p class="rebase-all-hint keyboard-only">Esc closes this.</p>
