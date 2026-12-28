@@ -2,7 +2,6 @@
 // the row shape, the local filter, and the small formatters. No DOM here, so
 // the page component stays the one place that touches elements.
 
-import { branchMarkLabel } from './branch-mark.js';
 import { type CheckCounts, stillGoing } from './check-counts';
 import { STREAM_SUBJECT_CAP, type Subject } from './check-feed';
 import { foldNewestRuns } from './check-fold';
@@ -722,7 +721,17 @@ const matchesAlerts = (b: MainBranch, pick: AdvisoryFilter) => {
 
 const hasLeakedSecret = (b: MainBranch) => (b.leakedSecrets ?? 0) > 0;
 
-const needsYou = (b: MainBranch) => branchMarkLabel(b) !== null;
+// What marks a branch row "Needs you" (#8876), read by its chip and by the
+// filter. A line is hidden only when it can be named to hide.
+export const failedDeployments = (b: MainBranch) =>
+  (b.deployments ?? []).filter(
+    (d) => d.state === 'failed' && !(d.hideId && d.hidden),
+  );
+export const shownScheduledFailures = (b: MainBranch) =>
+  (b.scheduledFailures ?? []).filter((r) => !r.hidden);
+
+const needsYou = (b: MainBranch) =>
+  failedDeployments(b).length > 0 || shownScheduledFailures(b).length > 0;
 
 // Whether the row is under the forge, alert and release picks.
 const matchesChoices = (

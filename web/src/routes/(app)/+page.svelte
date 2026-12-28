@@ -37,6 +37,7 @@
   import { catchItemLinks, type ForgeItem } from "#lib/in-app-links.js";
   import { cachedKind, referenceTitle } from "#lib/changelog-references.js";
   import { detailsCache, detailsKey } from "#lib/details-cache.js";
+  import { branchMarkLabel } from "#lib/branch-mark.js";
   import { branchSubject, createBranchRerun } from "#lib/branch-rerun.js";
   import { createRedrawGuard } from "#lib/redraw-guard.js";
   import {
@@ -226,7 +227,6 @@
   } from "#lib/features/needs-you/index.js";
   import NeedsYouChip from "#lib/NeedsYouChip.svelte";
   import { forgeNotices } from "#lib/forge-notices.svelte.js";
-  import { branchMarkLabel } from "#lib/branch-mark.js";
   import { checkFeed } from "#lib/check-feed.js";
   import { createWarmer, intentOn } from "#lib/prefetch.js";
   import type { AdvisoryRead } from "#lib/advisories-dialog.js";
