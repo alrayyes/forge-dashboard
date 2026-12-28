@@ -104,11 +104,7 @@
   import AttrChip from "#lib/ui/AttrChip.svelte";
   import FailedJobChips from "#lib/ui/FailedJobChips.svelte";
   import AttrIcon from "#lib/ui/AttrIcon.svelte";
-  import {
-    deployedLine,
-    failedDeployments,
-  } from "#lib/main-branches-deployed.js";
-  import { failedScheduledRuns } from "#lib/main-branches-scheduled.js";
+  import { deployedLine } from "#lib/main-branches-deployed.js";
   import PullRequestDetailsDialog from "#lib/PullRequestDetailsDialog.svelte";
   import FirstRefreshStatus from "#lib/FirstRefreshStatus.svelte";
   import ListSkeleton from "#lib/ListSkeleton.svelte";
@@ -207,18 +203,9 @@
   import { fitMarkedCuts } from "#lib/fit-marked-cuts.js";
   import { sliceMarks } from "#lib/search-marks.js";
   import {
-    hideNeedsYou,
-    unhideNeedsYou,
-    type HideItem,
-    createAccessChanges,
-    createAccessTokens,
-    createForgeNotifications,
     createOfflineRunners,
-    createPushMirrors,
     createSecretAlerts,
     leakedKeyCount,
-    type LineKind,
-    lineRefOf,
     alertPillText,
     codeAlertsOf,
     createCodeScanningAlerts,
@@ -226,21 +213,14 @@
     reportsOf,
     secretsOf,
     createVulnerabilityReports,
-    NeedsYou,
     isWaitingForRunner,
     noRunnerNotice,
     pollWhileVisible,
     runnerHolding,
     waitedFor,
-    waitingRunCount,
     waitingSince,
-    type AccessChange,
-    type ExpiringAccessToken,
-    type ForgeNotification,
     type OfflineRunner,
-    type PushMirror,
     type SecretAlert,
-    syncPushMirrors,
     type VulnerabilityReport,
   } from "#lib/features/needs-you/index.js";
   import { checkFeed } from "#lib/check-feed.js";
@@ -248,10 +228,7 @@
   import type { AdvisoryRead } from "#lib/advisories-dialog.js";
   import { dropFromAddress } from "#lib/features/details/index.js";
   import {
-    type NoticeTarget,
-    parseAccessTarget,
-    parseLineTarget,
-    parseNoticeTarget,
+    movedTapAddress,
     parseTapTarget,
     type TapTarget,
   } from "#lib/features/notifications/index.js";
@@ -264,7 +241,7 @@
   import { createRowWatcher } from "#lib/row-watcher.js";
 
   let data = $state<MainBranches | null>(null);
-  // What can't wait, drawn above the branches whatever the filter.
+  // What a row says about its repository besides its own run.
   let secretAlerts = $state.raw<SecretAlert[]>([]);
   // False until the first read lands, so the Branches key keeps the snapshot's
   // count instead of being overridden by the empty default.
@@ -286,91 +263,20 @@
     codeAlertsLoaded = true;
   });
   let offlineRunners = $state.raw<OfflineRunner[]>([]);
-  const readOfflineRunners = createOfflineRunners((runners) => {
-    offlineRunners = runners;
-    giveUp(
-      "runner",
-      runners.map((r) => lineRefOf("runner", r, r.hideId)),
-    );
-  });
-  let accessTokens = $state.raw<ExpiringAccessToken[]>([]);
-  const readAccessTokens = createAccessTokens(
-    (tokens) => (accessTokens = tokens),
+  const readOfflineRunners = createOfflineRunners(
+    (runners) => (offlineRunners = runners),
   );
-  let accessChanges = $state.raw<AccessChange[]>([]);
-  const readAccessChanges = createAccessChanges((changes) => {
-    accessChanges = changes;
-    const id = asked && "accessId" in asked ? asked.accessId : null;
-    if (id && !changes.some((c) => c.id === id)) asked = null;
-  });
   // The package versions webhooks reported; a row keeps those of its release.
   // Null until read, so a saved package pick doesn't empty the list first.
   let packages = $state.raw<PublishedPackage[] | null>(null);
   const readPackages = createPackages((list) => (packages = list));
-  let pushMirrors = $state.raw<PushMirror[]>([]);
-  const readPushMirrors = createPushMirrors((mirrors) => {
-    pushMirrors = mirrors;
-    giveUp(
-      "mirror",
-      mirrors.map((m) => lineRefOf("mirror", m, m.hideId)),
-    );
-  });
-  let notifications = $state.raw<ForgeNotification[]>([]);
-  // The line of Needs you a tapped notification asked for (#8763, #8781,
-  // #8888). One that the first list lacks has gone, and nothing takes the focus
-  // later.
-  let asked = $state.raw<
-    NoticeTarget | { line: string } | { accessId: string } | null
-  >(null);
-  function giveUp(kind: LineKind, listed: string[]) {
-    if (
-      asked &&
-      "line" in asked &&
-      asked.line.startsWith(`${kind}:`) &&
-      !listed.includes(asked.line)
-    )
-      asked = null;
-  }
-  const readForgeNotifications = createForgeNotifications((list) => {
-    notifications = list;
-    const notice = asked && "number" in asked ? asked : null;
-    if (
-      notice &&
-      !list.some(
-        (n) =>
-          n.forge === notice.forge &&
-          n.fullName === notice.fullName &&
-          n.number === notice.number,
-      )
-    )
-      asked = null;
-  });
-  const readNeedsYou = () => {
-    readForgeNotifications();
+  const readRowFacts = () => {
     readSecretAlerts();
     readVulnerabilityReports();
     readCodeAlerts();
-    readPushMirrors();
     readOfflineRunners();
-    readAccessChanges();
-    readAccessTokens();
     readPackages();
   };
-  // The server republishes after a hide, and the lists are asked for afresh so
-  // the card agrees without waiting for that.
-  async function answerNeedsYou(sent: Promise<boolean>) {
-    const kept = await sent;
-    if (kept) readNeedsYou();
-    return kept;
-  }
-  // A repository that syncs again is asked for afresh, so its line goes.
-  async function syncMirrors(fullName: string) {
-    const mirror = pushMirrors.find((m) => m.fullName === fullName);
-    if (!mirror) return { result: "failed" as const };
-    const result = await syncPushMirrors(mirror.forge, fullName);
-    if (result.result !== "failed") readPushMirrors();
-    return result;
-  }
   // What the failed read says, in the wording the other pages use (#3272).
   let failure = $state<string | null>(null);
   // The rerun control could not be redrawn on the last poll.
@@ -452,9 +358,6 @@
     sortMainBranches(withSnapshotRuns(data?.branches ?? []), sort),
   );
   const branches = $derived(withLiveJobs(refreshed, liveLists));
-  // Every row, not the filtered ones: a failure needs you whatever is picked.
-  const failedDeploys = $derived(failedDeployments(branches));
-  const failedSchedules = $derived(failedScheduledRuns(branches));
   // Repos that refresh on a schedule (#4028), from the layout's dashboard read.
   const pollingRepos = $derived(
     (dashboardRead.data?.repos ?? []) as Parameters<typeof isPollingOnly>[0][],
@@ -991,7 +894,6 @@
       refreshError = null;
     }
     const askedBeforeDone = firstRefresh.done !== true;
-    const stillFilling = firstRefresh.done === false;
     try {
       const res = await fetch("/api/v1/main-branches", {
         headers: { Accept: "application/json" },
@@ -999,15 +901,6 @@
       if (!res.ok) throw new BackendStatusError(res.status);
       const list = (await res.json()) as MainBranches;
       apply(list, asked);
-      // Rows can still be coming to a read asked while the first refresh runs.
-      // An empty list may only be unread, as for a tapped pipeline.
-      if (!stillFilling && firstRefresh.done !== false && list.branches.length)
-        giveUp(
-          "deployment",
-          failedDeployments(list.branches).map((d) =>
-            lineRefOf("deployment", d, d.environment),
-          ),
-        );
       emptyReadBeforeDone = askedBeforeDone && list.branches.length === 0;
     } catch (err) {
       noteLoadFailure(err, asked, initial);
@@ -1329,11 +1222,6 @@
   });
 
   $effect(() => pollWhileVisible(readOfflineRunners));
-  // Reading one on the forge is what takes its line away, and no event says so.
-  $effect(() => pollWhileVisible(readForgeNotifications));
-  // A token comes into its window by the date alone, which no event says.
-  $effect(() => pollWhileVisible(readAccessTokens, { every: 600_000 }));
-
   // A plain click opens the item here; a modified or middle one is the
   // browser's (#6150). A row redrawn while the dialog is open can lose the
   // number, so focus falls back to the repository link.
@@ -1456,18 +1344,16 @@
   });
 
   onMount(() => {
+    const moved = movedTapAddress(window.location.search);
+    if (moved) {
+      window.location.replace(moved);
+      return;
+    }
     saved = loadState();
     filter = filterFromState(saved.branches);
     sort = mainSortFrom(saved.branches?.sort);
     page = currentPage();
     tapped = parseTapTarget(window.location.search);
-    const { search } = window.location;
-    asked =
-      parseNoticeTarget(search) ??
-      parseLineTarget(search) ??
-      parseAccessTarget(search);
-    if (asked)
-      for (const name of ["notice", "line", "access"]) dropFromAddress(name);
     // The cookie painted the page; the server copy is what a second browser
     // sees, and it wins as it does on the other pages (#353).
     loadStateFromServer().then((got) => {
@@ -1491,7 +1377,7 @@
       loading = false;
     }
     load(!heldRows);
-    readNeedsYou();
+    readRowFacts();
     dismissed = dismissedNotices(localStorage);
     void readUnaccepted().then((got) => {
       unaccepted = got;
@@ -1499,13 +1385,13 @@
     // A gap in the stream may have held a change to either.
     const catchUp = () => {
       load();
-      readNeedsYou();
+      readRowFacts();
     };
     const unfollow = followMainBranchPage({
       onPage: (page) => apply(page),
       onDown: catchUp,
       onUp: catchUp,
-      onNeedsYou: readNeedsYou,
+      onNeedsYou: readRowFacts,
       onStream: connection.hooks.streamDown,
     });
     return () => {
@@ -2046,25 +1932,6 @@
       {/snippet}
     </SectionHeader>
   {/snippet}
-  <NeedsYou
-    alerts={secretAlerts}
-    reports={vulnerabilityReports}
-    runners={offlineRunners}
-    deployments={failedDeploys}
-    scheduled={failedSchedules}
-    waitingRuns={(runner) => waitingRunCount(runner, branches)}
-    access={accessChanges}
-    mirrors={pushMirrors}
-    {notifications}
-    {accessTokens}
-    {asked}
-    onasked={() => (asked = null)}
-    onSync={syncMirrors}
-    ago={relativeTime}
-    onhide={(items: HideItem[], days?: number) =>
-      answerNeedsYou(hideNeedsYou(items, days))}
-    onrestore={(items: HideItem[]) => answerNeedsYou(unhideNeedsYou(items))}
-  />
   {#if !barShown}
     <div class="mb-panel">{@render header(false)}</div>
   {/if}
@@ -2162,7 +2029,7 @@
         </div>
       {/if}
     {:else}
-      {#if allGreen && secretAlerts.length === 0 && vulnerabilityReports.length === 0 && offlineRunners.length === 0 && failedDeploys.length === 0 && failedSchedules.length === 0 && accessChanges.length === 0 && pushMirrors.length === 0 && notifications.length === 0 && accessTokens.length === 0}
+      {#if allGreen}
         <div class="mb-note good" data-testid="all-green">
           <p>Every default branch is passing.</p>
         </div>

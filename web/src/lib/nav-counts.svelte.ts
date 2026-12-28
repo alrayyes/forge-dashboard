@@ -74,6 +74,9 @@ export type NavCounts = Retyped<
   // The open milestones (#8441), a total with no parts. Absent while the server
   // has no number to give.
   milestones?: NavCount;
+  // What needs the account (#8875), the number on the bell. Absent until the
+  // server has read every list once.
+  needsYou?: Schema<'NeedsYouCount'>;
 };
 
 // What the server counts: Issues has a total only, and Branches is not here,

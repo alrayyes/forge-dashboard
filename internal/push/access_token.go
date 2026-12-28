@@ -9,6 +9,6 @@ func (s *Service) AccessTokenExpiring(ctx context.Context, org, id string) {
 	s.notify(ctx, func(p Preferences) bool { return p.AccessTokenExpiring }, Payload{
 		Title: org + ": an access token is about to expire", Body: openBoard,
 		Tag: "access-token:" + org + ":" + id,
-		URL: "/",
+		URL: needsYouURL,
 	})
 }

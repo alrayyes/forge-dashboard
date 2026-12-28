@@ -129,7 +129,13 @@ since there is no pipeline to open.
 
 ## Needs you
 
-The card above the list is drawn from `GET /api/v1/secret-alerts`, which is not
+The header's bell takes its number from `countsByKind.needsYou`: `total`,
+`urgent` and `unread`, the lists the server couldn't read. The page shows the
+same `unread` list. It is absent until every list has been read once, and
+`POST /api/v1/needs-you/refresh` reads them again.
+
+The lines are on their own page, `/needs-you.html`. The secret lines are drawn
+from `GET /api/v1/secret-alerts`, which is not
 part of the main branches document. It needs a session cookie (an API token
 gets `403`), answers `Cache-Control: no-store`, and has no MCP tool or SDK
 method. The page reads it when it loads, again on a `needsYou` event on the
@@ -342,8 +348,8 @@ the five minutes. It is the `deployment` fact kind. The webhook the dashboard
 makes on each repo subscribes to it; the App's own webhook stays off, so the App
 needs no event.
 
-A failed deployment is also a line in the **Needs you** card. The page builds it
-from the rows it already holds, every row and not only the filtered ones, so it
+A failed deployment is also a line on the **Needs you** page. The page builds it
+from the main branches document, every row of it, so it
 costs no request and needs no `needsYou` event. The next success replaces the
 failure in `deployments`, and the line goes with it.
 
@@ -756,8 +762,8 @@ A row's status can miss a failed scheduled run: Forgejo posts no commit status
 for one, and on GitHub it only counts while its commit is the newest. So the
 server keeps each workflow's newest finished scheduled run itself. A row lists the
 failed ones under `scheduledFailures`: the workflow's file name, the run's
-page, its commit and when it finished. The Branches page draws each entry as a
-line under Needs you.
+page, its commit and when it finished. The Needs you page draws each entry as a
+line.
 
 Each entry can be hidden like the other Needs you items, under the kind
 `scheduledFailure`. The hide names the streak of failures, dated from the first

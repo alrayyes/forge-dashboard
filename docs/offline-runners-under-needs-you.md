@@ -5,7 +5,7 @@ has been offline on two checks in a row adds a line to **Needs you**, after the
 leaked secrets and reports. It works on GitHub and on Forgejo. The line names the
 runner and says how long the dashboard has seen it offline, which is not when it
 stopped. **Open** goes to the repository's runners page on the forge. A runner
-that comes back leaves the card on the next check.
+that comes back leaves the page on the next check.
 
 ## Runs that wait for it
 

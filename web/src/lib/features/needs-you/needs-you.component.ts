@@ -11,6 +11,7 @@ import {
   type ForgeNotification,
   type HideItem,
   NeedsYou,
+  type NeedsYouList,
   type OfflineRunner,
   type PushMirror,
   type PushMirrorSyncResult,
@@ -18,7 +19,7 @@ import {
   type VulnerabilityReport,
 } from './index.js';
 
-// The card above the default branches that lists what needs the person.
+// The Needs you card: every line that needs the person.
 
 const mounted: ReturnType<typeof mount>[] = [];
 
@@ -110,6 +111,8 @@ function draw(
       | { accessId: string };
     onasked?: () => void;
     accessTokens?: ExpiringAccessToken[];
+    unread?: NeedsYouList[];
+    onretry?: () => void;
   } = {},
 ) {
   const el = document.body.appendChild(document.createElement('main'));
@@ -145,11 +148,14 @@ afterEach(async () => {
   await page.viewport(1280, 800);
 });
 
-test('draws nothing where nothing needs the person', () => {
+test('says so where nothing needs the person, under the heading', () => {
   const el = draw([]);
 
-  expect(el.textContent?.trim()).toBe('');
-  expect(el.querySelector('section')).toBeNull();
+  expect(flat(el.querySelector('h1'))).toBe('Needs you 0');
+  expect(flat(el.querySelector('.needs-you-none'))).toBe(
+    'Nothing needs you right now. Problems in your repositories, and issues and pull requests where someone waits for you, show up here.',
+  );
+  expect(el.querySelector('[role="search"]')).toBeNull();
 });
 
 test('a line names the repository, the secret, what to do and its age', () => {
@@ -180,25 +186,11 @@ for (const [validity, words] of [
     expect(el.textContent).toContain(words);
   });
 
-test('keeps three lines, then shows the rest and hides them again', async () => {
-  const el = draw([1, 2, 3, 4, 5].map((n) => alert(n)));
-  expect(titles(el)).toHaveLength(3);
-
-  await page.getByRole('button', { name: 'Show 2 more' }).click();
-  expect(titles(el)).toHaveLength(5);
-
-  await page.getByRole('button', { name: 'Show fewer' }).click();
-  expect(titles(el)).toHaveLength(3);
-});
-
-test('keeps two lines on a phone, with a target a finger can hit', async () => {
+test('lists every line, on a phone too, with targets a finger can hit', async () => {
   await page.viewport(390, 800);
-  const el = draw([1, 2, 3].map((n) => alert(n)));
+  const el = draw([1, 2, 3, 4, 5].map((n) => alert(n)));
 
-  expect(titles(el)).toHaveLength(2);
-  await expect
-    .element(page.getByRole('button', { name: 'Show 1 more' }))
-    .toBeVisible();
+  expect(titles(el)).toHaveLength(5);
   for (const target of el.querySelectorAll('a, button')) {
     expect(target.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
   }
@@ -237,20 +229,9 @@ test('a leaked secret comes before a report, and both are counted', () => {
     'Leaked secret in acme/repo-1.',
     'New vulnerability report for acme/widgets.',
   ]);
-  expect(el.querySelector('h2')?.textContent?.replace(/\s+/g, ' ')).toContain(
+  expect(el.querySelector('h1')?.textContent?.replace(/\s+/g, ' ')).toContain(
     'Needs you 2',
   );
-});
-
-test('reports alone draw the card, and fold past three lines', async () => {
-  const el = draw(
-    [],
-    [1, 2, 3, 4].map((n) => report(`GHSA-${n}`)),
-  );
-  expect(titles(el)).toHaveLength(3);
-
-  await page.getByRole('button', { name: 'Show 1 more' }).click();
-  expect(titles(el)).toHaveLength(4);
 });
 
 test('an offline runner line names it, where, and how long it has been seen offline', () => {
@@ -301,7 +282,7 @@ test('an offline runner comes after leaked secrets and reports, and is counted',
     'New vulnerability report for acme/widgets.',
     'Runner “r1” is offline.',
   ]);
-  expect(el.querySelector('h2')?.textContent?.replace(/\s+/g, ' ')).toContain(
+  expect(el.querySelector('h1')?.textContent?.replace(/\s+/g, ' ')).toContain(
     'Needs you 3',
   );
 });
@@ -363,7 +344,7 @@ test('access lines come after secrets and reports, and are counted', () => {
     'New',
     'demo-lab/portal',
   ]);
-  expect(el.querySelector('h2')?.textContent?.replace(/\s+/g, ' ')).toContain(
+  expect(el.querySelector('h1')?.textContent?.replace(/\s+/g, ' ')).toContain(
     'Needs you 3',
   );
 });
@@ -382,7 +363,7 @@ test('access changes alone draw the card', () => {
 
 const flat = (node: Element | null | undefined) =>
   node?.textContent?.replace(/\s+/g, ' ').trim();
-const heading = (el: Element) => flat(el.querySelector('h2'));
+const heading = (el: Element) => flat(el.querySelector('h1'));
 const said = (el: Element) => flat(el.querySelector('.needs-you-said-hidden'));
 const openMenu = (name: string) =>
   page.getByRole('button', { name, exact: true }).click();
@@ -519,7 +500,7 @@ test('Undo brings the lines back and moves focus to the heading', async () => {
   expect(asked.restored[0]?.map((i) => i.id)).toEqual(['secret-1', 'secret-2']);
   expect(titles(el)).toHaveLength(2);
   expect(said(el)).toBe('');
-  await expect.poll(() => document.activeElement).toBe(el.querySelector('h2'));
+  await expect.poll(() => document.activeElement).toBe(el.querySelector('h1'));
 });
 
 test('a refused hide puts the line back and says so', async () => {
@@ -558,7 +539,7 @@ test('"N hidden" shows the hidden lines above the open ones, each with its chip'
   await toggle.click();
 
   await expect.element(toggle).toHaveAttribute('aria-pressed', 'true');
-  expect([...el.querySelectorAll('h3')].map((h) => flat(h))).toEqual([
+  expect([...el.querySelectorAll('h2')].map((h) => flat(h))).toEqual([
     'Hidden (2)',
     'Open (1)',
   ]);
@@ -583,11 +564,11 @@ test('Restore returns a line to the open ones and moves focus to the heading', a
 
   expect(asked.restored[0]?.map((i) => i.id)).toEqual(['secret-1']);
   expect(heading(el)).toContain('Needs you 2');
-  expect(el.querySelectorAll('h3')).toHaveLength(0);
-  await expect.poll(() => document.activeElement).toBe(el.querySelector('h2'));
+  expect(el.querySelectorAll('h2')).toHaveLength(0);
+  await expect.poll(() => document.activeElement).toBe(el.querySelector('h1'));
 });
 
-test('with everything hidden the card is one line with a neutral border', () => {
+test('with everything hidden the card says nothing needs you, in a neutral border', () => {
   const el = draw([alert(1, { hidden: true })]);
 
   expect(heading(el)).toContain('Needs you 0');
@@ -595,7 +576,7 @@ test('with everything hidden the card is one line with a neutral border', () => 
   expect(flat(el.querySelector('[aria-pressed]'))).toBe('1 hidden');
   const card = el.querySelector('section') as HTMLElement;
   expect(card.classList.contains('needs-you-quiet')).toBe(true);
-  expect(card.getBoundingClientRect().height).toBeLessThan(70);
+  expect(el.querySelector('.needs-you-none')).not.toBeNull();
 });
 
 test('an item the server cannot name has no menu', () => {
@@ -675,7 +656,7 @@ for (const theme of ['light', 'dark'])
       [1, 2].map((n) => alert(n)),
       [report('a'), report('b', { severity: undefined })],
       [],
-      { runners: [runner('r1')] },
+      { runners: [runner('r1')], unread: ['push-mirrors'] },
     );
 
     const found = await axe.run(document.body, {
@@ -771,7 +752,7 @@ test('a mirror that works again leaves the card and is told of in a note', async
       ),
     )
     .toBeVisible();
-  expect(el.querySelector('section')).toBeNull();
+  expect(el.querySelectorAll('li')).toHaveLength(0);
   expect(el.querySelector('.needs-you-note')?.textContent).toContain(
     'Synced just now.',
   );
@@ -1151,7 +1132,7 @@ test('the line a tapped access notice asked for is shown and focused', async () 
 });
 
 test.each([
-  ['past the lines the card keeps', false],
+  ['far down the list', false],
   ['among the hidden ones', true],
 ])(
   'the line a tapped mention asked for, %s, is shown and focused',
@@ -1267,4 +1248,59 @@ test('a token line is hidden by organization, token and expiry, and with its kin
       id: '11:2026-12-29',
     },
   ]);
+});
+
+const warning = (el: Element) =>
+  flat(el.querySelector('.needs-you-missing [role="status"]'));
+
+test.each([
+  {
+    unread: ['push-mirrors'],
+    says: 'Couldn’t check for push mirrors. The rest is shown.',
+  },
+  {
+    unread: ['leaked-secrets'],
+    says: 'Couldn’t check for leaked secrets. The ones shown may be out of date.',
+  },
+  {
+    unread: ['leaked-secrets', 'main-branches'],
+    says: 'Couldn’t check for leaked secrets or failed deployments. Some of those shown may be out of date.',
+  },
+  {
+    unread: ['offline-runners', 'push-mirrors', 'access-changes'],
+    says: 'Couldn’t check for offline runners, push mirrors or access changes. The rest is shown.',
+  },
+] as const)(
+  'says what could not be read: $unread',
+  async ({ unread, says }) => {
+    const el = draw([alert(1)], [], [], { unread: [...unread] });
+
+    await expect.poll(() => warning(el)).toBe(says);
+  },
+);
+
+test('with a list unread and no line known, claims no more than that', async () => {
+  const el = draw([], [], [], { unread: ['leaked-secrets'] });
+
+  await expect
+    .poll(() => warning(el))
+    .toBe('Couldn’t check for leaked secrets.');
+  expect(flat(el.querySelector('h1'))).toBe('Needs you');
+  expect(flat(el.querySelector('.needs-you-none'))).toBe(
+    'Nothing else needs you right now.',
+  );
+});
+
+test('the warning fills a region that was there, with Retry outside it', async () => {
+  const onretry = vi.fn();
+  const el = draw([alert(1)]);
+  expect(el.querySelector('.needs-you-missing [role="status"]')).not.toBeNull();
+  expect(warning(el)).toBe('');
+  expect(el.querySelector('.needs-you-missing button')).toBeNull();
+
+  document.body.replaceChildren();
+  draw([alert(1)], [], [], { unread: ['push-mirrors'], onretry });
+  await page.getByRole('button', { name: 'Retry' }).click();
+
+  expect(onretry).toHaveBeenCalledOnce();
 });

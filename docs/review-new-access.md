@@ -1,7 +1,7 @@
 # Review new access
 
-Three changes to who can reach a repository put a line under **Needs you** on the
-[Branches page](read-the-branches-page.md), after the secrets and reports:
+Three changes to who can reach a repository put a line on the
+[Needs you page](open-what-needs-you.md), after the secrets and reports:
 
 - **A repository went public.** The line names it and says anyone can read its
   code and history.
@@ -15,9 +15,9 @@ because the dashboard can't tell them from anyone else's.
 
 **Open** goes to the matching settings page on the forge that holds the
 repository. You can hide a line, as you can
-[any line on the card](leaked-secrets-under-needs-you.md#hide-lines). A key or
+[any line on the page](leaked-secrets-under-needs-you.md#hide-lines). A key or
 collaborator that is removed, or a repository made private again, leaves the
-card by itself.
+page by itself.
 
 A line also leaves when its repository does: one that is deleted, archived or no
 longer reachable by the dashboard's access takes its lines, hidden ones

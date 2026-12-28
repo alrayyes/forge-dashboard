@@ -641,9 +641,7 @@ func buildDashboardResponse(ctx context.Context, deps Deps, snap dashboard.Snaps
 	resolveMentions(pullRequests, issues)
 	resolveTitles(pullRequests, snap.Issues, snap.PullRequests)
 
-	branches := board.mainBranchRows(snap.MainBranches)
-	addScheduledFailures(ctx, deps.SettingsStore, branches)
-	markScheduledFailures(board.needsYouHides, branches)
+	branches, scheduledRead := board.scheduledBranchRows(ctx, deps.SettingsStore, snap)
 
 	repos := board.repoStatuses(snap.Repos)
 	done := firstRefreshDone(deps.Service)
@@ -654,7 +652,10 @@ func buildDashboardResponse(ctx context.Context, deps Deps, snap dashboard.Snaps
 	shown := (done || len(snap.Forges) > 0) && !emptyUnread(snap)
 
 	counts := buildCountsByKind(pullRequests, openIssues)
-	counts.LeakedSecrets = deps.leaked.current(deps, snap.SecretAlertsRevision)
+	if shown {
+		counts.NeedsYou = deps.needs.current(ctx, deps, needsInputs{snap: snap, board: board, branches: branches, scheduledUnread: !scheduledRead})
+	}
+	counts.LeakedSecrets = deps.needs.leakedSecrets()
 	counts.Milestones = openMilestoneCount(ctx, deps, snap, board.ignored)
 	mainBranches := buildMainBranchesResponse(snap.GeneratedAt, snap.Forges, branches, snap.Repos)
 

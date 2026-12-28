@@ -106,6 +106,14 @@ func (m *MirrorReads) kept(full string) ([]dashboard.PushMirrorState, error, boo
 	return nil, nil, false
 }
 
+// last is what the last read that worked listed, however old, or nil.
+func (m *MirrorReads) last(full string) []dashboard.PushMirrorState {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	return append([]dashboard.PushMirrorState(nil), m.seen[full].states...)
+}
+
 func (m *MirrorReads) keep(full string, states []dashboard.PushMirrorState, err error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

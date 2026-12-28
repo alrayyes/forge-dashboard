@@ -168,8 +168,10 @@ type Deps struct {
 	// installationsPending says a sign-in could not list or save the account's
 	// installations, so a setup read still has to. Set by NewMux.
 	installationsPending *atomic.Bool
-	// leaked counts the open leaked secrets the nav counts carry (#8321), set by NewMux.
-	leaked *leakedSecrets
+	// needs keeps the Needs you lines for the counts on the board, set by NewMux.
+	needs *needsTally
+	// mirrorReads is the one set of kept push mirror reads, set by NewMux.
+	mirrorReads *MirrorReads
 	// MergesInFlight tracks the merges under way, so auto-merge changes for the
 	// same pull request are refused meanwhile. A click, the background
 	// auto-merge pass and a merge-stack job all mark it, because the composition
@@ -394,6 +396,7 @@ func NewMux(deps Deps) http.Handler {
 	if deps.TokenReads == nil {
 		deps.TokenReads = NewTokenReads()
 	}
+	deps.mirrorReads = deps.MirrorReads
 	deps.skipped = newSkippedAvatars(deps.SkippedAvatarTTL, skippedNow)
 	deps.degraded = newDegradedEvents(deps.ServerEvents, time.Now)
 	deps.jobLogs = newJobLogCache(jobLogCacheBytes)
@@ -406,7 +409,7 @@ func NewMux(deps Deps) http.Handler {
 	if deps.MergesInFlight == nil {
 		deps.MergesInFlight = &dashboard.MergesInFlight{}
 	}
-	deps.leaked = &leakedSecrets{}
+	deps.needs = &needsTally{}
 	deps.authEvents = newAuthEvents(deps.ServerEvents, deps.AuthEventsNow)
 	deps.manifests = newManifestStates(deps.ManifestNow)
 	deps.heldApp = &heldAppStore{}
@@ -458,6 +461,7 @@ func NewMux(deps Deps) http.Handler {
 	// A session only, as the lists these items come from are.
 	mux.Handle("POST /api/v1/needs-you/hide", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindUserAction, handleNeedsYouHide(deps))))
 	mux.Handle("POST /api/v1/needs-you/unhide", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindUserAction, handleNeedsYouUnhide(deps))))
+	mux.Handle("POST /api/v1/needs-you/refresh", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindUserAction, handleNeedsYouRefresh(deps))))
 	// A session only: which versions were published is read where the page
 	// shows a row, and the webhook is the only source.
 	mux.Handle("GET /api/v1/packages", auth.RequireSession(deps.AuthStore)(tagKind(apistats.KindAdvisories, handlePackages(deps))))
@@ -611,6 +615,8 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("GET /setup.html", setupPage(deps, privateFiles))
 	mux.Handle("GET /issues.html", requireAuthPage(deps.AuthStore, privateFiles))
 	mux.Handle("GET /insights.html", requireAuthPage(deps.AuthStore, privateFiles))
+	// Everything that waits on the account (#8875).
+	mux.Handle("GET "+needsYouPagePath, requireAuthPage(deps.AuthStore, privateFiles))
 	// Every repository's milestones, open and closed (#8259).
 	mux.Handle("GET /milestones.html", requireAuthPage(deps.AuthStore, privateFiles))
 	// The audit log: what the server did, from its own record (#7072).

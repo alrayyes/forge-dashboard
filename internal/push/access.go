@@ -25,6 +25,6 @@ func (s *Service) AccessChanged(ctx context.Context, c dashboard.AccessChange) {
 	s.notify(ctx, func(p Preferences) bool { return p.AccessChanged }, Payload{
 		Title: c.Repo + ": " + happened, Body: openBoard,
 		Tag: "access:" + c.ID,
-		URL: "/?" + url.Values{"access": {c.ID}}.Encode(),
+		URL: "/needs-you.html?" + url.Values{"access": {c.ID}}.Encode(),
 	})
 }

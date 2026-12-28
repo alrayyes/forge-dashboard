@@ -1,8 +1,8 @@
 # Failed scheduled runs under Needs you
 
-A scheduled workflow whose last finished run failed adds a line to the **Needs
-you** card on the [Branches page](read-the-branches-page.md), after failed
-deployments and before new access. The line names the workflow and the
+A scheduled workflow whose last finished run failed adds a line to the
+[Needs you page](open-what-needs-you.md), after failed deployments and before
+new access. The line names the workflow and the
 repository, and how long ago the run finished if the forge said. **Open run**
 opens it on the forge.
 

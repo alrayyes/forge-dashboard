@@ -67,7 +67,13 @@ func TestDashboardStream_SendsTheWholeSnapshotOnlyFirstThenOneMessagePerChangedS
 	webhookToken, webhookSecret := webhookCredentials(t, srvURL, sessionCookie)
 	// A read of the dashboard holds until the first refresh is in, so the
 	// stream's first snapshot has the pull request.
-	_ = fetchDashboardWith(t, srvURL, sessionCookie, "")
+	// It also waits for the Needs you count, which would otherwise arrive on
+	// the stream as a board message of its own.
+	require.Eventually(t, func() bool {
+		_, counted := needsYouOf(fetchDashboardWith(t, srvURL, sessionCookie, ""))
+
+		return counted
+	}, pollBudget, 10*time.Millisecond)
 
 	req, err := http.NewRequest(http.MethodGet, srvURL+"/api/v1/dashboard/stream", nil)
 	require.NoError(t, err)

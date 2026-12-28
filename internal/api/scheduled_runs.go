@@ -65,6 +65,16 @@ func addScheduledFailures(ctx context.Context, store *settings.Store, rows []das
 	return true
 }
 
+// scheduledBranchRows is snap's default-branch rows with their failed
+// scheduled runs, and whether those could be read.
+func (b boardSettings) scheduledBranchRows(ctx context.Context, store *settings.Store, snap dashboard.Snapshot) ([]dashboard.MainBranch, bool) {
+	rows := b.mainBranchRows(snap.MainBranches)
+	read := addScheduledFailures(ctx, store, rows)
+	markScheduledFailures(b.needsYouHides, rows)
+
+	return rows, read
+}
+
 // markScheduledFailures says which of the rows' scheduled failures are hidden.
 func markScheduledFailures(hides needsYouHides, rows []dashboard.MainBranch) {
 	for i := range rows {
