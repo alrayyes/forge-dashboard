@@ -22,7 +22,7 @@ func TestStaticPages_FirstLoadScriptsStayWithinBudget(t *testing.T) {
 	t.Parallel()
 
 	budgets := map[string]struct{ scripts, bytes int }{
-		"index.html":     {scripts: 47, bytes: 680_000},
+		"index.html":     {scripts: 48, bytes: 680_000},
 		"issues.html":    {scripts: 47, bytes: 860_000},
 		"settings.html":  {scripts: 38, bytes: 650_000},
 		"changelog.html": {scripts: 31, bytes: 420_000},
@@ -65,7 +65,7 @@ func TestStaticPages_FirstLoadScriptsStayWithinBudget(t *testing.T) {
 func TestStaticPages_DocumentFitsTheFirstRoundTrip(t *testing.T) {
 	t.Parallel()
 
-	const budget = 13_500
+	const budget = 13_600
 
 	static, err := fs.Sub(api.StaticFiles, "static")
 	require.NoError(t, err)

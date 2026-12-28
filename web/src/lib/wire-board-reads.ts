@@ -24,6 +24,7 @@ import {
 import { setDrafts } from '#lib/filter-wiring.js';
 import * as Filters from '#lib/filters.js';
 import { settleFirstRefresh } from '#lib/first-refresh.svelte.js';
+import { forgeNotices } from '#lib/forge-notices.svelte.js';
 import { keptSnapshot } from '#lib/kept-snapshot.svelte.js';
 import { releasePackages } from '#lib/release-packages.svelte.js';
 import { checkServiceStatus } from '#lib/service-status.svelte.js';
@@ -70,6 +71,7 @@ export function wireBoardReads(page: BoardReadsPage) {
       attachStream: (s) => {
         checkFeed.attach(s as unknown as FeedSource);
         releasePackages.follow(s);
+        forgeNotices.follow(s);
       },
       streamForgotten: (reopen) => checkFeed.onResubscribe(reopen),
     },

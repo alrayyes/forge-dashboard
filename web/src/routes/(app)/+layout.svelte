@@ -146,6 +146,25 @@
     return () => document.documentElement.removeAttribute("data-bare");
   });
 
+  // One copy of the forge's notifications for every page's rows and pop-up,
+  // asked for again each minute while signed in (#8876). Loaded on its own, so
+  // a page that marks nothing doesn't start with it (#8706).
+  $effect(() => {
+    const { signedIn } = sessionState;
+    let left = false;
+    let stop: (() => void) | undefined;
+    void import("#lib/forge-notices.svelte.js").then(({ forgeNotices }) => {
+      if (signedIn === false) return forgeNotices.reset();
+      if (left || signedIn !== true) return;
+      void forgeNotices.read();
+      stop = forgeNotices.poll();
+    });
+    return () => {
+      left = true;
+      stop?.();
+    };
+  });
+
   // The numbers each item shows (#1315). The pills are aria-hidden, so each
   // link's own name carries them, opening with the numbers as drawn
   // (WCAG 2.5.3, #1944): "12 3, Branches, 12 total, 3 failing" on the header

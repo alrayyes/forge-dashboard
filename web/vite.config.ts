@@ -157,6 +157,11 @@ export default defineConfig({
           groups: [
             {
               name: (id, context) =>
+                // The notification store and what it reads with: grouped, they
+                // pull other modules onto pages that mark nothing (#8876).
+                /\/(forge-notices\.svelte|forge-notifications|row-marks|poll-while-visible)\./.test(
+                  id,
+                ) ||
                 bringsStyles(
                   id,
                   (module) => context.getModuleInfo(module)?.importedIds ?? [],

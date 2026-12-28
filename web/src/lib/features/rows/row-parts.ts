@@ -562,6 +562,7 @@ export function createRowParts(page: RowPartsPage) {
       row: {
         ...detailsOf(pr),
         release: page.view() === 'releases',
+        closed: settledRow,
         // The style sheet lays an armed cell out by this and not by the
         // Cancel button, which stays, busy, while the request runs. An
         // unarmed wait with Enable auto-merge is laid out the same way: a

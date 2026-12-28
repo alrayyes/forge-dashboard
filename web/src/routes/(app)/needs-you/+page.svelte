@@ -1,10 +1,9 @@
 <script lang="ts">
-  import { onMount, tick, untrack } from "svelte";
+  import { onDestroy, onMount, tick, untrack } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import {
     createAccessChanges,
     createAccessTokens,
-    createForgeNotifications,
     createOfflineRunners,
     createPushMirrors,
     createSecretAlerts,
@@ -27,6 +26,7 @@
     type SecretAlert,
     type VulnerabilityReport,
   } from "#lib/features/needs-you/index.js";
+  import { forgeNotices } from "#lib/forge-notices.svelte.js";
   import { KindFilter } from "#lib/features/filters/index.js";
   import { catchItemLinks, type ForgeItem } from "#lib/in-app-links.js";
   import PullRequestDetailsDialog from "#lib/PullRequestDetailsDialog.svelte";
@@ -79,14 +79,12 @@
   const failed = new SvelteSet<NeedsYouList>();
   let failureText = $state("");
 
-  // A fetch that records whether its list could be read. A forge that has
-  // notifications off answers 403, which is not a failure.
+  // A fetch that records whether its list could be read.
   const reading =
     (list: NeedsYouList) => async (url: string, init?: RequestInit) => {
       try {
         const res = await fetch(url, init);
-        if (res.ok || (list === "forge-notifications" && res.status === 403))
-          failed.delete(list);
+        if (res.ok) failed.delete(list);
         else {
           failed.add(list);
           failureText = failedRead(res).message;
@@ -150,9 +148,8 @@
     (tokens) => (accessTokens = tokens),
     reading("access-tokens"),
   );
-  let notifications = $state.raw<ForgeNotification[]>([]);
-  const readForgeNotifications = createForgeNotifications((list) => {
-    notifications = list;
+  // The notifications are the app's one copy, which the store keeps.
+  const unlisten = forgeNotices.listen((list) => {
     const notice = asked && "number" in asked ? asked : null;
     if (
       notice &&
@@ -164,7 +161,8 @@
       )
     )
       asked = null;
-  }, reading("forge-notifications"));
+  });
+  onDestroy(unlisten);
 
   // Failed deployments and scheduled runs are read off the default branches.
   const connection = createConnection();
@@ -202,7 +200,7 @@
 
   const readLists = () =>
     Promise.all([
-      readForgeNotifications(),
+      forgeNotices.read(),
       readSecretAlerts(),
       readVulnerabilityReports(),
       readPushMirrors(),
@@ -214,7 +212,12 @@
   let listsRead = $state(false);
   const count = $derived(navCounts.value?.needsYou);
   const unread = $derived(
-    LISTS.filter((l) => failed.has(l) || count?.unread.includes(l)),
+    LISTS.filter(
+      (l) =>
+        failed.has(l) ||
+        count?.unread.includes(l) ||
+        (l === "forge-notifications" && !!forgeNotices.problem),
+    ),
   );
   const nothing = $derived(
     [
@@ -223,7 +226,7 @@
       offlineRunners,
       accessChanges,
       pushMirrors,
-      notifications,
+      forgeNotices.list,
       deployments,
       scheduled,
       accessTokens,
@@ -302,7 +305,7 @@
   // Neither says when it changes: a runner coming back, or a notification
   // read on the forge.
   $effect(() => pollWhileVisible(readOfflineRunners));
-  $effect(() => pollWhileVisible(readForgeNotifications));
+  $effect(() => forgeNotices.poll());
   // A token comes into its window by the date alone, which no event says.
   $effect(() => pollWhileVisible(readAccessTokens, { every: 600_000 }));
 
@@ -369,7 +372,7 @@
       access={accessChanges}
       {accessTokens}
       mirrors={pushMirrors}
-      {notifications}
+      notifications={forgeNotices.list}
       {asked}
       {unread}
       onretry={() => void retry()}
@@ -386,7 +389,7 @@
       {#if unreadable}
         <div class="failed">
           <ReadFailureAlert
-            message={failureText || undefined}
+            message={failureText || forgeNotices.problem || undefined}
             onretry={retry}
           />
         </div>

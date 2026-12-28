@@ -20,6 +20,8 @@
   import type { MilestoneCounts } from "#lib/ui/milestone-counts.js";
   import StateIcon from "./StateIcon.svelte";
   import SubIssuesChip from "./SubIssuesChip.svelte";
+  import NeedsYouChip from "#lib/NeedsYouChip.svelte";
+  import { forgeNotices } from "#lib/forge-notices.svelte.js";
   import OutsideContributorChip from "#lib/OutsideContributorChip.svelte";
   import RepositoryCell from "./RepositoryCell.svelte";
   import type { RowFields } from "./row-fields.js";
@@ -111,7 +113,9 @@
       {...title}
       {item}
       {titleHover}
-    />{#if !closed}<OutsideContributorChip {item} waiting={waitingDays(item)} />{/if}{#if due}<AttrChip
+    />{#if !closed}<NeedsYouChip
+        label={forgeNotices.markFor(item)}
+      /><OutsideContributorChip {item} waiting={waitingDays(item)} />{/if}{#if due}<AttrChip
         name={due.overdue ? "due overdue" : "due"}
         label={due.label}
         icon="calendar"

@@ -640,6 +640,7 @@ const NEEDS_YOU: Record<string, unknown> = {
         number: 58,
         title: 'chore: bump traefik to v3.2',
         kind: 'reviewRequest',
+        kinds: ['reviewRequest'],
         isPullRequest: true,
         at: minutes(50),
       },
@@ -649,6 +650,7 @@ const NEEDS_YOU: Record<string, unknown> = {
         number: 131,
         title: 'Support saved filter presets, not just cookie persistence',
         kind: 'mention',
+        kinds: ['mention'],
         isPullRequest: false,
         at: minutes(240),
       },
@@ -1092,13 +1094,8 @@ async function mockAccount(page: Page, theme: Theme) {
   };
 }
 
-// Routed for the Needs you shots alone, so the Branches rows elsewhere stay as
-// they are.
-async function mockNeedsYou(page: Page) {
-  const answers: Record<string, unknown> = {
-    ...NEEDS_YOU,
-    'main-branches': NEEDS_YOU_BRANCHES,
-  };
+// Answers routed for one page's shots, over the ones every page gets.
+async function mockOnly(page: Page, answers: Record<string, unknown>) {
   const routes = Object.entries(answers).map(([name, payload]) => ({
     url: `**/api/v1/${name}`,
     answer: (route: Route) => json(route, payload),
@@ -1110,6 +1107,42 @@ async function mockNeedsYou(page: Page) {
 }
 
 const failures: string[] = [];
+
+const mockNeedsYou = (page: Page) =>
+  mockOnly(page, { ...NEEDS_YOU, 'main-branches': NEEDS_YOU_BRANCHES });
+
+// One row of each of the three pages carries the "Needs you" mark.
+const mockMarkedBranch = (page: Page) =>
+  mockOnly(page, {
+    'main-branches': {
+      ...BRANCHES,
+      branches: NEEDS_YOU_BRANCHES.branches.map((row, i) =>
+        row.fullName === GH_APP ? BRANCH_ROWS[i] : row,
+      ),
+    },
+  });
+const notified = (over: Record<string, unknown>) => (page: Page) =>
+  mockOnly(page, { 'forge-notifications': { notifications: [over] } });
+const mockMarkedPull = notified({
+  ...onForgejo('sandbox/proxy-stack', '/pulls/58'),
+  hideId: 'event-58',
+  number: 58,
+  title: 'chore: bump traefik to v3.2',
+  kind: 'reviewRequest',
+  kinds: ['reviewRequest', 'mention'],
+  isPullRequest: true,
+  at: minutes(50),
+});
+const mockMarkedIssue = notified({
+  ...onForgejo('sandbox/proxy-stack', '/issues/52'),
+  hideId: 'event-52',
+  number: 52,
+  title: 'Proxy dashboard occasionally 502s right after a redeploy',
+  kind: 'assigned',
+  kinds: ['assigned'],
+  isPullRequest: false,
+  at: minutes(90),
+});
 
 // Runs one shot. A failure is kept and reported at the end, so one stale
 // selector doesn't hide the others.
@@ -1177,7 +1210,10 @@ const PAGES: {
   {
     name: 'branches',
     url: '/',
-    ready: rows('[data-testid="main-branch-row"]'),
+    mock: mockMarkedBranch,
+    ready: async (page) => {
+      await rows('[data-testid="main-branch-row"] .needs-red')(page);
+    },
     phone: true,
   },
   {
@@ -1198,9 +1234,15 @@ const PAGES: {
   {
     name: 'pull-requests',
     url: '/pull-requests.html',
-    ready: rows('#pr-rows .row'),
+    mock: mockMarkedPull,
+    ready: rows('#pr-rows .row .needs-amber'),
   },
-  { name: 'issues', url: '/issues.html', ready: rows('#issue-rows .row') },
+  {
+    name: 'issues',
+    url: '/issues.html',
+    mock: mockMarkedIssue,
+    ready: rows('#issue-rows .row .needs-amber'),
+  },
   {
     name: 'releases',
     url: '/releases.html',

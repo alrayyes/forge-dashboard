@@ -223,6 +223,9 @@
     type SecretAlert,
     type VulnerabilityReport,
   } from "#lib/features/needs-you/index.js";
+  import NeedsYouChip from "#lib/NeedsYouChip.svelte";
+  import { forgeNotices } from "#lib/forge-notices.svelte.js";
+  import { branchMarkLabel } from "#lib/branch-mark.js";
   import { checkFeed } from "#lib/check-feed.js";
   import { createWarmer, intentOn } from "#lib/prefetch.js";
   import type { AdvisoryRead } from "#lib/advisories-dialog.js";
@@ -1386,12 +1389,16 @@
     const catchUp = () => {
       load();
       readRowFacts();
+      void forgeNotices.read();
     };
     const unfollow = followMainBranchPage({
       onPage: (page) => apply(page),
       onDown: catchUp,
       onUp: catchUp,
-      onNeedsYou: readRowFacts,
+      onNeedsYou: () => {
+        readRowFacts();
+        void forgeNotices.read();
+      },
       onStream: connection.hooks.streamDown,
     });
     return () => {
@@ -2339,6 +2346,7 @@
                     />
                   </a>
                 </span>
+                <NeedsYouChip tone="red" label={branchMarkLabel(b)} />
                 {#if pollingKeys.has(rowKey(b))}<span
                     class="mb-chip mb-polling"
                     data-testid="polling-only-chip"
