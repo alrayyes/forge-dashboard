@@ -20,9 +20,16 @@ const parkPointer: BrowserCommand<[]> = async ({ page }) => {
   await page.mouse.move(-1, -1);
 };
 
-// The pipeline dialog's Copy tests read back what was copied.
+// For the Copy tests that read back what was copied.
 const allowClipboard: BrowserCommand<[]> = async ({ context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+};
+
+// A grant belongs to the browser context, which every test file shares. Left
+// in place, a Copy button writes a ClipboardItem where a test on its own would
+// see the write refused and `writeText` called instead (#9018).
+const resetPermissions: BrowserCommand<[]> = async ({ context }) => {
+  await context.clearPermissions();
 };
 
 // A function, because Vitest writes each project's name into its instances.
@@ -68,7 +75,7 @@ export default mergeConfig(
             setupFiles: ['./vitest.setup.component.ts'],
             browser: {
               ...browser(),
-              commands: { parkPointer, allowClipboard },
+              commands: { parkPointer, allowClipboard, resetPermissions },
             },
           },
         },
