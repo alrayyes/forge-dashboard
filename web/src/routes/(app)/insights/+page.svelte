@@ -479,6 +479,21 @@
     heldRoom = heldRoom.filter((pick) => pick.key !== key);
   }
 
+  // What is saved for a control, whether it is picked here or held.
+  const savedPick = (key: string) =>
+    sharedState.shared[key] ||
+    Filters.heldPicks().find((p) => p.group === "shared" && p.key === key)
+      ?.text;
+
+  // The server's copy can clear or replace a pick (another device), and its
+  // room goes with it. A pick still unread takes new room on the next refresh.
+  function applyServerCopy(got: Partial<Filters.SharedFilterState>) {
+    const before = heldRoom.map(({ key }) => [key, savedPick(key)] as const);
+    Filters.applyServerState(sharedState, got);
+    for (const [key, saved] of before)
+      if (savedPick(key) !== saved) giveRoomBack(key);
+  }
+
   function releaseHeldPick(pick: Filters.HeldPick) {
     giveRoomBack(pick.key);
     heldList = releaseHeldPickWiring(sharedState, pick);
@@ -738,7 +753,7 @@
     page = Filters.currentPage();
     Filters.loadStateFromServer().then((got) => {
       if (page !== Filters.currentPage()) return;
-      if (got) Filters.applyServerState(sharedState, got);
+      if (got) applyServerCopy(got);
       applyTitle();
       if (got && Filters.hasTouched()) Filters.saveState(sharedState);
       hideDependencyDashboard =

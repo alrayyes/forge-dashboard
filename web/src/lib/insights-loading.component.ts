@@ -327,3 +327,85 @@ test('takes no room for the line with no saved author', async () => {
     document.querySelector('#held-picks')?.getBoundingClientRect().height,
   ).toBe(0);
 });
+
+// The server's copy of the filters may land after the room is taken, with a
+// pick cleared on another device.
+function holdServerCopy(shared: Record<string, string>) {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const others = window.fetch;
+  window.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (!String(input).includes('/api/v1/settings/filter-state'))
+      return others(input, init);
+    if (init?.method) return new Response('{}');
+    await gate;
+    return Response.json({ shared });
+  }) as typeof fetch;
+  return release;
+}
+
+const heldHeight = () =>
+  document.querySelector('#held-picks')?.getBoundingClientRect().height;
+
+const SAVED_PICKS = {
+  author: 'foundry:ryan',
+  repo: 'foundry:somebody/gone',
+  label: 'gone',
+};
+
+async function drawWithPick(key: string, value: string, server: string) {
+  // biome-ignore lint/suspicious/noDocumentCookie: the saved filters
+  document.cookie = `forge-board-filters=${encodeURIComponent(
+    JSON.stringify({ shared: { [key]: value } }),
+  )}; path=/`;
+  const answerClosed = holdClosed('full');
+  const answerServer = holdServerCopy({ [key]: server });
+  answerDashboard();
+  await render(Insights);
+  await expect.poll(heldHeight).toBeGreaterThan(0);
+  return { answerClosed, answerServer };
+}
+
+const closedRead = async () => {
+  await expect.poll(() => card('Backlog').getAttribute('aria-busy')).toBeNull();
+  await new Promise((done) => setTimeout(done, 100));
+};
+
+for (const [key, value] of Object.entries(SAVED_PICKS)) {
+  test(`gives the room back when the server's copy has no ${key}`, async () => {
+    const { answerClosed, answerServer } = await drawWithPick(key, value, '');
+
+    answerServer();
+
+    await expect.poll(heldHeight).toBe(0);
+    answerClosed();
+    await closedRead();
+    expect(heldHeight()).toBe(0);
+  });
+
+  test(`takes the line away when a late server's copy has no ${key}`, async () => {
+    const { answerClosed, answerServer } = await drawWithPick(key, value, '');
+    answerClosed();
+    await expect.poll(() => heldLines().length).toBe(1);
+
+    answerServer();
+
+    await expect.poll(heldHeight).toBe(0);
+  });
+}
+
+test("keeps the room when the server's copy agrees", async () => {
+  const { answerServer } = await drawWithPick(
+    'author',
+    SAVED_PICKS.author,
+    SAVED_PICKS.author,
+  );
+  const before = heldHeight();
+
+  answerServer();
+  await new Promise((done) => setTimeout(done, 100));
+
+  expect(heldHeight()).toBe(before);
+});
