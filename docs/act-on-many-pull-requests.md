@@ -41,9 +41,10 @@ each, such as a rebase already requested. Progress reads **Rebasing 3 of 6**.
 
 ## Rerun failed checks
 
-The page can't tell which failing pull requests have a job to restart without
-asking the forge, and that costs requests. So it asks only when you press the
-button. The dialog reads `Checking 2 of 5.` meanwhile, then shows **Will rerun**
+The page can't tell by itself which failing pull requests have a job to
+restart, so it asks when you press the button. On GitHub the server often
+answers from checks it already holds. Otherwise it asks the forge, which costs
+requests. The dialog reads `Checking 2 of 5.` meanwhile, then shows **Will rerun**
 and **Can't rerun**, each with its reason.
 
 **Can't rerun** covers a rerun already queued, a locked forge

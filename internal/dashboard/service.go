@@ -1256,6 +1256,14 @@ func (s *Service) RunsKnownComplete(forge Forge, repo, commit string) bool {
 	return false
 }
 
+// HeldFailedJob delegates to the Aggregator — see Aggregator.HeldFailedJob.
+// False if none is running.
+func (s *Service) HeldFailedJob(forge Forge, repo string, number int) bool {
+	agg := s.aggregator()
+
+	return agg != nil && agg.HeldFailedJob(forge, repo, number)
+}
+
 // CheckFacts delegates to the Aggregator — see Aggregator.CheckFacts. Nil if
 // none is running.
 func (s *Service) CheckFacts() []CheckFact {
