@@ -20,8 +20,7 @@ import {
 // row's marker. The server decides and stores the state (the Go tests prove
 // the rules); this proves the page shows what it is given and sends the
 // change. Moved whole from tests/pr-auto-update.spec.ts (#5931): the page only
-// reads and writes what a stand-in server answers. A string given to
-// getByText matches part of the text, as it did in Playwright.
+// reads and writes what a stand-in server answers.
 
 // `forge-health-helper` imports Playwright, so the entry is built here.
 const forgeHealth = (forge: keyof typeof capabilities.forges) => ({
@@ -181,9 +180,7 @@ test.describe('A pull request can have its own automatic branch update', () => {
     });
 
     await expect(box).toBeChecked();
-    await expect(
-      dialog.getByText("Follows the repo's setting.", { exact: false }),
-    ).toBeVisible();
+    await expect(dialog.getByText("Follows the repo's setting.")).toBeVisible();
     await expect(
       dialog.getByRole('button', {
         name: "Use the repo's setting",
@@ -218,7 +215,6 @@ test.describe('A pull request can have its own automatic branch update', () => {
     await expect(
       dialog.getByText(
         'Set for this pull request. Changing it here applies to this pull request only.',
-        { exact: false },
       ),
     ).toBeVisible();
     expect(state.posts).toEqual([
@@ -235,9 +231,7 @@ test.describe('A pull request can have its own automatic branch update', () => {
       .click();
 
     await expect(box).toBeChecked();
-    await expect(
-      dialog.getByText("Follows the repo's setting.", { exact: false }),
-    ).toBeVisible();
+    await expect(dialog.getByText("Follows the repo's setting.")).toBeVisible();
     expect(state.posts[1]).toMatchObject({ enabled: null });
   });
 
@@ -249,9 +243,7 @@ test.describe('A pull request can have its own automatic branch update', () => {
       posts: [],
     });
     await page.goto('/pull-requests.html');
-    await expect(
-      row(page).getByText('Auto-update off', { exact: false }),
-    ).toBeVisible();
+    await expect(row(page).getByText('Auto-update off')).toBeVisible();
 
     await page.unroute('**/api/v1/dashboard*');
     await page.unroute('**/api/v1/dashboard/refresh*');
@@ -357,7 +349,7 @@ test.describe('A pull request can have its own automatic branch update', () => {
       'aria-busy',
       'true',
     );
-    await expect(dialog.getByText('Saving…', { exact: false })).toBeVisible();
+    await expect(dialog.getByText('Saving…')).toBeVisible();
     await expect(box).not.toBeChecked();
     await box.check();
     release();
@@ -400,10 +392,9 @@ test.describe('A pull request can have its own automatic branch update', () => {
     await expect(
       dialog.getByText(
         'Set for this pull request. Changing it here applies to this pull request only.',
-        { exact: false },
       ),
     ).toBeVisible();
-    await expect(dialog.getByText('Saving…', { exact: false })).toHaveCount(0);
+    await expect(dialog.getByText('Saving…')).toHaveCount(0);
     await expect(dialog.locator('.auto-update-option')).not.toHaveAttribute(
       'aria-busy',
       'true',
@@ -456,12 +447,11 @@ test.describe('A pull request can have its own automatic branch update', () => {
     await expect(
       dialog.getByText(
         'Set for this pull request. Changing it here applies to this pull request only.',
-        { exact: false },
       ),
     ).toBeVisible();
     await box.check();
     await expect.poll(() => state.posts.length).toBe(2);
-    await expect(dialog.getByText('Saving…', { exact: false })).toHaveCount(0);
+    await expect(dialog.getByText('Saving…')).toHaveCount(0);
     const stale = page.waitForResponse(
       (res) => res.url().includes('/api/v1/dashboard/refresh') && res.ok(),
     );
@@ -509,10 +499,8 @@ test.describe('A pull request can have its own automatic branch update', () => {
       .getByRole('button', { name: "Use the repo's setting" })
       .click();
 
-    await expect(
-      dialog.getByText("Follows the repo's setting.", { exact: false }),
-    ).toBeVisible();
-    await expect(dialog.getByText('Saving…', { exact: false })).toHaveCount(0);
+    await expect(dialog.getByText("Follows the repo's setting.")).toBeVisible();
+    await expect(dialog.getByText('Saving…')).toHaveCount(0);
     release();
   });
 
@@ -553,7 +541,6 @@ test.describe('A pull request can have its own automatic branch update', () => {
     await expect(
       dialog.getByText(
         'Set for this pull request. Changing it here applies to this pull request only.',
-        { exact: false },
       ),
     ).toBeVisible();
   });

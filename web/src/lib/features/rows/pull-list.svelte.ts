@@ -170,7 +170,7 @@ export function createPullRows() {
     // takes Tab before the CI pill. That matches the screen. The comment count
     // is in the title cell (#8473), so it comes before all of them. Update
     // branch is in the action column and comes after the pills
-    // (tests/pr-row-centering.spec.ts pins it).
+    // (dashboard-pr-row-centering.component.ts pins it).
     const { built } = said;
     if (built.wait) waitSlot.appendChild(built.wait);
     placeControls(row, built, said.row.mergeAction);

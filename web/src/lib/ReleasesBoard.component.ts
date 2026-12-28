@@ -445,6 +445,7 @@ const WIDGET = pull(13, {
   repo: 'demo-org/widget-ui',
   title: 'chore(main): release 3.0.0',
   author: 'bob',
+  authorIsMe: false,
   labels: [{ name: 'kind/urgent' }],
   ci: 'failure',
 });
@@ -454,6 +455,7 @@ const NO_SCOPE: ChartScope = {
   author: [],
   label: [],
   title: '',
+  from: '',
   showDependencyDashboard: false,
 };
 
@@ -478,6 +480,7 @@ test.each([
   ['author', { author: ['github:bob'] }, {}],
   ['label', { label: ['kind/urgent'] }, {}],
   ['CI', {}, { ci: 'failure' as const }],
+  ['From', { from: 'outside' }, {}],
 ])('a count link keeps the %s filter', async (_name, scope, counted) => {
   await follow(scope, counted);
 

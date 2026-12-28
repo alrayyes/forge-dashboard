@@ -68,7 +68,7 @@ export const isFiltered = (f: ReleaseFilters) => activeCount(f) > 0;
 
 // The filters of an Insights count that only a pull request can match, so no
 // published release was counted under them. Forge is this page's own filter.
-const NARROWING = ['title', 'repo', 'author', 'label', 'ci'];
+const NARROWING = ['title', 'repo', 'author', 'label', 'from', 'ci'];
 
 // What of them an address carries. Drafts were left out of the count (#6197),
 // which matters only beside them: alone, the page stays as it always was.
@@ -92,6 +92,8 @@ export function linkNote(link: string): string {
     ...named('repo', unforged),
     ...named('author', unforged),
     ...named('label', (value) => value),
+    // The only From pick an address takes.
+    ...named('from', () => 'outside contributors'),
     ...query
       .getAll('ci')
       .map((value) => `CI ${pillLabel(value).toLowerCase()}`),

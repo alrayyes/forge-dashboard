@@ -51,7 +51,7 @@ Pull requests page applies here.
 ## Follow a count from Insights
 
 A count of release pull requests on Insights opens this page with the filters it
-had. A title, repository, author, label or CI filter only applies to release pull
-requests, so **Published** is hidden and draft ones are left out, as they were
-from the count. A line under the filters says what the link asked for. Press
-**Clear filters** to see every release again.
+had. A title, repository, author, label, **From** or CI filter only applies to
+release pull requests, so **Published** is hidden and draft ones are left out,
+as they were from the count. A line under the filters says what the link asked
+for. Press **Clear filters** to see every release again.

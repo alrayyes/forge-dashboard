@@ -1,6 +1,6 @@
-// The part of Playwright's API that pipeline-run-output.component.ts and
-// dashboard-renovate-rebase-requested.component.ts use, over Vitest's browser
-// mode. The tests moved here from tests/ (#5931) with their
+// The part of Playwright's API that pipeline-run-output.component.ts,
+// dashboard-renovate-rebase-requested.component.ts and
+// rebase-requested-behind.component.ts use, over Vitest's browser mode. The tests moved here from tests/ (#5931) with their
 // bodies as they were: only what `page` means changed. The real pages are
 // mounted with the app's styles; the server is stood in for by `page.route` and
 // the fake EventSource of tests/fake-stream-helper.ts.
@@ -137,13 +137,15 @@ const ABSENT = new Set(
     'push-mirrors',
     'offline-runners',
     'access-changes',
+    // The details dialog asks which workflows can be run by hand.
+    'workflows',
   ].map((path) => `/api/v1/${path}`),
 );
 
 // ---------------------------------------------------------------- locators
 
 type Name = string | RegExp;
-type ByOptions = { name?: Name; exact?: boolean };
+type ByOptions = { name?: Name; exact?: boolean; level?: number };
 type HasText = { hasText?: Name };
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -202,20 +204,24 @@ export class Locator {
     return this.within(`role=${role} ${options.name ?? ''}`, (root) =>
       vpage
         .elementLocator(root)
-        .getByRole(role as 'button', options)
+        // Playwright matches part of a name unless told otherwise.
+        .getByRole(role as 'button', { exact: false, ...options })
         .elements(),
     );
   }
 
   getByLabel(text: Name) {
     return this.within(`label=${text}`, (root) =>
-      vpage.elementLocator(root).getByLabelText(text).elements(),
+      vpage
+        .elementLocator(root)
+        .getByLabelText(text, { exact: false })
+        .elements(),
     );
   }
 
-  getByText(text: Name, options: { exact?: boolean } = {}) {
+  getByText(text: Name) {
     return this.within(`text=${text}`, (root) =>
-      vpage.elementLocator(root).getByText(text, options).elements(),
+      vpage.elementLocator(root).getByText(text, { exact: false }).elements(),
     );
   }
 
@@ -422,6 +428,25 @@ const onError = (e: ErrorEvent | PromiseRejectionEvent) => {
   for (const l of errorListeners) l(error as Error);
 };
 
+// A page that closed took its observers with it. These are disconnected after
+// the test, so show-every-check.ts doesn't go on opening groups in the next one.
+let observers: MutationObserver[] = [];
+
+function runInitScripts() {
+  const Real = window.MutationObserver;
+  window.MutationObserver = class extends Real {
+    constructor(callback: MutationCallback) {
+      super(callback);
+      observers.push(this);
+    }
+  };
+  try {
+    for (const script of initScripts) script();
+  } finally {
+    window.MutationObserver = Real;
+  }
+}
+
 async function mount(path: string) {
   await cleanup();
   for (const main of document.querySelectorAll('body > main')) main.remove();
@@ -430,7 +455,7 @@ async function mount(path: string) {
   // The check feed is one for the module, so it lives through a remount. A
   // reload starts it with no stream open.
   checkFeed.attach({ readyState: 0, addEventListener: () => {} });
-  for (const script of initScripts) script();
+  runInitScripts();
   // Inside a landmark, as the app's layout has it: axe's `region` rule asks.
   const target = document.body.appendChild(document.createElement('main'));
   if (path === '/') await render(Branches, { target });
@@ -440,7 +465,7 @@ async function mount(path: string) {
   }
 }
 
-const page = {
+export const page = {
   getByRole: (role: string, options?: ByOptions) =>
     body().getByRole(role, options),
   locator: (selector: string, options?: HasText) =>
@@ -509,7 +534,16 @@ const page = {
     async runFor(ms: number) {
       await vi.advanceTimersByTimeAsync(ms);
     },
+    // Jumps to `time`, firing what was due on the way, and stops the clock.
+    async pauseAt(time: Date) {
+      vi.setTimerTickMode('manual');
+      await vi.advanceTimersByTimeAsync(time.getTime() - Date.now());
+    },
+    async fastForward(ms: number) {
+      await vi.advanceTimersByTimeAsync(ms);
+    },
   },
+  click: (selector: string) => body().locator(selector).click(),
   keyboard,
   mouse,
 };
@@ -535,6 +569,10 @@ const context = {
 
 type Matcher = (els: HTMLElement[]) => { pass: boolean; actual: unknown };
 type Timing = { timeout?: number };
+
+// Playwright counts `aria-disabled` as disabled too.
+const isDisabled = (el: Element) =>
+  el.matches(':disabled') || el.closest('[aria-disabled="true"]') !== null;
 
 function locatorMatchers(target: Locator, not: boolean) {
   const run = async (name: string, match: Matcher, options: Timing = {}) => {
@@ -572,6 +610,16 @@ function locatorMatchers(target: Locator, not: boolean) {
       if (want instanceof RegExp) return want.test(got);
       return whole ? got === squash(want) : got.includes(squash(want));
     }, textOf);
+  // One element for each entry, in order, as Playwright reads an array.
+  const texts = (want: Name[]) => (els: HTMLElement[]) => {
+    const got = els.map(textOf);
+    const pass =
+      got.length === want.length &&
+      want.every((w, i) =>
+        w instanceof RegExp ? w.test(got[i]) : got[i] === squash(w),
+      );
+    return { pass, actual: got };
+  };
   const visible = (els: HTMLElement[]) => {
     if (els.length > 1) throw new Error(`${target.label}: ${els.length} found`);
     return { pass: els.length === 1 && isVisible(els[0]), actual: els.length };
@@ -588,8 +636,20 @@ function locatorMatchers(target: Locator, not: boolean) {
         },
         o,
       ),
-    toHaveText: (want: Name, o?: Timing) =>
-      run('toHaveText', text(want, true), o),
+    toHaveText: (want: Name | Name[], o?: Timing) =>
+      run(
+        'toHaveText',
+        Array.isArray(want) ? texts(want) : text(want, true),
+        o,
+      ),
+    toBeEnabled: (o?: Timing) =>
+      run(
+        'toBeEnabled',
+        single((el) => !isDisabled(el), isDisabled),
+        o,
+      ),
+    toBeDisabled: (o?: Timing) =>
+      run('toBeDisabled', single(isDisabled, isDisabled), o),
     toContainText: (want: Name, o?: Timing) =>
       run('toContainText', text(want, false), o),
     toHaveCount: (n: number, o?: Timing) =>
@@ -683,6 +743,10 @@ function locatorMatchers(target: Locator, not: boolean) {
 
 type LocatorMatchers = ReturnType<typeof locatorMatchers>;
 
+// `expect(fn).toPass()`: runs the block again until none of its checks fail.
+type Retried = { toPass: () => Promise<void> };
+
+export function expect(actual: () => Promise<void>): Retried;
 export function expect(
   actual: Locator,
 ): LocatorMatchers & { not: LocatorMatchers };
@@ -694,6 +758,13 @@ export function expect(actual: unknown, message?: string): unknown {
   if (actual instanceof Locator)
     return Object.assign(locatorMatchers(actual, false), {
       not: locatorMatchers(actual, true),
+    });
+  if (typeof actual === 'function')
+    return Object.assign(vexpect(actual, message), {
+      toPass: () =>
+        vexpect
+          .poll(() => actual().then(() => true), { timeout: 20_000 })
+          .toBe(true),
     });
   return vexpect(actual, message);
 }
@@ -735,15 +806,25 @@ export class AxeBuilder {
 
 type Fixtures = { page: Page; context: typeof context };
 
+// A new object each test, as in Playwright: the helpers in tests/ keep what
+// they set up on a page in a WeakMap keyed by it. A test and its
+// `test.beforeEach` hooks get the same one.
+let current: Fixtures;
+beforeEach(() => {
+  current = { page: { ...page }, context };
+});
+
 export const test = Object.assign(
   (name: string, fn: (fixtures: Fixtures) => Promise<unknown>) =>
     vtest(name, { timeout: 30_000 }, async () => {
-      // A new object each test, as in Playwright: the helpers in tests/ keep
-      // what they set up on a page in a WeakMap keyed by it.
-      await fn({ page: { ...page }, context });
+      await fn(current);
     }),
   {
     describe,
+    beforeEach: (fn: (fixtures: Fixtures) => Promise<unknown>) =>
+      beforeEach(async () => {
+        await fn(current);
+      }),
     step: (_name: string, body: () => Promise<void>) => body(),
     use({ hasTouch }: { hasTouch: boolean; isMobile: boolean }) {
       beforeEach(async () => {
@@ -779,6 +860,8 @@ afterEach(async () => {
   await cleanup();
   for (const main of document.querySelectorAll('body > main')) main.remove();
   vi.useRealTimers();
+  for (const observer of observers) observer.disconnect();
+  observers = [];
   window.removeEventListener('error', onError);
   window.removeEventListener('unhandledrejection', onError);
   window.fetch = realFetch;
