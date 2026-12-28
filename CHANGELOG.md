@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.31.2](https://github.com/alrayyes/forge-dashboard/compare/v26.31.1...v26.31.2) (2026-12-28)
+
+
+### Bug Fixes
+
+* **web:** draw a connected forge's mark before its first read ([#8932](https://github.com/alrayyes/forge-dashboard/issues/8932)) ([e4c81e5](https://github.com/alrayyes/forge-dashboard/commit/e4c81e555f6b2c2c6a489f9fe15bb26a4a465068))
+
 ## [26.31.1](https://github.com/alrayyes/forge-dashboard/compare/v26.31.0...v26.31.1) (2026-12-28)
 
 
