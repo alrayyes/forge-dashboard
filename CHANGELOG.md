@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.40.1](https://github.com/alrayyes/forge-dashboard/compare/v26.40.0...v26.40.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* **web:** keep room for the saved-pick line ([#9025](https://github.com/alrayyes/forge-dashboard/issues/9025)) ([85c7e50](https://github.com/alrayyes/forge-dashboard/commit/85c7e50b7c80d6e7bed2d9fc652ab2099dbc8623))
+
 ## [26.40.0](https://github.com/alrayyes/forge-dashboard/compare/v26.39.4...v26.40.0) (2026-12-28)
 
 
