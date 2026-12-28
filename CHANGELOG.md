@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.37.2](https://github.com/alrayyes/forge-dashboard/compare/v26.37.1...v26.37.2) (2026-12-28)
+
+
+### Bug Fixes
+
+* **web:** keep the next line clear of the check counts ([#8962](https://github.com/alrayyes/forge-dashboard/issues/8962)) ([cef3d42](https://github.com/alrayyes/forge-dashboard/commit/cef3d4292ccabe78464c81fd0c2047bf10ba5762))
+
 ## [26.37.1](https://github.com/alrayyes/forge-dashboard/compare/v26.37.0...v26.37.1) (2026-12-28)
 
 
