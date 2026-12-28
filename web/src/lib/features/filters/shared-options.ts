@@ -9,6 +9,7 @@ import {
   offerAutoMerge,
   offerBlocked,
   offerFrom,
+  offerNeeds,
   offerPills,
   offerRefs,
   pickGroup,
@@ -126,6 +127,11 @@ export function createSharedOptions(page: OptionsPage) {
         sharedPoolExcluding('', 'applyExceptBlocked'),
         sharedState.issue.blocked ?? '',
       );
+    offerNeeds(
+      document.querySelectorAll<HTMLElement>('.needs-group'),
+      sharedPoolExcluding('needs'),
+      sharedState.shared.needs ?? '',
+    );
     offerFrom(
       document.querySelectorAll<HTMLElement>('.from-group'),
       sharedPoolExcluding('from'),

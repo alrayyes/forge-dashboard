@@ -14,6 +14,7 @@ import { createRevealRow, wireHoldRelease } from '#lib/features/rows/index.js';
 import { releaseHeldPick } from '#lib/filter-wiring.js';
 import * as Filters from '#lib/filters.js';
 import type { wireBoardReads } from '#lib/wire-board-reads.js';
+import { wireNeeds } from '#lib/wire-needs.svelte.js';
 import type { wireSharedFilters } from '#lib/wire-shared-filters.js';
 
 type BarPage = Parameters<typeof wireFilterBar>[0];
@@ -31,6 +32,8 @@ export type FilterSurfacePage = {
   syncPills: () => void;
   reads: Pick<ReturnType<typeof wireBoardReads>, 'draftsOn' | 'draftsButton'>;
   dashboard: {
+    // Null until the first rows are in.
+    knownUpdatedAt?: unknown;
     settingsHideDependencyDashboard: boolean;
     settingsIgnoreTitles: boolean;
   };
@@ -41,10 +44,11 @@ export type FilterSurfacePage = {
   prBoard: Board;
   issueBoard: { resetPage(): void };
   renderBoth: () => void;
+  keepFocusAcross: (draw: () => void) => void;
   // The page's own state, read when used.
   view: () => string;
   pullsView: () => boolean;
-  updateSharedFilterOptions: (typing?: boolean) => void;
+  updateSharedFilterOptions: (typing?: boolean, holdPicks?: boolean) => void;
   // Write the page's own state.
   setHeld: BarPage['chrome']['setHeld'];
   setChips: BarPage['chrome']['setChips'];
@@ -106,6 +110,21 @@ export function wireFilterSurface(page: FilterSurfacePage) {
           setChips: page.setChips,
         },
       });
+
+  // The "Needs you" filter recounts when the marks change (#8877).
+  if (!ownFilters) {
+    const stopNeeds = wireNeeds(() => {
+      // Before the first rows are in there is nothing to recount.
+      if (page.dashboard.knownUpdatedAt === null) return;
+      page.keepFocusAcross(() => {
+        page.updateSharedFilterOptions(false, true);
+        // Only a chosen "Needs you" makes the rows depend on the marks. A
+        // redraw for nothing swaps a row's controls under the reader.
+        if (sharedState.shared.needs) page.renderBoth();
+      });
+    });
+    page.signal.addEventListener('abort', stopNeeds);
+  }
 
   const revealRow = createRevealRow({
     sharedState,

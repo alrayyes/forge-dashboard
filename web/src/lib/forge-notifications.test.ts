@@ -64,6 +64,22 @@ test('a reply older than one already handed over is dropped', async () => {
   expect(held).toEqual([[2]]);
 });
 
+test('says whether the list could be read at all', async () => {
+  const said: boolean[] = [];
+  for (const reply of [
+    listed(1),
+    Response.json({ forgejo: 'off', notifications: [] }),
+    Response.json({ forgejo: 'unavailable', notifications: [] }),
+    new Response('', { status: 403 }),
+  ])
+    await createForgeNotifications(
+      (_, readable) => said.push(readable),
+      async () => reply,
+    )();
+
+  expect(said).toEqual([true, false, false, false]);
+});
+
 test('a read that fails leaves what was shown', async () => {
   const { read, waiting, held } = harness();
 

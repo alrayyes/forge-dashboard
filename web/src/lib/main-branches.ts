@@ -333,7 +333,11 @@ export type MainBranchFilter = {
   // A package type the release published, 'none' for no package, or 'all'
   // (#8484).
   package: string;
+  // 'you' keeps the rows with the "Needs you" mark (#8877).
+  needs: NeedsFilter;
 };
+
+export type NeedsFilter = 'all' | 'you';
 
 export const DEFAULT_FILTER: MainBranchFilter = {
   status: 'all',
@@ -344,6 +348,7 @@ export const DEFAULT_FILTER: MainBranchFilter = {
   author: '',
   committed: '',
   package: 'all',
+  needs: 'all',
 };
 
 export const STATUS_LABEL: Record<MainBranchStatus, string> = {
@@ -569,7 +574,8 @@ export function isFiltered(filter: MainBranchFilter): boolean {
     filter.query !== '' ||
     filter.author !== '' ||
     filter.committed !== '' ||
-    filter.package !== 'all'
+    filter.package !== 'all' ||
+    filter.needs !== 'all'
   );
 }
 
@@ -715,6 +721,18 @@ const matchesAlerts = (b: MainBranch, pick: AdvisoryFilter) => {
 
 const hasLeakedSecret = (b: MainBranch) => (b.leakedSecrets ?? 0) > 0;
 
+// What marks a branch row "Needs you" (#8876), read by its chip and by the
+// filter. A line is hidden only when it can be named to hide.
+export const failedDeployments = (b: MainBranch) =>
+  (b.deployments ?? []).filter(
+    (d) => d.state === 'failed' && !(d.hideId && d.hidden),
+  );
+export const shownScheduledFailures = (b: MainBranch) =>
+  (b.scheduledFailures ?? []).filter((r) => !r.hidden);
+
+const needsYou = (b: MainBranch) =>
+  failedDeployments(b).length > 0 || shownScheduledFailures(b).length > 0;
+
 // Whether the row is under the forge, alert and release picks.
 const matchesChoices = (
   b: MainBranch,
@@ -739,6 +757,7 @@ export function applyFilter(
       return false;
     if (!matchesChoices(b, filter)) return false;
     if (!matchesPackage(b, filter.package)) return false;
+    if (filter.needs === 'you' && !needsYou(b)) return false;
     if (!query) return true;
     return [
       b.fullName,
@@ -820,7 +839,9 @@ export function chipCounts(branches: MainBranch[], filter: MainBranchFilter) {
     applyFilter(branches, { ...filter, ...group });
   const forAdvisories = without({ advisories: 'all' });
   const forRelease = without({ release: 'all' });
+  const forNeeds = without({ needs: 'all' });
   return {
+    needs: { all: forNeeds.length, you: forNeeds.filter(needsYou).length },
     status: countMainBranches(without({ status: 'all' })),
     forge: forgeCounts(without({ forge: 'all' })),
     advisories: {
@@ -860,6 +881,7 @@ export function branchChoiceGroups(
   );
   const { types, ...packages } = chips.package;
   return {
+    needs: choiceGroup<NeedsFilter>(filter.needs, 'all', chips.needs),
     status: choiceGroup<StatusPill>(filter.status, 'all', status),
     forge: choiceGroup<ForgeFilter>(filter.forge, 'all', chips.forge),
     // Unread alert lists make rows Unknown for now, which is no answer to show.
@@ -961,6 +983,7 @@ export function filterFromState(
     author,
     committed,
     package: pick,
+    needs: saved?.needs === 'you' ? 'you' : 'all',
   };
 }
 
@@ -991,6 +1014,7 @@ export function filterToState(
     author: filter.author,
     committed: filter.committed,
     package: filter.package,
+    needs: filter.needs,
   };
 }
 

@@ -34,6 +34,19 @@ A screen reader adds "(needs you)". The mark goes when its line goes or you hide
 it. If a later read fails, the marks from the last good one stay. Closed issues
 and pull requests have none, and neither do leaked secrets.
 
+## Only the rows that need you
+
+To drop every other row, open **Filters** and pick **Needs you** under **Show**,
+on **Branches**, **Pull requests**, **Bot pull requests**, or **Issues**. The
+pill shows how many rows are marked. With none, it shows 0 and is dimmed. The
+pick is [remembered](remember-your-filters.md): the pull request pages and
+**Issues** share one, and **Branches** has its own.
+
+On the pull request pages and **Issues**, the marks come from
+[notifications](mentions-and-review-requests-under-needs-you.md#turn-it-on). If
+they can't be read, the pill has no number and picking it says so. It never
+says that nothing needs you.
+
 ## Filter by type
 
 When your lines are of more than one type, **Type** above them narrows the list

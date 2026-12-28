@@ -170,6 +170,7 @@ describe('the Unreleased work filter', () => {
       branchCauses(unreleased, false, {
         status: noop,
         forge: noop,
+        needs: noop,
         advisories: noop,
         release: noop,
         query: noop,

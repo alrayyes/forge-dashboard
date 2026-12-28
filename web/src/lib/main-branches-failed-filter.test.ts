@@ -63,6 +63,7 @@ describe('the Failed deployment filter', () => {
       branchCauses(failed, false, {
         status: noop,
         forge: noop,
+        needs: noop,
         advisories: noop,
         release: noop,
         query: noop,

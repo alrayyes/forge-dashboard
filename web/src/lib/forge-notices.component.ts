@@ -85,6 +85,26 @@ test('reads again when the stream says so, only while polled', () => {
   stop();
 });
 
+test('says nothing about reading the list before a read answers', () => {
+  expect(forgeNotices.readable).toBeUndefined();
+});
+
+test.each([
+  ['a list', listed(), true],
+  [
+    'no grant',
+    () => Response.json({ forgejo: 'off', notifications: [] }),
+    false,
+  ],
+  ['a refused read', status(403), false],
+  ['a failed read', status(500), false],
+])('after %s, says whether it could be read', async (_, reply, readable) => {
+  answer = reply;
+  await forgeNotices.read();
+
+  expect(forgeNotices.readable).toBe(readable);
+});
+
 test('tells a listener each list it reads', async () => {
   const heard: number[] = [];
   const stop = forgeNotices.listen((list) => heard.push(list.length));

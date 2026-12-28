@@ -47,6 +47,11 @@ export const EXCEPTIONS: { file?: RegExp; allow?: RegExp; why: string }[] = [
     why: 'a connection setting the API names',
   },
   {
+    file: /^web\/src\/lib\/forge-notifications\.ts$/,
+    allow: /\bforgejo\b(?= === 'on'|, notifications \})/g,
+    why: "the API's field for whether the notifications can be read",
+  },
+  {
     file: /^web\/src\/lib\/action-error\.ts$/,
     allow: /\(forgejo\|github\): /g,
     why: 'hides a raw server prefix, and decides no behaviour',

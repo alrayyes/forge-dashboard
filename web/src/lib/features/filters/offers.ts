@@ -13,6 +13,7 @@ import { forgeLabelOf } from '../../forges.js';
 import { type PickChoice, parsePick } from '../../label-filter.js';
 import { setPicked } from '../../pill-radio.js';
 import { minutesAgo, optionPool } from './matching.js';
+import { needsKnowledge } from './needs.js';
 import { effectiveForge, type PillGroup, pillGroupOf } from './pill-groups.js';
 import { choiceGroup, sharedChoice } from './shared-choice.js';
 import type { SharedFilterState } from './shared-filter-state.js';
@@ -173,8 +174,8 @@ export function ageRanges(
   return AGE_RANGES.filter((r) => matching.has(r.value) || r.value === picked);
 }
 
-// The items the Forge filter is judged over: what the title, the repo and From
-// filters leave (and `extra`, the board's own filters). The forge, author, label
+// The items the Forge filter is judged over: what the title, the repo, From and
+// Needs you filters leave (and `extra`, the board's own filters). The forge, author, label
 // and age picks are left out, since choosing a forge clears the ones that no
 // longer match. The one place the Forge filter's scope is decided (#4273).
 export function forgeScope<T extends FilterRow>(
@@ -190,6 +191,7 @@ export function forgeScope<T extends FilterRow>(
       title: shared.title ?? '',
       repo: shared.repo ?? '',
       from: shared.from ?? '',
+      needs: shared.needs ?? '',
     },
     '',
     extra,
@@ -594,6 +596,27 @@ export function offerFrom(
     pool.length,
     picked,
   );
+}
+
+// The Show group. No count until it is known which rows are marked, and no 0
+// while the notifications can't be read, which would read as an answer (#8877).
+export function offerNeeds(
+  groups: Iterable<HTMLElement>,
+  pool: FilterRow[],
+  picked: string,
+): void {
+  const drawn = [...groups];
+  const known = needsKnowledge();
+  const n = known ? pool.filter(known.marked).length : 0;
+  offerSegment(drawn, 'needs', { you: n }, pool.length, picked);
+  if (n > 0 || (known && !known.unread)) return;
+  for (const group of drawn) {
+    const you = group.querySelector<HTMLElement>('[data-needs="you"]');
+    if (!you) continue;
+    setOffered(you, true);
+    const count = you.querySelector('.filter-pill-count');
+    if (count) count.textContent = '';
+  }
 }
 
 // Title is the one column that's genuinely open-ended free text — the

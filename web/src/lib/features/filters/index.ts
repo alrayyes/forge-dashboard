@@ -18,7 +18,6 @@ export {
   type FilterChip,
 } from './active-filters.js';
 export { parseAddressFilters } from './address.js';
-export { default as BlockedFromSegments } from './BlockedFromSegments.svelte';
 export {
   clearSegment,
   clearSelect,
@@ -47,6 +46,7 @@ export { createFilterSheet } from './filter-sheet.js';
 export { default as GroupSelect } from './GroupSelect.svelte';
 export { default as HeldPicks } from './HeldPicks.svelte';
 export { default as KindFilter } from './KindFilter.svelte';
+export { default as ListSegments } from './ListSegments.svelte';
 export { drawListControls } from './list-controls.js';
 export {
   failingFilters,
@@ -57,6 +57,8 @@ export {
   type PoolKey,
 } from './matching.js';
 export { MILESTONE_CONFIG, milestoneChoices } from './milestone-pick.js';
+export { default as NeedsSegment } from './NeedsSegment.svelte';
+export { needsKnowledge, setNeedsKnowledge } from './needs.js';
 export {
   AGE_RANGES,
   ageChoices,
@@ -76,6 +78,7 @@ export {
   offerDrafts,
   offerForges,
   offerFrom,
+  offerNeeds,
   offerPills,
   offerRefs,
   pickGroup,

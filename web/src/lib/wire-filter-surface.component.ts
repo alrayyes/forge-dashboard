@@ -24,6 +24,18 @@ const made = vi.hoisted(() => ({
   aborts: [] as string[],
   saved: [] as unknown[],
   released: [] as unknown[],
+  // What the needs wiring was given, and whether it was stopped.
+  recount: null as (() => void) | null,
+  needsStopped: 0,
+}));
+
+vi.mock('#lib/wire-needs.svelte.js', () => ({
+  wireNeeds: (recount: () => void) => {
+    made.recount = recount;
+    return () => {
+      made.needsStopped += 1;
+    };
+  },
 }));
 
 vi.mock('#lib/features/filters/index.js', () => ({
@@ -82,7 +94,7 @@ function setup(view = 'pulls') {
       calls.push({ name, args });
     };
   const controller = new AbortController();
-  const sharedState = { name: 'state' };
+  const sharedState = { name: 'state', shared: {} as { needs?: string } };
   const draftsButton = document.createElement('button');
   const page = {
     sharedState,
@@ -93,8 +105,13 @@ function setup(view = 'pulls') {
     syncPills: note('syncPills'),
     reads: { draftsOn: () => false, draftsButton },
     dashboard: {
+      knownUpdatedAt: null as number | null,
       settingsHideDependencyDashboard: false,
       settingsIgnoreTitles: false,
+    },
+    keepFocusAcross: (draw: () => void) => {
+      calls.push({ name: 'keepFocusAcross', args: [] });
+      draw();
     },
     prRows: { reconcile: note('prReconcile') },
     issueRows: { reconcile: note('issueReconcile') },
@@ -111,7 +128,7 @@ function setup(view = 'pulls') {
     drawEmpty: note('drawEmpty'),
   };
   const wired = wireFilterSurface(page as never);
-  return { page, calls, wired, draftsButton, controller };
+  return { page, sharedState, calls, wired, draftsButton, controller };
 }
 
 beforeEach(() => {
@@ -120,6 +137,46 @@ beforeEach(() => {
   made.aborts.length = 0;
   made.released.length = 0;
   made.hold = made.bar = made.reveal = made.controls = null;
+  made.recount = null;
+  made.needsStopped = 0;
+});
+
+test('a change to what needs me recounts the choices and leaves the rows', () => {
+  const { page, calls } = setup();
+  page.dashboard.knownUpdatedAt = 1;
+  made.recount?.();
+  expect(calls).toEqual([
+    { name: 'keepFocusAcross', args: [] },
+    { name: 'options', args: [false, true] },
+  ]);
+});
+
+test('with Needs you chosen the change redraws the rows too', () => {
+  const { page, calls, sharedState } = setup();
+  sharedState.shared.needs = 'you';
+  page.dashboard.knownUpdatedAt = 1;
+  made.recount?.();
+  expect(calls).toEqual([
+    { name: 'keepFocusAcross', args: [] },
+    { name: 'options', args: [false, true] },
+    { name: 'renderBoth', args: [] },
+  ]);
+});
+
+test('before the first rows are in there is nothing to recount', () => {
+  const { page, calls } = setup();
+  page.dashboard.knownUpdatedAt = null;
+  made.recount?.();
+  expect(calls).toEqual([]);
+});
+
+test('leaving the page stops the recounting, and Releases never starts it', () => {
+  const { controller } = setup();
+  controller.abort();
+  expect(made.needsStopped).toBe(1);
+  made.recount = null;
+  setup('releases');
+  expect(made.recount).toBeNull();
 });
 
 test('makes the hold release, the bar, the reveal and the controls in order', () => {

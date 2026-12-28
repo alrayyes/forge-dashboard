@@ -17,6 +17,7 @@ class ForgeNotices {
   list = $state.raw<ForgeNotification[]>([]);
   /** Why the last read failed, else empty. */
   problem = $state('');
+  #listed = $state<boolean | undefined>(undefined);
   #listeners = new Set<(list: ForgeNotification[]) => void>();
   #pollers = 0;
   #stop: (() => void) | undefined;
@@ -24,8 +25,9 @@ class ForgeNotices {
 
   #reader() {
     const mine = createForgeNotifications(
-      (list) => {
+      (list, readable) => {
         if (mine !== this.#read) return;
+        this.#listed = readable;
         this.list = list;
         for (const told of this.#listeners) told(list);
       },
@@ -46,6 +48,11 @@ class ForgeNotices {
   }
 
   read = () => this.#read();
+
+  /** Whether the list can be read; undefined until a read has answered. */
+  get readable(): boolean | undefined {
+    return this.problem ? false : this.#listed;
+  }
 
   // Asks about every minute while the page is visible, until every caller has
   // called its stop. Reads nothing now.
@@ -85,6 +92,7 @@ class ForgeNotices {
   reset() {
     this.list = [];
     this.problem = '';
+    this.#listed = undefined;
     this.#read = this.#reader();
   }
 }

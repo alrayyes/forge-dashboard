@@ -1,12 +1,14 @@
 # Filter the Branches page
 
-The filter bar sits above the list and reads like the one on the other pages:
+The filter bar reads like the one on the other pages:
 search, **Sort**, **Filters** and **Clear filters**. **Filters** opens a
 labelled row per group and the pickers under **Narrow to**. Each pill shows how
 many rows choosing it would give. A group's own pick never narrows its counts.
 
 ## The groups
 
+- **Show**: All, or only the rows that
+  [need you](open-what-needs-you.md#only-the-rows-that-need-you).
 - **Status**: All, Failing, Passing, Running, Queued, Cancelled, Waiting for
   approval, Unknown and No pipeline. Queued and Running are separate, so a
   branch sits under one of the two.
@@ -47,7 +49,7 @@ sort excluded. It's disabled while nothing is set.
 On a screen 760 pixels wide or narrower, the groups move behind a **Filters**
 button, which reads **Filters (2)** while two are set. It opens the same sheet
 as the pull request pages. A pick applies at once, **Show N results** closes the
-sheet. The person picker there is named **Author**.
+sheet.
 
 ## When nothing matches
 

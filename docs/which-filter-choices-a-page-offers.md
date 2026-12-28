@@ -22,7 +22,9 @@ See [what replaces **All**](what-a-filter-shows-with-nothing-picked.md).
 
 ## Dimmed choices
 
-The quick pills and the **Auto-merge**, **Refs**, **From** and **Blocked**
+The quick pills and the
+[**Show**](open-what-needs-you.md#only-the-rows-that-need-you), **Auto-merge**,
+**Refs**, **From** and **Blocked**
 groups never change shape, and neither do the groups on the Branches page: every
 choice is drawn. One that matches nothing with the other
 filters is dimmed, and its tooltip and a screen reader say why. The picked one
