@@ -215,9 +215,6 @@ const media = (value: 'light' | 'dark') =>
 
 beforeEach(async () => {
   forget();
-  // Open filters are the shared setup's choice for other tests; a new visitor
-  // has them shut.
-  document.documentElement.removeAttribute('data-filters-open');
   server.board = () => snapshot(ago(12));
   server.lost = false;
   server.refresh = () => json(snapshot(ago(0)));
