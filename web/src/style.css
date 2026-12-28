@@ -1104,15 +1104,7 @@ section.board:has(
     :is(.row-action-locked, .stack-head) .info-button[aria-expanded="true"]
   )
   :is(#pr-rows, #issue-rows)
-  > :last-child,
-section.board:has(
-    :is(.row-action-locked, .stack-head) .info-button[aria-expanded="true"]
-  )
-  #pr-rows
-  > .stack-group:last-child
-  > .stack-steps
-  > .stack-member:last-child
-  > .row {
+  > :last-child:not(.stack-group) {
   border-radius: 0 0 var(--radius) var(--radius);
 }
 
@@ -6140,20 +6132,38 @@ button.pipeline-check-link:disabled {
 
 /* ---- Stacked pull requests (#861, #5879) ----
    A stack is one group: a header row, then its rows as numbered steps, bottom
-   first, with a rule down their left edge. The header and the numbers carry
-   the meaning in words, so colour is never the only signal. */
+   first, in one box with an accent bar down its left side. The header and the
+   numbers carry the meaning in words, so colour is never the only signal.
+   A group of one update in several repositories takes the same box. */
+.stack-group {
+  /* What the box takes from a row's side padding, which gives it back, so a
+     member's columns start where a single row's do (#8935). */
+  --group-margin: 3px;
+  --group-bar: 4px;
+  --group-edge: 1px;
+  margin: 9px var(--group-margin);
+  border: var(--group-edge) solid var(--border-strong);
+  border-left: var(--group-bar) solid var(--accent);
+  border-radius: 8px;
+  background: var(--surface-sunken);
+}
+/* Two groups listed one after the other are 18px apart (#5737). Margins
+   collapse in a narrow list and add up in the wide one's grid, so only one of
+   the two keeps its own. */
+.stack-group:has(+ .stack-group) {
+  margin-bottom: 0;
+}
 .stack-group + .stack-group {
-  /* Two stacks listed one after the other are told apart by space, a rule and
-     the next header (#5737). */
   margin-top: 18px;
-  border-top: 1px solid var(--border-strong);
 }
 .stack-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
-  padding: 10px 18px;
+  padding: 10px calc(18px - var(--group-margin) - var(--group-edge)) 10px
+    calc(18px - var(--group-margin) - var(--group-bar));
+  border-bottom: 1px solid var(--border);
 }
 .stack-summary {
   display: flex;
@@ -6182,7 +6192,46 @@ button.pipeline-check-link:disabled {
   list-style: none;
 }
 .stack-member > .row {
-  border-left: 2px solid var(--accent);
+  padding-left: calc(
+    var(--row-pad-inline) -
+    var(--group-margin) -
+    var(--group-bar)
+  );
+  padding-right: calc(
+    var(--row-pad-inline) -
+    var(--group-margin) -
+    var(--group-edge)
+  );
+}
+.stack-member:not(:last-child) > .row {
+  border-bottom: 1px solid var(--border);
+}
+/* The last row keeps inside the box's corners when it is shaded. */
+.stack-member:last-child > .row {
+  border-radius: 0 0 7px 4px / 0 0 7px 7px;
+}
+.stack-member > .row:hover,
+.stack-member > .row:focus-within {
+  background: var(--neutral-bg);
+}
+/* A row's own status bar stands clear of the box's. */
+.stack-member > .row > .state-rail {
+  top: 6px;
+  bottom: 6px;
+  left: 3px;
+}
+/* A live update's mark takes 3px of the row's padding for its own bar, which
+   pushes a member's status bar in by as much. */
+.stack-member > .row[data-cue-row] {
+  padding-inline-start: calc(
+    var(--row-pad-inline) -
+    var(--group-margin) -
+    var(--group-bar) -
+    3px
+  );
+}
+.stack-member > .row[data-cue-row] > .state-rail {
+  left: 0;
 }
 .stack-step {
   display: inline-flex;
@@ -6199,7 +6248,7 @@ button.pipeline-check-link:disabled {
 }
 /* A member the filters hide stays, muted. Its words are greyed rather than
    faded, so they keep 4.5:1. */
-.stack-member > .row.stack-dim {
+.stack-member > .row.stack-dim > .state-rail {
   border-left-color: var(--border-strong);
 }
 .row.stack-dim :is(.title, .stack-step, .author-name, .author-link, .go) {

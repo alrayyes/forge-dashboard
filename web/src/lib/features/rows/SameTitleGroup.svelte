@@ -100,11 +100,11 @@ stack group's look, without the steps. The button only asks: it sends
 </div>
 
 <style>
-  .stack-head {
-    background: var(--surface-sunken);
-  }
-  .same-title-group:not(:last-child) {
-    border-bottom: 1px solid var(--border-strong);
+  /* The members differ only in their repository, so its name is never cut
+     (#8935). */
+  .same-title-group :global(.repo-name) {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
   .stack-summary {
     flex: 1 1 24rem;
