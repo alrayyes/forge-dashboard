@@ -317,7 +317,6 @@ const singleUserSpecs = [
   '**/phone-card-action-row.spec.ts',
   '**/phone-action-bar.spec.ts',
   '**/profile-links.spec.ts',
-  '**/pr-auto-update.spec.ts',
   '**/closing-issues.spec.ts',
   '**/address-open-focus.spec.ts',
   '**/refs-pills.spec.ts',

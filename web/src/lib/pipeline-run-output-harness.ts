@@ -49,6 +49,8 @@ type Handler = (route: Route) => unknown;
 let routes: { pattern: RegExp; handler: Handler }[] = [];
 let unstubbed: string[] = [];
 let requestListeners: ((r: { url: () => string }) => void)[] = [];
+type Answered = { url: () => string; ok: () => boolean };
+let responseWaits: ((r: Answered) => void)[] = [];
 
 const glob = (pattern: string) =>
   new RegExp(
@@ -70,6 +72,15 @@ const DEFAULTS: Record<string, unknown> = {
   '/api/v1/packages': { packages: [], registryReleases: [] },
   '/api/v1/pull-requests/details': {},
 };
+
+// What a fulfilled route answers the page with.
+function responseFor({ status = 200, contentType, body, json: value }: Fulfil) {
+  if (value !== undefined) return json(value, status);
+  return new Response(status === 204 ? null : (body ?? ''), {
+    status,
+    headers: contentType ? { 'Content-Type': contentType } : {},
+  });
+}
 
 async function stubFetch(input: RequestInfo | URL, init?: RequestInit) {
   const request = input instanceof Request ? input : undefined;
@@ -93,15 +104,11 @@ async function stubFetch(input: RequestInfo | URL, init?: RequestInit) {
         url: () => url,
         postDataJSON: () => JSON.parse(String(sent)),
       }),
-      fulfill: async ({ status = 200, contentType, body, json: value }) => {
-        if (value !== undefined) resolve(json(value, status));
-        else
-          resolve(
-            new Response(status === 204 ? null : (body ?? ''), {
-              status,
-              headers: contentType ? { 'Content-Type': contentType } : {},
-            }),
-          );
+      fulfill: async (answer) => {
+        const { status = 200 } = answer;
+        const answered = { url: () => url, ok: () => status < 300 };
+        for (const wait of responseWaits) wait(answered);
+        resolve(responseFor(answer));
       },
       abort: async () => reject(new TypeError('Failed to fetch')),
     });
@@ -145,6 +152,12 @@ function isVisible(el: Element) {
   );
 }
 
+// A checkbox holds its state itself, a switch in aria-checked.
+const isChecked = (el: Element) =>
+  el instanceof HTMLInputElement
+    ? el.checked
+    : el.getAttribute('aria-checked') === 'true';
+
 const unique = <T>(all: T[]) => [...new Set(all)];
 
 export class Locator {
@@ -179,9 +192,9 @@ export class Locator {
     );
   }
 
-  getByText(text: Name) {
+  getByText(text: Name, options: { exact?: boolean } = {}) {
     return this.within(`text=${text}`, (root) =>
-      vpage.elementLocator(root).getByText(text).elements(),
+      vpage.elementLocator(root).getByText(text, options).elements(),
     );
   }
 
@@ -225,12 +238,14 @@ export class Locator {
     return this.find()[0] as HTMLElement;
   }
 
-  async click() {
+  // `force` skips Playwright's wait for an enabled control, which an
+  // aria-disabled one never passes.
+  async click(options: { force?: boolean } = {}) {
     const el = await this.one();
     // As Playwright's own click does first. Vitest's click waits out the test
     // for a control far below a 225px tall frame.
     el.scrollIntoView({ block: 'nearest' });
-    await userEvent.click(el);
+    await userEvent.click(el, options);
   }
 
   async tap() {
@@ -262,9 +277,13 @@ export class Locator {
   }
 
   async setChecked(on: boolean) {
-    const el = (await this.one()) as HTMLInputElement;
-    if (el.checked !== on) await userEvent.click(el);
-    vexpect(el.checked).toBe(on);
+    const el = await this.one();
+    if (isChecked(el) === on) return;
+    await userEvent.click(el);
+    // Read again: a switch may be drawn anew by the press.
+    await vexpect
+      .poll(() => this.find().map(isChecked), { timeout: TIMEOUT })
+      .toEqual([on]);
   }
 
   check() {
@@ -296,6 +315,16 @@ export class Locator {
 }
 
 const body = () => new Locator(() => [document.body], 'page');
+
+// tests/actions-dialog-helper.ts, which imports Playwright.
+export async function openActionsDialog(row: Locator) {
+  await row.getByRole('button', { name: /^#\d+ / }).click();
+  const dialog = body().getByRole('dialog', {
+    name: /^Pull request details/,
+  });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
 
 // ---------------------------------------------------------------- input
 
@@ -374,6 +403,7 @@ const onError = (e: ErrorEvent | PromiseRejectionEvent) => {
 
 async function mount(path: string) {
   await cleanup();
+  for (const main of document.querySelectorAll('body > main')) main.remove();
   resetDashboardRead();
   detailsCache.clear();
   // The check feed is one for the module, so it lives through a remount. A
@@ -394,6 +424,16 @@ const page = {
   async route(pattern: string, handler: Handler) {
     routes.push({ pattern: glob(pattern), handler });
   },
+  async unroute(pattern: string) {
+    const { source } = glob(pattern);
+    routes = routes.filter((r) => r.pattern.source !== source);
+  },
+  waitForResponse: (match: (r: Answered) => boolean) =>
+    new Promise<Answered>((resolve) => {
+      responseWaits.push((r) => {
+        if (match(r)) resolve(r);
+      });
+    }),
   async addInitScript(script: () => void) {
     initScripts.push(script);
   },
@@ -513,6 +553,22 @@ function locatorMatchers(target: Locator, not: boolean) {
     return { pass: els.length === 1 && isVisible(els[0]), actual: els.length };
   };
 
+  // Vitest's own matcher computes the name as a screen reader would. It is
+  // asked again until it holds, on the element drawn by then.
+  const accessible = (what: 'Name' | 'Description', want: Name) =>
+    vexpect
+      .poll(
+        () => {
+          const [el, ...rest] = target.all();
+          if (!el || rest.length > 0) return false;
+          const matcher = not ? vexpect(el).not : vexpect(el);
+          matcher[`toHaveAccessible${what}`](want);
+          return true;
+        },
+        { timeout: TIMEOUT, message: `${target.label}: accessible ${what}` },
+      )
+      .toBe(true);
+
   return {
     toBeVisible: (o?: Timing) => run('toBeVisible', visible, o),
     toBeHidden: (o?: Timing) =>
@@ -567,14 +623,19 @@ function locatorMatchers(target: Locator, not: boolean) {
         o,
       ),
     toBeChecked: (o?: Timing) =>
+      run('toBeChecked', single(isChecked, isChecked), o),
+    toBeAttached: (o?: Timing) =>
       run(
-        'toBeChecked',
+        'toBeAttached',
         single(
-          (el) => (el as HTMLInputElement).checked,
-          (el) => (el as HTMLInputElement).checked,
+          (el) => el.isConnected,
+          (el) => el.isConnected,
         ),
         o,
       ),
+    toHaveAccessibleName: (want: Name) => accessible('Name', want),
+    toHaveAccessibleDescription: (want: Name) =>
+      accessible('Description', want),
     toHaveCSS: (property: string, want: string, o?: Timing) =>
       run(
         'toHaveCSS',
@@ -670,6 +731,7 @@ export const test = Object.assign(
     }),
   {
     describe,
+    step: (_name: string, fn: () => Promise<unknown>) => fn(),
     use({ hasTouch }: { hasTouch: boolean; isMobile: boolean }) {
       beforeEach(async () => {
         await cdp().send('Emulation.setTouchEmulationEnabled', {
@@ -727,6 +789,7 @@ afterEach(async () => {
   initScripts = [];
   styles = [];
   requestListeners = [];
+  responseWaits = [];
   errorListeners = [];
   const missed = unstubbed;
   unstubbed = [];

@@ -1,15 +1,38 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { openActionsDialog } from './actions-dialog-helper';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { test } from './server-fixture';
+import { afterEach } from 'vitest';
+import { dashboardBody } from '../../../tests/dashboard-body-helper';
+import capabilities from '../../../tests/generated/forge-capabilities.json';
+import {
+  AxeBuilder,
+  expect,
+  openActionsDialog,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
 
 // A pull request's own choice about the dashboard updating its branch for it:
 // the switch in the details dialog, the reason when it can't apply, and the
 // row's marker. The server decides and stores the state (the Go tests prove
 // the rules); this proves the page shows what it is given and sends the
-// change.
+// change. Moved whole from tests/pr-auto-update.spec.ts (#5931): the page only
+// reads and writes what a stand-in server answers. A string given to
+// getByText matches part of the text, as it did in Playwright.
+
+// `forge-health-helper` imports Playwright, so the entry is built here.
+const forgeHealth = (forge: keyof typeof capabilities.forges) => ({
+  forge,
+  reachable: true,
+  repoCount: 1,
+  capabilities: { ...capabilities.forges[forge] },
+});
+
+class NoStream {
+  addEventListener() {}
+  removeEventListener() {}
+  close() {}
+}
+
+afterEach(() => document.documentElement.removeAttribute('data-theme'));
 
 type AutoUpdate = {
   enabled: boolean;
@@ -67,7 +90,8 @@ async function serve(
     refreshes?: number;
   },
 ) {
-  await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
+  // No live stream: the page draws what the read answered.
+  window.EventSource = NoStream as unknown as typeof EventSource;
   // The read and the refresh the page asks for after a change both get the
   // current state.
   const snapshot = (route: Route) =>
@@ -135,9 +159,14 @@ test.describe('A pull request can have its own automatic branch update', () => {
     });
 
     await expect(box).toBeChecked();
-    await expect(dialog.getByText("Follows the repo's setting.")).toBeVisible();
     await expect(
-      dialog.getByRole('button', { name: "Use the repo's setting" }),
+      dialog.getByText("Follows the repo's setting.", { exact: false }),
+    ).toBeVisible();
+    await expect(
+      dialog.getByRole('button', {
+        name: "Use the repo's setting",
+        exact: false,
+      }),
     ).toHaveCount(0);
   });
 
@@ -167,6 +196,7 @@ test.describe('A pull request can have its own automatic branch update', () => {
     await expect(
       dialog.getByText(
         'Set for this pull request. Changing it here applies to this pull request only.',
+        { exact: false },
       ),
     ).toBeVisible();
     expect(state.posts).toEqual([
@@ -183,7 +213,9 @@ test.describe('A pull request can have its own automatic branch update', () => {
       .click();
 
     await expect(box).toBeChecked();
-    await expect(dialog.getByText("Follows the repo's setting.")).toBeVisible();
+    await expect(
+      dialog.getByText("Follows the repo's setting.", { exact: false }),
+    ).toBeVisible();
     expect(state.posts[1]).toMatchObject({ enabled: null });
   });
 
@@ -195,7 +227,9 @@ test.describe('A pull request can have its own automatic branch update', () => {
       posts: [],
     });
     await page.goto('/pull-requests.html');
-    await expect(row(page).getByText('Auto-update off')).toBeVisible();
+    await expect(
+      row(page).getByText('Auto-update off', { exact: false }),
+    ).toBeVisible();
 
     await page.unroute('**/api/v1/dashboard*');
     await page.unroute('**/api/v1/dashboard/refresh*');
@@ -301,7 +335,7 @@ test.describe('A pull request can have its own automatic branch update', () => {
       'aria-busy',
       'true',
     );
-    await expect(dialog.getByText('Saving…')).toBeVisible();
+    await expect(dialog.getByText('Saving…', { exact: false })).toBeVisible();
     await expect(box).not.toBeChecked();
     await box.check();
     release();
@@ -344,9 +378,10 @@ test.describe('A pull request can have its own automatic branch update', () => {
     await expect(
       dialog.getByText(
         'Set for this pull request. Changing it here applies to this pull request only.',
+        { exact: false },
       ),
     ).toBeVisible();
-    await expect(dialog.getByText('Saving…')).toHaveCount(0);
+    await expect(dialog.getByText('Saving…', { exact: false })).toHaveCount(0);
     await expect(dialog.locator('.auto-update-option')).not.toHaveAttribute(
       'aria-busy',
       'true',
@@ -399,11 +434,12 @@ test.describe('A pull request can have its own automatic branch update', () => {
     await expect(
       dialog.getByText(
         'Set for this pull request. Changing it here applies to this pull request only.',
+        { exact: false },
       ),
     ).toBeVisible();
     await box.check();
     await expect.poll(() => state.posts.length).toBe(2);
-    await expect(dialog.getByText('Saving…')).toHaveCount(0);
+    await expect(dialog.getByText('Saving…', { exact: false })).toHaveCount(0);
     const stale = page.waitForResponse(
       (res) => res.url().includes('/api/v1/dashboard/refresh') && res.ok(),
     );
@@ -451,8 +487,10 @@ test.describe('A pull request can have its own automatic branch update', () => {
       .getByRole('button', { name: "Use the repo's setting" })
       .click();
 
-    await expect(dialog.getByText("Follows the repo's setting.")).toBeVisible();
-    await expect(dialog.getByText('Saving…')).toHaveCount(0);
+    await expect(
+      dialog.getByText("Follows the repo's setting.", { exact: false }),
+    ).toBeVisible();
+    await expect(dialog.getByText('Saving…', { exact: false })).toHaveCount(0);
     release();
   });
 
@@ -493,6 +531,7 @@ test.describe('A pull request can have its own automatic branch update', () => {
     await expect(
       dialog.getByText(
         'Set for this pull request. Changing it here applies to this pull request only.',
+        { exact: false },
       ),
     ).toBeVisible();
   });
@@ -528,8 +567,6 @@ test.describe('A pull request can have its own automatic branch update', () => {
 
   test(`has no axe-core violations with the box on, own choice and unavailable, light and dark at every width`, async ({
     page,
-    context,
-    baseURL,
   }) => {
     for (const theme of ['light', 'dark']) {
       for (const viewport of [
@@ -537,9 +574,8 @@ test.describe('A pull request can have its own automatic branch update', () => {
         { width: 390, height: 800 },
       ]) {
         await test.step(`${theme} ${viewport.width}px`, async () => {
-          await context.addCookies([
-            { name: 'forge-board-theme', value: theme, url: baseURL ?? '' },
-          ]);
+          // What app.html sets from the theme cookie before the app starts.
+          document.documentElement.setAttribute('data-theme', theme);
 
           await page.setViewportSize(viewport);
 
