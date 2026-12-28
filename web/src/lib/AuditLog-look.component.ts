@@ -3,7 +3,9 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import AuditLog from './AuditLog.svelte';
-import { AXE_TAGS } from './dialog-axe';
+import { subjectsInGroup } from './audit-event-label';
+import { dashboardRead, resetDashboardRead } from './dashboard-read.svelte';
+import { AXE_TAGS, dialogAxe } from './dialog-axe';
 
 // How the audit log page looks with the app's styles: axe finds nothing, the
 // page doesn't scroll sideways, and the By column folds under 1024px (#7072).
@@ -230,3 +232,190 @@ for (const [width, height] of [
     expect(box(reset).height).toBe(height);
   });
 }
+
+// ---- the states a reader opens: the event, Target, the chosen groups ----
+
+// One event of each pill tone, with the longest labels.
+const tones = [
+  'renovate_rebase',
+  'auto_merge',
+  'retarget',
+  'rerun_branch_checks',
+  'update_branch',
+  'merge',
+].map((subject, i) => ({
+  ...event(i + 1),
+  subject,
+  severity: subject === 'retarget' ? 'warn' : 'info',
+}));
+
+const lists = (repo: [string, number][]) => {
+  const f = (list: [string, number][]) =>
+    list.map(([value, count]) => ({ value, count }));
+  return {
+    severity: f([
+      ['warn', 8],
+      ['error', 2],
+    ]),
+    subject: f([[subjectsInGroup('Merging')[0] ?? '', 6]]),
+    initiator: f([['user', 5]]),
+    repo: f(repo),
+    window: f([['24h', 10]]),
+  };
+};
+const counts = lists([
+  ['example-org/shop', 7],
+  ['example-org/billing', 2],
+  ['example-org/docs', 0],
+]);
+
+async function openWith(
+  width: number,
+  scheme: 'light' | 'dark',
+  { events = [event(1), event(2)], facets = null as unknown, search = '' } = {},
+) {
+  document.documentElement.setAttribute('data-theme', scheme);
+  dashboardRead.data = {
+    repos: [
+      {
+        forge: 'github',
+        fullName: 'example-org/shop',
+        url: 'https://github.com/example-org/shop',
+      },
+    ],
+  } as never;
+  history.replaceState(history.state, '', `${location.pathname}${search}`);
+  window.fetch = ((url: string) =>
+    Promise.resolve(
+      url.includes('/facets')
+        ? new Response(JSON.stringify(facets ?? {}), {
+            status: facets === null ? 404 : 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        : new Response(JSON.stringify({ events, cut: false }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+    )) as unknown as typeof fetch;
+  await page.viewport(width, 900);
+  await render(AuditLog);
+  await document.fonts.ready;
+  await expect
+    .element(
+      width <= 760
+        ? page.getByRole('region', { name: 'Events' })
+        : page.getByRole('table'),
+    )
+    .toBeVisible();
+}
+
+afterEach(() => resetDashboardRead());
+
+const openSheet = async (width: number) => {
+  if (width <= 760) {
+    await userEvent.click(page.getByRole('button', { name: /^Filters/ }));
+  }
+};
+const target = () => page.getByRole('combobox', { name: 'Target' });
+const choice = (group: string, name: string) =>
+  page
+    .getByRole(group === 'Event' ? 'group' : 'radiogroup', { name: group })
+    .getByRole(group === 'Event' ? 'button' : 'radio', {
+      name: new RegExp(`^${name}( \\d+| matches nothing)?$`),
+    });
+
+for (const width of SIZES) {
+  const eventDialog = () =>
+    document.querySelector('dialog.ae-dialog') as HTMLDialogElement;
+  test(`axe finds nothing in the event dialog (${width}px)`, async () => {
+    const check = dialogAxe(eventDialog);
+    await openWith(width, 'light');
+    await userEvent.click(
+      page.getByRole('button', { name: /^Open event/ }).first(),
+    );
+    await expect.poll(() => eventDialog()?.open).toBe(true);
+    expect(await check.clean()).toEqual([]);
+    expect(await check.contrastClean()).toEqual([]);
+  });
+}
+
+for (const scheme of SCHEMES) {
+  test(`axe covers every pill tone on a phone (${scheme})`, async () => {
+    await openWith(390, scheme, { events: tones });
+    for (const tone of ['ev-accent', 'ev-merged']) {
+      expect(
+        document.querySelector(`.event-pill.${tone}`),
+        tone,
+      ).not.toBeNull();
+    }
+    expect(await violations()).toEqual([]);
+  });
+
+  for (const width of [1280, 390]) {
+    const at = `${scheme}, ${width}px`;
+
+    test(`axe finds nothing with Target open (${at})`, async () => {
+      await openWith(width, scheme);
+      await openSheet(width);
+      await userEvent.click(target());
+      await expect.element(page.getByRole('option').first()).toBeVisible();
+      expect(await violations()).toEqual([]);
+    });
+
+    test(`axe finds nothing when no repository matches (${at})`, async () => {
+      await openWith(width, scheme);
+      await openSheet(width);
+      await userEvent.click(target());
+      await userEvent.keyboard('zzz-no-such-repo');
+      await expect
+        .element(page.getByText('No repository matches'))
+        .toBeVisible();
+      expect(await violations()).toEqual([]);
+    });
+
+    test(`axe finds nothing with two groups chosen (${at})`, async () => {
+      await openWith(width, scheme);
+      await openSheet(width);
+      const group = page.getByRole('group', { name: 'Event' });
+      await userEvent.click(group.getByRole('button', { name: 'Merging' }));
+      await userEvent.click(
+        group.getByRole('button', { name: 'Close and reopen' }),
+      );
+      await expect
+        .element(group)
+        .toHaveAccessibleDescription('Choose one or more 2 chosen');
+      expect(await violations()).toEqual([]);
+    });
+
+    test(`axe finds nothing with counts and a ruled-out choice (${at})`, async () => {
+      await openWith(width, scheme, {
+        facets: counts,
+        search: '?repo=example-org%2Fdocs',
+      });
+      await openSheet(width);
+      await userEvent.click(choice('Outcome', 'Warnings and errors'));
+      await userEvent.click(choice('Event', 'Close and reopen'));
+      // The pressed pill still shows its reason, which joins its name.
+      await expect
+        .element(
+          page
+            .getByRole('group', { name: 'Event' })
+            .getByRole('button', { name: /Close and reopen matches nothing$/ }),
+        )
+        .toHaveAttribute('aria-pressed', 'true');
+      await userEvent.click(target());
+      expect(await violations()).toEqual([]);
+    });
+  }
+}
+
+test('the filter labels share one column and the Target box is 448px wide', async () => {
+  await openWith(1280, 'light', { facets: counts });
+  await expect.element(choice('Event', 'Merging')).toMatchTextContent(/6$/);
+  const xs = [
+    ...document.querySelectorAll('.audit-controls .filter-group'),
+  ].map((g) => Math.round(box(g.querySelector('.filter-pills') as Element).x));
+  expect(xs.length).toBeGreaterThan(1);
+  expect(new Set(xs).size).toBe(1);
+  expect(Math.round(box(target().element()).width)).toBe(448);
+});
