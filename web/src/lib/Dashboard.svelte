@@ -80,8 +80,7 @@
     EmptyResults,
     FilterSheet,
     AutoMergeSegment,
-    BlockedFromSegments,
-    RefsSegment,
+    ListSegments,
     DateFilters,
     type FilterChip,
     HeldPicks,
@@ -936,12 +935,6 @@
   {/each}
 {/snippet}
 
-<!-- Refs and From, in the bar and the phone sheet, so they cannot drift. -->
-{#snippet refsSegment(sheet: boolean)}
-  <RefsSegment pulls={pullsView} {sheet} />
-  <BlockedFromSegments {sheet} issues={view === "issues"} />
-{/snippet}
-
 <svelte:head>
   <title>{sectionHeading(view)} — Forge Board</title>
   <meta
@@ -994,7 +987,7 @@
             ></span>
           </FilterToggle>
         {/if}
-        {@render refsSegment(true)}
+        <ListSegments pulls={pullsView} issues={view === "issues"} sheet />
         <!-- Sheet labels (#4611); the bar's one "Narrow to" stands in (#5870). -->
         {#each [["Repository", "repo"], ["Author", "author"], ["Label", "label"], ["Milestone", "milestone"]] as [name, key] (key)}
           <div class="sheet-field">
@@ -1005,7 +998,7 @@
         <DateFilters />
       </div>
       <!-- Last: pills appearing above it move only this segment. -->
-      {@render refsSegment(false)}
+      <ListSegments pulls={pullsView} issues={view === "issues"} />
       <!-- The region says "N of M" (#5896): the header's line is redrawn. -->
       <span
         class="sr-only"
