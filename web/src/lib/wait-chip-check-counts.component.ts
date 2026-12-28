@@ -258,7 +258,101 @@ function chipsOverCounts() {
   return { covered, drawn };
 }
 
+// The same rows with a reason box under the title (#8934): a stop, a conflict
+// the forge never confirmed, and a block.
+const BOXED = [
+  pr(12, 'Carried over, stopped', {
+    autoMergeEnabled: true,
+    autoMerge: {
+      state: 'stopped',
+      code: 'forge_has_not_merged',
+      message: "Auto-merge hasn't happened.",
+      notice: {
+        level: 'warning',
+        title: "The forge hasn't merged it",
+        line: 'Checks passed. Open it on the forge to see why',
+      },
+    },
+    mergeStatus: 'mergeable',
+    status: STALE,
+    allowedActions: [],
+  }),
+  pr(13, 'Carried over, conflict not confirmed', {
+    mergeStatus: 'conflicting',
+    conflictConfirmed: false,
+    conflictNotice: {
+      level: 'warning',
+      title: 'Conflict not confirmed',
+      line: 'Update the branch to find out',
+    },
+    status: STALE,
+    allowedActions: [],
+  }),
+];
+
+// #8954: not covering the counts isn't enough. A chip that touches them reads
+// as one thing with them, so it keeps the approved picture's few pixels away.
+const GAP = 4;
+
+function chipsCrowdingCounts() {
+  const crowded: string[] = [];
+  for (const row of document.querySelectorAll('#pr-rows > .row')) {
+    const chip = row.querySelector('.wait-chip:not([hidden])');
+    if (!chip) continue;
+    const a = (
+      row.querySelector('.ci-tally-marks') as Element
+    ).getBoundingClientRect();
+    const b = chip.getBoundingClientRect();
+    const gap = Math.max(
+      b.left - a.right,
+      a.left - b.right,
+      b.top - a.bottom,
+      a.top - b.bottom,
+    );
+    // Sub-pixel layout can leave a hair under the whole number.
+    if (gap < GAP - 0.5)
+      crowded.push(`${row.querySelector('.title-text')?.textContent}: ${gap}`);
+    // The room comes from a taller row, not by pushing the chip onto the next
+    // one's edge: it keeps the 2px or more it had under it.
+    const below = row.getBoundingClientRect().bottom - b.bottom;
+    if (below < 1.5)
+      crowded.push(
+        `${row.querySelector('.title-text')?.textContent}: ${below} below`,
+      );
+  }
+  return crowded;
+}
+
+const unreachable = () => ({
+  reachable: false,
+  errorKind: 'unreachable',
+  error: 'timeout',
+  staleSince: new Date(Date.now() - 10 * 60_000).toISOString(),
+});
+
 for (const width of [390, 768, 1000, 1280, 1440]) {
+  test(`a wait chip keeps a gap from the check counts at ${width}px`, async () => {
+    await page.viewport(width, 900);
+    await open(ROWS);
+    expect(chipsCrowdingCounts()).toEqual([]);
+  });
+
+  for (const [name, rows] of [
+    ['without', CARRIED],
+    ['with', BOXED],
+  ] as const) {
+    test(`the earlier-data chip keeps a gap ${name} a reason box at ${width}px`, async () => {
+      await page.viewport(width, 900);
+      await open(rows, unreachable());
+      expect(chipsOverCounts().drawn).toHaveLength(rows.length);
+      expect(document.querySelectorAll('#pr-rows .status-area')).toHaveLength(
+        name === 'with' ? rows.length : 0,
+      );
+      expect(chipsCrowdingCounts()).toEqual([]);
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+    });
+  }
+
   test(`no wait chip covers the check counts at ${width}px`, async () => {
     await page.viewport(width, 900);
     await open(ROWS);
