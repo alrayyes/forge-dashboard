@@ -233,9 +233,12 @@ export class Locator {
     );
   }
 
-  getByText(text: Name) {
+  getByText(text: Name, options: { exact?: boolean } = {}) {
     return this.within(`text=${text}`, (root) =>
-      vpage.elementLocator(root).getByText(text, { exact: false }).elements(),
+      vpage
+        .elementLocator(root)
+        .getByText(text, { exact: false, ...options })
+        .elements(),
     );
   }
 

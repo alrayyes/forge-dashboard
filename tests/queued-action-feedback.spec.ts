@@ -666,7 +666,7 @@ test.describe('queued state: bot rebases move on once a snapshot shows pickup', 
     await page.click('#force-refresh-button');
 
     // Picked up (#707): the chip says Rebasing until CI restarts rather
-    // than going quiet. The chip is covered by bot-rebase-pickup.spec.ts;
+    // than going quiet. The chip is covered by bot-rebase-pickup.component.ts;
     // what matters here is that the request is no longer "waiting for the
     // bot".
     await expect(row.locator('.wait-chip-label')).toHaveText('Rebasing');
