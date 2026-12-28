@@ -29,7 +29,7 @@ say.
   import { lineRefOf } from "./line-ref.js";
   import { type ExpiringAccessToken, expiryWords } from "./access-tokens.js";
   import { type SecretAlert, SECRET_WORKS } from "./secret-alerts.js";
-  import type { ForgeNotification } from "./forge-notifications.js";
+  import type { ForgeNotification } from "#lib/forge-notifications.js";
   import type { OfflineRunner } from "./offline-runners.js";
   import type { PushMirror, PushMirrorSyncResult } from "./push-mirrors.js";
   import type { VulnerabilityReport } from "./vulnerability-reports.js";
