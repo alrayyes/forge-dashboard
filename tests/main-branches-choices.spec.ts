@@ -117,7 +117,12 @@ test.describe('Branches pills say what would show something (#1427, #8494)', () 
       'aria-checked',
       'true',
     );
-    await expect(pill(page, /^All$/)).toHaveCount(0);
+    // The Show group has an All of its own (#8877).
+    await expect(
+      page
+        .getByRole('radiogroup', { name: 'Status', exact: true })
+        .getByRole('radio', { name: /^All$/ }),
+    ).toHaveCount(0);
     // Every row is on GitHub, so it is shown in place of All (#6171).
     await expect(pill(page, /^GitHub/)).toHaveAttribute('aria-checked', 'true');
     await expect(forgePill(page, /^All$/)).toBeHidden();

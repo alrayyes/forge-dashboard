@@ -326,7 +326,8 @@ const EXPECTED: Record<
     // Shorter by the result bar: Filters and Clear filters end the search
     // row (#5896).
     // 42px taller: Group is drawn over the mock's one repo (#6171).
-    filterBar: 473,
+    // 42px taller: the Show row, All and Needs you (#8877).
+    filterBar: 515,
   },
   '1280x800': {
     // Two pixels taller from 1024px: the nav items are 36px (#6134).
@@ -354,7 +355,8 @@ const EXPECTED: Record<
     // title box and the selects were 29 and 30px.
     // Shorter by the result bar: Filters and Clear filters end the search
     // row (#5896).
-    filterBar: 351,
+    // 42px taller: the Show row, All and Needs you (#8877).
+    filterBar: 393,
   },
 };
 

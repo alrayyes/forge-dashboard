@@ -102,8 +102,10 @@ for (const width of [1280, 390, 320]) {
     // auto-merge-filter.spec.ts, refs-issues-filter.spec.ts, the sheet layout
     // spec and pills-axe.spec.ts instead (#5870). Show drafts shares the pill's
     // look but is an on/off toggle with no count (#8334).
+    // The Show group (#8877) has no count on All, nor on Needs you until the
+    // notifications are read: needs-segment.component.ts and offers cover it.
     const pills = scope.locator(
-      '.filter-pill:visible:not([data-am]):not([data-ref]):not([data-from]):not([data-blocked]):not([data-pill="all"]):not(.filter-toggle)',
+      '.filter-pill:visible:not([data-am]):not([data-ref]):not([data-from]):not([data-blocked]):not([data-pill="all"]):not([data-needs]):not(.filter-toggle)',
     );
     expect(await pills.count()).toBeGreaterThanOrEqual(7);
     const drawn = await pills.evaluateAll((ps) =>
