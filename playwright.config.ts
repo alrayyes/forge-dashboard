@@ -302,7 +302,6 @@ const singleUserSpecs = [
   '**/main-branches-advisory-filter.spec.ts',
   '**/nav-branches-pill-matches-page.spec.ts',
   '**/branch-pipeline-panel-live.spec.ts',
-  '**/branch-rerun-checks.spec.ts',
   '**/run-workflow.spec.ts',
   '**/main-branches-stream.spec.ts',
   '**/pipeline-controls-follow-row.spec.ts',

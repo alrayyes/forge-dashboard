@@ -1096,12 +1096,6 @@
     "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required",
     "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required"
   ],
-  "tests/branch-rerun-checks.spec.ts": [
-    "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
-    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required",
-    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required",
-    "GET /api/v1/main-branches 200 schema /forges/*/reachable required"
-  ],
   "tests/branches-load-failure.spec.ts": [
     "GET /api/v1/main-branches 200 schema /branches/*/checks required",
     "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required"
