@@ -6152,7 +6152,7 @@ button.pipeline-check-link:disabled {
 }
 /* The last row keeps inside the box's corners when it is shaded. */
 .stack-member:last-child > .row {
-  border-radius: 0 0 7px 4px / 0 0 7px;
+  border-radius: 0 0 7px 4px / 0 0 7px 7px;
 }
 .stack-member > .row:hover,
 .stack-member > .row:focus-within {

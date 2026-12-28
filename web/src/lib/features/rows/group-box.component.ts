@@ -138,6 +138,16 @@ describe.each([
     ]);
   });
 
+  test('rounds the last row to fit inside the corners of the box', async () => {
+    const list = await draw(1280, part());
+    const last = one(list, '.stack-member:last-child > .row');
+    const style = getComputedStyle(last);
+
+    // The box's 8px corner less its 4px bar across, less its 1px edge down.
+    expect(style.borderBottomLeftRadius).toBe('4px 7px');
+    expect(style.borderBottomRightRadius).toBe('7px');
+  });
+
   test("stands each row's status bar clear of the box's own", async () => {
     const list = await draw(1280, part());
 
