@@ -1,6 +1,6 @@
 // The part of Playwright's API that pipeline-run-output.component.ts,
 // dashboard-renovate-rebase-requested.component.ts,
-// settings-ignore-issues.component.ts and
+// settings-ignore-issues.component.ts, pr-details-dialog.component.ts and
 // rebase-requested-behind.component.ts use, over Vitest's browser mode. The
 // tests moved here from tests/ (#5931) with their
 // bodies as they were: only what `page` means changed. The real pages are
@@ -28,6 +28,7 @@ import {
 import { detailsCache } from './details-cache';
 import { resetForgeCapabilities } from './forges';
 import { teachShippedForges } from './forges-fixture';
+import ReleasesBoard from './ReleasesBoard.svelte';
 
 const TIMEOUT = 5000;
 const realFetch = window.fetch;
@@ -60,9 +61,11 @@ type Handler = (route: Route) => unknown;
 
 type Matches = (url: string) => boolean;
 
-// `pattern` is what was routed, which is what unroute takes away again.
-type Pattern = string | ((url: URL) => boolean);
-let routes: { pattern: Pattern; matches: Matches; handler: Handler }[] = [];
+let routes: {
+  pattern: string | ((url: URL) => boolean);
+  matches: Matches;
+  handler: Handler;
+}[] = [];
 let unstubbed: string[] = [];
 let requestListeners: ((r: { url: () => string }) => void)[] = [];
 type Answered = { url: () => string; ok: () => boolean };
@@ -177,7 +180,8 @@ function isVisible(el: Element) {
     el.isConnected &&
     box.width > 0 &&
     box.height > 0 &&
-    getComputedStyle(el).visibility !== 'hidden'
+    // False inside a closed <details>, as Playwright reads it.
+    el.checkVisibility({ visibilityProperty: true })
   );
 }
 
@@ -321,6 +325,10 @@ export class Locator {
     return (await this.one()).getAttribute(name);
   }
 
+  async textContent() {
+    return (await this.one()).textContent;
+  }
+
   async press(key: string) {
     await this.focus();
     await keyboard.press(key);
@@ -355,8 +363,11 @@ export class Locator {
     return { x, y, width, height };
   }
 
-  async evaluate<R, E extends Element = HTMLElement>(fn: (el: E) => R) {
-    return fn((await this.one()) as unknown as E);
+  async evaluate<R, E extends Element = HTMLElement, A = undefined>(
+    fn: (el: E, arg: A) => R,
+    arg?: A,
+  ) {
+    return fn((await this.one()) as unknown as E, arg as A);
   }
 
   async evaluateAll<R>(fn: (els: HTMLElement[]) => R) {
@@ -496,8 +507,14 @@ async function mount(address: string) {
     } as never);
     await render(Settings, { target });
   } else {
-    const view = path === '/bots.html' ? 'bots' : 'pulls';
-    await render(Dashboard, { target, props: { view } });
+    const view =
+      path === '/bots.html'
+        ? 'bots'
+        : path === '/releases.html'
+          ? 'releases'
+          : 'pulls';
+    const releasesBoard = view === 'releases' ? ReleasesBoard : undefined;
+    await render(Dashboard, { target, props: { view, releasesBoard } });
   }
 }
 
@@ -510,14 +527,14 @@ export const page = {
     selector === 'html'
       ? new Locator(() => [document.documentElement], 'html')
       : body().locator(selector, options),
-  async route(pattern: Pattern, handler: Handler) {
+  async route(pattern: string | ((url: URL) => boolean), handler: Handler) {
     const matches: Matches =
       typeof pattern === 'string'
         ? (url) => glob(pattern).test(url)
         : (url) => pattern(new URL(url));
     routes.push({ pattern, matches, handler });
   },
-  async unroute(pattern: Pattern) {
+  async unroute(pattern: string) {
     routes = routes.filter((r) => r.pattern !== pattern);
   },
   waitForResponse: (match: (r: Answered) => boolean) =>

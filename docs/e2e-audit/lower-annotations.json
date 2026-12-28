@@ -1,4 +1,7 @@
 {
+  "pr-details-dialog.spec.ts": [
+    "web/src/lib/pr-details-dialog.component.ts (proven)"
+  ],
   "settings.spec.ts": [
     "web/src/lib/settings-journeys.component.ts (proven)",
     "internal/api/settings_forgejo_url_test.go (proven)"
