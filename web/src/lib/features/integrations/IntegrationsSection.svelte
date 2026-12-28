@@ -5,6 +5,7 @@
   import { goToSignIn } from "../../data/sign-in.js";
   import { reserveButtons } from "../../reserve-buttons.js";
   import { formatDate } from "../../time.svelte.js";
+  import { endOfDay, expiryDateRange } from "./token-expiry.js";
 
   type ApiToken = Schema<"APIToken">;
 
@@ -43,19 +44,7 @@
   >("30");
   let tokenExpiryCustomDate = $state("");
 
-  function dateOnly(d: Date): string {
-    return d.toISOString().slice(0, 10);
-  }
-  // Tomorrow, not today: expiresAt must be strictly in the future, and a
-  // custom date resolves to the end of that day below — picking "today"
-  // would round-trip to a moment already in the past by the time the
-  // request reaches the server.
-  const tokenExpiryMinDate = dateOnly(
-    new Date(Date.now() + 24 * 60 * 60 * 1000),
-  );
-  const tokenExpiryMaxDate = dateOnly(
-    new Date(Date.now() + 366 * 24 * 60 * 60 * 1000),
-  );
+  const tokenExpiryRange = expiryDateRange(new Date());
 
   // null when a custom date is required but not chosen yet — the
   // caller's own signal to refuse submitting rather than sending an
@@ -63,7 +52,7 @@
   function computeTokenExpiresAt(): string | null {
     if (tokenExpiryPreset === "custom") {
       if (!tokenExpiryCustomDate) return null;
-      return new Date(`${tokenExpiryCustomDate}T23:59:59`).toISOString();
+      return endOfDay(tokenExpiryCustomDate).toISOString();
     }
     const days = Number(tokenExpiryPreset);
     return new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
@@ -237,8 +226,8 @@
         id="token-expiry-custom-date"
         type="date"
         required
-        min={tokenExpiryMinDate}
-        max={tokenExpiryMaxDate}
+        min={tokenExpiryRange.min}
+        max={tokenExpiryRange.max}
         bind:value={tokenExpiryCustomDate}
       />
     {/if}
