@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.40.0](https://github.com/alrayyes/forge-dashboard/compare/v26.39.4...v26.40.0) (2026-12-28)
+
+
+### Features
+
+* **web:** box stacked and same-title pull requests ([#8951](https://github.com/alrayyes/forge-dashboard/issues/8951)) ([4ac2b07](https://github.com/alrayyes/forge-dashboard/commit/4ac2b07bb3147db8e753e34d6952b16e2c594702))
+
 ## [26.39.4](https://github.com/alrayyes/forge-dashboard/compare/v26.39.3...v26.39.4) (2026-12-28)
 
 
