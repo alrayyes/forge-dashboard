@@ -120,6 +120,7 @@ export {
   type HeldPick,
   hasTouched,
   heldPickClearLabel,
+  heldPickIfUnoffered,
   heldPickNote,
   heldPicks,
   holdStale,
