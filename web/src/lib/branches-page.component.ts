@@ -490,7 +490,7 @@ describe('Main branches page (#1224, #1279)', () => {
       name: 'Main branches',
       level: 1,
     });
-    await expect.poll(() => textOf(heading), SLOW).toContain('Main branches');
+    await expect.poll(() => textOf(heading), SLOW).toBe('Main branches');
     expect(texts('.mb-repo')).toEqual([
       'acme/ingress-controller',
       'infra/homelab',
@@ -625,6 +625,8 @@ describe('Main branches page (#1224, #1279)', () => {
     expect(check('unit').textContent).toContain('Passed');
     expect(check('e2e-playwright').textContent).toContain('Skipped');
     expect(dialogItems().elements()[0]).toBe(check('lint'));
+    expect(dialogItems().elements()[1]).toBe(check('unit'));
+    expect(dialogItems().elements()[2]).toBe(check('e2e-playwright'));
     // A skipped job, and one with no page, have no link.
     const checkLink = (name: string) =>
       dialog()
@@ -1285,7 +1287,7 @@ test('Refresh reads the forge, then the list, and locks through the cooldown', a
   await userEvent.click(button);
   await expect
     .poll(() => textOf(page.getByTestId('refresh-error')), SLOW)
-    .toContain('Could not refresh: backend answered 500');
+    .toBe('Could not refresh: backend answered 500');
   await expect.element(button).not.toHaveAttribute('aria-disabled', 'true');
   expect(rows()).toHaveLength(1);
   expect(server.calls).toEqual(['list', 'refresh']);
