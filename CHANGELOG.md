@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.39.2](https://github.com/alrayyes/forge-dashboard/compare/v26.39.1...v26.39.2) (2026-12-28)
+
+
+### Bug Fixes
+
+* **web:** carry the From pick in Insights count links ([#8999](https://github.com/alrayyes/forge-dashboard/issues/8999)) ([a619bdc](https://github.com/alrayyes/forge-dashboard/commit/a619bdce384523ab9eaf1e014a63f0e30786a7e9))
+
 ## [26.39.1](https://github.com/alrayyes/forge-dashboard/compare/v26.39.0...v26.39.1) (2026-12-28)
 
 
