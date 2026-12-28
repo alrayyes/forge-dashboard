@@ -1,6 +1,8 @@
 // The part of Playwright's API that pipeline-run-output.component.ts,
-// dashboard-renovate-rebase-requested.component.ts and
-// rebase-requested-behind.component.ts use, over Vitest's browser mode. The tests moved here from tests/ (#5931) with their
+// dashboard-renovate-rebase-requested.component.ts,
+// settings-ignore-issues.component.ts and
+// rebase-requested-behind.component.ts use, over Vitest's browser mode. The
+// tests moved here from tests/ (#5931) with their
 // bodies as they were: only what `page` means changed. The real pages are
 // mounted with the app's styles; the server is stood in for by `page.route` and
 // the fake EventSource of tests/fake-stream-helper.ts.
@@ -16,9 +18,13 @@ import {
 import { cdp, commands, userEvent, page as vpage } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-svelte';
 import Branches from '../routes/(app)/+page.svelte';
+import Settings from '../routes/(app)/settings/+page.svelte';
 import { checkFeed } from './check-feed';
 import Dashboard from './Dashboard.svelte';
-import { resetDashboardRead } from './dashboard-read.svelte.js';
+import {
+  resetDashboardRead,
+  settleDashboardRead,
+} from './dashboard-read.svelte.js';
 import { detailsCache } from './details-cache';
 import { resetForgeCapabilities } from './forges';
 import { teachShippedForges } from './forges-fixture';
@@ -41,14 +47,22 @@ type Fulfil = {
   json?: unknown;
 };
 export type Route = {
-  request: () => { url: () => string; postDataJSON: () => unknown };
+  request: () => {
+    url: () => string;
+    method: () => string;
+    postDataJSON: () => unknown;
+  };
   fulfill: (r: Fulfil) => Promise<void>;
   abort: () => Promise<void>;
   fallback: () => Promise<void>;
 };
 type Handler = (route: Route) => unknown;
 
-let routes: { pattern: RegExp; handler: Handler }[] = [];
+type Matches = (url: string) => boolean;
+
+// `pattern` is what was routed, which is what unroute takes away again.
+type Pattern = string | ((url: URL) => boolean);
+let routes: { pattern: Pattern; matches: Matches; handler: Handler }[] = [];
 let unstubbed: string[] = [];
 let requestListeners: ((r: { url: () => string }) => void)[] = [];
 type Answered = { url: () => string; ok: () => boolean };
@@ -90,7 +104,7 @@ async function stubFetch(input: RequestInfo | URL, init?: RequestInit) {
   const sent = init?.body ?? (await request?.clone().text());
   for (const l of requestListeners) l({ url: () => url });
   // Newest first, as in Playwright: fallback() hands on to the one before.
-  const matching = routes.filter((r) => r.pattern.test(url)).reverse();
+  const matching = routes.filter((r) => r.matches(url)).reverse();
   return new Promise<Response>((resolve, reject) => {
     const answer = async (at: number): Promise<void> => {
       const route = matching[at];
@@ -101,6 +115,7 @@ async function stubFetch(input: RequestInfo | URL, init?: RequestInit) {
       await route.handler({
         request: () => ({
           url: () => url,
+          method: () => init?.method ?? 'GET',
           postDataJSON: () => JSON.parse(String(sent)),
         }),
         fulfill: async (answered) => {
@@ -298,6 +313,14 @@ export class Locator {
     (await this.one()).focus();
   }
 
+  async fill(value: string) {
+    await userEvent.fill(await this.one(), value);
+  }
+
+  async getAttribute(name: string) {
+    return (await this.one()).getAttribute(name);
+  }
+
   async press(key: string) {
     await this.focus();
     await keyboard.press(key);
@@ -447,7 +470,8 @@ function runInitScripts() {
   }
 }
 
-async function mount(path: string) {
+async function mount(address: string) {
+  const [path, hash] = address.split('#');
   await cleanup();
   for (const main of document.querySelectorAll('body > main')) main.remove();
   resetDashboardRead();
@@ -459,7 +483,19 @@ async function mount(path: string) {
   // Inside a landmark, as the app's layout has it: axe's `region` rule asks.
   const target = document.body.appendChild(document.createElement('main'));
   if (path === '/') await render(Branches, { target });
-  else {
+  else if (path === '/settings.html') {
+    history.replaceState(history.state, '', `#${hash}`);
+    // The layout's dashboard read, answered with nothing to list.
+    settleDashboardRead({
+      generatedAt: new Date().toISOString(),
+      forges: [],
+      pullRequests: [],
+      issues: [],
+      repos: [],
+      firstRefreshDone: true,
+    } as never);
+    await render(Settings, { target });
+  } else {
     const view = path === '/bots.html' ? 'bots' : 'pulls';
     await render(Dashboard, { target, props: { view } });
   }
@@ -468,14 +504,21 @@ async function mount(path: string) {
 export const page = {
   getByRole: (role: string, options?: ByOptions) =>
     body().getByRole(role, options),
+  getByLabel: (text: Name) => body().getByLabel(text),
+  // `html` is outside the body every other selector is looked for in.
   locator: (selector: string, options?: HasText) =>
-    body().locator(selector, options),
-  async route(pattern: string, handler: Handler) {
-    routes.push({ pattern: glob(pattern), handler });
+    selector === 'html'
+      ? new Locator(() => [document.documentElement], 'html')
+      : body().locator(selector, options),
+  async route(pattern: Pattern, handler: Handler) {
+    const matches: Matches =
+      typeof pattern === 'string'
+        ? (url) => glob(pattern).test(url)
+        : (url) => pattern(new URL(url));
+    routes.push({ pattern, matches, handler });
   },
-  async unroute(pattern: string) {
-    const { source } = glob(pattern);
-    routes = routes.filter((r) => r.pattern.source !== source);
+  async unroute(pattern: Pattern) {
+    routes = routes.filter((r) => r.pattern !== pattern);
   },
   waitForResponse: (match: (r: Answered) => boolean) =>
     new Promise<Answered>((resolve) => {
@@ -866,6 +909,9 @@ afterEach(async () => {
   window.removeEventListener('unhandledrejection', onError);
   window.fetch = realFetch;
   window.EventSource = realEventSource;
+  // What the Settings page leaves on the address and the document.
+  history.replaceState(history.state, '', window.location.pathname);
+  document.documentElement.removeAttribute('data-theme');
   // What the tests replace. A reload put these back.
   Reflect.deleteProperty(navigator, 'clipboard');
   Reflect.deleteProperty(navigator.clipboard, 'write');
