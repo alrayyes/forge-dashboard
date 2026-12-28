@@ -2,8 +2,11 @@ package dashboard
 
 import (
 	"maps"
+	"slices"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 // AutoMergeState is whether an armed pull request's auto-merge will clear by
@@ -165,12 +168,24 @@ func waitingOnChecks(ci CIStatus) string {
 	}
 }
 
+// properNouns are the names a refusal can start with that are capitalised like
+// ordinary words. GitHub, GitLab and acronyms show it by a later capital.
+var properNouns = []string{"Codeberg", "Dependabot", "Forgejo", "Gitea", "Renovate"}
+
+// lowerFirst lowercases the first letter of s so it can follow a colon, unless
+// its first word is a name or an acronym.
 func lowerFirst(s string) string {
-	if s == "" {
+	first, size := utf8.DecodeRuneInString(s)
+	word := s
+	if end := strings.IndexFunc(s, func(r rune) bool { return !unicode.IsLetter(r) }); end >= 0 {
+		word = s[:end]
+	}
+
+	if size == 0 || slices.Contains(properNouns, word) || strings.IndexFunc(word[min(size, len(word)):], unicode.IsUpper) >= 0 {
 		return s
 	}
 
-	return strings.ToLower(s[:1]) + s[1:]
+	return string(unicode.ToLower(first)) + s[size:]
 }
 
 // AutoMergeReport returns a copy of what the pass knows, with merges older
