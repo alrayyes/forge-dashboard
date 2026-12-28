@@ -1,5 +1,6 @@
-// The part of Playwright's API that pipeline-run-output.component.ts and
-// dashboard-renovate-rebase-requested.component.ts use, over Vitest's browser
+// The part of Playwright's API that pipeline-run-output.component.ts,
+// dashboard-renovate-rebase-requested.component.ts and
+// settings-ignore-issues.component.ts use, over Vitest's browser
 // mode. The tests moved here from tests/ (#5931) with their
 // bodies as they were: only what `page` means changed. The real pages are
 // mounted with the app's styles; the server is stood in for by `page.route` and
@@ -16,9 +17,13 @@ import {
 import { cdp, commands, userEvent, page as vpage } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-svelte';
 import Branches from '../routes/(app)/+page.svelte';
+import Settings from '../routes/(app)/settings/+page.svelte';
 import { checkFeed } from './check-feed';
 import Dashboard from './Dashboard.svelte';
-import { resetDashboardRead } from './dashboard-read.svelte.js';
+import {
+  resetDashboardRead,
+  settleDashboardRead,
+} from './dashboard-read.svelte.js';
 import { detailsCache } from './details-cache';
 import { resetForgeCapabilities } from './forges';
 import { teachShippedForges } from './forges-fixture';
@@ -41,14 +46,20 @@ type Fulfil = {
   json?: unknown;
 };
 export type Route = {
-  request: () => { url: () => string; postDataJSON: () => unknown };
+  request: () => {
+    url: () => string;
+    method: () => string;
+    postDataJSON: () => unknown;
+  };
   fulfill: (r: Fulfil) => Promise<void>;
   abort: () => Promise<void>;
   fallback: () => Promise<void>;
 };
 type Handler = (route: Route) => unknown;
 
-let routes: { pattern: RegExp; handler: Handler }[] = [];
+type Matches = (url: string) => boolean;
+
+let routes: { matches: Matches; handler: Handler }[] = [];
 let unstubbed: string[] = [];
 let requestListeners: ((r: { url: () => string }) => void)[] = [];
 
@@ -88,7 +99,7 @@ async function stubFetch(input: RequestInfo | URL, init?: RequestInit) {
   const sent = init?.body ?? (await request?.clone().text());
   for (const l of requestListeners) l({ url: () => url });
   // Newest first, as in Playwright: fallback() hands on to the one before.
-  const matching = routes.filter((r) => r.pattern.test(url)).reverse();
+  const matching = routes.filter((r) => r.matches(url)).reverse();
   return new Promise<Response>((resolve, reject) => {
     const answer = async (at: number): Promise<void> => {
       const route = matching[at];
@@ -99,6 +110,7 @@ async function stubFetch(input: RequestInfo | URL, init?: RequestInit) {
       await route.handler({
         request: () => ({
           url: () => url,
+          method: () => init?.method ?? 'GET',
           postDataJSON: () => JSON.parse(String(sent)),
         }),
         fulfill: async (answered) => resolve(responseFor(answered)),
@@ -277,6 +289,14 @@ export class Locator {
     (await this.one()).focus();
   }
 
+  async fill(value: string) {
+    await userEvent.fill(await this.one(), value);
+  }
+
+  async getAttribute(name: string) {
+    return (await this.one()).getAttribute(name);
+  }
+
   async press(key: string) {
     await this.focus();
     await keyboard.press(key);
@@ -393,7 +413,8 @@ const onError = (e: ErrorEvent | PromiseRejectionEvent) => {
   for (const l of errorListeners) l(error as Error);
 };
 
-async function mount(path: string) {
+async function mount(address: string) {
+  const [path, hash] = address.split('#');
   await cleanup();
   resetDashboardRead();
   detailsCache.clear();
@@ -404,19 +425,39 @@ async function mount(path: string) {
   // Inside a landmark, as the app's layout has it: axe's `region` rule asks.
   const target = document.body.appendChild(document.createElement('main'));
   if (path === '/') await render(Branches, { target });
-  else {
+  else if (path === '/settings.html') {
+    history.replaceState(history.state, '', `#${hash}`);
+    // The layout's dashboard read, answered with nothing to list.
+    settleDashboardRead({
+      generatedAt: new Date().toISOString(),
+      forges: [],
+      pullRequests: [],
+      issues: [],
+      repos: [],
+      firstRefreshDone: true,
+    } as never);
+    await render(Settings, { target });
+  } else {
     const view = path === '/bots.html' ? 'bots' : 'pulls';
     await render(Dashboard, { target, props: { view } });
   }
 }
 
-const page = {
+export const page = {
   getByRole: (role: string, options?: ByOptions) =>
     body().getByRole(role, options),
+  getByLabel: (text: Name) => body().getByLabel(text),
+  // `html` is outside the body every other selector is looked for in.
   locator: (selector: string, options?: HasText) =>
-    body().locator(selector, options),
-  async route(pattern: string, handler: Handler) {
-    routes.push({ pattern: glob(pattern), handler });
+    selector === 'html'
+      ? new Locator(() => [document.documentElement], 'html')
+      : body().locator(selector, options),
+  async route(pattern: string | ((url: URL) => boolean), handler: Handler) {
+    const matches: Matches =
+      typeof pattern === 'string'
+        ? (url) => glob(pattern).test(url)
+        : (url) => pattern(new URL(url));
+    routes.push({ matches, handler });
   },
   async addInitScript(script: () => void) {
     initScripts.push(script);
@@ -594,6 +635,24 @@ function locatorMatchers(target: Locator, not: boolean) {
         ),
         o,
       ),
+    toBeEnabled: (o?: Timing) =>
+      run(
+        'toBeEnabled',
+        single(
+          (el) => !el.matches(':disabled'),
+          (el) => el.matches(':disabled'),
+        ),
+        o,
+      ),
+    toBeDisabled: (o?: Timing) =>
+      run(
+        'toBeDisabled',
+        single(
+          (el) => el.matches(':disabled'),
+          (el) => el.matches(':disabled'),
+        ),
+        o,
+      ),
     toBeChecked: (o?: Timing) =>
       run(
         'toBeChecked',
@@ -698,6 +757,10 @@ export const test = Object.assign(
     }),
   {
     describe,
+    beforeEach: (fn: (fixtures: Fixtures) => Promise<unknown>) =>
+      beforeEach(async () => {
+        await fn({ page: { ...page }, context });
+      }),
     step: (_name: string, body: () => Promise<void>) => body(),
     use({ hasTouch }: { hasTouch: boolean; isMobile: boolean }) {
       beforeEach(async () => {
@@ -737,6 +800,9 @@ afterEach(async () => {
   window.removeEventListener('unhandledrejection', onError);
   window.fetch = realFetch;
   window.EventSource = realEventSource;
+  // What the Settings page leaves on the address and the document.
+  history.replaceState(history.state, '', window.location.pathname);
+  document.documentElement.removeAttribute('data-theme');
   // What the tests replace. A reload put these back.
   Reflect.deleteProperty(navigator, 'clipboard');
   Reflect.deleteProperty(navigator.clipboard, 'write');
