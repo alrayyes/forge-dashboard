@@ -13,7 +13,7 @@ import {
 } from './filters';
 
 // #1593: "Hide titles matching (regex)" on the Issues page. Pure, so these run
-// without a browser; the page wiring is in issue-hide-title-regex.spec.ts.
+// without a browser; the page wiring is in issue-hide-title-regex.component.ts.
 
 // These tests guard against catastrophic backtracking, which runs for seconds
 // to forever, not against a slow machine. A bound is a blow-up detector, far
