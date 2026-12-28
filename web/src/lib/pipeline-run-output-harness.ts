@@ -33,7 +33,12 @@ const realSelect = HTMLTextAreaElement.prototype.select;
 
 // ---------------------------------------------------------------- network
 
-type Fulfil = { status?: number; contentType?: string; body?: string };
+type Fulfil = {
+  status?: number;
+  contentType?: string;
+  body?: string;
+  json?: unknown;
+};
 export type Route = {
   request: () => { url: () => string; postDataJSON: () => unknown };
   fulfill: (r: Fulfil) => Promise<void>;
@@ -76,7 +81,9 @@ async function stubFetch(input: RequestInfo | URL, init?: RequestInit) {
   if (!route) {
     const path = new URL(url).pathname;
     if (path in DEFAULTS) return json(DEFAULTS[path]);
-    if (ABSENT.has(path)) return json({ error: 'not found' }, 404);
+    // No connection has anything to say here either.
+    if (ABSENT.has(path) || path.startsWith('/api/v1/connections/'))
+      return json({ error: 'not found' }, 404);
     unstubbed.push(`${init?.method ?? 'GET'} ${path}`);
     return json({ error: 'not stubbed' }, 404);
   }
@@ -86,13 +93,16 @@ async function stubFetch(input: RequestInfo | URL, init?: RequestInit) {
         url: () => url,
         postDataJSON: () => JSON.parse(String(sent)),
       }),
-      fulfill: async ({ status = 200, contentType, body }) =>
-        resolve(
-          new Response(status === 204 ? null : (body ?? ''), {
-            status,
-            headers: contentType ? { 'Content-Type': contentType } : {},
-          }),
-        ),
+      fulfill: async ({ status = 200, contentType, body, json: value }) => {
+        if (value !== undefined) resolve(json(value, status));
+        else
+          resolve(
+            new Response(status === 204 ? null : (body ?? ''), {
+              status,
+              headers: contentType ? { 'Content-Type': contentType } : {},
+            }),
+          );
+      },
       abort: async () => reject(new TypeError('Failed to fetch')),
     });
   });
@@ -108,7 +118,6 @@ const ABSENT = new Set(
     'push-mirrors',
     'offline-runners',
     'access-changes',
-    'connections/github/app/unaccepted',
   ].map((path) => `/api/v1/${path}`),
 );
 
@@ -217,7 +226,11 @@ export class Locator {
   }
 
   async click() {
-    await userEvent.click(await this.one());
+    const el = await this.one();
+    // As Playwright's own click does first. Vitest's click waits out the test
+    // for a control far below a 225px tall frame.
+    el.scrollIntoView({ block: 'nearest' });
+    await userEvent.click(el);
   }
 
   async tap() {
@@ -373,7 +386,7 @@ async function mount(path: string) {
   else await render(Dashboard, { target, props: { view: 'pulls' } });
 }
 
-export const page = {
+const page = {
   getByRole: (role: string, options?: ByOptions) =>
     body().getByRole(role, options),
   locator: (selector: string, options?: HasText) =>
@@ -415,7 +428,12 @@ export const page = {
     document.head.appendChild(style);
     styles.push(style);
   },
-  on(event: 'pageerror' | 'request', listener: (value: never) => void) {
+  on<E extends 'pageerror' | 'request'>(
+    event: E,
+    listener: (
+      value: E extends 'request' ? { url: () => string } : Error,
+    ) => void,
+  ) {
     if (event === 'request') requestListeners.push(listener as never);
     else errorListeners.push(listener as never);
   },
@@ -433,6 +451,12 @@ export const page = {
 };
 
 export type Page = typeof page;
+
+// A helper of tests/ is typed for Playwright's page. It only uses what this one
+// has, so give it this page's type.
+export const onHarness = <R extends unknown[], T>(
+  helper: (page: never, ...rest: R) => T,
+) => helper as unknown as (page: Page, ...rest: R) => T;
 
 const context = {
   // Both names, always: the command grants what the tests ask for.

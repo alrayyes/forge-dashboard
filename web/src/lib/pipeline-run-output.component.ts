@@ -1,15 +1,16 @@
 import { factsOf } from '../../../tests/check-facts';
-import { pushChecks, serveChecks } from '../../../tests/checks-feed-helper';
+import * as checksFeed from '../../../tests/checks-feed-helper';
 import { PIPELINE } from '../../../tests/ci-pill-name-helper';
 import { dashboardBody } from '../../../tests/dashboard-body-helper';
-import { pushStream } from '../../../tests/fake-stream-helper';
+import * as stream from '../../../tests/fake-stream-helper';
 import capabilities from '../../../tests/generated/forge-capabilities.json';
 import { mainBranchesBody } from '../../../tests/main-branches-body-helper';
-import { showEveryCheck } from '../../../tests/show-every-check';
+import * as everyCheck from '../../../tests/show-every-check';
 import {
   AxeBuilder,
   expect,
   type Locator,
+  onHarness,
   type Page,
   type Route,
   test,
@@ -20,6 +21,11 @@ import {
 // branches. Moved whole from tests/pipeline-run-output.spec.ts (#5931): the
 // pages only read what a stand-in server answers. The harness gives the test
 // bodies the part of Playwright's API they were written in.
+
+const serveChecks = onHarness(checksFeed.serveChecks);
+const pushChecks = onHarness(checksFeed.pushChecks);
+const pushStream = onHarness(stream.pushStream);
+const showEveryCheck = onHarness(everyCheck.showEveryCheck);
 
 // `forge-health-helper` imports Playwright, so the entry is built here.
 const forgeHealth = (forge: keyof typeof capabilities.forges) => ({
@@ -127,7 +133,7 @@ async function watchLogReads(page: Page): Promise<void> {
     const w = window as unknown as ReadCount & { fetch: typeof fetch };
     w.__logReads = 0;
     const original = w.fetch.bind(window);
-    w.fetch = async (...args: Parameters<typeof fetch>) => {
+    const counted = async (...args: Parameters<typeof fetch>) => {
       const res = await original(...args);
       if (String(args[0]).includes('/api/v1/checks/log')) {
         void res
@@ -140,6 +146,7 @@ async function watchLogReads(page: Page): Promise<void> {
 
       return res;
     };
+    w.fetch = counted as typeof fetch;
   });
 }
 
@@ -737,6 +744,10 @@ async function openBranchFailure(
     jobAttempt: undefined as number | undefined,
   };
   await page.clock.install();
+  // As in `setup`: no message about the workflow list.
+  await page.route('**/api/v1/workflows?*', (route) =>
+    route.fulfill({ json: { workflows: [], canRun: false } }),
+  );
   const list = () => [
     {
       name: 'build',
@@ -2345,6 +2356,10 @@ test.describe('the wide log dialog (#4281)', () => {
   }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     const { dialog, panel, expand, wide } = await open(page);
+    // The log scrolls to its end once it has a size. Let it, then move it.
+    await expect
+      .poll(() => panel.evaluate((el) => el.scrollTop))
+      .toBeGreaterThan(200);
     await panel.evaluate((el) => {
       el.scrollTop = 200;
     });
