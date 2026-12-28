@@ -99,7 +99,7 @@ for (const width of [1280, 390, 320]) {
     // The Auto-merge, Refs, From and Blocked choices are the same pill but never
     // carry a count (they are choices, not tallies), nor does an All pill (the
     // list header says the total once, #5870), so they are measured in
-    // auto-merge-filter.spec.ts, refs-issues-filter.spec.ts, the sheet layout
+    // auto-merge-filter.spec.ts, dashboard-refs-filter.component.ts, the sheet layout
     // spec and pills-axe.spec.ts instead (#5870). Show drafts shares the pill's
     // look but is an on/off toggle with no count (#8334).
     // The Show group (#8877) has no count on All, nor on Needs you until the
