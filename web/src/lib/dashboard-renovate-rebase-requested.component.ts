@@ -1,22 +1,80 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
+import { beforeEach } from 'vitest';
+import { PIPELINE } from '../../../tests/ci-pill-name-helper';
+import { dashboardBody } from '../../../tests/dashboard-body-helper';
+import * as fakeStream from '../../../tests/fake-stream-helper';
+import table from '../../../tests/generated/forge-capabilities.json';
+import { rateLimit } from '../../../tests/rate-limit-mock';
+import * as settling from '../../../tests/settle-helper';
 import {
-  chooseFromMenu,
-  closeActionsDialog,
-  openActionsDialog,
-  openMoreActions,
-} from './actions-dialog-helper';
-import { PIPELINE } from './ci-pill-name-helper';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { rateLimit } from './rate-limit-mock';
-import { test } from './server-fixture';
-import { settle } from './settle-helper';
+  AxeBuilder,
+  expect,
+  type Locator,
+  onHarness,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
 
 // Once a Renovate rebase is requested the pull request offers the cancel and
 // no second request: the server lists `cancel_renovate_rebase` instead of
 // `renovate_rebase`, and the page draws what the list says.
 // https://github.com/alrayyes/forge-dashboard/issues/2748
+//
+// Moved whole from tests/renovate-rebase-requested.spec.ts (#5931): the Bots
+// view only reads what a stand-in server answers. The harness gives the test
+// bodies the part of Playwright's API they were written in.
+
+const installFakeStream = onHarness(fakeStream.installFakeStream);
+const pushStream = onHarness(fakeStream.pushStream);
+const settle = onHarness(settling.settle);
+
+// `forge-health-helper` imports Playwright, so the entry is built here.
+const forgeHealth = (
+  forge: keyof typeof table.forges,
+  { restBudget }: { restBudget?: ReturnType<typeof rateLimit> } = {},
+) => ({
+  forge,
+  reachable: true,
+  repoCount: 1,
+  capabilities: { ...table.forges[forge] },
+  ...(restBudget ? { rateLimits: [{ name: 'rest', ...restBudget }] } : {}),
+});
+
+// `actions-dialog-helper` imports Playwright too: the parts used here.
+const detailsDialog = (page: Page) =>
+  page.getByRole('dialog', { name: /^Pull request details/ });
+
+async function openActionsDialog(row: Locator) {
+  await row.getByRole('button', { name: /^#\d+ / }).click();
+  const dialog = detailsDialog(row.page());
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+async function closeActionsDialog(dialog: Locator) {
+  await dialog.getByRole('button', { name: 'Close details' }).click();
+  await expect(dialog).toBeHidden();
+}
+
+const moreActions = (page: Page) =>
+  detailsDialog(page).getByRole('button', { name: 'More actions' });
+
+async function chooseFromMenu(page: Page, name: string) {
+  await moreActions(page).click();
+  await page.getByRole('menuitem', { name }).click();
+}
+
+// Opens the ⋯ menu if it is closed, so a run of checks can follow.
+async function openMoreActions(page: Page) {
+  const button = moreActions(page);
+  // No actions for it, no button: the checks that follow find nothing.
+  if (button.all().length === 0) return;
+  if ((await button.one()).getAttribute('aria-expanded') !== 'true')
+    await button.click();
+}
+
+// The filters start shut, as they do for a new reader.
+beforeEach(() => document.documentElement.removeAttribute('data-filters-open'));
 
 const REQUEST = { action: 'bot_rebase' };
 const CANCEL = { action: 'cancel_bot_rebase' };
@@ -82,7 +140,22 @@ async function serve(
         }),
       ),
     });
-  await page.route('**/api/v1/dashboard/stream*', (r: Route) => r.abort());
+  // The live stream is refused: it errors and never opens.
+  await page.addInitScript(() => {
+    window.EventSource = class extends EventTarget {
+      readyState = 0;
+      onerror: ((e: Event) => void) | null = null;
+      constructor() {
+        super();
+        queueMicrotask(() => {
+          const error = new Event('error');
+          this.onerror?.(error);
+          this.dispatchEvent(error);
+        });
+      }
+      close() {}
+    } as unknown as typeof EventSource;
+  });
   await page.route('**/api/v1/dashboard*', answer);
   await page.route('**/api/v1/dashboard/refresh*', answer);
 }
@@ -452,20 +525,6 @@ test.describe('A requested Renovate rebase offers only the cancel (#2748)', () =
   test('keyboard: focus moves to the cancel when the request turns into it', async ({
     page,
   }) => {
-    await page.addInitScript(() => {
-      const w = window as unknown as {
-        __streams: EventSource[];
-        EventSource: typeof EventSource;
-      };
-      w.__streams = [];
-      const Real = w.EventSource;
-      w.EventSource = class extends Real {
-        constructor(url: string | URL, init?: EventSourceInit) {
-          super(url, init);
-          w.__streams.push(this);
-        }
-      };
-    });
     await page.route('**/api/v1/pull-requests/bot-rebase', (route: Route) =>
       route.fulfill({ status: 204 }),
     );
@@ -481,7 +540,8 @@ test.describe('A requested Renovate rebase offers only the cancel (#2748)', () =
       extra: { behind: true, allowedActions: withMerge(REQUEST) },
     };
     await serve(page, state);
-    await page.route('**/api/v1/dashboard/stream*', (r: Route) => r.continue());
+    // After serve, so this stream, which connects, is the one the page gets.
+    await installFakeStream(page);
     const row = await openRow(page);
 
     await row.getByRole('button', { name: REQUEST_NAME }).focus();
@@ -494,20 +554,14 @@ test.describe('A requested Renovate rebase offers only the cancel (#2748)', () =
       botRequest: BOT_REQUEST,
       allowedActions: withMerge(CANCEL),
     });
-    await page.evaluate(
-      (data) => {
-        const w = window as unknown as { __streams: EventSource[] };
-        for (const stream of w.__streams)
-          stream.onmessage?.(new MessageEvent('message', { data }));
-      },
-      JSON.stringify(
-        dashboardBody({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('forgejo')],
-          pullRequests: [pr],
-          issues: [],
-        }),
-      ),
+    await pushStream(
+      page,
+      dashboardBody({
+        generatedAt: new Date().toISOString(),
+        forges: [forgeHealth('forgejo')],
+        pullRequests: [pr],
+        issues: [],
+      }),
     );
 
     const cancel = row.getByRole('button', { name: CANCEL_NAME });

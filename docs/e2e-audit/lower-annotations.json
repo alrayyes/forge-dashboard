@@ -1,4 +1,8 @@
 {
+  "settings.spec.ts": [
+    "web/src/lib/settings-journeys.component.ts (proven)",
+    "internal/api/settings_forgejo_url_test.go (proven)"
+  ],
   "rerun-all.spec.ts": [
     "web/src/lib/dashboard-rerun-all.component.ts (proven)"
   ],

@@ -9,7 +9,7 @@ import { test } from './server-fixture';
 // The Go table in primary_action_test.go pins the rule; these cases pin the
 // wiring: the button's place in the row, its accessible name and a held-run
 // pull request with no rebase. The requested Renovate rebase, now only its cancel, is covered
-// in renovate-rebase-requested.spec.ts.
+// in web/src/lib/dashboard-renovate-rebase-requested.component.ts.
 
 function pr(overrides: Record<string, unknown> = {}) {
   return {
