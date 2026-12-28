@@ -141,7 +141,10 @@
     band: pullRequestBand(
       [ticket(138), ticket(131)],
       [ticket(7)],
-      [ticket(9), ticket(10, { tracked: false })],
+      [
+        ticket(9, { kind: "issue" }),
+        ticket(10, { tracked: false, kind: "pullRequest" }),
+      ],
     ),
   }}
   play={async ({ canvasElement }) => {
@@ -155,6 +158,18 @@
       return `${s.backgroundColor} ${s.borderTopStyle} ${s.borderTopColor} ${s.fontStyle}`;
     });
     await expect(new Set(looks).size).toBe(1);
+    // Each says what it points at; a reference nobody knows the kind of
+    // would have no icon.
+    const kinds = [...canvasElement.querySelectorAll(".linked-pr")].map((n) =>
+      n.querySelector(".kind-icon")?.getAttribute("data-kind"),
+    );
+    await expect(kinds).toEqual([
+      "issue",
+      "issue",
+      undefined,
+      "issue",
+      "pullRequest",
+    ]);
     await expect(
       canvasElement.querySelector(".related-count")?.textContent,
     ).toBe("5");

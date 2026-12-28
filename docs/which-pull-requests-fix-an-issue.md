@@ -38,7 +38,8 @@ such relation. A link made only in a comment or commit is missed.
   **Referenced by** and **Mentioned by**. It shows six and a "+N more" toggle
   that folds back. See [Read an issue's pop-up](read-an-issue-pop-up.md).
 
-A pill's bold word says how the pull request is linked. A draft of either kind
+Each pill shows the pull request icon. A pill's bold word says how the pull
+request is linked. A draft of either kind
 has a dashed border. A long repo name is cut short. The tooltip says "References
 this issue, does not close it" for a **Refs** pill, leading with the pull
 request's title when known. The same text shows under the pill when it has

@@ -9,6 +9,7 @@
   } from "../pill-tip.js";
   import CheckGlyphs from "./CheckGlyphs.svelte";
   import CiPill from "./CiPill.svelte";
+  import KindIcon from "./KindIcon.svelte";
   import type { CiPillDraw } from "./ci-pill-model.js";
   import Marked from "./Marked.svelte";
   import type { LinkPillModel, PillModel } from "./pill-model.js";
@@ -104,6 +105,9 @@
       </span>
     </span>{/if}{/snippet}
 
+<!-- First in the pill, outside the struck-through words. -->
+{#snippet kindIcon()}{#if pill.kind}<KindIcon kind={pill.kind} />{/if}{/snippet}
+
 <!-- The tip's listeners sit on the pill itself, so they answer a focus made
      in the turn the row is drawn. -->
 {#snippet control()}{#if "href" in pill}<a
@@ -119,7 +123,7 @@
       onkeydown={first.tipped ? dismiss : undefined}
       {@attach wire}
     >
-      {@render words()}{@render ci()}{@render state()}
+      {@render kindIcon()}{@render words()}{@render ci()}{@render state()}
     </a>{:else}<button
       type="button"
       class={cls}
@@ -132,7 +136,7 @@
       onblur={first.tipped ? hide : undefined}
       onkeydown={first.tipped ? dismiss : undefined}
     >
-      {@render words()}{@render ci()}{@render state()}
+      {@render kindIcon()}{@render words()}{@render ci()}{@render state()}
     </button>{/if}{/snippet}
 
 {#if first.tipped}<span

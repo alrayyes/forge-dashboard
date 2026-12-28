@@ -89,6 +89,7 @@ export function mentionFold(
       href: issue.tracked ? issue.pageUrl : issue.url,
       newTab: !issue.tracked,
       wire,
+      kind: issue.kind,
       className: 'linked-pr mention-pill',
       name: mentionDialogName(issue, prRepo, repoTracked),
       title: hover,

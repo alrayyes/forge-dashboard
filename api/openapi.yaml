@@ -12327,6 +12327,12 @@ components:
             a client can show it on hover. Left out when the dashboard does
             not hold it, and a client then words the pill without it. Text,
             never markup.
+        kind:
+          type: string
+          enum: [issue, pullRequest]
+          description: |
+            What the number points at, when the board holds it. Left out when
+            it does not, since the address is written the same for both.
 
     LinkedPullRequest:
       type: object

@@ -342,7 +342,17 @@ func stateOrUnknown(s dashboard.IssueState) dashboard.IssueState {
 type mentionedIssue struct {
 	closingIssue
 	Tracked bool `json:"tracked"`
+	// Kind is "issue" or "pullRequest" when the board holds the item. The
+	// reference's own address says /issues/ for both, so it is left out for
+	// what the board does not hold.
+	Kind string `json:"kind,omitempty"`
 }
+
+// What a mentioned or referenced item is, as ItemReference words it.
+const (
+	kindIssue       = "issue"
+	kindPullRequest = "pullRequest"
+)
 
 // mentionedIssues lists what pr mentions, leaving out whatever it closes
 // (GitHub's own closing list is the authority there). Nothing is tracked yet:
@@ -391,17 +401,21 @@ func resolveMentions(prs []pullRequestView, issues []issueView) {
 
 // resolveTitles gives each closing, referencing and mentioning entry the title
 // of the issue or pull request it names, when the board holds it, so a client
-// can show it on hover (#4326). What the board does not hold keeps no title.
-// A repo name is compared without regard to case, as in resolveMentions.
+// can show it on hover (#4326). A mention or reference also says whether that
+// is an issue or a pull request (#9028). What the board does not hold keeps
+// neither. A repo name is compared without regard to case, as in resolveMentions.
 func resolveTitles(prs []pullRequestView, issues []dashboard.Issue, held []dashboard.PullRequest) {
 	titles := map[string]string{}
+	kinds := map[string]string{}
 	for _, pr := range held {
-		titles[dashboard.IssueKey(pr.Forge, pr.Repo, pr.Number)] = pr.Title
+		key := dashboard.IssueKey(pr.Forge, pr.Repo, pr.Number)
+		titles[key], kinds[key] = pr.Title, kindPullRequest
 	}
 	// An issue and a pull request never share a number in one repo, so the
 	// order of the two loops does not matter.
 	for _, issue := range issues {
-		titles[dashboard.IssueKey(issue.Forge, issue.Repo, issue.Number)] = issue.Title
+		key := dashboard.IssueKey(issue.Forge, issue.Repo, issue.Number)
+		titles[key], kinds[key] = issue.Title, kindIssue
 	}
 	for _, pr := range prs {
 		for j := range pr.ClosesIssues {
@@ -411,7 +425,8 @@ func resolveTitles(prs []pullRequestView, issues []dashboard.Issue, held []dashb
 		for _, list := range [][]mentionedIssue{pr.MentionsIssues, pr.RefsIssues} {
 			for j := range list {
 				m := &list[j]
-				m.Title = titles[dashboard.IssueKey(pr.Forge, m.Repo, m.Number)]
+				key := dashboard.IssueKey(pr.Forge, m.Repo, m.Number)
+				m.Title, m.Kind = titles[key], kinds[key]
 			}
 		}
 	}

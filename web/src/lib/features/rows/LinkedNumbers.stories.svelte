@@ -46,7 +46,7 @@
   const rows = [
     closingRow("closes", REPO, [issue(12), issue(13, { state: "closed" })]),
     closingRow("refs", REPO, [
-      issue(21, { relation: "refs" }),
+      issue(21, { relation: "refs", kind: "issue" }),
       issue(22, { relation: "refs" }),
     ]),
   ];
@@ -88,6 +88,15 @@
 
     const numbers = [...canvasElement.querySelectorAll(".linked-ref")];
     await expect(numbers).toHaveLength(3);
+    // Each number says it is an issue's; the "+N" stands for several.
+    await expect(
+      canvasElement.querySelectorAll(
+        '.linked-ref .kind-icon[data-kind="issue"]',
+      ),
+    ).toHaveLength(3);
+    await expect(
+      canvasElement.querySelector(".linked-pr-more .kind-icon"),
+    ).toBeNull();
     // The closed number is struck through and says why in text.
     const struck = numbers[1].querySelector(".linked-pr-struck");
     await expect(struck?.textContent?.trim()).toBe("#13");

@@ -101,6 +101,9 @@ export const withBoardState = (
     state: pr.state ?? 'open',
   }));
 
+// The board's linked entries are pull requests and say nothing about it.
+const kindOf = (pr: LinkedPullRequest) => pr.kind ?? 'pullRequest';
+
 const nounOf = (pr: LinkedPullRequest) =>
   pr.kind === 'issue' ? 'Issue' : 'Pull request';
 
@@ -297,6 +300,7 @@ export function linkedRow(
     return {
       id: linkedPillId(issueKey, pr),
       ref: true,
+      kind: kindOf(pr),
       className,
       name,
       title: linkedPillTitle(relation, 'issue', pr.title),
@@ -387,6 +391,7 @@ export function linkedFold(
     return {
       href: forgeUrl || pr.pageUrl,
       newTab: !!forgeUrl,
+      kind: kindOf(pr),
       wire:
         forgeUrl || !onFollow
           ? undefined

@@ -17,9 +17,8 @@ Finished ones sit behind **Show N done**. Press a row to open that issue.
 
 If the forge can't be read, the pop-up says why and offers **Try again**.
 
-The status follows the forge while the pop-up is open. Close or reopen the
-issue there and the badge turns to **Closed** or **Open** without reopening
-the pop-up. To close it from here, see [Close an
+The badge follows the forge while the pop-up is open: close or reopen the
+issue there and it changes. To close it from here, see [Close an
 issue](close-an-issue.md).
 
 ## The Related band
@@ -38,7 +37,8 @@ closes, then refs, then mentions. An issue nothing refers to has no band.
 Commits that mention the issue aren't listed.
 
 Every pill says its state in words: **Open**, **Merged**, **Closed**, or
-**Draft** for an open draft. Press one to swap the pop-up for that item's.
+**Draft** for an open draft. Press one to swap the pop-up for that item's. Its
+icon shows issue or pull request, when known.
 
 - **A pull request that's no longer on the board** (merged or closed) opens
   read only, with its real title, who opened it and how it ended. It has no

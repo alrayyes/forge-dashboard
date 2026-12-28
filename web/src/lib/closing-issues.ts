@@ -24,7 +24,14 @@ import type {
  * fields. A missing `relation` reads as closes.
  */
 export type ClosingIssue = Omit<Schema<'ClosingIssue'>, 'relation'> &
-  Partial<Pick<Schema<'ClosingIssue'>, 'relation'>>;
+  Partial<Pick<Schema<'ClosingIssue'>, 'relation'>> &
+  // A refs entry is a MentionedIssue, which says what it is when the board
+  // holds it.
+  Pick<Schema<'MentionedIssue'>, 'kind'>;
+
+/** What the pill points at: only an issue is closed, a ref may name either. */
+const closingPillKind = (issue: ClosingIssue) =>
+  issue.relation === 'refs' ? issue.kind : 'issue';
 
 const sameRepo = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
@@ -155,6 +162,7 @@ export function closingRow(
   };
   const pill = (issue: ClosingIssue): PillModel => ({
     id: closingPillId(prKey, issue),
+    kind: closingPillKind(issue),
     marks: marks(issue, issueNumber(issue, prRepo)),
     className: closingPillClass(issue),
     name: closingPillName(issue, prRepo),
@@ -197,6 +205,7 @@ export function closingFold(
     return {
       href: external ? issue.url : issue.pageUrl,
       newTab: external,
+      kind: closingPillKind(issue),
       wire:
         external || !onFollow
           ? undefined
