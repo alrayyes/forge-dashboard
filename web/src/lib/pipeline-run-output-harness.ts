@@ -186,6 +186,12 @@ function isVisible(el: Element) {
   );
 }
 
+// A checkbox holds its state itself, a switch in aria-checked.
+const isChecked = (el: Element) =>
+  el instanceof HTMLInputElement
+    ? el.checked
+    : el.getAttribute('aria-checked') === 'true';
+
 const unique = <T>(all: T[]) => [...new Set(all)];
 
 export class Locator {
@@ -282,12 +288,14 @@ export class Locator {
     return this.find()[0] as HTMLElement;
   }
 
-  async click() {
+  // `force` skips Playwright's wait for an enabled control, which an
+  // aria-disabled one never passes.
+  async click(options: { force?: boolean } = {}) {
     const el = await this.one();
     // As Playwright's own click does first. Vitest's click waits out the test
     // for a control far below a 225px tall frame.
     el.scrollIntoView({ block: 'nearest' });
-    await userEvent.click(el);
+    await userEvent.click(el, options);
   }
 
   async tap() {
@@ -331,9 +339,13 @@ export class Locator {
   }
 
   async setChecked(on: boolean) {
-    const el = (await this.one()) as HTMLInputElement;
-    if (el.checked !== on) await userEvent.click(el);
-    vexpect(el.checked).toBe(on);
+    const el = await this.one();
+    if (isChecked(el) === on) return;
+    await userEvent.click(el);
+    // Read again: a switch may be drawn anew by the press.
+    await vexpect
+      .poll(() => this.find().map(isChecked), { timeout: TIMEOUT })
+      .toEqual([on]);
   }
 
   check() {
@@ -368,6 +380,16 @@ export class Locator {
 }
 
 const body = () => new Locator(() => [document.body], 'page');
+
+// tests/actions-dialog-helper.ts, which imports Playwright.
+export async function openActionsDialog(row: Locator) {
+  await row.getByRole('button', { name: /^#\d+ / }).click();
+  const dialog = body().getByRole('dialog', {
+    name: /^Pull request details/,
+  });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
 
 // ---------------------------------------------------------------- input
 
@@ -466,6 +488,7 @@ function runInitScripts() {
 async function mount(address: string) {
   const [path, hash] = address.split('#');
   await cleanup();
+  for (const main of document.querySelectorAll('body > main')) main.remove();
   resetDashboardRead();
   detailsCache.clear();
   // The check feed is one for the module, so it lives through a remount. A
@@ -740,11 +763,13 @@ function locatorMatchers(target: Locator, not: boolean) {
         o,
       ),
     toBeChecked: (o?: Timing) =>
+      run('toBeChecked', single(isChecked, isChecked), o),
+    toBeAttached: (o?: Timing) =>
       run(
-        'toBeChecked',
+        'toBeAttached',
         single(
-          (el) => (el as HTMLInputElement).checked,
-          (el) => (el as HTMLInputElement).checked,
+          (el) => el.isConnected,
+          (el) => el.isConnected,
         ),
         o,
       ),
