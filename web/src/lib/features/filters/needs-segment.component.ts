@@ -1,5 +1,9 @@
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, test } from 'vitest';
+import {
+  registerForgeCapabilities,
+  resetForgeCapabilities,
+} from '../../forges.js';
 import NeedsSegment from './NeedsSegment.svelte';
 import { setNeedsKnowledge } from './needs.js';
 import { offerNeeds } from './offers.js';
@@ -22,6 +26,7 @@ function draw(props: { sheet?: boolean } = {}) {
 
 afterEach(() => {
   setNeedsKnowledge(undefined);
+  resetForgeCapabilities();
   for (const part of mounted.splice(0)) void unmount(part);
   document.body.replaceChildren();
 });
@@ -76,6 +81,16 @@ test('is dimmed with 0 when no row needs you', () => {
   setNeedsKnowledge({ marked, unread: '' });
 
   expect(offer([rows[1]])).toEqual({ text: 'Needs you 0', dimmed: true });
+});
+
+test('is not offered when no connected forge can mark a row', () => {
+  registerForgeCapabilities([
+    { forge: 'github', capabilities: { notificationMarks: false } },
+  ]);
+  const { group } = draw();
+  offerNeeds([group], rows as never, '');
+
+  expect(group.hidden).toBe(true);
 });
 
 test('neither counts nor dims before the notifications have loaded', () => {

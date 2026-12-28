@@ -42,10 +42,13 @@ pill shows how many rows are marked. With none, it shows 0 and is dimmed. The
 pick is [remembered](remember-your-filters.md): the pull request pages and
 **Issues** share one, and **Branches** has its own.
 
-On the pull request pages and **Issues**, the marks come from
-[notifications](mentions-and-review-requests-under-needs-you.md#turn-it-on). If
-they can't be read, the pill has no number and picking it says so. It never
-says that nothing needs you.
+On the pull request pages and **Issues**, the marks come from your Forgejo
+[notifications](mentions-and-review-requests-under-needs-you.md#turn-it-on).
+Without Forgejo connected, those pages have no **Show** group, and a saved pick
+waits until you connect it.
+
+If the notifications can't be read, the pill has no number and picking it says
+so. It never says that nothing needs you.
 
 ## Filter by type
 

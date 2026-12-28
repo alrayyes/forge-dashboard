@@ -101,6 +101,19 @@ export function advisoryFactsOf(forge: string): AdvisoryFacts | undefined {
   return ownOf(ADVISORY_FACTS, forge);
 }
 
+// Whether each forge's notifications can mark a row, as the server last said.
+const NOTIFICATION_MARKS: Record<string, boolean> = {};
+
+// Whether any forge the server reports can mark a row as needing the account.
+// Yes until it is known that none can: before a read, and for a forge that was
+// not described.
+export function canMarkRows(): boolean {
+  return (
+    FORGE_IDS.length === 0 ||
+    FORGE_IDS.some((forge) => ownOf(NOTIFICATION_MARKS, forge) !== false)
+  );
+}
+
 // The forges a page may offer or accept, in the order the server reports them.
 // The one list the filters and the saved state read instead of naming forges. Empty until the first read: nothing is known about a forge
 // before the server says.
@@ -181,6 +194,8 @@ function learnCapabilities(forge: string, c: Partial<ForgeCapabilities>) {
     setOwn(STATUS_PAGES, forge, c.statusPageUrl);
   if (typeof c.rateLimitKind === 'string')
     setOwn(RATE_LIMIT_KINDS, forge, c.rateLimitKind);
+  if (typeof c.notificationMarks === 'boolean')
+    setOwn(NOTIFICATION_MARKS, forge, c.notificationMarks);
   if ('autoMergeManager' in c)
     setOwn(
       AUTO_MERGE_MANAGERS,
@@ -228,4 +243,5 @@ export function resetForgeCapabilities() {
   for (const k of Object.keys(BADGE_TONES)) delete BADGE_TONES[k];
   for (const k of Object.keys(STATUS_PAGES)) delete STATUS_PAGES[k];
   for (const k of Object.keys(RATE_LIMIT_KINDS)) delete RATE_LIMIT_KINDS[k];
+  for (const k of Object.keys(NOTIFICATION_MARKS)) delete NOTIFICATION_MARKS[k];
 }

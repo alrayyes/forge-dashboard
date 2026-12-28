@@ -9,7 +9,7 @@ import {
   matchesQuickFilter,
   matchesRefs,
 } from '../../data/row-matching.js';
-import { forgeLabelOf } from '../../forges.js';
+import { canMarkRows, forgeLabelOf } from '../../forges.js';
 import { type PickChoice, parsePick } from '../../label-filter.js';
 import { setPicked } from '../../pill-radio.js';
 import { minutesAgo, optionPool } from './matching.js';
@@ -598,8 +598,9 @@ export function offerFrom(
   );
 }
 
-// The Show group. No count until it is known which rows are marked, and no 0
-// while the notifications can't be read, which would read as an answer (#8877).
+// The Show group. Not offered at all when no connected forge can mark a row
+// (#8956). No count until it is known which rows are marked, and no 0 while
+// the notifications can't be read, which would read as an answer (#8877).
 export function offerNeeds(
   groups: Iterable<HTMLElement>,
   pool: FilterRow[],
@@ -609,6 +610,10 @@ export function offerNeeds(
   const known = needsKnowledge();
   const n = known ? pool.filter(known.marked).length : 0;
   offerSegment(drawn, 'needs', { you: n }, pool.length, picked);
+  if (!canMarkRows()) {
+    for (const group of drawn) group.hidden = true;
+    return;
+  }
   if (n > 0 || (known && !known.unread)) return;
   for (const group of drawn) {
     const you = group.querySelector<HTMLElement>('[data-needs="you"]');
