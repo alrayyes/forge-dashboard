@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.38.0](https://github.com/alrayyes/forge-dashboard/compare/v26.37.4...v26.38.0) (2026-12-28)
+
+
+### Features
+
+* **web:** check several failing pull requests at once ([#8970](https://github.com/alrayyes/forge-dashboard/issues/8970)) ([37868fe](https://github.com/alrayyes/forge-dashboard/commit/37868fe11ccec3e889dd0eafc9924b2d3e2bf969))
+
 ## [26.37.4](https://github.com/alrayyes/forge-dashboard/compare/v26.37.3...v26.37.4) (2026-12-28)
 
 
