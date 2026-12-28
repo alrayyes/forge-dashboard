@@ -40,6 +40,10 @@ test('its Help links point at the guides about each claim', async () => {
     ['After a restart', '/help/after-a-restart'],
     ['Check advisories on Forgejo', '/help/check-advisories-on-forgejo'],
     ['Turn on notifications', '/help/turn-on-notifications'],
+    [
+      'How the dashboard looks after its webhooks',
+      '/help/how-the-dashboard-looks-after-its-webhooks',
+    ],
   ] as const)
     await expect
       .element(page.getByRole('link', { name }))
