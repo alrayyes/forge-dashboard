@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.37.3](https://github.com/alrayyes/forge-dashboard/compare/v26.37.2...v26.37.3) (2026-12-28)
+
+
+### Bug Fixes
+
+* **web:** keep the switch's tap target off the check counts ([#8965](https://github.com/alrayyes/forge-dashboard/issues/8965)) ([c48ce9b](https://github.com/alrayyes/forge-dashboard/commit/c48ce9bb12315db1bf106f0e9f20499a199d6d42))
+
 ## [26.37.2](https://github.com/alrayyes/forge-dashboard/compare/v26.37.1...v26.37.2) (2026-12-28)
 
 
