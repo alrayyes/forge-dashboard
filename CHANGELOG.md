@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.37.1](https://github.com/alrayyes/forge-dashboard/compare/v26.37.0...v26.37.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* **web:** keep a gap between the check counts and the wait chip ([#8958](https://github.com/alrayyes/forge-dashboard/issues/8958)) ([6d54c8f](https://github.com/alrayyes/forge-dashboard/commit/6d54c8f3150c8d07df9ed8941265e6d4cce0fb4b))
+
 ## [26.37.0](https://github.com/alrayyes/forge-dashboard/compare/v26.36.0...v26.37.0) (2026-12-28)
 
 
