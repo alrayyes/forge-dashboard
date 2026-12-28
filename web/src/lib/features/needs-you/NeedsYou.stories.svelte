@@ -137,6 +137,7 @@
     hideId: `notice-${number}`,
     title,
     kind,
+    kinds: [kind],
     isPullRequest: kind === "reviewRequest",
     at: new Date(Date.now() - 2 * 3_600_000).toISOString(),
     url: `https://example.com/demo-org/infra/issues/${number}`,

@@ -23,6 +23,7 @@ const notification = (number: number, kind: string, title: string) => ({
   title,
   url: `${FORGE}/demo-org/infra/issues/${number}`,
   kind,
+  kinds: [kind],
   isPullRequest: kind === 'reviewRequest',
   at: hoursAgo(2),
   hideId: `notice-${number}`,

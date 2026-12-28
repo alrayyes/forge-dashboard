@@ -12135,8 +12135,7 @@ components:
           type: integer
           minimum: 0
           description: >-
-            The open lines that report something broken or exposed. A forge
-            notification and an access token running out only warn.
+            The open lines that report something broken or exposed. A forge notification and an access token running out only warn.
         unread:
           type: array
           description: |
@@ -12856,7 +12855,8 @@ components:
             $ref: "#/components/schemas/ForgeNotification"
     ForgeNotification:
       type: object
-      required: [forge, fullName, number, title, url, kind, isPullRequest, at]
+      required:
+        [forge, fullName, number, title, url, kind, kinds, isPullRequest, at]
       properties:
         forge:
           $ref: "#/components/schemas/Forge"
@@ -12878,6 +12878,14 @@ components:
             What is true of the item: the account was mentioned in it, is
             assigned to it, or has its review requested. Where more than one
             holds, the newest wins.
+        kinds:
+          type: array
+          description: |
+            Every reason that holds, in the order review request, assigned,
+            mention. It includes `kind`.
+          items:
+            type: string
+            enum: [mention, assigned, reviewRequest]
         isPullRequest:
           type: boolean
         at:

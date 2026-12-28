@@ -23,13 +23,15 @@ const (
 // ForgeNotice is an unread notification that needs the account: an issue or
 // pull request that mentions it, is assigned to it or asks for its review.
 type ForgeNotice struct {
-	Forge         Forge      `json:"forge"`
-	Repo          string     `json:"fullName"`
-	Number        int        `json:"number"`
-	Title         string     `json:"title"`
-	URL           string     `json:"url"`
-	Kind          NoticeKind `json:"kind"`
-	IsPullRequest bool       `json:"isPullRequest"`
+	Forge  Forge      `json:"forge"`
+	Repo   string     `json:"fullName"`
+	Number int        `json:"number"`
+	Title  string     `json:"title"`
+	URL    string     `json:"url"`
+	Kind   NoticeKind `json:"kind"`
+	// Kinds is every reason that holds: review request, assigned, mention.
+	Kinds         []NoticeKind `json:"kinds"`
+	IsPullRequest bool         `json:"isPullRequest"`
 	// At is when the mention, assignment or request happened, or the
 	// notification's last update where the forge doesn't say.
 	At time.Time `json:"at"`

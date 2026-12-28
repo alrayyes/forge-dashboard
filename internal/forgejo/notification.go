@@ -206,7 +206,7 @@ func (c *Client) noticesOf(ctx context.Context, refs map[itemRef]noticeThread, o
 
 		notices = append(notices, dashboard.ForgeNotice{
 			Forge: dashboard.ForgeForgejo, Repo: ref.repo, Number: ref.number, Title: thread.Subject.Title,
-			URL: thread.Subject.HTMLURL, Kind: cause.kind, IsPullRequest: thread.Subject.Type == "Pull",
+			URL: thread.Subject.HTMLURL, Kind: cause.kind, Kinds: cause.kinds, IsPullRequest: thread.Subject.Type == "Pull",
 			At: cause.at.UTC(), HideID: cause.hideID,
 		})
 	}
@@ -302,11 +302,15 @@ func (c *Client) noticeCauseOf(
 	}
 
 	cause := causes[0]
-	for _, other := range causes[1:] {
+	kinds := make([]dashboard.NoticeKind, 0, len(causes))
+	for _, other := range causes {
+		kinds = append(kinds, other.kind)
 		if other.at.After(cause.at) {
 			cause = other
 		}
 	}
+
+	cause.kinds = kinds
 
 	if cause.at.IsZero() {
 		cause.at = thread.UpdatedAt
@@ -317,7 +321,9 @@ func (c *Client) noticeCauseOf(
 
 // noticeCause is one reason an item needs the account, with the id that hides it.
 type noticeCause struct {
-	kind   dashboard.NoticeKind
+	kind dashboard.NoticeKind
+	// kinds is every reason that holds, set on the one chosen.
+	kinds  []dashboard.NoticeKind
 	hideID string
 	// at is zero when the forge shows no event for it.
 	at time.Time
