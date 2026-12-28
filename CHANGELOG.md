@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.33.0](https://github.com/alrayyes/forge-dashboard/compare/v26.32.0...v26.33.0) (2026-12-28)
+
+
+### Features
+
+* **web:** name Update all after the setting when nothing is behind ([#8938](https://github.com/alrayyes/forge-dashboard/issues/8938)) ([609877e](https://github.com/alrayyes/forge-dashboard/commit/609877ec08523f6925eebc3550cdbfa495f8e959))
+
 ## [26.32.0](https://github.com/alrayyes/forge-dashboard/compare/v26.31.2...v26.32.0) (2026-12-28)
 
 
