@@ -1,5 +1,18 @@
 # Changelog
 
+## [26.35.0](https://github.com/alrayyes/forge-dashboard/compare/v26.34.0...v26.35.0) (2026-12-28)
+
+
+### Features
+
+* recover why a merge queue dropped a pull request ([#8944](https://github.com/alrayyes/forge-dashboard/issues/8944)) ([f4bd4a0](https://github.com/alrayyes/forge-dashboard/commit/f4bd4a0be89671f14e3b61b8df8574b63d294786))
+
+
+### Bug Fixes
+
+* **dashboard:** keep names capitalised in auto-merge status ([#8943](https://github.com/alrayyes/forge-dashboard/issues/8943)) ([083f66f](https://github.com/alrayyes/forge-dashboard/commit/083f66f3550b316f55364a84a452e414d25eac9d))
+* **web:** keep the wait chip off a row's check counts ([#8940](https://github.com/alrayyes/forge-dashboard/issues/8940)) ([723f6bf](https://github.com/alrayyes/forge-dashboard/commit/723f6bf86bb191868badc88757a81df2f5d04bea))
+
 ## [26.34.0](https://github.com/alrayyes/forge-dashboard/compare/v26.33.0...v26.34.0) (2026-12-28)
 
 
