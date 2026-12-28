@@ -20,6 +20,9 @@ The queue let it go without merging. The row says **Stopped** and why, and its
 button opens it on GitHub, where you can add it to the queue again. The note
 clears after a new commit, or once it's queued again.
 
+GitHub normally tells the board at once. If that message is lost, or the
+repository has no webhook, the next refresh reads why from GitHub.
+
 If you removed it yourself, the row goes back to normal. That needs
 [GitHub sign-in](sign-in-with-a-forge-account.md): without it, the row says
 someone removed it.

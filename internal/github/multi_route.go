@@ -369,6 +369,16 @@ func (m *Multi) ReadPullRequestState(ctx context.Context, owner, name string, nu
 	return t.ReadPullRequestState(ctx, owner, name, number)
 }
 
+// ReadQueueExit implements dashboard.QueueExitReader.
+func (m *Multi) ReadQueueExit(ctx context.Context, owner, name string, number int) (dashboard.QueueExit, bool, error) {
+	t, err := routeTo[dashboard.QueueExitReader](m, owner, name)
+	if err != nil {
+		return dashboard.QueueExit{}, false, err
+	}
+
+	return t.ReadQueueExit(ctx, owner, name, number)
+}
+
 // ClosePullRequest implements dashboard.PullRequestCloser.
 func (m *Multi) ClosePullRequest(ctx context.Context, owner, name string, number int) error {
 	t, err := routeWrite[dashboard.PullRequestCloser](m, owner, name)

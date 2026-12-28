@@ -568,6 +568,22 @@ func (s *GenericSource) ReadPullRequestState(ctx context.Context, owner, name st
 	return state, nil
 }
 
+// ReadQueueExit implements QueueExitReader at the Source level. A client that
+// can't say has no merge queue, so there is nothing to find.
+func (s *GenericSource) ReadQueueExit(ctx context.Context, owner, name string, number int) (QueueExit, bool, error) {
+	reader, ok := s.client.(QueueExitReader)
+	if !ok {
+		return QueueExit{}, false, nil
+	}
+
+	exit, found, err := reader.ReadQueueExit(ctx, owner, name, number)
+	if err != nil {
+		return QueueExit{}, false, fmt.Errorf("dashboard: read merge queue exit: %w", err)
+	}
+
+	return exit, found, nil
+}
+
 // UpdateBranch implements BranchUpdater at the Source level by delegating
 // to the underlying client, the same "Source unwraps to its ForgeClient"
 // shape EnsureWebhook/MergePullRequest already use.
