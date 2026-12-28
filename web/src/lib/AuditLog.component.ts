@@ -258,6 +258,62 @@ test('Clear filters is disabled on the default and resets this tab', async () =>
   await expect.element(clear).toBeDisabled();
 });
 
+test('Clear filters resets only the tab it is pressed on', async () => {
+  serve({ events: [], cut: false });
+  render(AuditLog);
+  const clear = () =>
+    document.querySelector<HTMLButtonElement>('#clear-filters-button');
+  await expect.poll(() => clear()?.disabled).toBe(true);
+  await userEvent.click(pill('Outcome', 'Warnings and errors'));
+  await expect.poll(() => clear()?.disabled).toBe(false);
+  await userEvent.click(tab('API requests'));
+  await expect.poll(() => clear()?.disabled).toBe(true);
+  await userEvent.click(tab('Forge actions'));
+  await userEvent.click(clear() as HTMLButtonElement);
+  await expect.poll(() => clear()?.disabled).toBe(true);
+  await expect
+    .element(pill('Outcome', 'Any'))
+    .toHaveAttribute('aria-checked', 'true');
+});
+
+test('neither view has an empty By column', async () => {
+  serve(
+    { events: [event(1), event(2)], cut: false },
+    {
+      events: [event(3, { type: 'request', method: 'POST', actor: 'ryan' })],
+      cut: false,
+    },
+  );
+  render(AuditLog);
+  for (const name of ['Forge actions', 'API requests']) {
+    await userEvent.click(tab(name));
+    await expect.element(tab(name)).toHaveAttribute('aria-selected', 'true');
+    const cells = () => [
+      ...document.querySelectorAll<HTMLElement>('tbody td.by'),
+    ];
+    await expect.poll(() => cells().length).toBeGreaterThan(0);
+    for (const cell of cells()) {
+      expect(cell.innerText.trim()).not.toBe('');
+    }
+  }
+});
+
+test('a target in an untracked repository is plain text', async () => {
+  serve({
+    events: [
+      event(1, {
+        attrs: { forge: 'github', repo: 'stranger/elsewhere', number: '4' },
+      }),
+    ],
+    cut: false,
+  });
+  render(AuditLog);
+  await expect.element(page.getByText('stranger/elsewhere#4')).toBeVisible();
+  await expect
+    .element(page.getByRole('link', { name: 'stranger/elsewhere#4' }))
+    .not.toBeInTheDocument();
+});
+
 test('the empty state offers Clear filters when a filter is on', async () => {
   serve({ events: [], cut: false });
   render(AuditLog);
@@ -766,6 +822,24 @@ test('a custom range in the address is read in the saved timezone', async () => 
   expect(paramOf(urls.at(-1), 'until')).toBe('2026-12-01T20:30:00.000Z');
 });
 
+test("with no timezone saved a custom range in the address is read in the browser's", async () => {
+  setTimezoneSetting('');
+  history.replaceState(
+    null,
+    '',
+    '?when=custom&from=2026-12-01T08:00&to=2026-12-02T09:30',
+  );
+  const urls = serve({ events: [event(1)], cut: false });
+  render(AuditLog);
+  await expect.poll(() => urls.length).toBeGreaterThan(0);
+  expect(paramOf(urls[0], 'since')).toBe(
+    new Date('2026-12-01T08:00').toISOString(),
+  );
+  expect(paramOf(urls[0], 'until')).toBe(
+    new Date('2026-12-02T09:30').toISOString(),
+  );
+});
+
 test('with no timezone saved the caption and header never name one', async () => {
   setTimezoneSetting('');
   serve({ events: [event(1)], cut: false });
@@ -809,6 +883,9 @@ test('a phone gets one card per event and no table', async () => {
   render(AuditLog);
   await expect.poll(() => cardTexts().length).toBe(2);
   expect(document.querySelector('table')).toBeNull();
+  for (const el of [document.documentElement, document.body]) {
+    expect(el.scrollWidth).toBeLessThanOrEqual(el.clientWidth);
+  }
   expect(cardTexts()[0]).toContain('Closed');
   const card = document.querySelector('[data-testid="audit-card"]');
   expect(
@@ -851,6 +928,53 @@ test('a pick in the sheet reads at once and Close keeps it', async () => {
   expect(urls.length).toBe(reads + 1);
   await expect.element(filtersButton()).toHaveTextContent('Filters (1)');
   expect(location.search).not.toBe('');
+});
+
+test('an Outcome picked in the sheet is in the address, and Show N results reads nothing more', async () => {
+  await page.viewport(390, 844);
+  const urls = twoEvents();
+  render(AuditLog);
+  await expect.poll(() => cardTexts().length).toBe(2);
+  const reads = urls.length;
+  await userEvent.click(filtersButton());
+  await userEvent.click(pill('Outcome', 'Warnings and errors'));
+  await expect.poll(() => location.search).toContain('outcome=warnings');
+  await expect.poll(() => urls.length).toBe(reads + 1);
+  await expect.element(filtersButton()).toHaveTextContent('Filters (1)');
+  await userEvent.click(showButton());
+  await expect.poll(() => sheetEl()?.open).toBe(false);
+  expect(urls.length).toBe(reads + 1);
+});
+
+test('every tap target on a phone is at least 44px, with the sheet open too', async () => {
+  await page.viewport(390, 844);
+  twoEvents();
+  render(AuditLog);
+  await expect.poll(() => cardTexts().length).toBe(2);
+  const small = () =>
+    [
+      ...document.querySelectorAll(
+        'button:not(.sr-only), a[href], [role="tab"]',
+      ),
+    ]
+      .filter((el) => el.getClientRects().length > 0)
+      .map((el) => {
+        const r = el.getBoundingClientRect();
+        // A filter pill's hit area reaches 7px past its box (style.css).
+        const extra = el.classList.contains('filter-pill') ? 14 : 0;
+        return {
+          name: (el.textContent ?? '').trim() || el.tagName,
+          w: r.width,
+          h: r.height + extra,
+        };
+      })
+      .filter((t) => t.w < 43.5 || t.h < 43.5);
+  expect(small()).toEqual([]);
+  await userEvent.click(filtersButton());
+  await expect
+    .poll(() => document.querySelector('#filter-sheet-clear'))
+    .not.toBeNull();
+  await expect.poll(small).toEqual([]);
 });
 
 test('Show N results names what the filters leave and only closes the sheet', async () => {
@@ -927,20 +1051,34 @@ test('a desktop window has no Filters button', async () => {
     .not.toBeInTheDocument();
 });
 
+// The longest labels the page can draw, one of each tone.
+const longest = [
+  'renovate_rebase',
+  'auto_merge',
+  'retarget',
+  'rerun_branch_checks',
+  'update_branch',
+  'merge',
+].map((subject, i) =>
+  event(i + 1, {
+    subject,
+    ...(subject === 'retarget' ? { severity: 'warn' } : {}),
+  }),
+);
+
 test('the longest labels fit one line, whole, on a phone', async () => {
   await page.viewport(390, 844);
-  serve({
-    events: [
-      'renovate_rebase',
-      'auto_merge',
-      'retarget',
-      'rerun_branch_checks',
-      'update_branch',
-    ].map((subject, i) => event(i + 1, { subject })),
-    cut: false,
-  });
+  serve({ events: longest, cut: false });
   render(AuditLog);
-  await expect.poll(() => cardTexts().length).toBe(5);
+  await expect.poll(() => cardTexts().length).toBe(longest.length);
+  expect(
+    [...document.querySelectorAll('.event-label')].map((l) =>
+      l.textContent?.trim(),
+    ),
+  ).toContain('Renovate rebase requested');
+  for (const el of document.querySelectorAll('.event-pill')) {
+    expect(el.scrollWidth).toBeLessThanOrEqual(el.clientWidth);
+  }
   for (const label of document.querySelectorAll('.event-label')) {
     expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
   }
@@ -977,8 +1115,18 @@ test('a long API route is cut inside its card and stays in the title', async () 
     card.getBoundingClientRect().right,
   );
   expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth);
-  const root = document.documentElement;
-  expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+  for (const el of [document.documentElement, document.body]) {
+    expect(el.scrollWidth).toBeLessThanOrEqual(el.clientWidth);
+  }
+  const style = getComputedStyle(pill);
+  const room = [
+    style.lineHeight === 'normal' ? '20px' : style.lineHeight,
+    style.paddingTop,
+    style.paddingBottom,
+    style.borderTopWidth,
+    style.borderBottomWidth,
+  ].reduce((sum, v) => sum + Number.parseFloat(v), 0);
+  expect(pill.getBoundingClientRect().height).toBeLessThanOrEqual(room + 1);
 });
 
 // ---- the Target filter (#7570) ----
@@ -1154,6 +1302,37 @@ test('the API requests tab has its own Target, kept as r_repo', async () => {
   await expect.element(target()).toHaveValue('');
 });
 
+test('typing and leaving sends nothing, then ArrowDown and Enter send the repository', async () => {
+  const urls = serve({ events: [event(1), event(2)], cut: false });
+  render(AuditLog);
+  await expect.poll(() => urls.length).toBe(1);
+  const field = () => target().element() as HTMLInputElement;
+  await expect.element(target()).toBeVisible();
+  field().focus();
+  await userEvent.keyboard('wid');
+  await userEvent.keyboard('{Escape}');
+  await userEvent.keyboard('{Tab}');
+  expect(urls.every((u) => repoOf(u) === null)).toBe(true);
+  field().focus();
+  await userEvent.keyboard('{ArrowDown}');
+  await userEvent.keyboard('{Enter}');
+  await expect.poll(() => repoOf(urls.at(-1))).toBe('acme/widgets');
+  await expect.element(target()).toHaveValue('acme/widgets');
+  expect(location.search).toContain('repo=');
+});
+
+test('an r_repo in the address fills Target on the API requests tab and is read', async () => {
+  history.replaceState(
+    history.state,
+    '',
+    `${location.pathname}?tab=requests&r_repo=acme%2Fapi`,
+  );
+  const urls = serveTargets();
+  render(AuditLog);
+  await expect.element(target()).toHaveValue('acme/api');
+  expect(repoOf(urls[0])).toBe('acme/api');
+});
+
 test('on a phone the Filters count includes Target and the list sits in the sheet', async () => {
   await page.viewport(390, 844);
   serveTargets();
@@ -1239,6 +1418,47 @@ test('Outcome, Event, By and When each show their count', async () => {
   await expect.element(pill('By', 'Automation 4')).toBeVisible();
   await expect.element(pill('When', 'Last hour 2')).toBeVisible();
   await expect.element(pill('When', 'Last 7 days 10')).toBeVisible();
+});
+
+test('the counts follow the other filters and a zero choice stays pressable', async () => {
+  facetsBody = (url: string) =>
+    new URL(url, 'http://x').searchParams.get('minSeverity') === 'warn'
+      ? lists({
+          severity: [
+            ['warn', 8],
+            ['error', 2],
+          ],
+          subject: [['merge', 6]],
+        })
+      : lists({
+          severity: [
+            ['info', 30],
+            ['warn', 8],
+            ['error', 2],
+          ],
+          subject: [
+            ['merge', 6],
+            ['close', 3],
+          ],
+        });
+  const urls = serve({ events: [], cut: false });
+  render(AuditLog);
+  await expect
+    .element(pick('Outcome', 'Warnings and errors'))
+    .toMatchTextContent(/10$/);
+  await expect.element(pick('Outcome', 'Any')).toMatchTextContent(/^Any\s*$/);
+  await userEvent.click(pick('Outcome', 'Warnings and errors'));
+  const none = pick('Event', 'Close and reopen');
+  await expect.element(none).toHaveAttribute('data-no-match', 'true');
+  await expect
+    .element(none)
+    .toHaveAttribute('title', 'Nothing matches with the other filters');
+  await userEvent.click(none);
+  // The pointer still rests on the pill; Playwright's name lookup reads its hover-only reason text.
+  await userEvent.unhover(page.getByRole('heading', { level: 1 }));
+  await expect.element(none).toHaveAttribute('aria-pressed', 'true');
+  await expect.element(none).toMatchTextContent(/matches nothing/);
+  expect(urls.some((u) => paramOf(u, 'minSeverity') === 'warn')).toBe(true);
 });
 
 test('Custom shows no count', async () => {
@@ -1412,6 +1632,7 @@ test('Target lists what has events with a count, and says how many it left out',
       list.getByText('3 more repositories have nothing with the other filters'),
     )
     .toBeVisible();
+  expect(list.getByRole('option').elements()).toHaveLength(2);
 });
 
 test('the line about left-out repositories is not an option', async () => {

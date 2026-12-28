@@ -1,14 +1,79 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Locator, type Page, type Route } from '@playwright/test';
+import { beforeEach } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import {
-  actionsFooter,
-  closeActionsDialog,
-  openActionsDialog,
-} from './actions-dialog-helper';
-import { waitOutConfirmGuard } from './confirm-guard-helper';
-import { dashboardBody } from './dashboard-body-helper';
-import { type Forge, forgeHealth } from './forge-health-helper';
-import { test } from './server-fixture';
+  allowedActionsFixture,
+  installAllowedActionsStandIn,
+  outputFor,
+} from '../../../tests/allowed-actions-stand-in';
+import { waitOutConfirmGuard as waitOutGuard } from '../../../tests/confirm-guard-helper';
+import { dashboardBody } from '../../../tests/dashboard-body-helper';
+import table from '../../../tests/generated/forge-capabilities.json';
+import {
+  AxeBuilder,
+  expect,
+  Locator,
+  onHarness,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+
+// The Dependabot Rebase and Recreate buttons on the Bots and pull request
+// views.
+//
+// Moved whole from tests/pull-request-dependabot-action.spec.ts (#5931): the
+// pages only read what a stand-in server answers. The harness gives the test
+// bodies the part of Playwright's API they were written in.
+
+// As tests/fixtures.ts does for every page: the fields a mocked pull request
+// leaves out come from the server's generated table.
+beforeEach(() =>
+  installAllowedActionsStandIn(allowedActionsFixture, outputFor),
+);
+
+const waitOutConfirmGuard = onHarness(waitOutGuard);
+
+type Forge = keyof typeof table.forges;
+
+// `forge-health-helper` imports Playwright, so the entry is built here.
+const forgeHealth = (forge: Forge) => ({
+  forge,
+  reachable: true,
+  repoCount: 1,
+  capabilities: { ...table.forges[forge] },
+});
+
+// `actions-dialog-helper` imports Playwright too: the parts used here.
+async function openActionsDialog(row: Locator) {
+  await row.getByRole('button', { name: /^#\d+ / }).click();
+  const dialog = row
+    .page()
+    .getByRole('dialog', { name: /^Pull request details/ });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+const actionsFooter = (dialog: Locator) => dialog.locator('.details-footer');
+
+// A press on a control that says it is disabled, which a plain click would
+// wait on. Playwright's `click({ force: true })`.
+async function forceClick(target: Locator) {
+  const el = await target.one();
+  el.scrollIntoView({ block: 'nearest' });
+  await userEvent.click(el, { force: true } as never);
+}
+
+async function closeActionsDialog(dialog: Locator) {
+  // The dialog can rebuild under the click, which drops that click, so ask
+  // again until it is gone.
+  await expect(async () => {
+    if (dialog.all().length === 0) return;
+    await forceClick(dialog.getByRole('button', { name: 'Close details' }));
+    await expect(dialog).toBeHidden({ timeout: 1_000 });
+  }).toPass();
+}
+
+const pageBody = new Locator(() => [document.body], 'body');
 
 interface MockLabel {
   name: string;
@@ -91,10 +156,40 @@ async function reopenFooter(row: Locator) {
 
 test.describe('pull request Dependabot rebase/recreate buttons', () => {
   test.beforeEach(async ({ page }) => {
-    // The live stream isn't part of these tests. Aborted, so a page never
-    // holds a real stream open against the server, and a real snapshot can't
-    // be pushed over the mock.
-    await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
+    // As tests/server-fixture.ts starts a page: the filters left open and the
+    // Related section open.
+    await page.addInitScript(() => {
+      localStorage.setItem('forge-board-filters-open', 'yes');
+      document.documentElement.setAttribute('data-filters-open', '');
+      localStorage.setItem('related-band-open', 'true');
+    });
+    // The live stream isn't part of these tests: it is refused, so it errors
+    // and never opens. Each one is kept, for a test that calls its handler, and
+    // takes EventSource's `onmessage`, which the stand-in above fills in.
+    await page.addInitScript(() => {
+      const w = window as unknown as { __streams: EventTarget[] };
+      w.__streams = [];
+      const onmessage = Object.getOwnPropertyDescriptor(
+        window.EventSource.prototype,
+        'onmessage',
+      ) as PropertyDescriptor;
+      class Refused extends EventTarget {
+        readyState = 0;
+        onerror: ((e: Event) => void) | null = null;
+        constructor() {
+          super();
+          w.__streams.push(this);
+          queueMicrotask(() => {
+            const error = new Event('error');
+            this.onerror?.(error);
+            this.dispatchEvent(error);
+          });
+        }
+        close() {}
+      }
+      Object.defineProperty(Refused.prototype, 'onmessage', onmessage);
+      window.EventSource = Refused as unknown as typeof EventSource;
+    });
     // Each test installs its dashboard mock, then loads the Bots page once:
     // bot pull requests live there, not on the main list (#1192).
   });
@@ -426,9 +521,7 @@ test.describe('pull request Dependabot rebase/recreate buttons', () => {
         .click();
       await footer.getByRole('button', { name: 'Confirm recreate?' }).click();
 
-      await expect(page.locator('body')).toContainText(
-        'rebase is already pending',
-      );
+      await expect(pageBody).toContainText('rebase is already pending');
       await expect(page.locator('#feedback-toasts')).not.toContainText(
         /recreate requested/i,
       );
@@ -437,20 +530,6 @@ test.describe('pull request Dependabot rebase/recreate buttons', () => {
     test('once the bot has acted, both commands come back', async ({
       page,
     }) => {
-      await page.addInitScript(() => {
-        const w = window as unknown as {
-          __streams: EventSource[];
-          EventSource: typeof EventSource;
-        };
-        w.__streams = [];
-        const Real = w.EventSource;
-        w.EventSource = class extends Real {
-          constructor(url: string | URL, init?: EventSourceInit) {
-            super(url, init);
-            w.__streams.push(this);
-          }
-        };
-      });
       let current = makePR({ behind: true });
       await page.route('**/api/v1/dashboard*', (route: Route) =>
         route.fulfill({
@@ -527,7 +606,7 @@ test.describe('pull request Dependabot rebase/recreate buttons', () => {
   }) => {
     await mockDashboard(page, 'github', makePR());
     await page.route('**/api/v1/pull-requests/bot-rebase', (route: Route) => {
-      const body = route.request().postDataJSON();
+      const body = route.request().postDataJSON() as { action: string };
       if (body.action === 'rebase') {
         return route.fulfill({
           status: 403,
@@ -670,7 +749,7 @@ test.describe('pull request Dependabot rebase/recreate buttons', () => {
     });
     await expect(rebase).toHaveAttribute('aria-disabled', 'true');
     await expect(rebase).toHaveAccessibleDescription(reason);
-    await rebase.click({ force: true });
+    await forceClick(rebase);
 
     const footer = await openFooter(row);
     const recreate = footer.getByRole('button', {
@@ -678,7 +757,7 @@ test.describe('pull request Dependabot rebase/recreate buttons', () => {
     });
     await expect(recreate).toHaveAttribute('aria-disabled', 'true');
     await expect(recreate).toHaveAccessibleDescription(reason);
-    await recreate.click({ force: true });
+    await forceClick(recreate);
 
     expect(posted).toBe(false);
   });
