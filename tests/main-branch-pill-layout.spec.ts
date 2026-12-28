@@ -5,7 +5,7 @@ import { test } from './server-fixture';
 // The Main branches page draws the same fixed-width CI pill as the pull request
 // pages. On a phone it sits above the repository name, still a 44px target, and
 // a name wraps at a hyphen. The pill's words and counts are pinned in
-// ci-pill-fill.spec.ts.
+// web/src/lib/dashboard-ci-pill-fill.component.ts.
 
 type Status =
   | 'failed'

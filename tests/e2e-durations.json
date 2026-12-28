@@ -44,7 +44,6 @@
   "checks-incomplete-pill.spec.ts": 2.933,
   "ci-counts.spec.ts": 22.917,
   "ci-pill-actions.spec.ts": 2.923,
-  "ci-pill-fill.spec.ts": 23.685,
   "ci-pill-tap-opens.spec.ts": 7.783,
   "client-side-navigation.spec.ts": 17.333,
   "close-neutral.spec.ts": 4.579,
