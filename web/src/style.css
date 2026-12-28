@@ -2161,8 +2161,9 @@ html:has(section.board) {
    22px, which is about the height of a title line), and the CI pill takes
    that height too, so it and the title's first line share a centre whatever
    is under either, at a large root font size as well. The rem term is
-   tuned to the title's line height, not measured: tests/pr-row-centering.spec.ts
-   holds it within 2px at 100% and 200%. */
+   tuned to the title's line height, not measured:
+   web/src/lib/dashboard-pr-row-centering.component.ts holds it within 2px at
+   100% and 200%. */
 @media (width > 760px) {
   @container not (min-width: max(1191px, 74.5rem)) {
     .row:not(.issue-row) {
