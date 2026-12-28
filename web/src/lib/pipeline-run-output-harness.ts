@@ -4,8 +4,9 @@
 // pull-request-dependabot-action.component.ts,
 // settings-ignore-issues.component.ts, pr-details-dialog.component.ts,
 // profile-links.component.ts, rebase-requested-behind.component.ts,
-// linked-pull-request-pipeline.component.ts and
-// pull-request-status-area.component.ts use, over Vitest's browser mode. The
+// linked-pull-request-pipeline.component.ts,
+// pull-request-status-area.component.ts and forgejo-auto-merge.component.ts
+// use, over Vitest's browser mode. The
 // tests moved here from tests/ (#5931) with their bodies as they were: only
 // what `page` means changed. The real pages are
 // mounted with the app's styles; the server is stood in for by `page.route` and
@@ -167,7 +168,12 @@ const ABSENT = new Set(
 // ---------------------------------------------------------------- locators
 
 type Name = string | RegExp;
-type ByOptions = { name?: Name; exact?: boolean; level?: number };
+type ByOptions = {
+  name?: Name;
+  exact?: boolean;
+  level?: number;
+  checked?: boolean;
+};
 type HasText = { hasText?: Name };
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -262,10 +268,15 @@ export class Locator {
     return options.hasText === undefined ? found : found.filter(options);
   }
 
-  filter({ hasText: want }: HasText) {
+  filter({ hasText: want, visible }: HasText & { visible?: boolean }) {
     return new Locator(
-      () => this.find().filter((el) => hasText(el, want as Name)),
-      `${this.label} hasText=${want}`,
+      () =>
+        this.find().filter(
+          (el) =>
+            (want === undefined || hasText(el, want)) &&
+            (visible === undefined || isVisible(el) === visible),
+        ),
+      `${this.label} hasText=${want} visible=${visible}`,
     );
   }
 
@@ -531,6 +542,8 @@ export const page = {
   getByRole: (role: string, options?: ByOptions) =>
     body().getByRole(role, options),
   getByLabel: (text: Name) => body().getByLabel(text),
+  getByText: (text: Name, options?: { exact?: boolean }) =>
+    body().getByText(text, options),
   // `html` is outside the body every other selector is looked for in.
   locator: (selector: string, options?: HasText) =>
     selector === 'html'
@@ -546,10 +559,14 @@ export const page = {
   async unroute(pattern: string) {
     routes = routes.filter((r) => r.pattern !== pattern);
   },
-  waitForResponse: (match: (r: Answered) => boolean) =>
+  waitForResponse: (match: string | ((r: Answered) => boolean)) =>
     new Promise<Answered>((resolve) => {
+      const matches =
+        typeof match === 'string'
+          ? (r: Answered) => glob(match).test(r.url())
+          : match;
       responseWaits.push((r) => {
-        if (match(r)) resolve(r);
+        if (matches(r)) resolve(r);
       });
     }),
   async addInitScript(script: () => void) {
@@ -613,6 +630,10 @@ export const page = {
     },
   },
   click: (selector: string) => body().locator(selector).click(),
+  selectOption: async (selector: string, value: string) =>
+    vpage
+      .elementLocator(await body().locator(selector).one())
+      .selectOptions(value),
   keyboard,
   mouse,
 };
