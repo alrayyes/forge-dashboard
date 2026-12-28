@@ -351,7 +351,6 @@ const singleUserSpecs = [
   '**/settings-mcp-help.spec.ts',
   '**/csp-img-src.spec.ts',
   '**/list-date-columns-root-font-size.spec.ts',
-  '**/pr-title-root-font-size-band.spec.ts',
   '**/title-filter-clear.spec.ts',
   '**/search-box-clear.spec.ts',
   '**/forge-filter-single-forge.spec.ts',
