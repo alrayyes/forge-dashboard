@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -34,9 +35,44 @@ type rerunnableAnswer struct {
 	Reason string `json:"reason,omitempty"`
 }
 
+// heldRerunnable answers the probe from what the server already holds about the
+// pull request's head commit, and false when that can't tell (#8969). Only a
+// kept check list still current says no: a patched list can still show a job
+// running whose failure never arrived, so like the check facts it only says
+// yes. A row being read again, and a forge that sends no check events, are
+// always read.
+func heldRerunnable(deps Deps, forge, fullName string, number int) (rerunnableAnswer, bool) {
+	capabilities, _ := dashboard.CapabilitiesOf(dashboard.Forge(forge))
+	if !capabilities.ChecksViaWebhook || deps.Service == nil {
+		return rerunnableAnswer{}, false
+	}
+	// Neither list's basis carries the flag, so it is asked here.
+	if pr, ok := deps.Service.FindPullRequest(dashboard.Forge(forge), fullName, number); !ok || pr.Rechecking {
+		return rerunnableAnswer{}, false
+	}
+	yes := rerunnableAnswer{Rerunnable: true}
+	if kept, ok := keptPullRequestChecks(deps, forge, fullName, number); ok {
+		if slices.ContainsFunc(kept.Checks, dashboard.Check.RerunnableJob) {
+			return yes, true
+		}
+
+		return rerunnableAnswer{Reason: dashboard.NothingToRerunOnActions}, true
+	}
+	patched, ok := patchedChecksFor(deps, checkSubject{Kind: subjectPullRequest, Forge: forge, FullName: fullName, Number: number})
+	if ok && slices.ContainsFunc(patched.Checks, dashboard.Check.RerunnableJob) {
+		return yes, true
+	}
+	if deps.Service.HeldFailedJob(dashboard.Forge(forge), fullName, number) {
+		return yes, true
+	}
+
+	return rerunnableAnswer{}, false
+}
+
 // handlePullRequestRerunnable implements GET /api/v1/pull-requests/rerunnable:
-// would "Rerun failed checks" find a job on this pull request? It reads what
-// the rerun reads and restarts nothing. "No" is an answer, not an error: the
+// would "Rerun failed checks" find a job on this pull request? What the server
+// holds answers where it can, else it reads what the rerun reads. It restarts
+// nothing. "No" is an answer, not an error: the
 // bulk Rerun failed checks control sorts rows by it before sending anything.
 // Any other refusal (rate limit, permission) keeps its status.
 func handlePullRequestRerunnable(deps Deps) http.HandlerFunc {
@@ -60,6 +96,12 @@ func handlePullRequestRerunnable(deps Deps) http.HandlerFunc {
 		}
 		prober, ok := capabilityOf[dashboard.ChecksRerunProber](w, src, forge, "doesn't support rerunning checks")
 		if !ok {
+			return
+		}
+
+		if answer, ok := heldRerunnable(deps, forge, fullName, number); ok {
+			writeJSON(w, http.StatusOK, answer)
+
 			return
 		}
 
