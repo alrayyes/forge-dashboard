@@ -89,6 +89,7 @@ async function open(
   page: Page,
   size = { width: 1280, height: 900 },
   prs: ReturnType<typeof pr>[] = PRS,
+  path = '/pull-requests.html',
 ) {
   await page.setViewportSize(size);
   await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
@@ -110,9 +111,16 @@ async function open(
       ),
     }),
   );
-  await page.goto('/pull-requests.html');
+  await page.goto(path);
   await expect(page.locator('#pr-rows .row')).toHaveCount(prs.length);
 }
+
+const scrollsSideways = (page: Page) =>
+  page.evaluate(
+    () =>
+      document.documentElement.scrollWidth >
+      document.documentElement.clientWidth,
+  );
 
 const rowFor = (page: Page, n: number) =>
   page.locator(`#pr-rows .row[data-pr-key$="#${n}"]`);
@@ -230,12 +238,12 @@ test.describe('stacked pull requests (#861, #5879)', () => {
     expect(await violations(page)).toEqual([]);
   });
 
-  test('on a phone the header wraps, the rows are full width and a rule marks the stack', async ({
+  test('on a phone the header wraps, the rows are full width and a box holds the stack', async ({
     page,
   }) => {
     await open(page, { width: 390, height: 844 });
 
-    await expect(rowFor(page, 840)).toHaveCSS('border-left-width', '2px');
+    await expect(group(page)).toHaveCSS('border-left-width', '4px');
     await expect(rowFor(page, 840)).toHaveCSS('margin-left', '0px');
 
     const summary = await group(page).locator('.stack-summary').boundingBox();
@@ -277,11 +285,53 @@ test.describe('stacked pull requests (#861, #5879)', () => {
           );
 
           expect(await violations(page)).toEqual([]);
+
+          // A hovered member takes the grey of pills and info boxes, so they
+          // are scanned on it too (#8935).
+          await page.keyboard.press('Escape');
+          await rowFor(page, 839).hover({ position: { x: 20, y: 20 } });
+          expect(await violations(page)).toEqual([]);
+          expect(await scrollsSideways(page)).toBe(false);
         });
       });
     }
   }
 });
+
+// #8935: a group of one update in several repositories takes the stack's box.
+const SAME = ['example-org/shop-api', 'example-org/shop-web'].map((repo, i) =>
+  pr(201 + i, {
+    repo,
+    title: 'chore(deps): update example-lib to v2.1.0',
+    author: 'renovate[bot]',
+    kind: 'dependency',
+  }),
+);
+
+for (const [name, size] of [
+  ['desktop', { width: 1280, height: 900 }],
+  ['phone', { width: 390, height: 844 }],
+] as const) {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test.describe(`same title, ${name}, ${colorScheme}`, () => {
+      test.use({ colorScheme });
+      test('the group is boxed, names its repositories in full and passes axe', async ({
+        page,
+      }) => {
+        await open(page, size, SAME, '/bots.html');
+
+        await expect(group(page)).toHaveCSS('border-left-width', '4px');
+        for (const repo of await page.locator('#pr-rows .repo-name').all()) {
+          expect(
+            await repo.evaluate((el) => el.scrollWidth > el.clientWidth),
+          ).toBe(false);
+        }
+        expect(await violations(page)).toEqual([]);
+        expect(await scrollsSideways(page)).toBe(false);
+      });
+    });
+  }
+}
 
 // The board clips its corners, which would cut the explanation off where the
 // stack is the last thing in it. Only a browser lays that out.
