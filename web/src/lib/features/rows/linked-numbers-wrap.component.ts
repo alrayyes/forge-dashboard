@@ -113,7 +113,7 @@ test('on a phone, a lead word shares its line with its first number at every wid
 
 // The unit around the lead word gives its first pill less room than the row,
 // and a long cross-repository name still has to give way before the pill
-// leaves the row (tests/refs-issues-filter.spec.ts, at 390px).
+// leaves the row (dashboard-refs-filter.component.ts, at 390px).
 test('a long cross-repository first pill is cut short inside the row on a phone', async () => {
   await page.viewport(390, 900);
   const row = document.body.appendChild(document.createElement('div'));

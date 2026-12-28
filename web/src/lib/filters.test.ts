@@ -835,7 +835,8 @@ describe('the title box and ticket numbers', () => {
 
 // The refs filter: pull requests that reference or close an issue, issues a
 // pull request references or closes (a close is the strong form of a ref, #3655).
-// The wiring is in refs-issues-filter.spec.ts.
+// The wiring is in dashboard-refs-filter.component.ts and
+// refs-issues-filter.spec.ts.
 describe('refsChoiceLabel', () => {
   test('words each choice as its button reads, per page', () => {
     expect(refsChoiceLabel(true, 'yes')).toBe('References an issue');
@@ -901,7 +902,7 @@ describe('matchesRefs', () => {
 
 // A segmented filter always draws both choices (#6171): one that nothing in
 // the pool backs is disabled and says why, unless it is the pick. The wiring is
-// in refs-issues-filter.spec.ts, auto-merge-filter.spec.ts and
+// in dashboard-refs-filter.component.ts, auto-merge-filter.spec.ts and
 // segment-single-choice.spec.ts.
 type FakeButton = FakeChoice;
 function fakeSegment(attr: string, names: string[]) {
