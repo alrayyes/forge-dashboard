@@ -91,12 +91,15 @@
 
   // The older releases are read on the first request for them (#8706).
   let readingOlder = $state(false);
+  // A quick read passes without a flicker, so the button says so only later.
+  let slowOlder = $state(false);
   async function showOlder() {
     const wanted = visibleCount + PAGE_SIZE;
     if (releases.length < Math.min(wanted, total)) {
       if (readingOlder) return;
       readingOlder = true;
       olderFailed = false;
+      const slow = setTimeout(() => (slowOlder = true), 200);
       try {
         const older = await readReleases("/changelog-older.json");
         releases = withOlder(releases, readable(older.releases));
@@ -105,6 +108,8 @@
         olderFailed = !(error instanceof SignedOut);
         return;
       } finally {
+        clearTimeout(slow);
+        slowOlder = false;
         readingOlder = false;
       }
     }
@@ -486,11 +491,11 @@
       type="button"
       class="more-releases"
       id="more-releases"
-      aria-busy={readingOlder}
+      aria-busy={slowOlder}
       aria-disabled={readingOlder}
       onclick={showOlder}
     >
-      {#if readingOlder}
+      {#if slowOlder}
         Loading older releases…
       {:else}
         Show {Math.min(PAGE_SIZE, hiddenCount)} older releases ({hiddenCount} more)
@@ -498,7 +503,7 @@
     </button>
   {/if}
   <p class="sr-only" role="status">
-    {readingOlder ? "Loading older releases…" : ""}
+    {slowOlder ? "Loading older releases…" : ""}
   </p>
   {#if olderFailed}
     <p class="status error older-failed" role="alert">
