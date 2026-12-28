@@ -2218,19 +2218,34 @@ html:has(section.board) {
         }
       }
     }
-    /* A button or a switch with a second control sits higher than the counts
-       end, so it starts clear of them and takes none of their taps (#8472). */
+    /* #8959: a reason box, a merge-state pill or a button on the next line
+       starts 4px below where the counts end. A button or a switch with a
+       second control also takes none of their taps there (#8472). A wait chip
+       and a switch keep the offsets above: what they draw is clear already. */
     .row:not(.issue-row)
       .status-cell:has(
+        > .status-area,
         > .row-action-bar
           > :is(
+            .row-action-resolve,
             .row-action-update,
             .row-action-locked,
             .row-action-toggle ~ .row-action-bot
           )
       )
+      > .state-group:has(.ci-tally),
+    .row:not(.issue-row)
+      .status-cell:has(> .status-flags):has(> .wait-slot:empty)
       > .state-group:has(.ci-tally) {
-      margin-bottom: 10px;
+      margin-bottom: 14px;
+    }
+    /* Update branch is the last thing in a short cell, so those 4px come out
+       of the row's bottom padding and the row is no taller (#5064). */
+    .row:not(.issue-row)
+      .status-cell:has(> .state-group .ci-tally):has(
+        > .row-action-bar > .row-action-update
+      ) {
+      margin-bottom: -10px;
     }
     .row:not(.issue-row) .title {
       display: flex;
