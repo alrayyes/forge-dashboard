@@ -76,7 +76,12 @@ test.describe('Main branches page (#1224, #1279)', () => {
     page,
   }) => {
     await mock(page, noBranches());
+    // The assertions below pass on the prerendered nav, before the page has
+    // asked for the dashboard. Without this wait the test can end first and
+    // the mock check never sees the stand-in (#9027).
+    const dashboardAnswered = page.waitForResponse('**/api/v1/dashboard');
     await page.goto('/');
+    await dashboardAnswered;
     const header = page.locator('.app-nav a[href="/"]');
     await expect(header).toHaveAttribute('aria-label', 'Branches');
     await expect(header).toHaveAttribute('aria-current', 'page');
