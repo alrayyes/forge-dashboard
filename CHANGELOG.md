@@ -1,5 +1,13 @@
 # Changelog
 
+## [26.31.1](https://github.com/alrayyes/forge-dashboard/compare/v26.31.0...v26.31.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* **deps:** bump golang from `d428728` to `d545147` ([#8926](https://github.com/alrayyes/forge-dashboard/issues/8926)) ([64bda30](https://github.com/alrayyes/forge-dashboard/commit/64bda307ef959e46ba64280fb5c7acf0c599592d))
+* **deps:** bump oven/bun from 1.4.5-slim to 1.5.0-slim in the docker-images group across 1 directory ([#8925](https://github.com/alrayyes/forge-dashboard/issues/8925)) ([5909887](https://github.com/alrayyes/forge-dashboard/commit/59098879f568438a8c090d6f74e3af42f6fa04bc))
+
 ## [26.31.0](https://github.com/alrayyes/forge-dashboard/compare/v26.30.1...v26.31.0) (2026-12-27)
 
 
