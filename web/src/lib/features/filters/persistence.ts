@@ -239,6 +239,7 @@ export function readCookieState(): SharedFilterState {
   dropUnknownAutoMerge(state);
   dropUnknownClosing(state);
   dropUnknownFrom(state);
+  dropUnknownNeeds(state);
   dropUnknownBlocked(state);
   dropNonStringTitleRule(state);
   dropRetiredKeys(state);
@@ -385,6 +386,12 @@ function dropUnknownAutoMerge(state: SharedFilterState): void {
 function dropUnknownFrom(state: SharedFilterState): void {
   const value = state.shared.from;
   if (value !== undefined && value !== 'outside') delete state.shared.from;
+}
+
+// The Show choice is only 'you' (#8877).
+function dropUnknownNeeds(state: SharedFilterState): void {
+  const value = state.shared.needs;
+  if (value !== undefined && value !== 'you') delete state.shared.needs;
 }
 
 // The Blocked choice is only 'can-start' or 'blocked' (#8047).
@@ -1032,6 +1039,7 @@ export function applyServerState(
   dropUnknownAutoMerge(state);
   dropUnknownClosing(state);
   dropUnknownFrom(state);
+  dropUnknownNeeds(state);
   dropUnknownBlocked(state);
   dropNonStringTitleRule(state);
   dropRetiredKeys(state);

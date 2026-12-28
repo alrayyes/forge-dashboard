@@ -13,6 +13,7 @@ import {
 import { carriesAny, labelKey, parsePick } from '../../label-filter.js';
 import { hasText, numberTerm } from '../../search-marks.js';
 import { carriesMilestone } from './milestone-pick.js';
+import { matchesNeeds } from './needs.js';
 import { effectiveForge } from './pill-groups.js';
 import { titleRuleHides } from './title-rule.js';
 
@@ -111,6 +112,7 @@ function* sharedFailures(
   if (!carriesAny(item.labels, shared.label)) yield 'label';
   // Outside contributors only (#8048); both pages have it.
   if (!matchesFrom(item, shared.from)) yield 'from';
+  if (!matchesNeeds(item, shared.needs)) yield 'needs';
 }
 
 function* pullRequestFailures(
@@ -156,6 +158,7 @@ export type PoolKey =
   | 'milestone'
   | 'forge'
   | 'from'
+  | 'needs'
   | 'created'
   | 'updated';
 

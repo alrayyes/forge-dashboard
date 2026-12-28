@@ -81,6 +81,7 @@
     FilterSheet,
     AutoMergeSegment,
     ListSegments,
+    NeedsSegment,
     DateFilters,
     type FilterChip,
     HeldPicks,
@@ -761,6 +762,7 @@
           leaving,
           empty,
           drawNow,
+          keepFocusAcross,
         },
         () => ({ view, pullsView }),
         {
@@ -967,6 +969,7 @@
     >
       <!-- Search leads (#5870), and stays on phones (#828). -->
       <SearchRow {view} noun={pullsView ? "pull requests" : "issues"} />
+      <NeedsSegment />
       {@render pillGroups(false)}
       {#if pullsView}
         <AutoMergeSegment />
@@ -976,6 +979,7 @@
         <span class="filter-group-label bar-label" aria-hidden="true">
           Narrow to
         </span>
+        <NeedsSegment sheet />
         {@render pillGroups(true)}
         {#if pullsView}
           <AutoMergeSegment sheet />

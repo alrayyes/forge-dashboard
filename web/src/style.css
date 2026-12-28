@@ -5664,6 +5664,7 @@ button.pipeline-check-link:disabled {
     .filter-bar.folds
     > :is(
       .quick-pills,
+      .needs-group,
       .am-group,
       .refs-group,
       .blocked-group,
@@ -5846,6 +5847,7 @@ button.pipeline-check-link:disabled {
   /* Every pill group is in the Filters sheet on a phone; the bar keeps the
      search, the Filters button with its count, and the chips (#3734). */
   .filter-bar > .quick-pills,
+  .filter-bar > .needs-group,
   .filter-bar > .am-group,
   .filter-bar > .refs-group,
   .filter-bar > .blocked-group,
@@ -7352,6 +7354,10 @@ footer a[aria-current="page"] {
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
   opacity: 0.85;
+}
+/* A choice whose count isn't known yet shows none (#8877). */
+.filter-pill-count:empty {
+  display: none;
 }
 .filter-pill:is([aria-pressed="true"], [aria-checked="true"])
   .filter-pill-count {

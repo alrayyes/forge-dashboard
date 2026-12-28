@@ -57,6 +57,8 @@ export {
   type PoolKey,
 } from './matching.js';
 export { MILESTONE_CONFIG, milestoneChoices } from './milestone-pick.js';
+export { default as NeedsSegment } from './NeedsSegment.svelte';
+export { needsKnowledge, setNeedsKnowledge } from './needs.js';
 export {
   AGE_RANGES,
   ageChoices,
@@ -76,6 +78,7 @@ export {
   offerDrafts,
   offerForges,
   offerFrom,
+  offerNeeds,
   offerPills,
   offerRefs,
   pickGroup,

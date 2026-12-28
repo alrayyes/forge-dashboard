@@ -56,6 +56,7 @@ describe('the Branches filter as saved state', () => {
     const filter = {
       status: 'failed',
       forge: 'forgejo',
+      needs: 'all',
       advisories: 'has',
       release: 'all',
       query: 'Wiki',
@@ -131,6 +132,7 @@ describe('saving and restoring it', () => {
     branches: filterToState({
       status: 'failed',
       forge: 'github',
+      needs: 'all',
       advisories: 'all',
       release: 'all',
       query: 'api',
@@ -145,6 +147,7 @@ describe('saving and restoring it', () => {
     expect(loadState().branches).toEqual({
       status: 'failed',
       forge: 'github',
+      needs: 'all',
       advisories: 'all',
       release: 'all',
       query: 'api',
@@ -171,6 +174,7 @@ describe('saving and restoring it', () => {
     expect(filterFromState(state.branches)).toEqual({
       status: 'running',
       forge: 'all',
+      needs: 'all',
       advisories: 'all',
       release: 'all',
       query: 'x',

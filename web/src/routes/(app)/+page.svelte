@@ -172,6 +172,7 @@
     type MainBranch,
     type MainBranches,
     type MainBranchFilter,
+    type NeedsFilter,
     branchNavCount,
     branchKey,
     type BranchPill,
@@ -1010,6 +1011,10 @@
     filter.forge = forge;
     save(["forge"]);
   }
+  function setNeeds(needs: NeedsFilter) {
+    filter.needs = needs;
+    save(["needs"]);
+  }
   function setAdvisories(advisories: AdvisoryFilter) {
     filter.advisories = advisories;
     save(["advisories"]);
@@ -1082,6 +1087,7 @@
         {
           status: () => setStatus("all"),
           forge: () => setForge("all"),
+          needs: () => setNeeds("all"),
           advisories: () => setAdvisories("all"),
           release: () => setRelease("all"),
           package: () => setPackage("all"),
@@ -1099,6 +1105,7 @@
         {
           status: selectedPill("mb-status"),
           forge: selectedPill("mb-forge"),
+          needs: selectedPill("mb-needs"),
           advisories: selectedPill("mb-advisories"),
           release: selectedPill("mb-release"),
           package: selectedPill("mb-package"),
@@ -1114,6 +1121,7 @@
     save([
       "status",
       "forge",
+      "needs",
       "advisories",
       "release",
       "package",
@@ -1151,6 +1159,7 @@
       filter.package,
       filter.author || "all",
       filter.committed || "all",
+      filter.needs,
     ].filter((pick) => pick !== "all").length;
     filterSheet?.render({
       filters: inSheet,
@@ -2110,6 +2119,23 @@
         </div>
         <!-- On a phone these move into the Filters sheet while it is open. -->
         <div class="filter-controls" id="filter-controls">
+          <FilterGroup label="Show" id="mb-needs">
+            <FilterPill
+              hidden={groups.needs.shared !== undefined}
+              pressed={groups.needs.pressed("all")}
+              onclick={() => setNeeds("all")}
+            >
+              All
+            </FilterPill>
+            <FilterPill
+              pressed={groups.needs.pressed("you")}
+              count={chips.needs.you}
+              noMatch={chips.needs.you === 0 && !groups.needs.pressed("you")}
+              onclick={() => groups.needs.press("you", setNeeds)}
+            >
+              Needs you
+            </FilterPill>
+          </FilterGroup>
           <StatusPills
             offered={statusOffered}
             counts={chips.status}

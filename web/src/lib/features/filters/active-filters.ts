@@ -11,6 +11,7 @@ import {
   toggleLabel,
 } from '../../label-filter.js';
 import { milestoneName } from './milestone-pick.js';
+import { needsAnswer } from './needs.js';
 import { pickGroup, refsKey } from './offers.js';
 import {
   effectivePill,
@@ -27,6 +28,9 @@ export type FilterChip = {
   choice?: PickChoice;
   // A pill group's pick, so what an emptied list says can name it (#6126).
   pill?: { group: PillGroup; pick: string };
+  // What an emptied list says for this chip: alone, or whatever else is set.
+  nothing?: string;
+  unread?: string;
   // False for a chip that shows more rows, not fewer.
   narrows?: boolean;
   clear: () => void;
@@ -72,6 +76,13 @@ export function activeFilterChips({
 }): FilterChip[] {
   const chips: FilterChip[] = [];
   const shared = state.shared;
+  // First, as the Show group is in the bar (#8877).
+  if (shared.needs === 'you')
+    chips.push({
+      label: 'Needs you',
+      ...needsAnswer(),
+      clear: () => clear.segment('needs-group', 'needs'),
+    });
   // One chip per active pill group, each clearing only its own group.
   for (const group of PILL_GROUP_NAMES) {
     const pick = effectivePill(state, group, !pullsView);
