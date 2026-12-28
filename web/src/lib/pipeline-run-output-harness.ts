@@ -1,5 +1,6 @@
-// The part of Playwright's API that pipeline-run-output.component.ts uses, over
-// Vitest's browser mode. The tests moved here from tests/ (#5931) with their
+// The part of Playwright's API that pipeline-run-output.component.ts and
+// dashboard-renovate-rebase-requested.component.ts use, over Vitest's browser
+// mode. The tests moved here from tests/ (#5931) with their
 // bodies as they were: only what `page` means changed. The real pages are
 // mounted with the app's styles; the server is stood in for by `page.route` and
 // the fake EventSource of tests/fake-stream-helper.ts.
@@ -43,6 +44,7 @@ export type Route = {
   request: () => { url: () => string; postDataJSON: () => unknown };
   fulfill: (r: Fulfil) => Promise<void>;
   abort: () => Promise<void>;
+  fallback: () => Promise<void>;
 };
 type Handler = (route: Route) => unknown;
 
@@ -71,41 +73,51 @@ const DEFAULTS: Record<string, unknown> = {
   '/api/v1/pull-requests/details': {},
 };
 
+function responseFor({ status = 200, contentType, body, json: value }: Fulfil) {
+  if (value !== undefined) return json(value, status);
+  return new Response(status === 204 ? null : (body ?? ''), {
+    status,
+    headers: contentType ? { 'Content-Type': contentType } : {},
+  });
+}
+
 async function stubFetch(input: RequestInfo | URL, init?: RequestInit) {
   const request = input instanceof Request ? input : undefined;
   const url = new URL(request?.url ?? String(input), window.location.origin)
     .href;
   const sent = init?.body ?? (await request?.clone().text());
   for (const l of requestListeners) l({ url: () => url });
-  const route = routes.findLast((r) => r.pattern.test(url));
-  if (!route) {
-    const path = new URL(url).pathname;
-    if (path in DEFAULTS) return json(DEFAULTS[path]);
-    // No connection has anything to say here either.
-    if (ABSENT.has(path) || path.startsWith('/api/v1/connections/'))
-      return json({ error: 'not found' }, 404);
-    unstubbed.push(`${init?.method ?? 'GET'} ${path}`);
-    return json({ error: 'not stubbed' }, 404);
-  }
+  // Newest first, as in Playwright: fallback() hands on to the one before.
+  const matching = routes.filter((r) => r.pattern.test(url)).reverse();
   return new Promise<Response>((resolve, reject) => {
-    void route.handler({
-      request: () => ({
-        url: () => url,
-        postDataJSON: () => JSON.parse(String(sent)),
-      }),
-      fulfill: async ({ status = 200, contentType, body, json: value }) => {
-        if (value !== undefined) resolve(json(value, status));
-        else
-          resolve(
-            new Response(status === 204 ? null : (body ?? ''), {
-              status,
-              headers: contentType ? { 'Content-Type': contentType } : {},
-            }),
-          );
-      },
-      abort: async () => reject(new TypeError('Failed to fetch')),
-    });
+    const answer = async (at: number): Promise<void> => {
+      const route = matching[at];
+      if (!route) {
+        resolve(unrouted(url, init));
+        return;
+      }
+      await route.handler({
+        request: () => ({
+          url: () => url,
+          postDataJSON: () => JSON.parse(String(sent)),
+        }),
+        fulfill: async (answered) => resolve(responseFor(answered)),
+        abort: async () => reject(new TypeError('Failed to fetch')),
+        fallback: () => answer(at + 1),
+      });
+    };
+    void answer(0);
   });
+}
+
+function unrouted(url: string, init?: RequestInit) {
+  const path = new URL(url).pathname;
+  if (path in DEFAULTS) return json(DEFAULTS[path]);
+  // No connection has anything to say here either.
+  if (ABSENT.has(path) || path.startsWith('/api/v1/connections/'))
+    return json({ error: 'not found' }, 404);
+  unstubbed.push(`${init?.method ?? 'GET'} ${path}`);
+  return json({ error: 'not stubbed' }, 404);
 }
 
 // The cards of Main branches that read their own routes. No test here is about
@@ -155,6 +167,15 @@ export class Locator {
 
   all() {
     return this.find();
+  }
+
+  page() {
+    return page;
+  }
+
+  async innerText() {
+    // biome-ignore lint/performance/useDomNodeTextContent: the rendered text, as Playwright's innerText reads it
+    return (await this.one()).innerText;
   }
 
   private within(label: string, query: (root: Element) => Element[]): Locator {
@@ -383,7 +404,10 @@ async function mount(path: string) {
   // Inside a landmark, as the app's layout has it: axe's `region` rule asks.
   const target = document.body.appendChild(document.createElement('main'));
   if (path === '/') await render(Branches, { target });
-  else await render(Dashboard, { target, props: { view: 'pulls' } });
+  else {
+    const view = path === '/bots.html' ? 'bots' : 'pulls';
+    await render(Dashboard, { target, props: { view } });
+  }
 }
 
 const page = {
@@ -548,6 +572,10 @@ function locatorMatchers(target: Locator, not: boolean) {
         ),
         o,
       ),
+    async toHaveAccessibleDescription(want: Name) {
+      const element = vexpect.element(await target.one(), { timeout: TIMEOUT });
+      await (not ? element.not : element).toHaveAccessibleDescription(want);
+    },
     toHaveValue: (want: string, o?: Timing) =>
       run(
         'toHaveValue',
@@ -670,6 +698,7 @@ export const test = Object.assign(
     }),
   {
     describe,
+    step: (_name: string, body: () => Promise<void>) => body(),
     use({ hasTouch }: { hasTouch: boolean; isMobile: boolean }) {
       beforeEach(async () => {
         await cdp().send('Emulation.setTouchEmulationEnabled', {

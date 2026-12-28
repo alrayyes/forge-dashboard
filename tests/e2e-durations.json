@@ -271,7 +271,6 @@
   "release-pr-behind.spec.ts": 0.979,
   "releases-page.spec.ts": 3.877,
   "releases-rows.spec.ts": 18.635,
-  "renovate-rebase-requested.spec.ts": 16.391,
   "repo-logo.spec.ts": 8.187,
   "repo-name-hover.spec.ts": 10.832,
   "repositories-table-reflow.spec.ts": 4.272,
