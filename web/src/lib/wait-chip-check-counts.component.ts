@@ -376,3 +376,98 @@ for (const width of [390, 768, 1000, 1280, 1440]) {
     expect(document.querySelector('.status-flags')).toBeNull();
   });
 }
+
+// #8959: whatever follows the check counts in the status column (a reason box,
+// a merge-state pill, a button) starts at least GAP below them.
+const behindCounts = (over: Item) =>
+  ({
+    autoMergeEnabled: true,
+    autoMerge: {
+      state: 'stopped',
+      code: 'forge_has_not_merged',
+      message: "Auto-merge hasn't happened.",
+      notice: {
+        level: 'warning',
+        title: "The forge hasn't merged it",
+        line: 'Checks passed. Open it on the forge to see why',
+      },
+    },
+    mergeStatus: 'mergeable',
+    ...over,
+  }) as Item;
+
+const UNDER = [
+  ...BOXED,
+  pr(20, 'Stopped, merge offered', behindCounts({})),
+  pr(21, 'Stopped, behind', behindCounts({ behind: true })),
+  pr(22, 'Stopped, no control', behindCounts({ allowedActions: [] })),
+  pr(23, 'Conflicting', {
+    mergeStatus: 'conflicting',
+    conflictConfirmed: false,
+    conflictNotice: {
+      level: 'warning',
+      title: 'Conflict not confirmed',
+      line: 'Update the branch to find out',
+    },
+  }),
+  // A confirmed conflict has no box: its pill and Resolve are what follows.
+  pr(26, 'Conflict, resolve', {
+    mergeStatus: 'conflicting',
+    conflictConfirmed: true,
+  }),
+  pr(27, 'Conflict, resolve, armed', {
+    mergeStatus: 'conflicting',
+    conflictConfirmed: true,
+    autoMergeEnabled: true,
+    autoMerge: { state: 'waiting', code: 'conflict', message: 'Waiting.' },
+  }),
+  pr(24, 'Blocked', { mergeStatus: 'blocked' }),
+  pr(25, 'Draft with a chip', { draft: true, mergeStatus: 'blocked' }),
+  ...ROWS,
+];
+
+const IN_CELL =
+  '.status-cell :is(.status-area, .merge-pill, .merge-state, .row-action, .wait-chip:not([hidden]), .row-lock-cue, .row-action-note)';
+
+// The box of what an element draws. A switch has no fill or border: it draws
+// its label and track, centred in a taller tap target.
+function drawnBox(el: Element) {
+  if (!el.classList.contains('row-action-toggle'))
+    return el.getBoundingClientRect();
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  return range.getBoundingClientRect();
+}
+
+// What follows the counts in one row's status cell and starts too close.
+function crowding(row: Element) {
+  const title = row.querySelector('.title-text')?.textContent;
+  const bounds = (selector: string) =>
+    (row.querySelector(selector) as Element).getBoundingClientRect();
+  const counts = bounds('.ci-tally-marks');
+  const pill = bounds('.ci-pill');
+  const rowBottom = row.getBoundingClientRect().bottom;
+  const found: string[] = [];
+  for (const el of row.querySelectorAll(IN_CELL)) {
+    const box = drawnBox(el);
+    // Nothing drawn, or on the CI pill's own line, beside it.
+    if (!box.height || box.top < pill.top + pill.height / 2) continue;
+    const gap = box.top - counts.bottom;
+    if (gap < GAP - 0.5) found.push(`${title} ${el.className}: ${gap}`);
+    // And the room isn't found by running onto the next row.
+    const below = rowBottom - box.bottom;
+    if (below < 1.5) found.push(`${title} ${el.className}: ${below} below`);
+  }
+  return found;
+}
+
+// Only the stacked rows draw the counts over the next line.
+for (const width of [768, 1024]) {
+  test(`the status column starts clear of the check counts at ${width}px`, async () => {
+    await page.viewport(width, 900);
+    await open(UNDER);
+    const rows = [...document.querySelectorAll('#pr-rows > .row')];
+    expect(document.querySelector('#pr-rows .status-area')).not.toBeNull();
+    expect(rows.flatMap(crowding)).toEqual([]);
+  });
+}
