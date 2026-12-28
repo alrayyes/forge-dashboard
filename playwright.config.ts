@@ -179,7 +179,6 @@ const singleUserSpecs = [
   '**/issues-group-milestone.spec.ts',
   '**/pr-author-avatar.spec.ts',
   '**/repo-logo.spec.ts',
-  '**/repo-author-multi-select.spec.ts',
   '**/author-choices-per-forge.spec.ts',
   '**/details-kept-current.spec.ts',
   '**/pr-details-restart-retry.spec.ts',
