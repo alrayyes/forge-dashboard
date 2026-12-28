@@ -2,8 +2,9 @@
 // branch-rerun-checks.component.ts,
 // dashboard-renovate-rebase-requested.component.ts,
 // pull-request-dependabot-action.component.ts,
-// settings-ignore-issues.component.ts, pr-details-dialog.component.ts and
-// rebase-requested-behind.component.ts use, over Vitest's browser mode. The
+// settings-ignore-issues.component.ts, pr-details-dialog.component.ts,
+// rebase-requested-behind.component.ts and
+// linked-pull-request-pipeline.component.ts use, over Vitest's browser mode. The
 // tests moved here from tests/ (#5931) with their
 // bodies as they were: only what `page` means changed. The real pages are
 // mounted with the app's styles; the server is stood in for by `page.route` and
@@ -511,6 +512,8 @@ async function mount(address: string) {
       firstRefreshDone: true,
     } as never);
     await render(Settings, { target });
+  } else if (path === '/issues.html') {
+    await render(Dashboard, { target, props: { view: 'issues' } });
   } else {
     const view =
       path === '/bots.html'
@@ -669,12 +672,15 @@ function locatorMatchers(target: Locator, not: boolean) {
       if (!el) return { pass: not, actual: 'no element' };
       return { pass: test(el), actual: read(el) };
     };
-  const text = (want: Name, whole: boolean) =>
+  const text = (want: Name, whole: boolean, read = textOf) =>
     single((el) => {
-      const got = textOf(el);
+      const got = read(el);
       if (want instanceof RegExp) return want.test(got);
       return whole ? got === squash(want) : got.includes(squash(want));
-    }, textOf);
+    }, read);
+  // The rendered text, as Playwright's `useInnerText` reads it.
+  // biome-ignore lint/performance/useDomNodeTextContent: that is the point
+  const innerTextOf = (el: Element) => squash((el as HTMLElement).innerText);
   // One element for each entry, in order, as Playwright reads an array.
   const texts = (want: Name[]) => (els: HTMLElement[]) => {
     const got = els.map(textOf);
@@ -701,10 +707,15 @@ function locatorMatchers(target: Locator, not: boolean) {
         },
         o,
       ),
-    toHaveText: (want: Name | Name[], o?: Timing) =>
+    toHaveText: (
+      want: Name | Name[],
+      o?: Timing & { useInnerText?: boolean },
+    ) =>
       run(
         'toHaveText',
-        Array.isArray(want) ? texts(want) : text(want, true),
+        Array.isArray(want)
+          ? texts(want)
+          : text(want, true, o?.useInnerText ? innerTextOf : textOf),
         o,
       ),
     toBeEnabled: (o?: Timing) =>

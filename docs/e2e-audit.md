@@ -678,6 +678,12 @@ One ticket per group, each doing moves with its own mutation proof:
   three rules that drop the author cell, the scrolling body above the footer, its
   safe-area padding, the button's height, border, width and colour, and the
   `aria-labelledby` on the dialog.
+- The move of `linked-pull-request-pipeline`: the spec is deleted whole, and no
+  component changed. `web/src/lib/linked-pull-request-pipeline.component.ts`
+  holds its tests with their bodies as they were, on the harness of
+  `pipeline-run-output-harness.ts`, which now mounts the Issues page and reads
+  `useInnerText`. Only the app's header and footer are no longer around the
+  page, so the sideways-scroll and axe checks cover the page alone.
 
 ## Mocks match the spec
 
