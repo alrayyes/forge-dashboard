@@ -35,7 +35,6 @@ const singleUserSpecs = [
   '**/redundant-row-fields.spec.ts',
   '**/pills-axe.spec.ts',
   '**/pill-groups-combine.spec.ts',
-  '**/live-control.spec.ts',
   '**/root-font-size.spec.ts',
   '**/pager-stepper.spec.ts',
   '**/landscape-first-row.spec.ts',

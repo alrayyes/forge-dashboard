@@ -157,7 +157,6 @@ linked-pull-request-pipeline.spec.ts,11.827,11,3,C,,8.6
 linked-pull-requests.spec.ts,9.406,16,7,C,web/src/lib/linked-pull-requests.test.ts,5.3
 list-column-tightness.spec.ts,19.592,7,4,A,,8.4
 list-date-columns-root-font-size.spec.ts,17.559,6,4,A,,5.9
-live-control.spec.ts,38.764,16,7,C,web/src/lib/live-control.test.ts;LiveControl.stories.svelte (proven),21.8
 load-failure-copy.spec.ts,8.577,5,5,A,,0.0
 locked-note-align.spec.ts,13.1,6,5,A,,2.2
 login-forge-signin.spec.ts,2.417,2,2,A,,0.0
