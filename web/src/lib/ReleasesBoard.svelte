@@ -29,6 +29,8 @@
     defaultFilters,
     filtersFromAddress,
     isFiltered,
+    linkNote,
+    publishedShown as showsPublished,
     PAGE_SIZES,
     type ReleaseFilters,
     type ReleaseSort,
@@ -155,7 +157,7 @@
   const pages = $derived(
     reply ? Math.max(1, Math.ceil(reply.total / reply.perPage)) : 1,
   );
-  const publishedShown = $derived(filters.status !== "waiting");
+  const publishedShown = $derived(showsPublished(filters));
 
   const matching = (change: Partial<ReleaseFilters> = {}) =>
     releasesState.waiting.filter((row) =>
@@ -249,13 +251,13 @@
       value: "published" as const,
       label: "Published",
       what: "published release",
-      n: reply?.counts.published ?? 0,
+      n: filters.link ? 0 : (reply?.counts.published ?? 0),
     },
     {
       value: "prerelease" as const,
       label: "Pre-release",
       what: "pre-release",
-      n: reply?.counts.prerelease ?? 0,
+      n: filters.link ? 0 : (reply?.counts.prerelease ?? 0),
     },
   ]);
   const latest = $derived(publishedShown ? (reply?.counts.latest ?? 0) : 0);
@@ -275,6 +277,7 @@
         ],
         ["Repository", "All repos", { repository: "" }, filters.repository],
         ["Published", "Any publish date", { published: "" }, filters.published],
+        ["Link", "Show all releases", { link: "" }, filters.link],
       ] as const
     )
       .filter(([, , , set]) => set)
@@ -524,6 +527,18 @@
     </div>
   </div>
   <FilterSheet />
+
+  {#if filters.link}
+    <p class="note releases-link">
+      From your link: {linkNote(filters.link)}. Only release pull requests
+      waiting to ship match these.
+    </p>
+    <!-- With no published list, this is where an empty page says so. -->
+    <EmptyResults
+      empty={!waitingPending && !!reply && total === 0}
+      view={emptyView}
+    />
+  {/if}
 
   <div class="releases-waiting" hidden={!waitingPending && waitingHidden}>
     <h2>

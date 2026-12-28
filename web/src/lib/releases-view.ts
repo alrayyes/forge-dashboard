@@ -1,3 +1,9 @@
+import type { FilterRow } from './data/filterable-item';
+import {
+  matchesFilters,
+  parseAddressFilters,
+  pillLabel,
+} from './features/filters/index.js';
 import { isKnownForge } from './forges';
 
 // What the Releases page does with its filters (#8065): what it asks the server
@@ -17,6 +23,8 @@ export type ReleaseFilters = Readonly<{
   /** Published within this many minutes, or '' for any time. */
   published: string;
   search: string;
+  /** What a count link from another page narrowed to, as a query; '' if not. */
+  link: string;
 }>;
 
 export const PAGE_SIZES = [10, 25, 50, 100] as const;
@@ -41,6 +49,7 @@ export const defaultFilters = (): ReleaseFilters => ({
   repository: '',
   published: '',
   search: '',
+  link: '',
 });
 
 export function activeCount(f: ReleaseFilters): number {
@@ -51,10 +60,43 @@ export function activeCount(f: ReleaseFilters): number {
     f.repository !== '',
     f.published !== '',
     f.search.trim() !== '',
+    f.link !== '',
   ].filter(Boolean).length;
 }
 
 export const isFiltered = (f: ReleaseFilters) => activeCount(f) > 0;
+
+// The filters of an Insights count that only a pull request can match, so no
+// published release was counted under them. Forge is this page's own filter.
+const NARROWING = ['title', 'repo', 'author', 'label', 'ci'];
+
+// What of them an address carries. Drafts were left out of the count (#6197),
+// which matters only beside them: alone, the page stays as it always was.
+function linkQuery(query: URLSearchParams): string {
+  const kept = new URLSearchParams(
+    [...query].filter(([name]) => NARROWING.includes(name)),
+  );
+  if (!parseAddressFilters(kept.toString())) return '';
+  if (query.get('drafts') === 'no') kept.set('drafts', 'no');
+  return kept.toString();
+}
+
+/** What a count link narrowed to, in words. */
+export function linkNote(link: string): string {
+  const query = new URLSearchParams(link);
+  const named = (name: string, words: (value: string) => string) =>
+    query.getAll(name).map((value) => `${name} ${words(value)}`);
+  const unforged = (value: string) => value.slice(value.indexOf(':') + 1);
+  return [
+    ...named('title', (value) => `“${value}”`),
+    ...named('repo', unforged),
+    ...named('author', unforged),
+    ...named('label', (value) => value),
+    ...query
+      .getAll('ci')
+      .map((value) => `CI ${pillLabel(value).toLowerCase()}`),
+  ].join(', ');
+}
 
 /** "forge:owner/name" as its two halves. */
 export function splitRepository(picked: string) {
@@ -123,7 +165,7 @@ export function addressQuery(f: ReleaseFilters, sort: ReleaseSort): string {
   set('published', f.published, '');
   set('q', f.search.trim(), '');
   set('sort', sort, 'newest');
-  const text = query.toString();
+  const text = [query.toString(), f.link].filter(Boolean).join('&');
   return text ? `?${text}` : '';
 }
 
@@ -147,6 +189,7 @@ export function filtersFromAddress(search: string): {
     repository: one('repository', isRepository) ?? '',
     published: one('published', (v) => AGES.some(([age]) => age === v)) ?? '',
     search: query.get('q') ?? '',
+    link: linkQuery(query),
   };
   return {
     filters,
@@ -160,19 +203,30 @@ export const waitingShown = (f: ReleaseFilters) =>
   f.versions === 'all' &&
   f.published === '';
 
-export type WaitingRow = {
+/** A count link's filters leave no published release either. */
+export const publishedShown = (f: ReleaseFilters) =>
+  f.status !== 'waiting' && f.link === '';
+
+export type WaitingRow = Partial<FilterRow> & {
   forge: string;
   repo: string;
   number: number;
   title: string;
 };
 
+function linkMatches(row: WaitingRow, link: string): boolean {
+  const picks = parseAddressFilters(link);
+  if (!picks || (row.draft && picks.view.drafts === '')) return false;
+  // A link never picks by date, the one thing a waiting row may lack here.
+  return matchesFilters(row as FilterRow, true, picks.shared, picks.pr);
+}
+
 /**
  * Whether an open release pull request stays on the page. Saved Pull requests
- * picks have no say here: only this page's own filters do.
+ * picks have no say here: only this page's own filters and its link do.
  */
 export function waitingMatches(row: WaitingRow, f: ReleaseFilters): boolean {
-  if (!waitingShown(f)) return false;
+  if (!waitingShown(f) || (f.link && !linkMatches(row, f.link))) return false;
   if (f.forge && row.forge !== f.forge) return false;
   const picked = f.repository.toLowerCase();
   if (picked && `${row.forge}:${row.repo}`.toLowerCase() !== picked)

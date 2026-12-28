@@ -3,10 +3,11 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
+import { type ChartScope, type Counted, listHref } from './insights';
 import ReleasesBoard from './ReleasesBoard.svelte';
 import { releasePackages } from './release-packages.svelte';
 import { body, json, LIST, release, WAITING } from './releases-fixture';
-import { releasesState } from './releases-state.svelte';
+import { releasesState, waitingListed } from './releases-state.svelte';
 import { defaultFilters } from './releases-view';
 
 // What the Releases page's header, filters and published list do (#8065). How
@@ -425,4 +426,112 @@ test('the minute timer reads nothing while the tab is hidden', async () => {
   } finally {
     delete (document as { hidden?: boolean }).hidden;
   }
+});
+
+// A count on Insights opens this page with the filters its charts had (#8980).
+
+const pull = (number: number, over: Record<string, unknown>) => ({
+  forge: 'github',
+  repo: 'demo-org/gadget-api',
+  number,
+  title: 'chore(main): release 2.2.0',
+  author: 'ann',
+  labels: [{ name: 'autorelease: pending' }],
+  ci: 'success',
+  ...over,
+});
+const GADGET = pull(12, {});
+const WIDGET = pull(13, {
+  repo: 'demo-org/widget-ui',
+  title: 'chore(main): release 3.0.0',
+  author: 'bob',
+  labels: [{ name: 'kind/urgent' }],
+  ci: 'failure',
+});
+const NO_SCOPE: ChartScope = {
+  forge: '',
+  repo: [],
+  author: [],
+  label: [],
+  title: '',
+  showDependencyDashboard: false,
+};
+
+async function follow(
+  scope: Partial<ChartScope>,
+  counted: Counted = {},
+  waiting = [GADGET, WIDGET],
+) {
+  const href = listHref('releases', { ...NO_SCOPE, ...scope }, counted);
+  history.replaceState(history.state, '', href.slice(href.indexOf('?')));
+  releasesState.waiting = waiting;
+  await open();
+  await expect.poll(() => asked.length).toBeGreaterThan(0);
+}
+const listed = () =>
+  releasesState.waiting.filter(waitingListed).map((row) => row.number);
+
+test.each([
+  ['title', { title: '3.0.0' }, {}],
+  ['repository', { repo: ['github:demo-org/widget-ui'] }, {}],
+  ['one repository count', {}, { repo: WIDGET }],
+  ['author', { author: ['github:bob'] }, {}],
+  ['label', { label: ['kind/urgent'] }, {}],
+  ['CI', {}, { ci: 'failure' as const }],
+])('a count link keeps the %s filter', async (_name, scope, counted) => {
+  await follow(scope, counted);
+
+  await expect.poll(listed).toEqual([13]);
+  await expect.poll(() => text('#releases-count')).toBe('1 of 5 releases');
+  expect(text('.releases-waiting .section-count')).toBe('1');
+  // A published release is no release pull request: none was counted.
+  expect(document.querySelector('.releases-published')).toBeNull();
+});
+
+test('a filtered count link leaves drafts out, as its count did', async () => {
+  await follow({ author: ['github:ann'] }, {}, [
+    GADGET,
+    pull(14, { draft: true }),
+    WIDGET,
+  ]);
+
+  await expect.poll(listed).toEqual([12]);
+});
+
+test('a count link with no Insights filter shows the whole page', async () => {
+  await follow({});
+  await ready();
+
+  expect(listed()).toEqual([12, 13]);
+  expect(text('#releases-count')).toBe('5 releases');
+  expect(document.querySelector('.releases-link')).toBeNull();
+});
+
+test('what a count link filtered is named, kept in the address and cleared', async () => {
+  await follow({ author: ['github:bob'] }, { ci: 'failure' });
+
+  await expect
+    .poll(() => text('.releases-link'))
+    .toBe(
+      'From your link: author bob, CI failing. Only release pull requests waiting to ship match these.',
+    );
+  await pill('Forge', /^GitHub/).click();
+  await expect.poll(() => location.search).toContain('author=github%3Abob');
+
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+
+  await ready();
+  expect(listed()).toEqual([12, 13]);
+  expect(location.search).toBe('');
+});
+
+test('a count link that matches nothing any more says so', async () => {
+  await follow({ title: 'nothing' });
+
+  await expect
+    .element(page.getByText('No release matches these filters.').first())
+    .toBeVisible();
+  await page.getByRole('button', { name: 'Show all releases' }).click();
+  await ready();
+  expect(listed()).toEqual([12, 13]);
 });

@@ -6,6 +6,9 @@ Your saved ones are left out for this visit and nothing is written over them.
 Group by and sort stay as you saved them, and so does **Show drafts** unless
 the address names `drafts`.
 
+Releases reads a count link differently: see
+[Follow a count from Insights](find-and-open-a-release.md#follow-a-count-from-insights).
+
 Changing a filter on the page saves that one filter. The filters stay in the
 address, so a reload applies them again.
 
