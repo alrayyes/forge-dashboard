@@ -44,6 +44,18 @@ func TestSettingsPut_ForgejoURL_RefusesCredentialsAndOddURLsNamingTheField(t *te
 	}
 }
 
+func TestSettingsPut_ForgejoURL_SaysAQueryStringOrFragmentIsTheProblem(t *testing.T) {
+	t.Parallel()
+
+	srv := newTestServer(t)
+	cookie, _, _ := registerViaRealCeremony(t, srv)
+
+	for _, url := range []string{"https://git.example.com/?page=1", "https://git.example.com/#top"} {
+		_, body := putSettings(t, srv.URL, `{"forgejoUrl":"`+url+`"}`, cookie)
+		assert.Equal(t, "forgejoUrl must not contain a query string or fragment", body["error"], "%q", url)
+	}
+}
+
 func TestSettingsPut_ForgejoURL_RefusedURLStoresNothing(t *testing.T) {
 	t.Parallel()
 
@@ -52,8 +64,10 @@ func TestSettingsPut_ForgejoURL_RefusedURLStoresNothing(t *testing.T) {
 	status, _ := putSettings(t, srv.URL, `{"forgejoUrl":"https://git.example.com"}`, cookie)
 	require.Equal(t, http.StatusOK, status)
 
-	status, _ = putSettings(t, srv.URL, `{"forgejoUrl":"https://user:s3cret@other.example.com"}`, cookie)
-	require.Equal(t, http.StatusBadRequest, status)
+	for _, url := range []string{"https://user:s3cret@other.example.com", "https://other.example.com/?page=1"} {
+		status, _ = putSettings(t, srv.URL, `{"forgejoUrl":"`+url+`"}`, cookie)
+		require.Equal(t, http.StatusBadRequest, status)
+	}
 
 	assert.Equal(t, "https://git.example.com", getSettings(t, srv.URL, cookie).ForgejoURL)
 }
