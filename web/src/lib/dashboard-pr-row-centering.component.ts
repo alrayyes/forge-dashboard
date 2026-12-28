@@ -190,8 +190,6 @@ function clearState() {
 
 beforeEach(() => {
   clearState();
-  // The filters start shut, as they do for a new reader.
-  document.documentElement.removeAttribute('data-filters-open');
   resetDashboardRead();
   teachShippedForges();
   // The live stream never connects: the page draws what the read answered.
