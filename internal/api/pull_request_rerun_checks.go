@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -34,9 +35,35 @@ type rerunnableAnswer struct {
 	Reason string `json:"reason,omitempty"`
 }
 
+// heldRerunnable answers the probe from what the server already holds about the
+// pull request's head commit, and false when that can't tell (#8969). A check
+// list still current answers either way. Check facts only ever say yes. A forge
+// that sends no check events is always read.
+func heldRerunnable(deps Deps, forge, fullName string, number int) (rerunnableAnswer, bool) {
+	capabilities, _ := dashboard.CapabilitiesOf(dashboard.Forge(forge))
+	if !capabilities.ChecksViaWebhook || deps.Service == nil {
+		return rerunnableAnswer{}, false
+	}
+	kept, ok := keptPullRequestChecks(deps, forge, fullName, number)
+	if !ok {
+		kept, ok = patchedChecksFor(deps, checkSubject{Kind: subjectPullRequest, Forge: forge, FullName: fullName, Number: number})
+	}
+	switch {
+	case ok && slices.ContainsFunc(kept.Checks, dashboard.Check.RerunnableJob):
+		return rerunnableAnswer{Rerunnable: true}, true
+	case ok:
+		return rerunnableAnswer{Reason: dashboard.NothingToRerunOnActions}, true
+	case deps.Service.HeldFailedJob(dashboard.Forge(forge), fullName, number):
+		return rerunnableAnswer{Rerunnable: true}, true
+	}
+
+	return rerunnableAnswer{}, false
+}
+
 // handlePullRequestRerunnable implements GET /api/v1/pull-requests/rerunnable:
-// would "Rerun failed checks" find a job on this pull request? It reads what
-// the rerun reads and restarts nothing. "No" is an answer, not an error: the
+// would "Rerun failed checks" find a job on this pull request? What the server
+// holds answers where it can, else it reads what the rerun reads. It restarts
+// nothing. "No" is an answer, not an error: the
 // bulk Rerun failed checks control sorts rows by it before sending anything.
 // Any other refusal (rate limit, permission) keeps its status.
 func handlePullRequestRerunnable(deps Deps) http.HandlerFunc {
@@ -60,6 +87,12 @@ func handlePullRequestRerunnable(deps Deps) http.HandlerFunc {
 		}
 		prober, ok := capabilityOf[dashboard.ChecksRerunProber](w, src, forge, "doesn't support rerunning checks")
 		if !ok {
+			return
+		}
+
+		if answer, ok := heldRerunnable(deps, forge, fullName, number); ok {
+			writeJSON(w, http.StatusOK, answer)
+
 			return
 		}
 
