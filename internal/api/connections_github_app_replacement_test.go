@@ -64,6 +64,12 @@ func (f replacementFixture) send(t *testing.T, method, path string) replacementA
 	return got
 }
 
+func (f replacementFixture) ownerIs(accountType string, err error) {
+	f.verifier.mu.Lock()
+	defer f.verifier.mu.Unlock()
+	f.verifier.accountType, f.verifier.accountErr = accountType, err
+}
+
 func (f replacementFixture) githubSays(err error) {
 	f.verifier.mu.Lock()
 	defer f.verifier.mu.Unlock()
@@ -113,22 +119,55 @@ func TestGitHubAppReplacement_StartIsKeptAndSaysWhereToDelete(t *testing.T) {
 	}
 }
 
-func TestGitHubAppReplacement_StartNeedsTheOwnerFromGitHubOrFromBefore(t *testing.T) {
+func TestGitHubAppReplacement_StartAsksWhoTheOwnerIsWhenTheAppCannotSay(t *testing.T) {
 	t.Parallel()
-	f := newReplacementFixture(t, "Organization")
-	f.githubSays(api.ErrGitHubAppKeyRejected)
+	for name, err := range map[string]error{
+		"key rejected":  api.ErrGitHubAppKeyRejected,
+		"app not known": errors.Join(api.ErrGitHubAppUnreachable, api.ErrGitHubAppUnknown),
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := newReplacementFixture(t, "Organization")
+			f.githubSays(err)
 
-	unknown := f.send(t, http.MethodPost, replacementURL)
-	// A read of the card while GitHub answers records the kind of owner.
-	f.githubSays(nil)
-	f.send(t, http.MethodGet, appURL)
-	f.githubSays(api.ErrGitHubAppKeyRejected)
-	known := f.send(t, http.MethodPost, replacementURL)
+			f.ownerIs("", errGitHubDown)
+			unknown := f.send(t, http.MethodPost, replacementURL)
+			f.ownerIs("Organization", nil)
+			retried := f.send(t, http.MethodPost, replacementURL)
 
-	assert.Equal(t, replacementAnswer{status: http.StatusBadGateway, code: "github_unreachable"}, unknown)
-	assert.Equal(t, http.StatusOK, known.status)
-	require.NotNil(t, known.replacement)
-	assert.Equal(t, "Organization", known.replacement.OwnerType)
+			assert.Equal(t, replacementAnswer{status: http.StatusBadGateway, code: "github_unreachable"}, unknown)
+			assert.Equal(t, http.StatusOK, retried.status)
+			require.NotNil(t, retried.replacement)
+			assert.Equal(t, "Organization", retried.replacement.OwnerType)
+		})
+	}
+}
+
+func TestGitHubAppReplacement_SaysWhenGitHubNoLongerHasTheAppBeforeTheCheck(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		err     error
+		missing bool
+	}{
+		"still there":     {nil, false},
+		"cannot be asked": {api.ErrGitHubAppUnreachable, false},
+		"key rejected":    {api.ErrGitHubAppKeyRejected, true},
+		"app not known":   {errors.Join(api.ErrGitHubAppUnreachable, api.ErrGitHubAppUnknown), true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := newReplacementFixture(t, "User")
+			f.send(t, http.MethodPost, replacementURL)
+			f.githubSays(tc.err)
+
+			read := f.send(t, http.MethodGet, appURL)
+
+			require.NotNil(t, read.replacement)
+			assert.Equal(t, tc.missing, read.replacement.OldAppMissing)
+			assert.False(t, read.replacement.OldAppGone)
+			assert.Zero(t, f.runtime.callCount(), "a read switches nothing")
+		})
+	}
 }
 
 func TestGitHubAppReplacement_CheckGoesOnOnlyWhenGitHubNoLongerHasTheApp(t *testing.T) {

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -187,7 +188,21 @@ func (v *AppVerifier) InstallationPermissions(ctx context.Context, appID int64, 
 	return InstallationGrant{Permissions: body.Permissions, SettingsURL: body.HTMLURL, AccountType: body.Account.Type}, nil
 }
 
-// get asks GitHub for path over transport, which signs as the App, and decodes
+// AccountType reads GitHub's "User" or "Organization" for a login. The page is
+// public, so nothing signs it: it answers when no App can.
+func (v *AppVerifier) AccountType(ctx context.Context, login string) (string, error) {
+	var body struct {
+		Type string `json:"type"`
+	}
+
+	if err := v.get(ctx, http.DefaultTransport, "/users/"+url.PathEscape(login), &body); err != nil {
+		return "", err
+	}
+
+	return body.Type, nil
+}
+
+// get asks GitHub for path over transport, which signs as the App if it signs at all, and decodes
 // the answer into out.
 func (v *AppVerifier) get(ctx context.Context, transport http.RoundTripper, path string, out any) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, v.baseURL+path, nil)

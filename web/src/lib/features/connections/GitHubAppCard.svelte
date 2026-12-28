@@ -15,11 +15,12 @@
   import WarningNote from "./WarningNote.svelte";
   import {
     goneRemoveConfirmation,
+    offGitHub,
     replacedNotice,
     replacementReturn,
     takeReplaced,
   } from "./replacement.js";
-  import { cancelReplacement } from "./replacement-api.js";
+  import { cancelReplacement, checkReplacement } from "./replacement-api.js";
   import { returnSearch } from "./return.js";
   import {
     type AppField,
@@ -117,13 +118,16 @@
   let deleteButton = $state<HTMLButtonElement>();
   let cancelling = $state(false);
   let search = $state("");
-  const gone = $derived(view?.replacement?.oldAppGone ?? false);
+  const gone = $derived(offGitHub(view?.replacement));
+  // The finish button is running the check the board has not yet recorded.
+  let finishing = $state(false);
   const replacementEnding = $derived(
     view?.replacement ? replacementReturn(search) : null,
   );
 
   function show(next: CardView) {
-    const dropped = !gone && (next.replacement?.oldAppGone ?? false);
+    const dropped =
+      !view?.replacement?.oldAppGone && (next.replacement?.oldAppGone ?? false);
     view = next;
     onapp?.(next);
     if (dropped) {
@@ -173,6 +177,44 @@
     done = "Nothing was changed.";
     await tick();
     focusTitle();
+  }
+
+  const FINISH_REFUSALS = {
+    unreachable: "Couldn't check with GitHub, so nothing has changed.",
+    refused:
+      "GitHub sign-in is your only way in. Add a passkey or allow another account first.",
+    failed: "The replacement could not be finished. Try again.",
+  };
+
+  // Creating the new app waits for the check that drops the old one.
+  async function finishUnfinished() {
+    if (finishing || !view?.app) return;
+    error = "";
+    done = "";
+    if (view.replacement?.oldAppGone) {
+      replaceStep = "create";
+      return;
+    }
+    const { name } = view.app;
+    finishing = true;
+    onbusy?.(true);
+    const result = await checkReplacement();
+    if (result.kind === "signed-out") {
+      goToSignIn();
+      return;
+    }
+    if (result.kind === "exists") {
+      const read = await readGitHubApp();
+      if (read.kind === "read") show(read.view);
+    }
+    finishing = false;
+    onbusy?.(false);
+    if (result.kind === "ok") {
+      show(result.view);
+      replaceStep = "create";
+    } else if (result.kind === "exists") {
+      error = `GitHub still has ${name}, so nothing has changed.`;
+    } else error = FINISH_REFUSALS[result.kind];
   }
 
   onMount(async () => {
@@ -785,9 +827,10 @@
         name={view.app.name}
         {gone}
         busy={cancelling}
+        {finishing}
         disabled={blocked}
         bind:removeButton
-        onfinish={() => (replaceStep = "create")}
+        onfinish={finishUnfinished}
         onremove={() => open("remove")}
         oncancel={cancelUnfinished}
       />

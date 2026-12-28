@@ -123,8 +123,11 @@ func githubAppStatus(r *http.Request, deps Deps) (GitHubAppStatus, error) {
 		app := savedApp(saved)
 		app.Active = deps.githubAppInUse().ID == saved.ID
 		// GitHub has nothing to say about an App it no longer knows.
+		var missing bool
 		if saved.Replacing != settings.ReplacingOldAppGone {
-			if identity, ok := readSavedApp(r.Context(), deps, saved.ID, saved.PrivateKeyPEM); ok {
+			identity, err := askSavedApp(r.Context(), deps, saved.ID, saved.PrivateKeyPEM)
+			missing = saysGone(err)
+			if err == nil {
 				app.MissingPermissions = missingAppPermissions(identity.Permissions)
 				app.PermissionsURL = githubPermissionsPage(saved.Slug, identity)
 				saved.OwnerType = keepOwnerType(r.Context(), deps, saved, identity)
@@ -135,6 +138,9 @@ func githubAppStatus(r *http.Request, deps Deps) (GitHubAppStatus, error) {
 
 		status.App = &app
 		status.Replacement = githubAppReplacement(saved)
+		if status.Replacement != nil {
+			status.Replacement.OldAppMissing = missing
+		}
 	}
 
 	return status, nil

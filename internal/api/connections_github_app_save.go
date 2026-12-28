@@ -64,6 +64,12 @@ type InstallationPermissionReader interface {
 	InstallationPermissions(ctx context.Context, appID int64, privateKeyPEM string, installationID int64) (InstallationGrant, error)
 }
 
+// AccountTypeReader is what a GitHubAppVerifier may also do: read GitHub's
+// "User" or "Organization" for a login, without the App.
+type AccountTypeReader interface {
+	AccountType(ctx context.Context, login string) (string, error)
+}
+
 // GitHubAppInput matches components.schemas.GitHubAppInput.
 type GitHubAppInput struct {
 	// AppID is nil when GitHub is to be asked for it.

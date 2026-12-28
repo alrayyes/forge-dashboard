@@ -29,6 +29,7 @@ const app = {
 
 const replacement = (oldAppGone: boolean) => ({
   oldAppGone,
+  oldAppMissing: false,
   owner: 'octo-demo',
   ownerType: 'User',
   deleteUrl: 'https://github.com/settings/apps/demo-forge-board/advanced',

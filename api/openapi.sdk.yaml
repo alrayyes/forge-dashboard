@@ -6606,11 +6606,18 @@ components:
               description: The app's setup URL, with "Redirect on update" on.
     GitHubAppReplacement:
       type: object
-      required: [oldAppGone, owner, ownerType, deleteUrl, appsUrl]
+      required:
+        [oldAppGone, oldAppMissing, owner, ownerType, deleteUrl, appsUrl]
       properties:
         oldAppGone:
           type: boolean
           description: True once GitHub no longer knows the old app. The board then has no app in use.
+        oldAppMissing:
+          type: boolean
+          description: |
+            True while GitHub rejects the saved key or doesn't know the app and
+            the board has not switched off it yet. `POST
+            .../github/app/replacement/check` does that.
         owner:
           type: string
           description: The login that owned the old app, and is to own the new one.

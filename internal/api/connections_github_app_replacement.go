@@ -17,8 +17,11 @@ import (
 
 // GitHubAppReplacement matches components.schemas.GitHubAppReplacement.
 type GitHubAppReplacement struct {
-	OldAppGone bool   `json:"oldAppGone"`
-	Owner      string `json:"owner"`
+	OldAppGone bool `json:"oldAppGone"`
+	// OldAppMissing is true while GitHub rejects the key or doesn't know the
+	// App, and the board has not checked and switched off it yet.
+	OldAppMissing bool   `json:"oldAppMissing"`
+	Owner         string `json:"owner"`
 	// OwnerType is GitHub's "User" or "Organization".
 	OwnerType string `json:"ownerType"`
 	// DeleteURL is the old App's Advanced page; empty when its slug is unknown.
@@ -60,13 +63,18 @@ func githubAppReplacement(saved settings.GitHubApp) *GitHubAppReplacement {
 	return out
 }
 
+// saysGone says whether GitHub's answer means it no longer has the App.
+func saysGone(err error) bool {
+	return errors.Is(err, ErrGitHubAppKeyRejected) || errors.Is(err, ErrGitHubAppUnknown)
+}
+
 // keepOwnerType records who GitHub says owns the saved App, so it is still
 // known once GitHub can't say, and answers what is now on record.
 func keepOwnerType(ctx context.Context, deps Deps, saved settings.GitHubApp, identity GitHubAppIdentity) string {
 	if identity.OwnerType == "" || identity.OwnerType == saved.OwnerType {
 		return saved.OwnerType
 	}
-	if err := deps.SettingsStore.SetGitHubAppOwnerType(ctx, identity.OwnerType); err != nil {
+	if err := deps.SettingsStore.SetGitHubAppOwnerType(ctx, saved.ID, identity.OwnerType); err != nil {
 		slog.Warn("github app: could not record the owner's type", "error", errorChain(err))
 	}
 
@@ -105,8 +113,41 @@ func writeReplacementStatus(w http.ResponseWriter, r *http.Request, deps Deps) {
 	writeJSON(w, http.StatusOK, status)
 }
 
-func setReplacing(w http.ResponseWriter, r *http.Request, deps Deps, state settings.Replacing) bool {
-	if err := deps.SettingsStore.SetGitHubAppReplacing(r.Context(), state); err != nil {
+// ownerTypeForStart finds the kind of owner the new App goes to, from the App
+// itself, or from GitHub's public account page once the App is gone. Empty when
+// neither can say.
+func ownerTypeForStart(ctx context.Context, deps Deps, saved settings.GitHubApp) string {
+	identity, err := askSavedApp(ctx, deps, saved.ID, saved.PrivateKeyPEM)
+	if err == nil {
+		saved.OwnerType = keepOwnerType(ctx, deps, saved, identity)
+	}
+	if saved.OwnerType != "" || !saysGone(err) {
+		return saved.OwnerType
+	}
+	// With no owner on record there is no one to look up, or to carry over.
+	if saved.Owner == "" {
+		return ownerUser
+	}
+	reader, ok := deps.GitHubAppVerifier.(AccountTypeReader)
+	if !ok {
+		return ""
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, permissionCheckBound(deps.PermissionCheckTimeout))
+	defer cancel()
+
+	ownerType, err := reader.AccountType(ctx, saved.Owner)
+	if err != nil {
+		slog.Warn("github app: could not read the owner's type", "error", errorChain(err))
+
+		return ""
+	}
+
+	return keepOwnerType(ctx, deps, saved, GitHubAppIdentity{OwnerType: ownerType})
+}
+
+func setReplacing(w http.ResponseWriter, r *http.Request, deps Deps, appID int64, state settings.Replacing) bool {
+	if err := deps.SettingsStore.SetGitHubAppReplacing(r.Context(), appID, state); err != nil {
 		slog.Error("github app: could not record the replacement", "error", errorChain(err))
 		serverError(w, r, err, "could not save how far the replacement got")
 
@@ -155,17 +196,13 @@ func handleGitHubAppReplacementStart(deps Deps) http.HandlerFunc {
 		}
 
 		// The new App goes to the same owner, so their kind has to be known.
-		identity, answered := readSavedApp(r.Context(), deps, saved.ID, saved.PrivateKeyPEM)
-		if answered {
-			saved.OwnerType = keepOwnerType(r.Context(), deps, saved, identity)
-		}
-		if saved.OwnerType == "" {
+		if ownerTypeForStart(r.Context(), deps, saved) == "" {
 			writeJSON(w, http.StatusBadGateway, map[string]string{"error": messageNotChecked, "code": codeGitHubUnreachable})
 
 			return
 		}
 
-		if setReplacing(w, r, deps, settings.ReplacingStarted) {
+		if setReplacing(w, r, deps, saved.ID, settings.ReplacingStarted) {
 			writeReplacementStatus(w, r, deps)
 		}
 	}
@@ -183,7 +220,7 @@ func handleGitHubAppReplacementCancel(deps Deps) http.HandlerFunc {
 
 			return
 		}
-		if setReplacing(w, r, deps, settings.ReplacingNothing) {
+		if setReplacing(w, r, deps, saved.ID, settings.ReplacingNothing) {
 			writeReplacementStatus(w, r, deps)
 		}
 	}
@@ -204,7 +241,7 @@ func appGone(ctx context.Context, deps Deps, saved settings.GitHubApp) (bool, er
 	switch {
 	case err == nil:
 		return false, nil
-	case errors.Is(err, ErrGitHubAppKeyRejected), errors.Is(err, ErrGitHubAppUnknown):
+	case saysGone(err):
 		return true, nil
 	default:
 		return false, fmt.Errorf("ask GitHub about the old app: %w", err)
@@ -214,8 +251,8 @@ func appGone(ctx context.Context, deps Deps, saved settings.GitHubApp) (bool, er
 // dropGoneApp records that the old App is gone and switches the board to none,
 // which ends the sign-in and installations it granted. When the switch does not
 // happen, the replacement is left where it was.
-func dropGoneApp(ctx context.Context, deps Deps) (GitHubAppApplied, error) {
-	if err := deps.SettingsStore.SetGitHubAppReplacing(ctx, settings.ReplacingOldAppGone); err != nil {
+func dropGoneApp(ctx context.Context, deps Deps, appID int64) (GitHubAppApplied, error) {
+	if err := deps.SettingsStore.SetGitHubAppReplacing(ctx, appID, settings.ReplacingOldAppGone); err != nil {
 		return GitHubAppApplied{}, fmt.Errorf("record that the old app is gone: %w", err)
 	}
 
@@ -225,7 +262,7 @@ func dropGoneApp(ctx context.Context, deps Deps) (GitHubAppApplied, error) {
 	}
 	// Still in use means the runtime did not switch.
 	if deps.githubAppInUse().Configured {
-		if back := deps.SettingsStore.SetGitHubAppReplacing(ctx, settings.ReplacingStarted); back != nil {
+		if back := deps.SettingsStore.SetGitHubAppReplacing(ctx, appID, settings.ReplacingStarted); back != nil {
 			return GitHubAppApplied{}, errors.Join(err, back)
 		}
 	}
@@ -255,7 +292,7 @@ func leaveOldApp(w http.ResponseWriter, r *http.Request, deps Deps, saved settin
 
 	err = checkAppChange(r.Context(), deps, 0)
 	if err == nil {
-		applied, err = dropGoneApp(context.WithoutCancel(r.Context()), deps)
+		applied, err = dropGoneApp(context.WithoutCancel(r.Context()), deps, saved.ID)
 	}
 	if writeWayInRefusal(r.Context(), w, deps, githubForge, err) {
 		return GitHubAppApplied{}, false

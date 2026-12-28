@@ -7,6 +7,8 @@ import { type TabStorage, tabStorage } from '#lib/tab-storage.js';
 
 export type Replacement = {
   oldAppGone: boolean;
+  // GitHub answers as if it has no such app, and the check has not yet run.
+  oldAppMissing: boolean;
   // '' when GitHub gave none.
   owner: string;
   organization: boolean;
@@ -25,12 +27,17 @@ export function replacementOf(raw: unknown): Replacement | null {
   if (typeof r.oldAppGone !== 'boolean') return null;
   return {
     oldAppGone: r.oldAppGone,
+    oldAppMissing: r.oldAppMissing === true,
     owner: typeof r.owner === 'string' ? r.owner : '',
     organization: r.ownerType === 'Organization',
     deleteUrl: httpsOnly(r.deleteUrl),
     appsUrl: httpsOnly(r.appsUrl),
   };
 }
+
+// The old app is off GitHub, whether or not the board has recorded it yet.
+export const offGitHub = (r: Replacement | null | undefined): boolean =>
+  !!r && (r.oldAppGone || r.oldAppMissing);
 
 export const goneSentence = (name: string) =>
   `${name} is gone from GitHub. If it still shows under Authorized GitHub Apps in your GitHub settings, revoke it there.`;

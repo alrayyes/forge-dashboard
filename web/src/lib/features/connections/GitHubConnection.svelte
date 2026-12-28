@@ -6,6 +6,7 @@
   import ConnectionButton from "./ConnectionButton.svelte";
   import GitHubAppCard from "./GitHubAppCard.svelte";
   import type { CardView } from "./github-app.js";
+  import { offGitHub } from "./replacement.js";
   import InstallSteps from "./InstallSteps.svelte";
   import NotificationsBox from "./NotificationsBox.svelte";
   import PrimaryLink from "./PrimaryLink.svelte";
@@ -103,7 +104,7 @@
   // An app being replaced, with the old one already gone, is installed nowhere.
   let appGone = $state(false);
   function seeApp(view: CardView) {
-    appGone = view.replacement?.oldAppGone ?? false;
+    appGone = offGitHub(view.replacement);
     onapp?.(view);
   }
 

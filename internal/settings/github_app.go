@@ -155,19 +155,32 @@ func (s *Store) GitHubApp(ctx context.Context) (GitHubApp, bool, error) {
 	return app, true, nil
 }
 
-// SetGitHubAppOwnerType records what GitHub says owns the saved App.
-func (s *Store) SetGitHubAppOwnerType(ctx context.Context, ownerType string) error {
-	if _, err := s.db.ExecContext(ctx, `UPDATE github_app SET owner_type = ? WHERE id = 1`, ownerType); err != nil {
+// ErrGitHubAppChanged says the saved App is no longer the one meant.
+var ErrGitHubAppChanged = errors.New("settings: another github app was saved meanwhile")
+
+// SetGitHubAppOwnerType records what GitHub says owns App appID. With another
+// App saved it does nothing.
+func (s *Store) SetGitHubAppOwnerType(ctx context.Context, appID int64, ownerType string) error {
+	if _, err := s.db.ExecContext(ctx, `UPDATE github_app SET owner_type = ? WHERE id = 1 AND app_id = ?`, ownerType, appID); err != nil {
 		return fmt.Errorf("settings: record the github app's owner type: %w", err)
 	}
 
 	return nil
 }
 
-// SetGitHubAppReplacing records how far replacing the saved App has got.
-func (s *Store) SetGitHubAppReplacing(ctx context.Context, state Replacing) error {
-	if _, err := s.db.ExecContext(ctx, `UPDATE github_app SET replacing = ? WHERE id = 1`, state); err != nil {
+// SetGitHubAppReplacing records how far replacing App appID has got. It is
+// ErrGitHubAppChanged when another App is saved by now.
+func (s *Store) SetGitHubAppReplacing(ctx context.Context, appID int64, state Replacing) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE github_app SET replacing = ? WHERE id = 1 AND app_id = ?`, state, appID)
+	if err != nil {
 		return fmt.Errorf("settings: record the github app replacement: %w", err)
+	}
+	rows, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("settings: record the github app replacement: %w", err)
+	}
+	if rows == 0 {
+		return ErrGitHubAppChanged
 	}
 
 	return nil

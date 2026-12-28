@@ -14,6 +14,7 @@ type githubAppVerifier struct {
 		Verify(ctx context.Context, appID int64, privateKeyPEM string) (github.AppIdentity, error)
 		VerifyClientID(ctx context.Context, clientID, privateKeyPEM string) (github.AppIdentity, error)
 		InstallationPermissions(ctx context.Context, appID int64, privateKeyPEM string, installationID int64) (github.InstallationGrant, error)
+		AccountType(ctx context.Context, login string) (string, error)
 	}
 }
 
@@ -55,4 +56,14 @@ func (v githubAppVerifier) InstallationPermissions(ctx context.Context, appID in
 	}
 
 	return api.InstallationGrant{Permissions: got.Permissions, SettingsURL: got.SettingsURL, AccountType: got.AccountType}, nil
+}
+
+// AccountType reads whether a login is a person or an organization.
+func (v githubAppVerifier) AccountType(ctx context.Context, login string) (string, error) {
+	got, err := v.inner.AccountType(ctx, login)
+	if err != nil {
+		return "", errors.Join(api.ErrGitHubAppUnreachable, err)
+	}
+
+	return got, nil
 }

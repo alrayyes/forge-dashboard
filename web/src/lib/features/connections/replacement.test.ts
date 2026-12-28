@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import {
   goneSentence,
+  offGitHub,
   rememberReplaced,
   replacedNotice,
   replacementOf,
@@ -17,6 +18,7 @@ const json = (body: unknown, code = 200) =>
 
 const replacement = {
   oldAppGone: false,
+  oldAppMissing: false,
   owner: 'octo-demo',
   ownerType: 'User',
   deleteUrl: 'https://github.com/settings/apps/demo-forge-board/advanced',
@@ -45,6 +47,7 @@ describe('replacementOf', () => {
   test('reads an unfinished replacement', () => {
     expect(replacementOf(replacement)).toEqual({
       oldAppGone: false,
+      oldAppMissing: false,
       owner: 'octo-demo',
       organization: false,
       deleteUrl: replacement.deleteUrl,
@@ -55,6 +58,16 @@ describe('replacementOf', () => {
     for (const raw of [null, undefined, 'x', { owner: 'a' }]) {
       expect(replacementOf(raw)).toBeNull();
     }
+  });
+  test('counts an app GitHub no longer has as off GitHub', () => {
+    expect(offGitHub(replacementOf(replacement))).toBe(false);
+    expect(
+      offGitHub(replacementOf({ ...replacement, oldAppMissing: true })),
+    ).toBe(true);
+    expect(offGitHub(replacementOf({ ...replacement, oldAppGone: true }))).toBe(
+      true,
+    );
+    expect(offGitHub(null)).toBe(false);
   });
   test('offers only https links', () => {
     const read = replacementOf({

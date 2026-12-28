@@ -9,6 +9,7 @@
     name,
     gone,
     busy = false,
+    finishing = false,
     disabled = false,
     removeButton = $bindable(),
     onfinish,
@@ -19,6 +20,7 @@
     // The old app is no longer on GitHub.
     gone: boolean;
     busy?: boolean;
+    finishing?: boolean;
     disabled?: boolean;
     removeButton?: HTMLButtonElement;
     onfinish: () => void;
@@ -46,14 +48,16 @@
         <ConnectionButton
           variant="primary"
           label="Finish replacing"
-          busyLabel="Finish replacing"
+          busyLabel="Checking…"
+          busy={finishing}
+          keepFocus
           {disabled}
           onclick={onfinish}
         />
         <ConnectionButton
           label="Remove saved app"
           busyLabel="Remove saved app"
-          {disabled}
+          disabled={disabled || finishing}
           bind:element={removeButton}
           onclick={onremove}
         />
