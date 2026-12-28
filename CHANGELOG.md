@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.37.0](https://github.com/alrayyes/forge-dashboard/compare/v26.36.0...v26.37.0) (2026-12-28)
+
+
+### Features
+
+* **web:** filter lists to what needs me ([#8952](https://github.com/alrayyes/forge-dashboard/issues/8952)) ([21ed9f7](https://github.com/alrayyes/forge-dashboard/commit/21ed9f75788d56351c6543e5917e8af73ab3bc9a))
+
 ## [26.36.0](https://github.com/alrayyes/forge-dashboard/compare/v26.35.0...v26.36.0) (2026-12-28)
 
 
