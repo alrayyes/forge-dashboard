@@ -151,7 +151,7 @@ label-filter-chips.spec.ts,9.479,10,5,A,web/src/lib/label-filter.test.ts,4.7
 label-in-name.spec.ts,2.31,7,6,A,,0.3
 label-multi-select.spec.ts,10.224,6,4,A,web/src/lib/label-multi-select.component.ts (proven),3.4
 landscape-first-row.spec.ts,14.905,6,5,A,,2.5
-legal.spec.ts,45.119,13,6,C,web/src/lib/legal-back.test.ts,24.3
+legal.spec.ts,14.9,5,2,C,web/src/lib/legal-back.test.ts,8.9
 linked-pill-progress.spec.ts,18.284,4,3,A,web/src/lib/linked-pill-model.test.ts,4.6
 linked-pull-request-pipeline.spec.ts,11.827,11,3,C,,8.6
 linked-pull-requests.spec.ts,9.406,16,7,C,web/src/lib/linked-pull-requests.test.ts,5.3
