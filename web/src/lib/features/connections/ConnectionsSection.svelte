@@ -34,6 +34,7 @@
 <ConnectionsCards
   bind:forgejoUrl={form.forgejoUrl}
   savedSettings={form.savedSettings}
+  readFailed={form.readFailed}
   setupFacts={form.setupFacts}
   setupFactsFailed={form.setupFactsFailed}
   signInReturn={form.signInReturn}

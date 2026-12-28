@@ -5,10 +5,11 @@ request's branch, not main, so it has to merge after it.
 
 ## Spot a stack
 
-A stack shows as one group on the Pull requests list. Its header says how big it
-is, such as **Stack of 3**, then the repository, the base branch, how many are
-open and one CI state for the whole stack: failed if any member failed, else
-running, waiting or passed. Press the ⓘ in the header for how a stack merges.
+A stack shows as one group on the Pull requests list, in a box with a bar down
+its left side. Its header says how big it is, such as **Stack of 3**, then the
+repository, the base branch, how many are open and one CI state for the whole
+stack: failed if any member failed, else running, waiting or passed. Press the
+ⓘ in the header for how a stack merges.
 
 Under the header, the pull requests are numbered steps, bottom first. A filter
 that matches any one of them keeps the whole stack on screen, mutes the rest and

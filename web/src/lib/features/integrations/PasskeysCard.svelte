@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
+  import LoadingRows from "#lib/LoadingRows.svelte";
   import type { Schema } from "../../data/api.js";
   import { goToSignIn } from "../../data/sign-in.js";
   import { PASSKEY_REQUIRED, session } from "../../session-state.svelte.js";
@@ -29,6 +30,8 @@
   let passkeyStatus = $state("");
   let passkeyStatusKind = $state<"" | "error" | "ok">("");
   let passkeysLoaded = $state(false);
+  let passkeysFailed = $state(false);
+  const reading = $derived(!passkeysLoaded && !passkeysFailed);
   // A forge session may only add the first passkey, so the button stays locked
   // until the list is known to be empty.
   const addPasskeyLocked = $derived(
@@ -295,13 +298,14 @@
 
   onMount(() => {
     loadPasskeys().catch((err) => {
+      passkeysFailed = true;
       passkeyStatus = err.message || "Could not load passkeys.";
       passkeyStatusKind = "error";
     });
   });
 </script>
 
-<div class="card" id="passkeys">
+<div class="card" id="passkeys" aria-busy={reading ? "true" : undefined}>
   <h2>Passkeys</h2>
   <p class="hint">
     Every passkey that can sign in to this account &mdash; add one per device
@@ -341,6 +345,9 @@
     <p class="status error" id="passkey-label-error" role="alert">
       {passkeyLabelError}
     </p>
+  {/if}
+  {#if reading}
+    <LoadingRows message="Loading passkeys…" />
   {/if}
   <ul class="entry-list" id="passkey-list">
     {#each passkeys as key (key.id)}

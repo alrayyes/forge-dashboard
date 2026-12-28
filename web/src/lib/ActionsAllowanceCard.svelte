@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
+  import LoadingRows from "#lib/LoadingRows.svelte";
   import {
     type AllowanceAccount,
     allowanceRow,
@@ -7,17 +8,23 @@
   } from "#lib/actions-allowance.js";
 
   // What is left of each GitHub account's included Actions use (#8764). No
-  // account, as with no GitHub App, draws no card.
+  // account, as with no GitHub App, draws no card. Only the answer says
+  // whether there is one, so the card waits with a placeholder while a board
+  // with a GitHub connection is asking (#8986).
   let {
     after,
+    offered,
     signedOut,
   }: {
+    // Whether a connected forge can have an allowance.
+    offered: boolean;
     // The dashboard answer to read after; undefined while that read is pending.
     after: string | null | undefined;
     signedOut: () => void;
   } = $props();
 
   let accounts = $state.raw<AllowanceAccount[]>();
+  let failed = $state(false);
   let asked = 0;
 
   async function load() {
@@ -28,6 +35,7 @@
     // A failed read keeps what an earlier one brought. With nothing read yet
     // there is no card: only an account in the answer says one belongs here.
     if (read.kind === "ready") accounts = read.accounts;
+    failed = read.kind === "failed";
   }
 
   $effect(() => {
@@ -35,19 +43,30 @@
     untrack(load);
   });
 
+  const pending = $derived(
+    offered && after !== undefined && accounts === undefined && !failed,
+  );
   const rows = $derived(
     (accounts ?? []).map((a) => ({ account: a.account, ...allowanceRow(a) })),
   );
 </script>
 
-{#if rows.length}
+{#snippet heading()}
+  <h2>GitHub Actions allowance</h2>
+  <p class="hint">
+    What's left of the Actions use that comes free with each GitHub plan. GitHub
+    counts it in dollars. Public repositories and your own runners don't use it.
+  </p>
+{/snippet}
+
+{#if pending}
+  <div class="card waiting" aria-busy="true">
+    {@render heading()}
+    <LoadingRows message="Loading the GitHub Actions allowance…" />
+  </div>
+{:else if rows.length}
   <div class="card">
-    <h2>GitHub Actions allowance</h2>
-    <p class="hint">
-      What's left of the Actions use that comes free with each GitHub plan.
-      GitHub counts it in dollars. Public repositories and your own runners
-      don't use it.
-    </p>
+    {@render heading()}
 
     <!-- list-style: none drops list semantics in WebKit without the role. -->
     <ul class="allowance" role="list">
@@ -89,6 +108,20 @@
 {/if}
 
 <style>
+  /* The whole card waits: an answer with no account takes it away again. The
+     status line stays in the accessibility tree, so its words are heard. */
+  .waiting {
+    visibility: hidden;
+    animation: waited 0s 0.2s forwards;
+  }
+  .waiting :global([role="status"]) {
+    visibility: visible;
+  }
+  @keyframes waited {
+    to {
+      visibility: visible;
+    }
+  }
   .allowance {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -1,15 +1,42 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { openActionsDialog } from './actions-dialog-helper';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { test } from './server-fixture';
+import { afterEach } from 'vitest';
+import {
+  allowedActionsFixture,
+  outputFor,
+  type StandInPR,
+} from '../../../tests/allowed-actions-stand-in';
+import { dashboardBody } from '../../../tests/dashboard-body-helper';
+import capabilities from '../../../tests/generated/forge-capabilities.json';
+import {
+  AxeBuilder,
+  expect,
+  openActionsDialog,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
 
 // A pull request's own choice about the dashboard updating its branch for it:
 // the switch in the details dialog, the reason when it can't apply, and the
 // row's marker. The server decides and stores the state (the Go tests prove
 // the rules); this proves the page shows what it is given and sends the
-// change.
+// change. Moved whole from tests/pr-auto-update.spec.ts (#5931): the page only
+// reads and writes what a stand-in server answers.
+
+// `forge-health-helper` imports Playwright, so the entry is built here.
+const forgeHealth = (forge: keyof typeof capabilities.forges) => ({
+  forge,
+  reachable: true,
+  repoCount: 1,
+  capabilities: { ...capabilities.forges[forge] },
+});
+
+class NoStream {
+  addEventListener() {}
+  removeEventListener() {}
+  close() {}
+}
+
+afterEach(() => document.documentElement.removeAttribute('data-theme'));
 
 type AutoUpdate = {
   enabled: boolean;
@@ -47,6 +74,37 @@ function makePR(
   };
 }
 
+// What the server adds to a pull request, looked up in its own generated table,
+// for whatever the mock leaves out. The e2e fixtures did the same to every
+// mocked snapshot.
+function answered(pr: Record<string, unknown>) {
+  const raw = pr as unknown as StandInPR;
+  const answer = () => outputFor(allowedActionsFixture, raw);
+  return {
+    allowedActions: structuredClone(answer().allowedActions),
+    status: structuredClone(answer().status),
+    kind: answer().kind,
+    ...pr,
+    outOfDate: outputFor(allowedActionsFixture, {
+      forge: 'github',
+      behind: raw.behind,
+      empty: raw.empty,
+    }).outOfDate,
+  };
+}
+
+// The body of the read and of the refresh.
+const snapshotBody = (pr: Record<string, unknown>, generatedAt?: string) =>
+  JSON.stringify(
+    dashboardBody({
+      generatedAt: generatedAt ?? new Date().toISOString(),
+      forges: [forgeHealth('github')],
+      pullRequests: [answered(pr)],
+      issues: [],
+      readIntervalSeconds: 30,
+    }),
+  );
+
 // Serves one pull request whose state the spec changes, the way the server
 // would after a write, and records what the page posted.
 async function serve(
@@ -67,34 +125,21 @@ async function serve(
     refreshes?: number;
   },
 ) {
-  await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
+  // No live stream: the page draws what the read answered.
+  window.EventSource = NoStream as unknown as typeof EventSource;
   // The read and the refresh the page asks for after a change both get the
   // current state.
   const snapshot = (route: Route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(
-        dashboardBody({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [state.pr],
-          issues: [],
-        }),
-      ),
+      body: snapshotBody(state.pr),
     });
   await page.route('**/api/v1/dashboard*', snapshot);
   await page.route('**/api/v1/dashboard/refresh*', async (route) => {
     const index = state.refreshes ?? 0;
     state.refreshes = index + 1;
-    const body = JSON.stringify(
-      dashboardBody({
-        generatedAt: state.refreshStamp?.(index) ?? new Date().toISOString(),
-        forges: [forgeHealth('github')],
-        pullRequests: [state.pr],
-        issues: [],
-      }),
-    );
+    const body = snapshotBody(state.pr, state.refreshStamp?.(index));
     await state.refreshDelay?.(index);
     return route.fulfill({
       status: 200,
@@ -137,7 +182,10 @@ test.describe('A pull request can have its own automatic branch update', () => {
     await expect(box).toBeChecked();
     await expect(dialog.getByText("Follows the repo's setting.")).toBeVisible();
     await expect(
-      dialog.getByRole('button', { name: "Use the repo's setting" }),
+      dialog.getByRole('button', {
+        name: "Use the repo's setting",
+        exact: false,
+      }),
     ).toHaveCount(0);
   });
 
@@ -528,8 +576,6 @@ test.describe('A pull request can have its own automatic branch update', () => {
 
   test(`has no axe-core violations with the box on, own choice and unavailable, light and dark at every width`, async ({
     page,
-    context,
-    baseURL,
   }) => {
     for (const theme of ['light', 'dark']) {
       for (const viewport of [
@@ -537,9 +583,8 @@ test.describe('A pull request can have its own automatic branch update', () => {
         { width: 390, height: 800 },
       ]) {
         await test.step(`${theme} ${viewport.width}px`, async () => {
-          await context.addCookies([
-            { name: 'forge-board-theme', value: theme, url: baseURL ?? '' },
-          ]);
+          // What app.html sets from the theme cookie before the app starts.
+          document.documentElement.setAttribute('data-theme', theme);
 
           await page.setViewportSize(viewport);
 

@@ -237,6 +237,46 @@ func TestActionsAllowance_SaysWhyAFigureIsMissing(t *testing.T) {
 	}
 }
 
+// unansweringSource is a forge that never answers its first read.
+type unansweringSource struct{}
+
+func (unansweringSource) Forge() dashboard.Forge { return dashboard.ForgeGitHub }
+
+func (unansweringSource) Fetch(ctx context.Context) dashboard.Result {
+	<-ctx.Done()
+
+	return dashboard.Result{Health: dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub}}
+}
+
+// With no installation to show, the empty answer needs nothing from a forge, so
+// a page isn't left holding a place for a card that then goes.
+func TestActionsAllowance_WithNoInstallationToShowAnswersWithoutTheForge(t *testing.T) {
+	t.Parallel()
+
+	verifier := grantVerifier{fakeAppVerifier: &fakeAppVerifier{}}
+	srv, service, _, store := newTestServerWithSettingsStore(t, noSources, false, 0, inUse(verifier), func(d *api.Deps) {
+		d.ActionsBilling = &fakeBilling{}
+		d.FirstLoadWait = time.Minute
+	})
+	service.Ensure(t.Context(), []dashboard.Source{unansweringSource{}})
+	cookie, _, _ := registerViaRealCeremony(t, srv)
+	saveInstallations(t, store, connected(1, "org-1"))
+	_, err := store.SetInstallationHidden(t.Context(), 1, true)
+	require.NoError(t, err)
+
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+allowanceURL, nil)
+	require.NoError(t, err)
+	req.AddCookie(cookie)
+	resp, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	defer func() { _ = resp.Body.Close() }()
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+
+	assert.Empty(t, decodeAllowance(t, resp.Body).Accounts)
+}
+
 func TestActionsAllowance_WithoutAnAppHasNoAccounts(t *testing.T) {
 	t.Parallel()
 

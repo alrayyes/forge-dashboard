@@ -210,6 +210,15 @@ function pull(
   });
 }
 
+// The server's facts about that stack, the same on both but the position.
+const stackStep = (position: number) => ({
+  position,
+  size: 2,
+  id: 's146',
+  members: [146, 147],
+  state: 'success',
+});
+
 const PULL_REQUESTS = [
   pull(142, 'feat: keep repo and author filters scoped to the active forge', {
     ci: 'success',
@@ -252,6 +261,29 @@ const PULL_REQUESTS = [
     kind: 'dependency',
     author: 'renovate[bot]',
     labels: [{ name: 'dependencies', color: '0366d6' }],
+  }),
+  // The same update in a second repository, which the Bots page boxes as one
+  // group.
+  pull(17, 'chore(deps): update dependency vite to v8.1.0', {
+    repo: 'example-org/docs-site',
+    ci: 'success',
+    kind: 'dependency',
+    author: 'renovate[bot]',
+    labels: [{ name: 'dependencies', color: '0366d6' }],
+  }),
+  // A stack of two, boxed on the Pull requests page.
+  pull(146, 'feat: read the settings from one place', {
+    ci: 'success',
+    createdAt: daysAgo(0.4),
+    stack: stackStep(1),
+    stackChildren: [147],
+  }),
+  pull(147, 'feat: show the settings on their own page', {
+    ci: 'success',
+    createdAt: daysAgo(0.3),
+    stack: stackStep(2),
+    stackedOn: { number: 146, url: `https://github.com/${GH_APP}/pull/146` },
+    baseBranch: 'feat/settings',
   }),
   pull(41, 'Bump astro from 5.2.0 to 5.3.1', {
     repo: 'example-org/docs-site',

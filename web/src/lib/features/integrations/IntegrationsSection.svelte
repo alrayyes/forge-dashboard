@@ -1,6 +1,7 @@
 <script lang="ts">
   import { fromAction } from "svelte/attachments";
   import { onMount } from "svelte";
+  import LoadingRows from "#lib/LoadingRows.svelte";
   import type { Schema } from "../../data/api.js";
   import { goToSignIn } from "../../data/sign-in.js";
   import { reserveButtons } from "../../reserve-buttons.js";
@@ -27,6 +28,9 @@
 
   // ---- API tokens ----
   let apiTokens = $state<ApiToken[]>([]);
+  let tokensLoaded = $state(false);
+  let tokensFailed = $state(false);
+  const readingTokens = $derived(!tokensLoaded && !tokensFailed);
   let tokenLabel = $state("");
   let tokenRevealValue = $state("");
   let tokenRevealVisible = $state(false);
@@ -74,6 +78,7 @@
       .then((tokens: ApiToken[] | null) => {
         if (!tokens) return;
         apiTokens = tokens;
+        tokensLoaded = true;
       });
   }
 
@@ -188,13 +193,18 @@
   onMount(() => {
     mcpUrl = `${window.location.origin}/api/v1/mcp`;
     loadTokens().catch((err) => {
+      tokensFailed = true;
       tokenStatus = err.message || "Could not load API tokens.";
       tokenStatusKind = "error";
     });
   });
 </script>
 
-<div class="card" id="api-tokens">
+<div
+  class="card"
+  id="api-tokens"
+  aria-busy={readingTokens ? "true" : undefined}
+>
   <h2>API tokens</h2>
   <p class="hint">
     A Bearer credential a script can use instead of a browser's passkey session
@@ -269,6 +279,9 @@
       here if it leaks.
     </p>
   </div>
+  {#if readingTokens}
+    <LoadingRows message="Loading API tokens…" />
+  {/if}
   <ul class="entry-list" id="api-token-list">
     {#each apiTokens as tok (tok.id)}
       <li>
@@ -300,7 +313,11 @@
       </li>
     {/each}
   </ul>
-  <p class="empty-state" id="api-token-empty" hidden={apiTokens.length > 0}>
+  <p
+    class="empty-state"
+    id="api-token-empty"
+    hidden={!tokensLoaded || apiTokens.length > 0}
+  >
     No API tokens yet.
   </p>
   <fieldset class="mcp-help">

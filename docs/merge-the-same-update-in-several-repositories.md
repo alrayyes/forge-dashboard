@@ -2,7 +2,7 @@
 
 When a bot opens the same pull request in two or more repositories, with the
 same title and on the same forge, the Bots page shows them as one group marked
-**Same title**.
+**Same title**, in a box with a bar down its left side.
 
 ## Read the group
 

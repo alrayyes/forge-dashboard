@@ -93,3 +93,28 @@ test('there is no command to copy before a token is generated', async () => {
   await expect.element(page.getByText('No API tokens yet.')).toBeVisible();
   await expect.element(copyCommand()).not.toBeInTheDocument();
 });
+
+test('the token list holds a placeholder, not "none yet", while read', async () => {
+  window.fetch = (() =>
+    new Promise<Response>(() => {})) as unknown as typeof fetch;
+  await render(IntegrationsSection);
+  const card = document.getElementById('api-tokens') as HTMLElement;
+  expect(card.getAttribute('aria-busy')).toBe('true');
+  expect(card.querySelector('[data-testid="list-skeleton"]')).toBeTruthy();
+  await expect.element(page.getByText('No API tokens yet.')).not.toBeVisible();
+  await expect
+    .element(page.getByText('Loading API tokens…'))
+    .toBeInTheDocument();
+});
+
+test('a list that cannot be read drops its placeholder', async () => {
+  window.fetch = (() => json({}, 500)) as unknown as typeof fetch;
+  await render(IntegrationsSection);
+  await expect
+    .element(page.getByText('could not load api tokens (500)'))
+    .toBeVisible();
+  const card = document.getElementById('api-tokens') as HTMLElement;
+  expect(card.getAttribute('aria-busy')).toBeNull();
+  expect(card.querySelector('[data-testid="list-skeleton"]')).toBeNull();
+  await expect.element(page.getByText('No API tokens yet.')).not.toBeVisible();
+});

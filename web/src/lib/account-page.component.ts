@@ -3,6 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import Account from '../routes/(app)/account/+page.svelte';
+import { AXE_TAGS } from './dialog-axe';
 import { PASSKEY_REQUIRED, session } from './session-state.svelte.js';
 
 // The Account page: who is signed in and the ways back in (#8449).
@@ -561,4 +562,48 @@ test('once notifications are on the box is gone and the card says so', async () 
 test('an unlinked Forgejo is offered nothing', async () => {
   await open({ settings: { ...FORGEJO, forgejoOAuthConnected: false } });
   expect(document.body.textContent).not.toContain(OFFER);
+});
+
+// ---- While the page reads (#8986) ----
+
+const busyCard = (id: string) =>
+  document.querySelector(`#${id}[aria-busy="true"]`);
+const loading = () =>
+  [...document.querySelectorAll('[role="status"]')]
+    .map((el) => el.textContent?.trim())
+    .filter((t) => t?.startsWith('Loading'));
+
+test('each card holds a placeholder while its read is pending', async () => {
+  session.kind = 'passkey';
+  window.fetch = (() =>
+    new Promise<Response>(() => {})) as unknown as typeof fetch;
+  await render(Account);
+  for (const id of ['signed-in', 'passkeys', 'linked-accounts']) {
+    expect(busyCard(id), id).toBeTruthy();
+    expect(
+      busyCard(id)?.querySelector('[data-testid="list-skeleton"]'),
+      id,
+    ).toBeTruthy();
+  }
+  await expect
+    .poll(loading)
+    .toEqual([
+      'Loading who is signed in…',
+      'Loading passkeys…',
+      'Loading linked accounts…',
+    ]);
+  const result = await axe.run(document.body, {
+    runOnly: { type: 'tag', values: AXE_TAGS },
+  });
+  expect(result.violations.map((v) => v.id)).toEqual([]);
+});
+
+test('a read that fails leaves no placeholder behind', async () => {
+  session.kind = 'passkey';
+  window.fetch = (() => json({}, 500)) as unknown as typeof fetch;
+  await render(Account);
+  await expect
+    .poll(() => document.querySelectorAll('[aria-busy="true"]').length)
+    .toBe(0);
+  expect(document.querySelector('[data-testid="list-skeleton"]')).toBeNull();
 });

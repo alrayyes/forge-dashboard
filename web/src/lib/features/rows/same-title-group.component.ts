@@ -125,7 +125,7 @@ test('with nothing to merge the button stays, says why and does nothing', () => 
   expect(asked).toEqual([]);
 });
 
-test('the header is shaded and the group is closed off from what follows', () => {
+test('the group is shaded and closed off from what follows', () => {
   const style = document.head.appendChild(document.createElement('style'));
   style.textContent =
     ':root { --surface-sunken: rgb(1, 2, 3); --border-strong: rgb(4, 5, 6); }';
@@ -134,8 +134,7 @@ test('the header is shaded and the group is closed off from what follows', () =>
   draw(group(member(1), member(2)), member(3) as unknown as Part);
 
   const found = list.querySelector('.same-title-group') as HTMLElement;
-  const head = found.querySelector('.stack-head') as HTMLElement;
-  expect(getComputedStyle(head).backgroundColor).toBe('rgb(1, 2, 3)');
+  expect(getComputedStyle(found).backgroundColor).toBe('rgb(1, 2, 3)');
   expect(getComputedStyle(found).borderBottom).toBe('1px solid rgb(4, 5, 6)');
   style.remove();
 });

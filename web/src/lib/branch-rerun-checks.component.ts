@@ -1,17 +1,79 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { actionError } from './action-error-helper';
-import { factsOf } from './check-facts';
-import { type CheckRow, pushChecks, serveChecks } from './checks-feed-helper';
-import { PIPELINE } from './ci-pill-name-helper';
-import { installFakeStream, pushStream } from './fake-stream-helper';
-import { forgeHealth } from './forge-health-helper';
-import { branchFields } from './nav-counts-helper';
-import { test } from './server-fixture';
-import { showEveryCheck } from './show-every-check';
+import { actionError } from '../../../tests/action-error-helper';
+import {
+  allowedActionsFixture,
+  installAllowedActionsStandIn,
+  outputFor,
+} from '../../../tests/allowed-actions-stand-in';
+import { factsOf } from '../../../tests/check-facts';
+import type { CheckRow } from '../../../tests/checks-feed-helper';
+import * as checksFeed from '../../../tests/checks-feed-helper';
+import { PIPELINE } from '../../../tests/ci-pill-name-helper';
+import * as stream from '../../../tests/fake-stream-helper';
+import capabilities from '../../../tests/generated/forge-capabilities.json';
+import * as everyCheck from '../../../tests/show-every-check';
+import {
+  AxeBuilder,
+  expect,
+  onHarness,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
 
 // The Main branches pipeline dialog offers "Rerun failed checks" on a failed
-// branch, as the pull request dialog does.
+// branch, as the pull request dialog does. Moved whole from
+// tests/branch-rerun-checks.spec.ts (#5931): the page only reads what a
+// stand-in server answers. The harness gives the test bodies the part of
+// Playwright's API they were written in.
+
+const serveChecks = onHarness(checksFeed.serveChecks);
+const pushChecks = onHarness(checksFeed.pushChecks);
+const installFakeStream = onHarness(stream.installFakeStream);
+const pushStream = onHarness(stream.pushStream);
+const showEveryCheck = onHarness(everyCheck.showEveryCheck);
+
+// `forge-health-helper` imports Playwright, so the entry is built here, the way
+// that helper builds it for GitHub and Forgejo.
+function forgeHealth(
+  forge: 'github' | 'forgejo',
+  over: Record<string, unknown> = {},
+) {
+  const { restBudget, ...rest } = over;
+  return {
+    forge,
+    reachable: true,
+    repoCount: 1,
+    capabilities: { ...capabilities.forges[forge] },
+    ...rest,
+    ...(restBudget
+      ? {
+          rateLimits: [
+            {
+              name: 'rest',
+              ...(restBudget as object),
+              ...(forge === 'github'
+                ? {
+                    helpUrl:
+                      'https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api',
+                  }
+                : {}),
+            },
+          ],
+        }
+      : {}),
+  };
+}
+
+// What tests/fixtures.ts and tests/server-fixture.ts set up for every page: the
+// stand-in for the server's `allowedActions`, the Related section open and the
+// filters left open.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    installAllowedActionsStandIn(allowedActionsFixture, outputFor);
+    localStorage.setItem('related-band-open', 'true');
+    localStorage.setItem('forge-board-filters-open', 'yes');
+  });
+});
 
 function branch(status: 'failed' | 'passed', running = 0) {
   const failed = status === 'failed';
@@ -73,7 +135,7 @@ async function poll(page: Page) {
   const panel = opened.get(page);
   if (!panel) throw new Error('open the panel first');
   await pushStream(page, {
-    ...branchFields(snapshot(panel.status, panel.state)),
+    mainBranches: snapshot(panel.status, panel.state),
   });
 }
 
@@ -105,11 +167,19 @@ async function openPanel(
     return state.checks;
   });
   await page.goto('/');
-  await page.locator('.ci-slot').getByRole('button', PIPELINE).click();
+  // The pill's name changes when the checks are warmed, so a click that goes
+  // by name can lose it on the way. Press the element that was found.
+  await page
+    .locator('.ci-slot')
+    .getByRole('button', PIPELINE)
+    .evaluate((el) => {
+      el.focus();
+      el.click();
+    });
   const dialog = page.getByRole('dialog', { name: /pipeline/i });
   await expect(dialog.getByRole('listitem')).toHaveCount(state.checks.length);
   // Mounted empty so it can be announced, and must not show until it speaks.
-  await expect(page.getByTestId('rerun-redraw-note')).toBeHidden();
+  await expect(page.locator('[data-testid="rerun-redraw-note"]')).toBeHidden();
   return dialog;
 }
 
@@ -712,11 +782,15 @@ test.describe('main branches rerun failed checks', () => {
       checks: failedCheck,
       forges,
     });
-    const pageNote = page.getByTestId('rerun-redraw-note');
-    const dialogNote = dialog.getByTestId('rerun-redraw-note-dialog');
+    const pageNote = page.locator('[data-testid="rerun-redraw-note"]');
+    const dialogNote = dialog.locator(
+      '[data-testid="rerun-redraw-note-dialog"]',
+    );
     await expect(dialogNote).toBeHidden();
 
-    // The redraw walks each control's node; make that throw.
+    // The redraw walks each control's node; make that throw. Only a control's:
+    // this page shares its realm with the harness, which reads the same
+    // property to look at the notes.
     await page.evaluate(() => {
       const real = Object.getOwnPropertyDescriptor(
         Node.prototype,
@@ -725,24 +799,30 @@ test.describe('main branches rerun failed checks', () => {
       (window as unknown as { __real: PropertyDescriptor }).__real = real;
       Object.defineProperty(Node.prototype, 'isConnected', {
         configurable: true,
-        get() {
-          throw new Error('draw failed');
+        get(this: Node) {
+          if (this instanceof Element && this.matches('.pipeline-rerun'))
+            throw new Error('draw failed');
+          return real.get?.call(this);
         },
       });
     });
-    await poll(page);
-    await expect(pageNote).toBeVisible();
-    await expect(pageNote).toContainText('could not be updated');
-    await expect(dialogNote).toBeVisible();
-    await expect(dialogNote).toContainText('could not be updated');
-
-    await page.evaluate(() => {
-      Object.defineProperty(
-        Node.prototype,
-        'isConnected',
-        (window as unknown as { __real: PropertyDescriptor }).__real,
-      );
-    });
+    // Put back whatever happens: a failure here would otherwise leave it
+    // throwing for every later test.
+    try {
+      await poll(page);
+      await expect(pageNote).toBeVisible();
+      await expect(pageNote).toContainText('could not be updated');
+      await expect(dialogNote).toBeVisible();
+      await expect(dialogNote).toContainText('could not be updated');
+    } finally {
+      await page.evaluate(() => {
+        Object.defineProperty(
+          Node.prototype,
+          'isConnected',
+          (window as unknown as { __real: PropertyDescriptor }).__real,
+        );
+      });
+    }
     await poll(page);
     await expect(pageNote).toBeHidden();
     await expect(dialogNote).toBeHidden();

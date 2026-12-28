@@ -3,7 +3,7 @@ import { branchSubject, createBranchRerun } from './branch-rerun';
 
 // The rerun control's own bookkeeping: several controls for one repository, a
 // control that left the page, and a lock no draw has seen yet. What it looks
-// like inside the pipeline dialog is tests/branch-rerun-checks.spec.ts.
+// like inside the pipeline dialog is branch-rerun-checks.component.ts.
 
 const TARGET = { forge: 'github', fullName: 'acme/app' };
 

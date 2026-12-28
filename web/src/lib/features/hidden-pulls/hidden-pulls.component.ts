@@ -624,3 +624,32 @@ test('at 1280px the group lines up with the open rows', async () => {
   rows.destroy();
   region.remove();
 });
+
+test('the opened group holds a placeholder while the hidden ones are read', async () => {
+  const page = draw();
+  vi.stubGlobal('fetch', () => new Promise(() => {}));
+  page.state.sync(2);
+  page.toggle().click();
+  flushSync();
+  expect(page.panel().getAttribute('aria-busy')).toBe('true');
+  expect(
+    page.panel().querySelector('[data-testid="list-skeleton"]'),
+  ).toBeTruthy();
+  await vi.waitFor(() =>
+    expect(page.panel().textContent).toContain('Loading hidden pull requests…'),
+  );
+});
+
+test('a hidden list that cannot be read drops its placeholder', async () => {
+  const page = draw();
+  vi.stubGlobal('fetch', async () => new Response(null, { status: 500 }));
+  page.state.sync(2);
+  page.toggle().click();
+  flushSync();
+  await vi.waitFor(() =>
+    expect(page.panel().getAttribute('aria-busy')).toBeNull(),
+  );
+  expect(
+    page.panel().querySelector('[data-testid="list-skeleton"]'),
+  ).toBeNull();
+});

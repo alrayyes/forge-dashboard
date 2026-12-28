@@ -10,7 +10,7 @@ advisories-dialog-cached-list.spec.ts,3.413,2,0,C,web/src/lib/advisories-dialog.
 ambiguous-action-outcome.spec.ts,10.916,7,4,A,,4.7
 armed-row-large-text.spec.ts,5.409,3,3,A,,0.0
 armed-wait-reason.spec.ts,4.019,4,1,C,,3.0
-audit-log.spec.ts,36.977,34,20,A,web/src/lib/audit-log-facets.test.ts;web/src/lib/audit-log-query.test.ts;web/src/lib/audit-log-read.test.ts;web/src/lib/audit-log-view.test.ts,15.2
+audit-log.spec.ts,10.4,5,0,C,web/src/lib/audit-log-facets.test.ts;web/src/lib/audit-log-query.test.ts;web/src/lib/audit-log-read.test.ts;web/src/lib/audit-log-view.test.ts;web/src/lib/AuditLog.component.ts (proven);web/src/lib/AuditLog-look.component.ts (proven);web/src/lib/AuditLog-targets.component.ts (proven),10.4
 auth-single-user.spec.ts,15.687,16,3,C,,12.7
 auth.spec.ts,0.883,2,2,A,,0.0
 author-choices-per-forge.spec.ts,5.459,3,1,C,,3.6
@@ -27,7 +27,7 @@ behind-fix-button.spec.ts,7.998,8,4,A,,4.0
 board-title-width.spec.ts,8.001,5,5,A,,0.0
 bot-rebase-all-left-out.spec.ts,11.501,5,2,C,web/src/lib/bot-rebase-all.test.ts,6.9
 bot-rebase-all.spec.ts,26.146,25,14,A,web/src/lib/bot-rebase-all.test.ts,11.5
-bot-rebase-pickup.spec.ts,13.135,12,2,C,,10.9
+bot-rebase-pickup.spec.ts,13.135,2,1,A,,6.6
 bot-row-rebase.spec.ts,7.886,8,2,C,,5.9
 bots-page.spec.ts,15.531,9,4,C,,8.6
 bottom-nav-focus-order.spec.ts,1.652,3,3,A,,0.0
@@ -36,7 +36,6 @@ bottom-nav-footer.spec.ts,0.788,1,0,C,,0.8
 bottom-nav-tap.spec.ts,23.675,4,0,C,,23.7
 branch-pill-dialog-agree.spec.ts,2.925,4,2,A,,1.5
 branch-pipeline-panel-live.spec.ts,9.261,13,7,A,,4.3
-branch-rerun-checks.spec.ts,12.43,23,9,C,,7.6
 branches-insights-from-snapshot.spec.ts,1.665,1,1,A,,0.0
 branches-load-failure.spec.ts,2.014,3,1,C,,1.3
 bulk-actions-header.spec.ts,23.003,13,13,A,web/src/lib/features/bulk-actions/bulk-actions.test.ts,0.0
@@ -229,7 +228,6 @@ placeholder-contrast.spec.ts,2.778,2,2,A,web/src/lib/placeholder-contrast.test.t
 polling-only.spec.ts,11.125,14,5,C,web/src/lib/polling-only.test.ts,7.2
 popup-focus-fallback-sites.spec.ts,4.289,7,0,C,,4.3
 pr-author-avatar.spec.ts,5.956,13,7,A,,2.7
-pr-auto-update.spec.ts,20.546,13,5,C,,12.6
 pr-details-description-scroll.spec.ts,21.686,5,5,A,,0.0
 pr-details-dialog.spec.ts,1.39,2,0,C,web/src/lib/pr-details-dialog.component.ts (proven),1.4
 pr-details-images.spec.ts,22.962,11,11,A,,0.0
@@ -249,7 +247,6 @@ pull-request-auto-merge.spec.ts,5.909,4,1,C,,4.4
 pull-request-checks.spec.ts,29.969,2,1,A,,15.0
 pull-request-close.spec.ts,18.025,18,8,C,,10.0
 pull-request-confirm.spec.ts,14.054,21,15,A,,4.0
-pull-request-dependabot-action.spec.ts,11.558,18,3,C,,9.6
 pull-request-merge-refusal.spec.ts,17.739,10,4,C,,10.6
 pull-request-merge.spec.ts,16.258,24,5,C,,12.9
 pull-request-number-filter.spec.ts,7.722,11,2,C,,6.3
@@ -336,7 +333,7 @@ show-row-clears-filters.spec.ts,1.57,2,0,C,,1.6
 signin-expired-banner.spec.ts,0.516,1,0,C,,0.5
 stable-rows.spec.ts,16.41,28,17,A,web/src/lib/data/stable-rows.test.ts,6.4
 stacked-auto-merge-lock.spec.ts,0.621,1,0,C,,0.6
-stacked-prs.spec.ts,13.571,8,4,A,,6.8
+stacked-prs.spec.ts,13.571,9,5,A,,6.0
 stale-dashboard-instance.spec.ts,0.815,1,0,C,,0.8
 startup-state.spec.ts,3.367,3,2,A,,1.1
 state-rail.spec.ts,,1,1,A,web/src/lib/features/connections/state.test.ts,0.0

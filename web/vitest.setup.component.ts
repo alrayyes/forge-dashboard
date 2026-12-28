@@ -8,6 +8,18 @@ declare module 'vitest/browser' {
   }
 }
 
+// Cookies and storage outlive the file that wrote them, and Vitest orders files
+// by how they went last time. A saved author pick left behind drew a line above
+// the Insights cards once the closed items were read, and failed the layout
+// tests in whichever file came next (#9010). Each file starts with none of it.
+for (const cookie of document.cookie.split(';')) {
+  const name = cookie.split('=')[0].trim();
+  // biome-ignore lint/suspicious/noDocumentCookie: clearing test state
+  if (name) document.cookie = `${name}=; max-age=0; path=/`;
+}
+localStorage.clear();
+sessionStorage.clear();
+
 // Above phone width the list pages' filters start shut (#5896). Most tests are
 // about the filters themselves, so each starts as a reader who left them open.
 // A test about the Filters button shuts them again.
