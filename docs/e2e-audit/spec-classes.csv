@@ -27,7 +27,7 @@ behind-fix-button.spec.ts,7.998,8,4,A,,4.0
 board-title-width.spec.ts,8.001,5,5,A,,0.0
 bot-rebase-all-left-out.spec.ts,11.501,5,2,C,web/src/lib/bot-rebase-all.test.ts,6.9
 bot-rebase-all.spec.ts,26.146,25,14,A,web/src/lib/bot-rebase-all.test.ts,11.5
-bot-rebase-pickup.spec.ts,13.135,3,1,C,,8.8
+bot-rebase-pickup.spec.ts,13.135,2,1,A,,6.6
 bot-row-rebase.spec.ts,7.886,8,2,C,,5.9
 bots-page.spec.ts,15.531,9,4,C,,8.6
 bottom-nav-focus-order.spec.ts,1.652,3,3,A,,0.0

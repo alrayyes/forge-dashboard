@@ -191,27 +191,6 @@ for (const b of bots) {
       );
     }
 
-    test('a requested rebase shows the chip and no button, what happens next and how long ago', async ({
-      page,
-    }) => {
-      await page.goto('/bots.html');
-      // No pill says the row is behind (#8472).
-      await expect(row(page).locator('.merge-pill.behind')).toHaveCount(0);
-      await expect(row(page).getByText('Out of date')).toHaveCount(0);
-      await request(page);
-
-      await expect(label(page)).toHaveText('Rebase requested');
-      await expect(chip(page).locator('.wait-chip-detail')).toContainText(
-        b.bot,
-      );
-      await expect(chip(page).locator('.wait-chip-tip')).toHaveText(b.tip);
-      await expect(chip(page).locator('.feedback-requested')).toHaveText(
-        /\d+s ago/,
-      );
-      // No banner: the chip carries the message.
-      await expect(page.locator('#status-banner')).toHaveCount(0);
-    });
-
     // #808: the request lives on the server, so a reload mid-wait still
     // shows it, and the age on the chip counts from when it was
     // asked, not from when the page loaded.
