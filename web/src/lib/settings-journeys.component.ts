@@ -173,7 +173,6 @@ function forget() {
 
 beforeEach(async () => {
   forget();
-  document.documentElement.removeAttribute('data-filters-open');
   board = snapshot();
   tokens = [];
   tokenPosts = [];
