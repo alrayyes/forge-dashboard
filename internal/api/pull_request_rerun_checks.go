@@ -36,25 +36,34 @@ type rerunnableAnswer struct {
 }
 
 // heldRerunnable answers the probe from what the server already holds about the
-// pull request's head commit, and false when that can't tell (#8969). A check
-// list still current answers either way. Check facts only ever say yes. A forge
-// that sends no check events is always read.
+// pull request's head commit, and false when that can't tell (#8969). Only a
+// kept check list still current says no: a patched list can still show a job
+// running whose failure never arrived, so like the check facts it only says
+// yes. A row being read again, and a forge that sends no check events, are
+// always read.
 func heldRerunnable(deps Deps, forge, fullName string, number int) (rerunnableAnswer, bool) {
 	capabilities, _ := dashboard.CapabilitiesOf(dashboard.Forge(forge))
 	if !capabilities.ChecksViaWebhook || deps.Service == nil {
 		return rerunnableAnswer{}, false
 	}
-	kept, ok := keptPullRequestChecks(deps, forge, fullName, number)
-	if !ok {
-		kept, ok = patchedChecksFor(deps, checkSubject{Kind: subjectPullRequest, Forge: forge, FullName: fullName, Number: number})
+	// Neither list's basis carries the flag, so it is asked here.
+	if pr, ok := deps.Service.FindPullRequest(dashboard.Forge(forge), fullName, number); !ok || pr.Rechecking {
+		return rerunnableAnswer{}, false
 	}
-	switch {
-	case ok && slices.ContainsFunc(kept.Checks, dashboard.Check.RerunnableJob):
-		return rerunnableAnswer{Rerunnable: true}, true
-	case ok:
+	yes := rerunnableAnswer{Rerunnable: true}
+	if kept, ok := keptPullRequestChecks(deps, forge, fullName, number); ok {
+		if slices.ContainsFunc(kept.Checks, dashboard.Check.RerunnableJob) {
+			return yes, true
+		}
+
 		return rerunnableAnswer{Reason: dashboard.NothingToRerunOnActions}, true
-	case deps.Service.HeldFailedJob(dashboard.Forge(forge), fullName, number):
-		return rerunnableAnswer{Rerunnable: true}, true
+	}
+	patched, ok := patchedChecksFor(deps, checkSubject{Kind: subjectPullRequest, Forge: forge, FullName: fullName, Number: number})
+	if ok && slices.ContainsFunc(patched.Checks, dashboard.Check.RerunnableJob) {
+		return yes, true
+	}
+	if deps.Service.HeldFailedJob(dashboard.Forge(forge), fullName, number) {
+		return yes, true
 	}
 
 	return rerunnableAnswer{}, false

@@ -19,6 +19,20 @@ type heldRerunSource struct {
 	*keptChecksSource
 	checks []dashboard.Check
 	probed atomic.Int64
+	// reread holds a reread of the row open until it is closed.
+	reread chan struct{}
+}
+
+func (s *heldRerunSource) FetchRepo(context.Context, string, string, string) ([]dashboard.PullRequest, []dashboard.Issue, error) {
+	<-s.reread
+
+	return nil, nil, nil
+}
+
+func (s *heldRerunSource) RefreshPending(context.Context, []dashboard.PullRequestRef) (dashboard.PendingResult, error) {
+	<-s.reread
+
+	return dashboard.PendingResult{}, nil
 }
 
 func (s *heldRerunSource) Fetch(ctx context.Context) dashboard.Result {
@@ -40,10 +54,13 @@ func (s *heldRerunSource) CanRerunFailedChecks(_ context.Context, _, _ string, _
 
 func newHeldRerunFixture(t *testing.T, checks ...dashboard.Check) (*keptChecksFixture, *heldRerunSource) {
 	t.Helper()
-	source := &heldRerunSource{keptChecksSource: &keptChecksSource{}, checks: checks}
+	source := &heldRerunSource{keptChecksSource: &keptChecksSource{}, checks: checks, reread: make(chan struct{})}
 	srvURL, cookie, svc := newTestServerWithService(t, source, func(_ time.Duration, f func()) func() bool {
 		return time.AfterFunc(time.Millisecond, f).Stop
 	})
+	// After the server's own cleanup is registered, so it runs first and the
+	// held reread doesn't keep the service from stopping.
+	t.Cleanup(func() { close(source.reread) })
 	require.Eventually(t, func() bool { return len(svc.Get().PullRequests) == 1 }, pollBudget, 5*time.Millisecond)
 
 	return &keptChecksFixture{srvURL: srvURL, cookie: cookie, source: source.keptChecksSource, svc: svc, t: t}, source
@@ -112,4 +129,96 @@ func TestPullRequestRerunnable_AStaleKeptListAsksTheForge(t *testing.T) {
 	f.rerunnable()
 
 	assert.EqualValues(t, 1, src.probed.Load())
+}
+
+func runningJob() dashboard.Check {
+	return dashboard.Check{Name: "test", State: dashboard.CheckRunning, RunID: 11, RunAttempt: 1, JobID: 21}
+}
+
+func failedJobFactFor(runID, jobID int64, conclusion string) dashboard.CheckFact {
+	return dashboard.CheckFact{
+		Forge: dashboard.ForgeGitHub, Repo: keptChecksRepo, Commit: keptChecksHead, Source: "workflow",
+		Name: "test", RunID: runID, Attempt: 1, JobID: jobID,
+		Status: dashboard.CheckStatusCompleted, Conclusion: dashboard.CheckConclusion(conclusion),
+	}
+}
+
+// deliver is what the webhook handler records for a finished job.
+func (f *keptChecksFixture) deliver(fact dashboard.CheckFact) {
+	f.svc.RecordCheckDelivery(dashboard.ForgeGitHub, keptChecksRepo, keptChecksHead)
+	f.svc.RecordCheckFacts([]dashboard.CheckFact{fact})
+}
+
+// proveDeliveries has enough facts agree with a read that deliveries are trusted.
+func (f *keptChecksFixture) proveDeliveries() {
+	var facts []dashboard.CheckFact
+	var read []dashboard.Check
+	for run := int64(100); run < 130; run++ {
+		facts = append(facts, failedJobFactFor(run, run, "success"))
+		read = append(read, dashboard.Check{Name: "test", Status: dashboard.CheckStatusCompleted, Conclusion: "success", RunID: run, JobID: run})
+	}
+	f.svc.RecordCheckFacts(facts)
+	f.svc.CompareChecks(dashboard.ForgeGitHub, keptChecksRepo, 5, read, time.Now().Add(time.Second))
+}
+
+func TestPullRequestRerunnable_APatchedListWithAFailedJobAnswersYesWithoutAskingTheForge(t *testing.T) {
+	t.Parallel()
+	f, src := newHeldRerunFixture(t, runningJob())
+	f.get(false)
+	f.deliver(failedJobFactFor(11, 21, "failure"))
+
+	got := f.rerunnable()
+
+	assert.Equal(t, map[string]any{"rerunnable": true}, got)
+	assert.Zero(t, src.probed.Load())
+}
+
+// A run delivery leaves a patched list usable while the job's own delivery is
+// lost or late, so it still shows the job running.
+func TestPullRequestRerunnable_APatchedListNeverAnswersNo(t *testing.T) {
+	t.Parallel()
+	f, src := newHeldRerunFixture(t, runningJob())
+	f.get(false)
+	f.svc.RecordRunDelivery(dashboard.ForgeGitHub, keptChecksRepo, keptChecksHead, 11)
+
+	f.rerunnable()
+
+	assert.EqualValues(t, 1, src.probed.Load())
+}
+
+func TestPullRequestRerunnable_ProvenDeliveriesOfAFailedJobAnswerYesWithoutAskingTheForge(t *testing.T) {
+	t.Parallel()
+	f, src := newHeldRerunFixture(t)
+	f.proveDeliveries()
+	f.deliver(failedJobFactFor(11, 21, "failure"))
+
+	got := f.rerunnable()
+
+	assert.Equal(t, map[string]any{"rerunnable": true}, got)
+	assert.Zero(t, src.probed.Load())
+}
+
+func TestPullRequestRerunnable_ARowBeingReadAgainAsksTheForge(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		read dashboard.Check
+		held func(*keptChecksFixture)
+	}{
+		"a kept list":    {read: failedJob(), held: func(*keptChecksFixture) {}},
+		"a patched list": {read: runningJob(), held: func(f *keptChecksFixture) { f.deliver(failedJobFactFor(11, 21, "failure")) }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f, src := newHeldRerunFixture(t, tc.read)
+			f.get(false)
+			tc.held(f)
+			require.True(t, f.svc.Reread(context.Background(), dashboard.ForgeGitHub, keptChecksRepo, 5))
+			pr, _ := f.svc.FindPullRequest(dashboard.ForgeGitHub, keptChecksRepo, 5)
+			require.True(t, pr.Rechecking)
+
+			f.rerunnable()
+
+			assert.EqualValues(t, 1, src.probed.Load())
+		})
+	}
 }

@@ -4784,9 +4784,10 @@ paths:
       summary: Say whether Rerun failed checks would find a job on one pull request, without rerunning anything
       description: |
         Restarts nothing. On GitHub, a current check list the server holds for
-        the head commit answers either way, and webhook deliveries that show a
-        failed Actions job there answer yes; neither costs a forge request.
-        Otherwise it reads what POST /api/v1/pull-requests/rerun-checks reads:
+        the head commit answers either way. A list brought up to date from
+        webhook deliveries, or the deliveries alone, answers only yes. None of
+        these costs a forge request. Otherwise, and for a row being read again,
+        it reads what POST /api/v1/pull-requests/rerun-checks reads:
         on GitHub the failed check runs on the head commit, each mapped
         to its workflow run; on Forgejo the Actions runs on the head
         commit and the jobs of the cancelled ones that can still count, after the same version check. The bulk "Rerun failed checks"
