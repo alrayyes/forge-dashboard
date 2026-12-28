@@ -49,5 +49,8 @@
   "related-band.spec.ts": ["RelatedBand.stories.svelte (proven)"],
   "settings-repositories-offered-filters.spec.ts": [
     "web/src/lib/RepositoriesSection.component.ts (proven)"
+  ],
+  "settings-ignore-issues.spec.ts": [
+    "web/src/lib/settings-ignore-issues.component.ts (proven)"
   ]
 }
