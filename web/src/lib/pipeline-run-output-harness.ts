@@ -1,5 +1,6 @@
 // The part of Playwright's API that pipeline-run-output.component.ts,
-// dashboard-renovate-rebase-requested.component.ts and
+// dashboard-renovate-rebase-requested.component.ts,
+// pull-request-dependabot-action.component.ts and
 // rebase-requested-behind.component.ts use, over Vitest's browser mode. The tests moved here from tests/ (#5931) with their
 // bodies as they were: only what `page` means changed. The real pages are
 // mounted with the app's styles; the server is stood in for by `page.route` and

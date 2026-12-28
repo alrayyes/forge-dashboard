@@ -402,7 +402,7 @@ async function expectAxeClean() {
 // rendering is shared, so the other four get a smoke set that proves each
 // action is wired to it: already merged, rate limited, unknown (the idle
 // failure path) and its specific lock where it has one (Dependabot has none:
-// its GitHub App lock is tested in pull-request-dependabot-action.spec.ts)
+// its GitHub App lock is tested in pull-request-dependabot-action.component.ts)
 // (#1380).
 describe.for(drivers)('$name explains a refusal from the server code', (d) => {
   const fullSet = d === close;
