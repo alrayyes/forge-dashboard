@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.39.1](https://github.com/alrayyes/forge-dashboard/compare/v26.39.0...v26.39.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* **web:** carry Insights filters to Releases ([#8984](https://github.com/alrayyes/forge-dashboard/issues/8984)) ([70ab711](https://github.com/alrayyes/forge-dashboard/commit/70ab7118adcfa84a1a44c440e018db0dfa0e4d3b))
+
 ## [26.39.0](https://github.com/alrayyes/forge-dashboard/compare/v26.38.0...v26.39.0) (2026-12-28)
 
 
