@@ -95,7 +95,6 @@ const singleUserSpecs = [
   '**/stacked-auto-merge-lock.spec.ts',
   '**/rate-limit-actions.spec.ts',
   '**/review-requested-pill.spec.ts',
-  '**/linked-pull-request-pipeline.spec.ts',
   '**/stacked-prs.spec.ts',
   '**/update-branch-one-place.spec.ts',
   '**/one-solid-per-row.spec.ts',
