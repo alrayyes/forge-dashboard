@@ -81,10 +81,11 @@
     aria-labelledby="ignored-titles-heading"
   >
     {#each titles as pattern, i (pattern)}
-      {@const countText =
+      {const countText = $derived(
         counts === null
           ? ""
-          : ignoredCountLabel(counts.get(pattern), saved.has(pattern), pending)}
+          : ignoredCountLabel(counts.get(pattern), saved.has(pattern), pending),
+      )}
       <li>
         <span class="pattern-text">
           <code>

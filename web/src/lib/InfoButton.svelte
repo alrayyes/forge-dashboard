@@ -57,7 +57,7 @@
     <span aria-hidden="true">ⓘ</span>
   </button>
   <!-- Always in the page, so filling it is what a screen reader announces. -->
-  <span class="info-text" class:end={align === "end"} role="status">
+  <span class={["info-text", { end: align === "end" }]} role="status">
     {#if open}{@render children()}{/if}
   </span>
 </span>

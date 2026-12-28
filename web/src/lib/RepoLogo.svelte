@@ -19,8 +19,10 @@
 </script>
 
 <span
-  class="repo-logo logo-placeholder"
-  class:has-picture={src !== null && loaded === src}
+  class={[
+    "repo-logo logo-placeholder",
+    { "has-picture": src !== null && loaded === src },
+  ]}
   aria-hidden="true"
   data-initial={initialOf(name.split("/").pop() ?? "")}
 >

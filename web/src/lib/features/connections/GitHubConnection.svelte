@@ -164,8 +164,7 @@
 {/if}
 
 <div
-  class="installations"
-  class:bare={bare || appGone}
+  class={["installations", { bare: bare || appGone }]}
   hidden={appGone}
   tabindex="-1"
   bind:this={area}
@@ -219,7 +218,7 @@
   {/snippet}
 
   {#if install}
-    {@const unavailable = install.state === "unavailable"}
+    {const unavailable = $derived(install.state === "unavailable")}
     {#if missing && linked}
       <InstallSteps
         waiting={install.state === "waiting"}

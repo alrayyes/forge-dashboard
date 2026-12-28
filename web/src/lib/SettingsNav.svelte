@@ -15,7 +15,7 @@
         <a
           href={`#${g.id}`}
           aria-current={current === g.id ? "page" : undefined}
-          class:current={current === g.id}
+          class={{ current: current === g.id }}
         >
           <span class="label">
             {g.label}

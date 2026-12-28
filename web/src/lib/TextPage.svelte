@@ -31,7 +31,7 @@
   } = $props();
 </script>
 
-<div class="legal-wrap" class:outlined={outline}>
+<div class={["legal-wrap", { outlined: outline }]}>
   {#if crumbs}
     {@render crumbs()}
   {:else}

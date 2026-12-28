@@ -1694,15 +1694,6 @@ html:has(section.board) {
     ) {
       grid-template-columns: 240px minmax(0, 1fr) 282px 22px;
     }
-    /* The check counts hang 4px into that line, and the chip is under them.
-       Offset, not spaced, so the row stays as tall. */
-    .row:not(.issue-row)
-      .status-cell:has(> .state-group .ci-tally):has(
-        > .row-action-bar > .row-action-enable
-      )
-      > .wait-slot {
-      top: 4px;
-    }
   }
 }
 
@@ -2018,6 +2009,22 @@ html:has(section.board) {
     .row:not(.issue-row) .status-cell > .wait-slot:empty {
       display: none;
     }
+    /* #8929: a chip on a line of its own starts below the counts, which hang
+       16px under the pill, twice the row gap. An armed cell's chip is beside
+       the pill, clear of them, until it wraps. */
+    .row:not(.issue-row)
+      .status-cell:not(.status-cell-armed:not(.status-cell-armed-wrap)):has(
+        > .state-group .ci-tally
+      ):has(
+        > .row-action-bar,
+        > .status-flags,
+        > .wait-slot
+          .wait-chip[data-state="waiting"]
+          .wait-chip-detail:not(:empty)
+      )
+      > .wait-slot {
+      margin-top: 8px;
+    }
     /* #4596, #5006: the chip is wider than any one slot, and a slot never
        moves for it. With no action and no flags pill it sits after the CI pill,
        on the same line, so the row is as tall as a chipless one. Otherwise it
@@ -2176,6 +2183,14 @@ html:has(section.board) {
     }
     .row:not(.issue-row) .status-cell > .state-group:has(.ci-tally) {
       margin-bottom: 6px;
+    }
+    /* #8929: the counts end 4px below where a wait chip on the next line
+       starts. Offset, not spaced, so the row stays as tall. */
+    .row:not(.issue-row)
+      .status-cell:has(> .state-group .ci-tally)
+      > .wait-slot {
+      position: relative;
+      top: 4px;
     }
     /* A button or a switch with a second control sits higher than the counts
        end, so it starts clear of them and takes none of their taps (#8472). */

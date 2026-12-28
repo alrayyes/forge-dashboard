@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.34.0](https://github.com/alrayyes/forge-dashboard/compare/v26.33.0...v26.34.0) (2026-12-28)
+
+
+### Features
+
+* **web:** mark the rows that need me ([#8942](https://github.com/alrayyes/forge-dashboard/issues/8942)) ([46ded39](https://github.com/alrayyes/forge-dashboard/commit/46ded39962e49d23ce2d0e3940d3a217693b0b04))
+
 ## [26.33.0](https://github.com/alrayyes/forge-dashboard/compare/v26.32.0...v26.33.0) (2026-12-28)
 
 

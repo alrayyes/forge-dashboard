@@ -79,7 +79,7 @@
   {:else}
     <ol class="details-comments">
       {#each comments as c (c.id)}
-        {@const login = c.author?.login ?? "ghost"}
+        {const login = $derived(c.author?.login ?? "ghost")}
         <!-- -1 only, on the one comment the comment pill lands on:
           focusable by script and left out of the tab order. -->
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -89,12 +89,16 @@
         >
           <div class="comment-head">
             {#snippet person()}
-              {@const src = avatarSrc(forgeId, c.author?.avatarUrl)}
+              {const src = $derived(avatarSrc(forgeId, c.author?.avatarUrl))}
               <!-- The initial is always drawn, with the picture over it, so a
               slow or missing one is never an empty circle (#5124). -->
               <span
-                class="avatar"
-                class:has-picture={src !== null && loadedAvatars[c.id] === src}
+                class={[
+                  "avatar",
+                  {
+                    "has-picture": src !== null && loadedAvatars[c.id] === src,
+                  },
+                ]}
                 aria-hidden="true"
               >
                 {c.author ? login.charAt(0).toUpperCase() : "?"}
@@ -150,7 +154,7 @@
     </ol>
     {#if commentsTruncated}
       <!-- Pinned after a jump: a tall newest comment would hide it. -->
-      <p class="details-note" class:details-cut-pinned={landedId !== null}>
+      <p class={["details-note", { "details-cut-pinned": landedId !== null }]}>
         Showing the first {comments.length} of {commentCount}
         comments.
         <a href={url} data-forge-link target="_blank" rel="noopener noreferrer">

@@ -241,7 +241,7 @@ what each asks for, and the forge checks what is sent.
           : `${selected.name} asks for nothing else`}
       </h3>
       {#each selected.inputs as input, i (`${selected.file}/${input.name}`)}
-        {@const id = `run-input-${i}`}
+        {const id = $derived(`run-input-${i}`)}
         {#if input.type === "boolean"}
           <div class="workflow-check">
             <input

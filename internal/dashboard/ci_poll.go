@@ -376,6 +376,7 @@ func (a *Aggregator) refreshRepoOf(ctx context.Context, forge Forge, group []pen
 
 // mergePendingResult puts a PendingResult into the snapshot.
 func (a *Aggregator) mergePendingResult(ctx context.Context, forge Forge, seq uint64, res PendingResult) {
+	a.explainQueueExits(ctx, forge, res.Pulls)
 	// Only these were read from the forge. The repo's other rows are the
 	// snapshot's own, so they say nothing about a rebase box (settleBoxOverrides).
 	read := make(map[string]bool)

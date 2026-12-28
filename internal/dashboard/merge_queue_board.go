@@ -37,6 +37,9 @@ func queueKeyOf(pr PullRequest) queueKey { return queueKey{pr.Forge, pr.Repo, pr
 type queueSeen struct {
 	head string
 	at   time.Time
+	// failed counts the timeline lookups that errored since it was last seen
+	// queued.
+	failed int
 }
 
 type queueDrop struct {

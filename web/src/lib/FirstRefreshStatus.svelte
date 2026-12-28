@@ -42,9 +42,10 @@
 </script>
 
 <p
-  class="first-refresh-status"
-  class:active={pending && !srOnly}
-  class:sr-only={srOnly}
+  class={[
+    "first-refresh-status",
+    { active: pending && !srOnly, "sr-only": srOnly },
+  ]}
   role="status"
   aria-live="polite"
   data-testid="first-refresh-status"

@@ -20,7 +20,7 @@ carries the package's name and version (#8051).
 <!-- The registry's logo, or the box when the type has none. Decoration only:
      the type stays as text beside it. -->
 {#snippet mark(type: string)}
-  {@const path = packageMark(type)}
+  {const path = $derived(packageMark(type))}
   {#if path === undefined}<svg
       viewBox="0 0 24 24"
       class="pkg-icon pkg-logo"

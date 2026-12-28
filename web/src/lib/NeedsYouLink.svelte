@@ -39,9 +39,10 @@ from the server. -->
 </script>
 
 <a
-  class="theme-toggle needs-you-link"
-  class:urgent={urgent > 0}
-  class:people={urgent === 0 && total > 0}
+  class={[
+    "theme-toggle needs-you-link",
+    { urgent: urgent > 0, people: urgent === 0 && total > 0 },
+  ]}
   href="/needs-you.html"
   aria-label={name}
   title={name}
@@ -65,8 +66,7 @@ from the server. -->
   </svg>
   {#if shown}
     <span
-      class="nav-pills"
-      class:nav-pending={!count && !unknown}
+      class={["nav-pills", { "nav-pending": !count && !unknown }]}
       aria-hidden="true"
     >
       <span class="nav-total">{shown}</span>

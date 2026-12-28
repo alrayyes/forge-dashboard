@@ -415,9 +415,13 @@
       <p class="run-first-error">{firstError}</p>
     {/if}
     <div
-      class="run-output-text"
-      class:run-output-stamped={timestamps && hasTimes}
-      class:run-output-nowrap={!wrap}
+      class={[
+        "run-output-text",
+        {
+          "run-output-stamped": timestamps && hasTimes,
+          "run-output-nowrap": !wrap,
+        },
+      ]}
       style:--run-no={numberColumn}
       {@attach (el) => {
         if (wide) wideOutput = el as HTMLDivElement;
@@ -432,8 +436,10 @@
       {#if lines.length}
         {#each lines as line, i (i)}
           <div
-            class="run-line run-line-{line.kind}"
-            class:run-line-copied={copiedLine === i}
+            class={[
+              `run-line run-line-${line.kind}`,
+              { "run-line-copied": copiedLine === i },
+            ]}
           >
             <button
               type="button"
@@ -503,8 +509,7 @@
       {/if}
     </div>
     <p
-      class="run-line-toast"
-      class:run-line-toast-on={toastOn}
+      class={["run-line-toast", { "run-line-toast-on": toastOn }]}
       role={wide || !wideOpen ? "status" : undefined}
       aria-live={wide || !wideOpen ? "polite" : undefined}
     >
@@ -574,8 +579,10 @@
       <button
         bind:this={panelCopy}
         type="button"
-        class="run-icon-btn"
-        class:run-icon-btn-idle={!(shown && phase === "ready")}
+        class={[
+          "run-icon-btn",
+          { "run-icon-btn-idle": !(shown && phase === "ready") },
+        ]}
         aria-disabled={flow.busy ? "true" : undefined}
         aria-busy={flow.busy ? "true" : undefined}
         onclick={copy}

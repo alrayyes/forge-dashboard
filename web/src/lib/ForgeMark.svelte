@@ -40,8 +40,7 @@
 
 {#if path !== null}
   <svg
-    class="forge-mark"
-    class:alone
+    class={["forge-mark", { alone }]}
     data-mark={slug}
     viewBox="0 0 24 24"
     width={size}

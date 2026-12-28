@@ -283,8 +283,8 @@
         <div class="filter-controls" id="filter-controls">
           <FilterGroup label="State" id="milestones-state">
             {#each STATES as option (option.value)}
-              {@const n = counts.state[option.value]}
-              {@const pressed = filters.state === option.value}
+              {const n = $derived(counts.state[option.value])}
+              {const pressed = $derived(filters.state === option.value)}
               <FilterPill
                 {pressed}
                 onclick={() => pick({ state: option.value })}
@@ -299,8 +299,8 @@
           </FilterGroup>
           <FilterGroup label="Due" id="milestones-due">
             {#each DUES as option (option.value)}
-              {@const n = counts.due[option.value]}
-              {@const pressed = due.pressed(option.value)}
+              {const n = $derived(counts.due[option.value])}
+              {const pressed = $derived(due.pressed(option.value))}
               <FilterPill
                 {pressed}
                 hidden={option.value === "any" && due.shared !== undefined}
@@ -324,8 +324,8 @@
                 All
               </FilterPill>
               {#each forgeIds as id (id)}
-                {@const n = forgeCounts[id] ?? 0}
-                {@const pressed = forge.pressed(id)}
+                {const n = $derived(forgeCounts[id] ?? 0)}
+                {const pressed = $derived(forge.pressed(id))}
                 <FilterPill
                   forge={id}
                   {pressed}
@@ -424,10 +424,13 @@
         {#if total > 0}
           <ul class="mile-list" {@attach fitCuts}>
             {#each rows as m (key(m))}
-              {@const due =
-                m.state === "closed" ? null : dueChip(m.dueOn, now, zone)}
-              {@const note = progressNote(m)}
-              {@const countsId = `milestone-counts-${domSafeId(key(m))}`}
+              {const due = $derived(
+                m.state === "closed" ? null : dueChip(m.dueOn, now, zone),
+              )}
+              {const note = $derived(progressNote(m))}
+              {const countsId = $derived(
+                `milestone-counts-${domSafeId(key(m))}`,
+              )}
               <!-- The row is a pointer shortcut to its title: the title stays
                    the one control, so the keyboard and screen readers meet no
                    second button, and a click on the row's own links or on
@@ -479,7 +482,7 @@
                   {/if}
                 </div>
                 <div class="mile-progress">
-                  <p class="mile-counts" class:done={note.done} id={countsId}>
+                  <p class={["mile-counts", { done: note.done }]} id={countsId}>
                     <span>{note.closed}</span>
                     {#if note.open}
                       <span>{note.open}</span>
