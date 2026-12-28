@@ -5112,10 +5112,6 @@
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required"
   ],
-  "tests/main-branch-release-link.spec.ts": [
-    "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
-    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required"
-  ],
   "tests/main-branch-snapshot-runs.spec.ts": [
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required",
