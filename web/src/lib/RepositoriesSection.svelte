@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fromAction } from "svelte/attachments";
   import type { Schema } from "#lib/data/api.js";
   import { onMount, tick, untrack } from "svelte";
   import { ClearFiltersButton } from "#lib/features/filters/index.js";
@@ -844,8 +845,7 @@
     </div>
 
     <p
-      class="status"
-      class:error={statusKind === "error"}
+      class={["status", { error: statusKind === "error" }]}
       id="repositories-status"
       role="status"
       aria-live="polite"
@@ -895,8 +895,10 @@
           <div class="forge-scroll">
             <FilterGroup label="Ignored" id="repositories-ignored-filter">
               {#each IGNORED_VIEWS.filter( (v) => offeredIgnored.includes(v.view) ) as { view, label } (view)}
-                {@const picked = (filter.ignored ?? "active") === view}
-                {@const count = repoPickCount(repos, filter, { ignored: view })}
+                {const picked = $derived((filter.ignored ?? "active") === view)}
+                {const count = $derived(
+                  repoPickCount(repos, filter, { ignored: view }),
+                )}
                 <FilterPill
                   pressed={picked}
                   count={view === "all" ? undefined : count}
@@ -914,8 +916,10 @@
           <div class="forge-scroll">
             <FilterGroup label="Setting" id="repositories-setting-filter">
               {#each SETTING_VIEWS as { view, label } (view)}
-                {@const picked = groups.setting.pressed(view)}
-                {@const count = repoPickCount(repos, filter, { setting: view })}
+                {const picked = $derived(groups.setting.pressed(view))}
+                {const count = $derived(
+                  repoPickCount(repos, filter, { setting: view }),
+                )}
                 <FilterPill
                   hidden={view === "all" && groups.setting.shared !== undefined}
                   pressed={picked}
@@ -1026,10 +1030,12 @@
         <!-- svelte-ignore a11y_no_redundant_roles -->
         <tbody id="repositories-rows" role="rowgroup">
           {#each pageItems as repo (rowKey(repo))}
-            {@const lock = rebaseBotsLock(repo)}
-            {@const lockedOff = lock !== null && !repo.rebaseBots}
-            {@const scope = ignoreScopeOf(repo)}
-            {@const own = clearableSettings(repo, defaults, lock !== null)}
+            {const lock = $derived(rebaseBotsLock(repo))}
+            {const lockedOff = $derived(lock !== null && !repo.rebaseBots)}
+            {const scope = $derived(ignoreScopeOf(repo))}
+            {const own = $derived(
+              clearableSettings(repo, defaults, lock !== null),
+            )}
             <!-- svelte-ignore a11y_no_redundant_roles -->
             <tr role="row">
               <td role="cell" data-label="Forge">
@@ -1073,11 +1079,13 @@
                   </span>
                 {/if}
                 {#if repo.failingSince}
-                  {@const failing = failingBadge(repo, formatTime)}
+                  {const failing = $derived(failingBadge(repo, formatTime))}
                   <span class="failing-live">
                     <span
-                      class="failing-badge"
-                      class:failing-for-good={failing?.forGood}
+                      class={[
+                        "failing-badge",
+                        { "failing-for-good": failing?.forGood },
+                      ]}
                     >
                       {failing?.label}
                     </span>
@@ -1090,7 +1098,7 @@
                   </span>
                 {/if}
                 {#if !repo.ignored && !repo.hasWebhook}
-                  {@const why = pollingOnlyReason(repo, originProblem)}
+                  {const why = $derived(pollingOnlyReason(repo, originProblem))}
                   <span class="polling-reason" data-testid="polling-reason">
                     <svg
                       viewBox="0 0 16 16"
@@ -1191,7 +1199,7 @@
                   <span
                     class="repo-control ignore-control"
                     data-tip={ignoreTip(scope)}
-                    use:tipDismiss
+                    {@attach fromAction(tipDismiss)}
                   >
                     <select
                       class="ignore-select"
@@ -1281,8 +1289,7 @@
               {#each pageNumbers as n (n)}
                 <button
                   type="button"
-                  class="pagination-page"
-                  class:active={n === clampedPage}
+                  class={["pagination-page", { active: n === clampedPage }]}
                   aria-current={n === clampedPage ? "page" : undefined}
                   onclick={() => goToPage(n)}
                 >

@@ -231,8 +231,10 @@
     {#each rows as { run, state } (run.runId)}
       {#if state}
         <p
-          class="pipeline-approve-status"
-          class:refused={state.phase === "refused"}
+          class={[
+            "pipeline-approve-status",
+            { refused: state.phase === "refused" },
+          ]}
           data-approve-status={run.runId}
           tabindex="-1"
         >
@@ -251,7 +253,7 @@
       {/if}
     {/each}
     {#if question}
-      {@const several = question.runs.length > 1}
+      {const several = $derived(question.runs.length > 1)}
       <div
         class="pipeline-approve-confirm"
         role="group"

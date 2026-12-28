@@ -993,16 +993,17 @@
     <!-- Keyed by name, and the nth of a shared name: two jobs can share a name
          with no page. -->
     {#each items as check (keyOf.get(check))}
-      {@const copyable = copyableLog(check)}
-      {@const forge = target ? forgeLabel(target) : "the forge"}
-      {@const control = checkControl(check, target?.repo)}
-      {@const hint = checkHint(check)}
-      {@const secs = checkDurationSeconds(check)}
-      {@const state = checkState(check)}
-      {@const word = checkUnknownWord(check)}
-      {@const withOutput =
-        control === "output" && !!target && check.jobId != null}
-      {@const withView = withOutput || !!excerptOf(check)}
+      {const copyable = $derived(copyableLog(check))}
+      {const forge = $derived(target ? forgeLabel(target) : "the forge")}
+      {const control = $derived(checkControl(check, target?.repo))}
+      {const hint = $derived(checkHint(check))}
+      {const secs = $derived(checkDurationSeconds(check))}
+      {const state = $derived(checkState(check))}
+      {const word = $derived(checkUnknownWord(check))}
+      {const withOutput = $derived(
+        control === "output" && !!target && check.jobId != null,
+      )}
+      {const withView = $derived(withOutput || !!excerptOf(check))}
       <!-- The hint and the failed step come before the log they describe, in
            the page's order as well as the eye's. -->
       {#snippet contextRows()}
@@ -1073,7 +1074,7 @@
           <!-- Never an empty href, which would resolve to this page. A job with
                no log to read yet (queued, or running on GitHub) links to the
                forge's own page. -->
-          {@const linkText = checkLinkText(control, state, forge)}
+          {const linkText = $derived(checkLinkText(control, state, forge))}
           <!-- The same trailing slot and icon button as a row with output, so
                a row's actions sit in one place whatever its status (#3878). -->
           <div class="run-actions">
@@ -1269,7 +1270,7 @@
         />
       {/if}
       {#each shownGroups as group (group.id)}
-        {@const titleId = `pipeline-group-${group.id}`}
+        {const titleId = $derived(`pipeline-group-${group.id}`)}
         <div class="pipeline-group" role="group" aria-labelledby={titleId}>
           <h3 class="pipeline-group-title" id={titleId}>
             {#if group.id === "passed"}
@@ -1343,8 +1344,8 @@
     </div>
   {/if}
   {#if form && offer.repo && offer.workflows && target}
-    {@const Form = form}
-    {@const name = forgeLabel(target)}
+    {const Form = $derived(form)}
+    {const name = $derived(forgeLabel(target))}
     <Form
       forge={offer.repo.forge}
       fullName={offer.repo.fullName}

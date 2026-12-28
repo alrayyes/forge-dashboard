@@ -137,8 +137,7 @@
     <h2>{of.title}</h2>
     <!-- Drawn in every state, so the header keeps its height (#8453). -->
     <div
-      class="filter-pills"
-      class:unready={!ready}
+      class={["filter-pills", { unready: !ready }]}
       role="group"
       aria-label="Period"
     >
@@ -222,7 +221,7 @@
         {@attach chartHover}
       >
         {#each result.rows as row, index (row.key)}
-          {@const pct = motion.bar(row.key, size(row.count))}
+          {const pct = $derived(motion.bar(row.key, size(row.count)))}
           <div
             class="age-bar-row ttc-row"
             data-age-bucket={row.key}

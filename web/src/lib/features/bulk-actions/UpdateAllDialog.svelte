@@ -113,7 +113,7 @@ listed and the ones unticked; Cancel and Escape ask for nothing.
   </p>
   <ul class="update-all-list" id="update-all-list" hidden={keep.keeping}>
     {#each groups as [key, group] (key)}
-      {@const { forge, repo } = group[0].item}
+      {const { forge, repo } = $derived(group[0].item)}
       <li>
         <h3><ForgeBadge {forge} /> {repo}</h3>
         <ul aria-label={repo}>

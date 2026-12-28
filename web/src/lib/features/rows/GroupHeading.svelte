@@ -48,7 +48,7 @@ which the stylesheet alone spaces.
 </script>
 
 {#if by === "milestone" && group.milestone}
-  {@const facts = group.milestone}
+  {const facts = $derived(group.milestone)}
   <div class="group-heading milestone-heading">
     <h2 class="milestone-name">
       <Marked text={group.name} ranges={textMarks(group.name, term)} />
@@ -61,7 +61,7 @@ which the stylesheet alone spaces.
       · {group.count} shown
     </p>
     {#if facts.due}
-      <p class="milestone-due" class:overdue={facts.due.overdue}>
+      <p class={["milestone-due", { overdue: facts.due.overdue }]}>
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           {#if facts.due.overdue}
             <path d="M12 4l9 16H3zM12 10v4M12 17.5v.01" />

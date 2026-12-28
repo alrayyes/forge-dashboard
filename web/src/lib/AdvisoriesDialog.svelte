@@ -29,6 +29,7 @@
 </script>
 
 <script lang="ts">
+  import { fromAction } from "svelte/attachments";
   // The open dependency advisories of one repository: a list sorted by severity
   // and a detail view for the row picked, both drawn from the one read made when
   // the dialog opens. Like the pipeline dialog it is a native modal: Escape, the
@@ -581,8 +582,10 @@
     </p>
     <button
       type="button"
-      class="adv-ghost"
-      class:adv-held={phase !== "ready" || list?.state !== "known"}
+      class={[
+        "adv-ghost",
+        { "adv-held": phase !== "ready" || list?.state !== "known" },
+      ]}
       data-testid="advisories-refresh"
       aria-busy={refreshing}
       onclick={refresh}
@@ -959,7 +962,7 @@
   {#if item.description}
     <h3 class="adv-h3">Description</h3>
     {#if html[keyOf(item)]}
-      <div class="markdown adv-description" use:highlightCode>
+      <div class="markdown adv-description" {@attach fromAction(highlightCode)}>
         <!-- nosemgrep: svelte-at-html -- html holds only renderMarkdown() output: markdown-it with raw HTML narrowed to an allow-list and rebuilt as tokens, the image rule off and non-http(s)/mailto links turned to text, never raw forge text -->
         {@html html[keyOf(item)]}
       </div>

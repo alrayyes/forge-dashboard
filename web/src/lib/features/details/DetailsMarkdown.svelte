@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fromAction } from "svelte/attachments";
   // Markdown the dialog rendered to safe HTML (#5182): a description, release
   // notes or a comment. The `html` is what renderMarkdown() made of it.
   import { imageFallback } from "#lib/image-fallback.js";
@@ -11,9 +12,9 @@
 <!-- nosemgrep: svelte-at-html -- patchHtml sets only renderMarkdown() output: markdown-it with raw HTML narrowed to an allow-list and rebuilt as tokens (no attribute but a checked href survives), images only through the server proxy and non-http(s)/mailto links turned to text, never raw forge text -->
 <div
   class="markdown"
-  use:imageFallback
-  use:patchHtml={html}
-  use:highlightCode
+  {@attach fromAction(imageFallback)}
+  {@attach fromAction(patchHtml, () => html)}
+  {@attach fromAction(highlightCode)}
 ></div>
 
 <style>

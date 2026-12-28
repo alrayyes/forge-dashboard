@@ -180,7 +180,7 @@
   </p>
   <RevokeWarning show={revokeUnconfirmed} />
   {#each accounts as account (account.forge)}
-    {@const forge = account.forge}
+    {const forge = $derived(account.forge)}
     <section
       class="account"
       data-forge={forge}

@@ -20,7 +20,7 @@
   <div class="reactions">
     {#each [{ r: reactions.thumbsUp, label: "thumbs up", icon: "👍" }, { r: reactions.thumbsDown, label: "thumbs down", icon: "👎" }] as pill (pill.label)}
       {#if pill.r.count > 0}
-        {@const key = `${scope}:${pill.label}`}
+        {const key = $derived(`${scope}:${pill.label}`)}
         <!-- Display only, so not a button: a focusable group whose name
              carries the count and the people, with a list that shows on
              hover or focus. -->

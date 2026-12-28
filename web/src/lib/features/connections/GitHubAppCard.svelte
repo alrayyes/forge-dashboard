@@ -656,7 +656,7 @@
 />
 
 {#if view && (view.app || view.unreadable)}
-  <div class="github-app" class:embedded bind:this={scope}>
+  <div class={["github-app", { embedded }]} bind:this={scope}>
     {#if !embedded}
       <h3 tabindex="-1" bind:this={heading}>GitHub App</h3>
     {/if}
@@ -923,7 +923,7 @@
     {/if}
   </div>
 {:else if view}
-  <div class="github-app" class:embedded bind:this={scope}>
+  <div class={["github-app", { embedded }]} bind:this={scope}>
     {#if !embedded}
       <h3 tabindex="-1" bind:this={heading}>GitHub App</h3>
     {/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fromAction } from "svelte/attachments";
   import { onMount, tick } from "svelte";
   import {
     createNoteRenderer,
@@ -457,7 +458,7 @@
           class="release-notes"
           id={`notes-${r.version}`}
           tabindex="-1"
-          use:highlightCode
+          {@attach fromAction(highlightCode)}
         >
           {#if pickRendered(rendered, r.key, r.version) !== undefined}
             <!-- nosemgrep: svelte-at-html -- renderMarkdown() output only: markdown-it with raw HTML narrowed to an allow-list and rebuilt as tokens, the image rule off and non-http(s)/mailto links turned to text -->

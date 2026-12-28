@@ -151,7 +151,7 @@
   </p>
 {/if}
 
-<div class="installations" class:bare tabindex="-1" bind:this={area}>
+<div class={["installations", { bare }]} tabindex="-1" bind:this={area}>
   {#if hasSection}
     <h3>Installations</h3>
   {/if}
@@ -201,7 +201,7 @@
   {/snippet}
 
   {#if install}
-    {@const unavailable = install.state === "unavailable"}
+    {const unavailable = $derived(install.state === "unavailable")}
     {#if missing && linked}
       <InstallSteps
         waiting={install.state === "waiting"}

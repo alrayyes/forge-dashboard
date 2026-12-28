@@ -25,8 +25,7 @@
   <!-- Opened, a long one scrolls in its own box, which the keyboard reaches. -->
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
   <p
-    class="ms-about-text"
-    class:open
+    class={["ms-about-text", { open }]}
     id="ms-about"
     role={open ? "region" : undefined}
     aria-label={open ? "Milestone description" : undefined}
