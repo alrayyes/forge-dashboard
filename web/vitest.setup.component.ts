@@ -5,6 +5,7 @@ import { cdp, commands } from 'vitest/browser';
 declare module 'vitest/browser' {
   interface BrowserCommands {
     parkPointer: () => Promise<void>;
+    resetPermissions: () => Promise<void>;
   }
 }
 
@@ -31,6 +32,10 @@ beforeEach(() => {
 // So no test's page is drawn under a pointer that an earlier one left behind:
 // see parkPointer in vitest.config.ts.
 beforeEach(() => commands.parkPointer());
+
+// Nor does it hold a permission an earlier one was granted: see
+// resetPermissions in vitest.config.ts. A test that needs one asks for it.
+beforeEach(() => commands.resetPermissions());
 
 // Touch emulation belongs to the page too, and pick-row-press leaves it on. A
 // later file then sees (hover: none), and CSS gated on (hover: hover), such as

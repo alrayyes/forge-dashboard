@@ -4806,30 +4806,6 @@
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required"
   ],
-  "tests/linked-pull-request-pipeline.spec.ts": [
-    "GET /api/v1/dashboard 200 schema /autoMerged required",
-    "GET /api/v1/dashboard 200 schema /countsByKind required",
-    "GET /api/v1/dashboard 200 schema /firstRefreshDone required",
-    "GET /api/v1/dashboard 200 schema /hiddenDrafts required",
-    "GET /api/v1/dashboard 200 schema /hiddenDraftsByKind required",
-    "GET /api/v1/dashboard 200 schema /hiddenDraftsByPage required",
-    "GET /api/v1/dashboard 200 schema /hideDependencyDashboard required",
-    "GET /api/v1/dashboard 200 schema /ignoredTitlesSet required",
-    "GET /api/v1/dashboard 200 schema /issues/*/authorAvatarUrl required",
-    "GET /api/v1/dashboard 200 schema /issues/*/authorUrl required",
-    "GET /api/v1/dashboard 200 schema /issues/*/housekeeping required",
-    "GET /api/v1/dashboard 200 schema /issues/*/linkedPullRequests/*/checks/skipped required",
-    "GET /api/v1/dashboard 200 schema /issues/*/linkedPullRequests/*/checks/unknown required",
-    "GET /api/v1/dashboard 200 schema /issues/*/linkedPullRequests/*/checksIncomplete required",
-    "GET /api/v1/dashboard 200 schema /issues/*/mentionedByPullRequests required",
-    "GET /api/v1/dashboard 200 schema /issues/*/referencedByPullRequests required",
-    "GET /api/v1/dashboard 200 schema /mainBranches required",
-    "GET /api/v1/dashboard 200 schema /navCounts required",
-    "GET /api/v1/dashboard 200 schema /queuedActions required",
-    "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
-    "GET /api/v1/dashboard 200 schema /recentlyStarted required",
-    "GET /api/v1/dashboard 200 schema /repos required"
-  ],
   "tests/linked-pull-requests.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
     "GET /api/v1/dashboard 200 schema /countsByKind required",
@@ -5109,10 +5085,6 @@
     "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required"
   ],
   "tests/main-branch-advisories.spec.ts": [
-    "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
-    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required"
-  ],
-  "tests/main-branch-release-link.spec.ts": [
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required"
   ],
@@ -7456,9 +7428,6 @@
     "GET /api/v1/dashboard 200 schema /hiddenDraftsByPage required",
     "GET /api/v1/dashboard 200 schema /hideDependencyDashboard required",
     "GET /api/v1/dashboard 200 schema /ignoredTitlesSet required",
-    "GET /api/v1/dashboard 200 schema /issues/*/linkedPullRequests required",
-    "GET /api/v1/dashboard 200 schema /issues/*/mentionedByPullRequests required",
-    "GET /api/v1/dashboard 200 schema /issues/*/referencedByPullRequests required",
     "GET /api/v1/dashboard 200 schema /mainBranches required",
     "GET /api/v1/dashboard 200 schema /navCounts required",
     "GET /api/v1/dashboard 200 schema /pullRequests/*/allowedActions required",

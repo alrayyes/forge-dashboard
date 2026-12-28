@@ -1,13 +1,55 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { test } from './server-fixture';
+import {
+  allowedActionsFixture,
+  installAllowedActionsStandIn,
+  outputFor,
+} from '../../../tests/allowed-actions-stand-in';
+import { dashboardBody } from '../../../tests/dashboard-body-helper';
+import capabilities from '../../../tests/generated/forge-capabilities.json';
+import {
+  AxeBuilder,
+  expect,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
 
 // The pill on an issue row carries the pipeline of the pull request that will
 // close it, drawn by the same code as the pull request's own row: the word,
 // then a count per state. A pull request with no checks keeps the plain pill.
-// Mocks /api/v1/dashboard only.
+// Moved whole from tests/linked-pull-request-pipeline.spec.ts (#5931): the
+// Issues page only reads what a stand-in /api/v1/dashboard answers.
+
+// `forge-health-helper` imports Playwright, so the entry is built here.
+const forgeHealth = (forge: 'github') => ({
+  forge,
+  reachable: true,
+  repoCount: 1,
+  capabilities: { ...capabilities.forges[forge] },
+});
+
+// What tests/fixtures.ts and tests/server-fixture.ts set up for every page: the
+// stand-in for the server's `allowedActions`, the Related section open and the
+// filters left open. The live stream fails, as the aborted request did.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    installAllowedActionsStandIn(allowedActionsFixture, outputFor);
+    localStorage.setItem('related-band-open', 'true');
+    localStorage.setItem('forge-board-filters-open', 'yes');
+    window.EventSource = class extends EventTarget {
+      readyState = 2;
+      onerror: ((e: Event) => void) | null = null;
+      constructor() {
+        super();
+        setTimeout(() => {
+          const failure = new Event('error');
+          this.dispatchEvent(failure);
+          this.onerror?.(failure);
+        });
+      }
+      close() {}
+    } as unknown as typeof EventSource;
+  });
+});
 
 const NOW = new Date();
 const ago = (minutes: number) =>
@@ -42,7 +84,6 @@ const issue = (number: number, linkedPullRequests: unknown[]) => ({
 });
 
 async function mockBoard(page: Page, issues: unknown[]) {
-  await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       status: 200,

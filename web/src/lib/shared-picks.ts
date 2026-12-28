@@ -7,6 +7,8 @@ import {
 import {
   authorChoices,
   distinctValues,
+  type HeldPick,
+  heldPickIfUnoffered,
   reconcilePick,
   releaseHeld,
   repoChoices,
@@ -139,6 +141,8 @@ export class SharedPicks {
   milestoneChoices: PickChoice[] = [];
   private labelColors: ReadonlyMap<string, string> = new Map();
   private drawn: Partial<Record<PickKey, string>> = {};
+  // What the last refresh would hold once everything it offers from is read.
+  unsettled: HeldPick[] = [];
 
   constructor(
     // A repo's logo by forge-qualified key.
@@ -198,8 +202,13 @@ export class SharedPicks {
     elsewhere?: PickElsewhere,
   ): boolean {
     const settled = elsewhere?.settled ?? true;
-    const reconcile = (key: PickKey, known: string[]) =>
-      settled && reconcilePick(state, key, known, hold);
+    this.unsettled = [];
+    const reconcile = (key: 'label' | 'repo' | 'author', known: string[]) => {
+      if (settled) return reconcilePick(state, key, known, hold);
+      const pick = hold && heldPickIfUnoffered(state, key, known);
+      if (pick) this.unsettled.push(pick);
+      return false;
+    };
 
     const repo = withElsewhere(
       state,

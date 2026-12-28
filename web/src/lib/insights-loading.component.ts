@@ -41,7 +41,15 @@ const closedItems = Array.from({ length: 40 }, (_, i) => ({
 
 const open = Array.from({ length: 12 }, (_, i) => item(i + 1));
 
-type Answer = 'full' | 'empty' | 'fails';
+type Answer = 'full' | 'empty' | 'fails' | 'ryan';
+
+// 'ryan' wrote one closed issue and nothing that is open.
+const CLOSED = {
+  full: closedItems,
+  empty: [],
+  fails: [],
+  ryan: [{ ...closedItems[0], author: 'ryan' }, ...closedItems.slice(1)],
+};
 
 // Holds the read of the closed issues until the returned function is called.
 function holdClosed(answer: Answer) {
@@ -53,7 +61,7 @@ function holdClosed(answer: Answer) {
     if (!closedKindOf(input)) return new Response('{}', { status: 404 });
     await gate;
     if (answer === 'fails') return new Response('', { status: 500 });
-    return compactClosed(input, answer === 'full' ? closedItems : []);
+    return compactClosed(input, CLOSED[answer]);
   }) as typeof fetch;
   return release;
 }
@@ -87,6 +95,8 @@ const LATE_AND_BELOW = [
 ];
 const places = () => Object.fromEntries(LATE_AND_BELOW.map((t) => [t, box(t)]));
 
+const tops = () => LATE_AND_BELOW.map((t) => box(t).top);
+
 const closedStatus = () =>
   document.querySelector('[data-testid="closed-status"]')?.textContent?.trim();
 
@@ -102,6 +112,8 @@ afterEach(() => {
   window.fetch = realFetch;
   resetDashboardRead();
   localStorage.clear();
+  // biome-ignore lint/suspicious/noDocumentCookie: clearing test state
+  document.cookie = 'forge-board-filters=; max-age=0; path=/';
   history.replaceState(history.state, '', location.pathname + location.search);
 });
 
@@ -226,4 +238,174 @@ test('a quiet period keeps the height of the charts it has none of', async () =>
 
   await expect.poll(() => card('Backlog').getAttribute('aria-busy')).toBeNull();
   expect(places()).toEqual(before);
+});
+
+// The line for a saved author who is not on the page is only known once the
+// closed issues are read, so its room is taken before then (#9019).
+const saveAuthor = (author: string) => {
+  // biome-ignore lint/suspicious/noDocumentCookie: the saved filters
+  document.cookie = `forge-board-filters=${encodeURIComponent(
+    JSON.stringify({ shared: { author } }),
+  )}; path=/`;
+};
+
+const heldLines = () =>
+  [...document.querySelectorAll('.held-pick:not(.held-room) span')].map(
+    (line) => line.textContent,
+  );
+
+async function drawBeforeClosed(width: number, answer: Answer) {
+  saveAuthor('foundry:ryan');
+  const release = holdClosed(answer);
+  await page.viewport(width, 844);
+  answerDashboard();
+  const view = await render(Insights);
+  await document.fonts.ready;
+  await expect
+    .poll(() => card('Issue age')?.getAttribute('aria-busy'))
+    .toBeNull();
+  // The choices follow the cards in a task of their own.
+  await new Promise((done) => setTimeout(done, 100));
+  const before = tops();
+  return {
+    view,
+    before,
+    answerClosed: async () => {
+      release();
+      await expect
+        .poll(() => card('Backlog').getAttribute('aria-busy'))
+        .toBeNull();
+      await new Promise((done) => setTimeout(done, 100));
+    },
+  };
+}
+
+for (const width of WIDTHS) {
+  test(`the line for a saved author who is not on the page moves nothing at ${width}`, async () => {
+    const { before, answerClosed } = await drawBeforeClosed(width, 'full');
+    expect(heldLines()).toEqual([]);
+
+    await answerClosed();
+
+    expect(heldLines()).toEqual(['Saved author "ryan" is not on this page.']);
+    expect(tops()).toEqual(before);
+  });
+
+  test(`nothing moves for a saved author with only closed issues at ${width}`, async () => {
+    const { before, answerClosed } = await drawBeforeClosed(width, 'ryan');
+
+    await answerClosed();
+
+    expect(heldLines()).toEqual([]);
+    // The cards under the first one change with what the pick now shows.
+    expect(tops()[0]).toBe(before[0]);
+  });
+}
+
+test('clearing the filters gives the held room back', async () => {
+  const { view, answerClosed } = await drawBeforeClosed(1280, 'ryan');
+  await answerClosed();
+
+  await view.getByRole('button', { name: 'Clear filters' }).click();
+
+  await expect
+    .poll(
+      () =>
+        document.querySelector('#held-picks')?.getBoundingClientRect().height,
+    )
+    .toBe(0);
+});
+
+test('takes no room for the line with no saved author', async () => {
+  holdClosed('empty');
+  answerDashboard();
+  render(Insights);
+
+  await expect.poll(() => card('Issue age')).toBeTruthy();
+  await new Promise((done) => setTimeout(done, 100));
+  expect(
+    document.querySelector('#held-picks')?.getBoundingClientRect().height,
+  ).toBe(0);
+});
+
+// The server's copy of the filters may land after the room is taken, with a
+// pick cleared on another device.
+function holdServerCopy(shared: Record<string, string>) {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const others = window.fetch;
+  window.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (!String(input).includes('/api/v1/settings/filter-state'))
+      return others(input, init);
+    if (init?.method) return new Response('{}');
+    await gate;
+    return Response.json({ shared });
+  }) as typeof fetch;
+  return release;
+}
+
+const heldHeight = () =>
+  document.querySelector('#held-picks')?.getBoundingClientRect().height;
+
+const SAVED_PICKS = {
+  author: 'foundry:ryan',
+  repo: 'foundry:somebody/gone',
+  label: 'gone',
+};
+
+async function drawWithPick(key: string, value: string, server: string) {
+  // biome-ignore lint/suspicious/noDocumentCookie: the saved filters
+  document.cookie = `forge-board-filters=${encodeURIComponent(
+    JSON.stringify({ shared: { [key]: value } }),
+  )}; path=/`;
+  const answerClosed = holdClosed('full');
+  const answerServer = holdServerCopy({ [key]: server });
+  answerDashboard();
+  await render(Insights);
+  await expect.poll(heldHeight).toBeGreaterThan(0);
+  return { answerClosed, answerServer };
+}
+
+const closedRead = async () => {
+  await expect.poll(() => card('Backlog').getAttribute('aria-busy')).toBeNull();
+  await new Promise((done) => setTimeout(done, 100));
+};
+
+for (const [key, value] of Object.entries(SAVED_PICKS)) {
+  test(`gives the room back when the server's copy has no ${key}`, async () => {
+    const { answerClosed, answerServer } = await drawWithPick(key, value, '');
+
+    answerServer();
+
+    await expect.poll(heldHeight).toBe(0);
+    answerClosed();
+    await closedRead();
+    expect(heldHeight()).toBe(0);
+  });
+
+  test(`takes the line away when a late server's copy has no ${key}`, async () => {
+    const { answerClosed, answerServer } = await drawWithPick(key, value, '');
+    answerClosed();
+    await expect.poll(() => heldLines().length).toBe(1);
+
+    answerServer();
+
+    await expect.poll(heldHeight).toBe(0);
+  });
+}
+
+test("keeps the room when the server's copy agrees", async () => {
+  const { answerServer } = await drawWithPick(
+    'author',
+    SAVED_PICKS.author,
+    SAVED_PICKS.author,
+  );
+  const before = heldHeight();
+
+  answerServer();
+  await new Promise((done) => setTimeout(done, 100));
+
+  expect(heldHeight()).toBe(before);
 });
