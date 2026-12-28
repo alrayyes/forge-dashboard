@@ -94,7 +94,7 @@ function setup(view = 'pulls') {
       calls.push({ name, args });
     };
   const controller = new AbortController();
-  const sharedState = { name: 'state' };
+  const sharedState = { name: 'state', shared: {} as { needs?: string } };
   const draftsButton = document.createElement('button');
   const page = {
     sharedState,
@@ -128,7 +128,7 @@ function setup(view = 'pulls') {
     drawEmpty: note('drawEmpty'),
   };
   const wired = wireFilterSurface(page as never);
-  return { page, calls, wired, draftsButton, controller };
+  return { page, sharedState, calls, wired, draftsButton, controller };
 }
 
 beforeEach(() => {
@@ -141,8 +141,19 @@ beforeEach(() => {
   made.needsStopped = 0;
 });
 
-test('a change to what needs me recounts and redraws, keeping focus', () => {
+test('a change to what needs me recounts the choices and leaves the rows', () => {
   const { page, calls } = setup();
+  page.dashboard.knownUpdatedAt = 1;
+  made.recount?.();
+  expect(calls).toEqual([
+    { name: 'keepFocusAcross', args: [] },
+    { name: 'options', args: [false, true] },
+  ]);
+});
+
+test('with Needs you chosen the change redraws the rows too', () => {
+  const { page, calls, sharedState } = setup();
+  sharedState.shared.needs = 'you';
   page.dashboard.knownUpdatedAt = 1;
   made.recount?.();
   expect(calls).toEqual([

@@ -58,3 +58,16 @@ test('recounts when the marks change, not on every read', async () => {
   stop();
   expect(needsKnowledge()).toBeUndefined();
 });
+
+// A list wired after a client navigation finds the store already read. Its
+// first draw reads the marks, and a recount before the saved picks are back
+// would hold them as not offered.
+test('tells what is already read at once, with no recount', async () => {
+  await forgeNotices.read();
+  let recounts = 0;
+  const stop = wireNeeds(() => recounts++);
+  expect(needsKnowledge()?.marked(row)).toBe(true);
+  flushSync();
+  expect(recounts).toBe(0);
+  stop();
+});

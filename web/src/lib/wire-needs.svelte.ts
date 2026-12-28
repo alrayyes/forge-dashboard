@@ -11,7 +11,7 @@ import { forgeNotices } from '#lib/forge-notices.svelte.js';
 export function wireNeeds(recount: () => void): () => void {
   // As the filter starts: nothing is known.
   let told = '';
-  const tell = () => {
+  const tell = (changed: () => void) => {
     const { readable, list } = forgeNotices;
     if (readable === undefined) return;
     const next = JSON.stringify([readable, list]);
@@ -25,14 +25,18 @@ export function wireNeeds(recount: () => void): () => void {
         ? ''
         : missingSentence(['forge-notifications'], () => false, false),
     });
-    recount();
+    changed();
   };
+  // What another page already read is told at once, so the first draw has it.
+  // A recount this early would run before the saved picks are back, and hold
+  // them as not offered.
+  tell(() => {});
   const stop = $effect.root(() => {
     $effect(() => {
       // Read here so a change runs this again.
       void forgeNotices.readable;
       void forgeNotices.list;
-      untrack(tell);
+      untrack(() => tell(recount));
     });
   });
   return () => {

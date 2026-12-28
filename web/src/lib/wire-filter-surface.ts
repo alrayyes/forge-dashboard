@@ -118,7 +118,9 @@ export function wireFilterSurface(page: FilterSurfacePage) {
       if (page.dashboard.knownUpdatedAt === null) return;
       page.keepFocusAcross(() => {
         page.updateSharedFilterOptions(false, true);
-        page.renderBoth();
+        // Only a chosen "Needs you" makes the rows depend on the marks. A
+        // redraw for nothing swaps a row's controls under the reader.
+        if (sharedState.shared.needs) page.renderBoth();
       });
     });
     page.signal.addEventListener('abort', stopNeeds);
