@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.39.0](https://github.com/alrayyes/forge-dashboard/compare/v26.38.0...v26.39.0) (2026-12-28)
+
+
+### Features
+
+* answer whether checks can be rerun from held data ([#8971](https://github.com/alrayyes/forge-dashboard/issues/8971)) ([d6196f0](https://github.com/alrayyes/forge-dashboard/commit/d6196f06cae6c6f39918a6330061b067c8aa14a8))
+
 ## [26.38.0](https://github.com/alrayyes/forge-dashboard/compare/v26.37.4...v26.38.0) (2026-12-28)
 
 
