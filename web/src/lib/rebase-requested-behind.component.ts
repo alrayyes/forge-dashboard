@@ -1,11 +1,22 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { actionsFooter, openActionsDialog } from './actions-dialog-helper';
-import { waitOutConfirmGuard } from './confirm-guard-helper';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { quickPill } from './quick-pills-helper';
-import { test } from './server-fixture';
+import { beforeEach } from 'vitest';
+import {
+  allowedActionsFixture,
+  installAllowedActionsStandIn,
+  outputFor,
+} from '../../../tests/allowed-actions-stand-in';
+import { waitOutConfirmGuard as waitOutGuard } from '../../../tests/confirm-guard-helper';
+import { dashboardBody } from '../../../tests/dashboard-body-helper';
+import table from '../../../tests/generated/forge-capabilities.json';
+import { quickPill as findPill } from '../../../tests/quick-pills-helper';
+import {
+  AxeBuilder,
+  expect,
+  type Locator,
+  onHarness,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
 
 // A Dependabot pull request whose rebase was just requested shows "Rebase
 // requested" and nothing that tells the reader to do what the request already
@@ -14,6 +25,42 @@ import { test } from './server-fixture';
 // Merge locked with its reason, and the Out of date quick filter reads
 // `behind` as before.
 // https://github.com/alrayyes/forge-dashboard/issues/4022
+//
+// Moved whole from tests/rebase-requested-behind.spec.ts (#5931): the Bots
+// view only reads what a stand-in server answers. The harness gives the test
+// bodies the part of Playwright's API they were written in.
+
+// As tests/fixtures.ts does for every page: the fields a mocked pull request
+// leaves out, `outOfDate` among them, come from the server's generated table.
+beforeEach(() =>
+  installAllowedActionsStandIn(allowedActionsFixture, outputFor),
+);
+
+const waitOutConfirmGuard = onHarness(waitOutGuard);
+const quickPill = onHarness(findPill) as unknown as (
+  page: Page,
+  name: string,
+) => Locator;
+
+// `forge-health-helper` imports Playwright, so the entry is built here.
+const forgeHealth = (forge: keyof typeof table.forges) => ({
+  forge,
+  reachable: true,
+  repoCount: 1,
+  capabilities: { ...table.forges[forge] },
+});
+
+// `actions-dialog-helper` imports Playwright too: the parts used here.
+async function openActionsDialog(row: Locator) {
+  await row.getByRole('button', { name: /^#\d+ / }).click();
+  const dialog = row
+    .page()
+    .getByRole('dialog', { name: /^Pull request details/ });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+const actionsFooter = (dialog: Locator) => dialog.locator('.details-footer');
 
 const BEHIND_STATUS = {
   code: 'behind',
@@ -115,9 +162,22 @@ async function open(
   prs: unknown[] = PRS,
 ) {
   await page.setViewportSize({ width, height: 900 });
-  await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
-    route.abort(),
-  );
+  // The live stream is refused: it errors and never opens.
+  await page.addInitScript(() => {
+    window.EventSource = class extends EventTarget {
+      readyState = 0;
+      onerror: ((e: Event) => void) | null = null;
+      constructor() {
+        super();
+        queueMicrotask(() => {
+          const error = new Event('error');
+          this.onerror?.(error);
+          this.dispatchEvent(error);
+        });
+      }
+      close() {}
+    } as unknown as typeof EventSource;
+  });
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       status: 200,
@@ -205,7 +265,7 @@ for (const width of [360, 1280]) {
       await expect(r.locator('.row-action-locked')).toContainText(
         'Behind the base branch',
       );
-      const id = await merge.getAttribute('aria-describedby');
+      const id = (await merge.one()).getAttribute('aria-describedby');
       if (id) await expect(page.locator(`[id="${id}"]`)).toHaveCount(1);
       await expect(merge).toHaveAccessibleDescription(/Behind the base branch/);
     });
