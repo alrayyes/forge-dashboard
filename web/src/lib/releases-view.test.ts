@@ -82,6 +82,7 @@ describe('the address', () => {
       repository: 'forgejo:acme/api',
       published: '60',
       search: 'v2',
+      link: 'label=kind%2Furgent&drafts=no',
     } as const;
     const query = addressQuery(filters, 'repository');
     expect(filtersFromAddress(query)).toEqual({
@@ -147,5 +148,20 @@ describe('what counts as a filter', () => {
     expect(
       activeCount({ ...defaultFilters(), forge: 'github', versions: 'latest' }),
     ).toBe(2);
+  });
+});
+
+describe('a count link from Insights', () => {
+  const linked = (query: string) => filtersFromAddress(query).filters.link;
+
+  test('keeps what narrowed the count', () => {
+    expect(linked('?title=api&repo=github%3Aacme%2Fapi&drafts=no')).toBe(
+      'title=api&repo=github%3Aacme%2Fapi&drafts=no',
+    );
+  });
+
+  test('is nothing without a filter it can apply', () => {
+    expect(linked('?forge=github&drafts=no')).toBe('');
+    expect(linked('?ci=sideways')).toBe('');
   });
 });
