@@ -30,6 +30,8 @@ type AutoMergeStatus struct {
 	State   AutoMergeState `json:"state"`
 	Code    ActionCode     `json:"code,omitempty"`
 	Message string         `json:"message"`
+	// Notice is the reason as a row's box, where a stop has short words.
+	Notice *Notice `json:"notice,omitempty"`
 }
 
 // AutoMergeFailure is the refusal of the last merge tried on a pull request.
@@ -99,7 +101,10 @@ func AutoMergeStatusOf(pr PullRequest, failure *AutoMergeFailure) AutoMergeStatu
 			return status(AutoMergeWaiting, ActionRateLimited, "Auto-merge is waiting: "+lowerFirst(failure.Refusal.Message))
 		}
 
-		return status(AutoMergeStopped, failure.Refusal.Code, "Auto-merge stopped: "+lowerFirst(failure.Refusal.Message))
+		stopped := status(AutoMergeStopped, failure.Refusal.Code, "Auto-merge stopped: "+lowerFirst(failure.Refusal.Message))
+		stopped.Notice = stopNotice(failure.Refusal.Code, failure.Refusal.Message)
+
+		return stopped
 	}
 
 	ci := autoMergeCI(pr)
@@ -112,7 +117,10 @@ func AutoMergeStatusOf(pr PullRequest, failure *AutoMergeFailure) AutoMergeStatu
 	case ci == CIFailure:
 		return status(AutoMergeStopped, ActionChecksFailing, "Auto-merge stopped: a check failed.")
 	case pr.Empty:
-		return status(AutoMergeStopped, ActionAlreadyUpToDate, "Auto-merge stopped: nothing left to merge.")
+		empty := status(AutoMergeStopped, ActionAlreadyUpToDate, "Auto-merge stopped: nothing left to merge.")
+		empty.Notice = nothingToMergeNotice()
+
+		return empty
 	case pr.Draft:
 		return status(AutoMergeWaiting, ActionNotMergeable, "Auto-merge is waiting for the draft to be marked ready.")
 	case pr.StackedOn != nil:
@@ -144,7 +152,18 @@ func AutoMergeOverdueStatusOf(pr PullRequest) AutoMergeStatus {
 		State:   AutoMergeStopped,
 		Code:    ActionForgeHasNotMerged,
 		Message: "Auto-merge hasn't happened: checks passed, but " + reason + ".",
+		Notice:  overdueNotice(pr),
 	}
+}
+
+// CancelledAutoMergeStatus explains an auto-merge this app just took off.
+func CancelledAutoMergeStatus(refusal ActionRefusal) AutoMergeStatus {
+	notice := stopNotice(refusal.Code, refusal.Message)
+	if refusal.Code == ActionAlreadyUpToDate {
+		notice = &Notice{Level: NoticeWarning, Title: "Auto-merge was cancelled", Line: "Nothing left to merge"}
+	}
+
+	return AutoMergeStatus{State: AutoMergeStopped, Code: refusal.Code, Message: refusal.Message, Notice: notice}
 }
 
 // heldForBranchUpdate is true when the base branch needs a pull request to be

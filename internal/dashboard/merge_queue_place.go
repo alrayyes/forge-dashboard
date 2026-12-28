@@ -36,6 +36,8 @@ type MergeQueuePlace struct {
 	Unmergeable bool `json:"unmergeable,omitempty"`
 	// Reason is set on a dropped entry only.
 	Reason MergeQueueReason `json:"reason,omitempty"`
+	// Notice is Reason as a row's box says it, set in a response only.
+	Notice *Notice `json:"notice,omitempty"`
 }
 
 // queued reports whether the pull request is waiting in a merge queue.

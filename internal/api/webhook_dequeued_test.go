@@ -70,7 +70,7 @@ func TestGitHubWebhook_ASignedDequeuedDelivery_SaysWhyThePullRequestLeft(t *test
 	_ = resp.Body.Close()
 	require.Equal(t, http.StatusNoContent, resp.StatusCode)
 
-	want := &dashboard.MergeQueuePlace{State: dashboard.MergeQueueDropped, Reason: dashboard.MergeQueueChecksFailed}
+	want := (&dashboard.MergeQueuePlace{State: dashboard.MergeQueueDropped, Reason: dashboard.MergeQueueChecksFailed}).Explained()
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		assert.Equal(c, []*dashboard.MergeQueuePlace{want}, queuePlaces(t, srvURL, sessionCookie))
 	}, pollBudget, 5*time.Millisecond)

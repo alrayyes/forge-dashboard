@@ -7111,6 +7111,9 @@ components:
         unmergeable:
           type: boolean
           description: GitHub says the queued pull request can't merge as it is.
+        notice:
+          $ref: "#/components/schemas/Notice"
+          description: Why a dropped pull request left, as a row's box. Absent while queued.
         reason:
           type: string
           x-extensible-enum:
@@ -7127,6 +7130,27 @@ components:
           description: |
             Why a dropped pull request left. `none` is GitHub giving no reason,
             `other` one this service doesn't know.
+    Notice:
+      type: object
+      required: [level, title, line]
+      description: |
+        A reason as a row shows it in a box: a title of a few words and one
+        short line. A sentence that would name the forge says "the forge", and
+        the page puts the forge's label in its place.
+      properties:
+        level:
+          type: string
+          x-extensible-enum: [info, warning, error]
+          description: How serious it is. Treat one you don't know as `warning`.
+        title:
+          type: string
+        line:
+          type: string
+        unansweredLine:
+          type: string
+          description: |
+            Show this in place of `line` while the forge isn't answering, when
+            `line` would ask for something that can't be done then.
     WebhookEnsureRequest:
       type: object
       required: [forge, fullName]
@@ -7205,6 +7229,12 @@ components:
             Plain words, safe to show a person. A sentence that would name the
             forge says "the forge" instead, and the page puts the forge's
             label (`ForgeCapabilities.label`) in its place.
+        notice:
+          $ref: "#/components/schemas/Notice"
+          description: |
+            The reason as a row's box, on a `stopped` status that has short
+            words for it. Absent otherwise, and the row then shows its pill and
+            `message`.
     AutoMergedPullRequest:
       type: object
       required: [forge, fullName, number, mergedAt, message]
@@ -10739,6 +10769,12 @@ components:
             when nothing holds the pull request back. Always present.
         autoMerge:
           $ref: "#/components/schemas/AutoMergeStatus"
+        conflictNotice:
+          $ref: "#/components/schemas/Notice"
+          description: |
+            The row's box for a conflict the forge hasn't confirmed. Present
+            only then, beside `status`, which says something else while the
+            forge isn't answering.
         hidden:
           type: boolean
           description: |
@@ -11540,6 +11576,13 @@ components:
             it is not offered. When set it is the entry marked
             `primary`. The reverse doesn't hold: a behind bot pull request
             that waits on checks has a primary rebase and no `action` here.
+        notice:
+          $ref: "#/components/schemas/Notice"
+          description: |
+            The reason as a row's box: an empty pull request, a stacked one, one
+            the forge blocks, one whose only run was cancelled and one waiting
+            for approval. Absent for every other reason, and a client then shows
+            `message` and `next`.
     ReviewState:
       type: object
       required: [decision, approvals, requestedReviewers]
