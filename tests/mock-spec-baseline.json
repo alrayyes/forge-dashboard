@@ -5088,10 +5088,6 @@
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required"
   ],
-  "tests/main-branch-release-link.spec.ts": [
-    "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
-    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required"
-  ],
   "tests/main-branch-snapshot-runs.spec.ts": [
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required",
@@ -7432,9 +7428,6 @@
     "GET /api/v1/dashboard 200 schema /hiddenDraftsByPage required",
     "GET /api/v1/dashboard 200 schema /hideDependencyDashboard required",
     "GET /api/v1/dashboard 200 schema /ignoredTitlesSet required",
-    "GET /api/v1/dashboard 200 schema /issues/*/linkedPullRequests required",
-    "GET /api/v1/dashboard 200 schema /issues/*/mentionedByPullRequests required",
-    "GET /api/v1/dashboard 200 schema /issues/*/referencedByPullRequests required",
     "GET /api/v1/dashboard 200 schema /mainBranches required",
     "GET /api/v1/dashboard 200 schema /navCounts required",
     "GET /api/v1/dashboard 200 schema /pullRequests/*/allowedActions required",

@@ -749,6 +749,8 @@ skipped without a word.
 The mouse belongs to the browser page, so it would stay where the last test
 left it, over the next one's page. The shared setup of the plain component tests
 (`web/vitest.setup.component.ts`) moves it off the page before each test.
+A granted permission belongs to the browser context the same way, so the setup
+also clears them: a test that needs the clipboard asks for it itself.
 
 ## Filter controls
 

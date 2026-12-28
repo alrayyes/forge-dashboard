@@ -1,16 +1,77 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { forgeHealth } from './forge-health-helper';
-import { mainBranchesBody } from './main-branches-body-helper';
-import { test } from './server-fixture';
-import { setTheme } from './theme-helper';
-
-// A row on the Branches page shows the repository's latest release when the
-// server names one (`latestRelease` on each row of GET /api/v1/main-branches).
-// Clicking it opens the details dialog with that release's title and notes
-// (GET /api/v1/releases/details), read only when the dialog opens.
+// The latest release link of a row on the Branches page, and the release
+// dialog it opens. Moved from tests/main-branch-release-link.spec.ts (#5931).
+// The harness gives the test bodies the part of Playwright's API they were
+// written in, over the real page mounted with the app's styles and a stand-in
+// server.
 // https://github.com/alrayyes/forge-dashboard/issues/2083
 // https://github.com/alrayyes/forge-dashboard/issues/2268
+import { beforeEach, expect as vexpect } from 'vitest';
+import {
+  allowedActionsFixture,
+  installAllowedActionsStandIn,
+  outputFor,
+} from '../../../tests/allowed-actions-stand-in';
+import capabilities from '../../../tests/generated/forge-capabilities.json';
+import { mainBranchesBody } from '../../../tests/main-branches-body-helper';
+import { setTheme as setThemeOnServer } from '../../../tests/theme-helper';
+import {
+  AxeBuilder,
+  expect,
+  onHarness,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+
+const setTheme = onHarness(setThemeOnServer);
+
+// `forge-health-helper` imports Playwright, so what these tests use of it is here.
+const forgeHealth = (forge: keyof typeof capabilities.forges) => ({
+  forge,
+  reachable: true,
+  repoCount: 1,
+  capabilities: { ...capabilities.forges[forge] },
+});
+
+// As tests/server-fixture and tests/fixtures.ts start a page: filters left
+// open, the Related band open, and `allowedActions` filled in.
+beforeEach(() => {
+  localStorage.setItem('forge-board-filters-open', 'yes');
+  document.documentElement.setAttribute('data-filters-open', '');
+  localStorage.setItem('related-band-open', 'true');
+});
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/v1/setup', (route) =>
+    route.fulfill({ json: { refreshed: true } }),
+  );
+  await page.route('**/api/v1/settings/theme', (route) =>
+    route.fulfill({ status: 204 }),
+  );
+  await page.addInitScript(() => {
+    // The stream is refused, as the old spec aborted it.
+    window.EventSource = class extends EventTarget {
+      readyState = 0;
+      onerror: (() => void) | null = null;
+      constructor() {
+        super();
+        queueMicrotask(() => {
+          this.onerror?.();
+          this.dispatchEvent(new Event('error'));
+        });
+      }
+      close() {
+        this.readyState = 2;
+      }
+    } as unknown as typeof EventSource;
+    // The theme cookie, applied before the page draws, as app.html does.
+    const theme = /(?:^|; )forge-board-theme=(dark|light)/.exec(
+      document.cookie,
+    )?.[1];
+    if (theme) document.documentElement.setAttribute('data-theme', theme);
+    installAllowedActionsStandIn(allowedActionsFixture, outputFor);
+  });
+});
 
 function row(
   fullName: string,
@@ -89,7 +150,6 @@ async function open(
       body: releaseBody(notes),
     }),
 ) {
-  await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
   await page.route('**/api/v1/releases/details*', details);
   await page.route('**/api/v1/main-branches', (route: Route) =>
     route.fulfill({
@@ -132,7 +192,7 @@ test.describe('Branches page latest release link', () => {
 
     const tag = releaseLink(page, 'acme/shipped');
     await expect(tag).toHaveText('v1.2.3');
-    await expect(tag).toHaveRole('button');
+    await vexpect.element(await tag.one()).toHaveRole('button');
     await expect(tag).toHaveAccessibleName(
       'Latest release v1.2.3, open details',
     );
@@ -355,7 +415,8 @@ test.describe('Branches page latest release link', () => {
 
     for (const theme of ['light', 'dark']) {
       await setTheme(page, theme);
-      await page.reload();
+      // A reload: the page again, with the theme cookie applied.
+      await page.goto('/');
       await expect(page.locator('[data-testid="main-branch-row"]')).toHaveCount(
         BRANCHES.length,
       );
