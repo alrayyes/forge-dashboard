@@ -174,7 +174,7 @@ describe('chosenRows', () => {
 describe('labels', () => {
   test('puts the count in the button', () => {
     expect(updateAllLabel(4)).toBe('Update all (4)');
-    expect(updateAllLabel(0)).toBe('Update all');
+    expect(updateAllLabel(0)).toBe('Auto-update all…');
   });
 
   test('reads the progress as done of total', () => {

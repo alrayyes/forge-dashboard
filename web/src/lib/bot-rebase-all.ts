@@ -3,6 +3,7 @@
 // the server already offers, so it holds no rule of its own about who may.
 
 import { type AllowedAction, findAction } from './allowed-actions';
+import { pageSwitchLabel } from './auto-update';
 import { isFailing } from './filters';
 import { dependabotBlockedReason } from './forge-lock';
 
@@ -133,7 +134,9 @@ export function showRebaseAll<T extends RebaseRow>(
 }
 
 export function rebaseAllLabel(count: number): string {
-  return count > 0 ? `Rebase all (${count})` : 'Rebase all';
+  // As on Pull requests: with no row to rebase, the button is named after the
+  // lasting setting (#8930).
+  return count > 0 ? `Rebase all (${count})` : `${pageSwitchLabel(true)}…`;
 }
 
 export function summaryLine(count: number, total: number): string {
