@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.42.0](https://github.com/alrayyes/forge-dashboard/compare/v26.41.1...v26.42.0) (2026-12-29)
+
+
+### Features
+
+* **webhooks:** count what a ruleset delivery says a branch requires ([#9043](https://github.com/alrayyes/forge-dashboard/issues/9043)) ([7b86335](https://github.com/alrayyes/forge-dashboard/commit/7b8633544e1b6eb0ce39fda3e0facdcd5b5b8034))
+
 ## [26.41.1](https://github.com/alrayyes/forge-dashboard/compare/v26.41.0...v26.41.1) (2026-12-29)
 
 
