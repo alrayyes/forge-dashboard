@@ -1,0 +1,634 @@
+<!--
+@component
+The Deployments tab of the Branches page: one row for each environment of each
+repository, with what is live, what failed or waits, how far it lags and who
+deployed it. It draws what the page's dashboard read sends on the main branch
+rows; the page owns the filters' saved copy, the live control and the read.
+-->
+<script lang="ts">
+  import type { Snippet } from "svelte";
+  import { avatarSrc, noteImageFailed } from "#lib/avatar.js";
+  import { wireClearBox } from "#lib/clear-box.js";
+  import ExternalLinkIcon from "#lib/ExternalLinkIcon.svelte";
+  import {
+    choiceGroup,
+    createFilterSheet,
+    EmptyResults,
+    FilterSheet,
+    SearchActions,
+    SortSelect,
+  } from "#lib/features/filters/index.js";
+  import FilterGroup from "#lib/FilterGroup.svelte";
+  import FilterPill, { type CiFilterStatus } from "#lib/FilterPill.svelte";
+  import ForgeMark from "#lib/ForgeMark.svelte";
+  import { forgeLabelOf } from "#lib/forges.js";
+  import ListSkeleton from "#lib/ListSkeleton.svelte";
+  import type { CausedForges } from "#lib/live-control.js";
+  import ReadFailureAlert from "#lib/ReadFailureAlert.svelte";
+  import SectionHeader from "#lib/SectionHeader.svelte";
+  import { formatDateTime, tickingNow } from "#lib/time.svelte.js";
+  import { focusTitleSearchOnSlash } from "#lib/title-search-shortcut.js";
+  import ActivityDate from "#lib/ui/ActivityDate.svelte";
+  import CiPill from "#lib/ui/CiPill.svelte";
+  import RefChip from "#lib/ui/RefChip.svelte";
+  import StateRail from "#lib/ui/StateRail.svelte";
+  import { notesOf } from "./deployment-notes.js";
+  import {
+    addressOf,
+    behindText,
+    DEFAULT_DEPLOYMENT_FILTER,
+    DEPLOY_SORTS,
+    DEPLOY_STATES,
+    type DeploymentBranch,
+    type DeploymentFilter,
+    type DeploymentRow,
+    type DeploySort,
+    type DeployState,
+    environmentOptions,
+    filterRows,
+    isDeploymentFiltered,
+    pillOf,
+    repoKey,
+    repoOptions,
+    rowsOf,
+    sortRows,
+    stateCounts,
+    stillOn,
+    versionOf,
+    whenOf,
+  } from "./deployments.js";
+
+  let {
+    branches,
+    failed = false,
+    onretry,
+    saved,
+    onfilter,
+    forges,
+    forgeKinds,
+    live,
+  }: {
+    // Null until the dashboard has been read.
+    branches: readonly DeploymentBranch[] | null;
+    failed?: boolean;
+    onretry: () => void;
+    saved: DeploymentFilter;
+    onfilter: (filter: DeploymentFilter) => void;
+    forges: CausedForges;
+    // Which connected forges record deployments.
+    forgeKinds: readonly { forge: string; deployments: boolean }[];
+    live?: Snippet;
+  } = $props();
+
+  // Follows what is saved, and takes the person's own choice until it changes.
+  let filter = $derived(saved);
+  function change(next: Partial<DeploymentFilter>) {
+    filter = { ...filter, ...next };
+    onfilter(filter);
+  }
+
+  const PILL_TONES: Record<DeployState, CiFilterStatus> = {
+    failed: "failed",
+    approval: "awaiting_approval",
+    waiting: "queued",
+    running: "running",
+    deployed: "passed",
+  };
+
+  const now = $derived(tickingNow());
+  const all = $derived(rowsOf(branches ?? []));
+  const shown = $derived(sortRows(filterRows(all, filter), filter.sort));
+  const counts = $derived(stateCounts(all, filter));
+  const status = $derived(choiceGroup(filter.status, "all", counts));
+  const environments = $derived(environmentOptions(all, filter));
+  const repos = $derived(repoOptions(all, filter));
+  const manyForges = $derived(new Set(all.map((r) => r.forge)).size > 1);
+  const filtered = $derived(isDeploymentFiltered(filter));
+  // Rows the filters match that only the sort leaves out.
+  const sortHides = $derived(
+    shown.length === 0 &&
+      filterRows(all, { ...filter, sort: "status" }).length > 0,
+  );
+  const notes = $derived(
+    notesOf({
+      branches: branches ?? [],
+      rows: all.length,
+      deploying: forgeKinds.filter((f) => f.deployments).map((f) => f.forge),
+      silent: forgeKinds.filter((f) => !f.deployments).map((f) => f.forge),
+      forges,
+      labelOf: forgeLabelOf,
+      now,
+    }),
+  );
+  const isStale = (row: DeploymentRow) =>
+    row.staleSince !== null ||
+    notes.down.includes(row.forge) ||
+    (branches ?? []).some(
+      (b) =>
+        b.environmentsError === "unreadable" && repoKey(b) === repoKey(row),
+    );
+
+  function clear() {
+    change({ ...DEFAULT_DEPLOYMENT_FILTER, sort: filter.sort });
+  }
+
+  let broken = $state<Record<string, boolean>>({});
+  let sheet = $state<ReturnType<typeof createFilterSheet>>();
+  const wireSheet = () => {
+    const made = createFilterSheet();
+    sheet = made;
+    return () => {
+      made.destroy();
+      sheet = undefined;
+    };
+  };
+  $effect(() =>
+    sheet?.render({
+      filters: [
+        filter.status !== "all",
+        filter.environment !== "",
+        filter.repo !== "",
+      ].filter(Boolean).length,
+      results: shown.length,
+      unfiltered: !filtered,
+    }),
+  );
+
+  let searchBox: HTMLInputElement | undefined = $state();
+  let searchClear: HTMLButtonElement | undefined = $state();
+  $effect(() => focusTitleSearchOnSlash(document, searchBox ?? null));
+  $effect(() =>
+    searchBox && searchClear ? wireClearBox(searchBox, searchClear) : undefined,
+  );
+</script>
+
+{#snippet header()}
+  <SectionHeader heading="Environments" class="mb-header">
+    {#snippet controls()}
+      {#if branches}
+        <p class="result-count">
+          <strong>{shown.length}</strong>
+          {shown.length === 1 ? "environment" : "environments"}
+        </p>
+      {/if}
+      {@render live?.()}
+    {/snippet}
+  </SectionHeader>
+{/snippet}
+
+<div class="dep">
+  <p class="sr-only" role="status">
+    {branches || failed ? "" : "Loading deployments"}
+  </p>
+  {#if !branches}
+    <div class="mb-panel">{@render header()}</div>
+    {#if failed}
+      <ReadFailureAlert message="Couldn’t load deployments." {onretry} />
+    {:else}
+      <div class="list-region" aria-busy="true"><ListSkeleton /></div>
+    {/if}
+  {:else}
+    {#if all.length === 0}
+      <div class="mb-panel">{@render header()}</div>
+    {:else}
+      <div class="filter-bar mb-bar folds" {@attach wireSheet}>
+        {@render header()}
+        <div class="filter-bar-top">
+          <span class="filter-group-label bar-label" aria-hidden="true">
+            Search
+          </span>
+          <span class="search-wrap">
+            <input
+              type="search"
+              id="dep-search"
+              class="mb-search col-filter filter-field"
+              aria-label="Search repos, environments, versions"
+              aria-keyshortcuts="/"
+              placeholder="Search repos, environments, versions"
+              value={filter.query}
+              oninput={(e) => change({ query: e.currentTarget.value })}
+              bind:this={searchBox}
+            />
+            <kbd class="search-hint keyboard-only" aria-hidden="true">/</kbd>
+            <button
+              type="button"
+              class="search-clear"
+              aria-label="Clear search"
+              aria-controls="dep-search"
+              bind:this={searchClear}
+            >
+              <svg
+                viewBox="0 0 16 16"
+                width="14"
+                height="14"
+                aria-hidden="true"
+              >
+                <path
+                  d="M4 4l8 8M12 4l-8 8"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                />
+              </svg>
+            </button>
+          </span>
+          <div class="board-sorting">
+            <SortSelect
+              id="dep-sort"
+              noun="environments"
+              options={DEPLOY_SORTS}
+              value={filter.sort}
+              onchange={(e) =>
+                change({ sort: e.currentTarget.value as DeploySort })}
+            />
+          </div>
+          <SearchActions clear={{ disabled: !filtered, onclick: clear }} />
+        </div>
+        <div class="filter-controls" id="filter-controls">
+          <FilterGroup label="Status" id="dep-status">
+            {#if !status.shared}
+              <FilterPill
+                pressed={status.pressed("all")}
+                onclick={() => change({ status: "all" })}
+              >
+                All
+              </FilterPill>
+            {/if}
+            {#each DEPLOY_STATES as state (state.id)}
+              {#if counts[state.id] > 0 || filter.status === state.id}
+                <FilterPill
+                  status={PILL_TONES[state.id]}
+                  pressed={status.pressed(state.id)}
+                  count={counts[state.id]}
+                  onclick={() =>
+                    status.press(state.id, (id) => change({ status: id }))}
+                >
+                  {state.label}
+                </FilterPill>
+              {/if}
+            {/each}
+          </FilterGroup>
+          <span class="filter-group-label bar-label" aria-hidden="true">
+            Narrow to
+          </span>
+          <div class="sheet-field">
+            <span class="sheet-field-label" aria-hidden="true">
+              Environment
+            </span>
+            <select
+              class="group-select"
+              id="dep-environment"
+              aria-label="Environment"
+              value={filter.environment}
+              onchange={(e) => change({ environment: e.currentTarget.value })}
+            >
+              <option value="">All environments</option>
+              {#each environments as option (option.name)}
+                <option value={option.name}>
+                  {option.name} ({option.count})
+                </option>
+              {/each}
+            </select>
+          </div>
+          <div class="sheet-field">
+            <span class="sheet-field-label" aria-hidden="true">Repository</span>
+            <select
+              class="group-select"
+              id="dep-repository"
+              aria-label="Repository"
+              value={filter.repo}
+              onchange={(e) => change({ repo: e.currentTarget.value })}
+            >
+              <option value="">All repos</option>
+              {#each repos as repo (repo.key)}
+                <option value={repo.key}>
+                  {repo.fullName}{manyForges
+                    ? ` · ${forgeLabelOf(repo.forge)}`
+                    : ""} ({repo.count})
+                </option>
+              {/each}
+            </select>
+          </div>
+        </div>
+      </div>
+      <FilterSheet />
+    {/if}
+
+    {#each notes.banners as banner (banner.key)}
+      <div class="mb-banner" role="status">
+        <p>
+          {banner.text}
+          {#if banner.link}<a href={banner.link.href}>
+              {banner.link.text}
+            </a>.{/if}
+        </p>
+      </div>
+    {/each}
+
+    {#if notes.empty}
+      <div class="mb-empty"><p>{notes.empty}</p></div>
+    {:else if all.length > 0}
+      <EmptyResults
+        class="mb-no-match"
+        empty={shown.length === 0}
+        view={{
+          text: sortHides
+            ? "“Most behind” lists only environments whose distance is known, and none here is."
+            : "No environments match these filters.",
+          resets: [
+            sortHides
+              ? {
+                  label: "Sort",
+                  reset: "Sort by status",
+                  clear: () => change({ sort: "status" }),
+                  focus: () => searchBox ?? null,
+                }
+              : {
+                  label: "Filters",
+                  reset: "Clear filters",
+                  clear,
+                  focus: () => searchBox ?? null,
+                },
+          ],
+        }}
+      />
+    {/if}
+    {#if shown.length > 0}
+      <ul class="mb-list" aria-label="Environments">
+        {#each shown as row (row.key)}
+          {const left = $derived(stillOn(row))}
+          {const behind = $derived(behindText(row))}
+          {const address = $derived(addressOf(row))}
+          {const actor = $derived(row.deployment.actor)}
+          {const picture = $derived(avatarSrc(row.forge, actor?.avatarUrl))}
+          {const run = $derived(row.deployment.runUrl)}
+          <li class="mb-row">
+            <div class="mb-top">
+              <span class="mb-name">
+                <span class="mb-forge">
+                  <ForgeMark
+                    forge={row.forge}
+                    size={18}
+                    alone
+                    label={forgeLabelOf(row.forge)}
+                  />
+                </span>
+                <a
+                  class="mb-repo"
+                  href={row.repoUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {row.fullName}
+                </a>
+              </span>
+              {#if isStale(row)}
+                <span class="mb-chip mb-stale">stale</span>
+              {/if}
+            </div>
+            <div class="mb-commit">
+              <p class="mb-subject">
+                {#if row.historyUrl}
+                  <a
+                    class="dep-env"
+                    href={row.historyUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {row.environment}
+                    <span class="sr-only">(opens in a new tab)</span>
+                  </a>
+                {:else}
+                  {row.environment}
+                {/if}
+              </p>
+              <p class="dep-line">
+                <RefChip
+                  icon={row.version.tag ? "tag" : undefined}
+                  text={row.version.text}
+                />
+                {#if left && "version" in left}
+                  <span>still on</span>
+                  <RefChip
+                    icon={left.version.tag ? "tag" : undefined}
+                    text={left.version.text}
+                  />
+                {:else if left}
+                  <span>{left.words}</span>
+                {/if}
+                {#if behind}<span>{behind}</span>{/if}
+                {#if address}
+                  <a
+                    class="dep-address"
+                    href={address.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {address.text}<ExternalLinkIcon />
+                    <span class="sr-only">(opens in a new tab)</span>
+                  </a>
+                {/if}
+              </p>
+              {#if row.failedBefore}
+                <p class="dep-failed">
+                  {versionOf(row.failedBefore).text}
+                  {whenOf(
+                    { state: "failed", deployment: row.failedBefore },
+                    now,
+                  )}
+                </p>
+              {/if}
+            </div>
+            <div class="mb-who">
+              {#if actor}
+                <span class="dep-actor">
+                  <!-- The initial is always drawn, with the picture over
+                  it, so a slow or broken one is never an empty circle. Not
+                  AccountAvatar: sharing it with the shell costs every page one
+                  more script on first load. -->
+                  <span class="dep-avatar" aria-hidden="true">
+                    {actor.login.charAt(0).toUpperCase()}
+                    {#if picture && !broken[picture]}
+                      <img
+                        src={picture}
+                        alt=""
+                        width="22"
+                        height="22"
+                        loading="lazy"
+                        referrerpolicy="no-referrer"
+                        onerror={() => {
+                          noteImageFailed(picture);
+                          broken[picture] = true;
+                        }}
+                      />
+                    {/if}
+                  </span>
+                  {actor.login}
+                </span>
+              {/if}
+              {const when = $derived(whenOf(row, now))}
+              {#if row.deployment.at}
+                <ActivityDate
+                  word={when.split(" ")[0]}
+                  iso={row.deployment.at}
+                  age={when.slice(when.indexOf(" ") + 1)}
+                  tip={formatDateTime(row.deployment.at)}
+                />
+              {:else}
+                <span>{when}</span>
+              {/if}
+            </div>
+            <div class="ci-slot mb-status">
+              <CiPill model={pillOf(row.state)} />
+            </div>
+            <div class="dep-act">
+              <a
+                class="row-action row-action-outlined"
+                href={run ?? row.historyUrl ?? row.repoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {run ? "Open run" : `Open on ${forgeLabelOf(row.forge)}`}
+                <span class="sr-only">
+                  {row.environment} in {row.fullName}
+                </span>
+              </a>
+            </div>
+            <StateRail />
+          </li>
+        {/each}
+      </ul>
+    {/if}
+    {#each notes.capped as sentence (sentence)}
+      <p class="dep-note">{sentence}</p>
+    {/each}
+  {/if}
+</div>
+
+<style>
+  .dep-env {
+    color: var(--ink);
+    text-decoration: underline;
+  }
+  .dep-address {
+    color: var(--accent-text);
+  }
+  .dep-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin: 0;
+    font-size: 0.78125rem;
+    color: var(--ink-2);
+    min-width: 0;
+  }
+  /* A target of its own, tall enough for a finger. */
+  .dep-env,
+  .dep-address {
+    display: inline-block;
+    min-height: 24px;
+    overflow-wrap: anywhere;
+  }
+  .dep-failed {
+    margin: 4px 0 0;
+    font-size: 0.78125rem;
+    font-weight: 600;
+    color: var(--critical);
+  }
+  .dep-actor {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .dep-avatar {
+    position: relative;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 22px;
+    height: 22px;
+    overflow: hidden;
+    border: 1px solid var(--control-border);
+    border-radius: 999px;
+    color: var(--ink);
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1;
+  }
+  .dep-avatar img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    background: var(--avatar-backing);
+  }
+  .dep .mb-who {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    font-size: 0.78125rem;
+  }
+  .dep-note {
+    margin: 12px 0 0;
+    font-size: 0.78125rem;
+    color: var(--ink-2);
+  }
+  .dep-act {
+    grid-area: act;
+    justify-self: end;
+  }
+  .dep-act a {
+    text-decoration: none;
+  }
+  .dep .mb-row {
+    /* What StateRail needs of its row. */
+    position: relative;
+    grid-template-columns: minmax(0, 280px) minmax(0, 1fr) 184px 112px 136px;
+    grid-template-areas: "repo commit who ci act";
+  }
+  .dep .mb-row .ci-slot {
+    justify-self: start;
+  }
+  @media (width <= 1103px) {
+    .dep .mb-row {
+      grid-template-columns: minmax(0, 1fr) auto 136px;
+      grid-template-areas:
+        "repo ci act"
+        "commit ci act"
+        "who ci act";
+    }
+    .dep .mb-row .ci-slot {
+      margin-top: 4px;
+    }
+    .dep .mb-who {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 12px;
+    }
+  }
+  @media (width <= 420px) {
+    /* The pill and the button share the first line, so the repository's name
+    has the whole width under them. */
+    .dep .mb-row {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        "ci act"
+        "repo repo"
+        "commit commit"
+        "who who";
+    }
+    .dep .mb-row .ci-slot {
+      align-self: center;
+      margin-top: 0;
+    }
+  }
+</style>

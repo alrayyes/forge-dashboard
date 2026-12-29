@@ -10242,6 +10242,10 @@ components:
           type: boolean
           description: >-
             Whether accounts on this forge can have a monthly Actions allowance, so that `GET /api/v1/actions-allowance` may answer with one. A client holds a place for it while it reads only when a connected forge says `true`. Optional so a client written before it still reads the object; the server always sends it.
+        deployments:
+          type: boolean
+          description: >-
+            Whether this forge records deployments to environments, which a repository's row in `mainBranches` then lists in `environments`. A client offers its view of environments only when a connected forge says `true`, even while none has one. Optional so a client written before it still reads the object; the server always sends it.
         rateLimitKind:
           type: string
           x-extensible-enum: [limited, unlimited, unreported]

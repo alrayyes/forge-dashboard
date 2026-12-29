@@ -1015,6 +1015,7 @@
       ...filterToState(filter),
       sort,
       ...scheduleFilterTo(scheduled),
+      ...deploymentFilter,
     };
     saveState(saved, freeText ? "title" : undefined);
   }
@@ -1029,15 +1030,68 @@
     save(changed, changed.join() === "scheduledSearch");
   }
 
-  // The address picks the tab, so a link can open Scheduled runs. The
-  // prerendered page has no address, so it draws Branches.
-  const TABS = [
+  // The Deployments tab saves there too. Its own code reads the values, so the
+  // page only keeps and writes them.
+  let deploymentFilter = $state.raw<Record<string, string>>({});
+  const deploymentKeys = (group: object | undefined) =>
+    Object.fromEntries(
+      Object.entries(group ?? {}).filter(
+        (entry): entry is [string, string] =>
+          entry[0].startsWith("deployment") && typeof entry[1] === "string",
+      ),
+    );
+  function setDeploymentFilter(
+    next: Record<string, string>,
+    changed: string[],
+  ) {
+    deploymentFilter = next;
+    save(changed, changed.join() === "deploymentSearch");
+  }
+
+  // The address picks the tab, so a link can open one. The prerendered page
+  // has no address, so it draws Branches.
+  const TAB_IDS = ["branches", "scheduled", "deployments"];
+  let wanted = $state("branches");
+  const readTab = () => {
+    const id = window.location.hash.slice(1);
+    wanted = TAB_IDS.includes(id) ? id : "branches";
+  };
+  // Deployments is offered only where a connected forge records them. Until
+  // the rows are read, only an address that names it shows it.
+  const offersDeployments = $derived(
+    data
+      ? (data.forges ?? []).some((f) => f.capabilities?.deployments)
+      : wanted === "deployments",
+  );
+  const tabs = $derived([
     { id: "branches", label: "Branches" },
     { id: "scheduled", label: "Scheduled runs" },
-  ];
-  let tab = $state("branches");
-  const readTab = () =>
-    (tab = window.location.hash === "#scheduled" ? "scheduled" : "branches");
+    ...(offersDeployments ? [{ id: "deployments", label: "Deployments" }] : []),
+  ]);
+  const tab = $derived(tabs.some((t) => t.id === wanted) ? wanted : "branches");
+  // The Deployments tab loads when it is first shown, which keeps it out of the
+  // page's first load. No {#await}: it would pull Svelte's await runtime in.
+  type Deployments =
+    (typeof import("#lib/deployments/DeploymentsPanel.svelte"))["default"];
+  let DeploymentsPanel = $state.raw<Deployments>();
+  let deploymentsUnloaded = $state(false);
+  $effect(() => {
+    if (tab !== "deployments" || DeploymentsPanel) return;
+    deploymentsUnloaded = false;
+    import("#lib/deployments/DeploymentsPanel.svelte").then(
+      (module) => {
+        DeploymentsPanel = module.default;
+      },
+      () => {
+        deploymentsUnloaded = true;
+      },
+    );
+  });
+  const TITLES: Record<string, string> = {
+    branches: "Main branches",
+    scheduled: "Scheduled runs",
+    deployments: "Deployments",
+  };
   // The app's own links change the address without a hashchange event.
   afterNavigate(readTab);
   onMount(() => {
@@ -1412,6 +1466,7 @@
     filter = filterFromState(saved.branches);
     sort = mainSortFrom(saved.branches?.sort);
     scheduled = scheduleFilterFrom(saved.branches);
+    deploymentFilter = deploymentKeys(saved.branches);
     page = currentPage();
     tapped = parseTapTarget(window.location.search);
     // The cookie painted the page; the server copy is what a second browser
@@ -1422,6 +1477,7 @@
       filter = filterFromState(saved.branches);
       sort = mainSortFrom(saved.branches?.sort);
       scheduled = scheduleFilterFrom(saved.branches);
+      deploymentFilter = deploymentKeys(saved.branches);
       // An edit made while the copy loaded went out on top of the cookie's
       // values; save the merged state so the server keeps the rest too.
       if (hasTouched()) saveState(saved);
@@ -1467,7 +1523,7 @@
 
 <svelte:head>
   <title>
-    {tab === "scheduled" ? "Scheduled runs" : "Main branches"} — Forge Board
+    {TITLES[tab]} — Forge Board
   </title>
   <meta
     name="description"
@@ -1512,7 +1568,11 @@
     /* "Narrow to" with nothing to narrow says nothing. */
     .mb-bar
       .filter-controls:not(
-        :has(> .sheet-field > div:not([hidden]), > select:not([hidden]))
+        :has(
+          > .sheet-field > div:not([hidden]),
+          > .sheet-field > select:not([hidden]),
+          > select:not([hidden])
+        )
       )
       > .bar-label {
       display: none;
@@ -2047,7 +2107,7 @@
   >
     {redrawFailed ? REDRAW_NOTE : ""}
   </p>
-  <Tabs label="Branches" tabs={TABS} selected={tab} onselect={selectTab}>
+  <Tabs label="Branches" {tabs} selected={tab} onselect={selectTab}>
     {#snippet panel(id)}
       <div class="mb-tab">
         {#if id === "scheduled"}
@@ -2059,6 +2119,40 @@
             {paused}
             refreshed={scheduledReads}
           />
+        {:else if id === "deployments"}
+          {#if DeploymentsPanel}
+            <DeploymentsPanel
+              branches={pending || loading || failure
+                ? null
+                : (data?.branches ?? null)}
+              failed={failure !== null}
+              onretry={retry}
+              saved={deploymentFilter}
+              onfilter={setDeploymentFilter}
+              forges={healthFacts(data?.forges, data?.generatedAt)}
+              forgeKinds={(data?.forges ?? []).map((f) => ({
+                forge: f.forge,
+                deployments: f.capabilities?.deployments ?? false,
+              }))}
+              live={liveControl}
+            />
+          {:else}
+            <div class="mb-panel">
+              <SectionHeader heading="Environments" class="mb-header">
+                {#snippet controls()}{@render liveControl()}{/snippet}
+              </SectionHeader>
+            </div>
+            {#if deploymentsUnloaded}
+              <!-- A failed import stays failed, so only a reload retries it. -->
+              <ReadFailureAlert
+                message="Couldn’t load this tab."
+                onretry={() => location.reload()}
+              />
+            {:else}
+              <p class="sr-only" role="status">Loading deployments</p>
+              <div class="list-region" aria-busy="true"><ListSkeleton /></div>
+            {/if}
+          {/if}
         {:else}
           {#if !barShown}
             <div class="mb-panel">{@render header(false)}</div>

@@ -51,7 +51,9 @@ The pages:
   [keeps only those rows](docs/open-what-needs-you.md#only-the-rows-that-need-you).
 - **Branches**. The CI status of every default branch, latest commit first, and
   the GitHub ones with merged work that isn't released yet. A **Scheduled
-  runs** tab lists every scheduled workflow with its last and next run. A scheduled
+  runs** tab lists every scheduled workflow with its last and next run. With
+  GitHub connected, a **Deployments** tab lists every environment with what is
+  live, failed or waiting. A scheduled
   workflow whose last run failed shows under **Needs you**, and the API and MCP
   server report it too.
 - **Pull requests**. Open pull requests across both forges, with CI status,
@@ -136,6 +138,8 @@ the history of `main`.
 | Branches on a phone                      | ![Screenshot of Branches on a phone in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/branches-phone-light.png)                     | ![Screenshot of Branches on a phone in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/branches-phone-dark.png)                     |
 | Scheduled runs                           | ![Screenshot of Scheduled runs in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/scheduled-runs-light.png)                          | ![Screenshot of Scheduled runs in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/scheduled-runs-dark.png)                          |
 | Scheduled runs on a phone                | ![Screenshot of Scheduled runs on a phone in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/scheduled-runs-phone-light.png)         | ![Screenshot of Scheduled runs on a phone in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/scheduled-runs-phone-dark.png)         |
+| Deployments                              | ![Screenshot of Deployments in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/deployments-light.png)                                | ![Screenshot of Deployments in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/deployments-dark.png)                                |
+| Deployments on a phone                   | ![Screenshot of Deployments on a phone in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/deployments-phone-light.png)               | ![Screenshot of Deployments on a phone in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/deployments-phone-dark.png)               |
 | Needs you                                | ![Screenshot of Needs you in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/needs-you-light.png)                                    | ![Screenshot of Needs you in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/needs-you-dark.png)                                    |
 | Needs you on a phone                     | ![Screenshot of Needs you on a phone in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/needs-you-phone-light.png)                   | ![Screenshot of Needs you on a phone in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/needs-you-phone-dark.png)                   |
 | Pull requests                            | ![Screenshot of Pull requests in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/pull-requests-light.png)                            | ![Screenshot of Pull requests in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/pull-requests-dark.png)                            |
@@ -425,6 +429,7 @@ checks it).
   [Milestones: how the page works](docs/design/milestones.md).
 - [Read the Branches page](docs/read-the-branches-page.md),
   [read its Scheduled runs tab](docs/read-the-scheduled-runs-tab.md),
+  [read its Deployments tab](docs/read-the-deployments-tab.md),
   [filter it](docs/filter-the-branches-page.md),
   [read the advisory dialog](docs/read-the-advisory-dialog.md),
   [check advisories on Forgejo](docs/check-advisories-on-forgejo.md),

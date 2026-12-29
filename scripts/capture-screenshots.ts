@@ -1285,6 +1285,82 @@ const SCHEDULED = {
 const mockScheduled = (page: Page) =>
   mockOnly(page, { 'scheduled-workflows': SCHEDULED });
 
+// One environment in each state the Deployments tab draws.
+const deployed = (version: string, ago: number, login = 'sam-example') => ({
+  ...(version.startsWith('v') ? { tag: version } : {}),
+  sha: version.startsWith('v') ? 'd98f3c2' : version,
+  fullSha: 'd98f3c2000000000000000000000000000000000',
+  at: minutes(ago),
+  actor: { login },
+  runUrl: 'https://git.example.com/example-org/api-gateway/actions/runs/1',
+});
+const environment = (name: string, over: Record<string, unknown>) => ({
+  name,
+  historyUrl: `https://git.example.com/example-org/api-gateway/deployments/${name}`,
+  ...over,
+});
+const succeeded = (version: string, ago: number, login?: string) => ({
+  live: deployed(version, ago, login),
+  finished: { ...deployed(version, ago, login), state: 'success' },
+});
+const ENVIRONMENTS: Record<string, unknown[]> = {
+  'example-org/api-gateway': [
+    environment('production', {
+      behind: 9,
+      live: {
+        ...deployed('v2.4.1', 3 * 24 * 60),
+        address: 'https://api.shop.example',
+      },
+      finished: { ...deployed('v2.5.0', 20), state: 'failed' },
+    }),
+    environment('staging', {
+      behind: 0,
+      ...succeeded('v2.5.0', 45, 'alex-example'),
+    }),
+  ],
+  [GH_APP]: [
+    environment('production', {
+      behind: 3,
+      ...succeeded('v4.0.0', 26 * 60, 'alex-example'),
+      attempt: { ...deployed('v4.1.0', 3), state: 'running' },
+    }),
+  ],
+  'example-org/wiki': [
+    environment('production', {
+      behind: 2,
+      ...succeeded('a41c9e2', 5 * 24 * 60),
+      attempt: {
+        ...deployed('b07d1f4', 120, 'alex-example'),
+        state: 'approval',
+      },
+    }),
+  ],
+  'example-org/docs-site': [
+    environment('github-pages', {
+      behind: 0,
+      ...succeeded('e5f1a2b', 9 * 24 * 60),
+    }),
+  ],
+};
+const mockDeployments = (page: Page) =>
+  mockOnly(page, {
+    'main-branches': {
+      ...BRANCHES,
+      branches: BRANCH_ROWS.map((row) =>
+        ENVIRONMENTS[row.fullName]
+          ? {
+              ...row,
+              environments: {
+                total: ENVIRONMENTS[row.fullName].length,
+                historyComplete: true,
+                items: ENVIRONMENTS[row.fullName],
+              },
+            }
+          : row,
+      ),
+    },
+  });
+
 const mockMarkedBranch = (page: Page) =>
   mockOnly(page, {
     'main-branches': {
@@ -1348,6 +1424,9 @@ async function setTheme(page: Page, theme: Theme) {
 }
 
 async function openPage(page: Page, url: string, theme: Theme) {
+  // Going from one tab's address to another's only changes the hash, which
+  // keeps the document and what it last read. A blank page first loads anew.
+  await page.goto('about:blank');
   await page.goto(`${BASE_URL}${url}`);
   await page.waitForFunction(
     (t) => document.documentElement.getAttribute('data-theme') === t,
@@ -1394,6 +1473,13 @@ const PAGES: {
     url: '/#scheduled',
     mock: mockScheduled,
     ready: rows('ul[aria-label="Scheduled runs"] li'),
+    phone: true,
+  },
+  {
+    name: 'deployments',
+    url: '/#deployments',
+    mock: mockDeployments,
+    ready: rows('ul[aria-label="Environments"] li'),
     phone: true,
   },
   {

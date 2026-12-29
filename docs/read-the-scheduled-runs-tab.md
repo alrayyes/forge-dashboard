@@ -1,8 +1,8 @@
 # Read the Scheduled runs tab
 
-The [Branches page](read-the-branches-page.md) has two tabs. **Scheduled runs**
-lists every workflow with a schedule, in every repository you track. It has its
-own address, so you can bookmark it or share it.
+The [Branches page](read-the-branches-page.md) has more than one tab.
+**Scheduled runs** lists every workflow with a schedule, in every repository you
+track. It has its own address, so you can bookmark it or share it.
 
 ## What a row shows
 
