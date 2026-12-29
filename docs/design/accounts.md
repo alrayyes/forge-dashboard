@@ -269,7 +269,7 @@ The endpoint offers these tools:
 | `list_milestones`                 | Every milestone, open and closed, with its due date and issue counts.        |
 | `get_pull_request_checks`         | A pull request's individual CI checks.                                       |
 | `get_main_branch_checks`          | The jobs of a default branch's newest pipeline.                              |
-| `get_repository_advisories`       | A GitHub repository's open dependency advisories in full.                    |
+| `get_repository_advisories`       | A repository's open dependency advisories in full.                           |
 | `get_check_log`                   | One CI job's output, the last 256 KiB at most.                               |
 | `get_scheduled_run_failed_jobs`   | The failed jobs of a workflow's failed scheduled run.                        |
 | `list_queued_actions`             | Actions waiting on a rate-limited forge, and the recently done.              |

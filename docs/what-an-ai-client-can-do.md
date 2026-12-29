@@ -16,7 +16,7 @@ The dashboard's MCP endpoint offers these tools. To reach them,
 | `list_closed_issues`, `list_closed_pull_requests`                                                                   | What closed or merged in the last 90 days.                                        |
 | `get_main_branch_checks`, `get_check_log`, `get_scheduled_run_failed_jobs`                                          | A branch's jobs, one job's output, and the failed jobs of a failed scheduled run. |
 | `get_scheduled_workflows`                                                                                           | Scheduled workflows: last and next run, missed runs, and runs by hand.            |
-| `get_repository_advisories`                                                                                         | A GitHub repository's open advisories.                                            |
+| `get_repository_advisories`                                                                                         | A repository's open advisories.                                                   |
 | `list_queued_actions`                                                                                               | Actions waiting on a rate-limited forge.                                          |
 | `list_forge_notifications`                                                                                          | Unread Forgejo mentions, assignments and review requests.                         |
 | `get_forge_api_stats`, `get_webhook_fact_stats`, `get_memory_stats`, `get_server_events`, `get_server_event_facets` | Request counters, webhook agreement, memory use and the server's events.          |

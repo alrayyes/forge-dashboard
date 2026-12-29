@@ -85,6 +85,8 @@ var optionalCapabilities = []optionalCapability{
 	capabilityNamed[dashboard.PushMirrorSyncer](false),
 	// Forgejo-only: GitHub notifications aren't listed.
 	capabilityNamed[dashboard.NotificationReader](false),
+	// The API asks for it with capabilityFor, which the scan below doesn't see.
+	capabilityNamed[dashboard.AdvisoryLister](false),
 }
 
 // capabilitiesTheAPIAsksFor is every dashboard.<Name> the non-test code in

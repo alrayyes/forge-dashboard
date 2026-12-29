@@ -248,6 +248,32 @@ func TestBuildSources_SourcesBuiltOnSeparateRequestsShareAdvisoryLists(t *testin
 	assert.EqualValues(t, 1, alertReads.Load(), "the second open reuses the first client's list")
 }
 
+// Not parallel: it sets OSV_ADVISORIES.
+func TestBuildSources_ForgejoSourceListsAdvisoriesThroughItsClient(t *testing.T) {
+	t.Setenv("OSV_ADVISORIES", "on")
+	var repoReads atomic.Int32
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v1/version", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"version":"15.0.0"}`))
+	})
+	mux.HandleFunc("/api/v1/repos/octo/repo", func(w http.ResponseWriter, _ *http.Request) {
+		repoReads.Add(1)
+		// No default branch, so there are no lock files and OSV is never asked.
+		_, _ = w.Write([]byte(`{"default_branch":""}`))
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	sources := buildSources(newTestAuthStore(t), nil, 0, nil, nil, signedInForgejo(t, srv.URL), nil)(settings.Credentials{ForgejoURL: srv.URL})
+	require.Len(t, sources, 1)
+
+	lister, ok := sources[0].(dashboard.AdvisoryLister)
+	require.True(t, ok)
+	_, err := lister.ListAdvisories(t.Context(), "octo", "repo")
+
+	require.NoError(t, err)
+	assert.EqualValues(t, 1, repoReads.Load())
+}
+
 // Not parallel: it points the package's status page address at a local server.
 func TestBuildSources_GitHubSourceAsksTheStatusPageButForgejoDoesNot(t *testing.T) {
 	var calls atomic.Int32

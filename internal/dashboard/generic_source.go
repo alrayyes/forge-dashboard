@@ -792,6 +792,21 @@ func (s *GenericSource) FailedRunJobs(ctx context.Context, owner, name string, r
 	return jobs, nil
 }
 
+// ListAdvisories implements AdvisoryLister at the Source level by delegating
+// to the underlying client, like JobLog.
+func (s *GenericSource) ListAdvisories(ctx context.Context, owner, name string) (AdvisoryList, error) {
+	lister, ok := s.client.(AdvisoryLister)
+	if !ok {
+		return AdvisoryList{}, fmt.Errorf("dashboard: %s's client can't list advisories: %w", s.forge, errUnsupportedByClient)
+	}
+	list, err := lister.ListAdvisories(ctx, owner, name)
+	if err != nil {
+		return list, fmt.Errorf("dashboard: list advisories: %w", err)
+	}
+
+	return list, nil
+}
+
 // JobExcerpt implements JobExcerptReader at the Source level by delegating to
 // the underlying client, like JobLog.
 func (s *GenericSource) JobExcerpt(ctx context.Context, owner, name string, jobID int64) (string, error) {
