@@ -49,6 +49,7 @@ const failing = {
   scheduledFailures: [
     {
       workflow: 'nightly.yml',
+      name: 'nightly.yml',
       url: `https://example.com/${REPO}/actions/runs/2`,
       commit: 'd98f3c2',
       finishedAt: new Date(Date.now() - 2 * 3_600_000).toISOString(),

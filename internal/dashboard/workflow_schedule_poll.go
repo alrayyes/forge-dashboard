@@ -3,6 +3,7 @@ package dashboard
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
@@ -32,13 +33,51 @@ type scheduleKept struct {
 	heads     map[scheduleRepo]string
 	// ignored is keyed forge/owner/name.
 	ignored map[string]bool
+	// workflows are the ones kept before the pass.
+	workflows []StoredSchedule
+}
+
+// republishIfListedChanged tells subscribers again when what the rows list of
+// the kept workflows is no longer before.
+func (a *Aggregator) republishIfListedChanged(ctx context.Context, store ScheduleStore, before string) {
+	workflows, err := store.WorkflowSchedules(ctx)
+	if err != nil {
+		slog.Warn("schedules: could not list what was read", "error", err)
+
+		return
+	}
+	if listedOfSchedules(workflows) != before {
+		a.Republish()
+	}
+}
+
+// listedOfSchedules is all a default-branch row takes from workflows: the
+// missed line of each that has one, and the name and turned-off state its
+// failure line is drawn with.
+func listedOfSchedules(workflows []StoredSchedule) string {
+	var listed strings.Builder
+	for _, w := range workflows {
+		fmt.Fprintf(&listed, "%q %q %q %q %t", w.Forge, w.Repo, w.File, w.Name, w.State.TurnedOff())
+		if missed := w.Missed(); missed != nil {
+			var last time.Time
+			if missed.LastRunAt != nil {
+				last = *missed.LastRunAt
+			}
+			fmt.Fprintf(&listed, " missed %d %d %d %d %q %q %t",
+				missed.FirstDueAt.Unix(), missed.DueCount, last.Unix(), w.NewestRunID, w.URL, w.State, w.Dispatchable)
+		}
+		listed.WriteByte('\n')
+	}
+
+	return listed.String()
 }
 
 // CollectSchedules reads the scheduled workflows of every repository, and the
 // last scheduled run of each, into store. An ignored repository isn't asked
 // about. A repository that had none is left
 // alone until its default branch moves. What can't be read, for a spent budget
-// or a failure, is marked so, and what was kept stays.
+// or a failure, is marked so, and what was kept stays. Subscribers are told
+// again when the pass changed what a default-branch row lists.
 func (a *Aggregator) CollectSchedules(ctx context.Context, store ScheduleStore) {
 	snap := a.Get()
 	kept, err := keptSchedules(ctx, store, snap)
@@ -47,6 +86,8 @@ func (a *Aggregator) CollectSchedules(ctx context.Context, store ScheduleStore) 
 
 		return
 	}
+	// Deferred so that a pass cut short still tells what it wrote.
+	defer a.republishIfListedChanged(context.WithoutCancel(ctx), store, listedOfSchedules(kept.workflows))
 	ctx = apistats.WithKind(ctx, apistats.KindDetails)
 	if a.scheduleFailures == nil {
 		a.scheduleFailures = map[scheduleRepo]bool{}
@@ -121,6 +162,7 @@ func keptSchedules(ctx context.Context, store ScheduleStore, snap Snapshot) (sch
 	for _, r := range reads {
 		kept.reads[scheduleRepo{r.Forge, r.Repo}] = r
 	}
+	kept.workflows = workflows
 	for _, w := range workflows {
 		kept.scheduled[scheduleRepo{w.Forge, w.Repo}] = true
 	}

@@ -12595,7 +12595,8 @@ components:
         ignored repos, drafts and hidden pull requests whatever `includeDrafts`
         and `includeHidden` ask for. Always present, with zeros when there is
         nothing. Main branches aren't counted: a client counts the rows,
-        apart from the failed runs and deployments in `needsYou`.
+        apart from the failed runs, missed scheduled runs and deployments in
+        `needsYou`.
         `leakedSecrets` is the one fact about them: how many open leaked
         secrets the followed repositories have, for the key on the Branches
         link. It is a count only; the alerts are served to a signed-in session
@@ -13295,7 +13296,7 @@ components:
           format: date-time
     ScheduledFailure:
       type: object
-      required: [workflow, url, commit, finishedAt, hideId]
+      required: [workflow, name, url, commit, finishedAt, hideId]
       description: A scheduled workflow whose newest finished run failed.
       properties:
         hideId:
@@ -13316,6 +13317,11 @@ components:
         workflow:
           type: string
           description: The workflow's file name, such as "nightly.yml".
+        name:
+          type: string
+          description: |
+            The workflow's name. Its file name while the server hasn't read
+            the repository's workflows.
         url:
           type: string
           description: The failed run's page on the forge.
@@ -13328,6 +13334,81 @@ components:
           description: When the run finished, or null when the forge didn't say.
         rerun:
           $ref: "#/components/schemas/ScheduledRerun"
+    MissedScheduledRun:
+      type: object
+      required:
+        - workflow
+        - name
+        - url
+        - state
+        - lastRunAt
+        - firstDueAt
+        - dueCount
+        - hideId
+        - runByHand
+      description: |
+        A scheduled workflow that has stopped starting runs: the same finding as
+        `missed` on GET /api/v1/scheduled-workflows. No notification is sent.
+      properties:
+        workflow:
+          type: string
+          description: The workflow's file name, such as "nightly.yml".
+        name:
+          type: string
+          description: The workflow's name.
+        url:
+          type: string
+          description: The workflow's page on the forge.
+        state:
+          type: string
+          enum:
+            - active
+            - disabledInactivity
+            - disabledManually
+            - disabledFork
+            - unknown
+          description: |
+            `unknown` is a forge that doesn't say whether a workflow is turned
+            off, as Forgejo doesn't, so the workflow may be. A turned off
+            workflow is never listed.
+        lastRunAt:
+          type: [string, "null"]
+          format: date-time
+          description: |
+            When the last scheduled run was made, null when there never was one.
+        firstDueAt:
+          type: string
+          format: date-time
+          description: The oldest due time no run started for.
+        dueCount:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          description: |
+            How many times it was due since. Counting stops at 1000, so 1000
+            means that many or more.
+        hideId:
+          type: string
+          description: |
+            Names this miss to POST /api/v1/needs-you/hide and /unhide, as kind
+            `missedSchedule`. It holds over later due times and ends when the
+            next scheduled run starts. Send it back as it is, and don't read
+            anything into it.
+        hidden:
+          type: boolean
+          description: True while this item is hidden. Absent otherwise.
+        hiddenUntil:
+          type: string
+          format: date-time
+          description: When the hide ends by itself. Absent when it has no end.
+        runByHand:
+          $ref: "#/components/schemas/RunByHand"
+          description: |
+            Whether to offer a run by hand, with POST /api/v1/workflows/run on
+            the row's branch. It goes by the workflow file alone and asks the
+            forge nothing, so a connection that lacks the permission to run it
+            still says it is available. GET /api/v1/workflows says so, and has
+            the inputs the run takes.
     ScheduledRerun:
       type: object
       required: [runId, available]
@@ -13510,6 +13591,15 @@ components:
             already reads for the row, so they cost no forge request of their
             own. A GitHub repository with no webhook reports none. Absent when
             there are none.
+        missedSchedules:
+          type: array
+          items:
+            $ref: "#/components/schemas/MissedScheduledRun"
+          description: |
+            Each scheduled workflow of the repository that has stopped starting
+            runs, ordered by workflow. It goes by the last read of the
+            workflow's newest scheduled run, so it costs no forge request of its
+            own. Absent when there are none.
         approval:
           $ref: "#/components/schemas/Approval"
           description: |

@@ -116,6 +116,13 @@ type StoredSchedule struct {
 	// HandRun is the newest run by hand read while the schedule started none,
 	// nil when there is none or it was never asked for.
 	HandRun *ScheduleRun
+	// NewestRunID is the highest run id any read has kept, zero when none has.
+	// It outlasts a forge dropping the run from its history.
+	NewestRunID int64
+	// Delivered is the newest finished scheduled run heard of, which a
+	// delivery can bring before a read does. Zero when none is kept.
+	DeliveredRunID         int64
+	DeliveredRunFinishedAt time.Time
 }
 
 // ScheduleStore keeps what a ScheduleLister read.
