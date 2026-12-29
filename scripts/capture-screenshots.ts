@@ -1158,7 +1158,8 @@ const scheduledRun = (
 });
 const scheduled = (over: Record<string, unknown>) => ({
   forge: 'github',
-  url: 'https://git.example.com/example-org/api-gateway/actions',
+  // Each row's own, so its repository name draws as a link.
+  url: `https://git.example.com/${over.fullName}/actions`,
   schedules: [{ cron: '0 3 * * *' }],
   state: 'active',
   dispatchable: false,

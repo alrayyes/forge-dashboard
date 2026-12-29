@@ -35,6 +35,11 @@ say.
   import type { VulnerabilityReport } from "./vulnerability-reports.js";
   import type { FailedDeployment } from "#lib/main-branches-deployed.js";
   import type { FailedScheduledRun } from "#lib/main-branches-scheduled.js";
+  import {
+    rerunScheduledRun,
+    runSignature,
+    scheduledRerunView,
+  } from "#lib/scheduled-runs/index.js";
   import type { CopyOutcome } from "#lib/run-log.js";
   import {
     effectiveZone,
@@ -144,6 +149,24 @@ say.
   });
   const scheduledRunName = (run: FailedScheduledRun) =>
     `scheduled run of ${run.workflow} in ${run.fullName}`;
+
+  const rerunView = (run: FailedScheduledRun) =>
+    scheduledRerunView(run, runSignature(run.url, run.at), tickingNow());
+
+  const rerun = (run: FailedScheduledRun) =>
+    rerunScheduledRun(run, runSignature(run.url, run.at));
+
+  // What a rerun has to say on the line: why it can't be asked, or how it went.
+  function rerunWords(run: FailedScheduledRun): string {
+    if (run.rerun && !run.rerun.available) return run.rerun.reason ?? "";
+    const { failure, queued } = rerunView(run);
+    if (queued) return "Rerun queued.";
+    if (!failure) return "";
+    const lead = failure.passes
+      ? "Couldn’t rerun the failed checks."
+      : `${forgeLabelOf(run.forge)} refused the rerun.`;
+    return `${lead} ${failure.message}`;
+  }
   // The words and the reads behind the button load on its first press.
   function copyDetails(flow: CopyFlow, run: FailedScheduledRun) {
     const forgeName = forgeLabelOf(run.forge);
@@ -745,6 +768,7 @@ say.
         <span class="needs-you-said" role="status">
           {flow.busy ? "Copying" : flow.status}
         </span>
+        <span class="needs-you-said" role="status">{rerunWords(line.run)}</span>
       </p>
     {:else if line.kind === "access"}
       <p>
@@ -847,6 +871,21 @@ say.
         {/if}
       {:else if line.kind === "scheduled"}
         {const flow = $derived(copyOf(line.key, line.run))}
+        {const attempt = $derived(rerunView(line.run))}
+        {#if line.run.rerun?.available && !attempt.failure?.blocked}
+          {const word = $derived(
+            attempt.queued ? "Rerun queued" : "Rerun failed checks",
+          )}
+          <button
+            type="button"
+            class={["needs-you-rerun", { queued: attempt.queued }]}
+            aria-label={`${word}: ${scheduledRunName(line.run)}`}
+            aria-disabled={attempt.queued || attempt.sending || undefined}
+            onclick={() => rerun(line.run)}
+          >
+            {word}
+          </button>
+        {/if}
         {#if line.run.url}
           <a href={line.run.url} target="_blank" rel="noopener noreferrer">
             Open run
@@ -1218,6 +1257,16 @@ say.
   }
   .needs-you-hidden .needs-you-icon {
     background: var(--surface-sunken);
+    color: var(--ink-2);
+  }
+  .needs-you-rerun {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+  .needs-you-rerun.queued {
+    border-color: var(--control-border);
+    background: var(--surface);
     color: var(--ink-2);
   }
   .needs-you-restore {
