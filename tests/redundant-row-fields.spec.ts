@@ -316,8 +316,9 @@ for (const path of ['/pull-requests.html', '/issues.html']) {
       // Under about 1004px of list the Activity cell is not drawn at all.
       if (width >= 1200) {
         expect(before.activity).toBeCloseTo(138, 0);
-        expect(picked.activity).toBeCloseTo(112, 0);
-        expect(picked.title - before.title).toBeCloseTo(26, 0);
+        // Wide enough for a date with its year (#9044).
+        expect(picked.activity).toBeCloseTo(124, 0);
+        expect(picked.title - before.title).toBeCloseTo(14, 0);
       }
 
       await pickOnly(page, 'author', '');
