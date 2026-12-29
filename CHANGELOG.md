@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.55.0](https://github.com/alrayyes/forge-dashboard/compare/v26.54.0...v26.55.0) (2026-12-29)
+
+
+### Features
+
+* **web:** approve waiting runs from the Needs you page ([#9116](https://github.com/alrayyes/forge-dashboard/issues/9116)) ([363ea25](https://github.com/alrayyes/forge-dashboard/commit/363ea2532611266d6437d2e6d959d3b93f0748b7))
+
 ## [26.54.0](https://github.com/alrayyes/forge-dashboard/compare/v26.53.0...v26.54.0) (2026-12-29)
 
 
