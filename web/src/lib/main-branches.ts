@@ -927,18 +927,8 @@ export function branchChoiceGroups(
   };
 }
 
-// "12 min ago", "3 h ago", "2 d ago".
-export function ago(iso: string | null, now: number = Date.now()): string {
-  if (!iso) return '';
-  const then = Date.parse(iso);
-  if (!Number.isFinite(then)) return '';
-  const minutes = Math.max(0, Math.round((now - then) / 60000));
-  if (minutes < 1) return 'just now';
-  if (minutes < 60) return `${minutes} min ago`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 48) return `${hours} h ago`;
-  return `${Math.round(hours / 24)} d ago`;
-}
+// The rows' and dialogs' age of a past moment, a date once it is old.
+export { ago } from './time.svelte.js';
 
 // "4m 12s", "1h 03m", "35s".
 export function duration(seconds: number | null): string {

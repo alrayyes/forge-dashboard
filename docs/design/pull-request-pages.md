@@ -549,7 +549,8 @@ One narrow cell, about 138px, holds who the row is from and when: the avatar and
 name on top, one dated line below. It replaces the three cells (Author, Created
 and Updated) the row had, so the title gets the width. The line carries its own
 word and no caption: "updated 6m ago" while the list is sorted by Last activity
-or Repository, "opened 3 days ago" when it is sorted by Created. The age is a
+or Repository, "opened 3 days ago" when it is sorted by Created. Past 30 days
+it is the date instead, with the year when it isn't this year. The age is a
 `<time>` element holding the exact value. Hover the line, or Tab to it, and a
 tip gives both exact times, Opened and Updated. Escape hides the tip and leaves
 focus where it was, and the pointer can move onto the tip without it going away.

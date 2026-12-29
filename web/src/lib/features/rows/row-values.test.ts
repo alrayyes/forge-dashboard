@@ -51,7 +51,12 @@ describe('what a row reads from a pull request', () => {
     expect(ago(0)).toBe('just now');
     expect(ago(5)).toBe('5m ago');
     expect(ago(180)).toBe('3h ago');
+    expect(ago(47 * 60)).toBe('47h ago');
     expect(ago(2880)).toBe('2d ago');
+  });
+
+  test('its date once it is more than 30 days old', () => {
+    expect(relativeTime('2023-11-08T12:00:00Z')).toBe('8 Nov 2023');
   });
 
   test('a confirmed conflict hands its words to the chip as hidden text', () => {

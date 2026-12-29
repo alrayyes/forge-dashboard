@@ -240,7 +240,7 @@ test('an offline runner line names it, where, and how long it has been seen offl
   const line = el.querySelector('li')?.textContent?.replace(/\s+/g, ' ');
   expect(titles(el)).toEqual(['Runner “demo-runner-1” is offline.']);
   expect(line).toContain('acme/widgets');
-  expect(line).toContain('Seen offline for 2h.');
+  expect(line).toContain('Seen offline for 3h.');
   const open = el.querySelector('a');
   expect(open?.getAttribute('href')).toBe(
     'https://forge.example/acme/widgets/settings/actions/runners',
@@ -262,7 +262,7 @@ test.each([
 
   const line = el.querySelector('li')?.textContent?.replace(/\s+/g, ' ');
   expect(line).toContain(said);
-  expect(line).toContain('Seen offline for 2h.');
+  expect(line).toContain('Seen offline for 3h.');
   expect(line).not.toContain('In acme/widgets');
 });
 
@@ -673,9 +673,16 @@ test('a failing mirror names the repository, the host, the error and how long', 
     'Push mirror of demo-lab/infra to mirror.example.net is failing.',
   ]);
   expect(flat(el.querySelector('li') as Element)).toContain(
-    'Authentication failed. Failing for 2h.',
+    'Authentication failed. Failing for 6h.',
   );
   expect(el.querySelector('a')).toBeNull();
+});
+
+test('a mirror that has failed for months still says how long, not a date', () => {
+  const failingSince = new Date(Date.now() - 45 * 86_400_000).toISOString();
+  const el = draw([], [], [], { mirrors: [mirror({ failingSince })] });
+
+  expect(flat(el.querySelector('li') as Element)).toContain('Failing for 45d.');
 });
 
 test('mirror lines come after secrets and reports', () => {

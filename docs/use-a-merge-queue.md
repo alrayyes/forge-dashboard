@@ -11,6 +11,10 @@ The row says **In merge queue** with its position. It has no **Merge** button,
 auto-merge or **Update branch**: GitHub merges it when its turn comes and its
 checks pass there.
 
+Others leaving or merging moves it up. GitHub takes a moment to renumber its
+queue, so the board reads the positions again about 20 seconds after the last
+change. That needs the repository's webhook.
+
 If your App isn't allowed to read the queue, the board still lists the pull
 request, without that note.
 

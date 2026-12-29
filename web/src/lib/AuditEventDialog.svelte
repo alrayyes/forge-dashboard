@@ -10,7 +10,7 @@
   import AuditIcon from "./AuditIcon.svelte";
   import type { AuditIconName } from "./audit-event-label";
   import ForgeBadge from "./ui/ForgeBadge.svelte";
-  import { formatClock } from "./time.svelte";
+  import { formatClock, oldDate } from "./time.svelte";
 
   type ServerEvent = Schema<"ServerEvent">;
   type Target = {
@@ -51,7 +51,9 @@
     const s = Math.max(0, Math.round((Date.now() - Date.parse(at)) / 1000));
     if (s < 60) return "just now";
     if (s < 3600) return `${Math.floor(s / 60)} min ago`;
-    if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+    const date = oldDate(at, Date.now(), zone);
+    if (date) return date;
+    if (s < 172800) return `${Math.floor(s / 3600)} h ago`;
     return `${Math.floor(s / 86400)} d ago`;
   };
   const stamp = (at: string) => {

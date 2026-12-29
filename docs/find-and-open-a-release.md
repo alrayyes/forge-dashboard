@@ -2,7 +2,8 @@
 
 **Published** lists what your repositories have released: the tag, the title when
 it differs from the tag, **Latest** or **Pre-release**, the first line of the
-notes and how long ago it came out. Click a row, or press Enter on its tag, to
+notes and how long ago it came out, or the date once that's more than 30 days
+back. Click a row, or press Enter on its tag, to
 open the release. Closing it puts you back on the row. The list shows 25 to a
 page, and you can pick 10, 25, 50 or 100. **Sort** orders it by newest or by
 repository, and leaves the waiting rows alone.

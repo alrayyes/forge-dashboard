@@ -169,6 +169,63 @@ export function formatTime(
   }).format(date);
 }
 
+// Past this a count of days says nothing a reader can use.
+const DATE_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
+
+// "3 Mar", or "8 Nov 2023" from another year, for an instant more than 30
+// days back; null for anything newer or unreadable, which each caller words
+// as an age (#9044).
+export function oldDate(
+  iso: string,
+  now: number = Date.now(),
+  zone: string = effectiveZone(),
+): string | null {
+  const date = parse(iso);
+  if (!date || now - date.getTime() <= DATE_AFTER_MS) return null;
+  const sameYear =
+    dayKey(date, zone).slice(0, 4) === dayKey(new Date(now), zone).slice(0, 4);
+  return formatterFor('en-GB', zone, {
+    day: 'numeric',
+    month: 'short',
+    ...(sameYear ? {} : { year: 'numeric' }),
+  }).format(date);
+}
+
+// How long since an instant, "12 min", "3 h", "45 d": a duration, so it never
+// turns into a date. '' with no instant, 'just now' under a minute.
+export function elapsed(iso: string | null, now: number = Date.now()): string {
+  if (!iso) return '';
+  const then = Date.parse(iso);
+  if (!Number.isFinite(then)) return '';
+  const minutes = Math.max(0, Math.round((now - then) / 60000));
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 48) return `${hours} h`;
+  return `${Math.round(hours / 24)} d`;
+}
+
+// The same duration as the rows write it, "12m", "3h", "45d".
+export function elapsedShort(iso: string, now: number = Date.now()): string {
+  return elapsed(iso, now).replace(
+    /^(\d+) (min|h|d)$/,
+    (_, count: string, unit: string) => count + unit[0],
+  );
+}
+
+// A past moment: "12 min ago", "3 h ago", "2 d ago", then its date.
+export function ago(iso: string | null, now: number = Date.now()): string {
+  const since = elapsed(iso, now);
+  if (!since || since === 'just now') return since;
+  return oldDate(iso as string, now) ?? `${since} ago`;
+}
+
+// The exact time, with the age beside it while the age isn't just that date.
+export function formatWithAge(iso: string, now: number = Date.now()): string {
+  const exact = formatDateTime(iso);
+  return oldDate(iso, now) ? exact : `${exact} (${ago(iso, now)})`;
+}
+
 // Just the clock, "14:32", in the zone: short enough for a chip's label.
 // The date and the zone label are formatTime's job.
 export function formatClock(
