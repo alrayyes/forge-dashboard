@@ -21,6 +21,8 @@ import (
 type leftOutServer struct {
 	rollup      map[string]any
 	suiteStatus string
+	// checkedBefore gives the default branch an older commit with a passed check.
+	checkedBefore bool
 
 	mu      sync.Mutex
 	rest    []string
@@ -61,6 +63,19 @@ func (s *leftOutServer) fetch(t *testing.T) dashboard.Result {
 		s.mu.Lock()
 		s.queries = append(s.queries, string(body))
 		s.mu.Unlock()
+		older := map[string]any{"oid": "older1", "statusCheckRollup": passedRollup()}
+		if s.checkedBefore && strings.Contains(string(body), "history(") {
+			writeJSON(t, w, map[string]any{"data": map[string]any{"m0": map[string]any{"defaultBranchRef": map[string]any{
+				"target": map[string]any{"history": map[string]any{"nodes": []map[string]any{older}}},
+			}}}})
+
+			return
+		}
+		if s.checkedBefore && strings.Contains(string(body), "object(oid") {
+			writeJSON(t, w, map[string]any{"data": map[string]any{"c0": map[string]any{"object": older}}})
+
+			return
+		}
 		writeJSON(t, w, map[string]any{"data": map[string]any{
 			"rateLimit": map[string]any{"limit": 5000, "remaining": 5000, "resetAt": "2026-09-14T16:00:00Z"},
 			"viewer": map[string]any{"repositories": map[string]any{
@@ -94,9 +109,46 @@ func (s *leftOutServer) note(path string) {
 	s.rest = append(s.rest, path)
 }
 
+// passedRollup lists the finished job of the run whose other job waits.
 func passedRollup() map[string]any {
-	return rollupOf("SUCCESS", map[string]int{"SUCCESS": 1},
-		checkRun("build", "SUCCESS", "2026-10-10T09:00:00Z", "2026-10-10T09:01:00Z"))
+	return rollupOf("SUCCESS", map[string]int{"SUCCESS": 1}, jobOfWaitingRun("SUCCESS"))
+}
+
+func jobOfWaitingRun(conclusion string) map[string]any {
+	job := checkRun("build", conclusion, "2026-10-10T09:00:00Z", "2026-10-10T09:01:00Z")
+	job["checkSuite"] = map[string]any{"status": "WAITING", "workflowRun": map[string]any{
+		"databaseId": 9, "runAttempt": 1, "runNumber": 1,
+		"workflow": map[string]any{"databaseId": 7, "name": "ci"},
+	}}
+
+	return job
+}
+
+func TestFetch_AFailedBranchWithAWaitingSuite_StaysFailed(t *testing.T) {
+	t.Parallel()
+	s := &leftOutServer{
+		rollup:      rollupOf("FAILURE", map[string]int{"FAILURE": 1}, jobOfWaitingRun("FAILURE")),
+		suiteStatus: "WAITING",
+	}
+
+	row := s.fetch(t).MainBranches[0]
+
+	assert.Equal(t, dashboard.MainBranchFailed, row.Status)
+	assert.False(t, row.AwaitingReview)
+	assert.NotNil(t, row.FinishedAt)
+}
+
+// A newest commit whose only run waits is not one nothing checked: the row
+// stays on it instead of walking back to an older, passed commit.
+func TestFetch_AWaitingSuiteOnTheNewestCommit_KeepsTheRowOnIt(t *testing.T) {
+	t.Parallel()
+	s := &leftOutServer{suiteStatus: "WAITING", checkedBefore: true}
+
+	row := s.fetch(t).MainBranches[0]
+
+	assert.Equal(t, dashboard.MainBranchAwaitingApproval, row.Status)
+	require.NotNil(t, row.Commit)
+	assert.Equal(t, "0123456", row.Commit.SHA)
 }
 
 func TestFetch_AWaitingSuiteTheRollupLeavesOut_MarksTheRows(t *testing.T) {
