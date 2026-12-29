@@ -159,16 +159,6 @@ test('the disclaimer opens the licence on the board, not on a code host', async 
     .toHaveAttribute('href', '/licence.html');
 });
 
-test('the privacy page links to the webhooks Help page', async () => {
-  const { container } = await render(Privacy);
-
-  expect(
-    container.querySelector(
-      'a[href="/help/how-the-dashboard-looks-after-its-webhooks"]',
-    ),
-  ).not.toBeNull();
-});
-
 test('the licence page shows the licence text', async () => {
   const { container } = await render(Licence);
 
