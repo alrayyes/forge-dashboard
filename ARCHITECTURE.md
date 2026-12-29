@@ -1147,7 +1147,11 @@ decides nothing, so the wire carries no new field.
 GitHub's rollup stays failed while any run's check failed, and it can lack a
 newer run's checks. So the server also reads the newest check suites and
 fetches the checks of any newer run the rollup left out, then works the state
-and counts out from the newest runs. Checks of other apps past the rollup's
+and counts out from the newest runs. The rollup can also leave out the waiting
+job of a run started by hand, so a waiting check suite, not only a waiting job
+in the rollup, makes the server ask for pending deployments. A default branch
+reads the suites it already has, and a pull request query reads the status of
+the head's newest 10. Checks of other apps past the rollup's
 first 100 are not read, and a run with more than 100 jobs lists the first 100
 and flags the job list as cut short. The flag also holds when the rollup
 counts more checks than it lists, even if the suites it read make up the
