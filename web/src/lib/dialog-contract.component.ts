@@ -6,12 +6,14 @@ import { mockFeed } from '../../.storybook/mock-feed';
 import AdvisoriesDialog from './AdvisoriesDialog.svelte';
 import AuditEventDialog from './AuditEventDialog.svelte';
 import BottomNav from './BottomNav.svelte';
+import DeploymentHistoryDialog from './deployments/DeploymentHistoryDialog.svelte';
 import { ImageViewer } from './features/details/index.js';
 import LiveDetails from './LiveDetails.svelte';
 import MilestoneDialog from './MilestoneDialog.svelte';
 import PipelineDialog from './PipelineDialog.svelte';
 import PullRequestDetailsDialog from './PullRequestDetailsDialog.svelte';
 import RunScheduledDialog from './scheduled-runs/RunScheduledDialog.svelte';
+import CommitHash from './ui/CommitHash.svelte';
 
 // One walk over every dialog the app can open (#8315). Each one is opened at a
 // phone, a tablet and a desktop width and held to the same chrome: a heading
@@ -196,6 +198,25 @@ const entries: Entry[] = [
         startRef: 'main',
         onstarted: () => {},
         onclose: () => {},
+      });
+    },
+  },
+  {
+    name: 'Deployment history',
+    kind: 'panel',
+    open: (from) => {
+      window.fetch = (async () =>
+        json({
+          environment: 'production',
+          more: false,
+          items: [],
+        })) as unknown as typeof fetch;
+      draw<any>(DeploymentHistoryDialog, { commitHash: CommitHash }).open({
+        forge: 'alpha',
+        fullName: REPO,
+        environment: 'production',
+        repoUrl: `https://example.com/${REPO}`,
+        opener: from,
       });
     },
   },
