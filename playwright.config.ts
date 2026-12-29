@@ -244,7 +244,6 @@ const singleUserSpecs = [
   '**/footer-consistency.spec.ts',
   '**/forge-health-budgets.spec.ts',
   '**/unreachable-fresh-read.spec.ts',
-  '**/forgejo-auto-merge.spec.ts',
   '**/hit-areas.spec.ts',
   '**/phone-row-gap.spec.ts',
   '**/phone-row-status-gap.spec.ts',

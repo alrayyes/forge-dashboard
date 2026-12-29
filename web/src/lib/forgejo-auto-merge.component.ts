@@ -1,9 +1,58 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { autoMergeSwitch, viaActionsDialog } from './actions-dialog-helper';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { test } from './server-fixture';
+import {
+  allowedActionsFixture,
+  installAllowedActionsStandIn,
+  outputFor,
+} from '../../../tests/allowed-actions-stand-in';
+import { dashboardBody } from '../../../tests/dashboard-body-helper';
+import capabilities from '../../../tests/generated/forge-capabilities.json';
+import {
+  AxeBuilder,
+  expect,
+  type Locator,
+  openActionsDialog,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+
+// What a pull request row and its details dialog say and post about Forgejo
+// auto-merge, and the callout over a grouped Forgejo repository. Moved whole
+// from tests/forgejo-auto-merge.spec.ts (#5931): the Pull requests page only
+// reads what a stand-in /api/v1/dashboard answers.
+
+// `forge-health-helper` imports Playwright, so the entry is built here.
+const forgeHealth = (forge: 'forgejo' | 'github') => ({
+  forge,
+  reachable: true,
+  repoCount: 1,
+  capabilities: { ...capabilities.forges[forge] },
+});
+
+// `actions-dialog-helper` imports Playwright too: the parts of it used here.
+const autoMergeSwitch = (page: Page) =>
+  page
+    .getByRole('dialog', { name: /^Pull request details/ })
+    .getByRole('switch', { name: 'Auto-merge' });
+
+async function closeActionsDialog(dialog: Locator) {
+  await expect(async () => {
+    if (dialog.all().length === 0) return;
+    await dialog
+      .getByRole('button', { name: 'Close details' })
+      .click({ force: true })
+      .catch(() => {});
+    await expect(dialog).toBeHidden({ timeout: 1_000 });
+  }).toPass();
+}
+
+async function viaActionsDialog(
+  row: Locator,
+  act: (footer: Locator) => Promise<void>,
+) {
+  const dialog = await openActionsDialog(row);
+  await act(dialog.locator('.details-footer'));
+  await closeActionsDialog(dialog);
+}
 
 type AutoMergeStatus = {
   state: 'waiting' | 'stopped';
@@ -70,11 +119,29 @@ function armed(
   });
 }
 
-// Aborted, so a real snapshot can't be pushed over the mock.
+// What tests/fixtures.ts and tests/server-fixture.ts set up for every page: the
+// stand-in for the server's `allowedActions`, the Related section open and the
+// filters left open. The live stream fails, as the aborted request did, so no
+// real snapshot is pushed over the mock.
 test.beforeEach(async ({ page }) => {
-  await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
-    route.abort(),
-  );
+  await page.addInitScript(() => {
+    installAllowedActionsStandIn(allowedActionsFixture, outputFor);
+    localStorage.setItem('related-band-open', 'true');
+    localStorage.setItem('forge-board-filters-open', 'yes');
+    window.EventSource = class extends EventTarget {
+      readyState = 2;
+      onerror: ((e: Event) => void) | null = null;
+      constructor() {
+        super();
+        setTimeout(() => {
+          const failure = new Event('error');
+          this.dispatchEvent(failure);
+          this.onerror?.(failure);
+        });
+      }
+      close() {}
+    } as unknown as typeof EventSource;
+  });
 });
 
 test.describe('Forgejo auto-merge on a pull request row', () => {
@@ -372,6 +439,9 @@ test.describe('Forgejo auto-merge on a pull request row', () => {
       ),
     );
     await page.goto('/pull-requests.html');
+    // The mount returns before the dashboard read, and a count of nothing
+    // passes on an empty board, so axe would look at no row at all.
+    await expect(page.locator('#pr-rows .row').first()).toBeVisible();
     await expect(
       page.locator('#pr-rows .row').first().locator('.attr-chip.auto-merge'),
     ).toHaveCount(0);
