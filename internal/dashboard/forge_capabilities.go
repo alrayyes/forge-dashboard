@@ -59,6 +59,9 @@ type ForgeCapabilities struct {
 	// ActionsAllowance is true when an account on the forge can have a monthly
 	// Actions allowance, so a client holds a place for it while it is read.
 	ActionsAllowance bool `json:"actionsAllowance"`
+	// Deployments is true when the forge records deployments to environments,
+	// so a client offers its view of them even while there are none.
+	Deployments bool `json:"deployments"`
 	// IssueRefSyntax names the forms the forge's text uses to reference an issue.
 	// Server-side only: a client reads each item's mentionsIssues.
 	IssueRefSyntax string `json:"-"`
@@ -174,6 +177,7 @@ var capabilitiesByForge = map[Forge]ForgeCapabilities{
 		RateLimitKind:              RateLimitKindLimited,
 		NotificationMarks:          false,
 		ActionsAllowance:           true,
+		Deployments:                true,
 		IssueRefSyntax:             IssueRefHashOrGHPref,
 		PullRequestPathSegment:     "pull",
 		Label:                      "GitHub",
