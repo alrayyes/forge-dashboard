@@ -3796,8 +3796,9 @@ select.group-select,
 /* On a row waiting for approval the next step is Approve, so it has the fill
    and every other button on the row gives it up until the wait clears. Said
    here once because some of them are built by the board, and some are moved
-   out of the status cell. A greyed button, a switch, a confirm step and the
-   danger Close have no accent fill to give up. */
+   out of the status cell. A locked button, a switch, a confirm step and the
+   danger Close keep their own look. A pressed or pending button has none, so
+   it gives up the fill with the rest. */
 :is(.row, .status-cell):has(.row-action-approve)
   .row-action:not(
     .row-action-approve,
@@ -3805,7 +3806,7 @@ select.group-select,
     .confirm,
     .cancel,
     .close,
-    [aria-disabled]
+    .row-action-locked .row-action[aria-disabled]
   ) {
   background: var(--surface);
   color: var(--ink);

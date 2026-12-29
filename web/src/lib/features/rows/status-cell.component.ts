@@ -2,6 +2,7 @@ import { type ComponentProps, mount, tick, unmount } from 'svelte';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { ciPillModel } from '#lib/ui/ci-pill-model.js';
+import { buttonEl, markPending } from '#lib/ui/dom.js';
 import { teachShippedForges } from '../../forges-fixture';
 import StatusCell from './StatusCell.svelte';
 
@@ -582,3 +583,93 @@ test.each(offers)(
     ).toEqual([usual]);
   },
 );
+
+const held = {
+  ci: {
+    model: ciPillModel({ cls: 'none', glyph: '', word: 'Approval' }),
+    onopen: () => {},
+  },
+  item: waitingItem,
+} satisfies Partial<Draw>;
+
+// A pressed or pending button has no greyed look of its own, so it gives up
+// the fill too.
+const presses: [string, Partial<Draw>, string][] = [
+  [
+    "a bot's rebase",
+    {
+      renovate: {
+        label: 'Rebase',
+        pending: false,
+        pressedLabel: 'Rebasing…',
+        press: () => {},
+      },
+    },
+    'Rebase',
+  ],
+  [
+    'the queue button',
+    { queue: { label: 'Queue merge', send: () => new Promise(() => {}) } },
+    'Queue merge',
+  ],
+];
+
+test.each(presses)(
+  'Approve keeps the one fill after a press on %s',
+  async (_, over, label) => {
+    const { cell } = draw({ ...held, ...over });
+    const button = [...cell.querySelectorAll<HTMLButtonElement>('button')].find(
+      (b) => b.textContent?.trim() === label,
+    ) as HTMLButtonElement;
+
+    button.click();
+    await tick();
+
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(filled(cell)).toEqual(['Approve']);
+  },
+);
+
+// The board builds some of a row's buttons itself, and some end up outside the
+// status cell.
+function drawInRow(button: HTMLElement) {
+  const { meta } = draw(held);
+  meta.className = 'row';
+  meta.appendChild(button);
+  return meta;
+}
+
+test.each([false, true])(
+  'Approve takes the fill from a button outside the status cell, pending %s',
+  (pending) => {
+    const rerun = buttonEl('row-action', 'Rerun failed');
+    markPending(rerun, pending);
+
+    expect(filled(drawInRow(rerun))).toEqual(['Approve']);
+  },
+);
+
+test('a locked button keeps its own greyed look beside Approve', () => {
+  const wrap = document.createElement('span');
+  wrap.className = 'row-action-locked';
+  const locked = buttonEl('row-action', 'Merge');
+  markPending(locked, true);
+  wrap.appendChild(locked);
+  drawInRow(wrap);
+  const alone = wrap.cloneNode(true) as HTMLElement;
+  document.body.appendChild(alone);
+  const look = (el: Element) => {
+    const { backgroundColor, color, borderTopColor } = getComputedStyle(el);
+    return { backgroundColor, color, borderTopColor };
+  };
+
+  expect(look(locked)).toEqual(look(alone.firstElementChild as Element));
+});
+
+test('a Retry on a locked button gives up its fill to Approve', () => {
+  const wrap = document.createElement('span');
+  wrap.className = 'row-action-locked';
+  wrap.appendChild(buttonEl('row-action', 'Retry'));
+
+  expect(filled(drawInRow(wrap))).toEqual(['Approve']);
+});
