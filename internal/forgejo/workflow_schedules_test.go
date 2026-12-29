@@ -52,7 +52,7 @@ func scheduleServer(t *testing.T, total int, pages ...[]map[string]any) (*forgej
 func scheduleRunJSON(id int, trigger, status string) map[string]any {
 	return map[string]any{
 		"id": id, "workflow_id": "nightly.yml", "trigger_event": trigger, "event": "push", "status": status,
-		"commit_sha": "ABC", "html_url": "https://forge.example/run", "started": "2026-12-01T03:00:00Z", "stopped": "2026-12-01T03:05:00Z",
+		"commit_sha": "ABC", "html_url": "https://forge.example/run", "created": "2026-12-01T02:59:00Z", "started": "2026-12-01T03:00:00Z", "stopped": "2026-12-01T03:05:00Z",
 	}
 }
 
@@ -108,7 +108,7 @@ func TestLastScheduledRun(t *testing.T) {
 			got, err := client.LastScheduledRun(t.Context(), "alrayyes", "a", "nightly.yml")
 
 			require.NoError(t, err)
-			assert.Equal(t, &dashboard.ScheduleRun{ID: 8, Status: tt.want, URL: "https://forge.example/run", Commit: "abc", StartedAt: started, FinishedAt: tt.finished}, got)
+			assert.Equal(t, &dashboard.ScheduleRun{ID: 8, Status: tt.want, URL: "https://forge.example/run", Commit: "abc", CreatedAt: started.Add(-time.Minute), StartedAt: started, FinishedAt: tt.finished}, got)
 		})
 	}
 }

@@ -90,11 +90,14 @@ func (c *Client) LastScheduledRun(ctx context.Context, owner, name, file string)
 func (r *scheduleBranchRun) scheduleRun() *dashboard.ScheduleRun {
 	run := &dashboard.ScheduleRun{
 		ID: r.ID, URL: r.HTMLURL, Commit: strings.ToLower(r.CommitSHA),
-		Status: r.scheduleRunStatus(), StartedAt: r.StartedAt.UTC(),
+		Status: r.scheduleRunStatus(), CreatedAt: r.CreatedAt.UTC(), StartedAt: r.StartedAt.UTC(),
 	}
 	// Forgejo writes a time that hasn't come as the epoch.
 	if r.StartedAt.Unix() <= 0 {
 		run.StartedAt = time.Time{}
+	}
+	if r.CreatedAt.Unix() <= 0 {
+		run.CreatedAt = time.Time{}
 	}
 	switch run.Status {
 	case dashboard.ScheduleRunSuccess, dashboard.ScheduleRunFailure, dashboard.ScheduleRunCancelled, dashboard.ScheduleRunSkipped:

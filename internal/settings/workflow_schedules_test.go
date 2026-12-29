@@ -38,7 +38,7 @@ func TestStore_WorkflowSchedules(t *testing.T) {
 	ctx := t.Context()
 	first := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	later := first.Add(time.Hour)
-	run := &dashboard.ScheduleRun{ID: 5, Status: dashboard.ScheduleRunRunning, URL: "https://forge.example/r", Commit: "abc", StartedAt: first}
+	run := &dashboard.ScheduleRun{ID: 5, Status: dashboard.ScheduleRunRunning, URL: "https://forge.example/r", Commit: "abc", CreatedAt: first.Add(-time.Minute), StartedAt: first}
 	gh := dashboard.ForgeGitHub
 	save := func(store *settings.Store, at time.Time, workflows ...dashboard.WorkflowSchedule) {
 		require.NoError(t, store.SaveWorkflowSchedules(ctx, gh, scheduleRepo, "h1", workflows, at))
@@ -156,4 +156,25 @@ func TestStore_WorkflowSchedules(t *testing.T) {
 		require.NoError(t, err)
 		assert.Empty(t, reads)
 	})
+}
+
+func TestInit_ADatabaseWithoutRunCreationTimesKeepsItsRuns(t *testing.T) {
+	t.Parallel()
+	db := openMigratedDB(t)
+	cipher, err := settings.NewCipher(randomKey(t))
+	require.NoError(t, err)
+	store := settings.NewStore(db, cipher)
+	require.NoError(t, store.Init(t.Context()))
+	at := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	require.NoError(t, store.SaveWorkflowSchedules(t.Context(), dashboard.ForgeGitHub, scheduleRepo, "h", []dashboard.WorkflowSchedule{nightly("0 3 * * *")}, at))
+	require.NoError(t, store.SaveScheduledLastRun(t.Context(), dashboard.ForgeGitHub, scheduleRepo, "nightly.yml", &dashboard.ScheduleRun{ID: 5, StartedAt: at}, at))
+	_, err = db.ExecContext(t.Context(), "ALTER TABLE workflow_schedules DROP COLUMN run_created_at")
+	require.NoError(t, err)
+
+	require.NoError(t, store.Init(t.Context()))
+
+	got := onlySchedule(t, store)
+	require.NotNil(t, got.LastRun)
+	assert.Equal(t, at, got.LastRun.StartedAt)
+	assert.True(t, got.LastRun.CreatedAt.IsZero())
 }

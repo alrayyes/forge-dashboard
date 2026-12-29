@@ -725,6 +725,13 @@ reported as out of reach. Neither forge gives the next run:
 `internal/cronschedule` works it out when asked, with each forge's own `cron`
 rules.
 
+A missed run is worked out the same way, on each request, and nothing about it
+is kept. The times due since the last scheduled run was made, and since the
+workflow was seen with these lines, are counted up to the last read of that run,
+so a run made after the read can't be reported as missing. The oldest must be
+more than two hours old at that read. The count stops at 1000. A rerun keeps
+the run's creation time, so it doesn't count as the schedule starting again.
+
 ### Server events
 
 `internal/serverevent` keeps a small, bounded log of what the server did, so the

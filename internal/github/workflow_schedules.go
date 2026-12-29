@@ -114,6 +114,7 @@ func scheduleRun(r *ghsdk.WorkflowRun) *dashboard.ScheduleRun {
 	run := &dashboard.ScheduleRun{
 		ID: r.GetID(), URL: r.GetHTMLURL(), Commit: r.GetHeadSHA(),
 		Status:    scheduleRunStatus(r.GetStatus(), r.GetConclusion()),
+		CreatedAt: r.GetCreatedAt().UTC(),
 		StartedAt: r.GetRunStartedAt().UTC(),
 	}
 	if r.GetStatus() == "completed" {
