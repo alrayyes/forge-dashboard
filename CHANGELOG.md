@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.47.1](https://github.com/alrayyes/forge-dashboard/compare/v26.47.0...v26.47.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **web:** keep the linked pills still while a phone pop-up loads ([#9099](https://github.com/alrayyes/forge-dashboard/issues/9099)) ([cc9b8c7](https://github.com/alrayyes/forge-dashboard/commit/cc9b8c78d885f1367a64d0de5a8a0cd22650bcba))
+
 ## [26.47.0](https://github.com/alrayyes/forge-dashboard/compare/v26.46.0...v26.47.0) (2026-12-29)
 
 
