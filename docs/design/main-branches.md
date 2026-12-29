@@ -395,6 +395,10 @@ Deployed line and the Needs you page follow the rules above.
   reads ten, and halves, down to one repo, while GitHub refuses or times out on
   it.
 - A delivery that lands during a read leaves the repo to be read again.
+- An environment's history (`GET /api/v1/environments/deployments`) is its own
+  read, made when asked for: the 50 deployments above are shared between all of
+  a repository's environments. It reuses these rules for what counts and what
+  is live.
 
 ### Alerts filter
 

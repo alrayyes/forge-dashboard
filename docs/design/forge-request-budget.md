@@ -521,6 +521,11 @@ No new halving starts after 90 seconds. What else it costs:
 Reading the rows costs nothing: the API, the page and the MCP tool serve what is
 kept.
 
+One environment's history (`GET /api/v1/environments/deployments` and
+`get_deployment_history`) is read only when asked for, and not kept: one query
+for 30 deployments with 10 statuses each, plus one REST request when the newest
+is waiting.
+
 ## Time spent on a Forgejo issue
 
 An issue's pop-up reads its timeline for what refers to it, and the timeline
