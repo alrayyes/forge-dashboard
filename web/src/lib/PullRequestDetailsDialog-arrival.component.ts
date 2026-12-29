@@ -180,13 +180,15 @@ test('a partial read left behind does not hide the next band', async () => {
   first();
   await expect.poll(description).not.toBeNull();
   const { screen, target } = first;
-  document.querySelector('dialog')?.close();
+  // Waits for the close event. Left queued, it lands after the next open and
+  // drops that open's reads.
+  await screen.component.close();
 
   serve(true);
   number += 1;
   screen.component.open({ ...target, number }, 'none');
   await expect.poll(reading).toBe(true);
-  document.querySelector('dialog')?.close();
+  await screen.component.close();
 
   serve(false);
   screen.component.open(target, 'none');
