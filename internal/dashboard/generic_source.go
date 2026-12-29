@@ -1297,6 +1297,39 @@ func (s *GenericSource) ListReleases(ctx context.Context, owner, name string) ([
 	return r.ListReleases(ctx, owner, name) //nolint:wrapcheck // the client's own error, wrapped by the caller
 }
 
+// scheduleListingClient is a ForgeClient that can list scheduled workflows.
+type scheduleListingClient interface {
+	ListWorkflowSchedules(ctx context.Context, owner, name string) ([]WorkflowSchedule, error)
+	LastScheduledRun(ctx context.Context, owner, name, file string) (*ScheduleRun, error)
+}
+
+// ReadsSchedules says whether the client can list scheduled workflows.
+func (s *GenericSource) ReadsSchedules() bool {
+	_, ok := s.client.(scheduleListingClient)
+
+	return ok
+}
+
+// ListWorkflowSchedules implements ScheduleLister for a client that does.
+func (s *GenericSource) ListWorkflowSchedules(ctx context.Context, owner, name string) ([]WorkflowSchedule, error) {
+	r, ok := s.client.(scheduleListingClient)
+	if !ok {
+		return nil, fmt.Errorf("list scheduled workflows on %s: %w", s.forge, errUnsupportedByClient)
+	}
+
+	return r.ListWorkflowSchedules(ctx, owner, name) //nolint:wrapcheck // the client's own error, wrapped by the caller
+}
+
+// LastScheduledRun implements ScheduleLister for a client that does.
+func (s *GenericSource) LastScheduledRun(ctx context.Context, owner, name, file string) (*ScheduleRun, error) {
+	r, ok := s.client.(scheduleListingClient)
+	if !ok {
+		return nil, fmt.Errorf("read a scheduled run on %s: %w", s.forge, errUnsupportedByClient)
+	}
+
+	return r.LastScheduledRun(ctx, owner, name, file) //nolint:wrapcheck // the client's own error, wrapped by the caller
+}
+
 // ReadsClosedIssues says whether the client can read closed issues. The method
 // below is there for every GenericSource, so this is how a poll tells one that
 // can from one that can't.

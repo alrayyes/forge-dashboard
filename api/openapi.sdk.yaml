@@ -4925,6 +4925,47 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/v1/scheduled-workflows:
+    get:
+      operationId: getScheduledWorkflows
+      summary: List every scheduled workflow with its last and next run
+      description: |
+        Every workflow with a schedule on the default branch of a tracked
+        repository, on both forges, with or without a webhook. A repository
+        ignored for pull requests, or no longer tracked, is left out.
+
+        The server collects this in the background, within each forge's request
+        budget, so this request never reads a forge. A workflow that was deleted
+        drops out on the next read. A repository with no scheduled workflow is
+        not listed again until its default branch moves, or after an hour where
+        the forge doesn't say which commit that is.
+
+        `nextRunAt` is worked out from the cron lines. Neither forge gives it,
+        and a forge may start a run late or skip it.
+
+        On Forgejo the last run is looked for among the workflow's newest 150
+        runs. An older one is reported as `outOfReach`.
+      tags: [dashboard]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: The scheduled workflows, and the repositories that could not be read.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduledWorkflows"
+        "401":
+          description: No valid session cookie or token was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The stored workflows or settings could not be read.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/checks/scheduled-run:
     get:
       operationId: getScheduledRunFailedJobs
@@ -12742,6 +12783,181 @@ components:
         reason:
           type: string
           description: Why `jobs` is empty, as a sentence a person can read. Absent otherwise.
+    ScheduledWorkflows:
+      type: object
+      required: [workflows, unread]
+      properties:
+        workflows:
+          type: array
+          description: Ordered by forge, repository and file name.
+          items:
+            $ref: "#/components/schemas/ScheduledWorkflow"
+        unread:
+          type: array
+          description: |
+            The tracked repositories whose workflows the newest try could not
+            list, or has not come to yet. One with a `readAt` keeps the
+            workflows of that read in `workflows`; one without may have any
+            number of them.
+          items:
+            $ref: "#/components/schemas/UnreadScheduleRepository"
+    UnreadScheduleRepository:
+      type: object
+      required: [forge, fullName, reason, readAt]
+      properties:
+        forge:
+          $ref: "#/components/schemas/Forge"
+        fullName:
+          type: string
+        reason:
+          $ref: "#/components/schemas/ScheduleReason"
+        readAt:
+          type: [string, "null"]
+          format: date-time
+          description: When its workflows were last listed, null if never.
+    ScheduleReason:
+      type: string
+      enum: [notReadYet, budget, failed, outOfReach]
+      description: |
+        Why something isn't known: not read yet, the request budget is spent,
+        the read failed, or the run is further back than the server looks.
+    ScheduledWorkflow:
+      type: object
+      required:
+        [
+          forge,
+          fullName,
+          workflow,
+          name,
+          url,
+          schedules,
+          state,
+          dispatchable,
+          since,
+          nextRunAt,
+          lastRunStatus,
+          lastRunReadAt,
+          lastRun,
+          failingSince,
+        ]
+      properties:
+        forge:
+          $ref: "#/components/schemas/Forge"
+        fullName:
+          type: string
+          description: '"owner/repo".'
+        workflow:
+          type: string
+          description: The workflow's file name, such as "nightly.yml".
+        name:
+          type: string
+          description: The workflow's name, or its file name when it has none.
+        url:
+          type: string
+          description: The workflow's page on the forge.
+        schedules:
+          type: array
+          description: The cron lines, as written, in the file's order. At most 20.
+          items:
+            $ref: "#/components/schemas/ScheduleLine"
+        state:
+          type: string
+          enum:
+            [
+              active,
+              disabledInactivity,
+              disabledManually,
+              disabledFork,
+              unknown,
+            ]
+          description: |
+            Whether the forge runs it. GitHub turns a workflow off after a
+            stretch of inactivity, by hand, or in a fork. Forgejo's API has no
+            workflow state, so it is `unknown` there.
+        dispatchable:
+          type: boolean
+          description: True when the workflow can also be run by hand.
+        since:
+          type: string
+          format: date-time
+          description: |
+            When the server first saw the workflow with these cron lines, or saw
+            it turned back on. A time due before this says nothing.
+        nextRunAt:
+          type: [string, "null"]
+          format: date-time
+          description: |
+            The earliest time any line is next due. Null when the workflow is
+            turned off, when a line can't be read, or when every line runs on
+            an interval. An interval line among others is left out of it.
+        lastRunStatus:
+          type: string
+          enum: [run, none, unknown]
+          description: |
+            `run`: `lastRun` is the newest scheduled run. `none`: there is none.
+            `unknown`: it could not be read, see `lastRunReason`; a `lastRun`
+            beside it is from the read at `lastRunReadAt`.
+        lastRunReason:
+          $ref: "#/components/schemas/ScheduleReason"
+        lastRunReadAt:
+          type: [string, "null"]
+          format: date-time
+          description: When the last run was last read, null if never.
+        lastRun:
+          oneOf:
+            - $ref: "#/components/schemas/ScheduleRun"
+            - type: "null"
+        failingSince:
+          type: [string, "null"]
+          format: date-time
+          description: |
+            When the streak of failures began, while `lastRun` failed. Null
+            otherwise, or when the server didn't see it start.
+    ScheduleLine:
+      type: object
+      required: [cron]
+      properties:
+        cron:
+          type: string
+        timezone:
+          type: string
+          description: The IANA time zone the line names. Absent means UTC.
+        error:
+          type: string
+          description: |
+            Why the line's next time can't be given: it can't be read, or it
+            is a Forgejo `@every` interval. Absent otherwise.
+    ScheduleRun:
+      type: object
+      required: [id, status, url, commit, startedAt, finishedAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum:
+            [
+              queued,
+              running,
+              awaitingApproval,
+              success,
+              failure,
+              cancelled,
+              skipped,
+              other,
+            ]
+        url:
+          type: string
+          description: The run's page on the forge.
+        commit:
+          type: string
+        startedAt:
+          type: [string, "null"]
+          format: date-time
+        finishedAt:
+          type: [string, "null"]
+          format: date-time
     ScheduledFailure:
       type: object
       required: [workflow, url, commit, finishedAt, hideId]

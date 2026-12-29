@@ -223,11 +223,12 @@ func newMCPServer(deps Deps) *mcp.Server {
 	return server
 }
 
-// addCILogTools registers the tools that read CI jobs and their output.
+// addCILogTools registers the tools that read CI, its jobs and their output.
 func addCILogTools(server *mcp.Server, deps Deps) {
 	addMainBranchChecksTool(server, deps)
 	addCheckLogTool(server, deps)
 	addScheduledRunJobsTool(server, deps)
+	addScheduledWorkflowsTool(server, deps)
 }
 
 // addActionsAllowanceTool registers get_actions_allowance.

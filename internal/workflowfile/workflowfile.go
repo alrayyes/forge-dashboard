@@ -210,21 +210,37 @@ const (
 // Cache remembers what each version of a workflow file declares, so a
 // listing fetches only files that changed. The zero value is ready.
 type Cache struct {
-	mu   sync.Mutex
-	seen map[File]*dashboard.RunnableWorkflow
+	runnable  versions[dashboard.RunnableWorkflow]
+	scheduled versions[dashboard.WorkflowSchedule]
 }
 
 // Runnable is the workflows among files that can be run by hand, in the order
 // given, calling read for each one not seen at this SHA before.
 func (c *Cache) Runnable(files []File, read func(file string) ([]byte, error)) ([]dashboard.RunnableWorkflow, error) {
-	out := []dashboard.RunnableWorkflow{}
+	return c.runnable.of(files, read, Parse)
+}
+
+// Scheduled is Runnable for the workflows that run on a schedule.
+func (c *Cache) Scheduled(files []File, read func(file string) ([]byte, error)) ([]dashboard.WorkflowSchedule, error) {
+	return c.scheduled.of(files, read, ParseSchedule)
+}
+
+// versions is what one reading of workflow files found in each version of
+// each file, nil for one it has nothing to say about.
+type versions[T any] struct {
+	mu   sync.Mutex
+	seen map[File]*T
+}
+
+func (v *versions[T]) of(files []File, read func(string) ([]byte, error), parse func(string, []byte) (T, bool)) ([]T, error) {
+	out := []T{}
 	fetched := 0
 	for _, f := range files {
 		if !dashboard.IsWorkflowFile(f.Name) || fetched == maxWorkflowFiles {
 			continue
 		}
 		fetched++
-		wf, err := c.load(f, read)
+		wf, err := v.load(f, read, parse)
 		if err != nil {
 			return nil, err
 		}
@@ -236,10 +252,10 @@ func (c *Cache) Runnable(files []File, read func(file string) ([]byte, error)) (
 	return out, nil
 }
 
-func (c *Cache) load(f File, read func(string) ([]byte, error)) (*dashboard.RunnableWorkflow, error) {
-	c.mu.Lock()
-	wf, ok := c.seen[f]
-	c.mu.Unlock()
+func (v *versions[T]) load(f File, read func(string) ([]byte, error), parse func(string, []byte) (T, bool)) (*T, error) {
+	v.mu.Lock()
+	wf, ok := v.seen[f]
+	v.mu.Unlock()
 	if ok {
 		return wf, nil
 	}
@@ -249,17 +265,17 @@ func (c *Cache) load(f File, read func(string) ([]byte, error)) (*dashboard.Runn
 		return nil, err
 	}
 	if len(content) <= maxWorkflowFileSize {
-		if parsed, runnable := Parse(f.Name, content); runnable {
+		if parsed, found := parse(f.Name, content); found {
 			wf = &parsed
 		}
 	}
 
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.seen == nil || len(c.seen) >= maxCachedWorkflows {
-		c.seen = map[File]*dashboard.RunnableWorkflow{}
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if v.seen == nil || len(v.seen) >= maxCachedWorkflows {
+		v.seen = map[File]*T{}
 	}
-	c.seen[f] = wf
+	v.seen[f] = wf
 
 	return wf, nil
 }
