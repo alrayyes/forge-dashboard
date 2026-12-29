@@ -117,6 +117,14 @@ test('the address picks the tab, and follows a later change', async () => {
   await expect.poll(() => selected()?.trim()).toBe('Branches');
 });
 
+test('labels the selects under Narrow to', async () => {
+  history.replaceState(history.state, '', '#scheduled');
+  await render(Branches);
+  await expect.poll(() => rows().length).toBe(2);
+
+  await expect.element(page.getByText('Narrow to')).toBeVisible();
+});
+
 test('the Scheduled runs filters are saved', async () => {
   history.replaceState(history.state, '', '#scheduled');
   const first = await render(Branches);

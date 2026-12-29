@@ -143,6 +143,15 @@ test('a forge that records none does not', async () => {
   ).toContain('Branches');
 });
 
+test('labels the selects under Narrow to', async () => {
+  read(['github']);
+  history.replaceState(history.state, '', '#deployments');
+  await render(Branches);
+  await expect.poll(() => rows().length).toBe(2);
+
+  await expect.element(page.getByText('Narrow to')).toBeVisible();
+});
+
 test('the Deployments filters are saved', async () => {
   read(['github']);
   history.replaceState(history.state, '', '#deployments');

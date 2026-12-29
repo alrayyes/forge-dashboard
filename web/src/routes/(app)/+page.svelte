@@ -1568,7 +1568,11 @@
     /* "Narrow to" with nothing to narrow says nothing. */
     .mb-bar
       .filter-controls:not(
-        :has(> .sheet-field > div:not([hidden]), > select:not([hidden]))
+        :has(
+          > .sheet-field > div:not([hidden]),
+          > .sheet-field > select:not([hidden]),
+          > select:not([hidden])
+        )
       )
       > .bar-label {
       display: none;
