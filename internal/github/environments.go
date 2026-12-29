@@ -3,6 +3,7 @@ package github
 import (
 	"cmp"
 	"context"
+	"errors"
 	"log/slog"
 	"maps"
 	"net/url"
@@ -396,9 +397,10 @@ func (c *Client) deploymentRow(ctx context.Context, repo graphqlRepo, stop *atom
 	row := dashboard.MainBranch{
 		DeploymentsRead:  c.deploymentsRead(owner + "/" + name),
 		RegistryReleases: entry.published,
-		Environments:     c.completeEnvironments(ctx, owner, name, repo.DefaultBranchRef, entry.environments, stop),
 	}
-	row.Deployments = c.withBehind(ctx, owner, name, repo.DefaultBranchRef, entry.value, stop)
+	var counted map[string]int
+	row.Environments, counted = c.completeEnvironments(ctx, owner, name, repo.DefaultBranchRef, entry.environments, stop)
+	row.Deployments = c.withBehind(ctx, owner, name, repo.DefaultBranchRef, entry.value, counted, stop)
 	switch {
 	case entry.forbidden:
 		row.EnvironmentsError = dashboard.EnvironmentsForbidden
@@ -411,34 +413,50 @@ func (c *Client) deploymentRow(ctx context.Context, repo graphqlRepo, stop *atom
 
 // completeEnvironments fills in how far behind each environment is and whether
 // a waiting one has a reviewer. The kept value is never changed: it is shared
-// with later refreshes.
-func (c *Client) completeEnvironments(ctx context.Context, owner, name string, ref *graphqlBranchRef, kept *dashboard.Environments, stop *atomic.Bool) *dashboard.Environments {
+// with later refreshes. counted is every count asked for, unknown ones as 0, so
+// the Deployed line doesn't ask again.
+func (c *Client) completeEnvironments(ctx context.Context, owner, name string, ref *graphqlBranchRef, kept *dashboard.Environments, stop *atomic.Bool) (complete *dashboard.Environments, counted map[string]int) {
 	if kept == nil {
-		return nil
+		return nil, nil
 	}
+	counted = map[string]int{}
 	out := *kept
 	out.Items = slices.Clone(kept.Items)
 	for i := range out.Items {
 		env := &out.Items[i]
 		if env.Live != nil && ref != nil && ref.Target.OID != "" {
-			if n, known := c.behindFor(ctx, owner, name, env.Name, env.Live.FullSHA, ref.Target.OID, stop); known {
+			n, known := c.behindFor(ctx, owner, name, env.Name, env.Live.FullSHA, ref.Target.OID, stop)
+			counted[behindKey(env.Name, env.Live.FullSHA)] = n
+			if known {
 				env.Behind = &n
 			}
 		}
-		c.askForReview(ctx, owner, name, env)
+		c.askForReview(ctx, owner, name, env, stop)
 	}
 
-	return &out
+	return &out, counted
 }
 
 // askForReview tells a waiting attempt that needs a person from one that only
 // waits: GitHub calls both waiting, and only the run's pending deployments name
-// a required reviewer.
-func (c *Client) askForReview(ctx context.Context, owner, name string, env *dashboard.Environment) {
+// a required reviewer. A rate limit sets stop, after which only what is already
+// kept is used.
+func (c *Client) askForReview(ctx context.Context, owner, name string, env *dashboard.Environment, stop *atomic.Bool) {
 	if env.Attempt == nil || env.Attempt.State != dashboard.AttemptWaiting || env.Attempt.RunID == 0 {
 		return
 	}
-	for _, review := range c.keptReviewWait(ctx, owner, name, env.Attempt.RunID).Environments {
+	wait, kept := c.requiredChecks.cachedReview(env.Attempt.RunID)
+	if !kept {
+		if stop != nil && stop.Load() {
+			return
+		}
+		var err error
+		wait, err = c.keptReviewWait(ctx, owner, name, env.Attempt.RunID)
+		if rateLimited(err) && stop != nil {
+			stop.Store(true)
+		}
+	}
+	for _, review := range wait.Environments {
 		if review.Name == env.Name {
 			attempt := *env.Attempt
 			attempt.State, attempt.CanApprove = dashboard.AttemptApproval, review.CanApprove
@@ -447,6 +465,12 @@ func (c *Client) askForReview(ctx context.Context, owner, name string, env *dash
 			return
 		}
 	}
+}
+
+func rateLimited(err error) bool {
+	clientErr, ok := errors.AsType[*dashboard.ClientError](err)
+
+	return ok && clientErr.Kind == dashboard.ForgeErrorRateLimited
 }
 
 // deploymentRowsForAll is deploymentRow for every repository of a sweep, read

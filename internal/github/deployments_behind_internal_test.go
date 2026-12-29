@@ -36,8 +36,8 @@ func TestWithBehind_ARateLimitEndsTheSweep(t *testing.T) {
 	live := []dashboard.MainBranchDeployment{{Environment: "production", State: dashboard.DeploymentSucceeded, LiveOID: "d98f3c2aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}
 	var stop atomic.Bool
 
-	first := c.withBehind(t.Context(), "alrayyes", "a", ref, live, &stop)
-	second := c.withBehind(t.Context(), "alrayyes", "b", ref, live, &stop)
+	first := c.withBehind(t.Context(), "alrayyes", "a", ref, live, nil, &stop)
+	second := c.withBehind(t.Context(), "alrayyes", "b", ref, live, nil, &stop)
 
 	require.Len(t, first, 1)
 	require.Len(t, second, 1)
@@ -66,7 +66,7 @@ func TestWithBehind_AStoppedSweepAsksNothing(t *testing.T) {
 	var stop atomic.Bool
 	stop.Store(true)
 
-	got := c.withBehind(t.Context(), "alrayyes", "a", ref, live, &stop)
+	got := c.withBehind(t.Context(), "alrayyes", "a", ref, live, nil, &stop)
 
 	require.Len(t, got, 1)
 	assert.Zero(t, got[0].Behind)
@@ -86,7 +86,7 @@ func TestWithBehind_ASweepOfOneCompares(t *testing.T) {
 	ref := &graphqlBranchRef{Name: "main", Target: graphqlCommit{OID: "0123456789abcdef0123456789abcdef01234567"}}
 	live := []dashboard.MainBranchDeployment{{Environment: "production", State: dashboard.DeploymentSucceeded, LiveOID: "d98f3c2aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}
 
-	got := c.withBehind(t.Context(), "alrayyes", "a", ref, live, nil)
+	got := c.withBehind(t.Context(), "alrayyes", "a", ref, live, nil, nil)
 
 	require.Len(t, got, 1)
 	assert.Equal(t, 4, got[0].Behind)

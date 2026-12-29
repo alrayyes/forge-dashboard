@@ -123,3 +123,13 @@ func TestFetch_Environments_ASuccessIsFoundAmongManyStatuses(t *testing.T) {
 	require.NotNil(t, live.At)
 	assert.True(t, live.At.Equal(utc(18, 9)))
 }
+
+func TestFetch_Environments_ACountThatFailsIsAskedOnceARead(t *testing.T) {
+	t.Parallel()
+	f, c := newDeploymentForge(t, deployed("production", "ACTIVE", shaA, nil, "2026-12-22T10:00:00Z"))
+	f.set(func() { f.compareStatus = 500 })
+
+	sweptRow(t, c)
+
+	assert.Len(t, f.comparisons(), 1, "the line and the environment share one answer")
+}

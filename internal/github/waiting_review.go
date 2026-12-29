@@ -66,10 +66,10 @@ func reviewWaitOf(pending []*ghsdk.PendingDeployment, known bool) dashboard.Revi
 
 // keptReviewWait is ReviewWait kept for heldRunsTTL, for the lists, which are
 // read far more often than a review changes. A read that fails answers with no
-// review, so the job stays queued, and is kept too.
-func (c *Client) keptReviewWait(ctx context.Context, owner, name string, runID int64) dashboard.ReviewWait {
+// review, so the job stays queued, and is kept too. The error is that read's.
+func (c *Client) keptReviewWait(ctx context.Context, owner, name string, runID int64) (dashboard.ReviewWait, error) {
 	if wait, ok := c.requiredChecks.cachedReview(runID); ok {
-		return wait
+		return wait, nil
 	}
 	wait, err := c.ReviewWait(ctx, owner, name, runID)
 	if err != nil {
@@ -77,7 +77,7 @@ func (c *Client) keptReviewWait(ctx context.Context, owner, name string, runID i
 		c.requiredChecks.storeReview(runID, dashboard.ReviewWait{})
 	}
 
-	return wait
+	return wait, err
 }
 
 func (r *requiredChecks) cachedReview(runID int64) (dashboard.ReviewWait, bool) {
@@ -114,7 +114,7 @@ func (c *Client) markReviewWaits(ctx context.Context, owner, name, sha string, c
 		if runID == 0 {
 			continue
 		}
-		wait := c.keptReviewWait(ctx, owner, name, runID)
+		wait, _ := c.keptReviewWait(ctx, owner, name, runID)
 		if len(wait.Environments) == 0 {
 			continue
 		}
@@ -164,7 +164,7 @@ func (c *Client) reviewRunURL(ctx context.Context, owner, name, sha string, roll
 		return ""
 	}
 	for _, run := range c.headWorkflowRuns(ctx, owner, name, sha, true).waiting {
-		if len(c.keptReviewWait(ctx, owner, name, run.id).Environments) > 0 {
+		if wait, _ := c.keptReviewWait(ctx, owner, name, run.id); len(wait.Environments) > 0 {
 			return run.url
 		}
 	}

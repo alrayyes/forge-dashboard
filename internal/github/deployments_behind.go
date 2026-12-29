@@ -27,17 +27,25 @@ type behindEntry struct {
 // since the last answer. The kept slice is never changed: it is shared with
 // later refreshes. A failed read leaves that environment's count out.
 // A rate limit sets stop, which ends the sweep's comparisons; a nil stop is a
-// sweep of one.
-func (c *Client) withBehind(ctx context.Context, owner, name string, ref *graphqlBranchRef, deployments []dashboard.MainBranchDeployment, stop *atomic.Bool) []dashboard.MainBranchDeployment {
+// sweep of one. counted holds the counts already asked for, by behindKey.
+func (c *Client) withBehind(ctx context.Context, owner, name string, ref *graphqlBranchRef, deployments []dashboard.MainBranchDeployment, counted map[string]int, stop *atomic.Bool) []dashboard.MainBranchDeployment {
 	if len(deployments) == 0 || ref == nil || ref.Target.OID == "" {
 		return deployments
 	}
 	out := slices.Clone(deployments)
 	for i := range out {
-		out[i].Behind, _ = c.behindFor(ctx, owner, name, out[i].Environment, out[i].LiveOID, ref.Target.OID, stop)
+		n, asked := counted[behindKey(out[i].Environment, out[i].LiveOID)]
+		if !asked {
+			n, _ = c.behindFor(ctx, owner, name, out[i].Environment, out[i].LiveOID, ref.Target.OID, stop)
+		}
+		out[i].Behind = n
 	}
 
 	return out
+}
+
+func behindKey(environment, live string) string {
+	return environment + "|" + live
 }
 
 // behindFor is how many commits head is past live, and false when that isn't

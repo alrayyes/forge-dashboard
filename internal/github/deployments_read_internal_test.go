@@ -121,3 +121,20 @@ func TestClient_KeepUnread_ADeliveryDuringTheReadStaysNoted(t *testing.T) {
 
 	assert.True(t, c.deploymentsDropped("o/r"))
 }
+
+func TestClient_AskForReview_ASweepStoppedByTheRateLimitAsksNothing(t *testing.T) {
+	t.Parallel()
+	var requests atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { requests.Add(1) }))
+	t.Cleanup(srv.Close)
+	var stop atomic.Bool
+	stop.Store(true)
+	env := dashboard.Environment{Name: "production", Attempt: &dashboard.DeploymentAttempt{
+		State: dashboard.AttemptWaiting, RunID: 9,
+	}}
+
+	NewClient("token", srv.URL).askForReview(t.Context(), "o", "r", &env, &stop)
+
+	assert.Zero(t, requests.Load())
+	assert.Equal(t, dashboard.AttemptWaiting, env.Attempt.State)
+}
