@@ -294,6 +294,9 @@ for (const width of [1280, 390]) {
         .first()
         .click();
       const pill = prDialog(page).locator('.mention-pill');
+      // The body arrives after the pill and moves it. A hover taken before that
+      // loses the pointer before the pill has rested, and nothing is read.
+      await expect(prDialog(page)).toContainText('A pull request body.');
       const answered = page.waitForResponse('**/api/v1/issues/details*');
       await pill.hover();
       await answered;

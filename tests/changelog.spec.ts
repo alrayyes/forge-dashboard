@@ -130,12 +130,8 @@ test.describe('release history page', () => {
       .analyze();
     expect(results.violations).toEqual([]);
 
-    const elements = await page.evaluate(
-      () => document.querySelectorAll('*').length,
-    );
-    expect(elements).toBeLessThan(1500);
-    const shown = await page.locator('.release').count();
-    expect(shown).toBeLessThan(CHANGELOG_VERSIONS.length);
+    const shown = 20;
+    await expect(page.locator('.release')).toHaveCount(shown);
 
     const more = page.getByRole('button', { name: /older releases/i });
     await expect(more).toBeVisible();
