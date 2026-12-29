@@ -7,6 +7,10 @@
 # package.json and web/package.json, and the base-image digests in
 # Dockerfile and Dockerfile.release (the docker entry below).
 #
+# Two of the Dockerfile's images are also pinned elsewhere, so a bump of
+# either fails the unit tests until the other pin moves with it: golang in
+# scripts/go-docker.sh, and bun in package.json's packageManager.
+#
 # What it can't see, and is bumped by hand, because the pin sits inside a
 # script or a command line rather than a file an ecosystem reads: the golang
 # image in scripts/go-docker.sh, the golangci-lint image in
