@@ -14,7 +14,15 @@ import { appendFileSync, existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright';
 import { bodies, MILESTONE_SEARCH, SIZES } from './board';
-import { judge, LIMITS, type Measurement, RATES, type Rate } from './limits';
+import {
+  judge,
+  LIMITS,
+  type Limit,
+  type Measurement,
+  RATES,
+  type Rate,
+  scaled,
+} from './limits';
 import { ROOT, serve } from './server';
 
 const PHONE = { width: 390, height: 844 };
@@ -237,7 +245,11 @@ async function measure(
   }
 }
 
-function report(results: Measurement[], rates: readonly Rate[]) {
+function report(
+  results: Measurement[],
+  limits: Record<string, Limit>,
+  rates: readonly Rate[],
+) {
   const cell = (step: string, rate: Rate) => {
     const found = results.find((m) => m.step === step && m.rate === rate);
     return found ? `${found.ms}` : '';
@@ -245,7 +257,7 @@ function report(results: Measurement[], rates: readonly Rate[]) {
   return [
     '| Step | 1x (ms) | limit | 4x (ms) | limit |',
     '| --- | ---: | ---: | ---: | ---: |',
-    ...Object.entries(LIMITS).map(
+    ...Object.entries(limits).map(
       ([step, limit]) =>
         `| ${step} | ${cell(step, '1x')} | ${limit['1x']} | ${cell(step, '4x')} | ${limit['4x']} |`,
     ),
@@ -262,6 +274,7 @@ async function main() {
   );
   if (rates.length === 0)
     throw new Error(`PERF_RATES names none of ${RATES.join(', ')}`);
+  const limits = scaled(LIMITS, process.env.PERF_LIMIT_SCALE);
   const { server, url } = await serve(bodies());
   const browser = await chromium.launch();
   const results: Measurement[] = [];
@@ -272,9 +285,11 @@ async function main() {
     server.close();
   }
 
-  const { failures, overTarget, canLower } = judge(results, LIMITS, rates);
+  const { failures, overTarget } = judge(results, limits, rates);
+  // What to lower is judged against the limits as written, not the scaled ones.
+  const { canLower } = judge(results, LIMITS, rates);
   const sections = [
-    report(results, rates),
+    report(results, limits, rates),
     ...[
       ['Failures', failures],
       ['Over the target, within the limit', overTarget],

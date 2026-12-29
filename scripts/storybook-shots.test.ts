@@ -11,6 +11,7 @@ import {
   shotName,
   stallReport,
   VARIANTS,
+  variantsNamed,
   withBrowser,
   workerCount,
 } from './storybook-shots';
@@ -434,4 +435,20 @@ test('exits after a good run, whatever is still open', async () => {
 test('exits non-zero after a run that throws, whatever is still open', async () => {
   const { code } = await runScript(`throw new Error('broken')`);
   expect(code).toBe(1);
+});
+
+test('a variant can be picked by name, and its jobs are the only ones', () => {
+  const jobs = shotJobs(['a', 'b'], variantsNamed('phone'));
+  expect(jobs.map((j) => [j.id, j.variant.name])).toEqual([
+    ['a', 'phone'],
+    ['b', 'phone'],
+  ]);
+});
+
+test('without a name every variant is taken', () => {
+  expect(variantsNamed(undefined)).toEqual(VARIANTS);
+});
+
+test('a variant nobody has heard of names the ones there are', () => {
+  expect(() => variantsNamed('tablet')).toThrow('desktop, phone, dark');
 });
