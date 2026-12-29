@@ -26,6 +26,7 @@ thumb's side, not by colour alone.
 | Waiting for the forge       | The switches only                                                             |
 | Nothing left to merge       | **Close pull request**, which asks again before it acts on the row            |
 | Draft                       | Nothing                                                                       |
+| Waiting for approval        | **Approve** (filled), with the row's other buttons outlined until it clears   |
 
 Where Merge is live while checks run, **Auto-merge** isn't offered, since
 **Merge** itself is, so the two places hold **Auto-update** and **Merge**. A row

@@ -2553,7 +2553,7 @@
                   {#if b.status === "awaiting_approval" && model}
                     <button
                       type="button"
-                      class="row-action row-action-outlined mb-approve"
+                      class="row-action mb-approve"
                       aria-haspopup="dialog"
                       aria-label="Approve held runs of {b.fullName}"
                       onclick={(event) => openPipeline(b, event.currentTarget)}
