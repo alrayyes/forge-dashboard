@@ -63,6 +63,22 @@ test('keeps a row with a waiting approval, a hidden one aside', () => {
   expect(names(applyFilter(rows, picked))).toEqual(['sandbox/waiting']);
 });
 
+test('keeps a row with a waiting deployment, a hidden one aside', () => {
+  const deploying = (hidden: boolean) =>
+    ({
+      forge: 'github',
+      deploymentApprovals: [
+        { hideId: 'd', hidden, runs: [{ deployment: true }] },
+      ],
+    }) as unknown as Partial<MainBranch>;
+  const rows = [
+    row('sandbox/deploying', deploying(false)),
+    row('sandbox/put-away', deploying(true)),
+  ];
+
+  expect(names(applyFilter(rows, picked))).toEqual(['sandbox/deploying']);
+});
+
 const picked: MainBranchFilter = { ...DEFAULT_FILTER, needs: 'you' };
 const names = (list: MainBranch[]) => list.map((b) => b.fullName);
 

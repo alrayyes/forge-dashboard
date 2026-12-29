@@ -4,6 +4,13 @@ A GitHub pull request or default branch with a run or deployment you can
 approve gets one line on the [Needs you](open-what-needs-you.md) page. You don't
 have to open the board to find it.
 
+## A deployment from any branch or tag
+
+A deployment you can approve gets its own line, whichever branch or tag started
+it. The line names the environments and the repository, and the tag if there is
+one. A run already on a pull request's or the default branch's line isn't listed
+twice.
+
 ## Approving
 
 **Approve** asks the same question the

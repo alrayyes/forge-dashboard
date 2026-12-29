@@ -260,6 +260,7 @@
       accessTokens,
       pulls.filter((p) => p.approval),
       branches.filter((b) => b.approval),
+      branches.flatMap((b) => b.deploymentApprovals ?? []),
     ].every((list) => list.length === 0),
   );
   // With no line to show, a dashboard read that failed before any count means

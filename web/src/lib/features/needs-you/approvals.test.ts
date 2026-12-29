@@ -4,6 +4,7 @@ import {
   approvalTitle,
   approvedSentence,
   approveLabel,
+  deploymentLines,
   heldRunsOf,
   runNames,
   waitingSince,
@@ -91,5 +92,54 @@ describe('what an approval line says and offers', () => {
     expect(approvedSentence(['CI', 'Lint'], 'acme/widgets#8', 'GitHub')).toBe(
       'CI and Lint were approved on acme/widgets#8. Waiting for GitHub to start them.',
     );
+  });
+});
+
+describe('a line for each waiting deployment', () => {
+  const waiting = (
+    runId: number,
+    over: Partial<Approval['runs'][number]> = {},
+  ): Approval => ({
+    hideId: `deployment:${runId}@4f2a9c1`,
+    runs: [
+      run(runId, 'Release', {
+        deployment: true,
+        environments: ['production'],
+        ...over,
+      }),
+    ],
+  });
+  const branch = (...deploymentApprovals: Approval[]) =>
+    ({
+      forge: 'github',
+      fullName: 'acme/widgets',
+      deploymentApprovals,
+    }) as never;
+  const places = (...approvals: Approval[]) =>
+    deploymentLines([branch(...approvals)]).map((l) => l.where);
+
+  test('names the environments, the repository and the tag', () => {
+    expect(places(waiting(1))).toEqual(['production of acme/widgets']);
+    expect(
+      places(
+        waiting(1, { environments: ['staging', 'production'], tag: 'v1.4.0' }),
+      ),
+    ).toEqual(['staging and production of acme/widgets (v1.4.0)']);
+    expect(places(waiting(1, { environments: undefined }))).toEqual([
+      'acme/widgets',
+    ]);
+  });
+
+  test('tells two waits on the same place apart by their run', () => {
+    expect(places(waiting(1), waiting(2))).toEqual([
+      'production of acme/widgets, run 1',
+      'production of acme/widgets, run 2',
+    ]);
+  });
+
+  test('keys each line by its run, and skips a row without any', () => {
+    expect(
+      deploymentLines([branch(waiting(7)), branch()]).map((l) => l.key),
+    ).toEqual(['approval:github:acme/widgets!7']);
   });
 });

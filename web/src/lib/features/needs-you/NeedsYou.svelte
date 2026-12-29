@@ -22,6 +22,7 @@ say.
   import {
     type Approval,
     approvalTitle,
+    deploymentLines,
     approveLabel,
     approvedSentence,
     heldRunsOf,
@@ -281,6 +282,17 @@ say.
           ]
         : [],
     ),
+    ...deploymentLines(branches).map(({ branch, approval, key, where }) => ({
+      kind: "approval" as const,
+      key,
+      approval,
+      of: { branch },
+      runs: heldRunsOf(approval),
+      forge: branch.forge,
+      fullName: branch.fullName,
+      where,
+      url: approval.runs[0]?.url ?? branch.url,
+    })),
   ]);
   const unapproved = $derived(
     waitingLines.flatMap((line) => {

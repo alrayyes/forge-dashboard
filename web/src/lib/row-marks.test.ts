@@ -90,6 +90,23 @@ describe('the mark for a waiting approval', () => {
     ).toBe('red');
   });
 
+  test('a waiting deployment marks its branch row, a hidden one aside', () => {
+    const approval = waiting([false]);
+    const deploymentApprovals = [waiting([true]), waiting([true], true)];
+
+    expect(branchMarkLabel({ deploymentApprovals } as never)).toBe(
+      'Deployment awaiting approval',
+    );
+    expect(branchMarkLabel({ approval, deploymentApprovals } as never)).toBe(
+      '1 run and 1 deployment awaiting approval',
+    );
+    expect(
+      branchMarkLabel({
+        deploymentApprovals: [waiting([true], true)],
+      } as never),
+    ).toBeNull();
+  });
+
   test('a hidden approval leaves no mark', () => {
     const approval = waiting([false], true);
 

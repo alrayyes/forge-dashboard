@@ -211,6 +211,40 @@ test("a draft's waiting approval is a line here", async () => {
     .toBeVisible();
 });
 
+test('a waiting deployment alone is a line here', async () => {
+  alerts = [];
+  rows = [
+    {
+      ...branch,
+      deploymentApprovals: [
+        {
+          hideId: 'deployment:31@d98f3c2',
+          runs: [
+            {
+              runId: 31,
+              name: 'Release',
+              url: 'https://example.test/acme/target/actions/runs/31',
+              headSha: 'd98f3c2',
+              headOwner: 'acme',
+              deployment: true,
+              environments: ['production'],
+            },
+          ],
+        },
+      ],
+    },
+  ];
+  await render(NeedsYouPage);
+
+  await expect
+    .element(
+      page.getByText(
+        'Deployment waiting for approval on production of acme/target.',
+      ),
+    )
+    .toBeVisible();
+});
+
 test('a failed scheduled run of a default branch is a line here', async () => {
   alerts = [];
   rows = [

@@ -1762,6 +1762,83 @@ test('a line about a pull request shows its CI pill, and opens its checks', asyn
   );
 });
 
+const deploying = (
+  runId = 77,
+  over: Record<string, unknown> = {},
+  hideId = `deployment:${runId}@abc1234def5678`,
+) => ({
+  hideId,
+  runs: [
+    {
+      ...held('Release', runId, true),
+      environments: ['production'],
+      tag: 'v1.4.0',
+      ...over,
+    },
+  ],
+});
+const released = (deploymentApprovals = [deploying()]) =>
+  ({
+    forge: 'github',
+    fullName: 'demo-org/widget-ui',
+    branch: 'main',
+    url: 'https://forge.example/demo-org/widget-ui',
+    deploymentApprovals,
+  }) as unknown as NonNullable<NonNullable<Extra>['branches']>[number];
+
+test('a waiting deployment is a line naming its environment and repository', () => {
+  const el = draw([], [], [], { branches: [released()] });
+
+  expect(titles(el)).toEqual([
+    'Deployment waiting for approval on production of demo-org/widget-ui (v1.4.0).',
+  ]);
+  expect(line(el)).toContain('Release. 2h ago');
+  expect(flat(el.querySelector('h1'))).toBe('Needs you 1');
+});
+
+test('approving a waiting deployment sends its run without a number', async () => {
+  registerForgeCapabilities([
+    { forge: 'github', capabilities: { label: 'GitHub' } },
+  ]);
+  const sent = answering();
+  const el = draw([], [], [], { branches: [released()] });
+
+  await button(/^Approve Release on production of demo-org\/widget-ui/).click();
+  expect(flat(el.querySelector('.needs-you-ask'))).toContain(
+    'Approve Release? It deploys to every environment that’s waiting for you.',
+  );
+  await sayYes(/^Yes, approve run/);
+
+  await expect.poll(() => titles(el)).toEqual([]);
+  expect(sent).toEqual([
+    {
+      forge: 'github',
+      fullName: 'demo-org/widget-ui',
+      runId: 77,
+      expectedHeadSha: 'abc1234def5678',
+    },
+  ]);
+});
+
+test('a waiting deployment is hidden by its run, under branches', async () => {
+  const asked = recording();
+  draw([], [], [], { ...asked, branches: [released()] });
+
+  await openMenu(
+    'More actions for waiting approval on production of demo-org/widget-ui (v1.4.0)',
+  );
+  await pick('Hide this');
+
+  expect(asked.hid[0]?.[0]).toEqual([
+    {
+      kind: 'approval',
+      forge: 'github',
+      fullName: 'demo-org/widget-ui',
+      id: 'deployment:77@abc1234def5678',
+    },
+  ]);
+});
+
 test.each([390, 768])(
   'an approval line fits a %ipx screen, with its question open',
   async (width) => {
@@ -1771,7 +1848,14 @@ test.each([390, 768])(
         pull(135, [held('CI', 1), held('Deploy preview', 2, true)]),
         pull(128),
       ],
-      branches: [waitingBranch()],
+      branches: [
+        waitingBranch(),
+        released([
+          deploying(77, {
+            environments: ['staging-europe-west', 'production-europe-west'],
+          }),
+        ]),
+      ],
     });
     await button(/^Approve CI on/).click();
 
