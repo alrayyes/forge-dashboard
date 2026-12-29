@@ -1,5 +1,21 @@
 # Changelog
 
+## [26.47.1](https://github.com/alrayyes/forge-dashboard/compare/v26.47.0...v26.47.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **web:** keep the linked pills still while a phone pop-up loads ([#9099](https://github.com/alrayyes/forge-dashboard/issues/9099)) ([cc9b8c7](https://github.com/alrayyes/forge-dashboard/commit/cc9b8c78d885f1367a64d0de5a8a0cd22650bcba))
+
+## [26.47.0](https://github.com/alrayyes/forge-dashboard/compare/v26.46.0...v26.47.0) (2026-12-29)
+
+
+### Features
+
+* **api:** detect a scheduled run that never started ([#9096](https://github.com/alrayyes/forge-dashboard/issues/9096)) ([963f328](https://github.com/alrayyes/forge-dashboard/commit/963f32887ce4775a6f91f603357b4b6dd7466da8))
+* serve what is live, failed, waiting and running in every environment ([#9076](https://github.com/alrayyes/forge-dashboard/issues/9076)) ([a7d7342](https://github.com/alrayyes/forge-dashboard/commit/a7d734294c39330e1e15da440388004733ef414e))
+* **web:** close and reopen a milestone from the Milestones page ([#9098](https://github.com/alrayyes/forge-dashboard/issues/9098)) ([2c12bfc](https://github.com/alrayyes/forge-dashboard/commit/2c12bfc947ad802a2b95f4270d21b0c9cc526a9e))
+
 ## [26.46.0](https://github.com/alrayyes/forge-dashboard/compare/v26.45.0...v26.46.0) (2026-12-29)
 
 
