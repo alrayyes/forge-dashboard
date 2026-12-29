@@ -467,14 +467,17 @@ test('the milestone title, by click, Enter and Space, and a click on the row bod
 const dialogOpen = () =>
   document.querySelector<HTMLDialogElement>('#milestone-dialog')?.open ?? false;
 
-test('the repository link keeps its own click, and the title is the only button in a row (#8437)', async () => {
+test("the repository link keeps its own click, and a row's only buttons are its title and its menu (#8437)", async () => {
   await open();
   const row = rows()[0];
   const link = row.querySelector('a.repo-link') as HTMLAnchorElement;
   link.addEventListener('click', (e) => e.preventDefault());
   link.click();
   expect(dialogOpen()).toBe(false);
-  expect(row.querySelectorAll('button')).toHaveLength(1);
+  const buttons = [...row.querySelectorAll('button')];
+  expect(buttons).toHaveLength(2);
+  expect(buttons[0].classList).toContain('mile-title');
+  expect(buttons[1].classList).toContain('actions-menu-button');
 });
 
 test('selecting text in a row does not open the milestone (#8437)', async () => {

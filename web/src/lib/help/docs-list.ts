@@ -533,6 +533,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'understand',
   },
   {
+    slug: 'close-or-reopen-a-milestone',
+    title: 'Close or reopen a milestone',
+    description: 'Do it from its row on the Milestones page.',
+    group: 'understand',
+  },
+  {
     slug: 'read-an-issue-pop-up',
     title: "Read an issue's pop-up",
     description: 'The description, the Related band and how pop-ups chain.',

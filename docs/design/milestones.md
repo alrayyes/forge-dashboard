@@ -33,11 +33,20 @@ list stay as they were for the forges that answered.
 
 ## Closing and reopening
 
-The API and the `close_milestone` and `reopen_milestone` AI tools can close or
-reopen a milestone. The page has no button for it. Only the state changes, and
+The Milestones page, the API and the `close_milestone` and `reopen_milestone`
+AI tools can close or reopen a milestone. Only the state changes, and
 open issues stay open in the milestone. The new state is stored once the forge
 accepts it, so neither forge needs a read to show it. A refusal says why, such as
 a missing write permission.
+
+On the page, the control is in the row's ⋯ menu. An open milestone with no open
+issues has a **Close milestone** button instead. Closing asks first and reopening
+doesn't. Escape drops the question, and a held Enter can't answer it.
+
+The row that was acted on keeps its place until the filters, sort or page change,
+even when the filter no longer picks it, so it doesn't vanish under the reader.
+A refusal for a row the filters have since left out moves above the list. The
+list is read again at once for the counts.
 
 ## What a row and the filters mean
 

@@ -4,13 +4,12 @@
 // timers, no DOM, so it outlives every row rebuild like mergeState and
 // closeState do, and can be tested without a browser.
 
+import { CONFIRM_GUARD_MS } from './confirm-guard';
+
 // How long an armed confirm waits before it disarms itself.
 export const CONFIRM_TIMEOUT_MS = 8000;
 
-// A second click this soon after arming is the tail of a double-click, not
-// a decision. Long enough to cover a double-click interval, short enough
-// that nobody confirming on purpose notices it.
-export const CONFIRM_GUARD_MS = 400;
+export { CONFIRM_GUARD_MS };
 
 export type DisarmReason =
   | 'cancel'
