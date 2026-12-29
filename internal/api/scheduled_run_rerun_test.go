@@ -6,12 +6,14 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/api"
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
+	"github.com/alrayyes/forge-dashboard/internal/github"
 	"github.com/alrayyes/forge-dashboard/internal/settings"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
@@ -157,6 +159,40 @@ func TestScheduledRerun_AForgeRefusalSaysWhy(t *testing.T) {
 
 	assert.Equal(t, http.StatusForbidden, status, raw)
 	assert.Contains(t, raw, `"code":"permission"`)
+}
+
+// GitHub says 403 for these too, so the endpoint is driven by what the real
+// client makes of the reply.
+func TestScheduledRerun_AGitHub403ThatIsNotAboutPermission(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		message, code string
+		status        int
+	}{
+		{"This workflow run is already running", "forge_refused", http.StatusConflict},
+		{"Unable to retry this workflow run because it was created over a month ago", "forge_refused", http.StatusConflict},
+		{"Resource not accessible by integration", "permission", http.StatusForbidden},
+	} {
+		t.Run(tc.message, func(t *testing.T) {
+			t.Parallel()
+			forge := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(http.StatusForbidden)
+				_ = json.NewEncoder(w).Encode(map[string]any{"message": tc.message})
+			}))
+			t.Cleanup(forge.Close)
+			source := newScheduledRerunSource()
+			source.err = github.NewClient("test-token", forge.URL).RerunScheduledRun(t.Context(), "demo-lab", "portal", 41)
+			s, srvURL := newScheduledRerunServer(t, source, time.Hour)
+
+			status, raw := postScheduledRerun(t, srvURL, s.cookie, scheduledRerunBody)
+
+			assert.Equal(t, tc.status, status, raw)
+			assert.Contains(t, raw, `"code":"`+tc.code+`"`)
+			if tc.status == http.StatusConflict {
+				assert.Contains(t, raw, tc.message)
+			}
+		})
+	}
 }
 
 type listedRerun struct {
