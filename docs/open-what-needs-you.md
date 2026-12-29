@@ -12,20 +12,20 @@ with one line each for:
 - [failing push mirrors](failing-push-mirrors-under-needs-you.md)
 - [mentions, assignments, and review requests](mentions-and-review-requests-under-needs-you.md)
 - [access tokens about to expire](expiring-access-tokens-under-needs-you.md)
+- [runs and deployments you can approve](approve-from-needs-you.md)
 
 The number counts every open line but the ones you hid. It is red
 with an exclamation mark when something is broken or exposed, and amber when
 every line is a person asking for you or a token running out. With nothing open
 there is no number. Above 99 it reads 99+.
 
-It counts [waiting approvals](when-a-run-is-held-or-doesnt-start.md),
-[deployment reviews](when-a-run-is-held-or-doesnt-start.md#a-deployment-waiting-for-review),
-missed runs and inactive schedules, not listed yet.
+[Deployment reviews](when-a-run-is-held-or-doesnt-start.md#a-deployment-waiting-for-review),
+missed scheduled runs and schedules turned off are counted, not listed yet.
 
 ## Marks on rows
 
 A row elsewhere that waits for you carries one chip with a bell and the reason,
-so you don't have to open this page to spot it.
+so you can spot it from there.
 
 - On **Pull requests**, **Bot pull requests**, **Issues**, and **Releases**, an
   amber chip reads "Review requested", "Assigned to you", or "Mentions you", and

@@ -8,9 +8,28 @@ say.
   import { onDestroy, onMount, tick, untrack } from "svelte";
   import { CopyFlow } from "#lib/copy-flow.svelte.js";
   import { forgeLabelOf } from "#lib/forges.js";
+  import { repoUrlOf } from "#lib/repo-url.js";
+  import type { HeldRun } from "#lib/approve-run.js";
+  import type { Schema } from "#lib/data/api.js";
+  import type { PullRequestItem } from "#lib/data/wire.js";
+  import type { MainBranch } from "#lib/main-branches.js";
+  import { pullCiPill } from "#lib/pull-ci-pill.js";
   import ActionsMenu from "#lib/ui/ActionsMenu.svelte";
+  import CiPill from "#lib/ui/CiPill.svelte";
+  import CiTally from "#lib/ui/CiTally.svelte";
+  import ApprovalAsk from "./ApprovalAsk.svelte";
+  import { Approved, ApprovalFlow, sendApprovals } from "./approving.svelte.js";
+  import {
+    type Approval,
+    approvalTitle,
+    approveLabel,
+    approvedSentence,
+    heldRunsOf,
+    runNames,
+    waitingSince,
+  } from "./approvals.js";
   import FilterToggle from "#lib/ui/FilterToggle.svelte";
-  import { missingSentence, type NeedsYouList } from "./missing.js";
+  import { missingSentence, type MissingList } from "./missing.js";
   import type { Component } from "svelte";
   import type { ActionsMenuItem } from "#lib/ui/actions-menu-types.js";
   import {
@@ -48,9 +67,12 @@ say.
     tickingNow,
   } from "#lib/time.svelte.js";
 
+  type PullRequest = Schema<"PullRequest">;
+
   // `ago` words an age the way the rows below do. Leaked secrets come first,
   // then vulnerability reports, offline runners, failed deployments, failed
-  // scheduled runs, access changes, failing push mirrors, the forge
+  // scheduled runs, access changes, failing push mirrors, the runs
+  // waiting for approval, the forge
   // notifications that need the account and, last, the access tokens about to
   // expire, each as the server ordered them. `onhide`
   // and `onrestore` say whether the server kept the answer. `onSync` asks for a repository's mirrors to sync and resolves with
@@ -69,6 +91,9 @@ say.
     mirrors = [],
     notifications = [],
     accessTokens = [],
+    pulls = [],
+    branches = [],
+    onchecks,
     asked = null,
     onasked = () => {},
     ago,
@@ -87,7 +112,7 @@ say.
       onpick: (value: string) => void;
     }>;
     // The lists the server couldn't read, and what asks for them again.
-    unread?: NeedsYouList[];
+    unread?: MissingList[];
     onretry?: () => void;
     alerts: SecretAlert[];
     reports?: VulnerabilityReport[];
@@ -100,6 +125,15 @@ say.
     mirrors?: PushMirror[];
     notifications?: ForgeNotification[];
     accessTokens?: ExpiringAccessToken[];
+    // The pull requests and default branches of the board: what waits for
+    // approval on them is a line, and a line about a pull request shows its CI.
+    pulls?: PullRequest[];
+    branches?: MainBranch[];
+    // Opens the checks panel.
+    onchecks?: (
+      of: { pull: PullRequest } | { branch: MainBranch },
+      opener?: HTMLElement,
+    ) => void;
     // The item a tapped notification asked for. Its line is shown and focused
     // once it is listed, and `onasked` says so.
     asked?:
@@ -196,7 +230,196 @@ say.
         ? `${c.fullName} going public`
         : `${c.subject} joining ${c.fullName}`;
 
+  type Waiting = {
+    kind: "approval";
+    key: string;
+    approval: Approval;
+    of: { pull: PullRequest } | { branch: MainBranch };
+    runs: HeldRun[];
+    forge: string;
+    fullName: string;
+    number?: number;
+    where: string;
+    url: string;
+  };
+  const approved = new Approved();
+  const sinceOf = (approval: Approval, run: HeldRun) =>
+    approval.runs.find((r) => r.runId === run.runId)?.since;
+  const waitingLines = $derived<Waiting[]>([
+    ...pulls.flatMap((pull) =>
+      pull.approval
+        ? [
+            {
+              kind: "approval" as const,
+              key: `approval:${pull.forge}:${pull.repo}#${pull.number}`,
+              approval: pull.approval,
+              of: { pull },
+              runs: heldRunsOf(pull.approval),
+              forge: pull.forge,
+              fullName: pull.repo,
+              number: pull.number,
+              where: `${pull.repo}#${pull.number}`,
+              url: pull.url,
+            },
+          ]
+        : [],
+    ),
+    ...branches.flatMap((branch) =>
+      branch.approval
+        ? [
+            {
+              kind: "approval" as const,
+              key: `approval:${branch.forge}:${branch.fullName}@${branch.branch}`,
+              approval: branch.approval,
+              of: { branch },
+              runs: heldRunsOf(branch.approval),
+              forge: branch.forge,
+              fullName: branch.fullName,
+              where: `${branch.branch} of ${branch.fullName}`,
+              url: branch.approval.runs[0]?.url ?? branch.url,
+            },
+          ]
+        : [],
+    ),
+  ]);
+  const unapproved = $derived(
+    waitingLines.flatMap((line) => {
+      const runs = line.runs.filter(
+        (run) => !approved.has(line.key, run, sinceOf(line.approval, run)),
+      );
+      return runs.length ? [{ ...line, runs }] : [];
+    }),
+  );
+
+  // Each line's question and answer, kept while it is listed.
+  const flows = new Map<string, ApprovalFlow>();
+  function flowOf({ key, where }: Waiting): ApprovalFlow {
+    let flow = flows.get(key);
+    if (!flow) {
+      flow = new ApprovalFlow(where);
+      flows.set(key, flow);
+    }
+    return flow;
+  }
+  // Read out, and not drawn: the line it is about draws the same words.
+  let spoken = $state("");
+  let list = $state<HTMLElement>();
+
+  // A question taken back leaves the focus on what was pressed to answer it.
+  async function withdraw(key: string, flow: ApprovalFlow) {
+    spoken = flow.withdrawn;
+    const next = flow.question ? ".needs-you-yes" : ".needs-you-withdrawn";
+    await tick();
+    const row = list?.querySelector(`[data-approval="${CSS.escape(key)}"]`);
+    await focusIn(row ?? null, next);
+  }
+
+  // A line that has gone can't show what became of it, so the card does.
+  async function sayLost(text: string) {
+    told = { text };
+    await tick();
+    if (document.activeElement === document.body) heading?.focus();
+  }
+  $effect.pre(() => {
+    const lines = waitingLines;
+    untrack(() => {
+      approved.keep(
+        lines.flatMap((line) =>
+          line.runs.map((run): [string, HeldRun, string | undefined] => [
+            line.key,
+            run,
+            sinceOf(line.approval, run),
+          ]),
+        ),
+      );
+      const lost: string[] = [];
+      for (const [key, flow] of flows) {
+        const now = lines.find((line) => line.key === key);
+        if (now) {
+          if (flow.sync(now.runs)) void withdraw(key, flow);
+          continue;
+        }
+        flows.delete(key);
+        const words = flow.lastWords();
+        if (words) lost.push(words);
+      }
+      if (lost.length) void sayLost(lost.join(" "));
+    });
+  });
+
+  async function focusIn(row: Element | null, selector: string) {
+    await tick();
+    row?.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
+  }
+  function askApproval(line: Waiting, event: MouseEvent) {
+    const opener = event.currentTarget as HTMLElement;
+    if (approveLabel(line.runs) === "Review approvals") {
+      onchecks?.(line.of, opener);
+      return;
+    }
+    spoken = "";
+    flowOf(line).ask(line.runs);
+    void focusIn(opener.closest("li"), ".needs-you-yes");
+  }
+  function cancelApproval(line: Waiting, event: MouseEvent) {
+    const row = (event.currentTarget as HTMLElement).closest("li");
+    flowOf(line).cancel();
+    void focusIn(row, ".needs-you-approve");
+  }
+  async function approve(line: Waiting, event: MouseEvent) {
+    const row = (event.currentTarget as HTMLElement).closest("li");
+    const flow = flowOf(line);
+    const runs = flow.take();
+    if (!runs.length) return;
+    const target = {
+      forge: line.forge as HideItem["forge"],
+      fullName: line.fullName,
+      number: line.number,
+    };
+    const sent = await sendApprovals(target, runs, line.where);
+    flow.settle(sent.failure);
+    for (const run of sent.approved)
+      approved.add(line.key, run, sinceOf(line.approval, run));
+    if (sent.failure) {
+      if (flows.get(line.key) === flow) {
+        void focusIn(row, ".needs-you-approve");
+      } else void sayLost(sent.failure);
+      return;
+    }
+    told = {
+      text: approvedSentence(
+        sent.approved.map((r) => r.label),
+        line.where,
+        forgeLabelOf(line.forge),
+      ),
+    };
+    await tick();
+    heading?.focus();
+  }
+
+  const pullKey = (forge: string, repo: string, number: number) =>
+    `${forge}:${repo}#${number}`;
+  const pullsByKey = $derived(
+    new Map(pulls.map((p) => [pullKey(p.forge, p.repo, p.number), p])),
+  );
+  // The pull request a line is about, where the board knows its checks.
+  function ciOf(line: Line) {
+    let pull: PullRequest | undefined;
+    if (line.kind === "approval")
+      pull = "pull" in line.of ? line.of.pull : undefined;
+    else if (line.kind === "notification" && line.notification.isPullRequest) {
+      const n = line.notification;
+      pull = pullsByKey.get(pullKey(n.forge, n.fullName, n.number));
+    }
+    if (!pull) return undefined;
+    // The board sends the wire's pull requests; the pill reads the same rows.
+    const { status, model } = pullCiPill(pull as PullRequestItem);
+    if (status === "none" || status === "unknown") return undefined;
+    return { pull, model };
+  }
+
   type Line =
+    | Waiting
     | { kind: "secret"; key: string; alert: SecretAlert }
     | { kind: "report"; key: string; report: VulnerabilityReport }
     | { kind: "runner"; key: string; runner: OfflineRunner }
@@ -238,6 +461,7 @@ say.
       change,
     })),
     ...mirrorLines(mirrors),
+    ...unapproved,
     ...notifications.map((notification) => ({
       kind: "notification" as const,
       key: `notification:${notification.forge}:${notification.fullName}#${notification.number}:${notification.kind}`,
@@ -357,6 +581,16 @@ say.
     line: Line,
   ): [HideKind, Hiding & { forge: string; fullName: string }, string] {
     switch (line.kind) {
+      case "approval":
+        return [
+          "approval",
+          {
+            ...line.approval,
+            forge: line.forge,
+            fullName: line.fullName,
+          },
+          `waiting approval on ${line.where}`,
+        ];
       case "secret":
         return [
           "secretAlert",
@@ -459,6 +693,7 @@ say.
     { value: "repo", label: "Repositories" },
   ];
   const typeOf = (line: Line): Type => {
+    if (line.kind === "approval") return "pull" in line.of ? "pull" : "branch";
     if (line.kind === "notification")
       return line.notification.isPullRequest ? "pull" : "issue";
     return line.kind === "deployment" || line.kind === "scheduled"
@@ -479,7 +714,7 @@ say.
   const openRows = $derived(everyOpen.filter(ofType));
   const hiddenRows = $derived(rows.filter((r) => r.hidden && ofType(r)));
 
-  const LIST_OF: Record<Line["kind"], NeedsYouList> = {
+  const LIST_OF: Record<Exclude<Line["kind"], "approval">, MissingList> = {
     secret: "leaked-secrets",
     report: "vulnerability-reports",
     runner: "offline-runners",
@@ -490,10 +725,16 @@ say.
     scheduled: "main-branches",
     token: "access-tokens",
   };
+  // A pull request's wait comes with the board's pull requests, a branch's with
+  // the default branches.
+  const listOf = (line: Line): MissingList => {
+    if (line.kind !== "approval") return LIST_OF[line.kind];
+    return "pull" in line.of ? "waiting-approvals" : "main-branches";
+  };
   const missing = $derived(
     missingSentence(
       unread,
-      (list) => everyOpen.some((r) => LIST_OF[r.line.kind] === list),
+      (list) => everyOpen.some((r) => listOf(r.line) === list),
       everyOpen.length > 0,
     ),
   );
@@ -605,6 +846,8 @@ say.
     const names = targets.map((r) => r.name);
     const said = { text: hiddenSentence(names, days, kind), undo: items };
     told = said;
+    // A question nobody can see must not be left to answer.
+    for (const { line } of targets) flows.get(line.key)?.cancel();
     const until = days ? inDays(days, Date.now()) : undefined;
     const sent = ask(items, { hidden: true, until }, () => onhide(items, days));
     await tick();
@@ -673,13 +916,20 @@ say.
   <li
     class={{
       "needs-you-hidden": row.hidden,
-      "needs-you-warned": line.kind === "notification" || line.kind === "token",
+      "needs-you-warned":
+        line.kind === "notification" ||
+        line.kind === "token" ||
+        line.kind === "approval",
     }}
+    data-approval={line.kind === "approval" ? line.key : undefined}
     {...askable(line) ? { "data-line": askable(line), tabindex: -1 } : {}}
   >
     <span class="needs-you-icon" aria-hidden="true">
       <svg viewBox="0 0 16 16" focusable="false">
-        {#if line.kind === "secret"}
+        {#if line.kind === "approval"}
+          <circle cx="8" cy="8" r="6" />
+          <path d="M6.5 5.5v5M9.5 5.5v5" />
+        {:else if line.kind === "secret"}
           <circle cx="5" cy="8" r="3" />
           <path d="M8 8h6.5M12 8v3M14.5 8v2" />
         {:else if line.kind === "mirror"}
@@ -727,7 +977,29 @@ say.
         {/if}
       </svg>
     </span>
-    {#if line.kind === "secret"}
+    {#if line.kind === "approval"}
+      {const since = $derived(waitingSince(line.approval))}
+      <div class="needs-you-text">
+        <p>
+          <strong>{approvalTitle(line.runs)} on {line.where}.</strong>
+          {runNames(line.runs)}.
+          {#if since}<span class="needs-you-age">{ago(since)}</span>{/if}
+        </p>
+        {#if !row.hidden}
+          <ApprovalAsk
+            flow={flowOf(line)}
+            forge={line.forge}
+            repoUrl={"pull" in line.of
+              ? (repoUrlOf(line.of.pull.url) ?? line.of.pull.url)
+              : line.of.branch.url}
+            base={"pull" in line.of ? line.of.pull.baseBranch : undefined}
+            branch={"branch" in line.of ? line.of.branch.branch : undefined}
+            onyes={(event) => approve(line, event)}
+            oncancel={(event) => cancelApproval(line, event)}
+          />
+        {/if}
+      </div>
+    {:else if line.kind === "secret"}
       <p>
         <strong>Leaked secret in {line.alert.fullName}.</strong>
         {line.alert.secretType}. {SECRET_WORKS[line.alert.validity]} Revoke it where
@@ -835,13 +1107,46 @@ say.
         <span class="needs-you-age">{ago(line.report.createdAt)}</span>
       </p>
     {/if}
+    {#if ciOf(line)}
+      {const ci = $derived(ciOf(line)!)}
+      {const open = $derived(
+        onchecks
+          ? (opener?: HTMLElement) => onchecks?.({ pull: ci.pull }, opener)
+          : undefined,
+      )}
+      <div class="needs-you-ci">
+        <div class="ci-slot">
+          <CiPill model={ci.model} onopen={open} />
+          <CiTally tally={ci.model.tally} onopen={open} />
+        </div>
+      </div>
+    {/if}
     {#if row.hidden}
       <span class="needs-you-tag">
         <span class="needs-you-chip">{backIn(row.until, Date.now())}</span>
       </span>
     {/if}
     <span class="needs-you-actions">
-      {#if line.kind === "secret"}
+      {#if line.kind === "approval"}
+        {const flow = $derived(flowOf(line))}
+        {#if !row.hidden && !flow.question}
+          <button
+            type="button"
+            class="needs-you-approve"
+            aria-disabled={flow.sending}
+            onclick={(event) => flow.sending || askApproval(line, event)}
+          >
+            {flow.sending ? "Approving…" : approveLabel(line.runs)}
+            <span class="sr-only">
+              {line.runs.length === 1 ? runNames(line.runs) : ""} on {line.where}
+            </span>
+          </button>
+        {/if}
+        <a href={line.url} target="_blank" rel="noopener noreferrer">
+          Open
+          <span class="sr-only">{line.where}</span>
+        </a>
+      {:else if line.kind === "secret"}
         <a href={line.alert.url} target="_blank" rel="noopener noreferrer">
           Show
           <span class="sr-only">
@@ -988,6 +1293,7 @@ say.
 {/snippet}
 
 <section
+  bind:this={list}
   class={[
     "needs-you",
     { "needs-you-quiet": open === 0, "needs-you-people": onlyWarnings },
@@ -1021,6 +1327,7 @@ say.
       onpick={(value) => (picked = value as Type | "")}
     />
   {/if}
+  <p class="needs-you-announced sr-only" role="status">{spoken}</p>
   <!-- The live region stays, and is filled, so that it is announced. -->
   <div class={["needs-you-missing", { "needs-you-missing-empty": !missing }]}>
     <p role="status">{announcing ? missing : ""}</p>
@@ -1259,6 +1566,20 @@ say.
     background: var(--surface-sunken);
     color: var(--ink-2);
   }
+  .needs-you-text {
+    flex: 1;
+    min-width: 0;
+  }
+  .needs-you-ci {
+    flex: none;
+  }
+  /* One column for the pills, however wide a line's buttons are. */
+  @media (width > 760px) {
+    li:has(> .needs-you-ci) .needs-you-actions {
+      min-width: 15.625rem;
+    }
+  }
+  .needs-you-approve,
   .needs-you-rerun {
     border-color: var(--accent);
     background: var(--accent);
@@ -1306,10 +1627,13 @@ say.
     li {
       flex-wrap: wrap;
     }
-    p {
+    li > p,
+    .needs-you-text {
       flex-basis: 0;
+      flex-grow: 1;
     }
     /* Under the text, past the icon and its gap. */
+    .needs-you-ci,
     .needs-you-tag {
       flex-basis: 100%;
       padding-inline-start: 42px;

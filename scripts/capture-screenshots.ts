@@ -690,6 +690,22 @@ const NEEDS_YOU: Record<string, unknown> = {
   },
 };
 
+// A pull request and a default branch whose runs wait to be approved.
+const waitingRun = (repo: string, run: number, age: number) => ({
+  hideId: `demo-approval-${run}`,
+  runs: [
+    {
+      runId: run,
+      name: 'CI',
+      url: `https://github.com/${repo}/actions/runs/${run}`,
+      headSha: 'a1b2c3d4e5f6a7b8c9d0a1b2c3d4e5f6a7b8c9d0',
+      headOwner: repo.split('/')[0],
+      deployment: false,
+      since: minutes(age),
+    },
+  ],
+});
+
 // The failed scheduled run and the failed deployment are read off the default
 // branches.
 const NEEDS_YOU_BRANCHES = {
@@ -708,6 +724,9 @@ const NEEDS_YOU_BRANCHES = {
           },
         ],
       };
+    }
+    if (row.fullName === 'example-org/wiki') {
+      return { ...row, approval: waitingRun(row.fullName, 12, 35) };
     }
     if (row.fullName === 'example-org/docs-site') {
       return {
@@ -730,9 +749,32 @@ const NEEDS_YOU_BRANCHES = {
   }),
 };
 
-// One line per entry above, and the two read off the branches. Everything but
-// the two notifications is urgent.
-const NEEDS_YOU_COUNT = { total: 10, urgent: 7, unread: [] };
+const NEEDS_YOU_DASHBOARD = {
+  ...DASHBOARD,
+  pullRequests: PULL_REQUESTS.map((pr) =>
+    pr.number === 142
+      ? {
+          ...pr,
+          ci: 'pending',
+          runAwaitingApproval: 'waiting',
+          checks: {
+            passed: 2,
+            running: 0,
+            waiting: 0,
+            failed: 0,
+            skipped: 0,
+            unknown: 0,
+            held: 1,
+          },
+          approval: waitingRun(pr.repo, 11, 25),
+        }
+      : pr,
+  ),
+};
+
+// One line per entry above, the two read off the branches, and the two waiting
+// approvals. Everything but the two notifications is urgent.
+const NEEDS_YOU_COUNT = { total: 12, urgent: 9, unread: [] };
 Object.assign(DASHBOARD.countsByKind, { needsYou: NEEDS_YOU_COUNT });
 
 // Placeholder avatars: a flat coloured circle with an initial, served for
@@ -1141,7 +1183,11 @@ async function mockOnly(page: Page, answers: Record<string, unknown>) {
 const failures: string[] = [];
 
 const mockNeedsYou = (page: Page) =>
-  mockOnly(page, { ...NEEDS_YOU, 'main-branches': NEEDS_YOU_BRANCHES });
+  mockOnly(page, {
+    ...NEEDS_YOU,
+    'main-branches': NEEDS_YOU_BRANCHES,
+    'dashboard*': NEEDS_YOU_DASHBOARD,
+  });
 
 // One row of each of the three pages carries the "Needs you" mark.
 // One workflow of each kind the Scheduled runs tab draws.
@@ -1361,7 +1407,8 @@ const PAGES: {
         .waitFor();
       await page.getByText('Scheduled run of nightly.yml failed').waitFor();
       await page.getByText('release-bot').waitFor();
-      await page.getByRole('link', { name: /^Needs you: 10/ }).waitFor();
+      await page.getByRole('link', { name: /^Needs you: 12/ }).waitFor();
+      await page.getByText('Run waiting for approval on').first().waitFor();
     },
     phone: true,
   },

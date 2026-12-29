@@ -38,7 +38,7 @@ export type ApproveOffer = ApproveTarget & {
 };
 
 // Runs of one workflow share a name, so those are told apart by their id.
-function nameApart(runs: HeldRun[]): HeldRun[] {
+export function nameApart(runs: HeldRun[]): HeldRun[] {
   const names = runs.map((r) => r.label);
   for (const run of runs) {
     if (names.filter((n) => n === run.label).length > 1)

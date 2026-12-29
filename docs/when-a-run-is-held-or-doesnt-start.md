@@ -1,6 +1,6 @@
 # When a run is held or doesn't start
 
-A workflow run can wait for someone to approve it, or end before it starts any
+A workflow run can wait for approval, or end before it starts any
 job. Neither is a red check, so the board words them differently.
 
 ## A run held for approval
@@ -16,8 +16,8 @@ Approving runs code that may come from a fork you don't control, so the panel
 asks first. Read the changes behind **See the changes**, above all in
 `.github/workflows`, then press **Yes, approve run** or **Not now**.
 
-If the branch has moved since you were shown the commit, nothing is approved;
-look again.
+If the branch has moved since you saw the commit, nothing is approved.
+[Needs you](approve-from-needs-you.md) also approves.
 
 The Merge button locks and says `Workflow runs are waiting for approval`. With
 auto-merge armed, its status line reads

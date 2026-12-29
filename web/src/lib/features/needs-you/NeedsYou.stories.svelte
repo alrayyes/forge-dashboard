@@ -11,6 +11,8 @@
   import type { FailedDeployment } from "#lib/main-branches-deployed.js";
   import type { FailedScheduledRun } from "#lib/main-branches-scheduled.js";
   import type { VulnerabilityReport } from "./vulnerability-reports.js";
+  import type { MainBranch } from "#lib/main-branches.js";
+  import type { PullRequest } from "#lib/main-branch-stream.js";
 
   // The list on the Needs you page. Dummy data only.
   const { Story } = defineMeta({
@@ -143,6 +145,44 @@
     url: `https://example.com/demo-org/infra/issues/${number}`,
   });
 
+  const waitingRun = (runId: number, name: string) => ({
+    runId,
+    name,
+    url: `https://example.com/acme/widgets/actions/runs/${runId}`,
+    headSha: "0123456789abcdef0123456789abcdef01234567",
+    headOwner: "acme",
+    deployment: false,
+    since: new Date(Date.now() - 3_600_000).toISOString(),
+  });
+
+  const waitingPull = (number: number, runs: ReturnType<typeof waitingRun>[]) =>
+    ({
+      forge: "github",
+      repo: "acme/widgets",
+      number,
+      title: "Example change",
+      url: `https://example.com/acme/widgets/pull/${number}`,
+      ci: "pending",
+      checks: {
+        passed: 2,
+        running: 0,
+        waiting: 0,
+        failed: 0,
+        held: runs.length,
+      },
+      runAwaitingApproval: "waiting",
+      approval: { hideId: `approval-${number}`, runs },
+    }) as unknown as PullRequest;
+
+  const waitingBranch = () =>
+    ({
+      forge: "github",
+      fullName: "acme/gadgets",
+      url: "https://example.com/acme/gadgets",
+      branch: "main",
+      approval: { hideId: "approval-main", runs: [waitingRun(4, "CI")] },
+    }) as unknown as MainBranch;
+
   const ONE = [alert(2, "acme/auth-service", "active")];
   const MANY = [
     ...ONE,
@@ -152,6 +192,24 @@
     alert(74, "acme/infra", "active"),
   ];
 </script>
+
+<Story
+  name="Waiting approvals"
+  args={{
+    alerts: [],
+    pulls: [
+      waitingPull(128, [waitingRun(1, "CI")]),
+      waitingPull(135, [waitingRun(2, "CI"), waitingRun(3, "Lint")]),
+    ],
+    branches: [waitingBranch()],
+  }}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      canvas.getAllByRole("button", { name: /^Approve/ }),
+    ).toHaveLength(3);
+  }}
+/>
 
 <Story name="One leaked secret" args={{ alerts: ONE }} />
 

@@ -3,6 +3,12 @@ import { flushSync, mount, unmount } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { afterEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+import {
+  registerForgeCapabilities,
+  resetForgeCapabilities,
+} from '../../forges.js';
+import type { PullRequest } from '../../main-branch-stream.js';
+import type { MainBranch } from '../../main-branches.js';
 import type { FailedDeployment } from '../../main-branches-deployed.js';
 import type { FailedScheduledRun } from '../../main-branches-scheduled.js';
 import {
@@ -117,6 +123,12 @@ function draw(
     accessTokens?: ExpiringAccessToken[];
     unread?: NeedsYouList[];
     onretry?: () => void;
+    pulls?: PullRequest[];
+    branches?: MainBranch[];
+    onchecks?: (
+      of: { pull: PullRequest } | { branch: MainBranch },
+      opener?: HTMLElement,
+    ) => void;
   } = {},
 ) {
   const el = document.body.appendChild(document.createElement('main'));
@@ -146,6 +158,7 @@ const titles = (el: Element) =>
 
 afterEach(async () => {
   vi.restoreAllMocks();
+  resetForgeCapabilities();
   for (const part of mounted.splice(0)) void unmount(part);
   document.body.replaceChildren();
   document.documentElement.removeAttribute('data-theme');
@@ -1316,6 +1329,459 @@ test('the warning fills a region that was there, with Retry outside it', async (
 
   expect(onretry).toHaveBeenCalledOnce();
 });
+
+type Extra = Parameters<typeof draw>[3];
+const held = (name: string, runId: number, deployment = false) => ({
+  runId,
+  name,
+  url: `https://forge.example/demo-org/gadget-api/actions/runs/${runId}`,
+  headSha: 'abc1234def5678',
+  headOwner: 'demo-org',
+  deployment,
+  since: new Date(Date.now() - 2 * 3600_000).toISOString(),
+});
+const pull = (
+  number: number,
+  runs: ReturnType<typeof held>[] = [held('CI', number * 10)],
+  over: Record<string, unknown> = {},
+) =>
+  ({
+    forge: 'github',
+    repo: 'demo-org/gadget-api',
+    number,
+    url: `https://forge.example/demo-org/gadget-api/pull/${number}`,
+    headBranch: 'topic',
+    baseBranch: 'main',
+    ci: 'success',
+    checks: { passed: 3, running: 0, waiting: 0, failed: 0 },
+    approval: runs.length
+      ? { hideId: `pr:${number}@abc1234def5678`, runs }
+      : undefined,
+    ...over,
+  }) as unknown as NonNullable<NonNullable<Extra>['pulls']>[number];
+const waitingBranch = (runs = [held('Deploy', 900, true)]) =>
+  ({
+    forge: 'github',
+    fullName: 'demo-org/widget-ui',
+    branch: 'main',
+    url: 'https://forge.example/demo-org/widget-ui',
+    approval: { hideId: 'branch:main@abc1234def5678', runs },
+  }) as unknown as NonNullable<NonNullable<Extra>['branches']>[number];
+
+const answering = (...answers: Response[]) => {
+  const sent: unknown[] = [];
+  vi.spyOn(window, 'fetch').mockImplementation(async (_url, init) => {
+    sent.push(JSON.parse(String(init?.body)));
+    return answers.shift() ?? new Response(null, { status: 204 });
+  });
+  return sent;
+};
+const button = (name: string | RegExp) => page.getByRole('button', { name });
+// A "Yes" pressed as the question appears doesn't count.
+const sayYes = async (name: RegExp) => {
+  await expect.element(button(name)).toBeVisible();
+  await new Promise((done) => setTimeout(done, 600));
+  await button(name).click();
+};
+const line = (el: Element, n = 0) => flat(el.querySelectorAll('li p')[n]);
+
+test('a waiting run or deployment is a line that names its pull request or branch', () => {
+  const el = draw([], [], [], {
+    pulls: [
+      pull(128),
+      pull(135, [held('CI', 1), held('Lint', 2)]),
+      pull(140, [held('CI', 3), held('Deploy preview', 4, true)]),
+      pull(9, []),
+    ],
+    branches: [waitingBranch()],
+  });
+
+  expect(titles(el)).toEqual([
+    'Run waiting for approval on demo-org/gadget-api#128.',
+    '2 runs waiting for approval on demo-org/gadget-api#135.',
+    '1 run and 1 deployment waiting for approval on demo-org/gadget-api#140.',
+    'Deployment waiting for approval on main of demo-org/widget-ui.',
+  ]);
+  expect(line(el, 1)).toContain('CI and Lint. 2h ago');
+  expect(flat(el.querySelector('h1'))).toBe('Needs you 4');
+});
+
+test('Approve asks first, and only a yes starts the run', async () => {
+  registerForgeCapabilities([
+    { forge: 'github', capabilities: { label: 'GitHub' } },
+  ]);
+  const sent = answering();
+  const el = draw([], [], [], { pulls: [pull(128)] });
+
+  await button(/^Approve CI on demo-org\/gadget-api#128/).click();
+  expect(line(el)).toContain('2h ago');
+  expect(flat(el.querySelector('.needs-you-ask'))).toContain(
+    'Approve CI? It runs the code from this pull request at abc1234. Check the changes first',
+  );
+  expect(el.querySelector<HTMLAnchorElement>('.needs-you-ask a')?.href).toBe(
+    'https://forge.example/demo-org/gadget-api/compare/main...demo-org:abc1234def5678',
+  );
+  expect(sent).toEqual([]);
+
+  await button('Not now').click();
+  expect(el.querySelector('.needs-you-ask')).toBeNull();
+  expect(sent).toEqual([]);
+
+  await button(/^Approve CI on/).click();
+  await sayYes(/^Yes, approve run/);
+
+  await expect.poll(() => titles(el)).toEqual([]);
+  expect(sent).toEqual([
+    {
+      forge: 'github',
+      fullName: 'demo-org/gadget-api',
+      number: 128,
+      runId: 1280,
+      expectedHeadSha: 'abc1234def5678',
+    },
+  ]);
+  expect(flat(el.querySelector('.needs-you-told [role="status"]'))).toBe(
+    'CI was approved on demo-org/gadget-api#128. Waiting for GitHub to start it.',
+  );
+  expect(el.querySelector('.needs-you-told button')).toBeNull();
+  expect(flat(el.querySelector('h1'))).toBe('Needs you 0');
+});
+
+test('several runs are approved together, one after the other', async () => {
+  const sent = answering();
+  const el = draw([], [], [], {
+    pulls: [pull(135, [held('CI', 1), held('Lint', 2)])],
+  });
+
+  await button(/^Approve all 2 runs/).click();
+  expect(flat(el.querySelector('.needs-you-ask'))).toContain(
+    'Approve 2 runs: CI and Lint? They run the code',
+  );
+  await sayYes(/^Yes, approve 2 runs/);
+
+  await expect.poll(() => titles(el)).toEqual([]);
+  expect(sent).toMatchObject([{ runId: 1 }, { runId: 2 }]);
+});
+
+test('a single deployment says where to see what it deploys to', async () => {
+  registerForgeCapabilities([
+    { forge: 'github', capabilities: { label: 'GitHub' } },
+  ]);
+  const el = draw([], [], [], { branches: [waitingBranch()] });
+
+  await button(/^Approve Deploy on main of demo-org\/widget-ui/).click();
+
+  expect(flat(el.querySelector('.needs-you-ask'))).toContain(
+    'Approve Deploy? It deploys to every environment that’s waiting for you. See which on GitHub',
+  );
+});
+
+test('a refused approval keeps the line and says why', async () => {
+  answering(
+    Response.json(
+      {
+        message: 'GitHub refused: you are not a reviewer.',
+        code: 'permission',
+      },
+      { status: 403 },
+    ),
+  );
+  const el = draw([], [], [], {
+    pulls: [pull(135, [held('CI', 1), held('Lint', 2)])],
+  });
+
+  await button(/^Approve all 2 runs/).click();
+  await sayYes(/^Yes, approve 2 runs/);
+
+  await expect
+    .element(page.getByRole('alert'))
+    .toHaveTextContent(
+      'Couldn’t approve CI on demo-org/gadget-api#135: GitHub refused: you are not a reviewer. Lint wasn’t sent.',
+    );
+  expect(titles(el)).toHaveLength(1);
+  await expect.element(button(/^Approve all 2 runs/)).toBeVisible();
+});
+
+test('a run that changes while asked about is not approved', async () => {
+  const sent = answering();
+  const listed = new SvelteMap([[128, pull(128)]]);
+  const el = document.body.appendChild(document.createElement('main'));
+  mounted.push(
+    mount(NeedsYou, {
+      target: el,
+      props: {
+        alerts: [],
+        ago: () => '2h ago',
+        get pulls() {
+          return [...listed.values()];
+        },
+      },
+    }),
+  );
+  flushSync();
+  await button(/^Approve CI on/).click();
+
+  listed.set(128, pull(128, [held('Lint', 2)]));
+  flushSync();
+
+  await expect
+    .poll(() => flat(el.querySelector('li')))
+    .toContain('CI changed while you were asked, so nothing was approved.');
+  expect(el.querySelector('.needs-you-ask')).toBeNull();
+  expect(sent).toEqual([]);
+});
+
+// Draws one pull request's wait, and lets the test change what is listed.
+const drawListed = (first = pull(128)) => {
+  const listed = new SvelteMap([[128, first]]);
+  const el = document.body.appendChild(document.createElement('main'));
+  mounted.push(
+    mount(NeedsYou, {
+      target: el,
+      props: {
+        alerts: [],
+        ago: () => '2h ago',
+        get pulls() {
+          return [...listed.values()];
+        },
+      },
+    }),
+  );
+  flushSync();
+  const lists = (next: ReturnType<typeof pull>) => {
+    listed.set(128, next);
+    flushSync();
+  };
+  return { el, lists };
+};
+const announced = (el: Element) =>
+  flat(el.querySelector('.needs-you-announced[role="status"]'));
+const lost = (el: Element) => flat(el.querySelector('.needs-you-said-hidden'));
+
+test('a withdrawn question is announced and takes the focus', async () => {
+  const { el, lists } = drawListed();
+  await button(/^Approve CI on/).click();
+
+  lists(pull(128, [held('Lint', 2)]));
+
+  const words = 'CI changed while you were asked, so nothing was approved.';
+  await expect.poll(() => announced(el)).toBe(words);
+  await expect
+    .poll(() => document.activeElement?.className)
+    .toContain('needs-you-withdrawn');
+});
+
+test('with runs still asked about, the focus goes to Yes', async () => {
+  const { el, lists } = drawListed(pull(128, [held('CI', 1), held('Lint', 2)]));
+  await button(/^Approve all 2 runs/).click();
+  (document.activeElement as HTMLElement).blur();
+
+  lists(pull(128, [held('Lint', 2)]));
+
+  await expect
+    .poll(() => announced(el))
+    .toBe('CI changed while you were asked, so nothing was approved.');
+  await expect
+    .poll(() => document.activeElement?.className)
+    .toContain('needs-you-yes');
+});
+
+test('a line that goes while asked about still says nothing was approved', async () => {
+  const sent = answering();
+  const { el, lists } = drawListed();
+  await button(/^Approve CI on/).click();
+
+  lists(pull(128, []));
+
+  await expect
+    .poll(() => lost(el))
+    .toBe(
+      'demo-org/gadget-api#128: CI changed while you were asked, so nothing was approved.',
+    );
+  expect(titles(el)).toEqual([]);
+  await expect.poll(() => document.activeElement?.tagName).toBe('H1');
+  expect(sent).toEqual([]);
+});
+
+test('a refusal stays said when its line goes', async () => {
+  answering(Response.json({ message: 'The head moved.' }, { status: 409 }));
+  const { el, lists } = drawListed();
+  await button(/^Approve CI on/).click();
+  await sayYes(/^Yes, approve run/);
+  await expect.element(page.getByRole('alert')).toBeVisible();
+
+  lists(pull(128, []));
+
+  await expect
+    .poll(() => lost(el))
+    .toBe('Couldn’t approve CI on demo-org/gadget-api#128: The head moved.');
+});
+
+test('a refusal that arrives after its line went is still said', async () => {
+  let answer: (res: Response) => void = () => {};
+  vi.spyOn(window, 'fetch').mockImplementation(
+    () => new Promise<Response>((done) => (answer = done)),
+  );
+  const { el, lists } = drawListed();
+  await button(/^Approve CI on/).click();
+  await sayYes(/^Yes, approve run/);
+
+  lists(pull(128, []));
+  answer(Response.json({ message: 'The head moved.' }, { status: 409 }));
+
+  await expect
+    .poll(() => lost(el))
+    .toBe('Couldn’t approve CI on demo-org/gadget-api#128: The head moved.');
+});
+
+test('an approval is not talked over by an earlier withdrawal', async () => {
+  answering();
+  const { el, lists } = drawListed(pull(128, [held('CI', 1), held('Lint', 2)]));
+  await button(/^Approve all 2 runs/).click();
+  lists(pull(128, [held('Lint', 2)]));
+  await sayYes(/^Yes, approve run/);
+
+  await expect.poll(() => titles(el)).toEqual([]);
+  await expect.poll(() => lost(el)).toContain('Lint was approved');
+  lists(pull(128, []));
+  await new Promise((done) => setTimeout(done, 100));
+
+  expect(lost(el)).toContain('Lint was approved');
+});
+
+test('an old refusal is not said again when its line goes later', async () => {
+  answering(Response.json({ message: 'The head moved.' }, { status: 409 }));
+  const { el, lists } = drawListed();
+  await button(/^Approve CI on/).click();
+  await sayYes(/^Yes, approve run/);
+  await expect.element(page.getByRole('alert')).toBeVisible();
+
+  vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 5 * 60_000);
+  lists(pull(128, []));
+
+  await expect.poll(() => titles(el)).toEqual([]);
+  expect(lost(el)).toBe('');
+});
+
+test('a line hidden while asked about keeps no Yes to press', async () => {
+  const el = draw([], [], [], { ...recording(), pulls: [pull(128)] });
+  await button(/^Approve CI on/).click();
+
+  await openMenu(
+    'More actions for waiting approval on demo-org/gadget-api#128',
+  );
+  await pick('Hide this');
+  await page.getByRole('button', { name: '1 hidden' }).click();
+
+  expect(el.querySelectorAll('li')).toHaveLength(1);
+  expect(el.querySelector('.needs-you-ask')).toBeNull();
+});
+
+test('Review approvals opens the checks, and nothing is sent', async () => {
+  const sent = answering();
+  const onchecks = vi.fn();
+  const waiting = pull(140, [held('CI', 3), held('Deploy preview', 4, true)]);
+  draw([], [], [], { pulls: [waiting], onchecks });
+
+  await button(/^Review approvals/).click();
+
+  expect(onchecks).toHaveBeenCalledWith(
+    { pull: waiting },
+    expect.any(HTMLElement),
+  );
+  expect(sent).toEqual([]);
+});
+
+test('a waiting approval is hidden by its head, under pull requests or branches', async () => {
+  const asked = recording();
+  draw([], [], [], {
+    ...asked,
+    pulls: [pull(128)],
+    branches: [waitingBranch()],
+  });
+
+  await openMenu(
+    'More actions for waiting approval on demo-org/gadget-api#128',
+  );
+  expect(menuItems()).toContain('Hide all 2 waiting approvals');
+  await pick('Hide this');
+
+  expect(asked.hid[0]?.[0]).toEqual([
+    {
+      kind: 'approval',
+      forge: 'github',
+      fullName: 'demo-org/gadget-api',
+      id: 'pr:128@abc1234def5678',
+    },
+  ]);
+});
+
+test('a line about a pull request shows its CI pill, and opens its checks', async () => {
+  const onchecks = vi.fn();
+  const asked = pull(128);
+  const mentioned = pull(7, [], { ci: 'failure' });
+  const el = draw([], [], [], {
+    pulls: [asked, mentioned],
+    branches: [waitingBranch()],
+    onchecks,
+    notifications: [
+      {
+        forge: 'github',
+        fullName: 'demo-org/gadget-api',
+        number: 7,
+        kind: 'mention',
+        isPullRequest: true,
+        title: 'Tidy up',
+        hideId: 'n7',
+        at: new Date().toISOString(),
+        url: 'https://forge.example/demo-org/gadget-api/pull/7',
+      },
+      {
+        forge: 'github',
+        fullName: 'demo-org/unknown',
+        number: 1,
+        kind: 'mention',
+        isPullRequest: true,
+        title: 'Elsewhere',
+        hideId: 'n1',
+        at: new Date().toISOString(),
+        url: 'https://forge.example/demo-org/unknown/pull/1',
+      },
+    ] as ForgeNotification[],
+  });
+
+  const pills = [...el.querySelectorAll('li')].map(
+    (li) => flat(li.querySelector('.ci-pill .ci-word')) ?? '',
+  );
+  expect(pills).toEqual(['Passed', '', 'Failed', '']);
+
+  await userEvent.click(el.querySelectorAll('li .ci-pill')[1] as HTMLElement);
+  expect(onchecks).toHaveBeenCalledWith(
+    { pull: mentioned },
+    expect.any(HTMLElement),
+  );
+});
+
+test.each([390, 768])(
+  'an approval line fits a %ipx screen, with its question open',
+  async (width) => {
+    await page.viewport(width, 900);
+    const el = draw([], [], [], {
+      pulls: [
+        pull(135, [held('CI', 1), held('Deploy preview', 2, true)]),
+        pull(128),
+      ],
+      branches: [waitingBranch()],
+    });
+    await button(/^Approve CI on/).click();
+
+    expect(el.scrollWidth).toBeLessThanOrEqual(width);
+    const results = await axe.run(el, {
+      runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
+    });
+    expect(results.violations).toEqual([]);
+  },
+);
 
 test('a failed scheduled run that can be rerun is rerun from its line', async () => {
   resetScheduledReruns();

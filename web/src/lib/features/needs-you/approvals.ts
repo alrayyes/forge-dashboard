@@ -1,0 +1,53 @@
+// What a waiting approval's line says and offers on Needs you (#9037). No DOM
+// here: ApprovalLine draws it and posts the approvals.
+
+import { type HeldRun, nameApart } from '../../approve-run.js';
+import type { Schema } from '../../data/api.js';
+import { waitingWhat } from '../../row-marks.js';
+
+export type Approval = Schema<'Approval'>;
+
+export const heldRunsOf = (approval: Approval): HeldRun[] =>
+  nameApart(
+    approval.runs.map((run) => ({
+      runId: run.runId,
+      label: run.name,
+      headSha: run.headSha,
+      headOwner: run.headOwner,
+      deploymentUrl: run.deployment ? run.url : undefined,
+      jobs: [],
+    })),
+  );
+
+const shaped = (runs: HeldRun[]) =>
+  runs.map((r) => ({ deployment: r.deploymentUrl !== undefined }));
+
+export const approvalTitle = (runs: HeldRun[]) =>
+  `${waitingWhat(shaped(runs))} waiting for approval`;
+
+// Several deployments, or a mix with them, are read in the checks panel first.
+export function approveLabel(runs: HeldRun[]): string {
+  if (runs.length === 1) return 'Approve';
+  return runs.some((r) => r.deploymentUrl !== undefined)
+    ? 'Review approvals'
+    : `Approve all ${runs.length} runs`;
+}
+
+export function listed(words: string[]): string {
+  const rest = words.slice(0, -1).join(', ');
+  return rest ? `${rest} and ${words.at(-1)}` : (words[0] ?? '');
+}
+
+export const runNames = (runs: HeldRun[]) => listed(runs.map((r) => r.label));
+
+export const waitingSince = (approval: Approval): string | undefined =>
+  approval.runs
+    .flatMap((r) => (r.since ? [r.since] : []))
+    .sort((a, b) => Date.parse(a) - Date.parse(b))[0];
+
+export const approvedSentence = (
+  names: string[],
+  where: string,
+  forge: string,
+) =>
+  `${listed(names)} ${names.length === 1 ? 'was' : 'were'} approved on ${where}. Waiting for ${forge} to start ${names.length === 1 ? 'it' : 'them'}.`;
