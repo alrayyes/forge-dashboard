@@ -1,15 +1,103 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { closeFromPill, viaActionsDialog } from './actions-dialog-helper';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { test } from './server-fixture';
-import { dismissToasts } from './toast-helper';
+// A failure line on a row (#752): one plain sentence, never the raw error
+// string, with Dismiss, Retry only where it can pass, and wrapping on a phone.
+// Moved whole from tests/row-failure-lines.spec.ts (#5931): the pull request
+// list only reads what a stand-in /api/v1/dashboard and its action routes
+// answer. The harness gives the test bodies the part of Playwright's API they
+// were written in.
+import {
+  allowedActionsFixture,
+  installAllowedActionsStandIn,
+  outputFor,
+} from '../../../tests/allowed-actions-stand-in';
+import { dashboardBody } from '../../../tests/dashboard-body-helper';
+import capabilities from '../../../tests/generated/forge-capabilities.json';
+import {
+  AxeBuilder,
+  expect,
+  type Locator,
+  openActionsDialog,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
 
-// #752: a failure line on a row says one plain sentence, never the raw
-// error string; it can be dismissed and goes away by itself when it no
-// longer applies; Retry shows only for a reason that can pass; and it wraps
-// on a phone.
+// `forge-health-helper`, `toast-helper` and `actions-dialog-helper` import
+// Playwright, so what these tests use of them is here.
+const forgeHealth = (forge: 'forgejo') => ({
+  forge,
+  reachable: true,
+  repoCount: 1,
+  capabilities: { ...capabilities.forges[forge] },
+});
+
+async function dismissToasts(page: Page) {
+  const toasts = page.locator('#feedback-toasts .feedback-toast');
+  await expect(toasts.first()).toBeVisible();
+  while (toasts.all().length > 0) {
+    await toasts
+      .first()
+      .getByRole('button', { name: /^Dismiss/ })
+      .click();
+  }
+}
+
+async function closeFromPill(dialog: Locator) {
+  const pill = dialog.locator('#details-state-pill');
+  await pill.click();
+  await expect(pill).toHaveAttribute('aria-expanded', 'true');
+  await dialog
+    .getByRole('menuitem', { name: 'Close pull request', exact: true })
+    .click();
+}
+
+async function closeActionsDialog(dialog: Locator) {
+  // The dialog can rebuild under the click, which drops that click, so ask
+  // again until it is gone.
+  await expect(async () => {
+    if (dialog.all().length === 0) return;
+    await dialog
+      .getByRole('button', { name: 'Close details' })
+      .click({ force: true });
+    await expect(dialog).toBeHidden({ timeout: 1_000 });
+  }).toPass();
+}
+
+async function viaActionsDialog(
+  row: Locator,
+  act: (dialog: Locator) => Promise<void>,
+) {
+  const dialog = await openActionsDialog(row);
+  await act(dialog);
+  await closeActionsDialog(dialog);
+}
+
+// What tests/fixtures.ts and tests/server-fixture.ts set up for every page: the
+// stand-in for the server's `allowedActions`, a linked forge, the Related band
+// and the filters left open, and a live stream that connects and says nothing.
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/v1/setup', (route: Route) =>
+    route.fulfill({ json: { refreshed: true } }),
+  );
+  // The open stream's note of which rows are on screen, which the server takes.
+  await page.route('**/api/v1/dashboard/stream/watch', (route: Route) =>
+    route.fulfill({ status: 204 }),
+  );
+  await page.addInitScript(() => {
+    installAllowedActionsStandIn(allowedActionsFixture, outputFor);
+    localStorage.setItem('related-band-open', 'true');
+    localStorage.setItem('forge-board-filters-open', 'yes');
+    window.EventSource = class extends EventTarget {
+      readyState = 1;
+      constructor() {
+        super();
+        queueMicrotask(() => this.dispatchEvent(new Event('open')));
+      }
+      close() {
+        this.readyState = 2;
+      }
+    } as unknown as typeof EventSource;
+  });
+});
 
 interface MockPR {
   forge: string;
@@ -171,7 +259,7 @@ test.describe('row failure lines (#752)', () => {
 
     // A different action on the same row: its own start replaces the old
     // failure rather than stacking a second line beside it.
-    await viaActionsDialog(row(page), async (_footer, dialog) => {
+    await viaActionsDialog(row(page), async (dialog) => {
       await closeFromPill(dialog);
     });
     // The close is a wait, so it is a chip now, and the old failure line

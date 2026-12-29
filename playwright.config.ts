@@ -198,7 +198,6 @@ const singleUserSpecs = [
   '**/releases-page.spec.ts',
   '**/releases-rows.spec.ts',
   '**/review-comments-pill.spec.ts',
-  '**/row-failure-lines.spec.ts',
   '**/row-opens-dialog.spec.ts',
   '**/back-closes-dialog.spec.ts',
   '**/row-status-grammar.spec.ts',
