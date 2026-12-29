@@ -220,9 +220,7 @@ export function sortRows(
   rows: readonly DeploymentRow[],
   sort: DeploySort,
 ): DeploymentRow[] {
-  const listed =
-    sort === 'behind' ? rows.filter((r) => distance(r) !== undefined) : rows;
-  return [...listed].sort((a, b) => ORDERS[sort](a, b) || byRepo(a, b));
+  return [...rows].sort((a, b) => ORDERS[sort](a, b) || byRepo(a, b));
 }
 
 export type DeploymentFilter = {
@@ -261,6 +259,9 @@ export function filterRows(
   const term = f.query.trim().toLowerCase();
   return rows.filter(
     (row) =>
+      // "Most behind" has no place for a distance nobody knows. Left out here,
+      // so the counts and options are of the rows the list shows.
+      (f.sort !== 'behind' || distance(row) !== undefined) &&
       (f.status === 'all' || row.state === f.status) &&
       (f.environment === '' || row.environment === f.environment) &&
       (f.repo === '' || repoKey(row) === f.repo) &&
@@ -303,7 +304,10 @@ export type RepoOption = {
   count: number;
 };
 
-/** The repositories the other filters have rows for, and the picked one. */
+/**
+ * The repositories the other filters have rows for, and the picked one though
+ * it has none, so the select never goes blank while it applies.
+ */
 export function repoOptions(
   rows: readonly DeploymentRow[],
   f: DeploymentFilter,
@@ -318,6 +322,15 @@ export function repoOptions(
   const picked = rows.find((row) => repoKey(row) === f.repo);
   if (picked) add(picked, 0);
   for (const row of filterRows(rows, { ...f, repo: '' })) add(row, 1);
+  if (f.repo && !found.has(f.repo)) {
+    const colon = f.repo.indexOf(':');
+    found.set(f.repo, {
+      key: f.repo,
+      forge: f.repo.slice(0, colon),
+      fullName: f.repo.slice(colon + 1),
+      count: 0,
+    });
+  }
   return [...found.values()].sort((a, b) =>
     a.fullName.localeCompare(b.fullName),
   );

@@ -331,7 +331,8 @@ describe('sortRows', () => {
   });
 
   test('by most behind, leaving out the unknown', () => {
-    expect(names(sortRows(list, 'behind'))).toEqual([
+    const kept = filterRows(list, filter({ sort: 'behind' }));
+    expect(names(sortRows(kept, 'behind'))).toEqual([
       'web/production',
       'api/production',
       'site/production',
@@ -407,6 +408,25 @@ describe('filtering', () => {
       ['acme/api', 0],
       ['acme/site', 1],
     ]);
+  });
+
+  test('keeps a saved repository that has no environments at all', () => {
+    const options = repoOptions(list, filter({ repo: 'github:acme/gone' }));
+    expect(options).toContainEqual({
+      key: 'github:acme/gone',
+      forge: 'github',
+      fullName: 'acme/gone',
+      count: 0,
+    });
+  });
+
+  test('counts only what Most behind lists', () => {
+    const f = filter({ sort: 'behind' });
+    const listed = filterRows(list, f);
+    expect(listed.length).toBeLessThan(list.length);
+    expect(stateCounts(list, f).all).toBe(listed.length);
+    const environments = environmentOptions(list, f);
+    expect(environments.reduce((n, e) => n + e.count, 0)).toBe(listed.length);
   });
 
   test('knows when something is filtered', () => {

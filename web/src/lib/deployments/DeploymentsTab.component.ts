@@ -163,6 +163,40 @@ test('says nothing matches, and clears back', async () => {
     .toBeVisible();
 });
 
+test('keeps a saved repository that has no environments picked', async () => {
+  show({ saved: { repo: 'github:example-org/gone' } });
+  await expect
+    .element(page.getByRole('combobox', { name: 'Repository' }))
+    .toHaveValue('github:example-org/gone');
+});
+
+test('says the sort hides them, not the filters, and offers another', async () => {
+  let saved: DeploymentFilter | undefined;
+  show({
+    branches: [
+      {
+        ...branches[0],
+        environments: {
+          total: 1,
+          historyComplete: true,
+          items: [{ name: 'demo', finished: { ...dep(), state: 'failed' } }],
+        },
+      },
+    ],
+    saved: { sort: 'behind' },
+    onfilter: (f) => (saved = f),
+  });
+  await expect
+    .element(page.getByText(/^“Most behind” lists only/).first())
+    .toBeVisible();
+  await expect
+    .element(page.getByText('No environments match these filters.'))
+    .not.toBeInTheDocument();
+  await page.getByRole('button', { name: 'Sort by status' }).click();
+  expect(saved?.sort).toBe('status');
+  await expect.element(rows()).toHaveLength(1);
+});
+
 test('shows a skeleton while loading', async () => {
   const screen = await show({ branches: null });
   await expect

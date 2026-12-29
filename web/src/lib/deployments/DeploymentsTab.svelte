@@ -104,6 +104,11 @@ rows; the page owns the filters' saved copy, the live control and the read.
   const repos = $derived(repoOptions(all, filter));
   const manyForges = $derived(new Set(all.map((r) => r.forge)).size > 1);
   const filtered = $derived(isDeploymentFiltered(filter));
+  // Rows the filters match that only the sort leaves out.
+  const sortHides = $derived(
+    shown.length === 0 &&
+      filterRows(all, { ...filter, sort: "status" }).length > 0,
+  );
   const notes = $derived(
     notesOf({
       branches: branches ?? [],
@@ -328,14 +333,23 @@ rows; the page owns the filters' saved copy, the live control and the read.
         class="mb-no-match"
         empty={shown.length === 0}
         view={{
-          text: "No environments match these filters.",
+          text: sortHides
+            ? "“Most behind” lists only environments whose distance is known, and none here is."
+            : "No environments match these filters.",
           resets: [
-            {
-              label: "Filters",
-              reset: "Clear filters",
-              clear,
-              focus: () => searchBox ?? null,
-            },
+            sortHides
+              ? {
+                  label: "Sort",
+                  reset: "Sort by status",
+                  clear: () => change({ sort: "status" }),
+                  focus: () => searchBox ?? null,
+                }
+              : {
+                  label: "Filters",
+                  reset: "Clear filters",
+                  clear,
+                  focus: () => searchBox ?? null,
+                },
           ],
         }}
       />
