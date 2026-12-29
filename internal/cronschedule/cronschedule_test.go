@@ -115,3 +115,42 @@ func TestParseRefuses(t *testing.T) {
 		})
 	}
 }
+
+func TestBetween(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name, cron, zone string
+		dialect          cronschedule.Dialect
+		after, until     string
+		limit            int
+		want             []string
+	}{
+		{"after is left out and until kept", "0 * * * *", "", cronschedule.GitHub, "2026-03-02T08:00:00Z", "2026-03-02T11:00:00Z", 10, []string{"2026-03-02T09:00:00Z", "2026-03-02T10:00:00Z", "2026-03-02T11:00:00Z"}},
+		{"cut to the limit, oldest first", "0 * * * *", "", cronschedule.GitHub, "2026-03-02T08:00:00Z", "2026-03-09T00:00:00Z", 2, []string{"2026-03-02T09:00:00Z", "2026-03-02T10:00:00Z"}},
+		{"across days", "30 3 * * *", "", cronschedule.GitHub, "2026-03-01T04:00:00Z", "2026-03-03T04:00:00Z", 10, []string{"2026-03-02T03:30:00Z", "2026-03-03T03:30:00Z"}},
+		{"nothing due", "0 0 1 1 *", "", cronschedule.GitHub, "2026-03-01T00:00:00Z", "2026-03-30T00:00:00Z", 10, nil},
+		{"until before after", "* * * * *", "", cronschedule.GitHub, "2026-03-02T00:00:00Z", "2026-03-01T00:00:00Z", 10, nil},
+		{"a skipped time on GitHub", "30 2 * * *", "Europe/Amsterdam", cronschedule.GitHub, "2026-03-28T03:00:00Z", "2026-03-30T03:00:00Z", 10, []string{"2026-03-29T01:00:00Z", "2026-03-30T00:30:00Z"}},
+		{"a skipped time on Forgejo", "30 2 * * *", "Europe/Amsterdam", cronschedule.Forgejo, "2026-03-28T03:00:00Z", "2026-03-30T03:00:00Z", 10, []string{"2026-03-30T00:30:00Z"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			schedule, err := cronschedule.Parse(tt.cron, tt.zone, tt.dialect)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			got := schedule.Between(at(t, tt.after), at(t, tt.until), tt.limit)
+
+			if len(got) != len(tt.want) {
+				t.Fatalf("got %v, want %v", got, tt.want)
+			}
+			for i, want := range tt.want {
+				if !got[i].Equal(at(t, want)) {
+					t.Errorf("%d: got %s, want %s", i, got[i].UTC().Format(time.RFC3339), want)
+				}
+			}
+		})
+	}
+}

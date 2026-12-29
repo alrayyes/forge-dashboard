@@ -1,5 +1,5 @@
-// Package cronschedule works out when a workflow's cron line is next due, the
-// way the forge that runs it does. Neither forge says.
+// Package cronschedule works out when a workflow's cron line is due, the way
+// the forge that runs it does. Neither forge says.
 //
 // GitHub takes five fields. Forgejo also takes shorthands such as "@daily" and
 // a leading "CRON_TZ=". They differ where the clock changes too: GitHub runs a
@@ -253,6 +253,33 @@ func (s Schedule) Next(after time.Time) (time.Time, bool) {
 	}
 
 	return time.Time{}, false
+}
+
+// Between is the times the schedule is due after after, up to and including
+// until, oldest first and at most limit of them.
+func (s Schedule) Between(after, until time.Time, limit int) []time.Time {
+	var found []time.Time
+	local, last := after.In(s.zone), until.In(s.zone)
+	// A day either side, so a clock change can't hide a time.
+	day := time.Date(local.Year(), local.Month(), local.Day()-1, 0, 0, 0, 0, time.UTC)
+	end := time.Date(last.Year(), last.Month(), last.Day()+1, 0, 0, 0, 0, time.UTC)
+	// Whole days at a time: a day's times aren't found in order.
+	for ; len(found) < limit && !day.After(end); day = day.AddDate(0, 0, 1) {
+		if !s.matchesDate(day) {
+			continue
+		}
+		for _, offset := range s.wallTimes() {
+			for _, at := range s.instants(day.Add(offset)) {
+				if at.After(after) && !at.After(until) {
+					found = append(found, at)
+				}
+			}
+		}
+		slices.SortFunc(found, time.Time.Compare)
+		found = slices.CompactFunc(found, time.Time.Equal)
+	}
+
+	return found[:min(len(found), limit)]
 }
 
 func (s Schedule) matchesDate(day time.Time) bool {
