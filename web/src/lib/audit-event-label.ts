@@ -39,6 +39,8 @@ const subjects: Record<Subject, Omit<AuditSubject, 'known'>> = {
   cancel_auto_merge: { label: 'Auto-merge turned off', ...merging },
   close: { label: 'Closed', ...closing },
   reopen: { label: 'Reopened', ...closing },
+  close_milestone: { label: 'Milestone closed', ...closing },
+  reopen_milestone: { label: 'Milestone reopened', ...closing },
   update_branch: { label: 'Branch updated', ...branches },
   retarget: { label: 'Base branch changed', ...branches },
   rerun_checks: { label: 'Checks re-run', ...runs },

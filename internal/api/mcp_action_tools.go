@@ -16,6 +16,7 @@ func addActionTools(server *mcp.Server, deps Deps) {
 	addRunTools(server, deps)
 	addQueueTools(server, deps)
 	addRepoTools(server, deps)
+	addMilestoneActionTools(server, deps)
 }
 
 // writeTool describes a tool that changes something. The hint is set either

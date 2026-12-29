@@ -45,6 +45,8 @@ var mcpToolOperations = map[string]string{
 
 	"close_issue":      "closeIssue",
 	"reopen_issue":     "reopenIssue",
+	"close_milestone":  "closeMilestone",
+	"reopen_milestone": "reopenMilestone",
 	"comment_on_issue": "commentOnIssue",
 
 	"rerun_main_branch_checks": "rerunMainBranchChecks",

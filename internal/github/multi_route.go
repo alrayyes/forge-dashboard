@@ -503,6 +503,16 @@ func (m *Multi) CloseIssue(ctx context.Context, owner, name string, number int, 
 	return t.CloseIssue(ctx, owner, name, number, reason)
 }
 
+// SetMilestoneState implements dashboard.MilestoneStateSetter.
+func (m *Multi) SetMilestoneState(ctx context.Context, owner, name string, number int, state dashboard.MilestoneState) error {
+	t, err := routeWrite[dashboard.MilestoneStateSetter](m, owner, name)
+	if err != nil {
+		return err
+	}
+
+	return t.SetMilestoneState(ctx, owner, name, number, state) //nolint:wrapcheck // the member's *ClientError is what callers classify on
+}
+
 // ReopenIssue implements dashboard.IssueReopener.
 func (m *Multi) ReopenIssue(ctx context.Context, owner, name string, number int) error {
 	t, err := routeWrite[dashboard.IssueReopener](m, owner, name)

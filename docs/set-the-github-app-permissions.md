@@ -10,7 +10,7 @@ permissions.
 | ------------------------------------------ | -------------- | ---------------------------------------------------------------------------- |
 | Repository, Contents                       | Read and write | Commits, branches, releases, merging, deleting merged branches.              |
 | Repository, Pull requests                  | Read and write | Listing, editing and closing, updating a branch, auto-merge, review threads. |
-| Repository, Issues                         | Read and write | Listing, closing, commenting, labels, comment reactions.                     |
+| Repository, Issues                         | Read and write | Listing, closing, commenting, labels, comment reactions, milestones.         |
 | Repository, Webhooks                       | Read and write | Adding the instant-update webhook to each repository.                        |
 | Repository, Actions                        | Read and write | Runs, jobs, logs, running, rerunning, cancelling.                            |
 | Repository, Workflows                      | Read and write | Optional. Updating a branch that changes `.github/workflows/` files.         |
