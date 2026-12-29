@@ -25,6 +25,9 @@ type scheduleSource struct {
 	// repos is what the forge has, and broken the names that always fail.
 	repos  []string
 	broken []string
+	// runsBroken are repositories with several workflows whose runs can
+	// never be listed.
+	runsBroken []string
 }
 
 func newScheduleSource() *scheduleSource {
@@ -55,6 +58,16 @@ func (s *scheduleSource) ListWorkflowSchedules(_ context.Context, owner, name st
 	if slices.Contains(s.broken, name) {
 		return nil, assert.AnError
 	}
+	if slices.Contains(s.runsBroken, name) {
+		var many []dashboard.WorkflowSchedule
+		for _, file := range []string{"1.yml", "2.yml", "3.yml", "4.yml"} {
+			wf := nightly("0 3 * * *")
+			wf.File = file
+			many = append(many, wf)
+		}
+
+		return many, nil
+	}
 	if name != "a" {
 		return nil, nil
 	}
@@ -66,6 +79,9 @@ func (s *scheduleSource) LastScheduledRun(_ context.Context, owner, name, _ stri
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.asked["run "+owner+"/"+name]++
+	if slices.Contains(s.runsBroken, name) {
+		return nil, assert.AnError
+	}
 	if s.runErr != nil {
 		return nil, s.runErr
 	}
@@ -184,6 +200,65 @@ func TestCollectSchedules_RepositoriesThatKeepFailingDoNotStarveTheRest(t *testi
 	assert.Equal(t, 1, source.count("list o/a"))
 	assert.Equal(t, 1, source.count("list o/b"))
 	assert.Equal(t, "o/a", onlySchedule(t, store).Repo)
+}
+
+func TestCollectSchedules_ARunsListThatAlwaysFailsDoesNotStopLaterRepositories(t *testing.T) {
+	t.Parallel()
+	source := newScheduleSource()
+	source.repos = []string{"o/z", "o/a"}
+	source.runsBroken = []string{"z"}
+	agg, store := collectOf(t, source)
+
+	agg.CollectSchedules(t.Context(), store)
+
+	assert.Equal(t, 4, source.count("run o/z"))
+	assert.Equal(t, 1, source.count("run o/a"))
+}
+
+func TestCollectSchedules_ARateLimitRefusalIsTheBudget(t *testing.T) {
+	t.Parallel()
+	limited := &dashboard.ClientError{Kind: dashboard.ForgeErrorRateLimited, Err: assert.AnError}
+
+	t.Run("listing the workflows", func(t *testing.T) {
+		t.Parallel()
+		source := newScheduleSource()
+		source.listErr = limited
+		agg, store := collectOf(t, source)
+
+		agg.CollectSchedules(t.Context(), store)
+
+		assert.Equal(t, 1, source.count("list o/a")+source.count("list o/b"), "the owner is not asked again")
+		reads, err := store.ScheduleReads(t.Context())
+		require.NoError(t, err)
+		require.Len(t, reads, 2)
+		for _, read := range reads {
+			assert.Equal(t, dashboard.ScheduleBudgetSpent, read.Reason)
+		}
+	})
+
+	t.Run("reading a run", func(t *testing.T) {
+		t.Parallel()
+		source := newScheduleSource()
+		source.runErr = limited
+		agg, store := collectOf(t, source)
+
+		agg.CollectSchedules(t.Context(), store)
+
+		assert.Equal(t, dashboard.ScheduleBudgetSpent, onlySchedule(t, store).RunReason)
+		assert.Zero(t, source.count("list o/b"))
+	})
+}
+
+func TestCollectSchedules_LeavesAnIgnoredRepositoryAlone(t *testing.T) {
+	t.Parallel()
+	source := newScheduleSource()
+	agg, store := collectOf(t, source)
+	require.NoError(t, store.IgnoreRepo(t.Context(), "github", "o/a", true, false))
+
+	agg.CollectSchedules(t.Context(), store)
+
+	assert.Zero(t, source.count("list o/a"))
+	assert.Equal(t, 1, source.count("list o/b"))
 }
 
 func TestCollectSchedules_AForgeThatKeepsFailingIsGivenUpOn(t *testing.T) {

@@ -30,10 +30,13 @@ type scheduleKept struct {
 	reads     map[scheduleRepo]ScheduleRead
 	scheduled map[scheduleRepo]bool
 	heads     map[scheduleRepo]string
+	// ignored is keyed forge/owner/name.
+	ignored map[string]bool
 }
 
 // CollectSchedules reads the scheduled workflows of every repository, and the
-// last scheduled run of each, into store. A repository that had none is left
+// last scheduled run of each, into store. An ignored repository isn't asked
+// about. A repository that had none is left
 // alone until its default branch moves. What can't be read, for a spent budget
 // or a failure, is marked so, and what was kept stays.
 func (a *Aggregator) CollectSchedules(ctx context.Context, store ScheduleStore) {
@@ -53,7 +56,7 @@ func (a *Aggregator) CollectSchedules(ctx context.Context, store ScheduleStore) 
 		if !ok || !lister.ReadsSchedules() {
 			continue
 		}
-		pass := &schedulePass{agg: a, store: store, lister: lister, forge: src.Forge(), snap: snap, kept: kept}
+		pass := &schedulePass{agg: a, store: store, lister: lister, forge: src.Forge(), snap: snap, kept: kept, limited: map[string]bool{}}
 		for _, repo := range pass.repos() {
 			if ctx.Err() != nil {
 				return
@@ -64,13 +67,16 @@ func (a *Aggregator) CollectSchedules(ctx context.Context, store ScheduleStore) 
 }
 
 func keptSchedules(ctx context.Context, store ScheduleStore, snap Snapshot) (scheduleKept, error) {
-	kept := scheduleKept{map[scheduleRepo]ScheduleRead{}, map[scheduleRepo]bool{}, map[scheduleRepo]string{}}
+	kept := scheduleKept{reads: map[scheduleRepo]ScheduleRead{}, scheduled: map[scheduleRepo]bool{}, heads: map[scheduleRepo]string{}}
 	reads, err := store.ScheduleReads(ctx)
 	if err != nil {
 		return kept, err //nolint:wrapcheck // the store says what failed
 	}
 	workflows, err := store.WorkflowSchedules(ctx)
 	if err != nil {
+		return kept, err //nolint:wrapcheck // the store says what failed
+	}
+	if kept.ignored, err = store.ScheduleIgnoredRepos(ctx); err != nil {
 		return kept, err //nolint:wrapcheck // the store says what failed
 	}
 	for _, r := range reads {
@@ -88,22 +94,25 @@ func keptSchedules(ctx context.Context, store ScheduleStore, snap Snapshot) (sch
 
 // schedulePass is one pass over one forge's repositories.
 type schedulePass struct {
-	agg      *Aggregator
-	store    ScheduleStore
-	lister   ScheduleLister
-	forge    Forge
-	snap     Snapshot
-	kept     scheduleKept
+	agg    *Aggregator
+	store  ScheduleStore
+	lister ScheduleLister
+	forge  Forge
+	snap   Snapshot
+	kept   scheduleKept
+	// failures counts the repositories in a row that had a read fail.
 	failures int
+	// limited are the owners the forge has refused for their rate limit.
+	limited map[string]bool
 }
 
-// repos lists the forge's repositories, the ones whose own read failed last
+// repos lists the forge's repositories that aren't ignored, the ones whose own read failed last
 // time at the end, so a few bad ones can't end every pass before the rest are
 // read. One that was only passed over stays where it was.
 func (p *schedulePass) repos() []string {
 	var repos []string
 	for _, repo := range p.snap.Repos {
-		if repo.Forge == p.forge {
+		if repo.Forge == p.forge && !p.kept.ignored[string(p.forge)+"/"+repo.FullName] {
 			repos = append(repos, repo.FullName)
 		}
 	}
@@ -125,7 +134,7 @@ func (p *schedulePass) blocked(owner, name string) ScheduleReason {
 	if p.failures >= scheduleFailureLimit {
 		return ScheduleReadFailed
 	}
-	if _, held := p.agg.holdFor(p.snap, p.forge, owner, name, apistats.KindDetails); held {
+	if _, held := p.agg.holdFor(p.snap, p.forge, owner, name, apistats.KindDetails); held || p.limited[owner] {
 		return ScheduleBudgetSpent
 	}
 
@@ -159,31 +168,60 @@ func (p *schedulePass) read(ctx context.Context, repo string) {
 	workflows, err := p.lister.ListWorkflowSchedules(ctx, owner, name)
 	if err != nil {
 		if ctx.Err() == nil {
-			p.failed(repo)
 			slog.Warn("schedules: could not read a repository", "forge", p.forge, "error", err)
-			p.note(p.store.FailWorkflowSchedules(ctx, p.forge, repo, ScheduleReadFailed))
+			reason := p.refusal(owner, err)
+			p.note(p.store.FailWorkflowSchedules(ctx, p.forge, repo, reason))
+			if reason == ScheduleReadFailed {
+				p.tally(repo, true)
+			}
 		}
 
 		return
 	}
-	p.failures = 0
-	delete(p.agg.scheduleFailures, scheduleRepo{p.forge, repo})
 	head := p.kept.heads[scheduleRepo{p.forge, repo}]
 	if err := p.store.SaveWorkflowSchedules(ctx, p.forge, repo, head, workflows, p.agg.now()); err != nil {
 		p.note(err)
 
 		return
 	}
+	failed := false
 	for _, workflow := range workflows {
-		p.lastRun(ctx, repo, owner, name, workflow.File)
+		failed = p.lastRun(ctx, repo, owner, name, workflow.File) || failed
 	}
+	p.tally(repo, failed)
 }
 
-func (p *schedulePass) lastRun(ctx context.Context, repo, owner, name, file string) {
+// refusal is the reason to keep for a read that came back with err.
+func (p *schedulePass) refusal(owner string, err error) ScheduleReason {
+	if refused, ok := errors.AsType[*ClientError](err); ok && refused.Kind == ForgeErrorRateLimited {
+		p.limited[owner] = true
+
+		return ScheduleBudgetSpent
+	}
+
+	return ScheduleReadFailed
+}
+
+// tally counts a repository once, however many of its reads failed, so one bad
+// repository can't end the pass.
+func (p *schedulePass) tally(repo string, failed bool) {
+	key := scheduleRepo{p.forge, repo}
+	if !failed {
+		p.failures = 0
+		delete(p.agg.scheduleFailures, key)
+
+		return
+	}
+	p.failures++
+	p.agg.scheduleFailures[key] = true
+}
+
+// lastRun says whether the forge failed to answer.
+func (p *schedulePass) lastRun(ctx context.Context, repo, owner, name, file string) bool {
 	if reason := p.blocked(owner, name); reason != "" {
 		p.note(p.store.FailScheduledLastRun(ctx, p.forge, repo, file, reason))
 
-		return
+		return false
 	}
 	run, err := p.lister.LastScheduledRun(ctx, owner, name, file)
 	switch {
@@ -191,19 +229,16 @@ func (p *schedulePass) lastRun(ctx context.Context, repo, owner, name, file stri
 	case errors.Is(err, ErrScheduledRunOutOfReach):
 		p.note(p.store.FailScheduledLastRun(ctx, p.forge, repo, file, ScheduleRunOutOfReach))
 	case err != nil:
-		p.failed(repo)
 		slog.Warn("schedules: could not read a last run", "forge", p.forge, "error", err)
-		p.note(p.store.FailScheduledLastRun(ctx, p.forge, repo, file, ScheduleReadFailed))
+		reason := p.refusal(owner, err)
+		p.note(p.store.FailScheduledLastRun(ctx, p.forge, repo, file, reason))
+
+		return reason == ScheduleReadFailed
 	default:
-		p.failures = 0
 		p.note(p.store.SaveScheduledLastRun(ctx, p.forge, repo, file, run, p.agg.now()))
 	}
-}
 
-// failed counts a read the forge didn't answer.
-func (p *schedulePass) failed(repo string) {
-	p.failures++
-	p.agg.scheduleFailures[scheduleRepo{p.forge, repo}] = true
+	return false
 }
 
 // note logs a write to the store that failed. The next pass writes again.

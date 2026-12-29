@@ -115,6 +115,9 @@ type StoredSchedule struct {
 // ScheduleStore keeps what a ScheduleLister read.
 type ScheduleStore interface {
 	ScheduleReads(ctx context.Context) ([]ScheduleRead, error)
+	// ScheduleIgnoredRepos are the repositories the list leaves out, keyed
+	// forge/owner/name.
+	ScheduleIgnoredRepos(ctx context.Context) (map[string]bool, error)
 	WorkflowSchedules(ctx context.Context) ([]StoredSchedule, error)
 	// SaveWorkflowSchedules replaces a repository's workflows, keeping the run
 	// of each that stays.

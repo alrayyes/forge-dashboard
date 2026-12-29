@@ -62,6 +62,21 @@ func fromUnix(seconds int64) time.Time {
 	return time.Unix(seconds, 0).UTC()
 }
 
+// ScheduleIgnoredRepos implements dashboard.ScheduleStore. It follows the list,
+// which hides a repository whose pull requests are ignored.
+func (s *Store) ScheduleIgnoredRepos(ctx context.Context) (map[string]bool, error) {
+	scopes, err := s.IgnoredRepos(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ignored := make(map[string]bool, len(scopes))
+	for key, scope := range scopes {
+		ignored[key] = scope.PRs
+	}
+
+	return ignored, nil
+}
+
 // ScheduleReads implements dashboard.ScheduleStore.
 func (s *Store) ScheduleReads(ctx context.Context) ([]dashboard.ScheduleRead, error) {
 	rows, err := s.db.QueryContext(ctx, `
