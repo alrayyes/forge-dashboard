@@ -23,6 +23,8 @@ const waitingStatus = "waiting"
 type keptReview struct {
 	wait    dashboard.ReviewWait
 	fetched time.Time
+	// forgotten marks no answer, only that a delivery dropped one, at fetched.
+	forgotten bool
 }
 
 // ReviewWait implements dashboard.ApprovalReader.
@@ -86,7 +88,7 @@ func (r *requiredChecks) cachedReview(runID int64) (dashboard.ReviewWait, bool) 
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	kept, found := r.reviews[runID]
-	if !found || time.Since(kept.fetched) > heldRunsTTL {
+	if !found || kept.forgotten || time.Since(kept.fetched) > heldRunsTTL {
 		return dashboard.ReviewWait{}, false
 	}
 
@@ -94,11 +96,11 @@ func (r *requiredChecks) cachedReview(runID int64) (dashboard.ReviewWait, bool) 
 }
 
 // storeReview keeps what a read that began at began answered, unless the run
-// has been approved since.
+// has been approved or its answer dropped since.
 func (r *requiredChecks) storeReview(runID int64, wait dashboard.ReviewWait, began time.Time) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.approved[runID].last.After(began) {
+	if kept := r.reviews[runID]; r.approved[runID].last.After(began) || kept.forgotten && kept.fetched.After(began) {
 		return
 	}
 	if r.reviews == nil {

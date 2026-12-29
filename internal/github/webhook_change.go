@@ -940,5 +940,13 @@ func (r *requiredChecks) forgetHeld(sha string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	now := time.Now()
+	// The deployments of the commit's waiting runs are kept by run id, and are
+	// as old as the answer that named them.
+	for _, w := range r.held[sha].waiting {
+		if r.reviews == nil {
+			r.reviews = map[int64]keptReview{}
+		}
+		r.reviews[w.id] = keptReview{forgotten: true, fetched: now}
+	}
 	r.putHeld(sha, heldAnswer{forgotten: true, fetched: now, since: now})
 }

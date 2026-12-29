@@ -98,7 +98,7 @@ func TestApprovalOf_AnApprovedDeployment_ListsTheNextEnvironment(t *testing.T) {
 	assert.Nil(t, seen(t, c, waitingRead), "GitHub can go on calling an approved deployment waiting")
 
 	s.environment.Store(2)
-	c.requiredChecks.forgetHeldRun(9)
+	c.Forget(dashboard.Fact{Kind: dashboard.FactCheck, Commit: "abc"})
 
 	assert.NotNil(t, seen(t, c, waitingRead))
 }
@@ -112,6 +112,19 @@ func TestStoreReview_AReadBegunBeforeAnApproval_IsNotKept(t *testing.T) {
 	c.requiredChecks.noteApproved(9, []int64{1})
 
 	c.requiredChecks.storeReview(9, dashboard.ReviewWait{Environments: []dashboard.ReviewEnvironment{{ID: 1, CanApprove: true}}}, began)
+
+	_, kept := c.requiredChecks.cachedReview(9)
+	assert.False(t, kept)
+}
+
+func TestStoreReview_AReadBegunBeforeACheckDelivery_IsNotKept(t *testing.T) {
+	t.Parallel()
+	c := NewClient("token", "")
+	c.requiredChecks.storeRuns("abc", waitingRead, time.Now())
+	began := time.Now()
+	c.Forget(dashboard.Fact{Kind: dashboard.FactCheck, Commit: "abc"})
+
+	c.requiredChecks.storeReview(9, dashboard.ReviewWait{}, began)
 
 	_, kept := c.requiredChecks.cachedReview(9)
 	assert.False(t, kept)
