@@ -560,6 +560,7 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("POST /api/v1/pull-requests/reopen", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handlePullRequestReopen(deps))))
 	mux.Handle("POST /api/v1/pull-requests/update-branch", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handlePullRequestUpdateBranch(deps))))
 	mux.Handle("POST /api/v1/main-branches/rerun-checks", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handleMainBranchRerunChecks(deps))))
+	mux.Handle("POST /api/v1/scheduled-workflows/rerun-checks", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handleScheduledRunRerunChecks(deps))))
 	mux.Handle("POST /api/v1/pull-requests/rerun-checks", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handlePullRequestRerunChecks(deps))))
 	mux.Handle("POST /api/v1/pull-requests/bot-rebase", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handlePullRequestBotRebase(deps))))
 	mux.Handle("POST /api/v1/pull-requests/bot-rebase/cancel", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handlePullRequestBotRebaseCancel(deps))))

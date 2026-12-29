@@ -22,6 +22,17 @@ text says how it went.
 - If the browser refuses the clipboard, the text appears under the line,
   selected, so you can copy it yourself.
 
+## Rerun the failed jobs
+
+The line has no rerun button. An [AI client](what-an-ai-client-can-do.md) can
+start the run's failed jobs again, and so can the API. If the rerun passes, the
+line goes.
+
+It can't rerun a GitHub run over 30 days old, a workflow that's turned off or a
+run on a Forgejo older than version 17. Nor can it while the forge is
+unreachable or out of requests, or with a connection that isn't allowed to
+rerun. It says which.
+
 ## When the line goes
 
 The line goes when a later run of that workflow passes. A cancelled or skipped

@@ -33,6 +33,7 @@ The dashboard's MCP endpoint offers these tools. To reach them,
 | `close_issue`, `reopen_issue`, `comment_on_issue`                                                                   | Closes, reopens or comments on an issue.                                          |
 | `close_milestone`, `reopen_milestone`                                                                               | Closes or reopens a milestone. Open issues stay open.                             |
 | `rerun_main_branch_checks`, `cancel_workflow_run`                                                                   | Reruns failed default branch checks, or cancels a run.                            |
+| `rerun_scheduled_run_checks`                                                                                        | Reruns the failed jobs of a failed scheduled run.                                 |
 | `list_runnable_workflows`, `run_workflow`                                                                           | The workflows that can be run by hand, and runs one.                              |
 | `queue_action`, `cancel_queued_action`                                                                              | Queues an action for a rate limited forge, or removes it.                         |
 | `ignore_repo`, `unignore_repo`                                                                                      | Hides a repository from the board, or shows it again.                             |

@@ -39,10 +39,11 @@ func resolveScheduledRunJobs(ctx context.Context, deps Deps, forge, fullName, wo
 	if serr := checkJobTracked(ctx, deps, forge, fullName); serr != nil {
 		return none, serr
 	}
-	runID, serr := failedScheduledRunID(ctx, deps.SettingsStore, forge, fullName, workflow)
+	run, serr := failedScheduledRun(ctx, deps.SettingsStore, forge, fullName, workflow)
 	if serr != nil {
 		return none, serr
 	}
+	runID := run.RunID
 
 	jobs, err := reader.FailedRunJobs(ctx, owner, name, runID)
 	if tooLarge, ok := errors.AsType[*dashboard.RunTooLargeError](err); ok {
@@ -69,21 +70,22 @@ func resolveScheduledRunJobs(ctx context.Context, deps Deps, forge, fullName, wo
 	return scheduledRunJobs{Jobs: jobs}, nil
 }
 
-// failedScheduledRunID is the id of the failed scheduled run kept for one
-// workflow of a repository.
-func failedScheduledRunID(ctx context.Context, store *settings.Store, forge, fullName, workflow string) (int64, *statusError) {
+// failedScheduledRun is the failed scheduled run kept for one workflow of a
+// repository.
+func failedScheduledRun(ctx context.Context, store *settings.Store, forge, fullName, workflow string) (dashboard.ScheduledRun, *statusError) {
+	var none dashboard.ScheduledRun
 	runs, err := store.FailedScheduledRuns(ctx)
 	if err != nil {
-		return 0, &statusError{status: http.StatusInternalServerError, message: "could not load the scheduled runs", cause: err}
+		return none, &statusError{status: http.StatusInternalServerError, message: "could not load the scheduled runs", cause: err}
 	}
 	wanted := settings.WebhookDeliveryKey(forge, fullName)
 	for _, run := range runs {
 		if run.Workflow == workflow && settings.WebhookDeliveryKey(string(run.Forge), run.Repo) == wanted {
-			return run.RunID, nil
+			return run, nil
 		}
 	}
 
-	return 0, &statusError{status: http.StatusNotFound, message: "no failed scheduled run of that workflow is listed"}
+	return none, &statusError{status: http.StatusNotFound, message: "no failed scheduled run of that workflow is listed"}
 }
 
 // runJobsFailure is what a failed job list read tells the person.

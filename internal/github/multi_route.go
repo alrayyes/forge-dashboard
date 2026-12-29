@@ -299,6 +299,16 @@ func (m *Multi) RerunFailedDefaultBranchChecks(ctx context.Context, owner, name,
 	return t.RerunFailedDefaultBranchChecks(ctx, owner, name, branch)
 }
 
+// RerunScheduledRun implements dashboard.ScheduledRunRerunner.
+func (m *Multi) RerunScheduledRun(ctx context.Context, owner, name string, runID int64) error {
+	t, err := routeWrite[dashboard.ScheduledRunRerunner](m, owner, name)
+	if err != nil {
+		return err
+	}
+
+	return t.RerunScheduledRun(ctx, owner, name, runID)
+}
+
 // ReadAdvisories implements dashboard.AdvisoryReader.
 func (m *Multi) ReadAdvisories(ctx context.Context, owner, name, repoURL string) (dashboard.Advisories, error) {
 	t, err := routeTo[dashboard.AdvisoryReader](m, owner, name)
