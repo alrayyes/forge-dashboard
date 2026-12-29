@@ -99,7 +99,7 @@ each; their specs are written when the ticket starts.
       `partial` (#7908). An edit of a comment never held keeps it partial.
       Left: show the other kinds, and mark what they don't state doubtful, once
       the comparison record proves them reliable.
-- [ ] 7.3 Pushes (#5253, after #5250 and #5249). Done: both forges translate a
+- [x] 7.3 Pushes (#5253, after #5250 and #5249). Done: both forges translate a
       push into a fact with the branch's new tip, and each tip is compared with
       the next complete read and counted, against pull requests' base commits
       too. Once proven, on a count each, a push marks the pull requests with the
@@ -108,8 +108,8 @@ each; their specs are written when the ticket starts.
       still has its rows read. The differences left are classified in
       `docs/design/webhooks.md` (#8310): none is allowed, and both forges have
       some, so no tip is proven. Forgejo's counts start over (#8234), as theirs
-      were made by older rules. Left: show a tip from a push once proven. A
-      repeated push, or one that follows the push just before the one
+      were made by older rules. Showing a pushed tip was dropped by the owner's
+      decision of 2026-12-29 (#8234). A repeated push, or one that follows the push just before the one
       compared, is not compared again, so a delivery counts once. A push two
       or more back is taken as new, and so is a branch made again at an
       earlier commit.
@@ -120,9 +120,11 @@ each; their specs are written when the ticket starts.
       requirement. A proven kind of these marks the rows it reaches as
       rechecking and has them read, and sets nothing else. Done (#8234): the
       GitHub release kind is proven by the record, so a published release is
-      shown on the main branch row from its delivery and not read. Left:
-      evidence from real deliveries of alerts, rules and repositories, compare
-      rulesets, and show each once the record proves it.
+      shown on the main branch row from its delivery and not read. Done
+      (#8234): recorded deliveries of alerts, rules, rulesets and repository
+      changes are read by test, and a ruleset's up-to-date requirement is
+      counted as its own kind. Left: let the live record prove each of them, and
+      show each once it does.
 
 ## 8. Fetch and refresh less
 

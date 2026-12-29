@@ -162,11 +162,13 @@ One Go binary serves all of it. `web/` builds to static files that
   doubt (two at one time, or deleted since), and no earlier than the one shown
   before. It is held for a day, so a read begun before the delivery can't take
   it back; a read begun after decides. Pushes are not applied: their tips
-  differed from the read's often enough that the kind is not proven. An alert,
-  a rule and a repository change have no recorded deliveries to prove them, so
-  they keep marking rows and having them read.
-  A ruleset delivery states nothing to compare: the row reads a branch's
-  classic protection and its rulesets' strict status checks.
+  differed from the read's often enough that the kind is not proven. Alerts,
+  protection rules, rulesets and repository changes are counted too, and until
+  the record proves one of them it only marks rows and has them read.
+  A ruleset delivery carries the whole ruleset, but it is one of several things
+  that can require an up-to-date branch. So it states only that requirement, for
+  the branches it names outright, and is counted as a kind of its own
+  (`internal/dashboard/fact_rule.go`).
   A repository row holds its `visibility` (`public`, `private` or `internal`,
   read from the forge's listing). A GitHub `repository` delivery with the
   action `publicized` or `privatized` becomes a visibility fact, naming the
