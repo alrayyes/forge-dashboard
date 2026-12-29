@@ -1394,9 +1394,11 @@ and the cost are in
   checks on GitHub, 3 plus one per run on Forgejo (and one log read per
   failed job, five at most).
   `get_repository_advisories` mirrors `GET /api/v1/main-branches/advisories` (a
-  GitHub repository's open dependency advisories in full, the worst first). It
-  spends budget too: one REST request per page of alerts. A list that cannot
-  be read is state unknown with a reason, never an empty list.
+  repository's open dependency advisories in full, the worst first). A kept
+  list costs nothing. Once it has aged out, GitHub spends one REST request per
+  page of alerts, and Forgejo reads the repository, its file tree and lock
+  files again, then asks OSV. A list that cannot be read is state unknown with
+  a reason, never an empty list.
   `get_check_log` mirrors `GET /api/v1/checks/log` (one CI job's output as plain
   text, the last 256 KiB at most, by the `jobId` a check carries). It spends
   one request on Forgejo and one plus a short-lived download on GitHub. It refuses
