@@ -54,6 +54,7 @@ const row = (over: Partial<ScheduledRow> = {}): ScheduledRow => ({
   lastRun: run('success'),
   failingSince: null,
   missed: null,
+  rerun: null,
   ...over,
 });
 

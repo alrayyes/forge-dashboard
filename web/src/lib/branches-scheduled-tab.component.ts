@@ -36,6 +36,7 @@ const run = (name: string, conclusion: string) => ({
   },
   failingSince: null,
   missed: null,
+  rerun: null,
 });
 
 beforeEach(async () => {
