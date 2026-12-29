@@ -48,8 +48,8 @@ type requiredChecks struct {
 	held map[string]heldAnswer
 	// reviews is each run's waiting deployments, kept for heldRunsTTL.
 	reviews map[int64]keptReview
-	// approved is when each run was approved from here, for heldRunsTTL.
-	approved map[int64]time.Time
+	// approved is what was approved of each run from here, for heldRunsTTL.
+	approved map[int64]approvedRun
 }
 
 // heldRunsTTL is how long a head commit's held-run answer is reused. Short,

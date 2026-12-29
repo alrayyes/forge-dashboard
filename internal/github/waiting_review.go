@@ -27,6 +27,7 @@ type keptReview struct {
 
 // ReviewWait implements dashboard.ApprovalReader.
 func (c *Client) ReviewWait(ctx context.Context, owner, name string, runID int64) (dashboard.ReviewWait, error) {
+	began := time.Now()
 	rest, asUser := c.deploymentReviewer()
 	path := fmt.Sprintf("/repos/%s/%s/actions/runs/%d/pending_deployments", owner, name, runID)
 	slog.Debug("github request", "method", http.MethodGet, "url", path)
@@ -45,7 +46,7 @@ func (c *Client) ReviewWait(ctx context.Context, owner, name string, runID int64
 		c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
 	}
 	wait := reviewWaitOf(pending, asUser || !c.appAuthenticated)
-	c.requiredChecks.storeReview(runID, wait)
+	c.requiredChecks.storeReview(runID, wait, began)
 
 	return wait, nil
 }
@@ -71,10 +72,11 @@ func (c *Client) keptReviewWait(ctx context.Context, owner, name string, runID i
 	if wait, ok := c.requiredChecks.cachedReview(runID); ok {
 		return wait
 	}
+	began := time.Now()
 	wait, err := c.ReviewWait(ctx, owner, name, runID)
 	if err != nil {
 		slog.Debug("github waiting deployments unreadable", "repo", owner+"/"+name, "run", runID, "error", err)
-		c.requiredChecks.storeReview(runID, dashboard.ReviewWait{})
+		c.requiredChecks.storeReview(runID, dashboard.ReviewWait{}, began)
 	}
 
 	return wait
@@ -91,9 +93,14 @@ func (r *requiredChecks) cachedReview(runID int64) (dashboard.ReviewWait, bool) 
 	return kept.wait, true
 }
 
-func (r *requiredChecks) storeReview(runID int64, wait dashboard.ReviewWait) {
+// storeReview keeps what a read that began at began answered, unless the run
+// has been approved since.
+func (r *requiredChecks) storeReview(runID int64, wait dashboard.ReviewWait, began time.Time) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.approved[runID].last.After(began) {
+		return
+	}
 	if r.reviews == nil {
 		r.reviews = map[int64]keptReview{}
 	}
