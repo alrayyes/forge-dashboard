@@ -12839,6 +12839,7 @@ components:
           lastRunReadAt,
           lastRun,
           failingSince,
+          missed,
         ]
       properties:
         forge:
@@ -12913,6 +12914,38 @@ components:
           description: |
             When the streak of failures began, while `lastRun` failed. Null
             otherwise, or when the server didn't see it start.
+        missed:
+          description: |
+            Set when a run that was due more than two hours ago never started,
+            as of `lastRunReadAt`. Due times since the last scheduled run was
+            made are counted, and none before `since`. A run started by hand,
+            or a rerun, changes nothing. Null otherwise, and always null when
+            `lastRunStatus` is `unknown`, the workflow is turned off, a run
+            waits for approval, or a line has an `error`. Forgejo doesn't say
+            whether a workflow is turned off, so a missed one there may be.
+          oneOf:
+            - $ref: "#/components/schemas/MissedSchedule"
+            - type: "null"
+    MissedSchedule:
+      type: object
+      required: [lastRunAt, firstDueAt, dueCount]
+      properties:
+        lastRunAt:
+          type: [string, "null"]
+          format: date-time
+          description: |
+            When the last scheduled run was made, null when there never was one.
+        firstDueAt:
+          type: string
+          format: date-time
+          description: The oldest due time no run started for.
+        dueCount:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          description: |
+            How many times it was due since. Counting stops at 1000, so 1000
+            means that many or more.
     ScheduleLine:
       type: object
       required: [cron]
