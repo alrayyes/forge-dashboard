@@ -881,6 +881,7 @@ func (c *Client) Forget(f dashboard.Fact) {
 		c.requiredChecks.forgetHeld(f.Commit)
 	case dashboard.FactDeployment:
 		c.dropDeployments(f.Repo)
+		c.requiredChecks.forgetReviews(f.Repo)
 	default:
 	}
 }

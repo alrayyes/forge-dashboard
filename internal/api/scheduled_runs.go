@@ -104,7 +104,7 @@ func addMissedSchedules(workflows []dashboard.StoredSchedule, rows []dashboard.M
 // scheduledBranchRows is snap's default-branch rows with their failed and
 // missed scheduled runs, and whether those could be read.
 func (b boardSettings) scheduledBranchRows(ctx context.Context, store *settings.Store, snap dashboard.Snapshot) ([]dashboard.MainBranch, bool) {
-	rows := b.mainBranchRows(snap.MainBranches)
+	rows := b.mainBranchRows(snap.MainBranches, snap.PullRequests)
 	runsRead, workflowsRead := addScheduledRuns(ctx, store, snap.Forges, rows)
 	markScheduledRuns(b.needsYouHides, rows)
 
