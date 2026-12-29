@@ -3,6 +3,7 @@
   // the tone. A page maps its own states onto it.
   export type CiFilterStatus =
     | "failed"
+    | "missed"
     | "passed"
     | "running"
     | "queued"

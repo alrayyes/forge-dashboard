@@ -1144,6 +1144,100 @@ const mockNeedsYou = (page: Page) =>
   mockOnly(page, { ...NEEDS_YOU, 'main-branches': NEEDS_YOU_BRANCHES });
 
 // One row of each of the three pages carries the "Needs you" mark.
+// One workflow of each kind the Scheduled runs tab draws.
+const scheduledRun = (
+  status: string,
+  ago: number,
+): Record<string, unknown> => ({
+  id: ago,
+  status,
+  url: 'https://git.example.com/example-org/api-gateway/actions/runs/1',
+  commit: 'd98f3c2',
+  startedAt: minutes(ago),
+  finishedAt: minutes(ago - 4),
+});
+const scheduled = (over: Record<string, unknown>) => ({
+  forge: 'github',
+  url: 'https://git.example.com/example-org/api-gateway/actions',
+  schedules: [{ cron: '0 3 * * *' }],
+  state: 'active',
+  dispatchable: false,
+  since: daysAgo(90),
+  nextRunAt: minutes(-600),
+  lastRunStatus: 'run',
+  lastRunReadAt: minutes(2),
+  failingSince: null,
+  missed: null,
+  rerun: null,
+  runByHand: null,
+  lastRunByHand: null,
+  ...over,
+});
+const SCHEDULED = {
+  unread: [],
+  workflows: [
+    scheduled({
+      fullName: 'example-org/api-gateway',
+      workflow: 'nightly.yml',
+      name: 'Nightly tests',
+      lastRun: scheduledRun('failure', 540),
+      failingSince: daysAgo(3),
+    }),
+    scheduled({
+      forge: 'forgejo',
+      fullName: 'example-org/billing',
+      workflow: 'backup.yml',
+      name: 'Database backup',
+      schedules: [{ cron: '30 1 * * 1-5', timezone: 'Europe/Amsterdam' }],
+      state: 'unknown',
+      nextRunAt: minutes(-240),
+      lastRun: scheduledRun('success', 660),
+    }),
+    scheduled({
+      forge: 'forgejo',
+      fullName: 'example-org/billing',
+      workflow: 'invoices.yml',
+      name: 'Send invoices',
+      state: 'unknown',
+      nextRunAt: minutes(-840),
+      lastRun: scheduledRun('success', 34 * 60),
+      missed: {
+        lastRunAt: minutes(34 * 60),
+        firstDueAt: minutes(10 * 60),
+        dueCount: 1,
+      },
+    }),
+    scheduled({
+      fullName: 'example-org/web-app',
+      workflow: 'dependencies.yml',
+      name: 'Dependency report',
+      schedules: [{ cron: '15 */6 * * *' }],
+      nextRunAt: minutes(-90),
+      lastRun: scheduledRun('running', 6),
+    }),
+    scheduled({
+      fullName: 'example-org/docs',
+      workflow: 'links.yml',
+      name: 'Link check',
+      schedules: [{ cron: '0 6 1 * *' }],
+      nextRunAt: minutes(-11 * 24 * 60),
+      lastRunStatus: 'none',
+      lastRun: null,
+    }),
+    scheduled({
+      fullName: 'example-org/legacy-importer',
+      workflow: 'sync.yml',
+      name: 'Catalogue sync',
+      state: 'disabledInactivity',
+      nextRunAt: null,
+      lastRun: scheduledRun('success', 75 * 24 * 60),
+    }),
+  ],
+};
+
+const mockScheduled = (page: Page) =>
+  mockOnly(page, { 'scheduled-workflows': SCHEDULED });
+
 const mockMarkedBranch = (page: Page) =>
   mockOnly(page, {
     'main-branches': {
@@ -1246,6 +1340,13 @@ const PAGES: {
     ready: async (page) => {
       await rows('[data-testid="main-branch-row"] .needs-red')(page);
     },
+    phone: true,
+  },
+  {
+    name: 'scheduled-runs',
+    url: '/#scheduled',
+    mock: mockScheduled,
+    ready: rows('ul[aria-label="Scheduled runs"] li'),
     phone: true,
   },
   {

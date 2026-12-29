@@ -1,0 +1,592 @@
+<!--
+@component
+The Scheduled runs tab of the Branches page: every scheduled workflow of every
+tracked repository, with its schedule, last and next run and state. It reads
+GET /api/v1/scheduled-workflows itself; the page owns the filters' saved copy,
+the live control and what it knows of each forge's health.
+-->
+<script lang="ts">
+  import { onMount, type Snippet, untrack } from "svelte";
+  import { wireClearBox } from "#lib/clear-box.js";
+  import { goToSignIn } from "#lib/data/sign-in.js";
+  import {
+    createFilterSheet,
+    EmptyResults,
+    FilterSheet,
+    SearchActions,
+    SortSelect,
+  } from "#lib/features/filters/index.js";
+  import FilterGroup from "#lib/FilterGroup.svelte";
+  import FilterPill, { type CiFilterStatus } from "#lib/FilterPill.svelte";
+  import ForgeMark from "#lib/ForgeMark.svelte";
+  import { forgeLabelOf } from "#lib/forges.js";
+  import ListSkeleton from "#lib/ListSkeleton.svelte";
+  import type { CausedForges } from "#lib/live-control.js";
+  import InfoButton from "#lib/InfoButton.svelte";
+  import { pollWhileVisible } from "#lib/poll-while-visible.js";
+  import ReadFailureAlert from "#lib/ReadFailureAlert.svelte";
+  import SectionHeader from "#lib/SectionHeader.svelte";
+  import { ago, formatDateTime, tickingNow } from "#lib/time.svelte.js";
+  import { focusTitleSearchOnSlash } from "#lib/title-search-shortcut.js";
+  import ActivityDate from "#lib/ui/ActivityDate.svelte";
+  import CiPill from "#lib/ui/CiPill.svelte";
+  import StateRail from "#lib/ui/StateRail.svelte";
+  import StatusBlock from "#lib/ui/StatusBlock.svelte";
+  import { forgeTroubles, unreadSentences } from "./forge-troubles.js";
+  import { scheduleWords } from "./schedule-words.js";
+  import {
+    DEFAULT_SCHEDULE_FILTER,
+    filterRuns,
+    forgesOf,
+    isOff,
+    isScheduleFiltered,
+    lastRunAt,
+    lastRunUntimed,
+    notesOf,
+    pillOf,
+    repoHref,
+    repoOptions,
+    rowKey,
+    runLink,
+    SCHEDULE_SORTS,
+    SCHEDULE_STATES,
+    type ScheduledRead,
+    type ScheduledRow,
+    type ScheduleFilter,
+    type ScheduleSort,
+    type ScheduleState,
+    sortRuns,
+    staleReason,
+    stateCounts,
+    streakOf,
+    until,
+  } from "./scheduled-runs.js";
+
+  let {
+    saved,
+    onfilter,
+    forges,
+    live,
+    paused = false,
+    refreshed = 0,
+  }: {
+    saved: ScheduleFilter;
+    onfilter: (filter: ScheduleFilter) => void;
+    forges: CausedForges;
+    live?: Snippet;
+    paused?: boolean;
+    // Counts the page's Refresh presses, each of which reads again.
+    refreshed?: number;
+  } = $props();
+
+  // Follows what is saved, and takes the person's own choice until it changes.
+  let filter = $derived(saved);
+  function change(next: Partial<ScheduleFilter>) {
+    filter = { ...filter, ...next };
+    onfilter(filter);
+  }
+
+  const PILL_TONES: Record<ScheduleState, CiFilterStatus> = {
+    failed: "failed",
+    missed: "missed",
+    off: "cancelled",
+    running: "running",
+    passed: "passed",
+    cancelled: "cancelled",
+    skipped: "none",
+    new: "none",
+    unknown: "unknown",
+  };
+
+  let read = $state.raw<ScheduledRead | null>(null);
+  let failed = $state(false);
+
+  async function load() {
+    try {
+      const res = await fetch("/api/v1/scheduled-workflows", {
+        headers: { Accept: "application/json" },
+      });
+      if (res.status === 401) return goToSignIn();
+      if (!res.ok) throw new Error(String(res.status));
+      read = (await res.json()) as ScheduledRead;
+      failed = false;
+    } catch {
+      // Rows already on screen stay, under a line that says they are old.
+      failed = true;
+    }
+  }
+
+  function retry() {
+    failed = false;
+    load();
+  }
+
+  onMount(() => {
+    load();
+    return pollWhileVisible(() => {
+      if (!paused) load();
+    });
+  });
+
+  let asked = untrack(() => refreshed);
+  $effect(() => {
+    if (refreshed === asked) return;
+    asked = refreshed;
+    untrack(load);
+  });
+
+  const now = $derived(tickingNow());
+  const all = $derived(read?.workflows ?? []);
+  const shown = $derived(sortRuns(filterRuns(all, filter), filter.sort));
+  const counts = $derived(stateCounts(all, filter));
+  const forgesHere = $derived(forgesOf(all, filter));
+  const forgeCount = (id: string) =>
+    filterRuns(all, { ...filter, forge: id }).length;
+  const repos = $derived(repoOptions(all, filter));
+  const filtered = $derived(isScheduleFiltered(filter));
+  const troubles = $derived(forgeTroubles(forges, all, now));
+  const unreadNotes = $derived(
+    unreadSentences(read?.unread ?? [], new Set(troubles.map((t) => t.forge))),
+  );
+  const staleWhy = (row: ScheduledRow) =>
+    staleReason(
+      row,
+      forgeLabelOf(row.forge),
+      troubles.find((t) => t.forge === row.forge)?.sentence ?? null,
+      read?.unread ?? [],
+      now,
+    );
+
+  // What an empty list means: never "none yet" about a repository unread since.
+  function emptyWords(unread: ScheduledRead["unread"]): string {
+    if (unread.length === 0)
+      return "No scheduled workflows yet. They appear here once a tracked repository has one.";
+    const rest =
+      unread.length === 1
+        ? `${unread[0].fullName} couldn’t be read since, so it may have new ones.`
+        : `${unread.length} repositories couldn’t be read since, so they may have new ones.`;
+    return `No scheduled workflows when last read. ${rest}`;
+  }
+
+  function clear() {
+    change({ ...DEFAULT_SCHEDULE_FILTER, sort: filter.sort });
+  }
+
+  let sheet = $state<ReturnType<typeof createFilterSheet>>();
+  const wireSheet = () => {
+    const made = createFilterSheet();
+    sheet = made;
+    return () => {
+      made.destroy();
+      sheet = undefined;
+    };
+  };
+  $effect(() =>
+    sheet?.render({
+      filters: [
+        filter.status !== "all",
+        filter.forge !== "all",
+        filter.repo !== "",
+      ].filter(Boolean).length,
+      results: shown.length,
+      unfiltered: !filtered,
+    }),
+  );
+
+  let searchBox: HTMLInputElement | undefined = $state();
+  let searchClear: HTMLButtonElement | undefined = $state();
+  $effect(() => focusTitleSearchOnSlash(document, searchBox ?? null));
+  $effect(() =>
+    searchBox && searchClear ? wireClearBox(searchBox, searchClear) : undefined,
+  );
+</script>
+
+{#snippet header()}
+  <SectionHeader heading="Workflows" class="mb-header">
+    {#snippet controls()}
+      {#if read}
+        <p class="result-count"><strong>{shown.length}</strong> scheduled</p>
+      {/if}
+      {@render live?.()}
+    {/snippet}
+  </SectionHeader>
+{/snippet}
+
+<div class="sched">
+  <p class="sr-only" role="status">
+    {read || failed ? "" : "Loading scheduled runs"}
+  </p>
+  {#if !read}
+    <div class="mb-panel">{@render header()}</div>
+    {#if failed}
+      <ReadFailureAlert
+        message="Couldn’t load scheduled runs."
+        onretry={retry}
+      />
+    {:else}
+      <div class="list-region" aria-busy="true"><ListSkeleton /></div>
+    {/if}
+  {:else}
+    {#if all.length === 0}
+      <div class="mb-panel">{@render header()}</div>
+    {:else}
+      <div class="filter-bar mb-bar folds" {@attach wireSheet}>
+        {@render header()}
+        <div class="filter-bar-top">
+          <span class="filter-group-label bar-label" aria-hidden="true">
+            Search
+          </span>
+          <span class="search-wrap">
+            <input
+              type="search"
+              id="sched-search"
+              class="mb-search col-filter filter-field"
+              aria-label="Search workflows, files, repos"
+              aria-keyshortcuts="/"
+              placeholder="Search workflows, files, repos"
+              value={filter.query}
+              oninput={(e) => change({ query: e.currentTarget.value })}
+              bind:this={searchBox}
+            />
+            <kbd class="search-hint keyboard-only" aria-hidden="true">/</kbd>
+            <button
+              type="button"
+              class="search-clear"
+              aria-label="Clear search"
+              aria-controls="sched-search"
+              bind:this={searchClear}
+            >
+              <svg
+                viewBox="0 0 16 16"
+                width="14"
+                height="14"
+                aria-hidden="true"
+              >
+                <path
+                  d="M4 4l8 8M12 4l-8 8"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                />
+              </svg>
+            </button>
+          </span>
+          <div class="board-sorting">
+            <SortSelect
+              id="sched-sort"
+              noun="scheduled runs"
+              options={SCHEDULE_SORTS}
+              value={filter.sort}
+              onchange={(e) =>
+                change({ sort: e.currentTarget.value as ScheduleSort })}
+            />
+          </div>
+          <SearchActions clear={{ disabled: !filtered, onclick: clear }} />
+        </div>
+        <div class="filter-controls" id="filter-controls">
+          <FilterGroup label="Status" id="sched-status">
+            <FilterPill
+              pressed={filter.status === "all"}
+              onclick={() => change({ status: "all" })}
+            >
+              All
+            </FilterPill>
+            {#each SCHEDULE_STATES as state (state.id)}
+              {#if counts[state.id] > 0 || filter.status === state.id}
+                <FilterPill
+                  status={PILL_TONES[state.id]}
+                  pressed={filter.status === state.id}
+                  count={counts[state.id]}
+                  onclick={() => change({ status: state.id })}
+                >
+                  {state.label}
+                </FilterPill>
+              {/if}
+            {/each}
+          </FilterGroup>
+          <FilterGroup
+            label="Forge"
+            id="sched-forge"
+            hidden={forgesHere.length < 2 && filter.forge === "all"}
+          >
+            <FilterPill
+              pressed={filter.forge === "all"}
+              onclick={() => change({ forge: "all" })}
+            >
+              All
+            </FilterPill>
+            {#each forgesHere as id (id)}
+              {const count = $derived(forgeCount(id))}
+              {#if count > 0 || filter.forge === id}
+                <FilterPill
+                  forge={id}
+                  pressed={filter.forge === id}
+                  {count}
+                  onclick={() => change({ forge: id })}
+                >
+                  {forgeLabelOf(id)}
+                </FilterPill>
+              {/if}
+            {/each}
+          </FilterGroup>
+          <span class="filter-group-label bar-label" aria-hidden="true">
+            Narrow to
+          </span>
+          <div class="sheet-field">
+            <span class="sheet-field-label" aria-hidden="true">Repository</span>
+            <select
+              class="group-select"
+              id="sched-repository"
+              aria-label="Repository"
+              value={filter.repo}
+              onchange={(e) => change({ repo: e.currentTarget.value })}
+            >
+              <option value="">All repos</option>
+              {#each repos as repo (repo.key)}
+                <option value={repo.key}>
+                  {repo.fullName} · {forgeLabelOf(repo.forge)} ({repo.count})
+                </option>
+              {/each}
+            </select>
+          </div>
+        </div>
+      </div>
+      <FilterSheet />
+    {/if}
+
+    {#if failed}
+      <div class="mb-banner" role="alert">
+        <p>Could not refresh the scheduled runs.</p>
+      </div>
+    {/if}
+    {#each troubles as trouble (trouble.forge)}
+      <div class="mb-banner" role="status">
+        <p>{trouble.sentence}</p>
+      </div>
+    {/each}
+    {#each unreadNotes as sentence (sentence)}
+      <div class="mb-banner" role="status">
+        <p>{sentence}</p>
+      </div>
+    {/each}
+
+    {#if all.length === 0}
+      {#if unreadNotes.length === 0}
+        <div class="mb-empty">
+          <p>{emptyWords(read.unread)}</p>
+        </div>
+      {/if}
+    {:else}
+      <EmptyResults
+        class="mb-no-match"
+        empty={shown.length === 0}
+        view={{
+          text: "No scheduled runs match these filters.",
+          resets: [
+            {
+              label: "Filters",
+              reset: "Clear filters",
+              clear,
+              focus: () => searchBox ?? null,
+            },
+          ],
+        }}
+      />
+      {#if shown.length > 0}
+        <ul class="mb-list" aria-label="Scheduled runs">
+          {#each shown as row (rowKey(row))}
+            {const words = $derived(scheduleWords(row.schedules))}
+            {const notes = $derived(notesOf(row, forgeLabelOf(row.forge), now))}
+            {const last = $derived(lastRunAt(row))}
+            {const streak = $derived(streakOf(row, now))}
+            {const repo = $derived(repoHref(row))}
+            {const link = $derived(runLink(row))}
+            {const stale = $derived(staleWhy(row))}
+            <li class="mb-row">
+              <div class="mb-top">
+                <span class="mb-name">
+                  <span class="mb-forge">
+                    <ForgeMark
+                      forge={row.forge}
+                      size={18}
+                      alone
+                      label={forgeLabelOf(row.forge)}
+                    />
+                  </span>
+                  {#if repo}
+                    <a
+                      class="mb-repo"
+                      href={repo}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {row.fullName}
+                    </a>
+                  {:else}
+                    <span class="mb-repo">{row.fullName}</span>
+                  {/if}
+                </span>
+                {#if stale}
+                  <span class="mb-chip mb-stale">stale</span>
+                  <InfoButton label="About stale {row.name} in {row.fullName}">
+                    {stale}
+                  </InfoButton>
+                {/if}
+              </div>
+              <div class="mb-commit">
+                <p class="mb-subject">{row.name}</p>
+                <div class="mb-line">
+                  <p class={["mb-meta", words.raw && "sched-raw"]}>
+                    {words.text}
+                  </p>
+                  <p class="mb-meta">{row.workflow}</p>
+                </div>
+                {#if notes.line}<p class="mb-meta">{notes.line}</p>{/if}
+                {#if notes.box}
+                  <div class="status-area">
+                    <StatusBlock
+                      id="sched-{rowKey(row)}"
+                      level="warning"
+                      message={notes.box.message}
+                      next={notes.box.next}
+                      fix={false}
+                    />
+                  </div>
+                {/if}
+              </div>
+              <dl class="mb-who sched-times">
+                <div>
+                  <dt>Last run</dt>
+                  <dd>
+                    {#if last}
+                      <ActivityDate
+                        word={row.lastRun?.status === "running"
+                          ? "started"
+                          : ""}
+                        iso={last}
+                        age={ago(last, now)}
+                        tip={formatDateTime(last)}
+                      />
+                    {:else}
+                      {lastRunUntimed(row)}
+                    {/if}
+                    {#if streak}<span class="sched-note">{streak}</span>{/if}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Next run</dt>
+                  <dd>
+                    {#if isOff(row)}
+                      None while off
+                    {:else if row.nextRunAt}
+                      <ActivityDate
+                        word=""
+                        iso={row.nextRunAt}
+                        age={until(row.nextRunAt, now)}
+                        tip={formatDateTime(row.nextRunAt)}
+                      />
+                    {:else}
+                      Not known
+                    {/if}
+                  </dd>
+                </div>
+              </dl>
+              <div class="ci-slot mb-status">
+                <CiPill model={pillOf(row)} />
+              </div>
+              <div class="sched-act">
+                {#if link}
+                  <a
+                    class="row-action row-action-outlined"
+                    href={link.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {link.word}
+                    <span class="sr-only">{row.name} in {row.fullName}</span>
+                  </a>
+                {/if}
+              </div>
+              <StateRail />
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    {/if}
+  {/if}
+</div>
+
+<style>
+  .sched-times {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.78125rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .sched-times div {
+    display: grid;
+    grid-template-columns: 60px minmax(0, 1fr);
+    gap: 8px;
+  }
+  .sched-times dt {
+    color: var(--ink-2);
+  }
+  .sched-times dd {
+    margin: 0;
+    color: var(--ink);
+  }
+  .sched-note {
+    display: block;
+    color: var(--critical);
+    font-weight: 600;
+  }
+  .sched-raw {
+    font-family: var(--mono, ui-monospace, monospace);
+  }
+  /* The pill and the button each have a column, as on a pull request row. */
+  .sched-act {
+    grid-area: act;
+    justify-self: end;
+  }
+  .sched-act a {
+    text-decoration: none;
+  }
+  .sched .mb-row {
+    /* What StateRail needs of its row. */
+    position: relative;
+    grid-template-columns: minmax(0, 280px) minmax(0, 1fr) 184px 112px 136px;
+    grid-template-areas: "repo commit who ci act";
+  }
+  .sched .mb-row .ci-slot {
+    justify-self: start;
+  }
+  @media (width <= 1103px) {
+    .sched .mb-row {
+      grid-template-columns: minmax(0, 1fr) auto 136px;
+      grid-template-areas:
+        "repo ci act"
+        "commit ci act"
+        "who ci act";
+    }
+    .sched .mb-row .ci-slot {
+      margin-top: 4px;
+    }
+  }
+  @media (width <= 420px) {
+    .sched .mb-row {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        "ci act"
+        "repo repo"
+        "commit commit"
+        "who who";
+    }
+    .sched .mb-row .ci-slot {
+      align-self: center;
+      margin-top: 0;
+    }
+  }
+</style>

@@ -1,5 +1,26 @@
 # Changelog
 
+## [26.50.0](https://github.com/alrayyes/forge-dashboard/compare/v26.49.1...v26.50.0) (2026-12-29)
+
+
+### Features
+
+* **web:** a Scheduled runs tab on the Branches page ([#9101](https://github.com/alrayyes/forge-dashboard/issues/9101)) ([aa4fee1](https://github.com/alrayyes/forge-dashboard/commit/aa4fee125ee0bd136396ccc12d5d63c2e90aea66))
+
+## [26.49.1](https://github.com/alrayyes/forge-dashboard/compare/v26.49.0...v26.49.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **api:** offer the rerun of a failed run newer than the last pass ([#9109](https://github.com/alrayyes/forge-dashboard/issues/9109)) ([8ec1194](https://github.com/alrayyes/forge-dashboard/commit/8ec1194789fc2cab1d2c364a14f5f19acdb34f46))
+
+## [26.49.0](https://github.com/alrayyes/forge-dashboard/compare/v26.48.0...v26.49.0) (2026-12-29)
+
+
+### Features
+
+* say whether a scheduled workflow can be run by hand ([#9107](https://github.com/alrayyes/forge-dashboard/issues/9107)) ([61df44f](https://github.com/alrayyes/forge-dashboard/commit/61df44f295103f6df22c1e4c93c727c2cb6cc831))
+
 ## [26.48.0](https://github.com/alrayyes/forge-dashboard/compare/v26.47.1...v26.48.0) (2026-12-29)
 
 
