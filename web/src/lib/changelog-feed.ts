@@ -28,7 +28,7 @@ const signedOut = (res: Response) =>
 export async function readReleases(
   file: ReleaseFile,
   init?: RequestInit,
-): Promise<{ releases: Release[]; total: number }> {
+): Promise<{ releases: Release[]; total: number; projectRelease?: string }> {
   const res = await fetch(file, {
     headers: { Accept: 'application/json' },
     ...init,
@@ -41,9 +41,15 @@ export async function readReleases(
   const answer = (await res.json()) as {
     releases?: Release[];
     total?: number;
+    projectRelease?: string;
   };
   const releases = answer.releases ?? [];
-  return { releases, total: answer.total ?? releases.length };
+  const { projectRelease } = answer;
+  return {
+    releases,
+    total: answer.total ?? releases.length,
+    ...(projectRelease ? { projectRelease } : {}),
+  };
 }
 
 // Adds what follows the oldest release held. A newer build's older file starts

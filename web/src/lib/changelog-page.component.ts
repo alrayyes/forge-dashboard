@@ -58,6 +58,9 @@ beforeEach(async () => {
   vi.spyOn(window, 'fetch').mockImplementation(async (input) => {
     if (String(input) === '/changelog.json') return changelog();
     if (String(input) === '/changelog-older.json') return older();
+    // Asked once references are links. A failure draws them plain.
+    if (String(input) === '/api/v1/references/states')
+      return new Response('{}', { status: 500 });
     unstubbed.push(String(input));
     return new Response('{}', { status: 500 });
   });
@@ -133,6 +136,36 @@ for (const width of [360, 390, 1280]) {
     await openRendered();
     expect(all('.release-notes a').length).toBeGreaterThan(0);
     expect(await violations()).toEqual([]);
+  });
+}
+
+// The newest releases may have no github.com address, so the file names an
+// older one that does. Without any, a reference has nothing to point at.
+for (const { name, extra, links } of [
+  {
+    name: 'link when only an older release names the project',
+    extra: {
+      projectRelease: 'https://github.com/o/r/releases/tag/v1.0.0',
+    },
+    links: ['https://github.com/o/r/issues/123'],
+  },
+  {
+    name: 'stay plain text when no release names the project',
+    extra: {},
+    links: [],
+  },
+]) {
+  test(`number references ${name}`, async () => {
+    const releases = [release('9.9.9', '### Bug Fixes\n* fix it, see #123')];
+    changelog = () =>
+      new Response(JSON.stringify({ releases, ...extra }), {
+        headers: { 'Content-Type': 'application/json' },
+      });
+    await openRendered();
+    expect(text('.release-notes')).toContain('#123');
+    expect(all('.release-notes a').map((a) => a.getAttribute('href'))).toEqual(
+      links,
+    );
   });
 }
 

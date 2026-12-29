@@ -332,10 +332,12 @@
     (async () => {
       let list: Release[];
       let count: number;
+      let olderProjectRelease: string;
       try {
         const newest = await readReleases("/changelog.json");
         list = readable(newest.releases);
         count = newest.total;
+        olderProjectRelease = newest.projectRelease ?? "";
       } catch {
         if (!mounted) return;
         status = "Could not load the changelog.";
@@ -344,8 +346,9 @@
         return;
       }
       project =
-        list.map((r) => projectReferences(r.url)).find((p) => p !== null) ??
-        null;
+        [...list.map((r) => r.url), olderProjectRelease]
+          .map(projectReferences)
+          .find((p) => p !== null) ?? null;
       // The JSON loaded. If the wait fails, the cards still show.
       await waitForNotes(list).catch(() => {});
       if (!mounted) return;
