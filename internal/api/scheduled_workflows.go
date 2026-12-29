@@ -29,22 +29,22 @@ type scheduledWorkflowsReply struct {
 }
 
 type scheduledWorkflow struct {
-	Forge         dashboard.Forge          `json:"forge"`
-	FullName      string                   `json:"fullName"`
-	Workflow      string                   `json:"workflow"`
-	Name          string                   `json:"name"`
-	URL           string                   `json:"url"`
-	Schedules     []scheduleLine           `json:"schedules"`
-	State         dashboard.WorkflowState  `json:"state"`
-	Dispatchable  bool                     `json:"dispatchable"`
-	Since         time.Time                `json:"since"`
-	NextRunAt     *time.Time               `json:"nextRunAt"`
-	LastRunStatus string                   `json:"lastRunStatus"`
-	LastRunReason dashboard.ScheduleReason `json:"lastRunReason,omitempty"`
-	LastRunReadAt *time.Time               `json:"lastRunReadAt"`
-	LastRun       *scheduledLastRun        `json:"lastRun"`
-	FailingSince  *time.Time               `json:"failingSince"`
-	Missed        *missedSchedule          `json:"missed"`
+	Forge         dashboard.Forge           `json:"forge"`
+	FullName      string                    `json:"fullName"`
+	Workflow      string                    `json:"workflow"`
+	Name          string                    `json:"name"`
+	URL           string                    `json:"url"`
+	Schedules     []scheduleLine            `json:"schedules"`
+	State         dashboard.WorkflowState   `json:"state"`
+	Dispatchable  bool                      `json:"dispatchable"`
+	Since         time.Time                 `json:"since"`
+	NextRunAt     *time.Time                `json:"nextRunAt"`
+	LastRunStatus string                    `json:"lastRunStatus"`
+	LastRunReason dashboard.ScheduleReason  `json:"lastRunReason,omitempty"`
+	LastRunReadAt *time.Time                `json:"lastRunReadAt"`
+	LastRun       *scheduledLastRun         `json:"lastRun"`
+	FailingSince  *time.Time                `json:"failingSince"`
+	Missed        *dashboard.MissedSchedule `json:"missed"`
 }
 
 type scheduleLine struct {
@@ -190,7 +190,7 @@ func scheduledWorkflowOf(stored dashboard.StoredSchedule, now time.Time) schedul
 		LastRunReason: stored.RunReason, LastRunReadAt: timeOrNil(stored.RunReadAt),
 	}
 	out.Schedules, out.NextRunAt = scheduleLines(stored, now)
-	out.Missed = missedRunOf(stored)
+	out.Missed = stored.Missed()
 	switch {
 	case stored.RunReason != "":
 		out.LastRunStatus = lastRunUnknown
@@ -213,7 +213,7 @@ func scheduledWorkflowOf(stored dashboard.StoredSchedule, now time.Time) schedul
 // next due. There is no next run for a workflow that is turned off, or with a
 // line that can't be read: the earliest of the others could be wrong.
 func scheduleLines(stored dashboard.StoredSchedule, now time.Time) ([]scheduleLine, *time.Time) {
-	dialect := dialectOf(stored.Forge)
+	dialect := dashboard.CronDialect(stored.Forge)
 	lines := make([]scheduleLine, 0, len(stored.Schedules))
 	var next time.Time
 	unreadable := false
@@ -236,18 +236,8 @@ func scheduleLines(stored dashboard.StoredSchedule, now time.Time) ([]scheduleLi
 	return lines, timeOrNil(next.UTC())
 }
 
-func dialectOf(forge dashboard.Forge) cronschedule.Dialect {
-	if forge == dashboard.ForgeForgejo {
-		return cronschedule.Forgejo
-	}
-
-	return cronschedule.GitHub
-}
-
-func turnedOff(state dashboard.WorkflowState) bool {
-	return state == dashboard.WorkflowDisabledInactivity || state == dashboard.WorkflowDisabledManually ||
-		state == dashboard.WorkflowDisabledFork
-}
+// turnedOff says the forge will not run a workflow in this state.
+func turnedOff(state dashboard.WorkflowState) bool { return state.TurnedOff() }
 
 // failingSince is when the streak of failures began, for a workflow whose last
 // scheduled run is one of them.
