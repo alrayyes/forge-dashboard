@@ -23,12 +23,14 @@ type mainBranchesResponse struct {
 // mainBranchRows is snap's default branches without the repos the user ignored
 // for pull requests, so Branches, and the nav badge the page counts from it,
 // follow the same ignore list as the pull requests page (#1337). A repo ignored
-// only for issues stays. Failed deployments say whether they are hidden.
+// only for issues stays. Failed deployments and approval lines say whether
+// they are hidden.
 func (b boardSettings) mainBranchRows(rows []dashboard.MainBranch) []dashboard.MainBranch {
 	out := slices.DeleteFunc(slices.Clone(rows), func(r dashboard.MainBranch) bool {
 		return b.ignored[settings.WebhookDeliveryKey(string(r.Forge), r.FullName)].PRs
 	})
 	for i := range out {
+		out[i].Approval = b.needsYouHides.markApproval(out[i].Approval, branchApprovalID(out[i].Branch), out[i].Forge, out[i].FullName)
 		// The snapshot keeps its own deployments as they are.
 		out[i].Deployments = slices.Clone(out[i].Deployments)
 		for j := range out[i].Deployments {

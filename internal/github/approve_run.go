@@ -39,18 +39,23 @@ func (c *Client) ApproveRun(ctx context.Context, owner, name string, approval da
 		return err
 	}
 	runID := approval.RunID
+	var environments []int64
 	err := c.approveHeldRun(ctx, owner, name, runID)
 	if err != nil {
-		reviewed, reviewErr := c.approveDeployments(ctx, owner, name, runID, err)
+		ids, reviewed, reviewErr := c.approveDeployments(ctx, owner, name, runID, err)
 		if !reviewed {
 			return asClientError(err)
 		}
 		if reviewErr != nil {
 			return reviewErr
 		}
+		environments = ids
 	}
-	// What was remembered says the run still waits.
+	// What was remembered says the run still waits. The approval is noted
+	// first, so a read still in flight can't store that again.
+	c.requiredChecks.noteApproved(runID, environments)
 	c.requiredChecks.forgetHeldRun(runID)
+	c.dropDeployments(owner + "/" + name)
 
 	return nil
 }
@@ -141,13 +146,14 @@ func (c *Client) deploymentReviewer() (rest *ghsdk.Client, asUser bool) {
 	return c.restClient, false
 }
 
-// approveDeployments reviews the run's waiting deployments after refusal.
+// approveDeployments reviews the run's waiting deployments after refusal, and
+// answers with the ids of the environments reviewed.
 // reviewed is false when there is nothing to review, or the App was turned down
 // reading them, so the refusal is still the answer. Any other failed read is
 // its own answer.
-func (c *Client) approveDeployments(ctx context.Context, owner, name string, runID int64, refusal error) (reviewed bool, err error) {
+func (c *Client) approveDeployments(ctx context.Context, owner, name string, runID int64, refusal error) (environments []int64, reviewed bool, err error) {
 	if !refusedByGitHub(refusal) {
-		return false, nil
+		return nil, false, nil
 	}
 	rest, asUser := c.deploymentReviewer()
 	failed := c.restError
@@ -172,26 +178,26 @@ func (c *Client) approveDeployments(ctx context.Context, owner, name string, run
 		slog.Warn("could not read a run's waiting deployments", "repo", owner+"/"+name, "run", runID, "error", reported)
 		switch {
 		case !refusedByGitHub(err):
-			return true, asClientError(reported)
+			return nil, true, asClientError(reported)
 		case asUser:
-			return true, &dashboard.ApprovalNotAllowedError{Reason: cannotReadDeployments}
+			return nil, true, &dashboard.ApprovalNotAllowedError{Reason: cannotReadDeployments}
 		default:
-			return false, nil
+			return nil, false, nil
 		}
 	}
 	record(http.MethodGet, path, resp)
 	if len(pending) == 0 {
-		return false, nil
+		return nil, false, nil
 	}
 
 	// A review is a person's: the App's own token never makes one.
 	if c.appAuthenticated && !asUser {
-		return true, &dashboard.ApprovalNotAllowedError{Reason: linkToApprove}
+		return nil, true, &dashboard.ApprovalNotAllowedError{Reason: linkToApprove}
 	}
 
-	environments := approvableEnvironments(pending)
+	environments = approvableEnvironments(pending)
 	if len(environments) == 0 {
-		return true, &dashboard.ApprovalNotAllowedError{Reason: onlyReviewers}
+		return nil, true, &dashboard.ApprovalNotAllowedError{Reason: onlyReviewers}
 	}
 
 	slog.Debug("github request", "method", http.MethodPost, "url", path)
@@ -199,11 +205,11 @@ func (c *Client) approveDeployments(ctx context.Context, owner, name string, run
 		EnvironmentIDs: environments, State: deploymentApproved, Comment: reviewComment,
 	})
 	if err != nil {
-		return true, asClientError(failed(ctx, http.MethodPost, path, resp, err))
+		return nil, true, asClientError(failed(ctx, http.MethodPost, path, resp, err))
 	}
 	record(http.MethodPost, path, resp)
 
-	return true, nil
+	return environments, true, nil
 }
 
 // approvableEnvironments are those whose review the token that read pending

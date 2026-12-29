@@ -102,6 +102,7 @@ export const KIND_PLURALS: Record<HideKind, string> = {
   scheduledFailure: 'failed scheduled runs',
   notification: 'forge notifications',
   expiringToken: 'expiring access tokens',
+  approval: 'waiting approvals',
 };
 
 // What a hide is told as. `kind` is given when the items are all of one kind.

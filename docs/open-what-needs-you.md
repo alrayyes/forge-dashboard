@@ -18,6 +18,9 @@ with an exclamation mark when something is broken or exposed, and amber when
 every line is a person asking for you or a token running out. With nothing open
 there is no number. Above 99 it reads 99+.
 
+It counts [waiting approvals](when-a-run-is-held-or-doesnt-start.md), not
+listed yet.
+
 ## Marks on rows
 
 A row elsewhere that waits for you carries one chip with a bell and the reason,

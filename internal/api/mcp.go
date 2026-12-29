@@ -175,7 +175,7 @@ func newMCPServer(deps Deps) *mcp.Server {
 		Name: "get_dashboard",
 		Description: "Fetch the aggregated open pull requests, issues, and CI/forge " +
 			"health this dashboard already tracks across GitHub and Forgejo -- " +
-			"the same read-only data the web UI's own dashboard renders. Read-only: " +
+			"the same read-only data the web UI's own dashboard renders, runs you can approve under approval. Read-only: " +
 			"this app never writes to either forge through this tool.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, dashboardResponse, error) {
 		res := dashboardFor(ctx, deps, boardView{})
@@ -218,7 +218,7 @@ func newMCPServer(deps Deps) *mcp.Server {
 // mainBranchesDescription is what get_main_branches tells an agent.
 const mainBranchesDescription = "Fetch the CI status of every tracked repo's default branch " +
 	"(newest commit first, one row per repo), the same data the web UI's " +
-	"Main branches page renders, including each repo's open dependency advisories " +
+	"Main branches page renders, runs you can approve under approval, including each repo's open dependency advisories " +
 	"(count, highest severity and a link), and each forge's health (reachable, rate " +
 	"limits as of the last refresh) under forges. The advisories key is absent when no source " +
 	"reads the repository's forge. A state of unknown means the source could not say, " +

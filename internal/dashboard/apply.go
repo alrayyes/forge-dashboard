@@ -68,6 +68,9 @@ type board struct {
 	// listing it or settleWindow passes.
 	settled      map[string]settledRemoval
 	settleWindow time.Duration
+	// approved holds the runs approved from here off older reads
+	// (withoutApproved).
+	approved map[approvedRunKey]approvalHold
 
 	// held is the facts waiting for the row they are about to turn up.
 	held []heldFact
@@ -178,6 +181,7 @@ func (b board) clone() board {
 	b.freshest = maps.Clone(b.freshest)
 	b.failStreak = maps.Clone(b.failStreak)
 	b.settled = maps.Clone(b.settled)
+	b.approved = maps.Clone(b.approved)
 	b.rechecking = maps.Clone(b.rechecking)
 	b.shownTitles = maps.Clone(b.shownTitles)
 	b.queueSeen = maps.Clone(b.queueSeen)
@@ -394,7 +398,7 @@ func (e effects) covers(forge Forge, repo string) bool {
 func apply(b board, c change, at time.Time) (board, effects) {
 	next := b.clone()
 	var eff effects
-	switch c := c.(type) {
+	switch c := next.withoutApproved(c, at).(type) {
 	case fullRead:
 		eff = next.applyFull(c, at)
 	case lateRead:
@@ -415,8 +419,8 @@ func apply(b board, c change, at time.Time) (board, effects) {
 		eff = next.applyCounts(c)
 	case rereadAsked:
 		eff.wrote = next.markRechecking(factArrived{fact: Fact{Forge: c.forge}, seq: c.seq}, c.items, at)
-	case releasesStored:
-		next.stored = c
+	default:
+		eff.wrote = next.applyOwn(c, at)
 	}
 	// Last, so it goes over the rows the change wrote.
 	eff.wrote = next.showStoredReleases() || eff.wrote
@@ -441,6 +445,19 @@ func apply(b board, c change, at time.Time) (board, effects) {
 	next.snap.Forges = withFreshness(next.snap.Forges, next.snap.Repos, next.freshest)
 
 	return next, eff
+}
+
+// applyOwn applies a change this server made itself, which no forge read
+// answered, and says whether a row changed.
+func (b *board) applyOwn(c change, at time.Time) bool {
+	switch c := c.(type) {
+	case releasesStored:
+		b.stored = c
+	case runApproved:
+		return b.dropApproval(c, at)
+	}
+
+	return false
 }
 
 // settle is r's part of a refresh as the snapshot should show it, noting in b

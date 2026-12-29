@@ -881,6 +881,7 @@ func (c *Client) FetchMainBranch(ctx context.Context, owner, name, fullName stri
 		}
 		copyDeployments(&row, c.deploymentRow(ctx, repo, nil))
 	}
+	row.Approval = c.branchApprovalOf(ctx, owner, name, repo.DefaultBranchRef)
 
 	return row, nil
 }
