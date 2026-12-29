@@ -345,6 +345,50 @@ func TestScheduledRerun_TheScheduledListOffersNoneAfterAPass(t *testing.T) {
 	assert.Contains(t, string(got.body), `"rerun":null`)
 }
 
+// Only a pass newer than the held failure takes the offer away: the last run
+// read can be older than the failure a webhook told of.
+func TestScheduledRerun_TheScheduledListGoesByTheNewerRun(t *testing.T) {
+	t.Parallel()
+	failedAt := time.Now().Add(-time.Hour)
+	for name, tc := range map[string]struct {
+		passed  dashboard.ScheduleRun
+		offered bool
+	}{
+		"an older run passed":        {passed: dashboard.ScheduleRun{ID: 40, FinishedAt: failedAt.Add(-24 * time.Hour)}, offered: true},
+		"a newer run passed":         {passed: dashboard.ScheduleRun{ID: 42, FinishedAt: failedAt.Add(time.Minute)}},
+		"the same run passed later":  {passed: dashboard.ScheduleRun{ID: 41, FinishedAt: failedAt.Add(time.Minute)}},
+		"the same run passed before": {passed: dashboard.ScheduleRun{ID: 41, FinishedAt: failedAt.Add(-time.Minute)}, offered: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s, _ := newScheduledRerunServer(t, newScheduledRerunSource(), time.Since(failedAt))
+			require.NoError(t, s.store.SaveWorkflowSchedules(t.Context(), dashboard.ForgeGitHub, "demo-lab/portal", "h",
+				[]dashboard.WorkflowSchedule{
+					{File: "nightly.yml", Name: "nightly", State: dashboard.WorkflowActive, Schedules: []dashboard.CronLine{{Cron: "0 3 * * *"}}},
+				}, time.Now()))
+			tc.passed.Status = dashboard.ScheduleRunSuccess
+			require.NoError(t, s.store.SaveScheduledLastRun(t.Context(), dashboard.ForgeGitHub, "demo-lab/portal", "nightly.yml",
+				&tc.passed, time.Now()))
+
+			_, got := record(t, http.MethodGet, s.url+"/api/v1/scheduled-workflows", s.cookie)
+
+			require.Equal(t, http.StatusOK, got.status, string(got.body))
+			var body struct {
+				Workflows []struct {
+					Rerun *listedRerun `json:"rerun"`
+				} `json:"workflows"`
+			}
+			require.NoError(t, json.Unmarshal(got.body, &body))
+			require.Len(t, body.Workflows, 1)
+			want := (*listedRerun)(nil)
+			if tc.offered {
+				want = &listedRerun{RunID: 41, Available: true}
+			}
+			assert.Equal(t, want, body.Workflows[0].Rerun)
+		})
+	}
+}
+
 func TestMCP_RerunScheduledRunChecks(t *testing.T) {
 	t.Parallel()
 	source := newScheduledRerunSource()
