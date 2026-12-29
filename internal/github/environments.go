@@ -39,9 +39,18 @@ type environmentHistory struct {
 func environmentHistories(nodes []deploymentNode) []environmentHistory {
 	var names []string
 	grouped := map[string][]*deploymentNode{}
+	// abandonedSince marks an environment whose newest deployment was abandoned.
+	abandonedSince := map[string]bool{}
 	for i := range nodes {
 		n := &nodes[i]
-		if n.Environment == "" || n.State == "ABANDONED" {
+		if n.State == "ABANDONED" {
+			if _, known := grouped[n.Environment]; !known {
+				abandonedSince[n.Environment] = true
+			}
+
+			continue
+		}
+		if n.Environment == "" {
 			continue
 		}
 		if _, known := grouped[n.Environment]; !known {
@@ -52,7 +61,7 @@ func environmentHistories(nodes []deploymentNode) []environmentHistory {
 
 	var out []environmentHistory
 	for _, name := range names {
-		if h, ok := environmentHistoryOf(name, grouped[name]); ok {
+		if h, ok := environmentHistoryOf(name, grouped[name], abandonedSince[name]); ok {
 			out = append(out, h)
 		}
 	}
@@ -61,13 +70,14 @@ func environmentHistories(nodes []deploymentNode) []environmentHistory {
 }
 
 // tornDown reports whether an environment's deployments, newest first, say it
-// is gone: destroyed, or set inactive with nothing left active.
-func tornDown(nodes []*deploymentNode) bool {
+// is gone: destroyed, or set inactive with nothing left active. Inactive says
+// nothing when a newer deployment was abandoned.
+func tornDown(nodes []*deploymentNode, abandonedSince bool) bool {
 	switch nodes[0].State {
 	case "DESTROYED":
 		return true
 	case "INACTIVE":
-		return !slices.ContainsFunc(nodes, func(n *deploymentNode) bool { return n.State == "ACTIVE" || n.State == "SUCCESS" })
+		return !abandonedSince && !slices.ContainsFunc(nodes, func(n *deploymentNode) bool { return n.State == "ACTIVE" || n.State == "SUCCESS" })
 	}
 
 	return false
@@ -82,33 +92,47 @@ func unfinished(state string) bool {
 	return false
 }
 
-func environmentHistoryOf(name string, nodes []*deploymentNode) (environmentHistory, bool) {
+func environmentHistoryOf(name string, nodes []*deploymentNode, abandonedSince bool) (environmentHistory, bool) {
 	h := environmentHistory{name: name, latest: nodes[0].CreatedAt}
-	if tornDown(nodes) {
+	if tornDown(nodes, abandonedSince) {
 		return h, false
 	}
 	if unfinished(nodes[0].State) {
 		h.attempt = nodes[0]
 	}
+	h.finished, h.live = finishedAndLive(nodes)
+
+	return h, h.finished != nil || h.attempt != nil
+}
+
+// finishedAndLive is the newest deployment that succeeded or failed, and what
+// is live: the newest still active, or failing that the newest replaced one
+// that had succeeded.
+func finishedAndLive(nodes []*deploymentNode) (finished, live *deploymentNode) {
+	var replaced *deploymentNode
 	for _, n := range nodes {
 		if n.State == "DESTROYED" {
 			break
 		}
-		state, ok := deploymentOutcome(n.State)
+		state, ok := n.outcome()
 		if !ok {
 			continue
 		}
-		if h.finished == nil {
-			h.finished = n
+		if finished == nil {
+			finished = n
 		}
-		if state == dashboard.DeploymentSucceeded {
-			h.live = n
-
-			break
+		if state != dashboard.DeploymentSucceeded {
+			continue
+		}
+		if n.State != "INACTIVE" {
+			return finished, n
+		}
+		if replaced == nil {
+			replaced = n
 		}
 	}
 
-	return h, h.finished != nil || h.attempt != nil
+	return finished, replaced
 }
 
 // keptOver reports whether an environment is never left out of a full list:
@@ -120,7 +144,7 @@ func (h environmentHistory) keptOver() bool {
 	if h.finished == nil {
 		return false
 	}
-	state, _ := deploymentOutcome(h.finished.State)
+	state, _ := h.finished.outcome()
 
 	return state == dashboard.DeploymentFailed
 }
@@ -168,7 +192,7 @@ func environmentFrom(fullName, repoURL string, h environmentHistory) dashboard.E
 		out.HistoryURL = repoURL + "/deployments/" + url.PathEscape(h.name)
 	}
 	if h.finished != nil {
-		state, _ := deploymentOutcome(h.finished.State)
+		state, _ := h.finished.outcome()
 		out.Finished = &dashboard.FinishedDeployment{State: state, Deployment: servedDeployment(fullName, repoURL, h.finished)}
 	}
 	if h.live != nil {
@@ -256,37 +280,68 @@ const deploymentStatusesQuery = `query($ids: [ID!]!) {
   nodes(ids: $ids) {
     ... on Deployment {
       id
-      statuses(last: 10) { nodes { state createdAt logUrl environmentUrl } }
+      statuses(first: 10) { nodes { state createdAt logUrl environmentUrl } }
     }
   }
 }`
 
-// timeReplacedDeployments gives each shown deployment that a newer one replaced
-// its success status back. Its latest status says when it was replaced, which
-// is not when it went out. One that can't be read is left without a time.
-func (c *Client) timeReplacedDeployments(ctx context.Context, read []readDeploymentsOf) {
-	replaced := replacedDeployments(read)
-	// nodes takes at most a hundred ids.
-	for ids := range slices.Chunk(slices.Sorted(maps.Keys(replaced)), 100) {
-		success := c.successStatuses(ctx, ids)
-		for _, id := range ids {
-			status := success[id]
-			if latest := replaced[id].LatestStatus; latest != nil {
-				status.LogURL = cmp.Or(status.LogURL, latest.LogURL)
-				status.EnvironmentURL = cmp.Or(status.EnvironmentURL, latest.EnvironmentURL)
+// settleRounds bounds how many queries one read spends on inactive
+// deployments, each round asking about those the last one brought into view.
+const settleRounds = 3
+
+// settleReplacedDeployments reads each environment's history, asking for the
+// statuses of the inactive deployments it would show. GitHub calls a deployment
+// inactive whether or not it ever succeeded, and the latest status of one that
+// was replaced says when that happened, not when it went out. One that can't be
+// read is counted as a success and left without a time.
+func (c *Client) settleReplacedDeployments(ctx context.Context, read []readDeploymentsOf) {
+	for round := 0; ; round++ {
+		for i := range read {
+			read[i].histories = environmentHistories(read[i].page.Deployments.Nodes)
+		}
+		unverified := unverifiedDeployments(read)
+		if len(unverified) == 0 {
+			return
+		}
+		// nodes takes at most a hundred ids.
+		for ids := range slices.Chunk(slices.Sorted(maps.Keys(unverified)), 100) {
+			var statuses map[string][]deploymentStatusNode
+			if round < settleRounds {
+				statuses = c.deploymentStatuses(ctx, ids)
 			}
-			replaced[id].LatestStatus = &status
+			for _, id := range ids {
+				listed, known := statuses[id]
+				settle(unverified[id], listed, known)
+			}
 		}
 	}
 }
 
-// replacedDeployments is the shown deployments that are inactive, by node id.
-func replacedDeployments(read []readDeploymentsOf) map[string]*deploymentNode {
+// settle gives an inactive deployment what its statuses say of it. known is
+// false when they couldn't be read.
+func settle(n *deploymentNode, statuses []deploymentStatusNode, known bool) {
+	var success deploymentStatusNode
+	for _, s := range statuses {
+		if s.State == "SUCCESS" && !s.CreatedAt.Before(success.CreatedAt) {
+			success = s
+		}
+	}
+	n.verified, n.neverSucceeded = true, known && success.State == ""
+	if latest := n.LatestStatus; latest != nil {
+		success.LogURL = cmp.Or(success.LogURL, latest.LogURL)
+		success.EnvironmentURL = cmp.Or(success.EnvironmentURL, latest.EnvironmentURL)
+	}
+	n.LatestStatus = &success
+}
+
+// unverifiedDeployments is the shown deployments that are inactive and not yet
+// asked about, by node id.
+func unverifiedDeployments(read []readDeploymentsOf) map[string]*deploymentNode {
 	out := map[string]*deploymentNode{}
 	for _, r := range read {
 		for _, h := range r.histories {
 			for _, n := range []*deploymentNode{h.finished, h.live} {
-				if n != nil && n.State == "INACTIVE" && n.ID != "" {
+				if n != nil && n.State == "INACTIVE" && n.ID != "" && !n.verified {
 					out[n.ID] = n
 				}
 			}
@@ -296,9 +351,9 @@ func replacedDeployments(read []readDeploymentsOf) map[string]*deploymentNode {
 	return out
 }
 
-// successStatuses is each deployment's success status, by node id, without the
-// ones that have none or couldn't be read.
-func (c *Client) successStatuses(ctx context.Context, ids []string) map[string]deploymentStatusNode {
+// deploymentStatuses is each deployment's newest statuses, by node id, without
+// the ones that couldn't be read.
+func (c *Client) deploymentStatuses(ctx context.Context, ids []string) map[string][]deploymentStatusNode {
 	var resp struct {
 		Nodes []*struct {
 			ID       string `json:"id"`
@@ -307,7 +362,7 @@ func (c *Client) successStatuses(ctx context.Context, ids []string) map[string]d
 			} `json:"statuses"`
 		} `json:"nodes"`
 	}
-	out := map[string]deploymentStatusNode{}
+	out := map[string][]deploymentStatusNode{}
 	if err := c.graphqlDo(ctx, deploymentStatusesQuery, map[string]any{"ids": ids}, &resp); err != nil {
 		slog.Debug("github deployment statuses unreadable", "error", err)
 
@@ -317,11 +372,7 @@ func (c *Client) successStatuses(ctx context.Context, ids []string) map[string]d
 		if n == nil {
 			continue
 		}
-		for _, s := range n.Statuses.Nodes {
-			if s.State == "SUCCESS" {
-				out[n.ID] = s
-			}
-		}
+		out[n.ID] = n.Statuses.Nodes
 	}
 
 	return out

@@ -267,8 +267,8 @@ func TestFetch_Environments_ATimeComesFromTheSuccessStatus(t *testing.T) {
 	)
 	f.set(func() {
 		f.statuses = map[string][]map[string]any{"D_1": {
-			{"state": "SUCCESS", "createdAt": "2026-12-18T09:00:00Z"},
 			{"state": "INACTIVE", "createdAt": "2026-12-21T10:00:00Z"},
+			{"state": "SUCCESS", "createdAt": "2026-12-18T09:00:00Z"},
 		}}
 	})
 

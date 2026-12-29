@@ -75,6 +75,9 @@ type deploymentNode struct {
 		URL       string `json:"url"`
 	} `json:"creator"`
 	LatestStatus *deploymentStatusNode `json:"latestStatus"`
+	// verified marks an inactive deployment whose statuses have been asked for,
+	// and neverSucceeded one they show no success of.
+	verified, neverSucceeded bool
 }
 
 type deploymentStatusNode struct {
@@ -243,10 +246,10 @@ func (c *Client) keepDeployments(ctx context.Context, batch []graphqlRepo, answe
 		}
 		published[full] = registryReleasesFrom(full, page.Deployments.Nodes, page.Releases.Nodes)
 		commits[full] = tagCommits(page.Releases.Nodes)
-		read = append(read, readDeploymentsOf{full: full, page: page, histories: environmentHistories(page.Deployments.Nodes)})
+		read = append(read, readDeploymentsOf{full: full, page: page})
 	}
 	c.nameRegistryReleases(ctx, batch, published, commits)
-	c.timeReplacedDeployments(ctx, read)
+	c.settleReplacedDeployments(ctx, read)
 	for _, r := range read {
 		c.storeDeployments(r.full, answer.began[r.full], deploymentsEntry{
 			value:        deploymentsFrom(r.histories),
@@ -338,6 +341,16 @@ func deploymentOutcome(state string) (dashboard.DeploymentState, bool) {
 	return "", false
 }
 
+// outcome is deploymentOutcome of a node, leaving out an inactive one that
+// never succeeded.
+func (n *deploymentNode) outcome() (dashboard.DeploymentState, bool) {
+	if n.neverSucceeded {
+		return "", false
+	}
+
+	return deploymentOutcome(n.State)
+}
+
 // deploymentsFrom is what the default-branch row's Deployed line holds: the
 // newest finished deployment of each environment, failed environments first.
 func deploymentsFrom(histories []environmentHistory) []dashboard.MainBranchDeployment {
@@ -346,8 +359,13 @@ func deploymentsFrom(histories []environmentHistory) []dashboard.MainBranchDeplo
 		if h.finished == nil {
 			continue
 		}
-		state, _ := deploymentOutcome(h.finished.State)
-		line := deploymentFrom(*h.finished, state)
+		state, _ := h.finished.outcome()
+		shown := h.finished
+		// A success names what is live, which an older active one may be.
+		if state == dashboard.DeploymentSucceeded && h.live != nil {
+			shown = h.live
+		}
+		line := deploymentFrom(*shown, state)
 		if state == dashboard.DeploymentFailed && h.live != nil {
 			stillOn := deploymentFrom(*h.live, dashboard.DeploymentSucceeded)
 			line.Live = &dashboard.MainBranchDeploymentLive{Tag: stillOn.Tag, SHA: stillOn.SHA}

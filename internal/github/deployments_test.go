@@ -166,7 +166,20 @@ func (f *deploymentForge) answerStatuses(t *testing.T, w http.ResponseWriter, bo
 	ids, _ := body.Variables["ids"].([]any)
 	for _, id := range ids {
 		key, _ := id.(string)
-		nodes = append(nodes, map[string]any{"id": key, "statuses": map[string]any{"nodes": f.statuses[key]}})
+		// A deployment the fake has no statuses for is one that couldn't be read.
+		statuses, known := f.statuses[key]
+		if !known {
+			nodes = append(nodes, nil)
+
+			continue
+		}
+		// Newest first, as GitHub answers, so first and last take opposite ends.
+		if strings.Contains(body.Query, "statuses(first: 10)") {
+			statuses = statuses[:min(10, len(statuses))]
+		} else {
+			statuses = statuses[max(0, len(statuses)-10):]
+		}
+		nodes = append(nodes, map[string]any{"id": key, "statuses": map[string]any{"nodes": statuses}})
 	}
 	writeJSON(t, w, map[string]any{"data": map[string]any{"nodes": nodes}})
 }
