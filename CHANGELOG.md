@@ -1,5 +1,18 @@
 # Changelog
 
+## [26.56.0](https://github.com/alrayyes/forge-dashboard/compare/v26.55.0...v26.56.0) (2026-12-29)
+
+
+### Features
+
+* **web:** add a Deployments tab to the Branches page ([#9120](https://github.com/alrayyes/forge-dashboard/issues/9120)) ([cb99405](https://github.com/alrayyes/forge-dashboard/commit/cb994057611e978f9a8f95e690032ce7f3deef5e))
+* **web:** list a waiting deployment on the Needs you page ([#9124](https://github.com/alrayyes/forge-dashboard/issues/9124)) ([0436231](https://github.com/alrayyes/forge-dashboard/commit/0436231aac800b17ac6487cf2d8a1c2f95131354))
+
+
+### Bug Fixes
+
+* **forgejo:** list a repository's advisories ([#9128](https://github.com/alrayyes/forge-dashboard/issues/9128)) ([7457237](https://github.com/alrayyes/forge-dashboard/commit/7457237614785043a745b3f1035e639d2f947dfd))
+
 ## [26.55.0](https://github.com/alrayyes/forge-dashboard/compare/v26.54.0...v26.55.0) (2026-12-29)
 
 
