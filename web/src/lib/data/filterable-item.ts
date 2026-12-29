@@ -25,8 +25,8 @@ type SharedFields<At extends Instant> = Authorship & {
 type PullRequestFields = {
   ci?: string;
   // The server's answer for the Queued filter and the Insights Queued slice:
-  // the pipeline waits for a runner and nothing has started. A missing one
-  // reads false, so a row from an older server stays under Running.
+  // the pipeline waits for a runner and nothing is running, though some checks
+  // may have finished. A missing one reads false, so a row from an older server stays under Running.
   queuedOnly?: boolean;
   // Whether auto-merge is scheduled, as the forge says it. Absent when the
   // forge can't say, which is in neither On nor Off (#1455).

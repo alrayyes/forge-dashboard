@@ -722,9 +722,10 @@ named. The other filters stay. When a refresh empties the list, a status region
 says so once and focus does not move. The message goes when a row matches again.
 The **Queued** pill shows the pull requests whose row reads Queued. Before the
 row's job list is read that is the server's `queuedOnly`: every unfinished check
-waits for a runner and none has started. With the job list, a check nothing has
-reported, or one held where the forge doesn't say the run is waiting, can sit
-beside the queued one and the row still reads Queued. **Running** leaves Queued
+waits for a runner and none is running. Checks that have already finished don't
+change that. With the job list, a check nothing has reported, or one held where
+the forge doesn't say the run is waiting, can sit beside the queued one and the
+row still reads Queued. **Running** leaves Queued
 rows out, so a pull request with one check running and one queued is under
 Running only, and a row from a server that sends no `queuedOnly` stays under
 Running until its job list is read. A run held for approval counts as Running,

@@ -38,6 +38,7 @@ import {
   type CiPillModel,
   ciPillModel,
   hasFinished,
+  isQueuedRun,
   isRechecking,
 } from './ui/ci-pill-model';
 
@@ -507,6 +508,12 @@ export function rowsToWatch(
     .map(({ forge, fullName }) => ({ kind: 'main_branch', forge, fullName }));
 }
 
+// A row's queuedOnly once a job list is folded into it: the answer its pill
+// draws, so the filter, the chips and the menu pill file the row where the pill
+// reads, whichever way the list moved from the server's answer.
+const queuedByList = ({ status, counts, reportsQueued }: BranchPill) =>
+  status === 'running' && isQueuedRun(reportsQueued, counts);
+
 // The rows read from the run facts the snapshot carries: each row with runs
 // takes the pill, counts and Failing: names from folding the jobs of all its
 // runs, so no row waits for the stream (which watches only a few) to agree
@@ -528,6 +535,7 @@ export function withSnapshotRuns(rows: readonly MainBranch[]): MainBranch[] {
 
     return {
       ...row,
+      queuedOnly: queuedByList({ status, counts, reportsQueued }),
       status,
       checks: counts,
       failingJobs: failing,
@@ -545,17 +553,13 @@ export function withLiveJobs(
 ): MainBranch[] {
   return rows.map((row) => {
     const checks = live.get(branchKey(row));
-    if (!checks) return row;
+    if (!checks?.length) return row;
 
     const { status, counts, failing, reportsQueued } = branchPill(row, checks);
 
     return {
       ...row,
-      // The server's answer holds only until the list says a job runs: a list
-      // can take the fact away, never give it.
-      ...(row.queuedOnly === true && {
-        queuedOnly: status === 'running' && counts.running === 0,
-      }),
+      queuedOnly: queuedByList({ status, counts, reportsQueued }),
       status,
       checks: counts,
       failingJobs: failing,
