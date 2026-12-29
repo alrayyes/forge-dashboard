@@ -18,8 +18,9 @@ with an exclamation mark when something is broken or exposed, and amber when
 every line is a person asking for you or a token running out. With nothing open
 there is no number. Above 99 it reads 99+.
 
-It counts [waiting approvals](when-a-run-is-held-or-doesnt-start.md), missed
-runs and inactive schedules, not listed yet.
+It counts [waiting approvals](when-a-run-is-held-or-doesnt-start.md),
+[deployment reviews](when-a-run-is-held-or-doesnt-start.md#a-deployment-waiting-for-review),
+missed runs and inactive schedules, not listed yet.
 
 ## Marks on rows
 
@@ -41,7 +42,7 @@ and pull requests have none, and neither do leaked secrets.
 
 To drop every other row, open **Filters** and pick **Needs you** under **Show**,
 on **Branches**, **Pull requests**, **Bot pull requests**, or **Issues**. The
-pill shows how many rows are marked. With none, it shows 0 and is dimmed. The
+pill counts the marked rows, and is dimmed at 0. The
 pick is [remembered](remember-your-filters.md): the pull request pages and
 **Issues** share one, and **Branches** has its own.
 

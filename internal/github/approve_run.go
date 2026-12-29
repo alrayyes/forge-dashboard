@@ -39,6 +39,8 @@ func (c *Client) ApproveRun(ctx context.Context, owner, name string, approval da
 		return err
 	}
 	runID := approval.RunID
+	// Taken before the approval: a deployment made after it is a later wait.
+	seen := c.waitingSince(owner+"/"+name, runID)
 	var environments []int64
 	err := c.approveHeldRun(ctx, owner, name, runID)
 	if err != nil {
@@ -53,7 +55,7 @@ func (c *Client) ApproveRun(ctx context.Context, owner, name string, approval da
 	}
 	// What was remembered says the run still waits. The approval is noted
 	// first, so a read still in flight can't store that again.
-	c.requiredChecks.noteApproved(runID, environments)
+	c.requiredChecks.noteApproved(runID, environments, seen)
 	c.requiredChecks.forgetHeldRun(runID)
 	c.dropDeployments(owner + "/" + name)
 

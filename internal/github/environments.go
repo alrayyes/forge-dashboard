@@ -386,6 +386,7 @@ func copyDeployments(row *dashboard.MainBranch, from dashboard.MainBranch) {
 	row.RegistryReleases = from.RegistryReleases
 	row.Environments = from.Environments
 	row.EnvironmentsError = from.EnvironmentsError
+	row.DeploymentApprovals = from.DeploymentApprovals
 }
 
 // deploymentRow is what is kept of one repository's deployments, with the
@@ -401,6 +402,7 @@ func (c *Client) deploymentRow(ctx context.Context, repo graphqlRepo, stop *atom
 	var counted map[string]int
 	row.Environments, counted = c.completeEnvironments(ctx, owner, name, repo.DefaultBranchRef, entry.environments, stop)
 	row.Deployments = c.withBehind(ctx, owner, name, repo.DefaultBranchRef, entry.value, counted, stop)
+	row.DeploymentApprovals = c.deploymentApprovals(ctx, owner, name, entry.waiting, stop)
 	switch {
 	case entry.forbidden:
 		row.EnvironmentsError = dashboard.EnvironmentsForbidden
@@ -457,7 +459,7 @@ func (c *Client) askForReview(ctx context.Context, owner, name string, env *dash
 		}
 	}
 	for _, review := range wait.Environments {
-		if review.Name == env.Name && !c.requiredChecks.environmentApproved(env.Attempt.RunID, review.ID) {
+		if review.Name == env.Name && !c.requiredChecks.environmentApproved(env.Attempt.RunID, review.ID, review.Name, time.Time{}) {
 			attempt := *env.Attempt
 			attempt.State, attempt.CanApprove = dashboard.AttemptApproval, review.CanApprove
 			env.Attempt = &attempt

@@ -301,7 +301,9 @@ notifications; it caches nothing. To turn them on, see
   ago, and a failed deploy shows what is still live, also under **Needs you**
   until the next one succeeds. Without the permission nothing is drawn. An App
   created from Settings asks for **Read and write**, which also lets the board
-  approve a waiting deployment; add it by hand on an older one. See
+  approve a waiting deployment; add it by hand on an older one. A deployment
+  waiting for your review counts under **Needs you**, whatever tag or branch
+  started it. See
   [Read the Branches page](docs/read-the-branches-page.md) and
   [Read the Deployed line](docs/read-the-deployed-line.md).
 - **Optional: included Actions use.** With the **`Administration: Read-only`**

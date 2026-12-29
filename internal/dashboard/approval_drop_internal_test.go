@@ -13,7 +13,10 @@ func approvalRow(forge Forge) PullRequest {
 }
 
 func branchApprovalRow(forge Forge) MainBranch {
-	return MainBranch{Forge: forge, FullName: "o/r", Approval: &Approval{Runs: []ApprovalRun{{RunID: 9}}}}
+	return MainBranch{
+		Forge: forge, FullName: "o/r", Approval: &Approval{Runs: []ApprovalRun{{RunID: 9}}},
+		DeploymentApprovals: []Approval{{Runs: []ApprovalRun{{RunID: 9}}}},
+	}
 }
 
 // A read begun before the approval can land after it, and still list the run.
@@ -70,6 +73,8 @@ func TestApply_AReadBegunBeforeAnApproval_DoesNotBringItBack(t *testing.T) {
 			if !noBranch[name] {
 				require.Len(t, older.snap.MainBranches, 1)
 				assert.Nil(t, older.snap.MainBranches[0].Approval)
+				assert.Empty(t, older.snap.MainBranches[0].DeploymentApprovals)
+				assert.Len(t, later.snap.MainBranches[0].DeploymentApprovals, 1)
 				require.Len(t, later.snap.MainBranches, 1)
 				assert.NotNil(t, later.snap.MainBranches[0].Approval)
 			}
