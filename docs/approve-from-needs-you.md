@@ -22,8 +22,9 @@ opens the panel.
 ## When the line goes
 
 The line goes once GitHub accepts. If it refuses, the line stays and says why.
-You can hide it, and it comes back after a new push. A run you can't approve
-has no line, and neither does anything on Forgejo.
+You can hide it. It comes back after a new push, or, for a deployment from a
+branch or tag, when a new run waits. A run you can't approve has no line, and
+neither does anything on Forgejo.
 
 ## The CI pill
 
