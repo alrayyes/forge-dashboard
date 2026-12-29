@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -22,6 +23,8 @@ const waitingStatus = "waiting"
 // keptReview is a run's last read waiting deployments.
 type keptReview struct {
 	wait dashboard.ReviewWait
+	// repo is the run's "owner/name".
+	repo string
 	// sha is the run's commit, "" where the read didn't know it.
 	sha     string
 	fetched time.Time
@@ -53,7 +56,7 @@ func (c *Client) readReviewWait(ctx context.Context, owner, name, sha string, ru
 		c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
 	}
 	wait := reviewWaitOf(pending, c.approveBlock(ctx, asUser))
-	c.requiredChecks.storeReview(runID, sha, wait, began)
+	c.requiredChecks.storeReview(owner+"/"+name, runID, sha, wait, began)
 
 	return wait, nil
 }
@@ -106,7 +109,7 @@ func (c *Client) keptReviewWait(ctx context.Context, owner, name, sha string, ru
 	wait, err := c.readReviewWait(ctx, owner, name, sha, runID)
 	if err != nil {
 		slog.Debug("github waiting deployments unreadable", "repo", owner+"/"+name, "run", runID, "error", err)
-		c.requiredChecks.storeReview(runID, sha, dashboard.ReviewWait{}, began)
+		c.requiredChecks.storeReview(owner+"/"+name, runID, sha, dashboard.ReviewWait{}, began)
 	}
 
 	return wait, err
@@ -124,11 +127,11 @@ func (r *requiredChecks) cachedReview(runID int64) (dashboard.ReviewWait, bool) 
 }
 
 // storeReview keeps what a read that began at began answered, unless the run
-// has been approved or its commit's answers dropped since.
-func (r *requiredChecks) storeReview(runID int64, sha string, wait dashboard.ReviewWait, began time.Time) {
+// has been approved, or its commit's or repository's answers dropped since.
+func (r *requiredChecks) storeReview(repo string, runID int64, sha string, wait dashboard.ReviewWait, began time.Time) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.approved[runID].last.After(began) || r.dropped[sha].After(began) {
+	if r.approved[runID].last.After(began) || r.dropped[sha].After(began) || r.reposDropped[strings.ToLower(repo)].After(began) {
 		return
 	}
 	if r.reviews == nil {
@@ -139,7 +142,7 @@ func (r *requiredChecks) storeReview(runID int64, sha string, wait dashboard.Rev
 			delete(r.reviews, id)
 		}
 	}
-	r.reviews[runID] = keptReview{wait: wait, sha: sha, fetched: time.Now()}
+	r.reviews[runID] = keptReview{wait: wait, repo: repo, sha: sha, fetched: time.Now()}
 }
 
 // markReviewWaits turns each job of runs that GitHub calls waiting into one
@@ -297,4 +300,15 @@ func (c *Client) PullRequestForHead(ctx context.Context, owner, name, headOwner,
 	}
 
 	return 0, nil
+}
+
+// forgetReviews drops the waits kept for a repository: its deployments moved.
+func (r *requiredChecks) forgetReviews(repo string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	maps.DeleteFunc(r.reviews, func(_ int64, kept keptReview) bool { return strings.EqualFold(kept.repo, repo) })
+	if r.reposDropped == nil {
+		r.reposDropped = map[string]time.Time{}
+	}
+	r.reposDropped[strings.ToLower(repo)] = time.Now()
 }

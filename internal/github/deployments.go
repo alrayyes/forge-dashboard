@@ -36,6 +36,7 @@ type deploymentsEntry struct {
 	value        []dashboard.MainBranchDeployment
 	environments *dashboard.Environments
 	published    []dashboard.PublishedPackage
+	waiting      []waitingDeployment
 	at           time.Time
 	// answered is true once the forge has said anything about the repository.
 	answered, refused, forbidden bool
@@ -255,6 +256,7 @@ func (c *Client) keepDeployments(ctx context.Context, batch []graphqlRepo, answe
 			value:        deploymentsFrom(r.histories),
 			environments: environmentsFrom(r.full, r.page, r.histories),
 			published:    published[r.full],
+			waiting:      waitingDeploymentsOf(r.full, r.page.URL, r.page.Deployments.Nodes),
 			at:           time.Now(),
 			answered:     true,
 		})

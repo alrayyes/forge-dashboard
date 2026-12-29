@@ -386,6 +386,7 @@ func copyDeployments(row *dashboard.MainBranch, from dashboard.MainBranch) {
 	row.RegistryReleases = from.RegistryReleases
 	row.Environments = from.Environments
 	row.EnvironmentsError = from.EnvironmentsError
+	row.DeploymentApprovals = from.DeploymentApprovals
 }
 
 // deploymentRow is what is kept of one repository's deployments, with the
@@ -401,6 +402,7 @@ func (c *Client) deploymentRow(ctx context.Context, repo graphqlRepo, stop *atom
 	var counted map[string]int
 	row.Environments, counted = c.completeEnvironments(ctx, owner, name, repo.DefaultBranchRef, entry.environments, stop)
 	row.Deployments = c.withBehind(ctx, owner, name, repo.DefaultBranchRef, entry.value, counted, stop)
+	row.DeploymentApprovals = c.deploymentApprovals(ctx, owner, name, entry.waiting, stop)
 	switch {
 	case entry.forbidden:
 		row.EnvironmentsError = dashboard.EnvironmentsForbidden
@@ -457,7 +459,7 @@ func (c *Client) askForReview(ctx context.Context, owner, name string, env *dash
 		}
 	}
 	for _, review := range wait.Environments {
-		if review.Name == env.Name && !c.requiredChecks.environmentApproved(env.Attempt.RunID, review.ID) {
+		if review.Name == env.Name && !c.requiredChecks.environmentApproved(env.Attempt.RunID, review.ID, review.Name, time.Time{}) {
 			env.Attempt = c.underReview(*env.Attempt, review, wait)
 
 			return
@@ -469,24 +471,10 @@ func (c *Client) askForReview(ctx context.Context, owner, name string, env *dash
 func (c *Client) underReview(attempt dashboard.DeploymentAttempt, review dashboard.ReviewEnvironment, wait dashboard.ReviewWait) *dashboard.DeploymentAttempt {
 	attempt.State, attempt.CanApprove, attempt.CannotApprove = dashboard.AttemptApproval, review.CanApprove, review.Blocked
 	if review.CanApprove {
-		attempt.Environments = c.environmentsOneApprovalDeploys(attempt.RunID, wait)
+		attempt.Environments = c.approvableEnvironments(attempt.RunID, wait, nil)
 	}
 
 	return &attempt
-}
-
-// environmentsOneApprovalDeploys names, in order, what approving the run
-// reviews: every environment of its wait the owner may approve and hasn't.
-func (c *Client) environmentsOneApprovalDeploys(runID int64, wait dashboard.ReviewWait) []string {
-	var names []string
-	for _, e := range wait.Environments {
-		if e.CanApprove && !c.requiredChecks.environmentApproved(runID, e.ID) {
-			names = append(names, e.Name)
-		}
-	}
-	slices.Sort(names)
-
-	return names
 }
 
 func rateLimited(err error) bool {

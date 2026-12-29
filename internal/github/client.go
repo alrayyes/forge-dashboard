@@ -5834,10 +5834,12 @@ func (c *Client) headWorkflowRuns(ctx context.Context, owner, name, sha string, 
 	c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
 	held, failed := sortWorkflowRuns(runs.WorkflowRuns)
 	since := make(map[int64]time.Time, len(runs.WorkflowRuns))
+	names := make(map[int64]string, len(runs.WorkflowRuns))
 	for _, r := range runs.WorkflowRuns {
 		since[r.GetID()] = r.GetCreatedAt().Time
+		names[r.GetID()] = r.GetName()
 	}
-	answer := heldAnswer{held: len(held) > 0, checks: held, failed: failed, waiting: waitingRuns(runs.WorkflowRuns), started: since}
+	answer := heldAnswer{held: len(held) > 0, checks: held, failed: failed, waiting: waitingRuns(runs.WorkflowRuns), names: names, started: since}
 	c.requiredChecks.storeRuns(sha, answer, began)
 
 	return answer

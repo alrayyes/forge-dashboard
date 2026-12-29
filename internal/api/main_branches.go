@@ -25,11 +25,13 @@ type mainBranchesResponse struct {
 // follow the same ignore list as the pull requests page (#1337). A repo ignored
 // only for issues stays. Failed deployments and approval lines say whether
 // they are hidden.
-func (b boardSettings) mainBranchRows(rows []dashboard.MainBranch) []dashboard.MainBranch {
+func (b boardSettings) mainBranchRows(rows []dashboard.MainBranch, prs []dashboard.PullRequest) []dashboard.MainBranch {
 	out := slices.DeleteFunc(slices.Clone(rows), func(r dashboard.MainBranch) bool {
 		return b.ignored[settings.WebhookDeliveryKey(string(r.Forge), r.FullName)].PRs
 	})
+	listed := pullRequestRuns(prs)
 	for i := range out {
+		out[i].DeploymentApprovals = b.needsYouHides.markDeploymentApprovals(out[i], listed)
 		out[i].Approval = b.needsYouHides.markApproval(out[i].Approval, branchApprovalID(out[i].Branch), out[i].Forge, out[i].FullName)
 		// The snapshot keeps its own deployments as they are.
 		out[i].Deployments = slices.Clone(out[i].Deployments)
@@ -151,7 +153,7 @@ func followedSnapshot(ctx context.Context, deps Deps) (dashboard.Snapshot, []das
 // It reads the board settings, so a caller that may not need the rows calls
 // it late.
 func followedRows(ctx context.Context, deps Deps, snap dashboard.Snapshot) []dashboard.MainBranch {
-	return loadBoardSettings(ctx, deps).mainBranchRows(snap.MainBranches)
+	return loadBoardSettings(ctx, deps).mainBranchRows(snap.MainBranches, snap.PullRequests)
 }
 
 // handleMainBranches serves resolveMainBranchesFor over HTTP.
