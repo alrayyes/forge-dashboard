@@ -1,0 +1,302 @@
+// What the Scheduled runs tab makes of the facts the server sends: each row's
+// state and pill, the order, the filters and what is remembered of them.
+
+import type { Schema } from '#lib/data/api.js';
+import { type CiPillModel, ciPillModel } from '#lib/ui/ci-pill-model.js';
+
+export type ScheduledRow = Schema<'ScheduledWorkflow'>;
+export type ScheduledRead = Schema<'ScheduledWorkflows'>;
+
+// In the order the status sort and the filter pills follow.
+export const SCHEDULE_STATES = [
+  { id: 'failed', label: 'Failing' },
+  { id: 'off', label: 'Turned off' },
+  { id: 'running', label: 'Running' },
+  { id: 'passed', label: 'Passing' },
+  { id: 'cancelled', label: 'Cancelled' },
+  { id: 'skipped', label: 'Skipped' },
+  { id: 'new', label: 'No runs yet' },
+  { id: 'unknown', label: 'Not known' },
+] as const;
+
+export type ScheduleState = (typeof SCHEDULE_STATES)[number]['id'];
+
+export const SCHEDULE_SORTS = [
+  { value: 'status', label: 'Sorted by Status' },
+  { value: 'next', label: 'Sorted by Next run' },
+  { value: 'last', label: 'Sorted by Last run' },
+  { value: 'repo', label: 'Sorted by Repository' },
+] as const;
+
+export type ScheduleSort = (typeof SCHEDULE_SORTS)[number]['value'];
+
+const RUN_STATES: Record<string, ScheduleState> = {
+  failure: 'failed',
+  success: 'passed',
+  running: 'running',
+  queued: 'running',
+  awaitingApproval: 'running',
+  cancelled: 'cancelled',
+  skipped: 'skipped',
+};
+
+export const isOff = (row: ScheduledRow) => row.state.startsWith('disabled');
+
+/** A turned-off workflow is off whatever its last run said. */
+export function scheduleStateOf(row: ScheduledRow): ScheduleState {
+  if (isOff(row)) return 'off';
+  if (row.lastRun) return RUN_STATES[row.lastRun.status] ?? 'unknown';
+  return row.lastRunStatus === 'none' ? 'new' : 'unknown';
+}
+
+type Face = { cls: string; glyph: string; word: string };
+
+const FACES: Record<ScheduleState, Face> = {
+  failed: { cls: 'failure filled', glyph: 'failure', word: 'Failed' },
+  off: { cls: 'cancelled', glyph: 'cancelled', word: 'Turned off' },
+  running: { cls: 'pending', glyph: 'running', word: 'Running' },
+  passed: { cls: 'success filled', glyph: 'success', word: 'Passed' },
+  cancelled: { cls: 'cancelled', glyph: 'cancelled', word: 'Cancelled' },
+  skipped: { cls: 'none', glyph: 'skipped', word: 'Skipped' },
+  new: { cls: 'none', glyph: 'skipped', word: 'No runs yet' },
+  unknown: { cls: 'none', glyph: 'unknown', word: 'Not known' },
+};
+
+// What a run still on its way is called.
+const WAITING_WORDS: Record<string, string> = {
+  queued: 'Queued',
+  awaitingApproval: 'Waiting for approval',
+};
+
+/** The status pill of a row. */
+export function pillOf(row: ScheduledRow): CiPillModel {
+  const state = scheduleStateOf(row);
+  const face = { ...FACES[state] };
+  if (state === 'running')
+    face.word = WAITING_WORDS[row.lastRun?.status ?? ''] ?? face.word;
+  // The one turned off by nobody's choice asks for someone.
+  if (row.state === 'disabledInactivity') face.cls = 'none awaiting';
+  const model = ciPillModel(face);
+  const full = state === 'failed' || state === 'passed';
+  return full ? { ...model, fill: 1 } : model;
+}
+
+export type RowNotes = {
+  line: string | null;
+  box: { message: string; next: string } | null;
+};
+
+function unknownLine(row: ScheduledRow, forge: string): string | null {
+  switch (row.lastRunReason) {
+    case 'notReadYet':
+      return 'Its runs haven’t been read yet.';
+    case 'budget':
+      return `${forge}’s request limit is used up, so its runs couldn’t be read.`;
+    case 'failed':
+      return `${forge} refused or failed the last read of its runs.`;
+    case 'outOfReach':
+      return 'Its last scheduled run is further back than the board looks.';
+    default:
+      return null;
+  }
+}
+
+/** The line or box a row carries to explain itself. */
+export function notesOf(row: ScheduledRow, forge: string): RowNotes {
+  if (row.state === 'disabledInactivity')
+    return {
+      line: null,
+      box: {
+        message: `Turned off by ${forge}`,
+        next: `This repository had no activity for 60 days. Turn the workflow on again on ${forge}.`,
+      },
+    };
+  if (row.state === 'disabledManually')
+    return { line: 'Turned off by hand', box: null };
+  if (row.state === 'disabledFork')
+    return { line: `${forge} turns schedules off in forks.`, box: null };
+  const line =
+    scheduleStateOf(row) === 'unknown' ? unknownLine(row, forge) : null;
+  return { line, box: null };
+}
+
+const DAY = 86_400_000;
+
+export function failingFor(since: string | null, now: number): string | null {
+  if (!since) return null;
+  const days = Math.floor((now - Date.parse(since)) / DAY);
+  if (days < 1) return null;
+  return `Failing for ${days} ${days === 1 ? 'day' : 'days'}`;
+}
+
+/** How long until a time still to come. */
+export function until(iso: string, now: number): string {
+  const minutes = Math.ceil((Date.parse(iso) - now) / 60_000);
+  if (minutes <= 0) return 'due now';
+  if (minutes < 60) return `in ${minutes}m`;
+  const hours = Math.round(minutes / 60);
+  return hours < 48 ? `in ${hours}h` : `in ${Math.round(hours / 24)}d`;
+}
+
+export const lastRunAt = (row: ScheduledRow) =>
+  row.lastRun?.startedAt ?? row.lastRun?.finishedAt ?? null;
+
+export const repoKey = (row: { forge: string; fullName: string }) =>
+  `${row.forge}:${row.fullName}`;
+
+export const rowKey = (row: ScheduledRow) => `${repoKey(row)}:${row.workflow}`;
+
+const time = (iso: string | null | undefined, none: number) =>
+  iso ? Date.parse(iso) : none;
+
+const byRepo = (a: ScheduledRow, b: ScheduledRow) =>
+  a.fullName.localeCompare(b.fullName) ||
+  a.forge.localeCompare(b.forge) ||
+  a.name.localeCompare(b.name);
+
+// Those with no time go last in both directions.
+const byNext = (a: ScheduledRow, b: ScheduledRow) =>
+  time(a.nextRunAt, Number.MAX_SAFE_INTEGER) -
+  time(b.nextRunAt, Number.MAX_SAFE_INTEGER);
+
+// How much a row wants attention: its state's place, with a workflow somebody
+// turned off behind everything.
+function rank(row: ScheduledRow): number {
+  if (isOff(row) && row.state !== 'disabledInactivity')
+    return SCHEDULE_STATES.length;
+  const state = scheduleStateOf(row);
+  return SCHEDULE_STATES.findIndex((s) => s.id === state);
+}
+
+const ORDERS: Record<
+  ScheduleSort,
+  (a: ScheduledRow, b: ScheduledRow) => number
+> = {
+  status: (a, b) => rank(a) - rank(b) || byNext(a, b),
+  next: byNext,
+  last: (a, b) => time(lastRunAt(b), 0) - time(lastRunAt(a), 0),
+  repo: () => 0,
+};
+
+export function sortRuns(
+  rows: ScheduledRow[],
+  sort: ScheduleSort,
+): ScheduledRow[] {
+  return [...rows].sort((a, b) => ORDERS[sort](a, b) || byRepo(a, b));
+}
+
+export type ScheduleFilter = {
+  status: ScheduleState | 'all';
+  forge: string;
+  repo: string;
+  query: string;
+  sort: ScheduleSort;
+};
+
+export const DEFAULT_SCHEDULE_FILTER: ScheduleFilter = {
+  status: 'all',
+  forge: 'all',
+  repo: '',
+  query: '',
+  sort: 'status',
+};
+
+export const isScheduleFiltered = (f: ScheduleFilter) =>
+  f.status !== 'all' || f.forge !== 'all' || f.repo !== '' || f.query !== '';
+
+export function filterRuns(
+  rows: ScheduledRow[],
+  f: ScheduleFilter,
+): ScheduledRow[] {
+  const term = f.query.trim().toLowerCase();
+  return rows.filter(
+    (row) =>
+      (f.status === 'all' || scheduleStateOf(row) === f.status) &&
+      (f.forge === 'all' || row.forge === f.forge) &&
+      (f.repo === '' || repoKey(row) === f.repo) &&
+      `${row.name} ${row.workflow} ${row.fullName}`
+        .toLowerCase()
+        .includes(term),
+  );
+}
+
+/** How many rows each status would show under the other filters. */
+export function stateCounts(
+  rows: ScheduledRow[],
+  f: ScheduleFilter,
+): Record<ScheduleState | 'all', number> {
+  const kept = filterRuns(rows, { ...f, status: 'all' });
+  const counts = Object.fromEntries(
+    SCHEDULE_STATES.map((s) => [s.id, 0]),
+  ) as Record<ScheduleState | 'all', number>;
+  counts.all = kept.length;
+  for (const row of kept) counts[scheduleStateOf(row)] += 1;
+  return counts;
+}
+
+export type RepoOption = {
+  key: string;
+  fullName: string;
+  forge: string;
+  count: number;
+};
+
+/** The repositories the other filters still have rows for. */
+export function repoOptions(
+  rows: ScheduledRow[],
+  f: ScheduleFilter,
+): RepoOption[] {
+  const found = new Map<string, RepoOption>();
+  for (const row of sortRuns(filterRuns(rows, { ...f, repo: '' }), 'repo')) {
+    const key = repoKey(row);
+    const option = found.get(key) ?? {
+      key,
+      fullName: row.fullName,
+      forge: row.forge,
+      count: 0,
+    };
+    option.count += 1;
+    found.set(key, option);
+  }
+  return [...found.values()];
+}
+
+// The saved filters share the Branches page's group, under keys of their own.
+export function scheduleFilterTo(f: ScheduleFilter): Record<string, string> {
+  return {
+    scheduledStatus: f.status,
+    scheduledForge: f.forge,
+    scheduledRepo: f.repo,
+    scheduledSearch: f.query,
+    scheduledSort: f.sort,
+  };
+}
+
+export function scheduleFilterFrom(
+  saved: Record<string, unknown> | undefined,
+): ScheduleFilter {
+  const text = (key: string, fallback: string) => {
+    const value = saved?.[key];
+    return typeof value === 'string' ? value : fallback;
+  };
+  const known = <T extends string>(
+    value: string,
+    list: readonly T[],
+    fallback: T,
+  ) => (list.includes(value as T) ? (value as T) : fallback);
+  return {
+    status: known<ScheduleFilter['status']>(
+      text('scheduledStatus', 'all'),
+      ['all', ...SCHEDULE_STATES.map((s) => s.id)],
+      'all',
+    ),
+    forge: text('scheduledForge', 'all'),
+    repo: text('scheduledRepo', ''),
+    query: text('scheduledSearch', ''),
+    sort: known(
+      text('scheduledSort', 'status'),
+      SCHEDULE_SORTS.map((s) => s.value),
+      'status',
+    ),
+  };
+}

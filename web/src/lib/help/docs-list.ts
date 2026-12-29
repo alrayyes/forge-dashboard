@@ -422,6 +422,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'understand',
   },
   {
+    slug: 'read-the-scheduled-runs-tab',
+    title: 'Read the Scheduled runs tab',
+    description: 'Every scheduled workflow, its last run and its next one.',
+    group: 'understand',
+  },
+  {
     slug: 'read-the-deployed-line',
     title: 'Read the Deployed line',
     description: 'Where a repo is deployed, and what a failed deploy shows.',

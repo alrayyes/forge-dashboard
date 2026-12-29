@@ -1,0 +1,49 @@
+# Read the Scheduled runs tab
+
+The [Branches page](read-the-branches-page.md) has two tabs. **Scheduled runs**
+lists every workflow with a schedule, in every repository you track. It has its
+own address, so you can bookmark it or share it.
+
+## What a row shows
+
+- The repository, the workflow's name, its schedule and its file.
+- **Last run** and **Next run**. Hover or tap a time for the exact date.
+- A status pill.
+- **Open run**, or **Open workflow** when there's no run to open.
+
+The schedule reads in words, such as "Every day at 03:00 UTC". One with no
+plain wording stays as written, with its time zone. Three or more lines read as
+a count, such as "3 schedules".
+
+## The statuses
+
+- **Failed**: the last scheduled run failed. "Failing for 3 days" says since
+  when.
+- **Turned off**: the forge won't run it. GitHub does this by itself after 60
+  days without activity in the repository, and in forks. Someone can also turn
+  it off by hand. Forgejo doesn't say whether a workflow is off.
+- **Running**, or **Queued** or **Waiting for approval** before it starts.
+- **Passed**, **Cancelled** or **Skipped**: how the last run ended.
+- **No runs yet**: the schedule hasn't run.
+- **Not known**: the run couldn't be read. The row says why.
+
+A run that was due and never started isn't flagged.
+
+## Sort, filter and search
+
+**Sort** offers **Status**, **Next run**, **Last run** and **Repository**.
+**Status** puts what's failing first and what you turned off last. Filter by
+**Status**, **Forge** and **Repository**, or search by workflow name, file or
+repository. Press **/** to jump to the search box. Your choices are saved, apart
+from the Branches tab's own.
+
+## When a forge can't be read
+
+A banner names the forge and why: it can't be reached, or its request limit is
+used up. Its rows stay as last read, marked **stale**. A repository whose
+workflows couldn't be listed at all is named too.
+
+## Next
+
+[Read the Branches page](read-the-branches-page.md), or see [Failed scheduled
+runs under Needs you](failed-scheduled-runs-under-needs-you.md).
