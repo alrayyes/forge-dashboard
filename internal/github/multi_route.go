@@ -567,6 +567,13 @@ func (m *Multi) GetReleaseDetails(ctx context.Context, owner, name, tag string) 
 	return t.GetReleaseDetails(ctx, owner, name, tag)
 }
 
+// GetDeploymentHistory implements dashboard.DeploymentHistorian.
+func (m *Multi) GetDeploymentHistory(ctx context.Context, owner, name, environment string) (dashboard.DeploymentHistory, error) {
+	return readFrom(m, owner, name, func(t dashboard.DeploymentHistorian) (dashboard.DeploymentHistory, error) {
+		return t.GetDeploymentHistory(ctx, owner, name, environment)
+	})
+}
+
 // ReadsReleases says every installation can list releases.
 func (m *Multi) ReadsReleases() bool { return true }
 

@@ -264,6 +264,7 @@ The endpoint offers these tools:
 | `get_pull_request_details`        | A pull request's description, comments, reactions, and line comment count.   |
 | `get_issue_details`               | An issue's description, comments and reactions.                              |
 | `get_release_details`             | A published release's title and notes.                                       |
+| `get_deployment_history`          | The recent deployments of one environment.                                   |
 | `list_releases`                   | Every published release and pre-release, filtered, sorted and paged.         |
 | `list_milestones`                 | Every milestone, open and closed, with its due date and issue counts.        |
 | `get_pull_request_checks`         | A pull request's individual CI checks.                                       |

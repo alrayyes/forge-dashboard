@@ -4339,6 +4339,94 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/v1/environments/deployments:
+    get:
+      operationId: getDeploymentHistory
+      summary: List one environment's recent deployments, on demand
+      description: |
+        The newest deployments (at most 30) of one environment of one GitHub
+        repository, newest first. Fetched live on every call, never as part of
+        GET /api/v1/main-branches' snapshot: that reads a repository's newest 50
+        deployments, shared between all its environments.
+
+        One GraphQL query, plus one REST request when the newest deployment is
+        waiting, to see whether it needs a reviewer.
+
+        `at` is when a deployment succeeded or failed, not when a later one
+        replaced it. An abandoned deployment is left out, as is an unfinished
+        one that a newer deployment has passed, and a replaced one that never
+        succeeded. An environment with no deployments, or one that doesn't
+        exist, answers an empty list.
+
+        Only repositories on the board are read; any other answers 404 and the
+        forge isn't asked.
+      tags: [dashboard]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: forge
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/Forge"
+          description: Only `github` has deployments.
+        - name: fullName
+          in: query
+          required: true
+          schema:
+            type: string
+            maxLength: 255
+          description: '"owner/repo", matching a MainBranch.fullName from GET /api/v1/main-branches.'
+        - name: environment
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+          description: Matching an Environment.name from GET /api/v1/main-branches.
+      responses:
+        "200":
+          description: The environment's recent deployments.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeploymentHistory"
+        "400":
+          description: '`environment` was empty or too long, `fullName` wasn''t "owner/repo" or was too long, no credentials are saved for that forge, or that forge has no deployments.'
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie or token was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: "The forge rejected the request as unauthorized: your connection's permissions don't cover reading deployments."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: The repository isn't on your board, or the forge reported it doesn't exist (or isn't visible to this token).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: The forge rate-limited the request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateLimitedError"
+        "502":
+          description: The forge was unreachable, or answered with something this app couldn't classify more specifically.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/releases/details:
     get:
       operationId: getReleaseDetails
@@ -13873,6 +13961,40 @@ components:
             Where the environment is served, as the deployment reports it. Only
             an http or https address without a user name or password is sent,
             and the server never fetches it.
+    DeploymentHistory:
+      type: object
+      required: [environment, more, items]
+      properties:
+        environment:
+          type: string
+        historyUrl:
+          type: string
+          description: Every deployment of the environment, on the forge.
+        more:
+          type: boolean
+          description: True when there are older deployments of the environment than the ones listed.
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeploymentHistoryEntry"
+          description: Newest first.
+    DeploymentHistoryEntry:
+      allOf:
+        - $ref: "#/components/schemas/EnvironmentDeployment"
+        - type: object
+          required: [state, live]
+          properties:
+            state:
+              type: string
+              enum: [success, failed, running, waiting, approval]
+              description: |
+                `running` is queued, pending or in progress, `waiting` is held
+                with nobody to ask, and `approval` waits for a required
+                reviewer. Only the newest deployment can be `running`, `waiting` or
+                `approval`.
+            live:
+              type: boolean
+              description: True for the deployment the environment runs now. At most one is.
     FinishedDeployment:
       allOf:
         - $ref: "#/components/schemas/EnvironmentDeployment"
