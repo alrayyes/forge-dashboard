@@ -51,6 +51,8 @@ type deploymentForge struct {
 	// commits it was asked about.
 	runs     []map[string]any
 	runLists []string
+	// runsDown makes the runs list fail.
+	runsDown bool
 	// during runs once, while a deployments read is being answered.
 	during func()
 }
@@ -64,6 +66,11 @@ func (f *deploymentForge) listRuns(t *testing.T) http.HandlerFunc {
 		defer f.mu.Unlock()
 		sha := r.URL.Query().Get("head_sha")
 		f.runLists = append(f.runLists, sha)
+		if f.runsDown {
+			w.WriteHeader(http.StatusInternalServerError)
+
+			return
+		}
 		runs := []map[string]any{}
 		for _, run := range f.runs {
 			if run["head_sha"] == sha {

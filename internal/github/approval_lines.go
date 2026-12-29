@@ -23,7 +23,7 @@ func (c *Client) approvalOf(ctx context.Context, owner, name, sha string) *dashb
 	}
 	for _, w := range answer.waiting {
 		wait, _ := c.keptReviewWait(ctx, owner, name, sha, w.id)
-		environments := c.approvableEnvironments(w.id, wait)
+		environments := c.approvableEnvironments(w.id, wait, nil)
 		if len(environments) == 0 {
 			continue
 		}
@@ -37,11 +37,12 @@ func (c *Client) approvalOf(ctx context.Context, owner, name, sha string) *dashb
 }
 
 // approvableEnvironments names, in order, the environments of the run's wait
-// that the linked user can approve and hasn't.
-func (c *Client) approvableEnvironments(runID int64, wait dashboard.ReviewWait) []string {
+// that the linked user can approve and hasn't. created is when each one's
+// waiting deployment was created, where that is known.
+func (c *Client) approvableEnvironments(runID int64, wait dashboard.ReviewWait, created map[string]time.Time) []string {
 	var names []string
 	for _, e := range wait.Environments {
-		if e.CanApprove && !c.requiredChecks.environmentApproved(runID, e.ID) {
+		if e.CanApprove && !c.requiredChecks.environmentApproved(runID, e.ID, e.Name, created[e.Name]) {
 			names = append(names, e.Name)
 		}
 	}
@@ -78,6 +79,9 @@ func approvalRun(id int64, name, url, sha, headOwner, owner string, since time.T
 type approvedRun struct {
 	held         time.Time
 	environments map[int64]time.Time
+	// seen is when the newest waiting deployment known at the approval was
+	// created, by environment.
+	seen map[string]time.Time
 	// last is when either was last approved.
 	last time.Time
 }
@@ -85,7 +89,8 @@ type approvedRun struct {
 // noteApproved remembers an approval made just now: GitHub can go on calling
 // the run waiting for a moment, and a line must not come back for it.
 // environments are those reviewed, none when the held run itself was approved.
-func (r *requiredChecks) noteApproved(runID int64, environments []int64) {
+// seen is the run's waiting deployments as known before the approval.
+func (r *requiredChecks) noteApproved(runID int64, environments []int64, seen map[string]time.Time) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.approved == nil {
@@ -109,7 +114,7 @@ func (r *requiredChecks) noteApproved(runID int64, environments []int64) {
 	for _, id := range environments {
 		reviewed[id] = now
 	}
-	run.environments = reviewed
+	run.environments, run.seen = reviewed, seen
 	r.approved[runID] = run
 }
 
@@ -120,9 +125,20 @@ func (r *requiredChecks) heldApproved(runID int64) bool {
 	return time.Since(r.approved[runID].held) <= heldRunsTTL
 }
 
-func (r *requiredChecks) environmentApproved(runID, environment int64) bool {
+// environmentApproved reports whether the approval made just now covers this
+// wait. A deployment newer than those seen then is a later wait of the run. The
+// forge's own times are compared where known, so no clock skew matters.
+func (r *requiredChecks) environmentApproved(runID, environment int64, name string, created time.Time) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	run := r.approved[runID]
+	at := run.environments[environment]
+	if time.Since(at) > heldRunsTTL {
+		return false
+	}
+	if seen, ok := run.seen[name]; ok {
+		at = seen
+	}
 
-	return time.Since(r.approved[runID].environments[environment]) <= heldRunsTTL
+	return !created.After(at)
 }

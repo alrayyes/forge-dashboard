@@ -109,9 +109,9 @@ func TestStoreReview_AReadBegunBeforeAnApproval_IsNotKept(t *testing.T) {
 	t.Parallel()
 	c := NewClient("token", "")
 	began := time.Now()
-	c.requiredChecks.noteApproved(9, []int64{1})
+	c.requiredChecks.noteApproved(9, []int64{1}, nil)
 
-	c.requiredChecks.storeReview(9, "abc", dashboard.ReviewWait{Environments: []dashboard.ReviewEnvironment{{ID: 1, CanApprove: true}}}, began)
+	c.requiredChecks.storeReview("o/a", 9, "abc", dashboard.ReviewWait{Environments: []dashboard.ReviewEnvironment{{ID: 1, CanApprove: true}}}, began)
 
 	_, kept := c.requiredChecks.cachedReview(9)
 	assert.False(t, kept)
@@ -124,7 +124,7 @@ func TestStoreReview_AReadBegunBeforeACheckDelivery_IsNotKept(t *testing.T) {
 	began := time.Now()
 	c.Forget(dashboard.Fact{Kind: dashboard.FactCheck, Commit: "abc"})
 
-	c.requiredChecks.storeReview(9, "abc", dashboard.ReviewWait{}, began)
+	c.requiredChecks.storeReview("o/a", 9, "abc", dashboard.ReviewWait{}, began)
 
 	_, kept := c.requiredChecks.cachedReview(9)
 	assert.False(t, kept)

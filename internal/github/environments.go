@@ -459,7 +459,7 @@ func (c *Client) askForReview(ctx context.Context, owner, name string, env *dash
 		}
 	}
 	for _, review := range wait.Environments {
-		if review.Name == env.Name && !c.requiredChecks.environmentApproved(env.Attempt.RunID, review.ID) {
+		if review.Name == env.Name && !c.requiredChecks.environmentApproved(env.Attempt.RunID, review.ID, review.Name, time.Time{}) {
 			attempt := *env.Attempt
 			attempt.State, attempt.CanApprove = dashboard.AttemptApproval, review.CanApprove
 			env.Attempt = &attempt

@@ -15558,7 +15558,9 @@ components:
           format: int64
         name:
           type: string
-          description: The workflow's name, as the run gives it.
+          description: |
+            The workflow's name, as the run gives it. A deployment's line says
+            "Deployment" when the commit's runs list doesn't name its run.
         url:
           type: string
           description: The run's page on the forge.
