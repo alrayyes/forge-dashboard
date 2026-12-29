@@ -1,0 +1,18 @@
+{
+  "action": "privatized",
+  "repository": {
+    "name": "r",
+    "full_name": "o/r",
+    "owner": {
+      "login": "o"
+    },
+    "default_branch": "main",
+    "visibility": "private",
+    "private": true,
+    "archived": false,
+    "updated_at": "2026-12-29T07:23:45Z"
+  },
+  "sender": {
+    "login": "octocat"
+  }
+}

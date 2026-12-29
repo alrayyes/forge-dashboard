@@ -583,6 +583,10 @@ const factReviewVerdict FactKind = "reviewVerdict"
 // open ones, apart from FactReview.
 const factReviewThread FactKind = "reviewThread"
 
+// factRuleset counts the statements of rulesets apart from those of protection
+// rules (FactBranchRule): they are read from another part of the delivery.
+const factRuleset FactKind = "ruleset"
+
 // pushOutcomes reduces the comparisons of pushes with pull request heads, or
 // with their base commits, to one per push: a push that reaches many pull
 // requests is one piece of evidence, and it differed if any of them did.
@@ -616,6 +620,9 @@ func comparisonKeys(c Comparison) []comparisonKey {
 	}
 	if c.Fact.Thread != "" {
 		return []comparisonKey{{c.Fact.Forge, factReviewThread}}
+	}
+	if c.Fact.Ruleset != 0 {
+		return []comparisonKey{{c.Fact.Forge, factRuleset}}
 	}
 	keys := []comparisonKey{{c.Fact.Forge, c.Fact.Kind}}
 	if c.Fact.byVerdict() {

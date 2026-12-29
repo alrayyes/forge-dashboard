@@ -6,6 +6,12 @@ import (
 	"time"
 )
 
+// A ruleset states the same of each branch it names outright, but only that it
+// requires one up to date: classic protection or another ruleset may require
+// what it doesn't. Its statements are counted apart from protection rules'. A
+// later delivery of a rule or a ruleset that no longer states something takes
+// back what it stated before and no read has compared yet.
+//
 // A protection rule of GitHub states its name, when it changed and, while its
 // required checks are enforced, whether a branch must be up to date with its
 // base before it merges. That is what a pull request row holds as
@@ -29,7 +35,7 @@ const (
 
 // ruleKey says two facts are about the same rule.
 func ruleKey(a, b Fact) bool {
-	return a.Forge == b.Forge && a.Repo == b.Repo && a.Rule == b.Rule
+	return a.Forge == b.Forge && a.Repo == b.Repo && a.Rule == b.Rule && a.Ruleset == b.Ruleset
 }
 
 // comparableRule says whether f states something a read can be set against.
@@ -64,7 +70,12 @@ func (b *board) alreadyComparedRule(f Fact, at time.Time) bool {
 // another answer, which can't be put in order, is forgotten unseen.
 func (b *board) noteRule(c factArrived, at time.Time) {
 	f := c.fact
-	if !comparableRule(f) || b.alreadyComparedRule(f, at) {
+	if !comparableRule(f) {
+		b.withdrawRule(f)
+
+		return
+	}
+	if b.alreadyComparedRule(f, at) {
 		return
 	}
 	same := func(p pendingFact) bool { return p.fact.Kind == FactBranchRule && ruleKey(p.fact, f) }
@@ -81,6 +92,21 @@ func (b *board) noteRule(c factArrived, at time.Time) {
 	}
 	b.keepPending(c, at, same)
 	b.pending[len(b.pending)-1].ambiguous = ambiguous
+}
+
+// withdrawRule drops the statements still to be compared that f, a rule or a
+// ruleset that states nothing, is no older than: of the same rule, or of every
+// branch of the same ruleset.
+func (b *board) withdrawRule(f Fact) {
+	if f.Kind != FactBranchRule || f.Rule == "" && f.Ruleset == 0 {
+		return
+	}
+	b.pending = slices.DeleteFunc(slices.Clone(b.pending), func(p pendingFact) bool {
+		o := p.fact
+
+		return o.Kind == FactBranchRule && o.Forge == f.Forge && o.Repo == f.Repo && o.Ruleset == f.Ruleset &&
+			o.At <= f.At && (f.Rule == "" || o.Rule == f.Rule)
+	})
 }
 
 // compareRule sets the rule against the pull requests a read has that are based

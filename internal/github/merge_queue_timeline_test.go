@@ -55,6 +55,8 @@ func TestReadQueueExit(t *testing.T) {
 		"no reason":             {removal(nil), dashboard.MergeQueueNoReason, true},
 		"one with no name here": {removal("the moon was full"), dashboard.MergeQueueOtherReason, true},
 		"merged is not a drop":  {removal("merged"), "", false},
+		"a queue's failed run":  {removal("failed_checks"), dashboard.MergeQueueChecksFailed, true},
+		"removed by hand":       {removal("manual"), dashboard.MergeQueueRemoved, true},
 		"queued again since":    {map[string]any{"__typename": "AddedToMergeQueueEvent"}, "", false},
 		"never left a queue":    {nil, "", false},
 	} {

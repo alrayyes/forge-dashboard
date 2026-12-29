@@ -1,0 +1,29 @@
+{
+  "action": "created",
+  "alert": {
+    "number": 1,
+    "state": "open",
+    "updated_at": "2026-12-29T07:23:18Z",
+    "security_advisory": {
+      "severity": "high"
+    },
+    "security_vulnerability": {
+      "severity": "high"
+    }
+  },
+  "repository": {
+    "name": "r",
+    "full_name": "o/r",
+    "owner": {
+      "login": "o"
+    },
+    "default_branch": "main",
+    "visibility": "public",
+    "private": false,
+    "archived": false,
+    "updated_at": "2026-12-29T07:22:46Z"
+  },
+  "sender": {
+    "login": "octocat"
+  }
+}

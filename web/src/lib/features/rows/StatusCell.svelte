@@ -203,7 +203,7 @@ values.
           aria-label={openLink.ariaLabel}
         >{openLink.text}<span aria-hidden="true">{" ↗"}</span></a>{/if}{#if approvable}<button
         type="button"
-        class="row-action row-action-outlined row-action-approve"
+        class="row-action row-action-approve"
         aria-haspopup="dialog"
         aria-label={`Approve held runs of ${item.repo}#${item.number}`}
         onclick={(event) => ci.onopen?.(event.currentTarget)}>Approve</button

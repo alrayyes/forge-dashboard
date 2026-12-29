@@ -1,5 +1,19 @@
 # Changelog
 
+## [26.43.0](https://github.com/alrayyes/forge-dashboard/compare/v26.42.0...v26.43.0) (2026-12-29)
+
+
+### Features
+
+* **web:** make Approve the main button on a row waiting for approval ([#9050](https://github.com/alrayyes/forge-dashboard/issues/9050)) ([e1b5007](https://github.com/alrayyes/forge-dashboard/commit/e1b5007e15663d5798273016af35bb29153ab1db))
+
+## [26.42.0](https://github.com/alrayyes/forge-dashboard/compare/v26.41.1...v26.42.0) (2026-12-29)
+
+
+### Features
+
+* **webhooks:** count what a ruleset delivery says a branch requires ([#9043](https://github.com/alrayyes/forge-dashboard/issues/9043)) ([7b86335](https://github.com/alrayyes/forge-dashboard/commit/7b8633544e1b6eb0ce39fda3e0facdcd5b5b8034))
+
 ## [26.41.1](https://github.com/alrayyes/forge-dashboard/compare/v26.41.0...v26.41.1) (2026-12-29)
 
 

@@ -162,11 +162,13 @@ One Go binary serves all of it. `web/` builds to static files that
   doubt (two at one time, or deleted since), and no earlier than the one shown
   before. It is held for a day, so a read begun before the delivery can't take
   it back; a read begun after decides. Pushes are not applied: their tips
-  differed from the read's often enough that the kind is not proven. An alert,
-  a rule and a repository change have no recorded deliveries to prove them, so
-  they keep marking rows and having them read.
-  A ruleset delivery states nothing to compare: the row reads a branch's
-  classic protection and its rulesets' strict status checks.
+  differed from the read's often enough that the kind is not proven. Alerts,
+  protection rules, rulesets and repository changes are counted too, and until
+  the record proves one of them it only marks rows and has them read.
+  A ruleset delivery carries the whole ruleset, but it is one of several things
+  that can require an up-to-date branch. So it states only that requirement, for
+  the branches it names outright, and is counted as a kind of its own
+  (`internal/dashboard/fact_rule.go`).
   A repository row holds its `visibility` (`public`, `private` or `internal`,
   read from the forge's listing). A GitHub `repository` delivery with the
   action `publicized` or `privatized` becomes a visibility fact, naming the
@@ -1147,7 +1149,11 @@ decides nothing, so the wire carries no new field.
 GitHub's rollup stays failed while any run's check failed, and it can lack a
 newer run's checks. So the server also reads the newest check suites and
 fetches the checks of any newer run the rollup left out, then works the state
-and counts out from the newest runs. Checks of other apps past the rollup's
+and counts out from the newest runs. The rollup can also leave out the waiting
+job of a run started by hand, so a waiting check suite, not only a waiting job
+in the rollup, makes the server ask for pending deployments. A default branch
+reads the suites it already has, and a pull request query reads the status of
+the head's newest 10. Checks of other apps past the rollup's
 first 100 are not read, and a run with more than 100 jobs lists the first 100
 and flags the job list as cut short. The flag also holds when the rollup
 counts more checks than it lists, even if the suites it read make up the

@@ -76,6 +76,32 @@ describe('withSnapshotRuns', () => {
     expect(out.failingJobs).toEqual([]);
   });
 
+  // GitHub can leave the job under deployment review out of the list, or give
+  // it as queued, so the server's word stands (#9039).
+  test.each([
+    ['left out', ['success']],
+    ['listed as queued', ['success', 'queued']],
+  ])('a row waiting for approval stays so with its job %s', (_, states) => {
+    const waiting = {
+      ...row('a/one', [run(1, ...states)]),
+      status: 'awaiting_approval' as const,
+    };
+    const [out] = withSnapshotRuns([waiting]);
+    const live = new Map([[branchKey(out), jobs(...states)]]);
+
+    expect(out.status).toBe('awaiting_approval');
+    expect(withLiveJobs([out], live)[0].status).toBe('awaiting_approval');
+  });
+
+  test('a failed job outranks waiting for approval', () => {
+    const waiting = {
+      ...row('a/one', [run(1, 'success', 'failure')]),
+      status: 'awaiting_approval' as const,
+    };
+
+    expect(withSnapshotRuns([waiting])[0].status).toBe('failed');
+  });
+
   test('the other fields and the runs stay on the row', () => {
     const runs = [run(1, 'running')];
     const [out] = withSnapshotRuns([row('a/one', runs)]);

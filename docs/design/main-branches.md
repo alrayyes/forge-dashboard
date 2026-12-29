@@ -107,25 +107,28 @@ unknown one, and a job still going or failed outranks it. A held run beside
 check runs that all passed still reads as Passed on a branch, unlike a pull
 request row: a branch reads as waiting only when its newest commit has no check
 run at all. A held run nobody approves keeps the branch on Waiting for approval
-until the next push. A failed row names its first failing jobs. The status pill
-is a button, as on the pull request pages: it opens the pipeline panel, a side
-panel that lists every job of the branch's newest pipeline with its state and
-how long it took, a link to each job, and for a failed job the step that broke
-and an excerpt of its log around the failure. On Forgejo the list reads no log:
-a failed job's excerpt appears a moment after the panel opens, for the newest
-five failed jobs. The panel also links to the run on the forge, in a new tab;
-when the jobs belong to several runs, [the same rule as a pull request's
-panel](../read-the-pipeline-panel.md) picks one (the newest failed run, else the
-newest running, else the newest waiting, else the newest), except that a failed
-branch with no failed run among them keeps the link to its failure. Escape, the
-close button or a click outside closes it and focus goes back to the pill, and a
-screen reader hears the pill as, for example, "Failed. Open pipeline". The jobs
-are read from the forge when the panel opens, not from the page's snapshot, so
-they are never older than the click, and a read that fails offers Retry. The
-pill has the pull request board's colours but is taller and larger, 32 pixels
-high on a desktop and 44 on a phone, because this page has room and the pill is
-the main control on the row. The "No pipeline" note is plain, not a button,
-since there is no pipeline to open.
+until the next push. A deployment waiting for review is different: the branch
+reads "Waiting for approval" even when every listed check passed, because GitHub
+can leave the waiting job out of its summary. The page keeps that through the
+job list, unless a job failed. A failed row names its first failing jobs. The
+status pill is a button, as on the pull request pages: it opens the pipeline
+panel, a side panel that lists every job of the branch's newest pipeline with
+its state and how long it took, a link to each job, and for a failed job the
+step that broke and an excerpt of its log around the failure. On Forgejo the
+list reads no log: a failed job's excerpt appears a moment after the panel
+opens, for the newest five failed jobs. The panel also links to the run on the
+forge, in a new tab; when the jobs belong to several runs, [the same rule as a
+pull request's panel](../read-the-pipeline-panel.md) picks one (the newest
+failed run, else the newest running, else the newest waiting, else the newest),
+except that a failed branch with no failed run among them keeps the link to its
+failure. Escape, the close button or a click outside closes it and focus goes
+back to the pill, and a screen reader hears the pill as, for example, "Failed.
+Open pipeline". The jobs are read from the forge when the panel opens, not from
+the page's snapshot, so they are never older than the click, and a read that
+fails offers Retry. The pill has the pull request board's colours but is taller
+and larger, 32 pixels high on a desktop and 44 on a phone, because this page has
+room and the pill is the main control on the row. The "No pipeline" note is
+plain, not a button, since there is no pipeline to open.
 
 ## Needs you
 

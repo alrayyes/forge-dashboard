@@ -59,7 +59,22 @@ type webhookRun struct {
 }
 
 type webhookRuleset struct {
-	Target string `json:"target"`
+	ID          int64  `json:"id"`
+	Target      string `json:"target"`
+	Enforcement string `json:"enforcement"`
+	UpdatedAt   string `json:"updated_at"`
+	Conditions  struct {
+		RefName struct {
+			Include []string `json:"include"`
+			Exclude []string `json:"exclude"`
+		} `json:"ref_name"`
+	} `json:"conditions"`
+	Rules []struct {
+		Type       string `json:"type"`
+		Parameters struct {
+			Strict bool `json:"strict_required_status_checks_policy"`
+		} `json:"parameters"`
+	} `json:"rules"`
 }
 
 // webhookBody holds the keys that tell one kind of delivery from another.
@@ -182,7 +197,7 @@ func WebhookChange(body []byte) (dashboard.RepoChange, bool) {
 	case p.Rule != nil:
 		p.addRule(&c)
 	case p.Ruleset != nil:
-		p.Ruleset.addTo(&c)
+		p.Ruleset.addTo(&c, p.Action, p.Repository.DefaultBranch)
 	case p.Ref != "" && p.Before != "" && p.After != "":
 		p.addPush(&c)
 	// Access events are told apart by their body keys: the signature covers
@@ -798,15 +813,51 @@ func repositoryOnly(body []byte) bool {
 	return true
 }
 
-// addTo records a ruleset change. Which branches a ruleset covers takes its
-// conditions to work out, so none is named. The other targets rule nothing a
-// row shows.
-func (r *webhookRuleset) addTo(c *dashboard.RepoChange) {
+// addTo records a ruleset change. The first fact is of the ruleset itself and
+// names no branch, so every row of the repository is read again, and whatever
+// the ruleset stated before is taken back. One more follows for each branch the
+// ruleset now requires to be up to date, to be set against a read. The other
+// targets rule nothing a row shows.
+func (r *webhookRuleset) addTo(c *dashboard.RepoChange, action, defaultBranch string) {
 	switch r.Target {
 	case "tag", "push", "repository":
-	default:
-		addFact(c, dashboard.FactBranchRule, "", "")
+		return
 	}
+	fact := dashboard.Fact{Kind: dashboard.FactBranchRule, Forge: c.Forge, Repo: c.Repo, Ruleset: r.ID, At: unixOf(r.UpdatedAt)}
+	c.Facts = append(c.Facts, fact)
+	if action == "deleted" {
+		return
+	}
+	for _, branch := range r.upToDateBranches(defaultBranch) {
+		fact.Branch, fact.Rule, fact.UpToDate = branch, branch, dashboard.UpToDateRequired
+		c.Facts = append(c.Facts, fact)
+	}
+}
+
+// upToDateBranches are the branches the ruleset names outright and requires to
+// be up to date with their base. A ruleset that doesn't ask states nothing,
+// since classic protection or another ruleset may. Patterns and exclusions
+// would take GitHub's own matching to resolve, so they state nothing either.
+func (r *webhookRuleset) upToDateBranches(defaultBranch string) []string {
+	strict := false
+	for _, rule := range r.Rules {
+		strict = strict || rule.Type == "required_status_checks" && rule.Parameters.Strict
+	}
+	if !strict || r.ID == 0 || r.Enforcement != "active" || len(r.Conditions.RefName.Exclude) > 0 {
+		return nil
+	}
+	var out []string
+	for _, ref := range r.Conditions.RefName.Include {
+		branch, named := strings.CutPrefix(ref, "refs/heads/")
+		if ref == "~DEFAULT_BRANCH" {
+			branch, named = defaultBranch, true
+		}
+		if named && branch != "" && !strings.ContainsAny(branch, `*?[\`) && !slices.Contains(out, branch) {
+			out = append(out, branch)
+		}
+	}
+
+	return out
 }
 
 // Forget implements dashboard.FactForgetter: it drops the remembered answers a

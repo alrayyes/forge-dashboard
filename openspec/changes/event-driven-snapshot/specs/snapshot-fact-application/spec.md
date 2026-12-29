@@ -311,6 +311,21 @@ needs SHALL be given to it as a value.
 - **WHEN** apply is tested
 - **THEN** the tests need only plain values, with no fake forge, store or clock
 
+### Requirement: A ruleset states only the up-to-date requirement it adds
+
+A ruleset fact SHALL state that a branch must be up to date only when the
+ruleset is active, asks for strict status checks, excludes no branch and names
+that branch outright or as the default branch. It SHALL NOT state that a branch
+need not be. Ruleset comparisons SHALL be counted apart from protection rules.
+A later delivery of a rule or ruleset that no longer states a requirement SHALL
+take back the statement no read has compared yet.
+
+#### Scenario: Ruleset deleted before a read
+
+- **WHEN** a ruleset that required an up to date branch is deleted before a read
+  compared it
+- **THEN** nothing is counted for it
+
 ### Requirement: A proven release, advisory or rule fact marks what it reaches doubtful
 
 A release, removed release, advisory or branch rule fact that states the tag,

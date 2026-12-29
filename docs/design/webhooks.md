@@ -523,6 +523,27 @@ answers, nor does one that lacks the repository because a GitHub App
 installation failed. A later `unarchived` delivery forgets the archive and is not
 compared itself.
 
+## Branch protection rules and rulesets
+
+A GitHub `branch_protection_rule` delivery for a rule that names one branch,
+with its checks enforced, states whether that branch must be up-to-date. The
+next complete read of the repository is compared with it, on the pull requests
+into that branch that the read shows as behind.
+
+A `repository_ruleset` delivery carries the whole ruleset. An active one that
+asks for strict status checks states the requirement for each branch it names
+outright, or the default branch. It never states that a branch doesn't need to
+be up-to-date, because a protection rule or another ruleset may require it. A
+ruleset that uses patterns for all its branches, or excludes any, states
+nothing. Its comparisons are counted apart from protection rules', as
+`ruleset`.
+
+A rule or ruleset that is deleted, or no longer asks, takes back a statement
+that no read has compared yet. Either way the delivery still has the rows read.
+The ruleset's rule parameters are read in the shape GitHub documents: none of
+the ruleset deliveries recorded so far required status checks. Forgejo sends no
+delivery for either.
+
 ## Edited titles
 
 An edit that changes the title of a pull request or an issue is remembered the

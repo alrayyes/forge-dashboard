@@ -65,6 +65,23 @@ func TestPotentialNodes_ReadsAnObjectArgumentWhole(t *testing.T) {
 	assert.Equal(t, 10+10*5, potentialNodes(query))
 }
 
+// A run started by hand can be missing from a head's rollup, so every query
+// that reads pull requests reads the head's check suites too.
+func TestPullRequestQueries_ReadTheHeadsCheckSuites(t *testing.T) {
+	t.Parallel()
+
+	appQuery, _ := buildAppRepoQuery([]*ghsdk.Repository{{Name: new("r"), Owner: &ghsdk.User{Login: new("o")}}})
+
+	for name, query := range map[string]string{
+		"viewer repositories": reposQuery,
+		"one repository":      repoQuery,
+		"app batch":           appQuery,
+		"later pages":         pullRequestsPageQuery,
+	} {
+		assert.Contains(t, query, "checkSuites(last: 10)", name)
+	}
+}
+
 // A pull request's check counts come with one check at most, because the
 // checks of every head in every repository would pass the limit: a query that
 // does is refused whole, so no refresh would show anything (#5167).

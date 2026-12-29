@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -124,6 +125,20 @@ func (c *Client) markReviewWaits(ctx context.Context, owner, name, sha string, c
 	}
 }
 
+// commitSuites are a commit's newest check suites.
+type commitSuites struct {
+	Nodes []branchSuite `json:"nodes"`
+}
+
+// waiting reports a suite GitHub calls waiting. Its rollup can leave the
+// waiting job out, as it does for a run started by hand, so the rollup's counts
+// alone don't say that nothing waits.
+func (s *commitSuites) waiting() bool {
+	return s != nil && slices.ContainsFunc(s.Nodes, func(n branchSuite) bool {
+		return strings.EqualFold(n.Status, waitingStatus)
+	})
+}
+
 // waitingRun is a workflow run GitHub calls waiting.
 type waitingRun struct {
 	id  int64
@@ -142,10 +157,10 @@ func waitingRuns(runs []*ghsdk.WorkflowRun) []waitingRun {
 }
 
 // reviewRunURL is the page of the newest run of sha with a deployment waiting
-// for review, or "" when there is none. rollup is sha's: with no waiting job in
-// it, nothing is asked.
-func (c *Client) reviewRunURL(ctx context.Context, owner, name, sha string, rollup *statusCheckRollup) string {
-	if rollup.runsInState("WAITING") == 0 {
+// for review, or "" when there is none. rollup and suites are sha's: with no
+// waiting job or suite in them, nothing is asked.
+func (c *Client) reviewRunURL(ctx context.Context, owner, name, sha string, rollup *statusCheckRollup, suites *commitSuites) string {
+	if rollup.runsInState("WAITING") == 0 && !suites.waiting() {
 		return ""
 	}
 	for _, run := range c.headWorkflowRuns(ctx, owner, name, sha, true).waiting {
@@ -163,7 +178,8 @@ func (c *Client) settleReviewWait(ctx context.Context, pr *dashboard.PullRequest
 	if pr.AwaitingWorkflowApproval || len(p.Commits.Nodes) == 0 || rollupIsOfAnotherCommit(p.Commits.Nodes, p.HeadRefOid) {
 		return
 	}
-	if c.reviewRunURL(ctx, owner, name, p.HeadRefOid, p.Commits.Nodes[0].Commit.StatusCheckRollup) == "" {
+	commit := p.Commits.Nodes[0].Commit
+	if c.reviewRunURL(ctx, owner, name, p.HeadRefOid, commit.StatusCheckRollup, commit.CheckSuites) == "" {
 		return
 	}
 	pr.AwaitingWorkflowApproval, pr.DeploymentWaitOnly = true, true
@@ -182,7 +198,7 @@ func (c *Client) withReviewWaits(ctx context.Context, repos []graphqlRepo) {
 		if ref == nil {
 			continue
 		}
-		ref.reviewRunURL = c.reviewRunURL(ctx, r.Owner.Login, r.Name, ref.Target.OID, ref.Target.StatusCheckRollup)
+		ref.reviewRunURL = c.reviewRunURL(ctx, r.Owner.Login, r.Name, ref.Target.OID, ref.Target.StatusCheckRollup, ref.Target.CheckSuites)
 	}
 }
 
