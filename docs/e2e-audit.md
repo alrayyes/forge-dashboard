@@ -684,6 +684,12 @@ One ticket per group, each doing moves with its own mutation proof:
   `pipeline-run-output-harness.ts`, which now mounts the Issues page and reads
   `useInnerText`. Only the app's header and footer are no longer around the
   page, so the sideways-scroll and axe checks cover the page alone.
+- The move of `pull-request-status-area`: the spec is deleted whole, and no
+  component changed. `web/src/lib/pull-request-status-area.component.ts` holds
+  its tests with their bodies as they were, on the same harness, and finds a row
+  by its title itself, since the harness has no `filter({ has })`. Only the
+  app's header and footer are no longer around the page, so the axe check covers
+  the page alone.
 
 ## Mocks match the spec
 

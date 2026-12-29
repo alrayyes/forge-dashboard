@@ -1,15 +1,72 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { closeMenuItem, openActionsDialog } from './actions-dialog-helper';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { test } from './server-fixture';
+import {
+  allowedActionsFixture,
+  installAllowedActionsStandIn,
+  outputFor,
+} from '../../../tests/allowed-actions-stand-in';
+import { dashboardBody } from '../../../tests/dashboard-body-helper';
+import capabilities from '../../../tests/generated/forge-capabilities.json';
+import {
+  AxeBuilder,
+  expect,
+  Locator,
+  openActionsDialog,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
 
 // #1375: one dedicated place on the row for what a pull request is waiting on
 // or blocked by. The server's `status` fills it; an empty pull request offers
 // Close only, with the reason in that place. The loose note beside a locked
 // Merge is gone.
 // https://github.com/alrayyes/forge-dashboard/issues/1375
+// Moved whole from tests/pull-request-status-area.spec.ts (#5931): the pull
+// request page only reads what a stand-in /api/v1/dashboard answers.
+
+// `forge-health-helper` imports Playwright, so the entry is built here.
+const forgeHealth = (forge: 'github') => ({
+  forge,
+  reachable: true,
+  repoCount: 1,
+  capabilities: { ...capabilities.forges[forge] },
+});
+
+// What tests/fixtures.ts and tests/server-fixture.ts set up for every page: the
+// stand-in for the server's `allowedActions`, the Related section open and the
+// filters left open.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    installAllowedActionsStandIn(allowedActionsFixture, outputFor);
+    localStorage.setItem('related-band-open', 'true');
+    localStorage.setItem('forge-board-filters-open', 'yes');
+    document.documentElement.setAttribute('data-filters-open', '');
+    // The live stream fails, as the aborted request did.
+    window.EventSource = class extends EventTarget {
+      readyState = 2;
+      onerror: ((e: Event) => void) | null = null;
+      constructor() {
+        super();
+        setTimeout(() => {
+          const failure = new Event('error');
+          this.dispatchEvent(failure);
+          this.onerror?.(failure);
+        });
+      }
+      close() {}
+    } as unknown as typeof EventSource;
+  });
+});
+
+// `actions-dialog-helper` imports Playwright too: the part used here.
+async function closeMenuItem(dialog: Locator) {
+  const pill = dialog.locator('#details-state-pill');
+  await pill.click();
+  await expect(pill).toHaveAttribute('aria-expanded', 'true');
+  return dialog.getByRole('menuitem', {
+    name: 'Close pull request',
+    exact: true,
+  });
+}
 
 function pr(number: number, overrides: Record<string, unknown> = {}) {
   return {
@@ -64,10 +121,22 @@ async function open(page: Page, pullRequests: unknown[]) {
   );
 }
 
-const row = (page: Page, title: string) =>
-  page.locator('#pr-rows > .row').filter({
-    has: page.locator('.title-text', { hasText: new RegExp(`\\d ${title}$`) }),
-  });
+// Playwright's `filter({ has })`, which the harness does not have.
+const row = (page: Page, title: string) => {
+  const rows = page.locator('#pr-rows > .row');
+  const own = new RegExp(`\\d ${title}$`);
+  return new Locator(
+    () =>
+      rows
+        .all()
+        .filter((el) =>
+          [...el.querySelectorAll('.title-text')].some((text) =>
+            own.test((text.textContent ?? '').replace(/\s+/g, ' ').trim()),
+          ),
+        ),
+    `row ${title}`,
+  );
+};
 
 test.describe('the status area on a pull request row (#1375)', () => {
   test('an empty pull request offers Close and no Merge, and says why in words', async ({

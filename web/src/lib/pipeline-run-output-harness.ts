@@ -3,8 +3,9 @@
 // dashboard-renovate-rebase-requested.component.ts,
 // pull-request-dependabot-action.component.ts,
 // settings-ignore-issues.component.ts, pr-details-dialog.component.ts,
-// profile-links.component.ts, rebase-requested-behind.component.ts and
-// linked-pull-request-pipeline.component.ts use, over Vitest's browser mode. The
+// profile-links.component.ts, rebase-requested-behind.component.ts,
+// linked-pull-request-pipeline.component.ts and
+// pull-request-status-area.component.ts use, over Vitest's browser mode. The
 // tests moved here from tests/ (#5931) with their bodies as they were: only
 // what `page` means changed. The real pages are
 // mounted with the app's styles; the server is stood in for by `page.route` and
