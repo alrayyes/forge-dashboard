@@ -1,5 +1,13 @@
 # Changelog
 
+## [26.54.0](https://github.com/alrayyes/forge-dashboard/compare/v26.53.0...v26.54.0) (2026-12-29)
+
+
+### Features
+
+* **api:** list every job of a scheduled run ([#9122](https://github.com/alrayyes/forge-dashboard/issues/9122)) ([ff0db37](https://github.com/alrayyes/forge-dashboard/commit/ff0db37fbfa3b05eb42ce998781094e821df37fe))
+* **api:** list schedules GitHub turned off under Needs you ([#9115](https://github.com/alrayyes/forge-dashboard/issues/9115)) ([aea0897](https://github.com/alrayyes/forge-dashboard/commit/aea089735f9026a6d6b51bafb170cbeb06a21fbb))
+
 ## [26.53.0](https://github.com/alrayyes/forge-dashboard/compare/v26.52.0...v26.53.0) (2026-12-29)
 
 
