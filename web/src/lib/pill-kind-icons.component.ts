@@ -35,6 +35,7 @@ const closes = (
   url: `https://example.com/issues/${number}`,
   pageUrl: `/issues.html?issue=github/${REPO}/${number}`,
   state: 'open',
+  kind: 'issue',
   ...over,
 });
 const mention = (
@@ -129,6 +130,21 @@ test("a row's Refs says what the board holds, and nothing when it doesn't know",
     ]),
   ]);
   expect(Object.values(kinds(el))).toEqual(['issue', 'pullRequest', null]);
+});
+
+// Forgejo reads "Fixes #2" from the description, and #2 may be a pull request.
+test('a Closes pill shows the kind the server says, and none without one', () => {
+  const list = [
+    closes(31, { kind: 'pullRequest' }),
+    closes(32, { kind: undefined }),
+  ];
+  const row = host();
+  rows(row, [closingRow('k', REPO, list)]);
+  expect(Object.values(kinds(row))).toEqual(['pullRequest', null]);
+
+  const band = host();
+  fold(band, closingFold('k', REPO, list));
+  expect(Object.values(kinds(band))).toEqual(['pullRequest', null]);
 });
 
 test("the Related band's pills say their target's kind", () => {

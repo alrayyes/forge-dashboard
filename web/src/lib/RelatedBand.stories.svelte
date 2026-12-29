@@ -139,7 +139,7 @@
   name="Pull request, all rows"
   args={{
     band: pullRequestBand(
-      [ticket(138), ticket(131)],
+      [ticket(138, { kind: "issue" }), ticket(131, { kind: "issue" })],
       [ticket(7)],
       [
         ticket(9, { kind: "issue" }),

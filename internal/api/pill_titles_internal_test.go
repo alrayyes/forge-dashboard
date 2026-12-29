@@ -29,6 +29,36 @@ func TestResolveTitles_AMentionedPullRequestGetsItsTitle(t *testing.T) {
 	assert.Empty(t, prs[0].MentionsIssues[1].Title)
 }
 
+// Forgejo's closing keywords are read from the description, so "Fixes #2" may
+// name a pull request. GitHub's closing list holds issues only (#9028).
+func TestResolveTitles_AClosingEntrySaysWhatKindItsTargetIs(t *testing.T) {
+	t.Parallel()
+
+	view := func(forge dashboard.Forge) pullRequestView {
+		pr := dashboard.PullRequest{Forge: forge, Repo: "o/a", Number: 1}
+		for _, n := range []int{2, 3, 4} {
+			pr.ClosesIssues = append(pr.ClosesIssues, dashboard.IssueRef{Repo: "o/a", Number: n})
+		}
+
+		return pullRequestView{PullRequest: pr, ClosesIssues: closingIssues(pr)}
+	}
+	for forge, unheld := range map[dashboard.Forge]string{
+		dashboard.ForgeForgejo: "",
+		dashboard.ForgeGitHub:  "issue",
+	} {
+		prs := []pullRequestView{view(forge)}
+		held := []dashboard.PullRequest{{Forge: forge, Repo: "o/a", Number: 2}}
+		issues := []dashboard.Issue{{Forge: forge, Repo: "o/a", Number: 3}}
+
+		resolveTitles(prs, issues, held)
+
+		got := prs[0].ClosesIssues
+		assert.Equal(t, "pullRequest", got[0].Kind, forge)
+		assert.Equal(t, "issue", got[1].Kind, forge)
+		assert.Equal(t, unheld, got[2].Kind, forge)
+	}
+}
+
 // A mention's address names an issue either way, so the kind of what it points
 // at is said for what the board holds, and only for that (#9028).
 func TestResolveTitles_AMentionSaysWhatKindTheBoardHolds(t *testing.T) {

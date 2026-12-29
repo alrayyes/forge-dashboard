@@ -44,7 +44,10 @@
 
   // Four numbers over two relations: three show, one waits behind "+1".
   const rows = [
-    closingRow("closes", REPO, [issue(12), issue(13, { state: "closed" })]),
+    closingRow("closes", REPO, [
+      issue(12, { kind: "issue" }),
+      issue(13, { state: "closed", kind: "issue" }),
+    ]),
     closingRow("refs", REPO, [
       issue(21, { relation: "refs", kind: "issue" }),
       issue(22, { relation: "refs" }),
