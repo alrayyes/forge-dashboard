@@ -655,7 +655,7 @@ for (const width of [1280, 1920]) {
     const lines = text.clientHeight / one.getBoundingClientRect().height;
     expect(lines).toBeGreaterThan(1.5);
     expect(lines).toBeLessThan(2.5);
-    expect(text.getAttribute('title')).toBe(LONG_TITLE);
+    await expect.poll(() => text.getAttribute('title')).toBe(LONG_TITLE);
     const measured = measure(list);
     for (const r of measured)
       expect(r.titleWidth, r.title).toBeGreaterThanOrEqual(200);

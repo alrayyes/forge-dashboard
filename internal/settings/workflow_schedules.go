@@ -40,11 +40,19 @@ const workflowSchedulesSchema = `
 		run_commit TEXT NOT NULL DEFAULT '',
 		run_started_at INTEGER NOT NULL DEFAULT 0,
 		run_finished_at INTEGER NOT NULL DEFAULT 0,
+		run_created_at INTEGER NOT NULL DEFAULT 0,
 		run_read_at INTEGER NOT NULL DEFAULT 0,
 		run_reason TEXT NOT NULL DEFAULT 'notReadYet',
 		PRIMARY KEY (forge, repo_full_name, workflow)
 	);
 `
+
+// keepRunCreationTimes adds the column for when a run was made to a database
+// made before it existed. The next collection fills it.
+func (s *Store) keepRunCreationTimes(ctx context.Context) error {
+	return s.addColumn(ctx, "workflow_schedules", "run_created_at", "scheduled run creation times",
+		`ALTER TABLE workflow_schedules ADD COLUMN run_created_at INTEGER NOT NULL DEFAULT 0`)
+}
 
 func unixOrZero(t time.Time) int64 {
 	if t.IsZero() {
@@ -107,7 +115,8 @@ func (s *Store) ScheduleReads(ctx context.Context) ([]dashboard.ScheduleRead, er
 func (s *Store) WorkflowSchedules(ctx context.Context) ([]dashboard.StoredSchedule, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT forge, repo_full_name, workflow, name, url, schedules, state, dispatchable, since,
-			run_id, run_status, run_url, run_commit, run_started_at, run_finished_at, run_read_at, run_reason
+			run_id, run_status, run_url, run_commit, run_started_at, run_finished_at, run_read_at, run_reason,
+			run_created_at
 		FROM workflow_schedules ORDER BY forge, repo_full_name, workflow`)
 	if err != nil {
 		return nil, fmt.Errorf("settings: list workflow schedules: %w", err)
@@ -133,9 +142,9 @@ func scanSchedule(rows *sql.Rows) (dashboard.StoredSchedule, error) {
 	var w dashboard.StoredSchedule
 	var run dashboard.ScheduleRun
 	var lines string
-	var since, started, finished, readAt int64
+	var since, started, finished, readAt, created int64
 	err := rows.Scan(&w.Forge, &w.Repo, &w.File, &w.Name, &w.URL, &lines, &w.State, &w.Dispatchable, &since,
-		&run.ID, &run.Status, &run.URL, &run.Commit, &started, &finished, &readAt, &w.RunReason)
+		&run.ID, &run.Status, &run.URL, &run.Commit, &started, &finished, &readAt, &w.RunReason, &created)
 	if err != nil {
 		return w, fmt.Errorf("settings: scan workflow schedule: %w", err)
 	}
@@ -144,7 +153,7 @@ func scanSchedule(rows *sql.Rows) (dashboard.StoredSchedule, error) {
 	}
 	w.Since, w.RunReadAt = fromUnix(since), fromUnix(readAt)
 	if run.ID != 0 {
-		run.StartedAt, run.FinishedAt = fromUnix(started), fromUnix(finished)
+		run.CreatedAt, run.StartedAt, run.FinishedAt = fromUnix(created), fromUnix(started), fromUnix(finished)
 		w.LastRun = &run
 	}
 
@@ -252,9 +261,9 @@ func (s *Store) SaveScheduledLastRun(ctx context.Context, forge dashboard.Forge,
 	}
 	_, err := s.db.ExecContext(ctx, `
 		UPDATE workflow_schedules SET run_id = ?, run_status = ?, run_url = ?, run_commit = ?,
-			run_started_at = ?, run_finished_at = ?, run_read_at = ?, run_reason = ''
+			run_started_at = ?, run_finished_at = ?, run_created_at = ?, run_read_at = ?, run_reason = ''
 		WHERE forge = ? AND repo_full_name = ? AND workflow = ?`,
-		kept.ID, kept.Status, kept.URL, kept.Commit, unixOrZero(kept.StartedAt), unixOrZero(kept.FinishedAt), at.Unix(), forge, repo, file)
+		kept.ID, kept.Status, kept.URL, kept.Commit, unixOrZero(kept.StartedAt), unixOrZero(kept.FinishedAt), unixOrZero(kept.CreatedAt), at.Unix(), forge, repo, file)
 	if err != nil {
 		return fmt.Errorf("settings: save a scheduled run: %w", err)
 	}

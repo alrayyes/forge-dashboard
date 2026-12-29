@@ -502,6 +502,25 @@ The skip trusts the last rollup the server saw. A status posted on a commit that
 had none is left out of its list until a poll or a webhook refresh has counted
 it.
 
+## Deployments
+
+GitHub deployments are a GraphQL query of their own, ten repos each, at most
+every five minutes per repo, or sooner after a deployment delivery. A query asks
+for 50 deployments and 30 releases per repo, about 800 nodes for ten repos, and
+costs about 1 point. GitHub refusing its cost, or timing out on it, has it asked
+again in halves, down to one repo, so a batch of ten costs at most 19 queries.
+No new halving starts after 90 seconds. What else it costs:
+
+- one REST compare per environment whose live commit or branch head moved
+- one GraphQL read for all of a batch's repos together, per hundred
+  deployments, when a shown one is inactive; a deployment that turns out never
+  to have succeeded brings an older one into view, for at most three rounds
+- one REST request per waiting run, to see whether it has a required reviewer,
+  kept for a minute and shared with the checks lists
+
+Reading the rows costs nothing: the API, the page and the MCP tool serve what is
+kept.
+
 ## Time spent on a Forgejo issue
 
 An issue's pop-up reads its timeline for what refers to it, and the timeline

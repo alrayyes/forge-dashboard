@@ -35,6 +35,7 @@ const run = (name: string, conclusion: string) => ({
     finishedAt: new Date().toISOString(),
   },
   failingSince: null,
+  missed: null,
 });
 
 beforeEach(async () => {

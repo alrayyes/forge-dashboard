@@ -203,8 +203,7 @@ var webhookHandlings = dashboard.EventHandlings{
 	{
 		Event: "deployment_status", Actions: []string{"created"},
 		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactDeployment},
-		Reason: "Drops the kept deployments of the repository and fetches it. A deployment that is queued, pending or " +
-			"running fetches nothing: the Deployed line skips it.",
+		Reason: "Reads the repository's deployments again, whatever state the deployment reached.",
 	},
 	{
 		Event: "member", Actions: []string{"edited"},

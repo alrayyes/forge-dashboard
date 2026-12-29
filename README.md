@@ -79,7 +79,7 @@ The pages:
 - **Milestones**. Every milestone of your tracked repositories in one list, with
   its progress and due date. Open ones by due date, an amber edge on the overdue
   and a green one on those with everything closed. Filter by state, due date,
-  forge and search.
+  forge and search. Close or reopen one from its row.
 - **Releases**. Release pull requests waiting to ship, above the releases
   already published.
 - **Release details**. The release notes a release pull request publishes.
@@ -235,8 +235,9 @@ notifications; it caches nothing. To turn them on, see
   [Failed scheduled runs under Needs you](docs/failed-scheduled-runs-under-needs-you.md).
 - **Scheduled workflows.** The server keeps every scheduled workflow with its
   `cron` lines, last scheduled run and next run time, webhook or not, and serves
-  them at `GET /api/v1/scheduled-workflows` and to an AI client. The **Scheduled
-  runs** tab of the Branches page shows it. See
+  them at `GET /api/v1/scheduled-workflows` and to an AI client. It says when a
+  run was due over two hours ago and never started, and sends no notification
+  for that. The **Scheduled runs** tab of the Branches page shows the list. See
   [Read the Scheduled runs tab](docs/read-the-scheduled-runs-tab.md).
 - **Hide what you've seen.** Hide one line under **Needs you**, all of a kind or
   the lot, for good or for 7 days, and restore it later. See
@@ -407,7 +408,8 @@ checks it).
   [which pull requests fix an issue](docs/which-pull-requests-fix-an-issue.md).
 - [Issues: how the page works](docs/design/issues.md): the long reference for
   the Issues page and its API.
-- [Read the Milestones page](docs/read-the-milestones-page.md), and
+- [Read the Milestones page](docs/read-the-milestones-page.md),
+  [close or reopen a milestone](docs/close-or-reopen-a-milestone.md) and
   [Milestones: how the page works](docs/design/milestones.md).
 - [Read the Branches page](docs/read-the-branches-page.md),
   [read its Scheduled runs tab](docs/read-the-scheduled-runs-tab.md),

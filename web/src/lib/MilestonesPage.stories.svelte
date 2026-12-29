@@ -115,6 +115,24 @@
   }}
 />
 
+<!-- Closing asks first, in the row, and says how many issues are open. -->
+<Story
+  name="Asking to close"
+  beforeEach={() => mockFetch(answer(MILESTONES))}
+  play={async ({ canvas }) => {
+    await waitFor(() => expect(rows().length).toBe(3));
+    await userEvent.click(
+      canvas.getByRole("button", { name: "More actions for Overdue one" }),
+    );
+    await userEvent.click(
+      canvas.getByRole("menuitem", { name: "Close milestone" }),
+    );
+    await expect(
+      canvas.getByRole("group", { name: "Confirm closing Overdue one" }),
+    ).toHaveTextContent("3 issues are still open.");
+  }}
+/>
+
 <!-- The Overdue filter keeps only open milestones past their due date. -->
 <Story
   name="Overdue only"

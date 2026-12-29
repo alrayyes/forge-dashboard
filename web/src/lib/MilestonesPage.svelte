@@ -24,6 +24,7 @@
     edgeOf,
     emptyText,
     isDefault,
+    milestoneKey as key,
     PAGE_SIZE,
     progressNote,
     searchRanges,
@@ -37,6 +38,7 @@
   import { watchRowFits } from "./row-fit-watch";
   import Marked from "./ui/Marked.svelte";
   import { openMilestone } from "./milestone-dialog";
+  import MilestoneRowActions from "./MilestoneRowActions.svelte";
 
   // The Milestones page (#8259): every milestone of every tracked repository,
   // open and closed, 25 to a page as the other overviews have. The server
@@ -81,7 +83,19 @@
   const answered = $derived(list.shown?.query.filters ?? filters);
   const rows = $derived<ListedMilestone[]>(data?.milestones ?? []);
   const total = $derived(data?.total ?? 0);
-  const pages = $derived(Math.max(1, Math.ceil(total / PAGE_SIZE)));
+  // Never fewer than the page on screen: closing the only row of the last page
+  // holds it there, and the pager is the way back.
+  const pages = $derived(
+    Math.max(1, data?.page ?? 1, Math.ceil(total / PAGE_SIZE)),
+  );
+  // A refusal whose row the filters have since left out is said above the list.
+  const lost = $derived(
+    list.refused && !rows.some((m) => key(m) === list.refused?.key)
+      ? list.refused.sentence
+      : "",
+  );
+  const refusalOf = (m: ListedMilestone) =>
+    list.refused?.key === key(m) ? list.refused.sentence : "";
   // Read only once the list is ready.
   const counts = $derived(data?.counts);
   const forgeCounts = $derived.by(() => {
@@ -148,11 +162,14 @@
       onOpenLinked,
     });
   }
-  // A click on the row's body is a click on its title. Links, buttons and a
-  // text selection keep their own meaning.
+  // A click on the row's body is a click on its title. Links, buttons, the
+  // row's menu and question, and a text selection keep their own meaning.
   function openFromRow(event: MouseEvent & { currentTarget: HTMLElement }) {
     const target = event.target as HTMLElement;
-    if (target.closest("a, button") || getSelection()?.isCollapsed === false)
+    if (
+      target.closest("a, button, .actions-menu, .mile-ask") ||
+      getSelection()?.isCollapsed === false
+    )
       return;
     // The dialog closes on a click that reaches the page outside it, and this
     // one is still on its way up.
@@ -226,8 +243,6 @@
   }
   const ruledOut = (n: number, pressed: boolean) => pressed && n === 0;
 
-  const key = (m: ListedMilestone) => `${m.forge}/${m.repo}/${m.number}`;
-
   // The dialog's issues and pull requests open on their own pages from here:
   // this page has no pop-ups of its own.
   const onOpenIssue = (item: { forge: string; repo: string; number: number }) =>
@@ -251,6 +266,10 @@
   {:else if list.phase === "error"}
     <p class="note error" role="alert">{list.message}</p>
   {:else if counts}
+    <p class="mile-done" role="status">{list.done}</p>
+    {#if lost}
+      <p class="mile-lost" role="alert">{lost}</p>
+    {/if}
     <section class="board">
       <SectionHeader heading="Milestones" class="milestones-head">
         {#snippet controls()}
@@ -420,8 +439,9 @@
           No milestones yet. They appear here once a tracked repository has one.
         </p>
       {:else}
-        <EmptyResults empty={total === 0} view={emptyView} />
-        {#if total > 0}
+        <!-- A row just closed can be all there is to show. -->
+        <EmptyResults empty={rows.length === 0} view={emptyView} />
+        {#if rows.length > 0}
           <ul class="mile-list" {@attach fitCuts}>
             {#each rows as m (key(m))}
               {const due = $derived(
@@ -431,10 +451,10 @@
               {const countsId = $derived(
                 `milestone-counts-${domSafeId(key(m))}`,
               )}
-              <!-- The row is a pointer shortcut to its title: the title stays
-                   the one control, so the keyboard and screen readers meet no
-                   second button, and a click on the row's own links or on
-                   selected text is left alone. -->
+              <!-- The row is a pointer shortcut to its title, so it is no
+                   control of its own to a keyboard or screen reader. A click
+                   on its link, its Close or Reopen control, its question or
+                   selected text keeps that meaning. -->
               <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
               <li
                 class="mile-row"
@@ -462,7 +482,9 @@
                         <Marked text={m.repo} ranges={marksOf(m.repo)} />
                       </a>
                     </span>
-                    {#if due}
+                    {#if m.state === "closed"}
+                      <span class="mile-closed">Closed</span>
+                    {:else if due}
                       <AttrChip
                         name={due.overdue ? "due overdue" : "due"}
                         label={due.label}
@@ -481,17 +503,27 @@
                     </p>
                   {/if}
                 </div>
-                <div class="mile-progress">
-                  <p class={["mile-counts", { done: note.done }]} id={countsId}>
-                    <span>{note.closed}</span>
-                    {#if note.open}
-                      <span>{note.open}</span>
-                    {/if}
-                  </p>
-                  <div class="milestone-meter" aria-hidden="true">
-                    <span style:width="{note.percent}%"></span>
+                <MilestoneRowActions
+                  {m}
+                  hold={list.hold}
+                  forget={list.forget}
+                  refusal={refusalOf(m)}
+                >
+                  <div class="mile-progress">
+                    <p
+                      class={["mile-counts", { done: note.done }]}
+                      id={countsId}
+                    >
+                      <span>{note.closed}</span>
+                      {#if note.open}
+                        <span>{note.open}</span>
+                      {/if}
+                    </p>
+                    <div class="milestone-meter" aria-hidden="true">
+                      <span style:width="{note.percent}%"></span>
+                    </div>
                   </div>
-                </div>
+                </MilestoneRowActions>
               </li>
             {/each}
           </ul>
@@ -526,6 +558,28 @@
     color: var(--warning);
     background: var(--warning-bg);
   }
+  .mile-done {
+    margin: 0;
+    padding: 0 0 0.75rem;
+    color: var(--ink);
+    font-size: 0.8125rem;
+  }
+  .mile-done:empty {
+    padding: 0;
+  }
+  .mile-lost {
+    margin: 0;
+    padding: 0 0 0.75rem;
+    color: var(--critical);
+    font-size: 0.8125rem;
+    overflow-wrap: anywhere;
+  }
+  /* The card clips to its corners, which would cut the last row's menu off.
+     Lifted only while one is open, as for a locked button's reason (#6408). */
+  section.board:has(:global(.actions-menu-list)) {
+    overflow: visible;
+    min-width: 0;
+  }
   .mile-list {
     list-style: none;
     margin: 0;
@@ -537,9 +591,11 @@
      rows compare. */
   .mile-row {
     display: grid;
+    position: relative;
     grid-template-columns: minmax(0, 1fr) 220px;
+    grid-template-rows: auto 1fr;
     align-items: start;
-    gap: 8px 24px;
+    column-gap: 24px;
     padding: 12px 16px 12px 13px;
     border-left: 3px solid var(--accent);
     border-bottom: 1px solid var(--border);
@@ -619,6 +675,14 @@
     font-weight: 600;
     color: var(--ink);
   }
+  .mile-closed {
+    border: 1px solid var(--border-strong);
+    border-radius: 999px;
+    padding: 1px 8px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--ink-2);
+  }
   .mile-desc {
     margin: 0;
     color: var(--ink-2);
@@ -640,6 +704,11 @@
     }
     .mile-row {
       grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: none;
+    }
+    /* Room for the ⋯ button in the top right. */
+    .mile-row:has(:global(.actions-menu)) :is(.mile-title, .mile-line) {
+      margin-right: 48px;
     }
     /* A 44px box that moves nothing: the margin gives back the padding. The
        repository link comes later, so it stays on top where they overlap. */

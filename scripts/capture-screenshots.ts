@@ -1167,6 +1167,7 @@ const scheduled = (over: Record<string, unknown>) => ({
   lastRunStatus: 'run',
   lastRunReadAt: minutes(2),
   failingSince: null,
+  missed: null,
   ...over,
 });
 const SCHEDULED = {

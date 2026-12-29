@@ -335,7 +335,13 @@ environment: its state (`success` or `failed`), the tag when a tag was
 deployed, the short commit, when it finished and a link to the log. A failed one
 also carries `live`, the earlier successful deployment, so the row can say what
 is still running. Environments are ordered failed first, then by name, and
-capped at ten. Pending, queued and in-progress deployments are skipped.
+capped at ten. Unfinished and abandoned deployments are skipped, so a retry
+leaves a failure where it is. A torn-down environment is left out: its newest
+deployment is destroyed, or inactive with none left active. Inactive doesn't
+tear one down when a newer deployment was abandoned. A success names what is
+live: the newest deployment still active, or failing that the newest replaced
+one that had succeeded. GitHub calls a deployment inactive whether or not it
+ever succeeded, so one with no success status is passed over.
 
 GitHub only. It is read with one batched GraphQL query per refresh, kept for
 five minutes per repo, so a refresh with nothing stale makes no request. It is
@@ -344,12 +350,13 @@ permission to read deployments would otherwise fail the whole read. A refusal is
 remembered for an hour and the row shows nothing meanwhile. The cache is in
 memory. A log link that isn't a web address is dropped.
 
-A `deployment_status` delivery for a finished deployment (anything but queued,
-pending or in progress) drops the kept answer for its repo, refusal included,
-and the repo is read again, so the line moves with the deploy and not after
-the five minutes. It is the `deployment` fact kind. The webhook the dashboard
-makes on each repo subscribes to it; the App's own webhook stays off, so the App
-needs no event.
+A `deployment_status` delivery, in any state, marks the repo's kept answer out of
+date, and the repo is read again, so the row moves with the deploy and not after
+the five minutes. The last answer stays until that read succeeds, and a refusal
+is dropped. A burst of deliveries is one read, by the same debounce as any other
+delivery. It is the `deployment` fact kind. The webhook the dashboard makes on
+each repo subscribes to it; the App's own webhook stays off, so the App needs no
+event.
 
 A failed deployment is also a line on the **Needs you** page. The page builds it
 from the main branches document, every row of it, so it
@@ -365,6 +372,29 @@ one leaves the count out; a missing count is never read as zero. It needs no
 permission beyond reading the repository's contents.
 
 The page shows two environments and "and N more"; a failed one is always shown.
+
+### Environments
+
+`environments` on a branch is the same read, kept as separate facts for each
+environment: `finished`, `live`, `attempt` and `behind`
+([`api/openapi.yaml`](../../api/openapi.yaml)). The server states them and the
+client picks the words. `deployments` is built from the same histories, so the
+Deployed line and the Needs you page follow the rules above.
+
+- A `waiting` attempt is `approval` only when the run's pending deployments
+  name a required reviewer for that environment. GitHub calls a wait timer
+  `waiting` too.
+- A link counts as the run only when it points at the same host and repository,
+  since anyone who can write a deployment status can put any address there. The
+  environment's address is passed on only as `http` or `https` without credentials,
+  and the server never fetches it.
+- A deployment a newer one replaced has `inactive` as its latest status, so
+  whether it succeeded, and when, comes from its success status, read for those
+  alone. When that can't be read it counts as a success with no time.
+- Twenty busy repos in one query have been too much for GitHub, so a query
+  reads ten, and halves, down to one repo, while GitHub refuses or times out on
+  it.
+- A delivery that lands during a read leaves the repo to be read again.
 
 ### Alerts filter
 
