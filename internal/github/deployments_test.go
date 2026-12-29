@@ -57,6 +57,8 @@ type deploymentForge struct {
 
 // listRuns answers the runs of the commit asked about.
 func (f *deploymentForge) listRuns(t *testing.T) http.HandlerFunc {
+	t.Helper()
+
 	return func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
