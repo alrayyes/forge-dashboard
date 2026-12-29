@@ -195,6 +195,34 @@ test('a running row says when its run started', async () => {
   expect(flat(rows()[0])).toContain('Last run started 2 h ago');
 });
 
+test('a missed run has its pill, its box, its filter and its workflow link', async () => {
+  serve({
+    workflows: [
+      failing,
+      row({
+        name: 'Check the backups',
+        workflow: 'backups.yml',
+        state: 'unknown',
+        missed: { lastRunAt: at(-34), firstDueAt: at(-10), dueCount: 1 },
+      }),
+    ],
+  });
+  draw();
+  await expect.poll(() => rows().length).toBe(2);
+  const late = rows()[1];
+  expect(flat(late)).toContain('Missed');
+  expect(flat(late)).toContain('No run since');
+  expect(flat(late)).toContain('It may be turned off in GitHub.');
+  expect(flat(late.querySelector('.sched-act'))).toContain('Open workflow');
+
+  const pill = [...document.querySelectorAll<HTMLElement>('button')].find((b) =>
+    flat(b).startsWith('Missed'),
+  );
+  expect(pill?.dataset.status).toBe('missed');
+  pill?.click();
+  await expect.poll(() => rows().length).toBe(1);
+});
+
 test('loading shows the skeleton and says so', async () => {
   answer = () => new Promise(() => {});
   await draw();

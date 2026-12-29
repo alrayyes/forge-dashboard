@@ -2,6 +2,7 @@
 // state and pill, the order, the filters and what is remembered of them.
 
 import type { Schema } from '#lib/data/api.js';
+import { effectiveZone, formatTime } from '#lib/time.svelte.js';
 import { type CiPillModel, ciPillModel } from '#lib/ui/ci-pill-model.js';
 
 export type ScheduledRow = Schema<'ScheduledWorkflow'>;
@@ -10,6 +11,7 @@ export type ScheduledRead = Schema<'ScheduledWorkflows'>;
 // In the order the status sort and the filter pills follow.
 export const SCHEDULE_STATES = [
   { id: 'failed', label: 'Failing' },
+  { id: 'missed', label: 'Missed' },
   { id: 'off', label: 'Turned off' },
   { id: 'running', label: 'Running' },
   { id: 'passed', label: 'Passing' },
@@ -42,9 +44,13 @@ const RUN_STATES: Record<string, ScheduleState> = {
 
 export const isOff = (row: ScheduledRow) => row.state.startsWith('disabled');
 
-/** A turned-off workflow is off whatever its last run said. */
+/**
+ * A turned-off workflow is off whatever its last run said, and one that missed
+ * a run is missed however the run before it went.
+ */
 export function scheduleStateOf(row: ScheduledRow): ScheduleState {
   if (isOff(row)) return 'off';
+  if (row.missed) return 'missed';
   if (row.lastRun) return RUN_STATES[row.lastRun.status] ?? 'unknown';
   return row.lastRunStatus === 'none' ? 'new' : 'unknown';
 }
@@ -53,6 +59,7 @@ type Face = { cls: string; glyph: string; word: string };
 
 const FACES: Record<ScheduleState, Face> = {
   failed: { cls: 'failure filled', glyph: 'failure', word: 'Failed' },
+  missed: { cls: 'none awaiting', glyph: 'not_started', word: 'Missed' },
   off: { cls: 'cancelled', glyph: 'cancelled', word: 'Turned off' },
   running: { cls: 'pending', glyph: 'running', word: 'Running' },
   passed: { cls: 'success filled', glyph: 'success', word: 'Passed' },
@@ -101,8 +108,43 @@ function unknownLine(row: ScheduledRow, forge: string): string | null {
   }
 }
 
+// The server counts due times up to a limit, which then means that or more.
+const DUE_LIMIT = 1000;
+
+function missedBox(
+  row: ScheduledRow,
+  missed: NonNullable<ScheduledRow['missed']>,
+  forge: string,
+  when: (iso: string) => string,
+): NonNullable<RowNotes['box']> {
+  const { lastRunAt, firstDueAt, dueCount } = missed;
+  const more = dueCount >= DUE_LIMIT ? ' or more' : '';
+  const due =
+    dueCount > 1
+      ? `${dueCount}${more} were due.`
+      : `It was due at ${when(firstDueAt)}.`;
+  // With no state from the forge, turned off can't be ruled out.
+  const off =
+    row.state === 'unknown' ? ` It may be turned off in ${forge}.` : '';
+  return {
+    message: lastRunAt
+      ? `No run since ${when(lastRunAt)}`
+      : 'No scheduled run yet',
+    next: due + off,
+  };
+}
+
 /** The line or box a row carries to explain itself. */
-export function notesOf(row: ScheduledRow, forge: string): RowNotes {
+export function notesOf(
+  row: ScheduledRow,
+  forge: string,
+  now: number = Date.now(),
+  zone: string = effectiveZone(),
+): RowNotes {
+  if (row.missed && !isOff(row)) {
+    const when = (iso: string) => formatTime(iso, zone, now);
+    return { line: null, box: missedBox(row, row.missed, forge, when) };
+  }
   if (row.state === 'disabledInactivity')
     return {
       line: null,

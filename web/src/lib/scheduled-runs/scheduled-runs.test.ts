@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { formatTime } from '#lib/time.svelte.js';
 import {
   DEFAULT_SCHEDULE_FILTER,
   failingFor,
@@ -134,6 +135,91 @@ describe('the pill', () => {
     expect(pill.word).toBe(word);
     expect(pill.classes).toContain(cls);
     expect(pill.fill).toBe(fill as never);
+  });
+});
+
+const missed = (over: Partial<NonNullable<ScheduledRow['missed']>> = {}) => ({
+  lastRunAt: at(-33),
+  firstDueAt: at(-9),
+  dueCount: 1,
+  ...over,
+});
+
+describe('a run that was due and never started', () => {
+  test.each(['success', 'failure'])(
+    'reads as missed whatever its last run said (%s)',
+    (status) => {
+      const late = row({ lastRun: run(status), missed: missed() });
+      expect(scheduleStateOf(late)).toBe('missed');
+      expect(pillOf(late).word).toBe('Missed');
+    },
+  );
+
+  test('one that never ran is missed too', () => {
+    const never = row({
+      lastRun: null,
+      lastRunStatus: 'none',
+      missed: missed({ lastRunAt: null }),
+    });
+    expect(scheduleStateOf(never)).toBe('missed');
+  });
+
+  test('it sorts after the failing rows and has its own filter', () => {
+    const rows = [
+      row({ name: 'ok' }),
+      row({ name: 'late', missed: missed() }),
+      row({ name: 'broken', lastRun: run('failure') }),
+    ];
+    expect(sortRuns(rows, 'status').map((r) => r.name)).toEqual([
+      'broken',
+      'late',
+      'ok',
+    ]);
+    expect(stateCounts(rows, DEFAULT_SCHEDULE_FILTER).missed).toBe(1);
+    expect(
+      filterRuns(rows, { ...DEFAULT_SCHEDULE_FILTER, status: 'missed' }).map(
+        (r) => r.name,
+      ),
+    ).toEqual(['late']);
+    expect(scheduleFilterFrom({ scheduledStatus: 'missed' }).status).toBe(
+      'missed',
+    );
+  });
+
+  // In the reader's locale, so the words around it are what is pinned.
+  const clock = (hours: number) => formatTime(at(hours), 'UTC', NOW);
+  const box = (over: Partial<ScheduledRow>) =>
+    notesOf(row(over), 'GitHub', NOW, 'UTC').box;
+
+  test('says since when, and when it was due', () => {
+    expect(box({ missed: missed() })).toEqual({
+      message: `No run since ${clock(-33)}`,
+      next: `It was due at ${clock(-9)}.`,
+    });
+  });
+
+  test('counts more than one', () => {
+    expect(box({ missed: missed({ dueCount: 3 }) })?.next).toBe('3 were due.');
+    expect(box({ missed: missed({ dueCount: 1000 }) })?.next).toBe(
+      '1000 or more were due.',
+    );
+  });
+
+  test('says so when there never was a run', () => {
+    expect(box({ missed: missed({ lastRunAt: null }) })?.message).toBe(
+      'No scheduled run yet',
+    );
+  });
+
+  test('a forge that can’t say whether it’s off says it may be', () => {
+    expect(
+      notesOf(
+        row({ state: 'unknown', missed: missed() }),
+        'Forgejo',
+        NOW,
+        'UTC',
+      ).box?.next,
+    ).toBe(`It was due at ${clock(-9)}. It may be turned off in Forgejo.`);
   });
 });
 

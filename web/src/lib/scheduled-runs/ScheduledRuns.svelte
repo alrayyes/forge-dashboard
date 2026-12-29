@@ -84,6 +84,7 @@ the live control and what it knows of each forge's health.
 
   const PILL_TONES: Record<ScheduleState, CiFilterStatus> = {
     failed: "failed",
+    missed: "missed",
     off: "cancelled",
     running: "running",
     passed: "passed",
@@ -156,7 +157,8 @@ the live control and what it knows of each forge's health.
 
   // Open run is for a run there is something to see in.
   const opensRun = (row: ScheduledRow) =>
-    row.lastRun !== null && !isOff(row) && scheduleStateOf(row) !== "unknown";
+    row.lastRun !== null &&
+    !["off", "missed", "unknown"].includes(scheduleStateOf(row));
 
   function clear() {
     change({ ...DEFAULT_SCHEDULE_FILTER, sort: filter.sort });
@@ -390,7 +392,7 @@ the live control and what it knows of each forge's health.
         <ul class="mb-list" aria-label="Scheduled runs">
           {#each shown as row (rowKey(row))}
             {const words = $derived(scheduleWords(row.schedules))}
-            {const notes = $derived(notesOf(row, forgeLabelOf(row.forge)))}
+            {const notes = $derived(notesOf(row, forgeLabelOf(row.forge), now))}
             {const last = $derived(lastRunAt(row))}
             {const streak = $derived(failingFor(row.failingSince, now))}
             <li class="mb-row">

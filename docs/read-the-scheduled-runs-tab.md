@@ -19,20 +19,23 @@ a count, such as "3 schedules".
 
 - **Failed**: the last scheduled run failed. "Failing for 3 days" says since
   when.
+- **Missed**: a run was due over two hours ago and never started. The row says
+  since when, and how many were due if more than one. It offers **Open
+  workflow**.
 - **Turned off**: the forge won't run it. GitHub does this by itself after 60
   days without activity in the repository, and in forks. Someone can also turn
-  it off by hand. Forgejo doesn't say whether a workflow is off.
+  it off by hand. Forgejo doesn't say whether a workflow is off, so a missed one
+  there may be.
 - **Running**, or **Queued** or **Waiting for approval** before it starts.
 - **Passed**, **Cancelled** or **Skipped**: how the last run ended.
 - **No runs yet**: the schedule hasn't run.
 - **Not known**: the run couldn't be read. The row says why.
 
-A run that was due and never started isn't flagged.
-
 ## Sort, filter and search
 
 **Sort** offers **Status**, **Next run**, **Last run** and **Repository**.
-**Status** puts what's failing first and what you turned off last. Filter by
+**Status** puts what's failing or missed first and what you turned off last.
+Filter by
 **Status**, **Forge** and **Repository**, or search by workflow name, file or
 repository. Press **/** to jump to the search box. Your choices are saved, apart
 from the Branches tab's own.

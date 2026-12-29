@@ -1186,8 +1186,23 @@ const SCHEDULED = {
       workflow: 'backup.yml',
       name: 'Database backup',
       schedules: [{ cron: '30 1 * * 1-5', timezone: 'Europe/Amsterdam' }],
+      state: 'unknown',
       nextRunAt: minutes(-240),
       lastRun: scheduledRun('success', 660),
+    }),
+    scheduled({
+      forge: 'forgejo',
+      fullName: 'example-org/billing',
+      workflow: 'invoices.yml',
+      name: 'Send invoices',
+      state: 'unknown',
+      nextRunAt: minutes(-840),
+      lastRun: scheduledRun('success', 34 * 60),
+      missed: {
+        lastRunAt: minutes(34 * 60),
+        firstDueAt: minutes(10 * 60),
+        dueCount: 1,
+      },
     }),
     scheduled({
       fullName: 'example-org/web-app',
