@@ -30,7 +30,7 @@ func queueExitReason(sent string) (dashboard.MergeQueueReason, bool) {
 	switch strings.ToUpper(sent) {
 	case "MERGE", "MERGED", "ALREADY_MERGED":
 		return "", false
-	case "CI_FAILURE", "CHECKS_FAILED":
+	case "CI_FAILURE", "CHECKS_FAILED", "FAILED_CHECKS":
 		return dashboard.MergeQueueChecksFailed, true
 	case "CI_TIMEOUT":
 		return dashboard.MergeQueueTimedOut, true
