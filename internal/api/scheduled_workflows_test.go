@@ -181,3 +181,43 @@ func TestMCP_GetScheduledWorkflows(t *testing.T) {
 	require.True(t, ok)
 	assert.Len(t, content["workflows"], 4)
 }
+
+// forgejoListSource is a Forgejo with one repository.
+type forgejoListSource struct{}
+
+func (forgejoListSource) Forge() dashboard.Forge { return dashboard.ForgeForgejo }
+
+func (forgejoListSource) Fetch(context.Context) dashboard.Result {
+	return dashboard.Result{
+		Health: dashboard.ForgeHealth{Forge: dashboard.ForgeForgejo, Reachable: true, RepoCount: 1},
+		Repos:  []dashboard.Repo{{Forge: dashboard.ForgeForgejo, FullName: "o/fj"}},
+	}
+}
+
+func TestScheduledWorkflows_AnIntervalLineKeepsTheOthersNextRun(t *testing.T) {
+	t.Parallel()
+	var deps *api.Deps
+	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeForgejo, forgejoListSource{}, func(d *api.Deps) { deps = d })
+	_, got := record(t, http.MethodGet, srvURL+"/api/v1/dashboard", cookie)
+	require.Equal(t, http.StatusOK, got.status, string(got.body))
+	// Kept after the sign-in: saving a forge's address clears what was read.
+	require.NoError(t, deps.SettingsStore.SaveWorkflowSchedules(t.Context(), dashboard.ForgeForgejo, "o/fj", "h",
+		[]dashboard.WorkflowSchedule{
+			{File: "a.yml", State: dashboard.WorkflowStateUnknown, Schedules: []dashboard.CronLine{{Cron: "@every 1h"}, {Cron: "0 3 * * *"}}},
+			{File: "b.yml", State: dashboard.WorkflowStateUnknown, Schedules: []dashboard.CronLine{{Cron: "@every 1h"}}},
+		}, scheduleReadAt))
+
+	var list listedSchedules
+	require.Eventually(t, func() bool {
+		list = listSchedules(t, srvURL, cookie)
+
+		return len(list.Workflows) == 2
+	}, pollBudget, 10*time.Millisecond)
+
+	a, b := list.Workflows[0], list.Workflows[1]
+	require.NotNil(t, a.NextRunAt)
+	assert.Equal(t, 3, a.NextRunAt.UTC().Hour())
+	assert.Contains(t, a.Schedules[0].Error, "next time can't be worked out")
+	assert.Nil(t, b.NextRunAt)
+	assert.NotEmpty(t, b.Schedules[0].Error)
+}

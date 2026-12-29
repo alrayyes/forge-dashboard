@@ -33,6 +33,11 @@ const (
 	searchDays = 9 * 366
 )
 
+// ErrNextUnknown is for a line that Forgejo runs on an interval, "@every 1h".
+// It is a sound line, but when it is next due depends on when Forgejo started
+// counting, which it doesn't say.
+var ErrNextUnknown = errors.New("this line runs on an interval, so its next time can't be worked out")
+
 var (
 	errFields = errors.New("a cron line has five fields: minute, hour, day of month, month and day of week")
 	errField  = errors.New("a field has a value outside its range or one that can't be read")
@@ -81,23 +86,27 @@ func Parse(line, zone string, dialect Dialect) (Schedule, error) {
 	if dialect == Forgejo {
 		parts, zone = forgejoParts(parts, zone)
 	}
-	if len(parts) != len(fields) {
+	interval := dialect == Forgejo && isInterval(parts)
+	if !interval && len(parts) != len(fields) {
 		return Schedule{}, errFields
 	}
 	location, err := location(zone)
 	if err != nil {
 		return Schedule{}, err
 	}
+	if interval {
+		return Schedule{}, ErrNextUnknown
+	}
 	sets := [5]uint64{}
 	for i, part := range parts {
-		if sets[i], err = parseField(part, fields[i]); err != nil {
+		if sets[i], err = parseField(part, fields[i], dialect); err != nil {
 			return Schedule{}, err
 		}
 	}
 
 	return Schedule{
 		minutes: sets[0], hours: sets[1], days: sets[2], months: sets[3], weekdays: sets[4],
-		anyDay: open(parts[2]), anyWeekday: open(parts[4]),
+		anyDay: open(parts[2], dialect), anyWeekday: open(parts[4], dialect),
 		zone: location, dialect: dialect,
 	}, nil
 }
@@ -141,12 +150,37 @@ func location(zone string) (*time.Location, error) {
 	return loaded, nil
 }
 
-func open(part string) bool { return part == "*" || part == "?" }
+func isInterval(parts []string) bool {
+	if len(parts) != 2 || parts[0] != "@every" {
+		return false
+	}
+	_, err := time.ParseDuration(parts[1])
 
-func parseField(part string, f field) (uint64, error) {
+	return err == nil
+}
+
+func wildcard(span string) bool { return span == "*" || span == "?" }
+
+// open says a field was left open. Forgejo also counts a list with a "*" in
+// it, and a step of one.
+func open(part string, dialect Dialect) bool {
+	if dialect == GitHub {
+		return wildcard(part)
+	}
+	for item := range strings.SplitSeq(part, ",") {
+		span, every, stepped := strings.Cut(item, "/")
+		if step, err := strconv.Atoi(every); wildcard(span) && (!stepped || err == nil && step == 1) {
+			return true
+		}
+	}
+
+	return false
+}
+
+func parseField(part string, f field, dialect Dialect) (uint64, error) {
 	var set uint64
 	for item := range strings.SplitSeq(part, ",") {
-		low, high, step, err := parseItem(item, f)
+		low, high, step, err := parseItem(item, f, dialect)
 		if err != nil {
 			return 0, err
 		}
@@ -159,16 +193,19 @@ func parseField(part string, f field) (uint64, error) {
 }
 
 // parseItem reads one "*", "a", "a-b" item with an optional "/step". "a/step"
-// runs from a to the field's end.
-func parseItem(item string, f field) (low, high, step int, err error) {
+// runs from a to the field's end. Forgejo takes a step of any size, where only
+// the start then matches.
+func parseItem(item string, f field, dialect Dialect) (low, high, step int, err error) {
 	span, every, stepped := strings.Cut(item, "/")
 	step = 1
 	if stepped {
-		if step, err = strconv.Atoi(every); err != nil || step < 1 || step > f.max {
+		if step, err = strconv.Atoi(every); err != nil || step < 1 || dialect == GitHub && step > f.max {
 			return 0, 0, 0, errField
 		}
+		// Past the field's end is all the same, and small enough to add.
+		step = min(step, f.max+1)
 	}
-	if open(span) {
+	if wildcard(span) {
 		return f.min, f.max, step, nil
 	}
 	from, to, ranged := strings.Cut(span, "-")

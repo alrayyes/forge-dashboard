@@ -709,18 +709,21 @@ claimed and not sent.
 
 The list of every scheduled workflow is collected apart from that, so a
 repository with no webhook is covered. Every five minutes
-`Aggregator.CollectSchedules` reads each repository's workflow files on the
-default branch, then each scheduled workflow's newest scheduled run, at the
-same request priority as other background detail. Unchanged files are not read
-again, and GitHub answers an unchanged listing with a free 304. A repository
-with no scheduled workflow is left alone until its default branch's newest
-commit changes, or for an hour on a forge that doesn't name it. What was read is
-kept in `internal/settings`; a read that fails, or is held back for the budget,
-marks the rows and keeps them. GitHub lists a workflow's runs by the
-`schedule` event. Forgejo's list has no such filter, so the newest 150 runs of
-the workflow are searched and an older one is reported as out of reach. Neither
-forge gives the next run: `internal/cronschedule` works it out when asked, with
-each forge's own `cron` rules.
+`Aggregator.CollectSchedules` reads the workflow files on the default branch of
+each repository that isn't ignored for pull requests, then each scheduled
+workflow's newest scheduled run, at the same request priority as other
+background detail. A rate limit refusal ends the asking for that owner until
+the next pass, and three repositories failing in a row ends it for the forge.
+Unchanged files are not read again, and GitHub answers an unchanged listing
+with a free 304. A repository with no scheduled workflow is left alone until
+its default branch's newest commit changes, or for an hour on a forge that
+doesn't name it. What was read is kept in `internal/settings`; a read that
+fails, or is held back for the budget, marks the rows and keeps them. GitHub
+lists a workflow's runs by the `schedule` event. Forgejo's list has no such
+filter, so the newest 150 runs of the workflow are searched and an older one is
+reported as out of reach. Neither forge gives the next run:
+`internal/cronschedule` works it out when asked, with each forge's own `cron`
+rules.
 
 ### Server events
 

@@ -218,7 +218,9 @@ func scheduleLines(stored dashboard.StoredSchedule, now time.Time) ([]scheduleLi
 		line := scheduleLine{Cron: l.Cron, Timezone: l.Timezone}
 		schedule, err := cronschedule.Parse(l.Cron, l.Timezone, dialect)
 		if err != nil {
-			line.Error, unreadable = err.Error(), true
+			line.Error = err.Error()
+			// An interval line has no time to give, and takes none from the others.
+			unreadable = unreadable || !errors.Is(err, cronschedule.ErrNextUnknown)
 		} else if at, ok := schedule.Next(now); ok && (next.IsZero() || at.Before(next)) {
 			next = at
 		}

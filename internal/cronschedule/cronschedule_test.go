@@ -1,6 +1,7 @@
 package cronschedule_test
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -41,6 +42,13 @@ func TestNext(t *testing.T) {
 		{"Forgejo runs a repeated time twice", "30 2 * * *", "Europe/Amsterdam", cronschedule.Forgejo, "2027-10-31T00:30:00Z", "2027-10-31T01:30:00Z"},
 		{"Forgejo takes a shorthand", "@daily", "", cronschedule.Forgejo, "2026-03-01T05:00:00Z", "2026-03-02T00:00:00Z"},
 		{"Forgejo takes a zone in the line", "CRON_TZ=Europe/Amsterdam 0 9 * * *", "", cronschedule.Forgejo, "2026-03-01T00:00:00Z", "2026-03-01T08:00:00Z"},
+		// Forgejo's library sets no limit on a step: only the start matches.
+		{"Forgejo takes a step of the whole field", "0 */24 * * *", "", cronschedule.Forgejo, "2026-03-01T00:00:00Z", "2026-03-02T00:00:00Z"},
+		{"Forgejo takes a step past the field", "*/60 * * * *", "", cronschedule.Forgejo, "2026-03-01T05:00:00Z", "2026-03-01T06:00:00Z"},
+		{"Forgejo takes a step far past the field", "*/90 * * * *", "", cronschedule.Forgejo, "2026-03-01T05:00:00Z", "2026-03-01T06:00:00Z"},
+		{"Forgejo takes the largest step", "5/9223372036854775807 * * * *", "", cronschedule.Forgejo, "2026-03-01T05:00:00Z", "2026-03-01T05:05:00Z"},
+		// A step of one leaves a field open, so the weekday alone decides.
+		{"Forgejo reads */1 as any day", "0 0 */1 * mon", "", cronschedule.Forgejo, "2026-12-29T00:00:00Z", "2027-01-04T00:00:00Z"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -68,6 +76,15 @@ func TestNextOfADateThatNeverComes(t *testing.T) {
 	}
 }
 
+func TestParseOfAnInterval(t *testing.T) {
+	t.Parallel()
+	for _, line := range []string{"@every 1h", "TZ=Europe/Amsterdam @every 1h30m"} {
+		if _, err := cronschedule.Parse(line, "", cronschedule.Forgejo); !errors.Is(err, cronschedule.ErrNextUnknown) {
+			t.Errorf("Parse(%q) = %v, want ErrNextUnknown", line, err)
+		}
+	}
+}
+
 func TestParseRefuses(t *testing.T) {
 	t.Parallel()
 	for name, tt := range map[string]struct {
@@ -86,6 +103,9 @@ func TestParseRefuses(t *testing.T) {
 		"an unknown zone":              {"0 0 * * *", "Mars/Olympus", cronschedule.GitHub},
 		"the server's own zone":        {"0 0 * * *", "Local", cronschedule.GitHub},
 		"a very long line":             {"0 0 * * " + string(make([]byte, 5000)), "", cronschedule.GitHub},
+		"a step past the field":        {"*/90 * * * *", "", cronschedule.GitHub},
+		"an interval that isn't one":   {"@every soon", "", cronschedule.Forgejo},
+		"an interval on GitHub":        {"@every 1h", "", cronschedule.GitHub},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
