@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.45.0](https://github.com/alrayyes/forge-dashboard/compare/v26.44.0...v26.45.0) (2026-12-29)
+
+
+### Features
+
+* close and reopen a milestone ([#9072](https://github.com/alrayyes/forge-dashboard/issues/9072)) ([9f516c8](https://github.com/alrayyes/forge-dashboard/commit/9f516c887688e31c0ee738700a872dcb8aba20b7))
+
 ## [26.44.0](https://github.com/alrayyes/forge-dashboard/compare/v26.43.0...v26.44.0) (2026-12-29)
 
 
