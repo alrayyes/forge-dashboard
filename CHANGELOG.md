@@ -1,5 +1,13 @@
 # Changelog
 
+## [26.52.0](https://github.com/alrayyes/forge-dashboard/compare/v26.51.0...v26.52.0) (2026-12-29)
+
+
+### Features
+
+* **api:** list missed scheduled runs under Needs you ([#9111](https://github.com/alrayyes/forge-dashboard/issues/9111)) ([ac982b7](https://github.com/alrayyes/forge-dashboard/commit/ac982b72b8d5db210ea8d21e9200b0ddce935d78))
+* **web:** rerun a failed scheduled run from its row and Needs you ([#9118](https://github.com/alrayyes/forge-dashboard/issues/9118)) ([e42fbba](https://github.com/alrayyes/forge-dashboard/commit/e42fbbaaaf7820609ef9df5a364bf6f42bd713e9))
+
 ## [26.51.0](https://github.com/alrayyes/forge-dashboard/compare/v26.50.0...v26.51.0) (2026-12-29)
 
 
