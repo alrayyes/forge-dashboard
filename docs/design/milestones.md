@@ -31,6 +31,14 @@ is never read for a request. See [Webhooks](webhooks.md).
 A forge that can't be read is named above the list. The filters, counts and
 list stay as they were for the forges that answered.
 
+## Closing and reopening
+
+The API and the `close_milestone` and `reopen_milestone` AI tools can close or
+reopen a milestone. The page has no button for it. Only the state changes, and
+open issues stay open in the milestone. The new state is stored once the forge
+accepts it, so neither forge needs a read to show it. A refusal says why, such as
+a missing write permission.
+
 ## What a row and the filters mean
 
 - **Overdue** is an open milestone whose due date is before today. **Done** is

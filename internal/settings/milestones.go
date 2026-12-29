@@ -221,6 +221,46 @@ func (s *Store) ApplyMilestoneDelivery(ctx context.Context, m dashboard.RepoMile
 	return nil
 }
 
+// SetMilestoneState stores a close or reopen the forge accepted, without a
+// read: Forgejo sends no webhook for one. A read already running can't undo
+// it. A milestone the list doesn't hold marks the repository to be read, and a
+// repository never read has nothing to store.
+func (s *Store) SetMilestoneState(ctx context.Context, forge dashboard.Forge, repo string, number int, state dashboard.MilestoneState, at time.Time) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("set milestone state: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	res, err := tx.ExecContext(ctx,
+		`UPDATE milestones SET state = ?, updated_at = ?
+		WHERE forge = ? AND repo_full_name = ? AND number = ? AND removed = 0`,
+		string(state), at.UTC(), string(forge), repo, number)
+	if err != nil {
+		return fmt.Errorf("set milestone state: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("set milestone state: %w", err)
+	}
+	if n == 0 {
+		_, err = tx.ExecContext(ctx,
+			`UPDATE milestone_reads SET stale = 1 WHERE forge = ? AND repo_full_name = ?`, string(forge), repo)
+	} else {
+		_, err = tx.ExecContext(ctx,
+			`INSERT OR IGNORE INTO milestone_delivered (forge, repo_full_name, number) VALUES (?, ?, ?)`,
+			string(forge), repo, number)
+	}
+	if err != nil {
+		return fmt.Errorf("set milestone state: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("set milestone state: %w", err)
+	}
+
+	return nil
+}
+
 // Milestones returns every stored milestone, by repository then number.
 func (s *Store) Milestones(ctx context.Context) ([]dashboard.RepoMilestone, error) {
 	rows, err := s.db.QueryContext(ctx,

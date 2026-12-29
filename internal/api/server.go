@@ -575,6 +575,8 @@ func NewMux(deps Deps) http.Handler {
 	mux.Handle("GET /api/v1/milestones/{forge}/{owner}/{repo}/{number}/issues", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handleMilestoneIssues(deps))))
 	mux.Handle("GET /api/v1/releases", auth.RequireAuth(deps.AuthStore)(handleReleasesList(deps)))
 	mux.Handle("GET /api/v1/milestones", auth.RequireAuth(deps.AuthStore)(handleMilestonesList(deps)))
+	mux.Handle("POST /api/v1/milestones/close", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handleMilestoneClose(deps))))
+	mux.Handle("POST /api/v1/milestones/reopen", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handleMilestoneReopen(deps))))
 	mux.Handle("GET /api/v1/releases/details", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindDetails, handleReleaseDetails(deps))))
 	mux.Handle("POST /api/v1/issues/close", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handleIssueClose(deps))))
 	mux.Handle("POST /api/v1/issues/reopen", auth.RequireAuth(deps.AuthStore)(tagKind(apistats.KindUserAction, handleIssueReopen(deps))))

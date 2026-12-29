@@ -11,6 +11,8 @@ const every: Record<Subject, true> = {
   merge: true,
   close: true,
   reopen: true,
+  close_milestone: true,
+  reopen_milestone: true,
   update_branch: true,
   auto_merge: true,
   cancel_auto_merge: true,

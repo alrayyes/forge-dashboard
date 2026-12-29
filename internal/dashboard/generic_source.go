@@ -650,6 +650,16 @@ func (s *GenericSource) CloseIssue(ctx context.Context, owner, name string, numb
 	return nil
 }
 
+// SetMilestoneState implements MilestoneStateSetter at the Source level.
+func (s *GenericSource) SetMilestoneState(ctx context.Context, owner, name string, number int, state MilestoneState) error {
+	setter, ok := s.client.(MilestoneStateSetter)
+	if !ok {
+		return fmt.Errorf("dashboard: %s's client can't close milestones: %w", s.forge, errUnsupportedByClient)
+	}
+
+	return setter.SetMilestoneState(ctx, owner, name, number, state) //nolint:wrapcheck // the client's *ClientError is what callers classify on
+}
+
 // ReopenIssue implements IssueReopener at the Source level.
 func (s *GenericSource) ReopenIssue(ctx context.Context, owner, name string, number int) error {
 	reopener, ok := s.client.(IssueReopener)

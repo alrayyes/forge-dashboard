@@ -1339,7 +1339,10 @@ and the cost are in
   The server keeps the list in SQLite, reads each repository once, applies a
   GitHub `milestone` delivery with no forge read, and re-reads a repository an
   issue event marked stale within a minute or two. Forgejo sends no milestone
-  event, so each of its repositories is also read hourly. A further tool is
+  event, so each of its repositories is also read hourly. A close or reopen made
+  here is written to the stored row once the forge accepts it
+  (`SetMilestoneState`), so neither forge needs a read to show it. A further
+  tool is
   `get_pull_request_checks`, which reads a pull request's individual CI
   checks. It has no HTTP endpoint: the jobs travel on the dashboard stream.
   It spends budget too: 4 REST
@@ -1406,7 +1409,9 @@ and the cost are in
   `POST /api/v1/pull-requests/…` routes the same way. Merge, close and arming
   auto-merge are annotated destructive. `close_issue`,
   `reopen_issue` and `comment_on_issue` run the handlers of
-  `POST /api/v1/issues/close`, `/reopen` and `/comment` the same way, and so do
+  `POST /api/v1/issues/close`, `/reopen` and `/comment` the same way. So do
+  `close_milestone` and `reopen_milestone`
+  (`POST /api/v1/milestones/close` and `/reopen`), and
   `rerun_main_branch_checks` (`POST /api/v1/main-branches/rerun-checks`) and
   `cancel_workflow_run` (`POST /api/v1/checks/cancel-run`). `queue_action` and
   `cancel_queued_action` mirror `POST /api/v1/queued-actions` and
