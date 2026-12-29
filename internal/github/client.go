@@ -1781,6 +1781,15 @@ func forgeErrorKindFromStatus(statusCode int) dashboard.ForgeErrorKind {
 	}
 }
 
+// refusesRunAsItIs says a 403 is about the run and not the caller: GitHub
+// answers a rerun of a running run, or of one over a month old, with 403 too.
+func refusesRunAsItIs(message string) bool {
+	message = strings.ToLower(message)
+
+	return strings.Contains(message, "workflow run is already running") ||
+		strings.Contains(message, "created over a month ago")
+}
+
 // graphqlErrorKind classifies a GraphQL query-level error (an HTTP 200
 // with a populated "errors" array, so there's no status code to key off)
 // by the extension type GitHub's own GraphQL errors carry. Not formally
@@ -5295,6 +5304,9 @@ func (c *Client) restFailure(ctx context.Context, method, path string, resp *ghs
 		var rl *dashboard.RateLimit
 		if errResp.Response != nil {
 			kind = forgeErrorKindFromStatus(errResp.Response.StatusCode)
+			if errResp.Response.StatusCode == http.StatusForbidden && refusesRunAsItIs(errResp.Message) {
+				kind = dashboard.ForgeErrorConflict
+			}
 			rl = c.keepBudget(errResp.Response.Header, ownBudget)
 		}
 		c.recordRequest(ctx, method, path, statusCodeOf(errResp.Response), string(kind), rl)
