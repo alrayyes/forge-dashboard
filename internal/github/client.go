@@ -2012,6 +2012,8 @@ type prCommitNode struct {
 		// Oid says which commit the rollup is of (#1311).
 		Oid               string             `json:"oid"`
 		StatusCheckRollup *statusCheckRollup `json:"statusCheckRollup"`
+		// CheckSuites say whether a run waits that the rollup leaves out.
+		CheckSuites *commitSuites `json:"checkSuites"`
 	} `json:"commit"`
 }
 
@@ -2750,6 +2752,9 @@ query($cursor: String, $since: DateTime) {
                       statusContextCountsByState { state count }
                     }
                   }
+                  checkSuites(last: 10) {
+                    nodes { status }
+                  }
                 }
               }
             }
@@ -2934,6 +2939,9 @@ const appRepoFieldsTemplate = `
                   checkRunCountsByState { state count }
                   statusContextCountsByState { state count }
                 }
+              }
+              checkSuites(last: 10) {
+                nodes { status }
               }
             }
           }
@@ -5012,6 +5020,9 @@ const pullRequestFields = `        number
                   checkRunCountsByState { state count }
                   statusContextCountsByState { state count }
                 }
+              }
+              checkSuites(last: 10) {
+                nodes { status }
               }
             }
           }

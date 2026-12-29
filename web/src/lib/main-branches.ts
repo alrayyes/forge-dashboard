@@ -430,8 +430,22 @@ export function branchPill(
     row.runs,
   );
 
-  return { status, counts, failing, reportsQueued };
+  return {
+    status: keepApproval(row.status, status),
+    counts,
+    failing,
+    reportsQueued,
+  };
 }
+
+// GitHub can leave the job under deployment review out of the job list, so a
+// server's "waiting for approval" outlives what the list folds to, unless a job
+// failed (#9039).
+const keepApproval = (
+  server: MainBranchStatus,
+  folded: MainBranchStatus,
+): MainBranchStatus =>
+  server === 'awaiting_approval' && folded !== 'failed' ? server : folded;
 
 // The pill a branch row draws for what it reads, and the pipeline dialog's
 // header for the jobs it lists, so the two say the same. Null for a branch with
@@ -520,7 +534,7 @@ export function withSnapshotRuns(rows: readonly MainBranch[]): MainBranch[] {
 
     return {
       ...row,
-      status,
+      status: keepApproval(row.status, status),
       checks: counts,
       failingJobs: failing,
       reportsQueued,

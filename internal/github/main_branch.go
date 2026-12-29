@@ -174,9 +174,7 @@ type graphqlCommit struct {
 	StatusCheckRollup *statusCheckRollup `json:"statusCheckRollup"`
 	// CheckSuites are the newest suites of the commit, one per workflow run,
 	// read so withNewestRuns can find a run the rollup leaves out.
-	CheckSuites *struct {
-		Nodes []branchSuite `json:"nodes"`
-	} `json:"checkSuites"`
+	CheckSuites *commitSuites `json:"checkSuites"`
 }
 
 // branchContext is one check run or one legacy commit status.
@@ -273,6 +271,7 @@ func mainBranchFrom(fullName, repoURL string, release *graphqlRelease, ref *grap
 	if rollup == nil {
 		markAwaitingApproval(&row, ref)
 		markStartupFailed(&row, ref)
+		markAwaitingReview(&row, ref)
 
 		return row
 	}
@@ -407,13 +406,14 @@ func markAwaitingApproval(row *dashboard.MainBranch, ref *graphqlBranchRef) {
 	row.RunURL = ref.heldRunURL
 }
 
-// markAwaitingReview gives a running row the awaiting-approval status when one
-// of its runs has a deployment waiting for review. A branch that already failed
-// keeps saying so.
+// markAwaitingReview gives the row the awaiting-approval status when one of its
+// runs has a deployment waiting for review, even if every check GitHub listed
+// has passed. A branch that already failed, or holds its runs, keeps saying so.
 func markAwaitingReview(row *dashboard.MainBranch, ref *graphqlBranchRef) {
-	if ref.reviewRunURL == "" || row.Status != dashboard.MainBranchRunning {
+	if ref.reviewRunURL == "" || row.Status == dashboard.MainBranchFailed || row.Status == dashboard.MainBranchAwaitingApproval {
 		return
 	}
+	row.FinishedAt, row.DurationSeconds = nil, nil
 	row.Status = dashboard.MainBranchAwaitingApproval
 	row.RunURL = ref.reviewRunURL
 	row.AwaitingReview = true
@@ -691,24 +691,32 @@ func (c *Client) uncheckedBranches(ctx context.Context, tracked []graphqlRepo) [
 		if ref.Target.StatusCheckRollup != nil {
 			continue
 		}
-		runURL, held, failed := c.heldBranchRun(ctx, r.Owner.Login, r.Name, ref.Target.OID)
-		if held {
-			ref.heldRunURL = runURL
-			if ref.heldRunURL == "" {
-				ref.heldRunURL = ref.Target.URL + "/checks"
-			}
-
-			continue
-		}
-		if len(failed) > 0 {
-			ref.failedRuns = failed
-
+		if c.waitsOnItsRuns(ctx, r.Owner.Login, r.Name, ref) {
 			continue
 		}
 		unchecked = append(unchecked, branchRepo{owner: r.Owner.Login, name: r.Name, ref: ref})
 	}
 
 	return unchecked
+}
+
+// waitsOnItsRuns reports a newest commit with no rollup that is not finished
+// with: its runs are held, failed to start, or wait for a deployment review. It
+// marks ref with what it found, except the review, which withReviewWaits notes.
+func (c *Client) waitsOnItsRuns(ctx context.Context, owner, name string, ref *graphqlBranchRef) bool {
+	runURL, held, failed := c.heldBranchRun(ctx, owner, name, ref.Target.OID)
+	if held {
+		ref.heldRunURL = cmp.Or(runURL, ref.Target.URL+"/checks")
+
+		return true
+	}
+	if len(failed) > 0 {
+		ref.failedRuns = failed
+
+		return true
+	}
+
+	return c.reviewRunURL(ctx, owner, name, ref.Target.OID, nil, ref.Target.CheckSuites) != ""
 }
 
 // lookup is one repo's walk back: the oids of its newest commits that have a
