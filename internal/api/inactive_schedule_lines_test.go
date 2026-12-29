@@ -93,3 +93,23 @@ func TestNeedsYouHide_AnInactiveWorkflowStaysHiddenUntilItIsTurnedOn(t *testing.
 	assert.False(t, off[0].Hidden)
 	assert.NotEqual(t, id, off[0].HideID)
 }
+
+// A removed workflow, or a reconnected forge, leaves nothing kept, so the one
+// read next is new: its hide must not be the old one's.
+func TestNeedsYouHide_AnInactiveWorkflowAddedAgainIsNotHidden(t *testing.T) {
+	t.Parallel()
+	s := newScheduledServer(t)
+	s.inactive()
+	s.schedule(dashboard.WorkflowDisabledInactivity, true)
+	id := s.inactive()[0].HideID
+	require.Equal(t, http.StatusNoContent, s.post("/api/v1/needs-you/hide", demoHide("inactiveSchedule", id)))
+
+	require.NoError(t, s.store.SaveWorkflowSchedules(t.Context(), dashboard.ForgeGitHub, "demo-lab/portal", "h", nil, day(25, 0)))
+	s.keep(dashboard.WorkflowActive, "0 2 * * *", day(26, 0))
+	s.keep(dashboard.WorkflowDisabledInactivity, "0 2 * * *", day(27, 0))
+
+	off := s.inactive()
+	require.Len(t, off, 1)
+	assert.False(t, off[0].Hidden)
+	assert.NotEqual(t, id, off[0].HideID)
+}

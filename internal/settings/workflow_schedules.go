@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -248,9 +247,13 @@ func saveSchedule(ctx context.Context, tx *sql.Tx, forge dashboard.Forge, repo s
 		forge, repo, wf.File).Scan(&oldLines, &oldState, &oldSince, &turnedOnAt)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
+		// New here, so nothing hidden of a removed one of the same name is it.
+		if !wf.State.TurnedOff() {
+			turnedOnAt = at.Unix()
+		}
 	case err != nil:
 		return err //nolint:wrapcheck // inWriteTx names the step
-	case turnedOn(oldState, wf.State):
+	case oldState.TurnedOff() && !wf.State.TurnedOff():
 		turnedOnAt = at.Unix()
 	case oldLines == string(lines):
 		since = oldSince
@@ -265,13 +268,6 @@ func saveSchedule(ctx context.Context, tx *sql.Tx, forge dashboard.Forge, repo s
 		forge, repo, wf.File, wf.Name, wf.URL, string(lines), wf.State, wf.Dispatchable, since, turnedOnAt)
 
 	return err //nolint:wrapcheck // inWriteTx names the step
-}
-
-// turnedOn says a forge that had turned a workflow off runs it again.
-func turnedOn(before, after dashboard.WorkflowState) bool {
-	off := []dashboard.WorkflowState{dashboard.WorkflowDisabledInactivity, dashboard.WorkflowDisabledManually, dashboard.WorkflowDisabledFork}
-
-	return slices.Contains(off, before) && !slices.Contains(off, after)
 }
 
 // FailWorkflowSchedules implements dashboard.ScheduleStore.
