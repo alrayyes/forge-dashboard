@@ -4,6 +4,12 @@ import {
   milestonesPath,
   readMilestones,
 } from './milestones-read';
+import {
+  type KeptRow,
+  type ListedMilestone,
+  milestoneKey,
+  withKept,
+} from './milestones-view';
 
 // How long typing has to pause before a search is asked for.
 const SEARCH_PAUSE_MS = 250;
@@ -16,7 +22,8 @@ const same = (a: MilestoneQuery, b: MilestoneQuery) =>
 
 /**
  * The page of milestones on screen, read from the server. Only the newest ask
- * is taken, and a read that fails keeps what an earlier one brought.
+ * is taken, and a read that fails keeps what an earlier one brought. A row
+ * closed or reopened here stays until the filters, sort or page change.
  */
 export function createMilestonesList({
   query,
@@ -36,6 +43,9 @@ export function createMilestonesList({
   // What was asked, with its answer. Raw: it is only ever replaced whole.
   let shown = $state.raw<{ query: MilestoneQuery; read: Ready } | null>(null);
   let asked = 0;
+  let kept: KeptRow[] = [];
+  // What was last closed or reopened, in words.
+  let done = $state('');
   let pause: ReturnType<typeof setTimeout> | undefined;
 
   function failed(wanted: MilestoneQuery, why: string) {
@@ -52,7 +62,25 @@ export function createMilestonesList({
       given(page);
   }
 
-  function take(wanted: MilestoneQuery, read: Ready) {
+  // A read for other rows lets go of the ones held.
+  function withHeld(wanted: MilestoneQuery, read: Ready): Ready {
+    if (shown && !same(wanted, shown.query)) {
+      kept = [];
+      done = '';
+    }
+    if (kept.length === 0) return read;
+    // Closing the last row of the last page leaves no such page: the rows held
+    // stay, and the page stays where it was.
+    const gone = read.page !== wanted.page;
+    return {
+      ...read,
+      page: wanted.page,
+      milestones: withKept(gone ? [] : read.milestones, kept),
+    };
+  }
+
+  function take(wanted: MilestoneQuery, answer: Ready) {
+    const read = withHeld(wanted, answer);
     const before = shown?.query.filters.search.trim() ?? '';
     // Kept with the page the server gave, which is the one on screen.
     shown = { query: { ...wanted, page: read.page }, read };
@@ -78,6 +106,33 @@ export function createMilestonesList({
     else failed(wanted, read.message);
   }
 
+  /**
+   * Call before asking the forge to change a row. What it returns takes the
+   * row as it now is, holds its place and reads the list again.
+   */
+  function hold(m: ListedMilestone) {
+    const view = shown;
+    const at =
+      view?.read.milestones.findIndex(
+        (r) => milestoneKey(r) === milestoneKey(m),
+      ) ?? 0;
+    return (row: ListedMilestone, sentence: string) => {
+      // Not if the rows on screen are others by now.
+      if (view && shown && same(view.query, shown.query)) {
+        const others = kept.filter(
+          (k) => milestoneKey(k.row) !== milestoneKey(row),
+        );
+        kept = [...others, { row, at }];
+        const milestones = shown.read.milestones.map((r) =>
+          milestoneKey(r) === milestoneKey(row) ? row : r,
+        );
+        shown = { query: shown.query, read: { ...shown.read, milestones } };
+        done = sentence;
+      }
+      void load();
+    };
+  }
+
   return {
     get phase() {
       return phase;
@@ -88,6 +143,10 @@ export function createMilestonesList({
     get shown() {
       return shown;
     },
+    get done() {
+      return done;
+    },
+    hold,
     load,
     loadAfterPause() {
       supersede();

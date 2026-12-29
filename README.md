@@ -78,7 +78,7 @@ The pages:
 - **Milestones**. Every milestone of your tracked repositories in one list, with
   its progress and due date. Open ones by due date, an amber edge on the overdue
   and a green one on those with everything closed. Filter by state, due date,
-  forge and search.
+  forge and search. Close or reopen one from its row.
 - **Releases**. Release pull requests waiting to ship, above the releases
   already published.
 - **Release details**. The release notes a release pull request publishes.
@@ -403,7 +403,8 @@ checks it).
   [which pull requests fix an issue](docs/which-pull-requests-fix-an-issue.md).
 - [Issues: how the page works](docs/design/issues.md): the long reference for
   the Issues page and its API.
-- [Read the Milestones page](docs/read-the-milestones-page.md), and
+- [Read the Milestones page](docs/read-the-milestones-page.md),
+  [close or reopen a milestone](docs/close-or-reopen-a-milestone.md) and
   [Milestones: how the page works](docs/design/milestones.md).
 - [Read the Branches page](docs/read-the-branches-page.md),
   [filter it](docs/filter-the-branches-page.md),

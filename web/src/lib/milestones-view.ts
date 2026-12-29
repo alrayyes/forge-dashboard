@@ -19,6 +19,29 @@ export type MilestoneFilters = {
   search: string;
 };
 
+export const milestoneKey = (m: ListedMilestone) =>
+  `${m.forge}/${m.repo}/${m.number}`;
+
+/** A row acted on, and the place it had. */
+export type KeptRow = { row: ListedMilestone; at: number };
+
+/**
+ * A read's rows with the ones just closed or reopened still in their places,
+ * whether or not the read's filters pick them now. A read that does have one
+ * has the newer figures.
+ */
+export function withKept(
+  rows: ListedMilestone[],
+  kept: KeptRow[],
+): ListedMilestone[] {
+  const fresh = new Map(rows.map((r) => [milestoneKey(r), r]));
+  const held = new Set(kept.map(({ row }) => milestoneKey(row)));
+  const out = rows.filter((r) => !held.has(milestoneKey(r)));
+  for (const { row, at } of [...kept].sort((a, b) => a.at - b.at))
+    out.splice(at, 0, fresh.get(milestoneKey(row)) ?? row);
+  return out;
+}
+
 /** The same page size as the other overviews. */
 export const PAGE_SIZE = 25;
 
