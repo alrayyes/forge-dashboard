@@ -279,6 +279,9 @@ func (n *needsTally) count(ctx context.Context, deps Deps, in needsInputs) *need
 	failed := failedRuns(in.branches)
 	out.Total += failed
 	out.Urgent += failed
+	approvals := in.board.approvalLines(in.snap.PullRequests, in.branches)
+	out.Total += approvals
+	out.Urgent += approvals
 
 	markPartlyRead(unread, in.snap)
 	for _, list := range needsListOrder {

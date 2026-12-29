@@ -21,12 +21,20 @@ const waitingStatus = "waiting"
 
 // keptReview is a run's last read waiting deployments.
 type keptReview struct {
-	wait    dashboard.ReviewWait
+	wait dashboard.ReviewWait
+	// sha is the run's commit, "" where the read didn't know it.
+	sha     string
 	fetched time.Time
 }
 
 // ReviewWait implements dashboard.ApprovalReader.
 func (c *Client) ReviewWait(ctx context.Context, owner, name string, runID int64) (dashboard.ReviewWait, error) {
+	return c.readReviewWait(ctx, owner, name, "", runID)
+}
+
+// readReviewWait is ReviewWait for a run of the commit sha.
+func (c *Client) readReviewWait(ctx context.Context, owner, name, sha string, runID int64) (dashboard.ReviewWait, error) {
+	began := time.Now()
 	rest, asUser := c.deploymentReviewer()
 	path := fmt.Sprintf("/repos/%s/%s/actions/runs/%d/pending_deployments", owner, name, runID)
 	slog.Debug("github request", "method", http.MethodGet, "url", path)
@@ -45,7 +53,7 @@ func (c *Client) ReviewWait(ctx context.Context, owner, name string, runID int64
 		c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
 	}
 	wait := reviewWaitOf(pending, asUser || !c.appAuthenticated)
-	c.requiredChecks.storeReview(runID, wait)
+	c.requiredChecks.storeReview(runID, sha, wait, began)
 
 	return wait, nil
 }
@@ -67,14 +75,15 @@ func reviewWaitOf(pending []*ghsdk.PendingDeployment, known bool) dashboard.Revi
 // keptReviewWait is ReviewWait kept for heldRunsTTL, for the lists, which are
 // read far more often than a review changes. A read that fails answers with no
 // review, so the job stays queued, and is kept too. The error is that read's.
-func (c *Client) keptReviewWait(ctx context.Context, owner, name string, runID int64) (dashboard.ReviewWait, error) {
+func (c *Client) keptReviewWait(ctx context.Context, owner, name, sha string, runID int64) (dashboard.ReviewWait, error) {
 	if wait, ok := c.requiredChecks.cachedReview(runID); ok {
 		return wait, nil
 	}
-	wait, err := c.ReviewWait(ctx, owner, name, runID)
+	began := time.Now()
+	wait, err := c.readReviewWait(ctx, owner, name, sha, runID)
 	if err != nil {
 		slog.Debug("github waiting deployments unreadable", "repo", owner+"/"+name, "run", runID, "error", err)
-		c.requiredChecks.storeReview(runID, dashboard.ReviewWait{})
+		c.requiredChecks.storeReview(runID, sha, dashboard.ReviewWait{}, began)
 	}
 
 	return wait, err
@@ -91,9 +100,14 @@ func (r *requiredChecks) cachedReview(runID int64) (dashboard.ReviewWait, bool) 
 	return kept.wait, true
 }
 
-func (r *requiredChecks) storeReview(runID int64, wait dashboard.ReviewWait) {
+// storeReview keeps what a read that began at began answered, unless the run
+// has been approved or its commit's answers dropped since.
+func (r *requiredChecks) storeReview(runID int64, sha string, wait dashboard.ReviewWait, began time.Time) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.approved[runID].last.After(began) || r.dropped[sha].After(began) {
+		return
+	}
 	if r.reviews == nil {
 		r.reviews = map[int64]keptReview{}
 	}
@@ -102,7 +116,7 @@ func (r *requiredChecks) storeReview(runID int64, wait dashboard.ReviewWait) {
 			delete(r.reviews, id)
 		}
 	}
-	r.reviews[runID] = keptReview{wait: wait, fetched: time.Now()}
+	r.reviews[runID] = keptReview{wait: wait, sha: sha, fetched: time.Now()}
 }
 
 // markReviewWaits turns each job of runs that GitHub calls waiting into one
@@ -114,7 +128,7 @@ func (c *Client) markReviewWaits(ctx context.Context, owner, name, sha string, c
 		if runID == 0 {
 			continue
 		}
-		wait, _ := c.keptReviewWait(ctx, owner, name, runID)
+		wait, _ := c.keptReviewWait(ctx, owner, name, sha, runID)
 		if len(wait.Environments) == 0 {
 			continue
 		}
@@ -141,15 +155,21 @@ func (s *commitSuites) waiting() bool {
 
 // waitingRun is a workflow run GitHub calls waiting.
 type waitingRun struct {
-	id  int64
-	url string
+	id        int64
+	url       string
+	name      string
+	headOwner string
+	since     time.Time
 }
 
 func waitingRuns(runs []*ghsdk.WorkflowRun) []waitingRun {
 	var waiting []waitingRun
 	for _, r := range runs {
 		if r.GetStatus() == waitingStatus {
-			waiting = append(waiting, waitingRun{id: r.GetID(), url: r.GetHTMLURL()})
+			waiting = append(waiting, waitingRun{
+				id: r.GetID(), url: r.GetHTMLURL(), name: r.GetName(),
+				headOwner: r.GetHeadRepository().GetOwner().GetLogin(), since: r.GetCreatedAt().Time,
+			})
 		}
 	}
 
@@ -164,12 +184,31 @@ func (c *Client) reviewRunURL(ctx context.Context, owner, name, sha string, roll
 		return ""
 	}
 	for _, run := range c.headWorkflowRuns(ctx, owner, name, sha, true).waiting {
-		if wait, _ := c.keptReviewWait(ctx, owner, name, run.id); len(wait.Environments) > 0 {
+		if wait, _ := c.keptReviewWait(ctx, owner, name, sha, run.id); len(wait.Environments) > 0 {
 			return run.url
 		}
 	}
 
 	return ""
+}
+
+// settleApprovals lists, on a pull request awaiting an approval, the runs the
+// linked user can approve.
+func (c *Client) settleApprovals(ctx context.Context, pr *dashboard.PullRequest, owner, name string, p graphqlPullRequest) {
+	c.settleReviewWait(ctx, pr, owner, name, p)
+	if pr.AwaitingWorkflowApproval && p.HeadRefOid != "" {
+		pr.Approval = c.approvalOf(ctx, owner, name, p.HeadRefOid)
+	}
+}
+
+// branchApprovalOf is approvalOf for a default branch whose newest commit has
+// a held run or a deployment waiting for review.
+func (c *Client) branchApprovalOf(ctx context.Context, owner, name string, ref *graphqlBranchRef) *dashboard.Approval {
+	if ref == nil || (ref.heldRunURL == "" && ref.reviewRunURL == "") {
+		return nil
+	}
+
+	return c.approvalOf(ctx, owner, name, ref.Target.OID)
 }
 
 // settleReviewWait reads a pull request whose head has a deployment waiting for

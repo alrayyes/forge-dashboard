@@ -35,6 +35,7 @@ one run waits for both, GitHub doesn't say which job is which.
 
 This includes a run you started by hand. A default branch waiting for a review
 says so even if every other check on its newest commit passed.
+
 **Approve run** approves every environment of that run you may approve, so
 **Approve all** leaves deployments out. The panel offers it only if you're a
 required reviewer and the dashboard may write deployments. With a GitHub App,

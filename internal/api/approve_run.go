@@ -15,7 +15,12 @@ func handleApproveRun(deps Deps) http.HandlerFunc {
 		unsupported: "doesn't support approving a run", failed: "run approval failed",
 		pinned: true,
 		call: func(c dashboard.RunApprover, ctx context.Context, owner, name string, req runRequest) error {
-			return c.ApproveRun(ctx, owner, name, dashboard.RunApproval{RunID: req.RunID, Number: req.Number, HeadSHA: req.HeadSHA})
+			err := c.ApproveRun(ctx, owner, name, dashboard.RunApproval{RunID: req.RunID, Number: req.Number, HeadSHA: req.HeadSHA})
+			if err == nil {
+				deps.Service.DropApproval(dashboard.Forge(req.Forge), req.FullName, req.RunID)
+			}
+
+			return err //nolint:wrapcheck // handleRunWrite reads the forge's own error
 		},
 	})
 }

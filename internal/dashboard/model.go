@@ -442,6 +442,9 @@ type PullRequest struct {
 	// failing in CI, so a client uses this to say "waiting for approval"
 	// instead of "check failed". Always present; false on Forgejo.
 	AwaitingWorkflowApproval bool `json:"awaitingWorkflowApproval"`
+	// Approval is the runs of the head the linked user can approve, nil when
+	// there are none.
+	Approval *Approval `json:"approval,omitempty"`
 	// Rechecking is true while the checks, CI state and merge state shown were
 	// read before a delivery the server trusts said they moved, and the pull
 	// request is being read again. A check delivery sets it (on Forgejo, which

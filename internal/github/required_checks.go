@@ -48,6 +48,11 @@ type requiredChecks struct {
 	held map[string]heldAnswer
 	// reviews is each run's waiting deployments, kept for heldRunsTTL.
 	reviews map[int64]keptReview
+	// dropped is when a delivery last dropped each commit's answers, so that a
+	// read begun before isn't kept.
+	dropped map[string]time.Time
+	// approved is what was approved of each run from here, for heldRunsTTL.
+	approved map[int64]approvedRun
 }
 
 // heldRunsTTL is how long a head commit's held-run answer is reused. Short,
@@ -78,6 +83,8 @@ type heldAnswer struct {
 	failed []dashboard.Check
 	// waiting are the runs GitHub calls waiting.
 	waiting []waitingRun
+	// started is when each held run was created.
+	started map[int64]time.Time
 }
 
 func (r *requiredChecks) cachedHeld(sha string) (heldAnswer, bool) {
@@ -92,10 +99,10 @@ func (r *requiredChecks) cachedHeld(sha string) (heldAnswer, bool) {
 }
 
 // storeRuns remembers a read that began at began.
-func (r *requiredChecks) storeRuns(sha string, held, failed []dashboard.Check, waiting []waitingRun, began time.Time) {
-	answer := heldAnswer{held: len(held) > 0, checks: held, failed: failed, waiting: waiting, fetched: time.Now()}
-	if len(held) > 0 {
-		answer.runURL = held[0].URL
+func (r *requiredChecks) storeRuns(sha string, answer heldAnswer, began time.Time) {
+	answer.fetched = time.Now()
+	if len(answer.checks) > 0 {
+		answer.runURL = answer.checks[0].URL
 	}
 	r.storeAnswer(sha, answer, began)
 }

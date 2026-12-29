@@ -113,6 +113,9 @@ type StoredSchedule struct {
 	// RunReadAt is when the run was last read, zero when it never was.
 	RunReadAt time.Time
 	RunReason ScheduleReason
+	// HandRun is the newest run by hand read while the schedule started none,
+	// nil when there is none or it was never asked for.
+	HandRun *ScheduleRun
 }
 
 // ScheduleStore keeps what a ScheduleLister read.
@@ -132,6 +135,8 @@ type ScheduleStore interface {
 	SaveScheduledLastRun(ctx context.Context, forge Forge, repo, file string, run *ScheduleRun, at time.Time) error
 	// FailScheduledLastRun keeps the run kept before and marks it.
 	FailScheduledLastRun(ctx context.Context, forge Forge, repo, file string, reason ScheduleReason) error
+	// SaveScheduledHandRun keeps run, nil for a workflow that has none.
+	SaveScheduledHandRun(ctx context.Context, forge Forge, repo, file string, run *ScheduleRun) error
 }
 
 // ScheduleLister is a Source that can read a repository's scheduled workflows.
@@ -143,4 +148,7 @@ type ScheduleLister interface {
 	// LastScheduledRun is the newest run a schedule started, nil when the
 	// forge says there is none.
 	LastScheduledRun(ctx context.Context, owner, name, file string) (*ScheduleRun, error)
+	// LastHandRun is the newest run started by hand, nil when there is none.
+	// One made before since need not be looked for.
+	LastHandRun(ctx context.Context, owner, name, file string, since time.Time) (*ScheduleRun, error)
 }

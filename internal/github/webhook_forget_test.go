@@ -22,7 +22,7 @@ func remembering(t *testing.T) *Client {
 		c.upToDate.Store("o/"+repo+"@main", new(true))
 	}
 	c.requiredChecks.markComplete("abc", "o/r@main", c.requiredChecks.epoch())
-	c.requiredChecks.storeRuns("abc", nil, nil, nil, time.Now())
+	c.requiredChecks.storeRuns("abc", heldAnswer{}, time.Now())
 
 	return c
 }

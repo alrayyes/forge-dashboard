@@ -110,6 +110,13 @@ func (installedSource) RouteOf(string, string) (int64, string, bool) { return 7,
 // whose accepted permissions fake answers.
 func installationWorkflowBoard(t *testing.T, fake *refusingGitHub) (string, *http.Cookie) {
 	t.Helper()
+	url, cookie, _ := installationWorkflowBoardWithStore(t, fake)
+
+	return url, cookie
+}
+
+func installationWorkflowBoardWithStore(t *testing.T, fake *refusingGitHub) (string, *http.Cookie, *settingspkg.Store) {
+	t.Helper()
 
 	src := &workflowSource{}
 	src.health = dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: true, RepoCount: 1}
@@ -128,7 +135,7 @@ func installationWorkflowBoard(t *testing.T, fake *refusingGitHub) (string, *htt
 	require.NoError(t, store.SaveGitHubApp(t.Context(), app))
 	require.NoError(t, store.SaveInstallation(t.Context(), settingspkg.Installation{ID: 7, AccountLogin: "acme", Enabled: true}))
 
-	return srv.URL, cookie
+	return srv.URL, cookie, store
 }
 
 // The App's permissions are already known to the server, so a connection that

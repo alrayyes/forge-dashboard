@@ -5023,7 +5023,8 @@ paths:
         ignored for pull requests, or no longer tracked, is left out.
 
         The server collects this in the background, within each forge's request
-        budget, so this request never reads a forge. A workflow that was deleted
+        budget, so this request reads no repository from a forge. A GitHub App
+        installation's permissions may be asked for, to fill `runByHand`. A workflow that was deleted
         drops out on the next read. A repository with no scheduled workflow is
         not listed again until its default branch moves, or after an hour where
         the forge doesn't say which commit that is.
@@ -10540,6 +10541,64 @@ components:
           description: |
             Closed issues in the milestone, pull requests left out. Absent
             while the count isn't known.
+    Approval:
+      type: object
+      required: [hideId, runs]
+      description: |
+        One "Needs you" approval line: the runs of one pull request's or default
+        branch's head commit that wait for an approval the linked user can
+        give. GitHub only. Approve each with POST /api/v1/checks/approve-run,
+        sending its `runId` and `headSha`, and the pull request's number for a
+        pull request. An approved run leaves the list at once.
+      properties:
+        hideId:
+          type: string
+          description: |
+            Names this line to POST /api/v1/needs-you/hide and /unhide, as kind
+            `approval`. It names the head commit, so a hidden line comes back
+            after a new push. Send it back as it is, and don't read anything
+            into it.
+        hidden:
+          type: boolean
+          description: True while this line is hidden. Absent otherwise.
+        hiddenUntil:
+          type: string
+          format: date-time
+          description: When the hide ends. Absent for a hide with no end.
+        runs:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/ApprovalRun"
+    ApprovalRun:
+      type: object
+      required: [runId, name, url, headSha, headOwner, deployment]
+      description: One workflow run waiting for an approval.
+      properties:
+        runId:
+          type: integer
+          format: int64
+        name:
+          type: string
+          description: The workflow's name, as the run gives it.
+        url:
+          type: string
+          description: The run's page on the forge.
+        headSha:
+          type: string
+          description: The commit the run is of.
+        headOwner:
+          type: string
+          description: Owner of the repository that commit is in, a fork's for a pull request from a fork.
+        deployment:
+          type: boolean
+          description: |
+            True when the run waits for a deployment review, false when it waits
+            to be allowed to start.
+        since:
+          type: string
+          format: date-time
+          description: When the run was created. Absent when the forge doesn't say.
     PullRequest:
       type: object
       required:
@@ -10817,6 +10876,13 @@ components:
             such state.
         runAwaitingApproval:
           $ref: "#/components/schemas/ApprovalWait"
+        approval:
+          $ref: "#/components/schemas/Approval"
+          description: |
+            The runs of the head commit the linked user can approve. Present
+            exactly when the pull request has a "Needs you" approval line, so
+            it also says the row has a wait to approve. Absent otherwise, and
+            on Forgejo.
         rechecking:
           type: boolean
           description: |
@@ -12562,12 +12628,14 @@ components:
         total:
           type: integer
           minimum: 0
-          description: Open lines, hidden and dismissed ones left out.
+          description: |
+            Open lines, hidden and dismissed ones left out. Each pull request
+            and default branch with an `approval` is one line, drafts too.
         urgent:
           type: integer
           minimum: 0
           description: >-
-            The open lines that report something broken or exposed. A forge notification and an access token running out only warn.
+            The open lines that report something broken or exposed, or a run held up until you approve it. A forge notification and an access token running out only warn.
         unread:
           type: array
           description: |
@@ -13012,6 +13080,8 @@ components:
           failingSince,
           rerun,
           missed,
+          runByHand,
+          lastRunByHand,
         ]
       properties:
         forge:
@@ -13106,6 +13176,42 @@ components:
           oneOf:
             - $ref: "#/components/schemas/MissedSchedule"
             - type: "null"
+        runByHand:
+          description: |
+            Whether to offer a run by hand, with `POST /api/v1/workflows/run`.
+            Set when `missed` is set, or `lastRunStatus` is `none`. Null
+            otherwise.
+          oneOf:
+            - $ref: "#/components/schemas/RunByHand"
+            - type: "null"
+        lastRunByHand:
+          description: |
+            The newest run started by hand (the `workflow_dispatch` event) since
+            `missed.firstDueAt`, or since `since` when no schedule has run it.
+            It doesn't end a miss: only a scheduled run does. It is collected in
+            the background like `lastRun`, so a run just started shows up to
+            five minutes later. Null when there is none, and whenever
+            `runByHand` is null. A turned off workflow has none. On Forgejo it
+            is looked for among the workflow's newest 150 runs.
+          oneOf:
+            - $ref: "#/components/schemas/ScheduleRun"
+            - type: "null"
+    RunByHand:
+      type: object
+      required: [available]
+      properties:
+        available:
+          type: boolean
+          description: |
+            True when the workflow has a `workflow_dispatch` trigger, is turned
+            on, and nothing known says this connection may not start it.
+        code:
+          type: string
+          enum: [no_dispatch, workflow_disabled, permission]
+          description: Why not. Absent when `available`.
+        reason:
+          type: string
+          description: The same as a sentence a person can read. Absent when `available`.
     MissedSchedule:
       type: object
       required: [lastRunAt, firstDueAt, dueCount]
@@ -13388,6 +13494,12 @@ components:
             already reads for the row, so they cost no forge request of their
             own. A GitHub repository with no webhook reports none. Absent when
             there are none.
+        approval:
+          $ref: "#/components/schemas/Approval"
+          description: |
+            The runs of the newest commit the linked user can approve. Present
+            exactly when the branch has a "Needs you" approval line. Absent
+            otherwise, and on Forgejo.
         deployments:
           type: array
           items:
