@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.43.0](https://github.com/alrayyes/forge-dashboard/compare/v26.42.0...v26.43.0) (2026-12-29)
+
+
+### Features
+
+* **web:** make Approve the main button on a row waiting for approval ([#9050](https://github.com/alrayyes/forge-dashboard/issues/9050)) ([e1b5007](https://github.com/alrayyes/forge-dashboard/commit/e1b5007e15663d5798273016af35bb29153ab1db))
+
 ## [26.42.0](https://github.com/alrayyes/forge-dashboard/compare/v26.41.1...v26.42.0) (2026-12-29)
 
 
