@@ -807,6 +807,21 @@ func (s *GenericSource) ListAdvisories(ctx context.Context, owner, name string) 
 	return list, nil
 }
 
+// RunChecks implements RunChecksReader at the Source level by delegating to
+// the underlying client, like JobLog.
+func (s *GenericSource) RunChecks(ctx context.Context, owner, name string, run ScheduleRun, file string) ([]Check, error) {
+	reader, ok := s.client.(RunChecksReader)
+	if !ok {
+		return nil, fmt.Errorf("dashboard: %s's client can't list a run's jobs: %w", s.forge, errUnsupportedByClient)
+	}
+	checks, err := reader.RunChecks(ctx, owner, name, run, file)
+	if err != nil {
+		return nil, fmt.Errorf("dashboard: list run jobs: %w", err)
+	}
+
+	return checks, nil
+}
+
 // JobExcerpt implements JobExcerptReader at the Source level by delegating to
 // the underlying client, like JobLog.
 func (s *GenericSource) JobExcerpt(ctx context.Context, owner, name string, jobID int64) (string, error) {

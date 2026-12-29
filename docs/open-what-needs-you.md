@@ -20,7 +20,7 @@ there is no number. Above 99 it reads 99+.
 
 It counts [waiting approvals](when-a-run-is-held-or-doesnt-start.md),
 [deployment reviews](when-a-run-is-held-or-doesnt-start.md#a-deployment-waiting-for-review),
-and missed scheduled runs, not listed yet.
+missed runs and inactive schedules, not listed yet.
 
 ## Marks on rows
 

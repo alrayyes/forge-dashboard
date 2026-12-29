@@ -85,8 +85,19 @@ var optionalCapabilities = []optionalCapability{
 	capabilityNamed[dashboard.PushMirrorSyncer](false),
 	// Forgejo-only: GitHub notifications aren't listed.
 	capabilityNamed[dashboard.NotificationReader](false),
-	// The API asks for it with capabilityFor, which the scan below doesn't see.
+	// Asked for with capabilityFor, and by the reads that share it.
 	capabilityNamed[dashboard.AdvisoryLister](false),
+	capabilityNamed[dashboard.DefaultBranchChecker](false),
+	// The Forgejo client has no deployment history.
+	capabilityNamed[dashboard.DeploymentHistorian](true),
+	capabilityNamed[dashboard.FailedRunJobsReader](false),
+	capabilityNamed[dashboard.IssueDetailer](false),
+	capabilityNamed[dashboard.JobExcerptReader](false),
+	capabilityNamed[dashboard.JobLogReader](false),
+	capabilityNamed[dashboard.MilestoneIssueReader](false),
+	capabilityNamed[dashboard.ReleaseDetailer](false),
+	capabilityNamed[dashboard.RunChecksReader](false),
+	capabilityNamed[dashboard.WorkflowRunner](false),
 }
 
 // capabilitiesTheAPIAsksFor is every dashboard.<Name> the non-test code in
@@ -119,7 +130,7 @@ func capabilitiesTheAPIAsksFor(t *testing.T) []string {
 }
 
 // collectDashboardTypes adds to found the dashboard.<Name> types file passes to
-// capabilityOf or guardedAction as a type argument, asserts a value to, or
+// capabilityOf, capabilityFor or guardedAction as a type argument, asserts a value to, or
 // names in a type switch. A plain value switch (case dashboard.ActionMerge) is
 // not a type, so only a TypeSwitchStmt's cases are read.
 func collectDashboardTypes(file *ast.File, found map[string]bool) {
@@ -133,7 +144,7 @@ func collectDashboardTypes(file *ast.File, found map[string]bool) {
 	ast.Inspect(file, func(n ast.Node) bool {
 		switch node := n.(type) {
 		case *ast.IndexExpr:
-			if fn, ok := node.X.(*ast.Ident); ok && (fn.Name == "capabilityOf" || fn.Name == "guardedAction") {
+			if fn, ok := node.X.(*ast.Ident); ok && (fn.Name == "capabilityOf" || fn.Name == "capabilityFor" || fn.Name == "guardedAction") {
 				add(node.Index)
 			}
 		case *ast.TypeAssertExpr:

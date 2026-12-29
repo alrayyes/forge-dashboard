@@ -41,7 +41,7 @@ var hiddenKinds = []settings.HiddenKind{
 	settings.HiddenFailedDeployment, settings.HiddenAccessChange, settings.HiddenPushMirror,
 	settings.HiddenScheduledFailure, settings.HiddenNotification,
 	settings.HiddenExpiringToken, settings.HiddenApproval,
-	settings.HiddenMissedSchedule,
+	settings.HiddenMissedSchedule, settings.HiddenInactiveSchedule,
 }
 
 // readNeedsYouItems reads and checks which items are asked about, and answers

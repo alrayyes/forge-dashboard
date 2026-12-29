@@ -5229,6 +5229,103 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/v1/checks/scheduled-run/checks:
+    get:
+      operationId: getScheduledRunChecks
+      summary: List every job of a workflow's last scheduled run, on demand
+      description: |
+        Every job of the last scheduled run of one workflow, the `lastRun` of
+        its row in `/api/v1/scheduled-workflows`: passed, failed, running,
+        waiting and skipped, each as a `Check`. The caller does not name the
+        run, and the answer says which one it is.
+
+        On GitHub these are the jobs of the run's newest attempt. A failed job
+        names its failed step, and the first few failed jobs carry a log
+        excerpt. On Forgejo a failed job carries an `excerptUrl` to read its
+        excerpt from. A run with no jobs, a run whose jobs are gone, a Forgejo
+        with no job list and a run with more jobs than can be read answer 200
+        with an empty list and a `reason`.
+
+        A finished run is kept for up to ten minutes, so opening it again asks
+        the forge nothing. Rerunning it here forgets what was kept.
+
+        Only for a repository the dashboard tracks for you; any other answers
+        404 without asking the forge.
+      tags: [dashboard]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: forge
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/Forge"
+        - name: fullName
+          in: query
+          required: true
+          schema:
+            type: string
+          description: '"owner/repo" of the repository the workflow is in.'
+        - name: workflow
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Matching a ScheduledWorkflow.file.
+      responses:
+        "200":
+          description: The run and its jobs, or why there are none to list.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduledRunChecks"
+        "400":
+          description: A missing or malformed parameter, no credentials saved for the forge, or a forge that can't list jobs.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie or token was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The forge refused to list the run's jobs.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: The repository isn't on your board, or no scheduled run of the workflow is listed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: The forge is limiting requests.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The stored runs or settings could not be read.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: The run's jobs could not be read.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Your repositories aren't loaded yet.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/checks/log:
     get:
       operationId: getCheckLog
@@ -12595,8 +12692,8 @@ components:
         ignored repos, drafts and hidden pull requests whatever `includeDrafts`
         and `includeHidden` ask for. Always present, with zeros when there is
         nothing. Main branches aren't counted: a client counts the rows,
-        apart from the failed runs, missed scheduled runs and deployments in
-        `needsYou`.
+        apart from the failed runs, missed scheduled runs, inactive schedules
+        and deployments in `needsYou`.
         `leakedSecrets` is the one fact about them: how many open leaked
         secrets the followed repositories have, for the key on the Branches
         link. It is a count only; the alerts are served to a signed-in session
@@ -13027,6 +13124,19 @@ components:
         attempt:
           type: integer
           description: Which attempt of the run or job this is. Absent when the forge didn't say.
+    ScheduledRunChecks:
+      type: object
+      required: [checks, run]
+      properties:
+        checks:
+          type: array
+          items:
+            $ref: "#/components/schemas/Check"
+        run:
+          $ref: "#/components/schemas/ScheduleRun"
+        reason:
+          type: string
+          description: Why checks is empty. Absent when it isn't.
     ScheduledRunFailedJobs:
       type: object
       required: [jobs]
@@ -13132,7 +13242,9 @@ components:
           description: |
             Whether the forge runs it. GitHub turns a workflow off after a
             stretch of inactivity, by hand, or in a fork. Forgejo's API has no
-            workflow state, so it is `unknown` there.
+            workflow state, so it is `unknown` there. A `disabledInactivity`
+            one is also listed under Needs you, as `inactiveSchedules` on GET
+            /api/v1/main-branches.
         dispatchable:
           type: boolean
           description: True when the workflow can also be run by hand.
@@ -13409,6 +13521,37 @@ components:
             forge nothing, so a connection that lacks the permission to run it
             still says it is available. GET /api/v1/workflows says so, and has
             the inputs the run takes.
+    InactiveSchedule:
+      type: object
+      required: [workflow, name, url, hideId]
+      description: |
+        A scheduled workflow GitHub turned off because its repository saw no
+        activity for 60 days. It runs again once someone turns it on, on the
+        forge. No notification is sent.
+      properties:
+        workflow:
+          type: string
+          description: The workflow's file name, such as "nightly.yml".
+        name:
+          type: string
+          description: The workflow's name.
+        url:
+          type: string
+          description: The workflow's page on the forge, where it is turned on.
+        hideId:
+          type: string
+          description: |
+            Names this line to POST /api/v1/needs-you/hide and /unhide, as kind
+            `inactiveSchedule`. A hide without `days` holds until the workflow
+            is turned on. Send it back as it is, and don't read anything into
+            it.
+        hidden:
+          type: boolean
+          description: True while this item is hidden. Absent otherwise.
+        hiddenUntil:
+          type: string
+          format: date-time
+          description: When the hide ends by itself. Absent when it has no end.
     ScheduledRerun:
       type: object
       required: [runId, available]
@@ -13600,6 +13743,17 @@ components:
             runs, ordered by workflow. It goes by the last read of the
             workflow's newest scheduled run, so it costs no forge request of its
             own. Absent when there are none.
+        inactiveSchedules:
+          type: array
+          items:
+            $ref: "#/components/schemas/InactiveSchedule"
+          description: |
+            Each scheduled workflow of the repository that GitHub turned off
+            for inactivity, ordered by workflow. One turned off by hand, or in a
+            fork, isn't listed: `state` on GET /api/v1/scheduled-workflows says
+            which it is. It goes by the list of workflows the server already
+            reads, so it costs no forge request of its own. Absent when there
+            are none.
         approval:
           $ref: "#/components/schemas/Approval"
           description: |

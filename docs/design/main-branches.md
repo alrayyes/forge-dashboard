@@ -842,6 +842,16 @@ newest run seen of the workflow, so later due times in the same gap stay hidden,
 and so does a forge dropping that run from its history. It ends when the next
 scheduled run starts. A miss after that run shows again.
 
+GitHub turns a schedule off after 60 days without activity in the repository.
+A row lists those workflows under `inactiveSchedules`: the file name, name and
+page, where someone turns it on again. One turned off by hand or in a fork isn't
+listed. The state comes from the same collection, so it costs no request either.
+
+An inactive line is hidden under the kind `inactiveSchedule`. The hide names
+when the workflow was last turned on, or first seen on, so it holds over changed
+schedule lines and restarts. It ends when the workflow is turned on. A workflow
+removed and added again counts as new.
+
 ### Forgejo polling
 
 Forgejo sends no webhook when a finished run is rerun or when its jobs move.

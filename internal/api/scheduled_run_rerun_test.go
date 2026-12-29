@@ -46,10 +46,14 @@ func newScheduledRerunSource() *fakeScheduledRerunSource {
 
 // newScheduledRerunServer follows demo-lab/portal, whose nightly.yml run 41
 // failed age ago.
-func newScheduledRerunServer(t *testing.T, source *fakeScheduledRerunSource, age time.Duration) (*scheduledServer, string) {
+func newScheduledRerunServer(t *testing.T, source *fakeScheduledRerunSource, age time.Duration, wrapped ...dashboard.Source) (*scheduledServer, string) {
 	t.Helper()
+	var served dashboard.Source = source
+	if len(wrapped) > 0 {
+		served = wrapped[0]
+	}
 	var store *settings.Store
-	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source, func(d *api.Deps) { store = d.SettingsStore })
+	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, served, func(d *api.Deps) { store = d.SettingsStore })
 	s := &scheduledServer{t: t, url: srvURL, cookie: cookie, store: store}
 	s.token, s.secret = webhookCredentials(t, srvURL, cookie)
 	s.ranAt("41", "failure", time.Now().Add(-age))
