@@ -78,12 +78,15 @@ async function withCounts(page: Page) {
 const path = (url: string) => new URL(url).pathname.replace(/\.html$/, '');
 
 test.describe('bottom nav taps (#6740)', () => {
-  test('every tab opens on the first touch tap, from every page', async ({
-    page,
-  }) => {
-    await withCounts(page);
-    const misses: string[] = [];
-    for (const from of FROM) {
+  // One test per starting page, each on the default budget. As one test, the
+  // 80 or so navigations took about 10s on an idle machine and more than the
+  // 30s limit on a loaded one, with no tap missed.
+  for (const from of FROM) {
+    test(`every tab opens on the first touch tap, from ${from}`, async ({
+      page,
+    }) => {
+      await withCounts(page);
+      const misses: string[] = [];
       await page.goto(from === '/' ? '/' : `${from}.html`);
       await expect(page.locator('.bottom-nav-label')).toHaveCount(5);
       for (let round = 0; round < 3; round++) {
@@ -104,9 +107,9 @@ test.describe('bottom nav taps (#6740)', () => {
           await expect(page.locator('.bottom-nav-label')).toHaveCount(5);
         }
       }
-    }
-    expect(misses).toEqual([]);
-  });
+      expect(misses).toEqual([]);
+    });
+  }
 
   test('Issues opens from the More sheet on the first tap', async ({
     page,

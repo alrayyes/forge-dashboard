@@ -79,6 +79,12 @@ func TestService_ConcurrentRefreshTriggersForSameUser_DoNotEachHitTheRealAPI(t *
 	// a passing run returns on the signal, however loaded the runner is.
 	service.WaitFirstRefresh(t.Context(), time.Minute)
 	require.True(t, service.FirstRefreshDone(), "Ensure's own initial refresh should have completed")
+	// Done is latched while that pass still holds the coalescer: it publishes
+	// and runs its writes afterwards. A trigger parked behind it counts as
+	// parked without waiting on the gated run, so one of the burst could still
+	// be on its way at release and start a third fetch. RefreshNow returns only
+	// once the coalescer is idle.
+	service.RefreshNow(t.Context())
 	before := calls.Load()
 	burstGate.Store(true)
 

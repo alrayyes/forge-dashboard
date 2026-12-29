@@ -188,7 +188,7 @@ test('a truncated repo name reveals its full text on hover, via a title attribut
   await mountIssue(1280, { repo: long });
 
   await expect.element(repoName()).toBeVisible();
-  expect(repoName().getAttribute('title')).toBe(long);
+  await expect.poll(() => repoName().getAttribute('title')).toBe(long);
 });
 
 // #470: the hover title above recovers a truncated name, but an ordinary

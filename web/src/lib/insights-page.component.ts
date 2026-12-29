@@ -1016,6 +1016,7 @@ test('Backlog gives Open now against the start of the period, and the typical ag
 });
 
 test('Backlog opens on today and the buttons step, disabling at both ends', async () => {
+  freezeAt(12, 0);
   await open({
     issues: [openIssue(1, 0.01)],
     closed: { items: [closedIssue(3, 0.01), closedIssue(3, 0.01)] },
@@ -1045,6 +1046,9 @@ const shownDay = () =>
   all('#backlog-chart .bl-col.selected').map((c) => c.dataset.day);
 
 async function openDays(width = 1280) {
+  // Midday, so the fixtures made a few hours ago are still today: between
+  // 00:00 and 03:00 their `createdAt` falls on yesterday.
+  freezeAt(12, 0);
   await open({
     issues: [openIssue(1, 0.01)],
     closed: { items: [closedIssue(3, 0.01), closedIssue(3, 0.01)] },
@@ -1481,11 +1485,7 @@ test('Backlog says Data unavailable when the read fails', async () => {
 });
 
 test('a screen reader gets Backlog as a table too', async () => {
-  await open({
-    issues: [openIssue(1, 0.01)],
-    closed: { items: [closedIssue(3, 0.01), closedIssue(3, 0.01)] },
-  });
-  await expect.poll(() => cols().length).toBe(30);
+  await openDays();
 
   const table = document.getElementById('backlog-table');
   expect(table?.closest('[aria-hidden]')).toBeNull();

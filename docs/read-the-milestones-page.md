@@ -26,7 +26,10 @@ its due date, green is one with nothing left open, teal is any other open one,
 and grey is a closed one or one with no issues. The words say the same, so
 colour is never the only signal.
 
-A closed milestone has no due chip, whatever its date was.
+A closed milestone says "Closed" where the due date would be.
+
+You can [close or reopen a milestone](close-or-reopen-a-milestone.md) from
+its row.
 
 ## Find the milestone you want
 

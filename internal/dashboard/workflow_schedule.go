@@ -59,6 +59,9 @@ type ScheduleRun struct {
 	Status ScheduleRunStatus
 	URL    string
 	Commit string
+	// CreatedAt is when the forge made the run. A rerun moves StartedAt and
+	// leaves this.
+	CreatedAt time.Time
 	// StartedAt and FinishedAt are zero when the forge didn't say, and
 	// FinishedAt while the run isn't over.
 	StartedAt  time.Time

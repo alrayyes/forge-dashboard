@@ -1,5 +1,29 @@
 # Changelog
 
+## [26.47.0](https://github.com/alrayyes/forge-dashboard/compare/v26.46.0...v26.47.0) (2026-12-29)
+
+
+### Features
+
+* **api:** detect a scheduled run that never started ([#9096](https://github.com/alrayyes/forge-dashboard/issues/9096)) ([963f328](https://github.com/alrayyes/forge-dashboard/commit/963f32887ce4775a6f91f603357b4b6dd7466da8))
+* serve what is live, failed, waiting and running in every environment ([#9076](https://github.com/alrayyes/forge-dashboard/issues/9076)) ([a7d7342](https://github.com/alrayyes/forge-dashboard/commit/a7d734294c39330e1e15da440388004733ef414e))
+* **web:** close and reopen a milestone from the Milestones page ([#9098](https://github.com/alrayyes/forge-dashboard/issues/9098)) ([2c12bfc](https://github.com/alrayyes/forge-dashboard/commit/2c12bfc947ad802a2b95f4270d21b0c9cc526a9e))
+
+## [26.46.0](https://github.com/alrayyes/forge-dashboard/compare/v26.45.0...v26.46.0) (2026-12-29)
+
+
+### Features
+
+* **api:** list every scheduled workflow with its last and next run ([#9073](https://github.com/alrayyes/forge-dashboard/issues/9073)) ([113f788](https://github.com/alrayyes/forge-dashboard/commit/113f788774f22fd689722ebd7a0dd6c52e79f8bd))
+* count a part-run pipeline with only queued jobs as queued ([#9060](https://github.com/alrayyes/forge-dashboard/issues/9060)) ([e26733e](https://github.com/alrayyes/forge-dashboard/commit/e26733e30ddfa2025be6edcc90fe7b7638172b96))
+
+
+### Bug Fixes
+
+* hold each tool to one pinned version ([#9087](https://github.com/alrayyes/forge-dashboard/issues/9087)) ([9ae4e3f](https://github.com/alrayyes/forge-dashboard/commit/9ae4e3f6b59b9bc4e6aad1ebec4250e69df1db75))
+* name a milestone in a refusal and match its repository in any casing ([#9086](https://github.com/alrayyes/forge-dashboard/issues/9086)) ([177d5cd](https://github.com/alrayyes/forge-dashboard/commit/177d5cdb8c33c18a41bb0623c01a6067ef33fa86))
+* **web:** link numbers on Release history ([#9090](https://github.com/alrayyes/forge-dashboard/issues/9090)) ([56ee7fa](https://github.com/alrayyes/forge-dashboard/commit/56ee7fa31ae05c456769dcfc5ad457185a335f96))
+
 ## [26.45.0](https://github.com/alrayyes/forge-dashboard/compare/v26.44.0...v26.45.0) (2026-12-29)
 
 
