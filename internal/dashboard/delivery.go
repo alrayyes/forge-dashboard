@@ -255,6 +255,9 @@ const (
 	InstallationSuspended InstallationKind = "suspended"
 	// InstallationUnsuspended is an installation switched back on.
 	InstallationUnsuspended InstallationKind = "unsuspended"
+	// InstallationPermissionsAccepted is the account accepting permissions the
+	// App asked for.
+	InstallationPermissionsAccepted InstallationKind = "permissionsAccepted"
 	// InstallationRepositoriesChanged is a change to what an installation can
 	// read.
 	InstallationRepositoriesChanged InstallationKind = "repositoriesChanged"

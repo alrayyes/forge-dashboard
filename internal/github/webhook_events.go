@@ -215,9 +215,7 @@ var webhookHandlings = dashboard.EventHandlings{
 	},
 	{
 		Event: "installation", Actions: []string{"new_permissions_accepted"},
-		Handling: dashboard.HandlingIgnored,
-		Reason: "The stored installation list holds no permissions, so nothing in it changes. What a new permission lets " +
-			"the App read is left to later refreshes.",
+		Handling: dashboard.HandlingTranslated, Reaches: []dashboard.FactKind{dashboard.FactRepository},
 	},
 	{
 		Event: "installation_repositories", Actions: []string{"added", "removed"},

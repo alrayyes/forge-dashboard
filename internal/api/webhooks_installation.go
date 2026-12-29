@@ -94,6 +94,8 @@ func (h *installationHandler) respond(ctx context.Context, w http.ResponseWriter
 //     replay of created after deleted is ignored too, because GitHub no longer
 //     lists the installation.
 //   - deleted, suspend and unsuspend change a stored row only.
+//   - new_permissions_accepted replaces the sources of a stored installation:
+//     their tokens, and what was read with them, predate the permission.
 //   - installation_repositories refreshes the board for a stored installation.
 func (h *installationHandler) apply(ctx context.Context, ev dashboard.InstallationEvent) error {
 	if ev.ID <= 0 {
@@ -109,6 +111,14 @@ func (h *installationHandler) apply(ctx context.Context, ev dashboard.Installati
 	if ev.Kind == dashboard.InstallationRepositoriesChanged {
 		if known {
 			go h.service.RefreshNow(ctx)
+		}
+
+		return nil
+	}
+
+	if ev.Kind == dashboard.InstallationPermissionsAccepted {
+		if known {
+			return h.rebuild(ctx)
 		}
 
 		return nil

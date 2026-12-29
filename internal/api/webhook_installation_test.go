@@ -352,3 +352,29 @@ func TestInstallationRepositoriesWebhook_UnknownInstallation_DoesNotRefresh(t *t
 
 	assert.Never(t, func() bool { return calls.Load() > before }, 100*time.Millisecond, 10*time.Millisecond)
 }
+
+// An accepted permission is in the next installation token only, so the
+// clients that hold the old one are replaced.
+func TestInstallationWebhook_AcceptedPermissionsReplaceTheClients(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		id     int64
+		builds int
+	}{
+		"one of ours":    {200, 1},
+		"someone else's": {999, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			h := newInstallationHook(t, false)
+			saveInstallations(t, h.store, settingspkg.Installation{ID: 200, AccountLogin: "acme", Enabled: true})
+
+			h.deliver(t, "installation", hookBody("new_permissions_accepted", tc.id, "acme"))
+
+			h.mu.Lock()
+			defer h.mu.Unlock()
+			assert.Len(t, h.builds, tc.builds)
+		})
+	}
+}

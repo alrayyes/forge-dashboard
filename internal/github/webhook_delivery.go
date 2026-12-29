@@ -84,6 +84,8 @@ func readInstallation(event string, body []byte) *dashboard.InstallationEvent {
 		in.Kind = dashboard.InstallationSuspended
 	case "unsuspend":
 		in.Kind = dashboard.InstallationUnsuspended
+	case "new_permissions_accepted":
+		in.Kind = dashboard.InstallationPermissionsAccepted
 	}
 
 	return in

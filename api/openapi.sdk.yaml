@@ -14145,8 +14145,8 @@ components:
                 otherwise. "no_linked_account": the server uses a GitHub App
                 and you have not linked your account, so it can't tell whether
                 you are a reviewer. "missing_permission": the App installation
-                lacks Deployments write; GitHub can take up to an hour to
-                report a newly accepted permission here. "not_reviewer": you
+                lacks Deployments write. A newly accepted permission counts
+                once GitHub's webhook for it arrives, else within an hour. "not_reviewer": you
                 are not one of the required reviewers.
             environments:
               type: array
