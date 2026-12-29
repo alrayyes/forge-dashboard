@@ -132,9 +132,12 @@ func (s *Store) ScheduleReads(ctx context.Context) ([]dashboard.ScheduleRead, er
 func (s *Store) WorkflowSchedules(ctx context.Context) ([]dashboard.StoredSchedule, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT forge, repo_full_name, workflow, name, url, schedules, state, dispatchable, since,
-			run_id, run_status, run_url, run_commit, run_started_at, run_finished_at, run_read_at, run_reason,
-			run_created_at, hand_run, seen_run_id
-		FROM workflow_schedules ORDER BY forge, repo_full_name, workflow`)
+			w.run_id, run_status, run_url, run_commit, run_started_at, run_finished_at, run_read_at, run_reason,
+			run_created_at, hand_run, seen_run_id, COALESCE(r.run_id, 0), COALESCE(r.finished_at, 0)
+		FROM workflow_schedules w
+		LEFT JOIN (SELECT forge, repo_full_name, workflow, run_id, finished_at FROM scheduled_runs) r
+			USING (forge, repo_full_name, workflow)
+		ORDER BY forge, repo_full_name, workflow`)
 	if err != nil {
 		return nil, fmt.Errorf("settings: list workflow schedules: %w", err)
 	}
@@ -159,9 +162,10 @@ func scanSchedule(rows *sql.Rows) (dashboard.StoredSchedule, error) {
 	var w dashboard.StoredSchedule
 	var run dashboard.ScheduleRun
 	var lines, hand string
-	var since, started, finished, readAt, created int64
+	var since, started, finished, readAt, created, delivered int64
 	err := rows.Scan(&w.Forge, &w.Repo, &w.File, &w.Name, &w.URL, &lines, &w.State, &w.Dispatchable, &since,
-		&run.ID, &run.Status, &run.URL, &run.Commit, &started, &finished, &readAt, &w.RunReason, &created, &hand, &w.NewestRunID)
+		&run.ID, &run.Status, &run.URL, &run.Commit, &started, &finished, &readAt, &w.RunReason, &created, &hand, &w.NewestRunID,
+		&w.DeliveredRunID, &delivered)
 	if err != nil {
 		return w, fmt.Errorf("settings: scan workflow schedule: %w", err)
 	}
@@ -174,6 +178,7 @@ func scanSchedule(rows *sql.Rows) (dashboard.StoredSchedule, error) {
 		}
 	}
 	w.Since, w.RunReadAt = fromUnix(since), fromUnix(readAt)
+	w.DeliveredRunFinishedAt = fromUnix(delivered)
 	if run.ID != 0 {
 		run.CreatedAt, run.StartedAt, run.FinishedAt = fromUnix(created), fromUnix(started), fromUnix(finished)
 		w.LastRun = &run

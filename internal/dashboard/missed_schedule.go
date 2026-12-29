@@ -61,6 +61,11 @@ func (s StoredSchedule) Missed() *MissedSchedule {
 	if !ok || len(due) == 0 || s.RunReadAt.Sub(due[0]) <= missedAfter {
 		return nil
 	}
+	// A run newer than any read, finished since the schedule fell due, was
+	// delivered before the next read: it has started again.
+	if s.DeliveredRunID > s.NewestRunID && !s.DeliveredRunFinishedAt.Before(due[0]) {
+		return nil
+	}
 	missed := &MissedSchedule{FirstDueAt: due[0].UTC(), DueCount: len(due)}
 	if !last.IsZero() {
 		missed.LastRunAt = &last
