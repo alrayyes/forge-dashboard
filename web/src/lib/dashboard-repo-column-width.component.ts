@@ -514,6 +514,18 @@ for (const [view, options] of [
   ] as const) {
     test(`${view}: ${mixed === 'bare' ? 'rows with no comments or action' : 'rows with different columns filled'} share one repo column at ${width}px`, async () => {
       await open(width, { ...options, mixed });
+      // The observer in title-hover.ts writes the hover text after the draw.
+      await expect
+        .poll(() =>
+          all('#pr-rows .row .repo-name')
+            .filter(
+              (name) =>
+                name.scrollWidth > name.clientWidth &&
+                name.getAttribute('title') !== name.textContent?.trim(),
+            )
+            .map((name) => name.textContent?.trim()),
+        )
+        .toEqual([]);
       const rows = all('#pr-rows .row').map((row) => {
         const box = (selector: string) =>
           (row.querySelector(selector) as HTMLElement).getBoundingClientRect();
