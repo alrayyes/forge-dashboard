@@ -209,10 +209,7 @@ func TestForgejoSource_ExposesEveryCapabilityItsClientHas(t *testing.T) {
 	require.Equal(t, dashboard.ForgeForgejo, source.Forge())
 	client := forgejo.NewClient(creds.ForgejoURL, "")
 
-	// GenericSource has no ListAdvisories yet, so a Forgejo repository's
-	// advisory list answers "doesn't support". Delete this once it does.
-	known := []string{"AdvisoryLister"}
-	assert.Equal(t, known, capabilityGaps(client, source), "the Forgejo client has these capabilities but its Source doesn't forward them")
+	assert.Empty(t, capabilityGaps(client, source), "the Forgejo client has these capabilities but its Source doesn't forward them")
 }
 
 // An exclusion has to stay true: a capability marked GitHub-only that the
