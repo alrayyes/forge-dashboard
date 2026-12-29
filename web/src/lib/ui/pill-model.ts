@@ -5,7 +5,12 @@
 import type { Range } from '../search-marks.js';
 import type { CiPillDraw } from './ci-pill-model.js';
 
+/** What a pill points at, which its icon shows. */
+export type PillKind = 'issue' | 'pullRequest';
+
 type PillContent = {
+  /** Left out when nobody knows, and the pill then has no icon. */
+  kind?: PillKind;
   className: string;
   /** The accessible name. */
   name: string;

@@ -302,6 +302,10 @@ type closingIssue struct {
 	// Title is the issue's or pull request's title when the board holds it,
 	// for the pill's hover text (#4326). Left out otherwise.
 	Title string `json:"title,omitempty"`
+	// Kind is "issue" or "pullRequest". The reference's own address says
+	// /issues/ for both, so it is left out where the server can't tell: what
+	// the board does not hold, unless the forge only closes issues.
+	Kind string `json:"kind,omitempty"`
 }
 
 // The relations a pull request has to an issue.
@@ -314,12 +318,19 @@ const (
 // closingIssues adds the address to each of pr's closing references. Never nil.
 func closingIssues(pr dashboard.PullRequest) []closingIssue {
 	out := make([]closingIssue, 0, len(pr.ClosesIssues))
+	// GitHub's closing list holds issues only. Forgejo's is read from the
+	// description, where "Fixes #2" may name a pull request.
+	kind := ""
+	if pr.Forge == dashboard.ForgeGitHub {
+		kind = kindIssue
+	}
 	for _, ref := range pr.ClosesIssues {
 		ref.State = stateOrUnknown(ref.State)
 		out = append(out, closingIssue{
 			IssueRef: ref,
 			PageURL:  dashboard.IssuePageURL(pr.Forge, ref.Repo, ref.Number),
 			Relation: relationCloses,
+			Kind:     kind,
 		})
 	}
 
@@ -343,6 +354,12 @@ type mentionedIssue struct {
 	closingIssue
 	Tracked bool `json:"tracked"`
 }
+
+// What a closed, mentioned or referenced item is, as ItemReference words it.
+const (
+	kindIssue       = "issue"
+	kindPullRequest = "pullRequest"
+)
 
 // mentionedIssues lists what pr mentions, leaving out whatever it closes
 // (GitHub's own closing list is the authority there). Nothing is tracked yet:
@@ -391,27 +408,35 @@ func resolveMentions(prs []pullRequestView, issues []issueView) {
 
 // resolveTitles gives each closing, referencing and mentioning entry the title
 // of the issue or pull request it names, when the board holds it, so a client
-// can show it on hover (#4326). What the board does not hold keeps no title.
-// A repo name is compared without regard to case, as in resolveMentions.
+// can show it on hover (#4326), and says whether that is an issue or a pull
+// request (#9028). What the board does not hold gets neither from here. A repo name is compared without regard to case, as in resolveMentions.
 func resolveTitles(prs []pullRequestView, issues []dashboard.Issue, held []dashboard.PullRequest) {
 	titles := map[string]string{}
+	kinds := map[string]string{}
 	for _, pr := range held {
-		titles[dashboard.IssueKey(pr.Forge, pr.Repo, pr.Number)] = pr.Title
+		key := dashboard.IssueKey(pr.Forge, pr.Repo, pr.Number)
+		titles[key], kinds[key] = pr.Title, kindPullRequest
 	}
 	// An issue and a pull request never share a number in one repo, so the
 	// order of the two loops does not matter.
 	for _, issue := range issues {
-		titles[dashboard.IssueKey(issue.Forge, issue.Repo, issue.Number)] = issue.Title
+		key := dashboard.IssueKey(issue.Forge, issue.Repo, issue.Number)
+		titles[key], kinds[key] = issue.Title, kindIssue
 	}
 	for _, pr := range prs {
 		for j := range pr.ClosesIssues {
 			c := &pr.ClosesIssues[j]
-			c.Title = titles[dashboard.IssueKey(pr.Forge, c.Repo, c.Number)]
+			key := dashboard.IssueKey(pr.Forge, c.Repo, c.Number)
+			c.Title = titles[key]
+			if kind, ok := kinds[key]; ok {
+				c.Kind = kind
+			}
 		}
 		for _, list := range [][]mentionedIssue{pr.MentionsIssues, pr.RefsIssues} {
 			for j := range list {
 				m := &list[j]
-				m.Title = titles[dashboard.IssueKey(pr.Forge, m.Repo, m.Number)]
+				key := dashboard.IssueKey(pr.Forge, m.Repo, m.Number)
+				m.Title, m.Kind = titles[key], kinds[key]
 			}
 		}
 	}

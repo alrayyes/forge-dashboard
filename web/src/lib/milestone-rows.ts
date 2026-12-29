@@ -64,6 +64,7 @@ export function closedByPill(
   return {
     href: closedBy.url,
     newTab: true,
+    kind: 'pullRequest',
     className: 'linked-pr',
     name: `Closed by ${where}, pull request`,
     tipped: false,

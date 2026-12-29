@@ -155,6 +155,7 @@ export function closingRow(
   };
   const pill = (issue: ClosingIssue): PillModel => ({
     id: closingPillId(prKey, issue),
+    kind: issue.kind,
     marks: marks(issue, issueNumber(issue, prRepo)),
     className: closingPillClass(issue),
     name: closingPillName(issue, prRepo),
@@ -197,6 +198,7 @@ export function closingFold(
     return {
       href: external ? issue.url : issue.pageUrl,
       newTab: external,
+      kind: issue.kind,
       wire:
         external || !onFollow
           ? undefined

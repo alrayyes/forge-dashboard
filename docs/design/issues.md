@@ -497,7 +497,11 @@ link goes with the next refresh. In `GET /api/v1/dashboard` each issue has
 `linkedPullRequests`, ordered by repo and number, and always present.
 
 A row shows the first three numbers across both words and, when there are more,
-a "+N" button that opens the pop-up at its Related band. Each pill is a button
+a "+N" button that opens the pop-up at its Related band. A pill's icon shows
+whether it points at an issue or a pull request: the server sends `kind` on a
+closing entry, ref or mention it holds on the board, and on every GitHub
+closing entry, since GitHub closes issues only. A pill without one has no icon,
+since the reference is written the same way for both. Each pill is a button
 that opens that pull request's pop-up on the Issues page, where you are, so your
 filters and place in the list stay as they were. Closing the pop-up with Escape
 puts keyboard focus back on the pill. The address stays as it is. A pull request

@@ -7893,7 +7893,10 @@ components:
     ClosingIssue:
       type: object
       required: [repo, number, url, pageUrl, relation, state]
-      description: One issue a pull request will close when it merges.
+      description: |
+        One issue a pull request will close when it merges. On Forgejo the
+        number comes from a closing keyword in the description, so it can
+        name a pull request; `kind` says which.
       properties:
         relation:
           $ref: "#/components/schemas/IssueRelation"
@@ -7927,6 +7930,13 @@ components:
             on hover. Left out when the dashboard does not hold the issue
             (closed, in a repo it does not track), and a client then words
             the pill without it. Text, never markup.
+        kind:
+          type: string
+          enum: [issue, pullRequest]
+          description: |
+            What the number points at. Always `issue` on GitHub, which
+            closes issues only. On Forgejo, left out when the board does not
+            hold the target, since it could be either.
     MentionedIssue:
       type: object
       required: [repo, number, url, pageUrl, tracked, relation, state]
@@ -7970,6 +7980,12 @@ components:
             a client can show it on hover. Left out when the dashboard does
             not hold it, and a client then words the pill without it. Text,
             never markup.
+        kind:
+          type: string
+          enum: [issue, pullRequest]
+          description: |
+            What the number points at, when the board holds it. Left out when
+            it does not, since the address is written the same for both.
     LinkedPullRequest:
       type: object
       required:
