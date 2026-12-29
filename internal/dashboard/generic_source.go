@@ -957,6 +957,18 @@ func (s *GenericSource) RerunFailedDefaultBranchChecks(ctx context.Context, owne
 	return rerunner.RerunFailedDefaultBranchChecks(ctx, owner, name, defaultBranch) //nolint:wrapcheck // see above
 }
 
+// RerunScheduledRun implements ScheduledRunRerunner at the Source level, the
+// same shape as RerunFailedChecks.
+func (s *GenericSource) RerunScheduledRun(ctx context.Context, owner, name string, runID int64) error {
+	rerunner, ok := s.client.(ScheduledRunRerunner)
+	if !ok {
+		return fmt.Errorf("dashboard: %s's client can't rerun a run: %w", s.forge, errUnsupportedByClient)
+	}
+
+	// Not wrapped, for the same reason as RerunFailedChecks.
+	return rerunner.RerunScheduledRun(ctx, owner, name, runID) //nolint:wrapcheck // see above
+}
+
 // RerunChecksBlockedReason implements RerunChecksBlocker at the Source level:
 // the client's reason, or "" for a client that doesn't say.
 func (s *GenericSource) RerunChecksBlockedReason() string {
