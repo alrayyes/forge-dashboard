@@ -25,4 +25,8 @@ regexes = [
   # check that a token never reaches a log line. It is not a credential, and
   # it is in git history, where gitleaks keeps finding it.
   '''ghp_advisorysecret0123456789''',
+  # A made-up client secret the Forgejo instance check test uses to prove the
+  # secret never reaches an error or a log line. Not a credential. Anchored, so
+  # a longer string that contains it is still reported.
+  '''^s3cret-from-the-instance$''',
 ]
