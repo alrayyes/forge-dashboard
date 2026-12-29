@@ -22,6 +22,10 @@ type ApprovalRun struct {
 	HeadOwner string `json:"headOwner,omitempty"`
 	// Deployment says it waits for a deployment review, not to start at all.
 	Deployment bool `json:"deployment"`
+	// Environments are those of a deployment review the user can approve, by
+	// name, and Tag the tag the deployment is of, when it is of one.
+	Environments []string `json:"environments,omitempty"`
+	Tag          string   `json:"tag,omitempty"`
 	// Since is when the run was created, nil when the forge doesn't say.
 	Since *time.Time `json:"since,omitempty"`
 }

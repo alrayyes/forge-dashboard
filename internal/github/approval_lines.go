@@ -23,20 +23,38 @@ func (c *Client) approvalOf(ctx context.Context, owner, name, sha string) *dashb
 	}
 	for _, w := range answer.waiting {
 		wait, _ := c.keptReviewWait(ctx, owner, name, sha, w.id)
-		if !slices.ContainsFunc(wait.Environments, func(e dashboard.ReviewEnvironment) bool {
-			return e.CanApprove && !c.requiredChecks.environmentApproved(w.id, e.ID)
-		}) {
+		environments := c.approvableEnvironments(w.id, wait)
+		if len(environments) == 0 {
 			continue
 		}
-		run := approvalRun(w.id, w.name, w.url, sha, w.headOwner, owner, w.since)
-		run.Deployment = true
-		runs = append(runs, run)
+		runs = append(runs, deploymentRun(w, sha, owner, environments))
 	}
 	if len(runs) == 0 {
 		return nil
 	}
 
 	return &dashboard.Approval{Runs: runs}
+}
+
+// approvableEnvironments names, in order, the environments of the run's wait
+// that the linked user can approve and hasn't.
+func (c *Client) approvableEnvironments(runID int64, wait dashboard.ReviewWait) []string {
+	var names []string
+	for _, e := range wait.Environments {
+		if e.CanApprove && !c.requiredChecks.environmentApproved(runID, e.ID) {
+			names = append(names, e.Name)
+		}
+	}
+	slices.Sort(names)
+
+	return names
+}
+
+func deploymentRun(w waitingRun, sha, owner string, environments []string) dashboard.ApprovalRun {
+	run := approvalRun(w.id, w.name, w.url, sha, w.headOwner, owner, w.since)
+	run.Deployment, run.Environments = true, environments
+
+	return run
 }
 
 // approvalRun is one run of the commit sha. A run that names no head

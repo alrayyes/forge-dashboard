@@ -47,8 +47,29 @@ type deploymentForge struct {
 	down, moreDeployments bool
 	pending               []map[string]any
 	statuses              map[string][]map[string]any
+	// runs is what the repository's workflow runs list answers, and runLists the
+	// commits it was asked about.
+	runs     []map[string]any
+	runLists []string
 	// during runs once, while a deployments read is being answered.
 	during func()
+}
+
+// listRuns answers the runs of the commit asked about.
+func (f *deploymentForge) listRuns(t *testing.T) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		sha := r.URL.Query().Get("head_sha")
+		f.runLists = append(f.runLists, sha)
+		runs := []map[string]any{}
+		for _, run := range f.runs {
+			if run["head_sha"] == sha {
+				runs = append(runs, run)
+			}
+		}
+		writeJSON(t, w, map[string]any{"total_count": len(runs), "workflow_runs": runs})
+	}
 }
 
 func newDeploymentForge(t *testing.T, nodes ...map[string]any) (*deploymentForge, *github.Client) {
@@ -98,6 +119,7 @@ func newDeploymentForge(t *testing.T, nodes ...map[string]any) (*deploymentForge
 			}},
 		}})
 	})
+	mux.HandleFunc("GET /repos/alrayyes/a/actions/runs", f.listRuns(t))
 	mux.HandleFunc("/repos/alrayyes/a/actions/runs/9/pending_deployments", func(w http.ResponseWriter, _ *http.Request) {
 		f.mu.Lock()
 		defer f.mu.Unlock()

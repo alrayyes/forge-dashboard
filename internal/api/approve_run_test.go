@@ -57,6 +57,8 @@ func (s *approveSource) stopListing(run int64) {
 	s.branches = slices.Clone(s.branches)
 	for i := range s.branches {
 		s.branches[i].Approval = without(s.branches[i].Approval)
+		s.branches[i].DeploymentApprovals = slices.DeleteFunc(slices.Clone(s.branches[i].DeploymentApprovals),
+			func(a dashboard.Approval) bool { return without(&a) == nil })
 	}
 }
 

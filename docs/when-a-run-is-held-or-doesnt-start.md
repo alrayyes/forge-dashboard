@@ -42,6 +42,11 @@ required reviewer and the dashboard may write deployments. With a GitHub App,
 that takes the optional **Deployments: Read and write** permission and a linked
 account. Otherwise, open the job on the forge.
 
+The bell also counts a waiting deployment you can approve when a tag or another
+branch started it, once per run. It goes when you approve it or it stops
+waiting. The dashboard looks among the repository's newest 50 deployments, so it
+needs the [Deployments permission](set-the-github-app-permissions.md).
+
 ## A run that ends before it starts
 
 A workflow run can end in `startup_failure`. It creates no jobs, so
