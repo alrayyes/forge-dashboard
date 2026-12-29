@@ -258,8 +258,12 @@ func failingSince(stored dashboard.StoredSchedule, failed []dashboard.ScheduledR
 }
 
 // scheduledRerunFor says whether the failed run held for a workflow can be
-// rerun, or nil when none is held.
+// rerun, or nil when none is held or the last run read passed.
 func scheduledRerunFor(stored dashboard.StoredSchedule, failed []dashboard.ScheduledRun, forges []dashboard.ForgeHealth, now time.Time) *dashboard.ScheduledRerun {
+	if stored.LastRun != nil && stored.LastRun.Status == dashboard.ScheduleRunSuccess {
+		return nil
+	}
+
 	for _, run := range failed {
 		if run.Forge == stored.Forge && run.Repo == stored.Repo && run.Workflow == stored.File {
 			rerun := dashboard.ScheduledRerunOf(run, turnedOff(stored.State), forges, now)

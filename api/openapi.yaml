@@ -18048,7 +18048,7 @@ components:
           description: |
             Whether the failed run held for this workflow can be rerun with POST
             /api/v1/scheduled-workflows/rerun-checks. Null when no failed run is
-            held.
+            held, or when lastRun passed.
     ScheduleLine:
       type: object
       required: [cron]

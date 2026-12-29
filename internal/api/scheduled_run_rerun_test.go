@@ -328,6 +328,23 @@ func TestScheduledRerun_TheScheduledListCarriesIt(t *testing.T) {
 	assert.Nil(t, body.Workflows[1].Rerun)
 }
 
+// The run read for the list can be newer than the failure still held.
+func TestScheduledRerun_TheScheduledListOffersNoneAfterAPass(t *testing.T) {
+	t.Parallel()
+	s, _ := newScheduledRerunServer(t, newScheduledRerunSource(), time.Hour)
+	require.NoError(t, s.store.SaveWorkflowSchedules(t.Context(), dashboard.ForgeGitHub, "demo-lab/portal", "h",
+		[]dashboard.WorkflowSchedule{
+			{File: "nightly.yml", Name: "nightly", State: dashboard.WorkflowActive, Schedules: []dashboard.CronLine{{Cron: "0 3 * * *"}}},
+		}, time.Now()))
+	require.NoError(t, s.store.SaveScheduledLastRun(t.Context(), dashboard.ForgeGitHub, "demo-lab/portal", "nightly.yml",
+		&dashboard.ScheduleRun{ID: 42, Status: dashboard.ScheduleRunSuccess, FinishedAt: time.Now()}, time.Now()))
+
+	_, got := record(t, http.MethodGet, s.url+"/api/v1/scheduled-workflows", s.cookie)
+
+	require.Equal(t, http.StatusOK, got.status, string(got.body))
+	assert.Contains(t, string(got.body), `"rerun":null`)
+}
+
 func TestMCP_RerunScheduledRunChecks(t *testing.T) {
 	t.Parallel()
 	source := newScheduledRerunSource()
