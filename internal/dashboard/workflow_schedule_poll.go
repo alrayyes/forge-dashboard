@@ -52,12 +52,15 @@ func (a *Aggregator) republishIfListedChanged(ctx context.Context, store Schedul
 }
 
 // listedOfSchedules is all a default-branch row takes from workflows: the
-// missed line of each that has one, and the name and turned-off state its
+// missed or inactive line of each that has one, and the name and state its
 // failure line is drawn with.
 func listedOfSchedules(workflows []StoredSchedule) string {
 	var listed strings.Builder
 	for _, w := range workflows {
-		fmt.Fprintf(&listed, "%q %q %q %q %t", w.Forge, w.Repo, w.File, w.Name, w.State.TurnedOff())
+		fmt.Fprintf(&listed, "%q %q %q %q %q", w.Forge, w.Repo, w.File, w.Name, w.State)
+		if w.State == WorkflowDisabledInactivity {
+			fmt.Fprintf(&listed, " inactive %q", w.URL)
+		}
 		if missed := w.Missed(); missed != nil {
 			var last time.Time
 			if missed.LastRunAt != nil {
