@@ -54,5 +54,6 @@ func TestSetMilestoneState_TokenWithoutWriteScope_ClassifiesAsUnauthorized(t *te
 	var clientErr *dashboard.ClientError
 	require.ErrorAs(t, err, &clientErr)
 	assert.Equal(t, dashboard.ForgeErrorUnauthorized, clientErr.Kind)
+	assert.Contains(t, clientErr.PermissionMessage, "Changing a milestone")
 	assert.Contains(t, clientErr.PermissionMessage, "write:issue")
 }
