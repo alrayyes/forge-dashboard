@@ -3793,6 +3793,24 @@ select.group-select,
   color: var(--ink);
   border-color: var(--control-border);
 }
+/* On a row waiting for approval the next step is Approve, so it has the fill
+   and every other button on the row gives it up until the wait clears. Said
+   here once because some of them are built by the board, and some are moved
+   out of the status cell. A greyed button, a switch, a confirm step and the
+   danger Close have no accent fill to give up. */
+:is(.row, .status-cell):has(.row-action-approve)
+  .row-action:not(
+    .row-action-approve,
+    .row-action-toggle,
+    .confirm,
+    .cancel,
+    .close,
+    [aria-disabled]
+  ) {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--control-border);
+}
 /* #6458: auto-merge is a switch, a setting of the pull request, so it has no
    button's fill or border: the label, then a track and thumb. On and off differ
    by the thumb's side and the track's fill, and aria-checked says it to a screen

@@ -512,3 +512,73 @@ test('a held run is amber with no failure edge or weight', () => {
   expect(style('.ci-pill').fontWeight).toBe('500');
   expect(style('.ci-track').borderTopColor).toBe('rgba(0, 0, 0, 0)');
 });
+
+// On a row waiting for approval the next step is Approve, so it is the one
+// filled button and what usually is stays outlined until the wait clears.
+const filled = (cell: HTMLElement) =>
+  [...cell.querySelectorAll<HTMLElement>('.row-action')]
+    .filter((el) => {
+      const probe = document.createElement('div');
+      probe.style.background = 'var(--accent)';
+      cell.appendChild(probe);
+      const accent = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return getComputedStyle(el).backgroundColor === accent;
+    })
+    .map((el) => el.textContent?.trim());
+
+const offers: [string, Partial<Draw>, string][] = [
+  [
+    'Merge',
+    { mergeAction: { kind: 'open', id: 'merge-arm-x', press: () => {} } },
+    'Merge',
+  ],
+  [
+    "a bot's rebase",
+    { renovate: { label: 'Rebase', pending: false, press: () => {} } },
+    'Rebase',
+  ],
+  [
+    'a rebase in the status block',
+    {
+      status: {
+        id: 'why',
+        message: 'Conflicts',
+        next: null,
+        fix: true,
+        earlier: null,
+      },
+      renovateFix: { label: 'Rebase', pending: false, press: () => {} },
+    },
+    'Rebase',
+  ],
+  [
+    'the queue button',
+    { queue: { label: 'Queue merge', send: async () => true } },
+    'Queue merge',
+  ],
+  ['Resolve', { resolve: true }, 'Resolve ↗'],
+];
+
+test.each(offers)(
+  'Approve takes the fill from %s while the row waits for approval',
+  (_, over, usual) => {
+    const ci = {
+      model: ciPillModel({ cls: 'none', glyph: '', word: 'Approval' }),
+      onopen: () => {},
+    };
+
+    expect(filled(draw({ ...over, ci, item: waitingItem }).cell)).toEqual([
+      'Approve',
+    ]);
+    expect(
+      filled(
+        draw({
+          ...over,
+          ci,
+          item: { ...waitingItem, runAwaitingApproval: 'not_waiting' },
+        }).cell,
+      ),
+    ).toEqual([usual]);
+  },
+);
