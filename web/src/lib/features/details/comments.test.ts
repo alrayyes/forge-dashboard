@@ -23,6 +23,12 @@ test('hours up to the day, rounded', () => {
 });
 
 test('days after that, rounded', () => {
-  expect(relativeTime(ago(24 * 60 * MIN), now)).toBe('1d ago');
+  expect(relativeTime(ago(47 * 60 * MIN), now)).toBe('47h ago');
+  expect(relativeTime(ago(48 * 60 * MIN), now)).toBe('2d ago');
   expect(relativeTime(ago(72 * 60 * MIN), now)).toBe('3d ago');
+});
+
+test('a date once it is more than 30 days old', () => {
+  expect(relativeTime(ago(30 * 24 * 60 * MIN), now)).toBe('30d ago');
+  expect(relativeTime('2023-11-08T12:00:00Z', now)).toBe('8 Nov 2023');
 });

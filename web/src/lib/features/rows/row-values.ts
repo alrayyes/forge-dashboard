@@ -6,6 +6,7 @@ import { effectiveCi } from '#lib/effective-ci.js';
 import * as Filters from '#lib/filters.js';
 import { scheduledOnCopy } from '#lib/forge-copy.js';
 import { rowState } from '#lib/row-state.js';
+import { elapsedShort, oldDate } from '#lib/time.svelte.js';
 import type { AttrChipModel } from '#lib/ui/attr-chip-model.js';
 
 // The primary action the row draws its one button for. Rerun failed counts as
@@ -25,15 +26,13 @@ export function rerunOnRow(pr: Parameters<typeof primaryAction>[0]): boolean {
   return !findAction(pr, 'dependabot_rebase')?.blocked;
 }
 
-// How old a row is, in the page's own words.
+// How old a row is, in the page's own words: an age, then its date (#9044).
 export function relativeTime(iso: string): string {
-  const mins = Filters.minutesAgo(iso);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.round(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.round(hours / 24);
-  return `${days}d ago`;
+  // Dropping this file's use of filters.ts regroups the build's chunks and puts
+  // the changelog page over its first-load budget.
+  if (Filters.minutesAgo(iso) < 1) return 'just now';
+  const since = elapsedShort(iso);
+  return oldDate(iso) ?? `${since} ago`;
 }
 
 // A pager's values before its board's first render sets them.

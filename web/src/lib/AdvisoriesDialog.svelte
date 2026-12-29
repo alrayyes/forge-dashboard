@@ -68,7 +68,7 @@
     ago,
     httpHref,
   } from "#lib/main-branches.js";
-  import { formatDateTime } from "#lib/time.svelte.js";
+  import { formatWithAge } from "#lib/time.svelte.js";
   import {
     type AdvisoryItem,
     type AdvisoryList,
@@ -771,7 +771,7 @@
       {/if}
       <div>
         <dt>Opened</dt>
-        <dd>{formatDateTime(item.createdAt)} ({ago(item.createdAt)})</dd>
+        <dd>{formatWithAge(item.createdAt)}</dd>
       </div>
     </dl>
   </div>
@@ -915,7 +915,7 @@
     {#if item.openedAt}
       <div>
         <dt>{words.dateWord}</dt>
-        <dd>{formatDateTime(item.openedAt)} ({ago(item.openedAt)})</dd>
+        <dd>{formatWithAge(item.openedAt)}</dd>
       </div>
     {/if}
     {#if item.vulnerableVersions}

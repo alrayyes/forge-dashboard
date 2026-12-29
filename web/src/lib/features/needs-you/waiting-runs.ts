@@ -3,7 +3,8 @@
 // is online; the page says which rows only wait. Nothing here matches a run's
 // labels to a runner, so a repository with another runner online says nothing.
 
-import { ago, type MainBranch } from '#lib/main-branches.js';
+import type { MainBranch } from '#lib/main-branches.js';
+import { elapsed } from '#lib/time.svelte.js';
 import type { OfflineRunner } from './offline-runners.js';
 
 type Row = Pick<MainBranch, 'forge' | 'fullName' | 'status' | 'queuedOnly'> & {
@@ -59,7 +60,7 @@ export const noRunnerNotice = 'No runner is online to take this run.';
 
 // "3 h" from "3 h ago"; a minute or less has no age to give.
 export function waitedFor(iso: string, now?: number): string {
-  const since = ago(iso, now).replace(/ ago$/, '');
+  const since = elapsed(iso, now);
   return !since || since === 'just now' ? 'under a minute' : since;
 }
 

@@ -720,10 +720,10 @@ for (const width of [1200, 1280, 1920]) {
     cells.destroy();
     document.body.replaceChildren();
     const after = await titleWidths(width, NO_AUTHOR);
-    // The author's space is the whole of the gain, about the 26px in the mockup.
+    // The author's space, less what a date with its year needs (#9044).
     expect(before.activity).toBeCloseTo(138, 0);
-    expect(after.activity).toBeCloseTo(112, 0);
-    expect(after.title - before.title).toBeCloseTo(26, 0);
+    expect(after.activity).toBeCloseTo(124, 0);
+    expect(after.title - before.title).toBeCloseTo(14, 0);
     // The dates stay put on the right, so only the title and the Activity
     // cell changed width, and the rows still share their columns.
     expect(misaligned(after.rows)).toEqual([]);
@@ -736,9 +736,10 @@ for (const width of [1200, 1280, 1920]) {
     const when = list.querySelector<HTMLElement>(
       '.activity-when',
     ) as HTMLElement;
-    // The widest the board's own age gives: three digits of days.
+    // The widest the board's own words give: a date from another year, in the
+    // one month en-GB writes with four letters.
     const age = when.querySelector('time') as HTMLElement;
-    age.textContent = '999d ago';
+    age.textContent = '28 Sept 2023';
     expect(when.scrollWidth).toBeLessThanOrEqual(when.clientWidth);
     expect(await clean()).toEqual([]);
   });
