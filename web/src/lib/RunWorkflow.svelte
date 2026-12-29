@@ -29,6 +29,7 @@ what each asks for, and the forge checks what is sent.
     forgeName,
     startRef,
     initial,
+    chosen,
     oncancel,
     onstarted,
   }: {
@@ -39,6 +40,8 @@ what each asks for, and the forge checks what is sent.
     // repository's.
     startRef: string;
     initial: Workflows;
+    // The workflow file to start on; the first one when left out.
+    chosen?: string;
     oncancel: () => void;
     onstarted: (workflowName: string, ref: string) => void;
   } = $props();
@@ -51,9 +54,10 @@ what each asks for, and the forge checks what is sent.
   // svelte-ignore state_referenced_locally
   let listRef = startRef;
   // svelte-ignore state_referenced_locally
-  let file = $state(initial.workflows[0]?.file ?? "");
-  // svelte-ignore state_referenced_locally
-  let values = $state<Values>(startValues(initial.workflows[0]?.inputs ?? []));
+  const first =
+    initial.workflows.find((w) => w.file === chosen) ?? initial.workflows[0];
+  let file = $state(first?.file ?? "");
+  let values = $state<Values>(startValues(first?.inputs ?? []));
   // Apart, because an input may be named "ref" or "workflow" too.
   let fields = $state<{ workflow?: string; ref?: string }>({});
   let problems = $state<Values>({});

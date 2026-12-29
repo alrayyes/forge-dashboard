@@ -9,6 +9,7 @@ own address, so you can bookmark it or share it.
 - The repository, the workflow's name, its schedule and its file.
 - **Last run** and **Next run**. Hover or tap a time for the exact date.
 - A status pill.
+- **Run workflow** on a row you can [run by hand](run-a-workflow-by-hand.md).
 - **Rerun failed checks** on a failed run the forge can rerun. Otherwise
   **Open run**, or **Open workflow** when there's no run to open. An **Open run**
   link stays under the rerun button.
@@ -22,8 +23,7 @@ a count, such as "3 schedules".
 - **Failed**: the last scheduled run failed. "Failing for 3 days" says since
   when.
 - **Missed**: a run was due over two hours ago and never started. The row says
-  since when, and how many were due if more than one. It offers **Open
-  workflow**.
+  since when, and how many were due if more than one.
 - **Turned off**: the forge won't run it. GitHub does this by itself after 60
   days without activity in the repository, and in forks. Someone can also turn
   it off by hand. Forgejo doesn't say whether a workflow is off, so a missed one

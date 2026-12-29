@@ -33,7 +33,13 @@ the live control and what it knows of each forge's health.
   import CiPill from "#lib/ui/CiPill.svelte";
   import StateRail from "#lib/ui/StateRail.svelte";
   import StatusBlock from "#lib/ui/StatusBlock.svelte";
+  import { acceptedText } from "#lib/run-workflow.js";
   import { forgeTroubles, unreadSentences } from "./forge-troubles.js";
+  import RunScheduledDialog from "./RunScheduledDialog.svelte";
+  import {
+    isHandRunStarted,
+    markHandRunStarted,
+  } from "./scheduled-hand-run.svelte.js";
   import {
     noteScheduledRuns,
     rerunScheduledRun,
@@ -45,6 +51,7 @@ the live control and what it knows of each forge's health.
     DEFAULT_SCHEDULE_FILTER,
     filterRuns,
     forgesOf,
+    handRunLine,
     isOff,
     isScheduleFiltered,
     lastRunAt,
@@ -76,6 +83,7 @@ the live control and what it knows of each forge's health.
     live,
     paused = false,
     refreshed = 0,
+    branchOf = () => "",
   }: {
     saved: ScheduleFilter;
     onfilter: (filter: ScheduleFilter) => void;
@@ -84,6 +92,8 @@ the live control and what it knows of each forge's health.
     paused?: boolean;
     // Counts the page's Refresh presses, each of which reads again.
     refreshed?: number;
+    // The repository's default branch, for the run-by-hand form to start on.
+    branchOf?: (forge: string, fullName: string) => string;
   } = $props();
 
   // Follows what is saved, and takes the person's own choice until it changes.
@@ -143,7 +153,7 @@ the live control and what it knows of each forge's health.
     untrack(load);
   });
 
-  // Said once, in the tab's live region, when a rerun is accepted.
+  // Said once, in the tab's live region, when a rerun or a run is accepted.
   let said = $state("");
 
   const signatureOf = (row: ScheduledRow) =>
@@ -155,6 +165,16 @@ the live control and what it knows of each forge's health.
     await rerunScheduledRun(row, signature, load);
     if (scheduledRerunView(row, signature, Date.now()).queued)
       said = `Rerun queued for ${row.name} in ${row.fullName}.`;
+  }
+
+  // The row whose "Run a workflow" drawer is open.
+  let running = $state.raw<ScheduledRow | null>(null);
+
+  function started(row: ScheduledRow, workflowName: string, ref: string) {
+    markHandRunStarted(row);
+    said = acceptedText(forgeLabelOf(row.forge), workflowName, ref);
+    // The server lists the run a while after the forge accepts it.
+    for (const ms of [4000, 15_000]) setTimeout(load, ms);
   }
 
   const now = $derived(tickingNow());
@@ -443,6 +463,8 @@ the live control and what it knows of each forge's health.
                 : runLink(row),
             )}
             {const stale = $derived(staleWhy(row))}
+            {const byHand = $derived(handRunLine(row, now))}
+            {const sent = $derived(isHandRunStarted(row, now))}
             <li class="mb-row">
               <div class="mb-top">
                 <span class="mb-name">
@@ -484,6 +506,7 @@ the live control and what it knows of each forge's health.
                 </div>
                 {#if notes.line}<p class="mb-meta">{notes.line}</p>{/if}
                 {#if cannot}<p class="mb-meta">{cannot}</p>{/if}
+                {#if byHand}<p class="mb-meta">{byHand}</p>{/if}
                 {#if attempt.failure}
                   <div class="status-area" role="alert">
                     <StatusBlock
@@ -550,7 +573,21 @@ the live control and what it knows of each forge's health.
                 <CiPill model={pillOf(row)} />
               </div>
               <div class="sched-act">
-                {#if offer}
+                {#if row.runByHand?.available}
+                  <button
+                    type="button"
+                    class={["row-action", sent && "row-action-outlined"]}
+                    aria-disabled={sent || undefined}
+                    onclick={() => {
+                      if (sent) return;
+                      said = "";
+                      running = row;
+                    }}
+                  >
+                    {sent ? "Run started" : "Run workflow"}
+                    <span class="sr-only">{row.name} in {row.fullName}</span>
+                  </button>
+                {:else if offer}
                   <button
                     type="button"
                     class={[
@@ -596,6 +633,16 @@ the live control and what it knows of each forge's health.
     {/if}
   {/if}
 </div>
+
+{#if running}
+  {const row = $derived(running)}
+  <RunScheduledDialog
+    {row}
+    startRef={branchOf(row.forge, row.fullName)}
+    onstarted={(name, ref) => started(row, name, ref)}
+    onclose={() => (running = null)}
+  />
+{/if}
 
 <style>
   .sched-times {
