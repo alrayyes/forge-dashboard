@@ -50,7 +50,7 @@ func TestStore_WorkflowSchedules(t *testing.T) {
 		save(store, first, nightly("0 3 * * *"))
 
 		got := onlySchedule(t, store)
-		assert.Equal(t, dashboard.StoredSchedule{Forge: gh, Repo: scheduleRepo, WorkflowSchedule: nightly("0 3 * * *"), Since: first, RunReason: dashboard.ScheduleNotReadYet}, got)
+		assert.Equal(t, dashboard.StoredSchedule{Forge: gh, Repo: scheduleRepo, WorkflowSchedule: nightly("0 3 * * *"), Since: first, TurnedOnAt: first, RunReason: dashboard.ScheduleNotReadYet}, got)
 		reads, err := store.ScheduleReads(ctx)
 		require.NoError(t, err)
 		assert.Equal(t, []dashboard.ScheduleRead{{Forge: gh, Repo: scheduleRepo, ReadAt: first, Head: "h1"}}, reads)

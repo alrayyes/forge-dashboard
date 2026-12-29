@@ -357,8 +357,8 @@ func (n *needsTally) addKept(out *needsYouCount, unread map[needsList]bool, boar
 	return true
 }
 
-// failedRuns is the failed deployments, and the failed and missed scheduled
-// runs, rows list, hidden ones left out.
+// failedRuns is the failed deployments, the failed and missed scheduled runs,
+// and the inactive schedules rows list, hidden ones left out.
 func failedRuns(rows []dashboard.MainBranch) int {
 	failed := 0
 	for _, row := range rows {
@@ -372,7 +372,7 @@ func failedRuns(rows []dashboard.MainBranch) int {
 				failed++
 			}
 		}
-		failed += openMissedRuns(row.MissedSchedules)
+		failed += openMissedRuns(row.MissedSchedules) + openInactiveSchedules(row.InactiveSchedules)
 	}
 
 	return failed
@@ -382,6 +382,17 @@ func openMissedRuns(missed []dashboard.MissedScheduledRun) int {
 	open := 0
 	for _, m := range missed {
 		if !m.Hidden {
+			open++
+		}
+	}
+
+	return open
+}
+
+func openInactiveSchedules(inactive []dashboard.InactiveSchedule) int {
+	open := 0
+	for _, s := range inactive {
+		if !s.Hidden {
 			open++
 		}
 	}

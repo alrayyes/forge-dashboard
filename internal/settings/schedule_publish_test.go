@@ -45,3 +45,32 @@ func TestCollectSchedules_PublishesWhenAMissAppearsAndResolves(t *testing.T) {
 	require.Nil(t, onlySchedule(t, store).Missed())
 	require.True(t, toldAgain(updates), "the miss resolved")
 }
+
+func TestCollectSchedules_PublishesWhenAWorkflowTurnsInactiveAndBack(t *testing.T) {
+	t.Parallel()
+	source := newScheduleSource()
+	source.repos = []string{"o/a"}
+	wf := nightly("0 3 * * *")
+	wf.State = dashboard.WorkflowDisabledManually
+	source.workflow = &wf
+	agg, store := collectOf(t, source)
+	agg.CollectSchedules(t.Context(), store)
+	updates, unsubscribe := agg.Subscribe()
+	defer unsubscribe()
+
+	// Off before and off after, but only this one has a line.
+	wf.State = dashboard.WorkflowDisabledInactivity
+	agg.CollectSchedules(t.Context(), store)
+
+	require.True(t, toldAgain(updates), "an inactive line appeared")
+
+	wf.URL = "https://forge.example/moved"
+	agg.CollectSchedules(t.Context(), store)
+
+	require.True(t, toldAgain(updates), "its link changed")
+
+	wf.State = dashboard.WorkflowActive
+	agg.CollectSchedules(t.Context(), store)
+
+	require.True(t, toldAgain(updates), "it was turned on")
+}

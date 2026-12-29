@@ -69,8 +69,20 @@ func (s *scheduledServer) missed() []listedMissed {
 
 func day(d, hour int) time.Time { return time.Date(2026, 12, d, hour, 0, 0, 0, time.UTC) }
 
-func missedHide(id string) string {
-	return strings.Replace(needsYouBody("missedSchedule", "github", id, 0), "o/r", "demo-lab/portal", 1)
+func demoHide(kind, id string) string {
+	return strings.Replace(needsYouBody(kind, "github", id, 0), "o/r", "demo-lab/portal", 1)
+}
+
+func missedHide(id string) string { return demoHide("missedSchedule", id) }
+
+// keep is a read at at that found nightly.yml in state, with cron as its line.
+func (s *scheduledServer) keep(state dashboard.WorkflowState, cron string, at time.Time) {
+	s.t.Helper()
+	require.NoError(s.t, s.store.SaveWorkflowSchedules(s.t.Context(), dashboard.ForgeGitHub, "demo-lab/portal", "h",
+		[]dashboard.WorkflowSchedule{{
+			File: "nightly.yml", Name: "Nightly tests", URL: "https://github.com/demo-lab/portal/actions/workflows/nightly.yml",
+			Schedules: []dashboard.CronLine{{Cron: cron}}, State: state, Dispatchable: true,
+		}}, at))
 }
 
 func TestMainBranches_ListAMissedScheduledRun(t *testing.T) {

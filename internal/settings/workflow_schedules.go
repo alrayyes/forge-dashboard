@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -71,6 +70,13 @@ func (s *Store) keepNewestRunIDs(ctx context.Context) error {
 		`UPDATE workflow_schedules SET seen_run_id = run_id`)
 }
 
+// keepTurnedOnTimes adds the column for when a workflow was last turned on to a
+// database made before it existed.
+func (s *Store) keepTurnedOnTimes(ctx context.Context) error {
+	return s.addColumn(ctx, "workflow_schedules", "turned_on_at", "turned on times",
+		`ALTER TABLE workflow_schedules ADD COLUMN turned_on_at INTEGER NOT NULL DEFAULT 0`)
+}
+
 func unixOrZero(t time.Time) int64 {
 	if t.IsZero() {
 		return 0
@@ -133,7 +139,7 @@ func (s *Store) WorkflowSchedules(ctx context.Context) ([]dashboard.StoredSchedu
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT forge, repo_full_name, workflow, name, url, schedules, state, dispatchable, since,
 			w.run_id, run_status, run_url, run_commit, run_started_at, run_finished_at, run_read_at, run_reason,
-			run_created_at, hand_run, seen_run_id, COALESCE(r.run_id, 0), COALESCE(r.finished_at, 0)
+			run_created_at, hand_run, seen_run_id, turned_on_at, COALESCE(r.run_id, 0), COALESCE(r.finished_at, 0)
 		FROM workflow_schedules w
 		LEFT JOIN (SELECT forge, repo_full_name, workflow, run_id, finished_at FROM scheduled_runs) r
 			USING (forge, repo_full_name, workflow)
@@ -162,9 +168,9 @@ func scanSchedule(rows *sql.Rows) (dashboard.StoredSchedule, error) {
 	var w dashboard.StoredSchedule
 	var run dashboard.ScheduleRun
 	var lines, hand string
-	var since, started, finished, readAt, created, delivered int64
+	var since, turnedOnAt, started, finished, readAt, created, delivered int64
 	err := rows.Scan(&w.Forge, &w.Repo, &w.File, &w.Name, &w.URL, &lines, &w.State, &w.Dispatchable, &since,
-		&run.ID, &run.Status, &run.URL, &run.Commit, &started, &finished, &readAt, &w.RunReason, &created, &hand, &w.NewestRunID,
+		&run.ID, &run.Status, &run.URL, &run.Commit, &started, &finished, &readAt, &w.RunReason, &created, &hand, &w.NewestRunID, &turnedOnAt,
 		&w.DeliveredRunID, &delivered)
 	if err != nil {
 		return w, fmt.Errorf("settings: scan workflow schedule: %w", err)
@@ -177,7 +183,7 @@ func scanSchedule(rows *sql.Rows) (dashboard.StoredSchedule, error) {
 			return w, fmt.Errorf("settings: read a run by hand: %w", err)
 		}
 	}
-	w.Since, w.RunReadAt = fromUnix(since), fromUnix(readAt)
+	w.Since, w.RunReadAt, w.TurnedOnAt = fromUnix(since), fromUnix(readAt), fromUnix(turnedOnAt)
 	w.DeliveredRunFinishedAt = fromUnix(delivered)
 	if run.ID != 0 {
 		run.CreatedAt, run.StartedAt, run.FinishedAt = fromUnix(created), fromUnix(started), fromUnix(finished)
@@ -235,33 +241,33 @@ func saveSchedule(ctx context.Context, tx *sql.Tx, forge dashboard.Forge, repo s
 	since := at.Unix()
 	var oldLines string
 	var oldState dashboard.WorkflowState
-	var oldSince int64
+	var oldSince, turnedOnAt int64
 	err = tx.QueryRowContext(ctx,
-		`SELECT schedules, state, since FROM workflow_schedules WHERE forge = ? AND repo_full_name = ? AND workflow = ?`,
-		forge, repo, wf.File).Scan(&oldLines, &oldState, &oldSince)
+		`SELECT schedules, state, since, turned_on_at FROM workflow_schedules WHERE forge = ? AND repo_full_name = ? AND workflow = ?`,
+		forge, repo, wf.File).Scan(&oldLines, &oldState, &oldSince, &turnedOnAt)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
+		// New here, so nothing hidden of a removed one of the same name is it.
+		if !wf.State.TurnedOff() {
+			turnedOnAt = at.Unix()
+		}
 	case err != nil:
 		return err //nolint:wrapcheck // inWriteTx names the step
-	case oldLines == string(lines) && !turnedOn(oldState, wf.State):
+	case oldState.TurnedOff() && !wf.State.TurnedOff():
+		turnedOnAt = at.Unix()
+	case oldLines == string(lines):
 		since = oldSince
 	}
 	_, err = tx.ExecContext(ctx, `
-		INSERT INTO workflow_schedules (forge, repo_full_name, workflow, name, url, schedules, state, dispatchable, since)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+		INSERT INTO workflow_schedules (forge, repo_full_name, workflow, name, url, schedules, state, dispatchable, since, turned_on_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (forge, repo_full_name, workflow) DO UPDATE SET
 			name = excluded.name, url = excluded.url, schedules = excluded.schedules,
-			state = excluded.state, dispatchable = excluded.dispatchable, since = excluded.since`,
-		forge, repo, wf.File, wf.Name, wf.URL, string(lines), wf.State, wf.Dispatchable, since)
+			state = excluded.state, dispatchable = excluded.dispatchable, since = excluded.since,
+			turned_on_at = excluded.turned_on_at`,
+		forge, repo, wf.File, wf.Name, wf.URL, string(lines), wf.State, wf.Dispatchable, since, turnedOnAt)
 
 	return err //nolint:wrapcheck // inWriteTx names the step
-}
-
-// turnedOn says a forge that had turned a workflow off runs it again.
-func turnedOn(before, after dashboard.WorkflowState) bool {
-	off := []dashboard.WorkflowState{dashboard.WorkflowDisabledInactivity, dashboard.WorkflowDisabledManually, dashboard.WorkflowDisabledFork}
-
-	return slices.Contains(off, before) && !slices.Contains(off, after)
 }
 
 // FailWorkflowSchedules implements dashboard.ScheduleStore.
