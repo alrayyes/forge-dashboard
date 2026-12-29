@@ -5270,7 +5270,7 @@ paths:
           required: true
           schema:
             type: string
-          description: Matching a ScheduledWorkflow.file.
+          description: Matching a ScheduledWorkflow.workflow.
       responses:
         "200":
           description: The run and its jobs, or why there are none to list.

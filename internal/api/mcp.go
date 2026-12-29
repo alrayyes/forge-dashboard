@@ -452,7 +452,7 @@ func addScheduledRunJobsTool(server *mcp.Server, deps Deps) {
 type getScheduledRunChecksInput struct {
 	Forge    string `json:"forge" jsonschema:"the forge the repository lives on: github or forgejo"`
 	FullName string `json:"fullName" jsonschema:"the repository as owner/repo"`
-	Workflow string `json:"workflow" jsonschema:"the workflow file name, a row's file in get_scheduled_workflows"`
+	Workflow string `json:"workflow" jsonschema:"the workflow file name, a row's workflow in get_scheduled_workflows"`
 }
 
 // addScheduledRunChecksTool registers get_scheduled_run_checks, every job of a
