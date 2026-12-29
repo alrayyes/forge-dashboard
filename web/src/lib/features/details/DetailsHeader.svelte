@@ -4,6 +4,7 @@
   // one "Open on <forge>" button to the item on the forge (#8250), and Close. The dialog hands over what it worked out
   // and closes itself on `onClose`.
   import type { Snippet } from "svelte";
+  import type { NoticedItem } from "#lib/row-marks.js";
   import NeedsYouChip from "#lib/NeedsYouChip.svelte";
   import { forgeNotices } from "#lib/forge-notices.svelte.js";
   import OutsideContributorChip from "#lib/OutsideContributorChip.svelte";
@@ -45,6 +46,7 @@
       forge: string;
       repo: string;
       url: string;
+      approval?: NoticedItem["approval"];
       status?: { state?: HTMLElement; attributes: HTMLElement };
     };
     title: string;
@@ -85,6 +87,7 @@
           forge: target.forge,
           repo: target.repo,
           number,
+          approval: target.approval,
         }),
   );
 </script>

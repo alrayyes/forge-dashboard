@@ -49,6 +49,20 @@ const ROWS = [
   row('sandbox/quiet', { leakedSecrets: 1 }),
 ];
 
+const waiting = (hidden: boolean) =>
+  ({
+    approval: { hideId: 'a', hidden, runs: [{ deployment: true }] },
+  }) as unknown as Partial<MainBranch>;
+
+test('keeps a row with a waiting approval, a hidden one aside', () => {
+  const rows = [
+    row('sandbox/waiting', { forge: 'github', ...waiting(false) }),
+    row('sandbox/put-away', { forge: 'github', ...waiting(true) }),
+  ];
+
+  expect(names(applyFilter(rows, picked))).toEqual(['sandbox/waiting']);
+});
+
 const picked: MainBranchFilter = { ...DEFAULT_FILTER, needs: 'you' };
 const names = (list: MainBranch[]) => list.map((b) => b.fullName);
 
