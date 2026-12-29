@@ -145,6 +145,11 @@ func handleMainBranchRerunChecks(deps Deps) http.HandlerFunc {
 			return
 		}
 
+		// The pipeline rerun can be the one a schedule started.
+		if deps.runChecks != nil {
+			deps.runChecks.dropRepo(req.Forge, req.FullName)
+		}
+
 		w.WriteHeader(http.StatusNoContent)
 	}
 }

@@ -254,6 +254,37 @@ func TestScheduledRunChecks_AreReadAgainAfterARerun(t *testing.T) {
 	assert.Equal(t, 2, source.reads)
 }
 
+// Rerunning the default branch can rerun its scheduled run too.
+func TestScheduledRunChecks_AreReadAgainAfterADefaultBranchRerun(t *testing.T) {
+	t.Parallel()
+	source := &fakeBranchRunChecksSource{fakeRunChecksSource: newRunChecksSource()}
+	srvURL, cookie := newRunChecksServer(t, source, dashboard.ScheduleRunFailure)
+	getRunChecks(t, srvURL, cookie)
+	getRunChecks(t, srvURL, cookie)
+	require.Len(t, source.runs, 1)
+
+	status, body := postMainBranchRerun(t, srvURL, cookie, `{"forge":"github","fullName":"demo-lab/portal"}`)
+	require.Equal(t, http.StatusNoContent, status, body)
+	getRunChecks(t, srvURL, cookie)
+
+	assert.Len(t, source.runs, 2)
+}
+
+// fakeBranchRunChecksSource is a run checks source whose tracked repository
+// also has a default branch row that can be rerun.
+type fakeBranchRunChecksSource struct{ *fakeRunChecksSource }
+
+func (f *fakeBranchRunChecksSource) Fetch(ctx context.Context) dashboard.Result {
+	res := f.fakeRunChecksSource.Fetch(ctx)
+	res.MainBranches = []dashboard.MainBranch{{Forge: f.forge, FullName: "demo-lab/portal", Branch: "main", Status: dashboard.MainBranchFailed}}
+
+	return res
+}
+
+func (f *fakeBranchRunChecksSource) RerunFailedDefaultBranchChecks(context.Context, string, string, string) error {
+	return nil
+}
+
 type fakeRerunChecksSource struct {
 	*fakeScheduledRerunSource
 	reads int

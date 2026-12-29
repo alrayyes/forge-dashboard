@@ -113,6 +113,18 @@ func (c *runChecksCache) drop(forge, fullName string, runID int64) {
 	}
 }
 
+// dropRepo forgets every run kept of one repository.
+func (c *runChecksCache) dropRepo(forge, fullName string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	fullName = strings.ToLower(fullName)
+	for k, el := range c.items {
+		if k.forge == forge && k.fullName == fullName {
+			c.remove(el)
+		}
+	}
+}
+
 // remove takes el out. The caller holds the lock.
 func (c *runChecksCache) remove(el *list.Element) {
 	delete(c.items, el.Value.(*keptRunChecks).key)
