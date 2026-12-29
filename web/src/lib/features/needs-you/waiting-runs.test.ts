@@ -4,6 +4,7 @@ import {
   isWaitingForRunner,
   pullRunnerWait,
   runnerHolding,
+  waitedFor,
   waitingRunCount,
   waitingSince,
 } from './waiting-runs.js';
@@ -145,4 +146,13 @@ test('a pull request with a runner online is not said to wait', () => {
   const online = runner({ noRunnerOnline: false });
 
   expect(pullRunnerWait(pull, true, [online], at)).toBeUndefined();
+});
+
+test('a long wait stays a length of time, never a date', () => {
+  const since = new Date(at - 45 * 86_400_000).toISOString();
+
+  expect(waitedFor(since, at)).toBe('45 d');
+  expect(waitedFor(new Date(at - 20_000).toISOString(), at)).toBe(
+    'under a minute',
+  );
 });

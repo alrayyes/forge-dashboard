@@ -36,7 +36,12 @@ say.
   import type { FailedDeployment } from "#lib/main-branches-deployed.js";
   import type { FailedScheduledRun } from "#lib/main-branches-scheduled.js";
   import type { CopyOutcome } from "#lib/run-log.js";
-  import { effectiveZone, formatterFor, tickingNow } from "#lib/time.svelte.js";
+  import {
+    effectiveZone,
+    elapsedShort,
+    formatterFor,
+    tickingNow,
+  } from "#lib/time.svelte.js";
 
   // `ago` words an age the way the rows below do. Leaked secrets come first,
   // then vulnerability reports, offline runners, failed deployments, failed
@@ -295,10 +300,10 @@ say.
   const forTheHost = (host: string) => (host ? ` to ${host}` : "");
   const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
   const failingFor = (iso: string) => {
-    const age = ago(iso).replace(/ ago$/, "");
-    return age === "just now"
+    const held = elapsedShort(iso);
+    return held === "just now"
       ? "Failing since just now."
-      : `Failing for ${age}.`;
+      : `Failing for ${held}.`;
   };
   const SAYS = (outcome: PushMirrorSyncResult | undefined) => {
     switch (outcome?.result) {
@@ -314,12 +319,12 @@ say.
         return "";
     }
   };
-  // "3h ago" reads "for 3h"; a time too short to count ("just now") stands alone.
+  // How long it has been, never a date; "just now" stands alone.
   const seen = (iso: string) => {
-    const age = ago(iso);
-    return age.endsWith(" ago")
-      ? `Seen offline for ${age.slice(0, -4)}.`
-      : `Seen offline ${age}.`;
+    const held = elapsedShort(iso);
+    return held === "just now"
+      ? "Seen offline just now."
+      : `Seen offline for ${held}.`;
   };
   const word = (severity: string) =>
     severity.charAt(0).toUpperCase() + severity.slice(1);

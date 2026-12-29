@@ -20,6 +20,8 @@ describe('whenWritten', () => {
     expect(whenWritten(ago(HOUR), now)).toBe('1 hour ago');
     expect(whenWritten(ago(2 * HOUR), now)).toBe('2 hours ago');
     expect(whenWritten(ago(3 * DAY), now)).toBe('3 days ago');
+    expect(whenWritten(ago(30 * DAY), now)).toBe('30 days ago');
+    expect(whenWritten('2023-11-08T12:00:00Z', now)).toBe('8 Nov 2023');
   });
 
   test('reads a time ahead of the clock as just now', () => {

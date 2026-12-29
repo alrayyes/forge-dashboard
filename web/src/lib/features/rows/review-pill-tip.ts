@@ -1,3 +1,5 @@
+import { oldDate } from '#lib/time.svelte.js';
+
 // What the comment pill says on hover and under keyboard focus (#4539): how
 // many comments and open threads, then when the newest comment was written.
 // The time is a fact from the server (`lastCommentAt`, the newest comment's
@@ -33,6 +35,8 @@ export function whenWritten(
   const minutes = Math.max(0, Math.round((now - then) / 60000));
   if (minutes < 1) return 'just now';
   if (minutes < 60) return `${plural(minutes, 'minute')} ago`;
+  const date = oldDate(iso, now);
+  if (date) return date;
   const hours = Math.round(minutes / 60);
   if (hours < 48) return `${plural(hours, 'hour')} ago`;
   return `${plural(Math.round(hours / 24), 'day')} ago`;

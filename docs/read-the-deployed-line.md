@@ -2,7 +2,8 @@
 
 A GitHub repo on the Branches page shows where it is deployed. The **Deployed**
 line lists each environment, the tag or commit it runs and how long ago it went
-out, for example "production v2.4.1 2 d ago". The version is a pill, like the
+out, for example "production v2.4.1 2 d ago", or the date once it's more than
+30 days back. The version is a pill, like the
 branch and release tag on the row, with a tag icon when it's a tag.
 
 When the default branch is ahead of an environment, the entry says by how much,

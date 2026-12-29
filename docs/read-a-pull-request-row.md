@@ -32,6 +32,7 @@ top, with one dated line below.
 
 - The line says "updated 6m ago" while the list is sorted by Last activity or
   Repository, and "opened 3 days ago" when it's sorted by Created.
+- Past 30 days it shows the date instead.
 - Hover the line, or Tab to it, for both exact times. Escape hides the tip. Touch
   tips close by themselves after a few seconds.
 - A bot account such as `dependabot[bot]` shows its name and a small "bot" tag.

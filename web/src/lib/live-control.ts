@@ -7,6 +7,7 @@ import {
   isRunningLow,
   type RateLimitBudget,
 } from './rate-limit.js';
+import { oldDate } from './time.svelte.js';
 
 // The one live control in a list card header (#3699): status, the time of the
 // snapshot on screen, the Live updates switch, and refresh. The time is the
@@ -22,8 +23,10 @@ export function agoText(iso: string | null, nowMs: number): string {
   if (seconds < 60) return `${seconds}s ago`;
   const minutes = Math.round(seconds / 60);
   if (minutes < 60) return `${minutes}m ago`;
+  const date = oldDate(iso ?? '', nowMs);
+  if (date) return date;
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 48) return `${hours}h ago`;
   return `${Math.round(hours / 24)}d ago`;
 }
 
