@@ -220,6 +220,15 @@ describe('pillParts', () => {
     ).toEqual(['failing (1 still running)']);
   });
 
+  // The turning ring round the queued icon is said too (#9047).
+  test('says how many of the queued ones are part way through', () => {
+    expect(
+      pillParts({ total: 4, failed: 0, queued: 3, queuedStarted: 1 }).map(
+        (p) => p.words,
+      ),
+    ).toEqual(['queued (1 part way through)']);
+  });
+
   test('lists the counts in the order the pill draws them, without the total', () => {
     expect(
       pillParts({ total: 20, failed: 2, passed: 10, running: 3, none: 5 }),

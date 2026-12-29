@@ -43,6 +43,18 @@ describe('a branch row reportsQueued', () => {
     expect(read.reportsQueued).toBeUndefined();
   });
 
+  test('stays queued when a job passes and the rest wait (#9047)', () => {
+    const snapshot = withSnapshotRuns([
+      { ...row(jobs('queued', 'queued')), queuedOnly: true },
+    ]);
+    const [read] = withLiveJobs(
+      snapshot,
+      new Map([['github:o/r', jobs('success', 'queued')]]),
+    );
+
+    expect(read.queuedOnly).toBe(true);
+  });
+
   test('is not set without a job list', () => {
     const [read] = withSnapshotRuns([row([])]);
 

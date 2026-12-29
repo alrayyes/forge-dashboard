@@ -6,8 +6,8 @@ Each row shows its check results without a hover.
 
 A row's left edge repeats its state in colour.
 
-A Failing pill's cross sits in a turning arc until the run ends. With reduced
-motion it holds still.
+A Failing pill's cross sits in a turning arc until the run ends, as does a
+Queued pill's hourglass once a check has passed. Reduced motion stops both.
 
 Under the CI pill (beside it on a phone) a row shows a glyph and a number for
 each state that has checks, most urgent first: failed, running, waiting, passed

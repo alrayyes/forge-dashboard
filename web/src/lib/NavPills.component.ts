@@ -20,7 +20,11 @@ afterEach(async () => {
   document.body.replaceChildren();
 });
 
-function draw(failedRunning?: number) {
+function draw(
+  failedRunning?: number,
+  queued: { queued?: number; queuedStarted?: number } = {},
+  selector = '.nav-failed',
+) {
   const nav = document.createElement('nav');
   nav.className = 'app-nav';
   nav.setAttribute('aria-label', 'Pages');
@@ -32,10 +36,10 @@ function draw(failedRunning?: number) {
   views.push(
     mount(NavPills, {
       target: link,
-      props: { count: { total: 5, failed: 2, failedRunning } },
+      props: { count: { total: 5, failed: 2, failedRunning, ...queued } },
     }),
   );
-  const svgs = [...link.querySelectorAll('.nav-failed svg')];
+  const svgs = [...link.querySelectorAll(`${selector} svg`)];
   expect(svgs).toHaveLength(1);
   const [svg] = svgs as [SVGSVGElement];
 
@@ -68,6 +72,36 @@ test('with reduced motion nothing moves and the arc stays open', async () => {
 test('a finished failure keeps its still ring', async () => {
   await emulate([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
   const { animations, svg } = draw();
+
+  expect(animations.every((a) => a === 'none')).toBe(true);
+  expect(svg.querySelector('circle')).not.toBeNull();
+});
+
+// The queued icon turns the same way once something it counts has finished a
+// job (#9047).
+const drawQueued = (queuedStarted?: number) =>
+  draw(undefined, { queued: 2, queuedStarted }, '.nav-queued');
+
+test('a queued count part way through turns only the arc round the hourglass', async () => {
+  await emulate([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
+  const { animations, svg } = drawQueued(1);
+
+  expect(svg.querySelector('circle')).toBeNull();
+  expect(animations.filter((a) => a !== 'none')).toEqual(['check-spin']);
+  expect(animations[0]).toBe('none');
+});
+
+test('with reduced motion the queued arc stays open and still', async () => {
+  await emulate([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+  const { animations, svg } = drawQueued(1);
+
+  expect(animations.every((a) => a === 'none')).toBe(true);
+  expect(svg.querySelector('circle')).toBeNull();
+});
+
+test('a queued count with nothing finished keeps its still dashed ring', async () => {
+  await emulate([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
+  const { animations, svg } = drawQueued();
 
   expect(animations.every((a) => a === 'none')).toBe(true);
   expect(svg.querySelector('circle')).not.toBeNull();

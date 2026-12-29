@@ -37,6 +37,7 @@ import { type Range, textMarks } from './search-marks.js';
 import {
   type CiPillModel,
   ciPillModel,
+  hasFinished,
   isRechecking,
 } from './ui/ci-pill-model';
 
@@ -98,6 +99,9 @@ export type MainBranchCounts = Record<
   // Of the failed rows, how many still have a check going (#8599). Absent
   // for none.
   failedRunning?: number;
+  // Of the queued, how many have a check already passed (#9047). Left out at
+  // none.
+  queuedStarted?: number;
 };
 
 // The status a row is filed under by the filter and the chips: running, except
@@ -141,6 +145,9 @@ export function countMainBranches(
     if (status === 'failed' && stillGoing(row.checks)) {
       counts.failedRunning = (counts.failedRunning ?? 0) + 1;
     }
+    if (status === 'queued' && hasFinished(row.checks)) {
+      counts.queuedStarted = (counts.queuedStarted ?? 0) + 1;
+    }
     switch (status) {
       case 'failed':
       case 'passed':
@@ -174,6 +181,7 @@ export function branchNavCount(counts: MainBranchCounts): NavCount {
     total: counts.total,
     failed: counts.failed,
     ...(counts.failedRunning && { failedRunning: counts.failedRunning }),
+    ...(counts.queuedStarted && { queuedStarted: counts.queuedStarted }),
     running: counts.running,
     queued: counts.queued,
     passed: counts.passed,
@@ -546,11 +554,7 @@ export function withLiveJobs(
       // The server's answer holds only until the list says a job runs: a list
       // can take the fact away, never give it.
       ...(row.queuedOnly === true && {
-        // Nothing may have run: only skipped checks sit beside the queued.
-        queuedOnly:
-          status === 'running' &&
-          counts.running === 0 &&
-          counts.passed === (counts.skipped ?? 0),
+        queuedOnly: status === 'running' && counts.running === 0,
       }),
       status,
       checks: counts,

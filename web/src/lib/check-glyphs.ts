@@ -13,10 +13,14 @@ const CROSS = `${RING}${X}`;
 // Three quarters of the ring: the running arc.
 const ARC = 'M8 1.75a6.25 6.25 0 1 1-6.25 6.25';
 
-const HOURGLASS =
-  '<circle cx="8" cy="8" r="6.25" stroke-dasharray="2 2"/>' +
+const SAND =
   '<path d="M5.8 4.6h4.4M5.8 11.4h4.4M6.2 4.6c0 2 3.6 2 3.6 3.4' +
   's-3.6 1.4-3.6 3.4M9.8 4.6c0 2-3.6 2-3.6 3.4s3.6 1.4 3.6 3.4"/>';
+const HOURGLASS = `<circle cx="8" cy="8" r="6.25" stroke-dasharray="2 2"/>${SAND}`;
+
+// Queued with a job already passed (#9047): the hourglass inside the turning
+// arc, in place of the dashed ring.
+const QUEUED_STARTED = `<path class="check-glyph-spin" d="${ARC}"/>${SAND}`;
 
 const QUESTION: CheckGlyph[] = [
   {
@@ -47,6 +51,7 @@ export const CHECK_GLYPHS: Record<string, CheckGlyph[]> = {
     },
   ],
   queued: [{ name: 'hourglass', body: HOURGLASS }],
+  queued_started: [{ name: 'hourglass-turning', body: QUEUED_STARTED }],
   awaiting_approval: [
     { name: 'pause', body: `${RING}<path d="M6.4 5.6v4.8M9.6 5.6v4.8"/>` },
   ],

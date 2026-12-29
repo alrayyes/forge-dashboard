@@ -15,7 +15,8 @@ isn't picked. The Forge group goes only when one forge is configured.
 
 ## What the CI pills mean
 
-- **Queued:** every unfinished check waits for a runner and none has started.
+- **Queued:** nothing runs; unfinished checks wait for a runner. A ring turns
+  round the icon if a check already passed.
 - **Running:** a pull request with one check running and one queued is here
   only. A run held for approval counts as Running, not Failing.
 - **Cancelled:** the only non-passing runs were cancelled. A pull request doesn't

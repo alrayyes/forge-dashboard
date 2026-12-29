@@ -133,4 +133,21 @@ func TestBuildNavCounts_QueuedOnlyIsItsOwnPart(t *testing.T) {
 	assert.Equal(t, 1, counts.Queued)
 	assert.Equal(t, 1, counts.Running)
 	assert.Equal(t, 2, counts.Total)
+	assert.Zero(t, counts.QueuedStarted)
+}
+
+// A pipeline with finished and queued checks and nothing running is queued, and
+// counted apart so the pill can turn its ring (#9047).
+func TestBuildNavCounts_QueuedPartlyRun(t *testing.T) {
+	t.Parallel()
+
+	var fresh, partly pullRequestView
+	fresh.CI, fresh.Checks = dashboard.CIPending, dashboard.CheckCounts{Queued: 1, Waiting: 1}
+	partly.CI, partly.Checks = dashboard.CIPending, dashboard.CheckCounts{Passed: 2, Queued: 1, Waiting: 1}
+
+	counts := buildNavCounts([]pullRequestView{fresh, partly}).PullRequests
+
+	assert.Equal(t, 2, counts.Queued)
+	assert.Zero(t, counts.Running)
+	assert.Equal(t, 1, counts.QueuedStarted)
 }

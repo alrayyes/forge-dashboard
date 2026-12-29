@@ -112,21 +112,21 @@ export function ciFill(
 
 const checks = (n: number) => `${n} ${n === 1 ? 'check' : 'checks'}`;
 
-// Whether a pipeline only waits for a runner. Once a check has passed or
-// failed the run is under way, so the gap between one job and the next still
-// reads Running.
+// Whether a pipeline only waits for a runner. A check already passed doesn't
+// change that (#9047); a failed one keeps the run's own word.
 export function isQueuedRun(
   reportsQueued: boolean | undefined,
   counts: CheckCounts,
 ): boolean {
   const { running, waiting, failed } = counts;
 
-  return (
-    reportsQueued === true &&
-    running === 0 &&
-    waiting > 0 &&
-    splitPassed(counts).ran + failed === 0
-  );
+  return reportsQueued === true && running === 0 && waiting > 0 && failed === 0;
+}
+
+// Whether a check has run to a pass, which turns the ring round a queued glyph
+// (#9047). A skipped one never ran.
+export function hasFinished(counts: CheckCounts | undefined): boolean {
+  return !!counts && splitPassed(counts).ran > 0;
 }
 
 // Skipped is inside passed on the wire, but a skipped check neither passed nor
@@ -259,19 +259,22 @@ function failedShape(
   };
 }
 
+const queuedGlyph = (counts: CheckCounts) =>
+  hasFinished(counts) ? 'queued_started' : 'queued';
+
 function pendingShape(
   input: CiPillInput,
   counts: CheckCounts,
   fill: Filled,
 ): Shape {
-  const { running, waiting, failed } = counts;
+  const { running, waiting } = counts;
   const queued = isQueuedRun(input.reportsQueued, counts);
   const done = doneOf(fill);
 
   return {
     ...plainShape(input),
     word: queued ? 'Queued' : input.word,
-    glyph: queued ? 'queued' : input.glyph,
+    glyph: queued ? queuedGlyph(counts) : input.glyph,
     fill: fill.fraction,
     count: running + waiting > 0 ? `${fill.done}/${fill.total}` : '',
     detail: `${done}${aside(counts)}`,

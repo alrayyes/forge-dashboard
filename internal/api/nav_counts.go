@@ -11,10 +11,14 @@ import "github.com/alrayyes/forge-dashboard/internal/dashboard"
 type kindCount struct {
 	Total   int `json:"total"`
 	Running int `json:"running"`
-	// Queued counts the pending pull requests whose checks all wait for a
-	// runner, which the pages file apart from the running ones (#7306).
+	// Queued counts the pending pull requests whose unfinished checks all wait
+	// for a runner, which the pages file apart from the running ones (#7306).
 	Queued int `json:"queued"`
-	Failed int `json:"failed"`
+	// QueuedStarted counts the queued ones with a check already finished
+	// (#9047), so the client can say the pipeline is part way. A fact beside
+	// the parts, left out at zero.
+	QueuedStarted int `json:"queuedStarted,omitempty"`
+	Failed        int `json:"failed"`
 	// FailedRunning counts the failed pull requests with a check still running
 	// or waiting (#8599), so the client can say the failure isn't finished. A
 	// fact beside the parts, left out at zero.
@@ -120,6 +124,9 @@ func (count *kindCount) addState(pr pullRequestView) {
 	case dashboard.CIPending:
 		if dashboard.IsQueuedOnly(pr.PullRequest) {
 			count.Queued++
+			if pr.Checks.HasFinished() {
+				count.QueuedStarted++
+			}
 		} else {
 			count.Running++
 		}

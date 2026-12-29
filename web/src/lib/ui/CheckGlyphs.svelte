@@ -43,7 +43,8 @@ the state.
   :global(:where(.check-glyph-arc)) {
     animation: check-spin 1.2s linear infinite;
   }
-  /* Only the arc of the failing glyph turns; the cross beside it stays. */
+  /* Only the arc of the failing and part-way queued glyphs turns; the mark
+     inside stays. */
   @media (prefers-reduced-motion: no-preference) {
     :global(:where(.check-glyph-spin)) {
       transform-origin: 8px 8px;

@@ -160,7 +160,9 @@
           <span class="nav-divider" aria-hidden="true"></span>
         {/if}
         <span class="nav-count nav-queued">
-          <CheckGlyphs state="queued" />{part.n}
+          <CheckGlyphs
+            state={count.queuedStarted ? "queued_started" : "queued"}
+          />{part.n}
         </span>
       {:else if part.kind === "awaiting"}
         <!-- Workflow runs held until someone approves them (#2024): the pause

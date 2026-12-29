@@ -85,13 +85,13 @@ describe('the Queued branch status', () => {
     expect(live('running').queuedOnly).toBe(false);
   });
 
-  test('a live list with a finished job beside the queued one drops it', () => {
+  test('a live list with a failed job beside the queued one drops it', () => {
     const [row] = withLiveJobs(
       [queued],
       new Map([
         [
           'github:o/queued',
-          [{ ...jobs('success')[0], name: 'lint' }, ...jobs('queued')],
+          [{ ...jobs('failure')[0], name: 'lint' }, ...jobs('queued')],
         ],
       ]),
     );
