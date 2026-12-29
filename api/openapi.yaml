@@ -6411,6 +6411,9 @@ paths:
         one that a newer deployment has passed, and a replaced one that never
         succeeded. An environment with no deployments, or one that doesn't
         exist, answers an empty list.
+
+        Only repositories on the board are read; any other answers 404 and the
+        forge isn't asked.
       tags: [dashboard]
       security: [{ bearerAuth: [] }]
       parameters:
@@ -6425,6 +6428,7 @@ paths:
           required: true
           schema:
             type: string
+            maxLength: 255
           description: '"owner/repo", matching a MainBranch.fullName from GET /api/v1/main-branches.'
         - name: environment
           in: query
@@ -6432,6 +6436,7 @@ paths:
           schema:
             type: string
             minLength: 1
+            maxLength: 255
           description: Matching an Environment.name from GET /api/v1/main-branches.
       responses:
         "200":
@@ -6441,7 +6446,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/DeploymentHistory"
         "400":
-          description: '`environment` was empty, `fullName` wasn''t "owner/repo", no credentials are saved for that forge, or that forge has no deployments.'
+          description: '`environment` was empty or too long, `fullName` wasn''t "owner/repo" or was too long, no credentials are saved for that forge, or that forge has no deployments.'
           content:
             application/json:
               schema:
@@ -6459,7 +6464,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "404":
-          description: The forge reported the repository doesn't exist (or isn't visible to this token).
+          description: The repository isn't on your board, or the forge reported it doesn't exist (or isn't visible to this token).
           content:
             application/json:
               schema:
@@ -19252,7 +19257,8 @@ components:
               description: |
                 `running` is queued, pending or in progress, `waiting` is held
                 with nobody to ask, and `approval` waits for a required
-                reviewer. Only the newest deployment can be one of these three.
+                reviewer. Only the newest deployment can be `running`, `waiting` or
+                `approval`.
             live:
               type: boolean
               description: True for the deployment the environment runs now. At most one is.

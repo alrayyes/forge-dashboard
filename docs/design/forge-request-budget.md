@@ -524,7 +524,7 @@ kept.
 One environment's history (`GET /api/v1/environments/deployments` and
 `get_deployment_history`) is read only when asked for, and not kept: one query
 for 30 deployments with 10 statuses each, plus one REST request when the newest
-is waiting.
+is waiting. A repository that isn't on the board is refused without a request.
 
 ## Time spent on a Forgejo issue
 

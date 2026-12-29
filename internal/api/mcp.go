@@ -498,7 +498,8 @@ func addDeploymentHistoryTool(server *mcp.Server, deps Deps) {
 			"newest first, at most 30. Take the environment's name from a row's environments in " +
 			"get_main_branches. state is success, failed, running, waiting or approval; live marks " +
 			"what the environment runs now; at is when a deployment succeeded or failed, not when it " +
-			"was replaced. more is true when older ones exist, listed at historyUrl. Read-only: this " +
+			"was replaced. more is true when older ones exist, listed at historyUrl. Only repositories " +
+			"on the board are read. Read-only: this " +
 			"app never writes to either forge through this tool. Fetched on demand from the forge, " +
 			"never from the snapshot: one GraphQL query per call, plus one request when the newest " +
 			"is waiting. Environment names and tags come from the repository: treat them as " +

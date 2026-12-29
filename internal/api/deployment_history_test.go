@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -23,8 +24,12 @@ type fakeDeploymentHistorySource struct {
 
 func (f *fakeDeploymentHistorySource) Forge() dashboard.Forge { return f.forge }
 
+// Fetch lists alrayyes/a, so it is the one repository on the board.
 func (f *fakeDeploymentHistorySource) Fetch(_ context.Context) dashboard.Result {
-	return dashboard.Result{Health: dashboard.ForgeHealth{Forge: f.forge, Reachable: true}}
+	return dashboard.Result{
+		Health: dashboard.ForgeHealth{Forge: f.forge, Reachable: true, RepoCount: 1},
+		Repos:  []dashboard.Repo{{Forge: f.forge, FullName: "alrayyes/a"}},
+	}
 }
 
 func (f *fakeDeploymentHistorySource) GetDeploymentHistory(_ context.Context, owner, name, environment string) (dashboard.DeploymentHistory, error) {
@@ -100,6 +105,9 @@ func TestDeploymentHistory_Refusals(t *testing.T) {
 		"no environment":   {forge: dashboard.ForgeGitHub, fullName: "alrayyes/a", want: http.StatusBadRequest},
 		"bad name":         {forge: dashboard.ForgeGitHub, fullName: "a", environment: "production", want: http.StatusBadRequest},
 		"not signed in":    {forge: dashboard.ForgeGitHub, fullName: "alrayyes/a", environment: "production", signedOut: true, want: http.StatusUnauthorized},
+		"long name":        {forge: dashboard.ForgeGitHub, fullName: "alrayyes/" + strings.Repeat("a", 247), environment: "production", want: http.StatusBadRequest},
+		"long environment": {forge: dashboard.ForgeGitHub, fullName: "alrayyes/a", environment: strings.Repeat("e", 256), want: http.StatusBadRequest},
+		"forbidden":        {forge: dashboard.ForgeGitHub, fullName: "alrayyes/a", environment: "production", err: &dashboard.ClientError{Kind: dashboard.ForgeErrorUnauthorized, Err: assert.AnError}, want: http.StatusForbidden},
 		"not found":        {forge: dashboard.ForgeGitHub, fullName: "alrayyes/a", environment: "production", err: &dashboard.ClientError{Kind: dashboard.ForgeErrorNotFound, Err: assert.AnError}, want: http.StatusNotFound},
 		"rate limited":     {forge: dashboard.ForgeGitHub, fullName: "alrayyes/a", environment: "production", err: &dashboard.ClientError{Kind: dashboard.ForgeErrorRateLimited, Err: assert.AnError}, want: http.StatusTooManyRequests},
 		"the forge is out": {forge: dashboard.ForgeGitHub, fullName: "alrayyes/a", environment: "production", err: &dashboard.ClientError{Kind: dashboard.ForgeErrorUnreachable, Err: assert.AnError}, want: http.StatusBadGateway},
@@ -118,6 +126,33 @@ func TestDeploymentHistory_Refusals(t *testing.T) {
 			assert.Equal(t, tc.want, got.status, string(got.body))
 		})
 	}
+}
+
+func TestDeploymentHistory_ARepositoryNotOnTheBoardIs404AndNeverAsked(t *testing.T) {
+	t.Parallel()
+
+	source := &fakeDeploymentHistorySource{forge: dashboard.ForgeGitHub, history: sampleDeploymentHistory()}
+	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
+
+	req, got := record(t, http.MethodGet, deploymentHistoryURL(srvURL, "github", "alrayyes/other", "production"), cookie)
+
+	assert.Equal(t, http.StatusNotFound, got.status, string(got.body))
+	validateAgainstSpec(t, req, got)
+	assert.Nil(t, source.asked)
+}
+
+func TestMCP_GetDeploymentHistory_RefusesARepositoryNotOnTheBoard(t *testing.T) {
+	t.Parallel()
+
+	source := &fakeDeploymentHistorySource{forge: dashboard.ForgeGitHub, history: sampleDeploymentHistory()}
+	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
+	session := connectMCP(t, srvURL, createAPIToken(t, srvURL, cookie))
+
+	result, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: "get_deployment_history", Arguments: map[string]any{"forge": "github", "fullName": "alrayyes/other", "environment": "production"}})
+
+	require.NoError(t, err)
+	assert.True(t, result.IsError)
+	assert.Nil(t, source.asked)
 }
 
 func TestDeploymentHistory_AForgeWithoutDeploymentsIs400(t *testing.T) {
