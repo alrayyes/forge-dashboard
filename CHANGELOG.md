@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.41.0](https://github.com/alrayyes/forge-dashboard/compare/v26.40.2...v26.41.0) (2026-12-29)
+
+
+### Features
+
+* **web:** show on linked pills whether they point at an issue or a pull request ([#9031](https://github.com/alrayyes/forge-dashboard/issues/9031)) ([ba10997](https://github.com/alrayyes/forge-dashboard/commit/ba109974d36a5d1a4c329e6d83d5e05916854bca))
+
 ## [26.40.2](https://github.com/alrayyes/forge-dashboard/compare/v26.40.1...v26.40.2) (2026-12-29)
 
 
