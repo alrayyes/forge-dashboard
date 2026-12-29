@@ -764,16 +764,19 @@ the live control and what it knows of each forge's health.
   }
   @media (width <= 420px) {
     .sched .mb-row {
-      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-columns: minmax(0, 1fr);
       grid-template-areas:
-        "ci act"
-        "repo repo"
-        "commit commit"
-        "who who";
+        "ci"
+        "repo"
+        "commit"
+        "who"
+        "act";
     }
     .sched .mb-row .ci-slot {
-      align-self: center;
       margin-top: 0;
+    }
+    .sched-act {
+      justify-self: stretch;
     }
   }
 </style>

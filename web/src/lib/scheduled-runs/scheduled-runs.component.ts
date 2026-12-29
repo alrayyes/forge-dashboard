@@ -1004,3 +1004,26 @@ test.each([
     window.removeEventListener('unhandledrejection', note);
   },
 );
+
+test.each([320, 390])(
+  'at %ipx a stack of actions has its own full-width row',
+  async (width) => {
+    // The page's own list styles make the row a grid; they aren't loaded here.
+    const grid = document.head.appendChild(document.createElement('style'));
+    grid.textContent = '.mb-row { display: grid; gap: 6px 16px; }';
+    serve({
+      workflows: [missedFailing({ runByHand: { available: true } })],
+    });
+    await draw({ branchOf });
+    await expect.poll(() => rows().length).toBe(1);
+    await page.viewport(width, 900);
+    const box = (selector: string) =>
+      rows()[0].querySelector(selector)!.getBoundingClientRect();
+    const act = box('.sched-act');
+    expect(act.top).toBeGreaterThanOrEqual(box('.sched-times').bottom);
+    expect(act.width).toBeGreaterThanOrEqual(box('.sched-times').width);
+    // The pill's row is no taller than the pill.
+    expect(box('.mb-top').top - box('.ci-slot').bottom).toBeLessThan(24);
+    grid.remove();
+  },
+);
