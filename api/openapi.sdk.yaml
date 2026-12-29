@@ -13147,6 +13147,21 @@ components:
             published anything. Among the newest 50 deployments and 30 releases.
             Absent when there are none, when the read was refused and for a
             Forgejo row. Read with the deployments, so it costs no forge request.
+        environments:
+          $ref: "#/components/schemas/Environments"
+          description: |
+            What is live, failed, waiting and running in each deployment
+            environment. Absent when the repository has none, when the read
+            was refused and for a Forgejo row. Kept with the row, so reading it
+            costs no forge request.
+        environmentsError:
+          type: string
+          enum: [forbidden, unreadable]
+          description: |
+            Why `environments` is missing or old. "forbidden" means the token or
+            the App may not read this repository's deployments. "unreadable"
+            means the read failed, and `environments` then holds the last
+            answer, when there is one. Absent otherwise.
         staleSince:
           type: [string, "null"]
           format: date-time
@@ -13586,6 +13601,129 @@ components:
           type: [string, "null"]
           format: date-time
           description: When the oldest of those commits was committed, or null when the forge didn't say.
+    Environments:
+      type: object
+      required: [total, historyComplete, items]
+      description: The deployment environments of one repository. Torn-down ones are left out.
+      properties:
+        total:
+          type: integer
+          minimum: 1
+          description: |
+            How many environments the deployments read name, which may be more
+            than `items` holds. When `historyComplete` is false it is a floor.
+        historyComplete:
+          type: boolean
+          description: |
+            True when every deployment of the repository was read, so an item
+            with no `live` has never had a success. False when only the newest
+            50 were read.
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Environment"
+          description: |
+            Ordered by name. Holds every environment whose last finished
+            deployment failed or whose attempt is waiting, then the most
+            recently deployed up to ten.
+    Environment:
+      type: object
+      required: [name]
+      description: |
+        One environment, as separate facts. An unfinished `attempt` never
+        replaces `finished`: a retry of a failed deployment is both.
+      properties:
+        name:
+          type: string
+        historyUrl:
+          type: string
+          description: The environment's deployments on the forge.
+        finished:
+          $ref: "#/components/schemas/FinishedDeployment"
+          description: The newest deployment that succeeded or failed.
+        live:
+          $ref: "#/components/schemas/EnvironmentDeployment"
+          description: |
+            The newest successful deployment still active, or failing that the
+            newest replaced one that had succeeded. Absent when none is known.
+        attempt:
+          $ref: "#/components/schemas/DeploymentAttempt"
+          description: The newest deployment, while it hasn't finished. An abandoned one is never reported.
+        behind:
+          type: integer
+          minimum: 0
+          description: |
+            How many commits the default branch holds beyond `live`. 0 is up to
+            date. Absent when it isn't known, so a client never shows a missing
+            count as 0.
+    EnvironmentDeployment:
+      type: object
+      required: [sha, fullSha]
+      properties:
+        tag:
+          type: string
+          description: The tag that was deployed. Absent when a branch or a bare commit was.
+        sha:
+          type: string
+          description: The deployed commit, shortened to seven characters.
+        fullSha:
+          type: string
+          description: The deployed commit.
+        at:
+          type: string
+          format: date-time
+          description: |
+            When it succeeded or failed, or for an attempt when it got to its
+            state. Absent when the forge didn't say.
+        actor:
+          type: object
+          description: Who started the deployment.
+          required: [login]
+          properties:
+            login:
+              type: string
+            avatarUrl:
+              type: string
+            url:
+              type: string
+        runId:
+          type: integer
+          format: int64
+          description: The GitHub Actions run that made the deployment. Absent when its link names none.
+        runUrl:
+          type: string
+          description: That run's page. Only a run of the same repository on the same host is sent.
+        address:
+          type: string
+          description: |
+            Where the environment is served, as the deployment reports it. Only
+            an http or https address without a user name or password is sent,
+            and the server never fetches it.
+    FinishedDeployment:
+      allOf:
+        - $ref: "#/components/schemas/EnvironmentDeployment"
+        - type: object
+          required: [state]
+          properties:
+            state:
+              type: string
+              enum: [success, failed]
+    DeploymentAttempt:
+      allOf:
+        - $ref: "#/components/schemas/EnvironmentDeployment"
+        - type: object
+          required: [state]
+          properties:
+            state:
+              type: string
+              enum: [running, waiting, approval]
+              description: |
+                "running" is queued, pending or in progress. "approval" waits
+                for a required reviewer. "waiting" is held by anything else,
+                such as a wait timer.
+            canApprove:
+              type: boolean
+              description: True when you are one of the reviewers it waits for. Absent otherwise.
     MainBranchDeployment:
       type: object
       required: [environment, state, sha, at]

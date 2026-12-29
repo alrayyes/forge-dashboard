@@ -876,13 +876,11 @@ func (c *Client) FetchMainBranch(ctx context.Context, owner, name, fullName stri
 	row.Unreleased = c.unreleasedFor(ctx, owner, name, resp.Repository.LatestRelease, repo.DefaultBranchRef, nil)
 	// A delivery drops the kept answer (Forget), and no sweep need follow it.
 	if c.readDeployments {
-		if _, held := c.deployments.Load(fullName); !held {
+		if c.deploymentsDropped(fullName) {
 			c.deploymentsForAll(ctx, []graphqlRepo{repo})
 		}
+		copyDeployments(&row, c.deploymentRow(ctx, repo, nil))
 	}
-	row.Deployments = c.withBehind(ctx, owner, name, repo.DefaultBranchRef, c.keptDeployments(fullName), nil)
-	row.DeploymentsRead = c.deploymentsRead(fullName)
-	row.RegistryReleases = c.keptRegistryReleases(fullName)
 
 	return row, nil
 }

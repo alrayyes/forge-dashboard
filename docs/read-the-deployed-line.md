@@ -36,9 +36,10 @@ one always shows.
 ## When nothing shows
 
 A repo with no deployments has no line. So does one the dashboard can't read.
+An environment that was torn down is left off.
 Reading deployments needs the optional **Deployments** permission on the GitHub
 App (see [Set the GitHub App's permissions](set-the-github-app-permissions.md)).
 A deploy that finishes shows at once: the webhook's **Deployment statuses** event
-drops the kept answer for that repo. A hook made before that event existed is
+has the repo read again. A hook made before that event existed is
 repaired at the next check, as for any new event. Without the webhook, answers
 are kept for five minutes, so a new deploy can take that long to appear.

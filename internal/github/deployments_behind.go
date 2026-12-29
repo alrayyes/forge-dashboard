@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
-	"sync"
 	"sync/atomic"
 	"time"
 
@@ -28,22 +27,35 @@ type behindEntry struct {
 // since the last answer. The kept slice is never changed: it is shared with
 // later refreshes. A failed read leaves that environment's count out.
 // A rate limit sets stop, which ends the sweep's comparisons; a nil stop is a
-// sweep of one.
-func (c *Client) withBehind(ctx context.Context, owner, name string, ref *graphqlBranchRef, deployments []dashboard.MainBranchDeployment, stop *atomic.Bool) []dashboard.MainBranchDeployment {
+// sweep of one. counted holds the counts already asked for, by behindKey.
+func (c *Client) withBehind(ctx context.Context, owner, name string, ref *graphqlBranchRef, deployments []dashboard.MainBranchDeployment, counted map[string]int, stop *atomic.Bool) []dashboard.MainBranchDeployment {
 	if len(deployments) == 0 || ref == nil || ref.Target.OID == "" {
 		return deployments
 	}
 	out := slices.Clone(deployments)
 	for i := range out {
-		out[i].Behind = c.behindFor(ctx, owner, name, out[i].Environment, out[i].LiveOID, ref.Target.OID, stop)
+		n, asked := counted[behindKey(out[i].Environment, out[i].LiveOID)]
+		if !asked {
+			n, _ = c.behindFor(ctx, owner, name, out[i].Environment, out[i].LiveOID, ref.Target.OID, stop)
+		}
+		out[i].Behind = n
 	}
 
 	return out
 }
 
-func (c *Client) behindFor(ctx context.Context, owner, name, environment, live, head string, stop *atomic.Bool) int {
-	if live == "" || live == head {
-		return 0
+func behindKey(environment, live string) string {
+	return environment + "|" + live
+}
+
+// behindFor is how many commits head is past live, and false when that isn't
+// known.
+func (c *Client) behindFor(ctx context.Context, owner, name, environment, live, head string, stop *atomic.Bool) (int, bool) {
+	if live == "" {
+		return 0, false
+	}
+	if live == head {
+		return 0, true
 	}
 	key := owner + "/" + name + "|" + environment
 	var last behindEntry
@@ -51,10 +63,10 @@ func (c *Client) behindFor(ctx context.Context, owner, name, environment, live, 
 		last, _ = held.(behindEntry)
 	}
 	if last.live == live && last.head == head && (!last.refused || time.Since(last.refusedAt) < refusalMemory) {
-		return last.behind
+		return last.behind, !last.refused
 	}
 	if stop != nil && stop.Load() {
-		return 0
+		return 0, false
 	}
 
 	path := fmt.Sprintf("/repos/%s/%s/compare/%s...%s", owner, name, live, head)
@@ -69,36 +81,12 @@ func (c *Client) behindFor(ctx context.Context, owner, name, environment, live, 
 			c.deployedBehind.Store(key, behindEntry{live: live, head: head, refused: true, refusedAt: time.Now()})
 		}
 
-		return 0
+		return 0, false
 	}
 	c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
 
 	behind := max(compared.GetAheadBy(), 0)
 	c.deployedBehind.Store(key, behindEntry{live: live, head: head, behind: behind})
 
-	return behind
-}
-
-// withBehindForAll is withBehind over every repository read, bounded
-// concurrently, keyed by "owner/name".
-func (c *Client) withBehindForAll(ctx context.Context, repos []graphqlRepo, deployments map[string][]dashboard.MainBranchDeployment) map[string][]dashboard.MainBranchDeployment {
-	result := make(map[string][]dashboard.MainBranchDeployment, len(repos))
-	var mu sync.Mutex
-	sem := make(chan struct{}, dashboard.DefaultMaxConcurrency)
-	var wg sync.WaitGroup
-	var stop atomic.Bool
-	for _, r := range repos {
-		full := r.Owner.Login + "/" + r.Name
-		sem <- struct{}{}
-		wg.Go(func() {
-			defer func() { <-sem }()
-			value := c.withBehind(ctx, r.Owner.Login, r.Name, r.DefaultBranchRef, deployments[full], &stop)
-			mu.Lock()
-			defer mu.Unlock()
-			result[full] = value
-		})
-	}
-	wg.Wait()
-
-	return result
+	return behind, true
 }

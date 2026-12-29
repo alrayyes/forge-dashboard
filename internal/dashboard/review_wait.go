@@ -11,6 +11,8 @@ type ReviewWait struct {
 // ReviewEnvironment is one environment whose deployment waits for review.
 type ReviewEnvironment struct {
 	ID int64
+	// Name is the environment's own name.
+	Name string
 	// CanApprove is the owner's own answer. It is false for an App with no
 	// linked account, which reads the deployments as itself.
 	CanApprove bool
