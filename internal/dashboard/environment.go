@@ -81,6 +81,11 @@ type DeploymentAttempt struct {
 	// CanApprove is true when the forge says the owner is one of the reviewers
 	// it waits for.
 	CanApprove bool `json:"canApprove,omitempty"`
+	// CannotApprove says why not, on an attempt waiting for approval.
+	CannotApprove ApproveBlock `json:"cannotApprove,omitempty"`
+	// Environments are those one approval of the run deploys to, by name,
+	// this one among them. Only with CanApprove.
+	Environments []string `json:"environments,omitempty"`
 	Deployment
 }
 

@@ -1,10 +1,12 @@
 package github_test
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/github"
@@ -24,6 +26,9 @@ type waitServer struct {
 	pending       []map[string]any
 	pendingStatus int
 	pulls         []map[string]any
+	// deployments, when set, makes the client an App's with that Deployments
+	// level and a linked account.
+	deployments string
 
 	mu    sync.Mutex
 	calls []string
@@ -84,10 +89,24 @@ func (s *waitServer) start(t *testing.T) *github.Client {
 		}
 		writeJSON(t, w, s.pending)
 	})
+	if s.deployments != "" {
+		mux.HandleFunc(fmt.Sprintf("/app/installations/%d/access_tokens", testInstallationID), func(w http.ResponseWriter, _ *http.Request) {
+			writeJSON(t, w, map[string]any{
+				"token": "installation-token", "expires_at": time.Now().Add(time.Hour).UTC().Format(time.RFC3339),
+				"permissions": map[string]any{"deployments": s.deployments},
+			})
+		})
+	}
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
+	if s.deployments == "" {
+		return github.NewClient("token", srv.URL)
+	}
+	c, err := github.NewAppClient(1, testInstallationID, testAppPrivateKeyPEM, srv.URL)
+	require.NoError(t, err)
+	c.SetCommandBearer(func() (string, error) { return "user-token", nil })
 
-	return github.NewClient("token", srv.URL)
+	return c
 }
 
 func reviewable(canApprove bool, login string) map[string]any {
@@ -279,7 +298,7 @@ func TestReviewWait_LeavesOutWaitTimers_AndAlwaysAsksAgain(t *testing.T) {
 	for range 2 {
 		wait, err := client.ReviewWait(t.Context(), "alrayyes", "a", 9)
 		require.NoError(t, err)
-		assert.Equal(t, dashboard.ReviewWait{Environments: []dashboard.ReviewEnvironment{{ID: 1, Name: "production"}}}, wait)
+		assert.Equal(t, dashboard.ReviewWait{Environments: []dashboard.ReviewEnvironment{{ID: 1, Name: "production", Blocked: dashboard.ApproveNotReviewer}}}, wait)
 	}
 	assert.Equal(t, 2, s.count(pendingPath))
 }

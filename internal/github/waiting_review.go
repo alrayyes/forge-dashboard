@@ -55,20 +55,43 @@ func (c *Client) readReviewWait(ctx context.Context, owner, name, sha string, ru
 	} else {
 		c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
 	}
-	wait := reviewWaitOf(pending, asUser || !c.appAuthenticated)
+	wait := reviewWaitOf(pending, c.approveBlock(ctx, asUser))
 	c.requiredChecks.storeReview(owner+"/"+name, runID, sha, wait, began)
 
 	return wait, nil
 }
 
-func reviewWaitOf(pending []*ghsdk.PendingDeployment, known bool) dashboard.ReviewWait {
+// approveBlock is what stops every review made through this Client, "" when
+// nothing known does. asUser says the deployments were read as the linked user.
+func (c *Client) approveBlock(ctx context.Context, asUser bool) dashboard.ApproveBlock {
+	switch {
+	case !c.appAuthenticated:
+		return ""
+	case !asUser:
+		return dashboard.ApproveNoLinkedAccount
+	case c.installation.lacksDeploymentsWrite(ctx):
+		return dashboard.ApproveMissingPermission
+	default:
+		return ""
+	}
+}
+
+// reviewWaitOf reads pending. blocked holds for every environment; without it,
+// GitHub's answer says whether the token that read pending is a reviewer.
+func reviewWaitOf(pending []*ghsdk.PendingDeployment, blocked dashboard.ApproveBlock) dashboard.ReviewWait {
 	var wait dashboard.ReviewWait
 	for _, p := range pending {
 		if len(p.Reviewers) == 0 {
 			continue
 		}
+		reason := blocked
+		if reason == "" && !p.GetCurrentUserCanApprove() {
+			reason = dashboard.ApproveNotReviewer
+		}
 		wait.Environments = append(wait.Environments, dashboard.ReviewEnvironment{
-			ID: p.GetEnvironment().GetID(), Name: p.GetEnvironment().GetName(), CanApprove: known && p.GetCurrentUserCanApprove(),
+			ID: p.GetEnvironment().GetID(), Name: p.GetEnvironment().GetName(), CanApprove: reason == "", Blocked: reason,
+			// Without a linked account, GitHub answered for the App.
+			Reviewer: blocked != dashboard.ApproveNoLinkedAccount && p.GetCurrentUserCanApprove(),
 		})
 	}
 

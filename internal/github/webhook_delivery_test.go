@@ -128,7 +128,7 @@ func TestReadDelivery_Installation(t *testing.T) {
 		"deleted":         {"installation", body("deleted"), is(dashboard.InstallationDeleted)},
 		"suspend":         {"installation", body("suspend"), is(dashboard.InstallationSuspended)},
 		"unsuspend":       {"installation", body("unsuspend"), is(dashboard.InstallationUnsuspended)},
-		"new permissions": {"installation", body("new_permissions_accepted"), is(dashboard.InstallationUnchanged)},
+		"new permissions": {"installation", body("new_permissions_accepted"), is(dashboard.InstallationPermissionsAccepted)},
 		"repositories":    {"installation_repositories", body("added"), is(dashboard.InstallationRepositoriesChanged)},
 		"unreadable":      {"installation", `{"action":`, &dashboard.InstallationEvent{}},
 		"another event":   {"push", body("created"), nil},

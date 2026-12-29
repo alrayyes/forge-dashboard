@@ -460,13 +460,21 @@ func (c *Client) askForReview(ctx context.Context, owner, name string, env *dash
 	}
 	for _, review := range wait.Environments {
 		if review.Name == env.Name && !c.requiredChecks.environmentApproved(env.Attempt.RunID, review.ID, review.Name, time.Time{}) {
-			attempt := *env.Attempt
-			attempt.State, attempt.CanApprove = dashboard.AttemptApproval, review.CanApprove
-			env.Attempt = &attempt
+			env.Attempt = c.underReview(*env.Attempt, review, wait)
 
 			return
 		}
 	}
+}
+
+// underReview is attempt as one waiting for review of wait's run.
+func (c *Client) underReview(attempt dashboard.DeploymentAttempt, review dashboard.ReviewEnvironment, wait dashboard.ReviewWait) *dashboard.DeploymentAttempt {
+	attempt.State, attempt.CanApprove, attempt.CannotApprove = dashboard.AttemptApproval, review.CanApprove, review.Blocked
+	if review.CanApprove {
+		attempt.Environments = c.approvableEnvironments(attempt.RunID, wait, nil)
+	}
+
+	return &attempt
 }
 
 func rateLimited(err error) bool {

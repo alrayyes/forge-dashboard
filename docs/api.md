@@ -19,7 +19,11 @@ the optional Deployments (Read and write), which an App created from
 Settings asks for (add it by hand on an older one), and a linked account that
 is a reviewer of the environment; a client offers it on a check marked
 `approvable` and sends that check's `headSha` as `expectedHeadSha`, and
-nothing is approved when the run or the pull request has moved off it),
+nothing is approved when the run or the pull request has moved off it; a
+deployment attempt waiting for review on `GET /api/v1/main-branches` carries
+`canApprove` and the `environments` one approval deploys to, or
+`cannotApprove` saying why not, which can be an hour behind a permission you've
+just accepted if the App's webhook doesn't reach the server),
 `GET /api/v1/forge-notifications` for the followed Forgejo issues and pull
 requests with an unread notification that mentions you, is assigned to you or
 asks for your review, with `forgejo` saying whether it could be asked (see

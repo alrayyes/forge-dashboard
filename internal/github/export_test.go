@@ -26,6 +26,9 @@ func (c *Client) ExpireRefusals() {
 	})
 }
 
+// GiveUpOnTheGrantAfter shortens the wait for an installation's token.
+func (c *Client) GiveUpOnTheGrantAfter(d time.Duration) { c.installation.wait = d }
+
 // ActAsApp marks a token Client as a GitHub App's, which is nobody's account.
 func (c *Client) ActAsApp() { c.appAuthenticated = true }
 
