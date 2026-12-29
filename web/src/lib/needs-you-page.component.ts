@@ -304,6 +304,32 @@ test('a missed scheduled run of a default branch is a line here', async () => {
     .toBeVisible();
 });
 
+test('a schedule turned off on a default branch is a line here', async () => {
+  alerts = [];
+  rows = [
+    {
+      ...branch,
+      inactiveSchedules: [
+        {
+          workflow: 'links.yml',
+          name: 'Check for broken links',
+          url: 'https://example.test/acme/target/actions/workflows/links.yml',
+          hideId: 'inactive-1',
+        },
+      ],
+    },
+  ];
+  await render(NeedsYouPage);
+
+  await expect
+    .element(
+      page.getByText(
+        /“Check for broken links” turned off by github for acme\/target\./i,
+      ),
+    )
+    .toBeVisible();
+});
+
 test('while the lists are read there is a heading and nothing claims all is well', async () => {
   let release = () => {};
   held = new Promise((done) => (release = done));

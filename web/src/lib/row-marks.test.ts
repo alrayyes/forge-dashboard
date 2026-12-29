@@ -156,6 +156,24 @@ describe('the mark on a branch row', () => {
     expect(branchMarkLabel(branch({ missedSchedules }))).toBeNull();
   });
 
+  const inactive = (extra = {}) => ({ workflow: 'links.yml', ...extra });
+
+  test.each([
+    [[inactive()], 'Schedule turned off'],
+    [[inactive(), inactive()], '2 schedules turned off'],
+  ])('a turned-off schedule is amber and reads %#', (list, label) => {
+    const row = branch({ inactiveSchedules: list });
+
+    expect(branchMarkLabel(row)).toBe(label);
+    expect(branchMarkTone(row)).toBe('amber');
+  });
+
+  test('a hidden turned-off schedule leaves no mark', () => {
+    const inactiveSchedules = [inactive({ hideId: 'i', hidden: true })];
+
+    expect(branchMarkLabel(branch({ inactiveSchedules }))).toBeNull();
+  });
+
   test.each([
     ['nothing failed', {}],
     ['a deployment that passed', { deployments: [{ state: 'success' }] }],

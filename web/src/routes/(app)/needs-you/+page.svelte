@@ -49,6 +49,7 @@
   import { failedDeployments } from "#lib/main-branches-deployed.js";
   import {
     failedScheduledRuns,
+    inactiveSchedules,
     missedScheduledRuns,
   } from "#lib/main-branches-scheduled.js";
   import { firstRefreshCallsForRead } from "#lib/first-refresh.js";
@@ -177,8 +178,8 @@
   });
   onDestroy(unlisten);
 
-  // Failed deployments, and failed and missed scheduled runs, are read off the
-  // default branches.
+  // Failed deployments, failed and missed scheduled runs, and schedules turned
+  // off, are read off the default branches.
   const connection = createConnection();
   let branchPage = $state.raw<MainBranches | null>(null);
   // An empty list read before the first refresh finished may only be unread.
@@ -212,6 +213,7 @@
   const deployments = $derived(failedDeployments(branches));
   const scheduled = $derived(failedScheduledRuns(branches));
   const missed = $derived(missedScheduledRuns(branches));
+  const inactive = $derived(inactiveSchedules(branches));
 
   // The pull requests of the board, drafts too: the number beside the avatar
   // counts a draft's waiting approval.
@@ -263,6 +265,7 @@
       deployments,
       scheduled,
       missed,
+      inactive,
       accessTokens,
       pulls.filter((p) => p.approval),
       branches.filter((b) => b.approval),
@@ -452,6 +455,7 @@
       {deployments}
       {scheduled}
       {missed}
+      {inactive}
       waitingRuns={(runner) => waitingRunCount(runner, branches)}
       access={accessChanges}
       {accessTokens}
