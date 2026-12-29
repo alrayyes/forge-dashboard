@@ -883,6 +883,7 @@ func (c *Client) FetchMainBranch(ctx context.Context, owner, name, fullName stri
 	row.Deployments = c.withBehind(ctx, owner, name, repo.DefaultBranchRef, c.keptDeployments(fullName), nil)
 	row.DeploymentsRead = c.deploymentsRead(fullName)
 	row.RegistryReleases = c.keptRegistryReleases(fullName)
+	row.Approval = c.branchApprovalOf(ctx, owner, name, repo.DefaultBranchRef)
 
 	return row, nil
 }

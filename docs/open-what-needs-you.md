@@ -18,6 +18,10 @@ with an exclamation mark when something is broken or exposed, and amber when
 every line is a person asking for you or a token running out. With nothing open
 there is no number. Above 99 it reads 99+.
 
+The number also counts each GitHub pull request and default branch with a run or
+[deployment waiting for your approval](when-a-run-is-held-or-doesnt-start.md),
+as one line. The page doesn't list those lines yet.
+
 ## Marks on rows
 
 A row elsewhere that waits for you carries one chip with a bell and the reason,

@@ -51,6 +51,7 @@ func (c *Client) ApproveRun(ctx context.Context, owner, name string, approval da
 	}
 	// What was remembered says the run still waits.
 	c.requiredChecks.forgetHeldRun(runID)
+	c.requiredChecks.noteApproved(runID)
 
 	return nil
 }

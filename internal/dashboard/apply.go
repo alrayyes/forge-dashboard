@@ -415,8 +415,8 @@ func apply(b board, c change, at time.Time) (board, effects) {
 		eff = next.applyCounts(c)
 	case rereadAsked:
 		eff.wrote = next.markRechecking(factArrived{fact: Fact{Forge: c.forge}, seq: c.seq}, c.items, at)
-	case releasesStored:
-		next.stored = c
+	default:
+		eff.wrote = next.applyOwn(c)
 	}
 	// Last, so it goes over the rows the change wrote.
 	eff.wrote = next.showStoredReleases() || eff.wrote
@@ -441,6 +441,19 @@ func apply(b board, c change, at time.Time) (board, effects) {
 	next.snap.Forges = withFreshness(next.snap.Forges, next.snap.Repos, next.freshest)
 
 	return next, eff
+}
+
+// applyOwn applies a change this server made itself, which no forge read
+// answered, and says whether a row changed.
+func (b *board) applyOwn(c change) bool {
+	switch c := c.(type) {
+	case releasesStored:
+		b.stored = c
+	case runApproved:
+		return b.dropApproval(c)
+	}
+
+	return false
 }
 
 // settle is r's part of a refresh as the snapshot should show it, noting in b

@@ -193,6 +193,9 @@ type MainBranch struct {
 	// review rather than a held run. Its notification comes from the delivery
 	// that said so, not from the status. Never sent.
 	AwaitingReview bool `json:"-"`
+	// Approval is the runs of the newest commit the linked user can approve,
+	// nil when there are none.
+	Approval *Approval `json:"approval,omitempty"`
 	// Checks says how many of the checks of the commit the status is read from passed, are running,
 	// are waiting and failed, tallied from what the status was worked out
 	// from, so it costs no request. Always present, all zero when unknown.

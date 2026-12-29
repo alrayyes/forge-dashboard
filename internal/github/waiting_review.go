@@ -141,15 +141,21 @@ func (s *commitSuites) waiting() bool {
 
 // waitingRun is a workflow run GitHub calls waiting.
 type waitingRun struct {
-	id  int64
-	url string
+	id        int64
+	url       string
+	name      string
+	headOwner string
+	since     time.Time
 }
 
 func waitingRuns(runs []*ghsdk.WorkflowRun) []waitingRun {
 	var waiting []waitingRun
 	for _, r := range runs {
 		if r.GetStatus() == waitingStatus {
-			waiting = append(waiting, waitingRun{id: r.GetID(), url: r.GetHTMLURL()})
+			waiting = append(waiting, waitingRun{
+				id: r.GetID(), url: r.GetHTMLURL(), name: r.GetName(),
+				headOwner: r.GetHeadRepository().GetOwner().GetLogin(), since: r.GetCreatedAt().Time,
+			})
 		}
 	}
 
@@ -170,6 +176,25 @@ func (c *Client) reviewRunURL(ctx context.Context, owner, name, sha string, roll
 	}
 
 	return ""
+}
+
+// settleApprovals lists, on a pull request awaiting an approval, the runs the
+// linked user can approve.
+func (c *Client) settleApprovals(ctx context.Context, pr *dashboard.PullRequest, owner, name string, p graphqlPullRequest) {
+	c.settleReviewWait(ctx, pr, owner, name, p)
+	if pr.AwaitingWorkflowApproval && p.HeadRefOid != "" {
+		pr.Approval = c.approvalOf(ctx, owner, name, p.HeadRefOid)
+	}
+}
+
+// branchApprovalOf is approvalOf for a default branch whose newest commit has
+// a held run or a deployment waiting for review.
+func (c *Client) branchApprovalOf(ctx context.Context, owner, name string, ref *graphqlBranchRef) *dashboard.Approval {
+	if ref == nil || (ref.heldRunURL == "" && ref.reviewRunURL == "") {
+		return nil
+	}
+
+	return c.approvalOf(ctx, owner, name, ref.Target.OID)
 }
 
 // settleReviewWait reads a pull request whose head has a deployment waiting for

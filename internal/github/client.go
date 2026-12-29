@@ -4124,6 +4124,7 @@ func (c *Client) appendFetched(ctx context.Context, res *dashboard.Result, fetch
 		row.Deployments = deployments[fullName]
 		row.DeploymentsRead = c.deploymentsRead(fullName)
 		row.RegistryReleases = c.keptRegistryReleases(fullName)
+		row.Approval = c.branchApprovalOf(ctx, r.Owner.Login, r.Name, r.DefaultBranchRef)
 		res.MainBranches = append(res.MainBranches, row)
 	}
 	c.resolveAmbiguousBehind(ctx, res.PullRequests, behindChecks)
@@ -4132,7 +4133,7 @@ func (c *Client) appendFetched(ctx context.Context, res *dashboard.Result, fetch
 	at := len(res.PullRequests) - len(nodes)
 	for _, r := range fetched {
 		for _, p := range r.PullRequests.Nodes {
-			c.settleReviewWait(ctx, &res.PullRequests[at], r.Owner.Login, r.Name, p)
+			c.settleApprovals(ctx, &res.PullRequests[at], r.Owner.Login, r.Name, p)
 			at++
 		}
 	}
@@ -5113,7 +5114,7 @@ func (c *Client) mapPullRequestsAcross(ctx context.Context, entries []repoPullRe
 	c.resolveAmbiguousBehind(ctx, prs, behindChecks)
 	c.settleUnreportedRequiredChecks(ctx, prs, unreported)
 	for i, e := range entries {
-		c.settleReviewWait(ctx, &prs[i], e.owner, e.name, e.node)
+		c.settleApprovals(ctx, &prs[i], e.owner, e.name, e.node)
 	}
 	c.annotateUpToDateRule(ctx, prs)
 
@@ -5798,10 +5799,14 @@ func (c *Client) headWorkflowRuns(ctx context.Context, owner, name, sha string, 
 	}
 	c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
 	held, failed := sortWorkflowRuns(runs.WorkflowRuns)
-	waiting := waitingRuns(runs.WorkflowRuns)
-	c.requiredChecks.storeRuns(sha, held, failed, waiting, began)
+	since := make(map[int64]time.Time, len(runs.WorkflowRuns))
+	for _, r := range runs.WorkflowRuns {
+		since[r.GetID()] = r.GetCreatedAt().Time
+	}
+	answer := heldAnswer{held: len(held) > 0, checks: held, failed: failed, waiting: waitingRuns(runs.WorkflowRuns), started: since}
+	c.requiredChecks.storeRuns(sha, answer, began)
 
-	return heldAnswer{held: len(held) > 0, checks: held, failed: failed, waiting: waiting}
+	return answer
 }
 
 // sortWorkflowRuns picks the held runs and the runs that failed to start out
