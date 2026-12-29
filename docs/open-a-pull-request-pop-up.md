@@ -2,7 +2,7 @@
 
 The pop-up shows the pull request's description, its comments and the thumbs up
 and thumbs down reactions on each. **Open on GitHub** (or **Forgejo**) at the top
-opens it there.
+opens it on the forge.
 From 900 pixels wide, status and footer sit in a right column.
 On the Releases page it shows the release notes instead of the description. A
 Dependabot or Renovate pull request folds its long generated description under
@@ -43,7 +43,7 @@ title, or on the filters if your filters leave the row out.
 ## The comment pill
 
 The comment pill under a row's title opens the pop-up at the newest comment,
-outlined and focused. Escape puts focus back on the pill. With no comments to
+outlined and focused. Escape puts focus back on the pill. With none to
 show, it opens at the top.
 
 The pill also counts review comments on lines of code. The pop-up doesn't list
@@ -55,5 +55,5 @@ threads and then says "At least".
 
 Where the browser supports `CloseWatcher`, Escape and Android's Back close the
 open dialog and leave you on the page. Otherwise the page adds a history entry
-while a dialog is open, so Back closes it. With one dialog over another, each
+while a dialog is open, so Back closes it. With stacked pop-ups, each
 Back closes one.

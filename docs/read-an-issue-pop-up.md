@@ -17,7 +17,7 @@ Finished ones sit behind **Show N done**. Press a row to open that issue.
 
 If the forge can't be read, the pop-up says why and offers **Try again**.
 
-The badge follows the forge: close or reopen the
+The badge follows the forge while the pop-up is open: close or reopen the
 issue there and it changes. To close it from here, see [Close an
 issue](close-an-issue.md).
 
@@ -38,7 +38,7 @@ closes, then refs, then mentions. An issue nothing refers to has no band.
 Commits that mention the issue aren't listed.
 
 Every pill names its state: **Open**, **Merged**, **Closed**, or
-**Draft** for an open draft. Press one to swap the pop-up for that item's. Its
+**Draft** for an open draft. Press one to swap to that item. Its
 icon shows issue or pull request, when known.
 
 - **A pull request that's no longer on the board** (merged or closed) opens
@@ -53,13 +53,13 @@ that fails part way keeps what was read.
 
 ## A `#12` in the text
 
-A `#12` in a description or comment can be a pull request. The pop-up then
+A `#12` in a description or comment can be a pull request. The pop-up
 becomes that pull request's, read only, with the Merged, Open or Closed chip
 and its own Related band.
 
 ## Closing the pop-up
 
-Escape or the close button ends the whole chain of pop-ups. Focus returns to
+Escape or the close button ends the chain of pop-ups. Focus returns to
 the control that opened the first one. If a refresh removed that
 row, focus goes to the first filter control.
 

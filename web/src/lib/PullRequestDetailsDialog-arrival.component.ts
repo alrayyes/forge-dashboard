@@ -54,7 +54,7 @@ const realFetch = window.fetch;
 
 // The live read waits until the test lets it go. The kept copy is either not
 // there, or a partial one: the description with the comments still to come.
-function serve(partial: boolean) {
+function serve(partial: boolean, fails = false) {
   let release = () => {};
   const held = new Promise<void>((resolve) => {
     release = resolve;
@@ -66,6 +66,7 @@ function serve(partial: boolean) {
         : new Response('{}', { status: 404 });
     }
     await held;
+    if (fails) return new Response('{"error":"nope"}', { status: 400 });
     return answer({ commentCount: 1, comments: [comment] });
   }) as unknown as typeof fetch;
   return () => release();
@@ -85,9 +86,9 @@ async function open(
   subject: 'pull-request' | 'issue',
   width: number,
   height: number,
-  { partial = false, atRelated = false } = {},
+  { partial = false, atRelated = false, fails = false } = {},
 ) {
-  const release = serve(partial);
+  const release = serve(partial, fails);
   localStorage.setItem('related-band-open', 'true');
   await page.viewport(width, height);
   document.body.style.minHeight = '0';
@@ -112,7 +113,7 @@ async function open(
   );
   await expect.element(page.getByRole('dialog')).toBeVisible();
   await document.fonts.ready;
-  return release;
+  return Object.assign(release, { screen, target });
 }
 
 // Where the pill is on screen, or null while there is none to tap.
@@ -165,4 +166,80 @@ test('opening at Related lands on it once the comments are in', async () => {
   await expect
     .poll(() => document.activeElement?.className)
     .toContain('related-head-button');
+});
+
+const active = () => document.activeElement;
+const headHasFocus = () => active()?.className.includes('related-head-button');
+const sheetScroll = () => document.querySelector('.details-scroll');
+const shownPill = () =>
+  document.querySelector<HTMLAnchorElement>('.related-band a[href]');
+const settled = () => new Promise((resolve) => setTimeout(resolve, 100));
+
+test('a partial read left behind does not hide the next band', async () => {
+  const first = await open('pull-request', 390, 700);
+  first();
+  await expect.poll(description).not.toBeNull();
+  const { screen, target } = first;
+  document.querySelector('dialog')?.close();
+
+  serve(true);
+  number += 1;
+  screen.component.open({ ...target, number }, 'none');
+  await expect.poll(reading).toBe(true);
+  document.querySelector('dialog')?.close();
+
+  serve(false);
+  screen.component.open(target, 'none');
+  screen.component.setFoundRelated(
+    relatedBandData(
+      'issue',
+      { closes: [link] },
+      { closes: linkedFold('k', 'acme/widgets', [link]) },
+    ),
+  );
+  await expect.poll(pillTop).not.toBeNull();
+});
+
+test('a wide screen lands on Related without waiting for comments', async () => {
+  await open('pull-request', 1280, 900, { partial: true, atRelated: true });
+  await expect.poll(headHasFocus).toBe(true);
+  expect(reading()).toBe(true);
+});
+
+test('a reader who tabbed on during a slow read is left there', async () => {
+  const release = await open('pull-request', 1280, 900, { atRelated: true });
+  shownPill()?.focus();
+  release();
+  await expect.poll(description).not.toBeNull();
+  await settled();
+  expect(active()).toBe(shownPill());
+});
+
+test('a reader who scrolled the sheet while waiting is left there', async () => {
+  const release = await open('pull-request', 390, 700, {
+    partial: true,
+    atRelated: true,
+  });
+  await expect.poll(description).not.toBeNull();
+  const scroll = sheetScroll() as HTMLElement;
+  scroll.scrollTop = 80;
+  release();
+  await expect.poll(reading).toBe(false);
+  await settled();
+  expect(headHasFocus()).toBe(false);
+  expect(scroll.scrollTop).toBe(80);
+});
+
+test('loading again does not take away a band already shown', async () => {
+  const release = await open('pull-request', 390, 700, { fails: true });
+  release();
+  await expect.element(page.getByRole('alert')).toBeVisible();
+  shownPill()?.focus();
+  expect(active()).toBe(shownPill());
+
+  serve(false);
+  release.screen.component.reload();
+  await settled();
+  expect(pillTop()).not.toBeNull();
+  expect(active()).toBe(shownPill());
 });
