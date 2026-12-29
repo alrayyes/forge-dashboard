@@ -2970,9 +2970,18 @@ test('the allowance card shows what is left for each account, with a bar', async
   expect(fill('demo-low').classList).toContain('warning');
   expect(fill('demo-last').classList).toContain('critical');
   expect(allowanceItem('demo-out').classList).toContain('exhausted');
-  expect(allowanceItem('demo-out').textContent).toContain('Used up.');
+  expect(allowanceItem('demo-out').textContent).toContain('Used up,');
   expect(allowanceItem('demo-out').textContent).toContain(
     '$0.00 of $12.00 left',
+  );
+});
+
+// The usage report can't tell them apart, so the card owns up (#9034).
+test('the allowance card says its figures include Dependabot runs', async () => {
+  await openAllowance([leftOf('demo-good', 4.56)]);
+  await expect.poll(() => allowanceCard()).toBeTruthy();
+  expect(allowanceCard()?.textContent?.replace(/\s+/g, ' ')).toContain(
+    "Dependabot's free runs are counted as used too, so you may have more left than shown.",
   );
 });
 
