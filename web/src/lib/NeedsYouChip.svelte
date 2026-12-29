@@ -1,7 +1,8 @@
 <!--
 @component
 The mark on a row, or in the details pop-up, that waits on the signed-in
-person: a bell and why. Not a button. Draws nothing without a reason.
+person: a bell and why. A button only where the caller gives it `onpress`, for
+a mark that leads somewhere. Draws nothing without a reason.
 -->
 <script lang="ts">
   import AttrChip from "./ui/AttrChip.svelte";
@@ -9,7 +10,15 @@ person: a bell and why. Not a button. Draws nothing without a reason.
   let {
     label,
     tone = "amber",
-  }: { label: string | null; tone?: "amber" | "red" } = $props();
+    onpress,
+    leadsTo,
+  }: {
+    label: string | null;
+    tone?: "amber" | "red";
+    onpress?: () => void;
+    /** Where the press leads, for a screen reader, after the words. */
+    leadsTo?: string;
+  } = $props();
 </script>
 
 {#snippet bell()}<svg
@@ -27,7 +36,9 @@ person: a bell and why. Not a button. Draws nothing without a reason.
     name={`needs-${tone}`}
     {label}
     glyph={bell}
-    more="(needs you)"
+    more={leadsTo ? `(needs you), ${leadsTo}` : "(needs you)"}
+    {onpress}
+    popup={false}
   />{/if}
 
 <style>

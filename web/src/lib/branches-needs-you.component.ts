@@ -207,5 +207,7 @@ test('a branch with a Needs you line says so on its row, and only that', async (
         c.textContent?.replace(/\s+/g, ' ').trim(),
       ),
     )
-    .toEqual(['Deployment failed (needs you)']);
+    .toEqual([
+      'Deployment failed (needs you), show deployments of acme/target',
+    ]);
 });

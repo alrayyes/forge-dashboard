@@ -30,13 +30,13 @@ A row elsewhere that waits for you carries one chip with a bell and the reason.
   names all that apply. The details pop-up shows the same chip. These marks are
   Forgejo only, and need
   [notifications](mentions-and-review-requests-under-needs-you.md#turn-it-on) on.
-- On **Branches**, a red chip says a deployment or a scheduled run failed, an
-  amber one that a scheduled run was missed or turned off, or something waits
-  for your approval.
+- On **Branches**, a red chip says something failed, an amber one that a
+  scheduled run was missed or turned off, or something waits for your approval.
+  "Deployment failed" opens the [Deployments tab](read-the-deployments-tab.md).
 
 A screen reader adds "(needs you)". The mark goes when its line goes or you hide
-it. If a later read fails, the marks from the last good one stay. Closed issues
-and pull requests have none, and neither do leaked secrets.
+it, and stays if a later read fails. Closed issues, closed pull requests, and
+leaked secrets have none.
 
 ## Only the rows that need you
 

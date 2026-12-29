@@ -38,6 +38,15 @@ deployments**. A running row whose last attempt failed adds that failure.
 environment or version. Press **/** to jump to the search box. Your choices are
 saved, apart from the other tabs'.
 
+## Open it from a branch row
+
+On the Branches tab, press a row's **Deployment failed** mark, or the "and 2
+more" on its Deployed line. The tab opens with that repository picked in the
+repository filter, counted on **Filters**. It clears your other Deployments
+picks, so none of that repository's environments is left out. Your sort stays,
+unless it was **Most behind**. A hidden line doesn't count towards the mark,
+but the tab still lists that environment.
+
 ## When GitHub can't be read
 
 A banner says why: it can't be reached, its request limit is used up, or Forge
