@@ -123,7 +123,8 @@ func addScheduledRerunTool(server *mcp.Server, deps Deps) {
 			"workflow file. Only the newest failed run the dashboard holds is rerun. "+
 			"rerun on a scheduled failure, or on a workflow in get_scheduled_workflows, "+
 			"says beforehand whether it can be, and why not: a GitHub run over 30 days "+
-			"old, a workflow that is turned off, Forgejo below 17, a forge that is "+
-			"unreachable or rate limited, or a connection that can't rerun."),
+			"old, a workflow that is turned off, Forgejo below 17, or a forge that is "+
+			"unreachable or rate limited. A connection that lacks the permission to "+
+			"rerun is only found out by calling, which answers permission."),
 		handleScheduledRunRerunChecks(deps))
 }
