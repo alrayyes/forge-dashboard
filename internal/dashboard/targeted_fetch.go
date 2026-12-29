@@ -120,6 +120,9 @@ func (a *Aggregator) RefreshTargetedDebounced(ctx context.Context, c RepoChange,
 
 	key := string(c.Forge) + "/" + c.Repo
 	a.targets.want(key, refs, branch)
+	if c.QueueMoved && a.pendingRefresherFor(c.Forge) != nil {
+		a.rereadQueue(ctx, c.Forge, owner, name, c.Repo, refs, attrs)
+	}
 
 	return a.debounce.Submit(ctx, key, a.dueRepo(ctx, c.Forge, owner, name, c.Repo, attrs))
 }

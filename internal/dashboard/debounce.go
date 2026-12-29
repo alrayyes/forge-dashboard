@@ -162,6 +162,28 @@ func (d *debouncer) Submit(ctx context.Context, key string, fn func()) bool {
 	return true
 }
 
+// replace runs fn after wait, in place of any call still pending for key. The
+// quiet window and the minimum interval don't apply.
+func (d *debouncer) replace(ctx context.Context, key string, wait time.Duration, fn func()) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	if d.closed || (d.owner != nil && d.owner.Err() != nil) {
+		return
+	}
+	e, ok := d.entries[key]
+	if ok {
+		e.stop()
+		e.release()
+	} else {
+		e = &debounceEntry{first: d.now()}
+		d.entries[key] = e
+	}
+	e.gen++
+	e.fn = fn
+	d.arm(ctx, key, e, wait)
+}
+
 // deferUntil runs fn at at, for a call that came due and could not be made
 // yet. It does nothing when a newer event for key is already pending, since
 // that event's call comes due first.

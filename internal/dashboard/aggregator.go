@@ -176,6 +176,8 @@ type Aggregator struct {
 	webhookMinInterval time.Duration
 	// targets is what webhook deliveries asked to be fetched, until it is.
 	targets targetQueue
+	// queueRereads is what a moved merge queue has read a second time.
+	queueRereads targetQueue
 
 	// firstRefreshed flips once, when the first refreshOnce finishes —
 	// every source answered or reported itself unreachable — or when Run is
