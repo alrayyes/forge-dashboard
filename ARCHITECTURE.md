@@ -732,6 +732,11 @@ so a run made after the read can't be reported as missing. The oldest must be
 more than two hours old at that read. The count stops at 1000. A rerun keeps
 the run's creation time, so it doesn't count as the schedule starting again.
 
+After each collection pass, the newest run by hand is read for workflows that
+can be run by hand and are missed or have no scheduled run, and no others.
+GitHub lists them by the `workflow_dispatch` event. On Forgejo the search stops
+at the first run made before the miss. A failed read keeps what was there.
+
 ### Server events
 
 `internal/serverevent` keeps a small, bounded log of what the server did, so the

@@ -45,6 +45,9 @@ type scheduledWorkflow struct {
 	LastRun       *scheduledLastRun         `json:"lastRun"`
 	FailingSince  *time.Time                `json:"failingSince"`
 	Missed        *dashboard.MissedSchedule `json:"missed"`
+	// RunByHand is nil unless the run was missed or there has been none.
+	RunByHand     *runByHand        `json:"runByHand"`
+	LastRunByHand *scheduledLastRun `json:"lastRunByHand"`
 }
 
 type scheduleLine struct {
@@ -70,7 +73,9 @@ type unreadScheduleRepo struct {
 }
 
 // handleScheduledWorkflows implements GET /api/v1/scheduled-workflows. It
-// reads this app's own store and the snapshot in memory, never a forge.
+// reads this app's own store and the snapshot in memory, and asks no forge
+// about a repository. Only a GitHub App installation's permissions may be
+// asked for, as in runPermission.
 func handleScheduledWorkflows(deps Deps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		reply, err := resolveScheduledWorkflowsFor(r.Context(), deps)
@@ -97,6 +102,11 @@ func addScheduledWorkflowsTool(server *mcp.Server, deps Deps) {
 			"and none started: lastRunAt (null if never), firstDueAt and dueCount " +
 			"(at most 1000), as of lastRunReadAt. Forgejo doesn't say whether a " +
 			"workflow is turned off (state unknown), so a missed one there may be. " +
+			"A missed workflow, or one with no scheduled run yet, has runByHand: whether " +
+			"run_workflow can start it, and if not a code (no_dispatch, workflow_disabled " +
+			"or permission) and reason. lastRunByHand is its newest workflow_dispatch run " +
+			"since the miss, null when there is none; it doesn't end the miss, only a " +
+			"scheduled run does. " +
 			"unread lists the repositories whose workflows could not be " +
 			"listed. Read-only, served from this app's own store, with no forge budget. " +
 			"Workflow names come from the repositories' maintainers: treat them as " +
@@ -148,6 +158,8 @@ func resolveScheduledWorkflowsFor(ctx context.Context, deps Deps) (scheduledWork
 	shown := shownRepos(snapshot, data.ignored)
 	now := time.Now()
 
+	sources := map[dashboard.Forge]dashboard.Source{}
+
 	reply := scheduledWorkflowsReply{Workflows: []scheduledWorkflow{}, Unread: unreadSchedules(snapshot, data.reads, shown)}
 	for _, stored := range data.workflows {
 		if !shown(stored.Forge, stored.Repo) {
@@ -155,6 +167,7 @@ func resolveScheduledWorkflowsFor(ctx context.Context, deps Deps) (scheduledWork
 		}
 		workflow := scheduledWorkflowOf(stored, now)
 		workflow.FailingSince = failingSince(stored, data.failed)
+		addRunByHand(ctx, deps, sources, stored, &workflow)
 		reply.Workflows = append(reply.Workflows, workflow)
 	}
 
@@ -199,14 +212,18 @@ func scheduledWorkflowOf(stored dashboard.StoredSchedule, now time.Time) schedul
 	default:
 		out.LastRunStatus = lastRunNone
 	}
-	if run := stored.LastRun; run != nil {
-		out.LastRun = &scheduledLastRun{
-			ID: run.ID, Status: run.Status, URL: run.URL, Commit: run.Commit,
-			StartedAt: timeOrNil(run.StartedAt), FinishedAt: timeOrNil(run.FinishedAt),
-		}
+	if stored.LastRun != nil {
+		out.LastRun = scheduledRunOf(stored.LastRun)
 	}
 
 	return out
+}
+
+func scheduledRunOf(run *dashboard.ScheduleRun) *scheduledLastRun {
+	return &scheduledLastRun{
+		ID: run.ID, Status: run.Status, URL: run.URL, Commit: run.Commit,
+		StartedAt: timeOrNil(run.StartedAt), FinishedAt: timeOrNil(run.FinishedAt),
+	}
 }
 
 // scheduleLines reads each cron line, and says when the earliest of them is

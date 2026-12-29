@@ -1301,6 +1301,7 @@ func (s *GenericSource) ListReleases(ctx context.Context, owner, name string) ([
 type scheduleListingClient interface {
 	ListWorkflowSchedules(ctx context.Context, owner, name string) ([]WorkflowSchedule, error)
 	LastScheduledRun(ctx context.Context, owner, name, file string) (*ScheduleRun, error)
+	LastHandRun(ctx context.Context, owner, name, file string, since time.Time) (*ScheduleRun, error)
 }
 
 // ReadsSchedules says whether the client can list scheduled workflows.
@@ -1328,6 +1329,16 @@ func (s *GenericSource) LastScheduledRun(ctx context.Context, owner, name, file 
 	}
 
 	return r.LastScheduledRun(ctx, owner, name, file) //nolint:wrapcheck // the client's own error, wrapped by the caller
+}
+
+// LastHandRun implements ScheduleLister for a client that does.
+func (s *GenericSource) LastHandRun(ctx context.Context, owner, name, file string, since time.Time) (*ScheduleRun, error) {
+	r, ok := s.client.(scheduleListingClient)
+	if !ok {
+		return nil, fmt.Errorf("read a run by hand on %s: %w", s.forge, errUnsupportedByClient)
+	}
+
+	return r.LastHandRun(ctx, owner, name, file, since) //nolint:wrapcheck // the client's own error, wrapped by the caller
 }
 
 // ReadsClosedIssues says whether the client can read closed issues. The method

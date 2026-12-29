@@ -43,6 +43,7 @@ const workflowSchedulesSchema = `
 		run_created_at INTEGER NOT NULL DEFAULT 0,
 		run_read_at INTEGER NOT NULL DEFAULT 0,
 		run_reason TEXT NOT NULL DEFAULT 'notReadYet',
+		hand_run TEXT NOT NULL DEFAULT '',
 		PRIMARY KEY (forge, repo_full_name, workflow)
 	);
 `
@@ -52,6 +53,13 @@ const workflowSchedulesSchema = `
 func (s *Store) keepRunCreationTimes(ctx context.Context) error {
 	return s.addColumn(ctx, "workflow_schedules", "run_created_at", "scheduled run creation times",
 		`ALTER TABLE workflow_schedules ADD COLUMN run_created_at INTEGER NOT NULL DEFAULT 0`)
+}
+
+// keepHandRuns adds the column for the newest run by hand to a database made
+// before it existed. The next collection fills it.
+func (s *Store) keepHandRuns(ctx context.Context) error {
+	return s.addColumn(ctx, "workflow_schedules", "hand_run", "runs by hand",
+		`ALTER TABLE workflow_schedules ADD COLUMN hand_run TEXT NOT NULL DEFAULT ''`)
 }
 
 func unixOrZero(t time.Time) int64 {
@@ -116,7 +124,7 @@ func (s *Store) WorkflowSchedules(ctx context.Context) ([]dashboard.StoredSchedu
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT forge, repo_full_name, workflow, name, url, schedules, state, dispatchable, since,
 			run_id, run_status, run_url, run_commit, run_started_at, run_finished_at, run_read_at, run_reason,
-			run_created_at
+			run_created_at, hand_run
 		FROM workflow_schedules ORDER BY forge, repo_full_name, workflow`)
 	if err != nil {
 		return nil, fmt.Errorf("settings: list workflow schedules: %w", err)
@@ -141,15 +149,20 @@ func (s *Store) WorkflowSchedules(ctx context.Context) ([]dashboard.StoredSchedu
 func scanSchedule(rows *sql.Rows) (dashboard.StoredSchedule, error) {
 	var w dashboard.StoredSchedule
 	var run dashboard.ScheduleRun
-	var lines string
+	var lines, hand string
 	var since, started, finished, readAt, created int64
 	err := rows.Scan(&w.Forge, &w.Repo, &w.File, &w.Name, &w.URL, &lines, &w.State, &w.Dispatchable, &since,
-		&run.ID, &run.Status, &run.URL, &run.Commit, &started, &finished, &readAt, &w.RunReason, &created)
+		&run.ID, &run.Status, &run.URL, &run.Commit, &started, &finished, &readAt, &w.RunReason, &created, &hand)
 	if err != nil {
 		return w, fmt.Errorf("settings: scan workflow schedule: %w", err)
 	}
 	if err := json.Unmarshal([]byte(lines), &w.Schedules); err != nil {
 		return w, fmt.Errorf("settings: read cron lines: %w", err)
+	}
+	if hand != "" {
+		if err := json.Unmarshal([]byte(hand), &w.HandRun); err != nil {
+			return w, fmt.Errorf("settings: read a run by hand: %w", err)
+		}
 	}
 	w.Since, w.RunReadAt = fromUnix(since), fromUnix(readAt)
 	if run.ID != 0 {
@@ -266,6 +279,25 @@ func (s *Store) SaveScheduledLastRun(ctx context.Context, forge dashboard.Forge,
 		kept.ID, kept.Status, kept.URL, kept.Commit, unixOrZero(kept.StartedAt), unixOrZero(kept.FinishedAt), unixOrZero(kept.CreatedAt), at.Unix(), forge, repo, file)
 	if err != nil {
 		return fmt.Errorf("settings: save a scheduled run: %w", err)
+	}
+
+	return nil
+}
+
+// SaveScheduledHandRun implements dashboard.ScheduleStore.
+func (s *Store) SaveScheduledHandRun(ctx context.Context, forge dashboard.Forge, repo, file string, run *dashboard.ScheduleRun) error {
+	var kept []byte
+	if run != nil {
+		var err error
+		if kept, err = json.Marshal(run); err != nil {
+			return fmt.Errorf("settings: encode a run by hand: %w", err)
+		}
+	}
+	_, err := s.db.ExecContext(ctx,
+		`UPDATE workflow_schedules SET hand_run = ? WHERE forge = ? AND repo_full_name = ? AND workflow = ?`,
+		string(kept), forge, repo, file)
+	if err != nil {
+		return fmt.Errorf("settings: save a run by hand: %w", err)
 	}
 
 	return nil

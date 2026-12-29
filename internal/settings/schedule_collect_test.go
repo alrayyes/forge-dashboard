@@ -28,6 +28,13 @@ type scheduleSource struct {
 	// runsBroken are repositories with several workflows whose runs can
 	// never be listed.
 	runsBroken []string
+	// workflow is o/a's in place of the nightly one, last its newest scheduled
+	// run in place of a cancelled one, and neverRan has it with none.
+	workflow *dashboard.WorkflowSchedule
+	last     *dashboard.ScheduleRun
+	neverRan bool
+	hand     *dashboard.ScheduleRun
+	handErr  error
 }
 
 func newScheduleSource() *scheduleSource {
@@ -72,6 +79,10 @@ func (s *scheduleSource) ListWorkflowSchedules(_ context.Context, owner, name st
 		return nil, nil
 	}
 
+	if s.workflow != nil {
+		return []dashboard.WorkflowSchedule{*s.workflow}, nil
+	}
+
 	return []dashboard.WorkflowSchedule{nightly("0 3 * * *")}, nil
 }
 
@@ -86,7 +97,25 @@ func (s *scheduleSource) LastScheduledRun(_ context.Context, owner, name, _ stri
 		return nil, s.runErr
 	}
 
+	switch {
+	case s.last != nil:
+		return s.last, nil
+	case s.neverRan || (s.workflow != nil && s.last == nil):
+		return nil, nil //nolint:nilnil // no scheduled run
+	}
+
 	return &dashboard.ScheduleRun{ID: 7, Status: dashboard.ScheduleRunCancelled}, nil
+}
+
+func (s *scheduleSource) LastHandRun(_ context.Context, owner, name, _ string, _ time.Time) (*dashboard.ScheduleRun, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.asked["hand "+owner+"/"+name]++
+	if s.handErr != nil {
+		return nil, s.handErr
+	}
+
+	return s.hand, nil
 }
 
 func (s *scheduleSource) count(what string) int {

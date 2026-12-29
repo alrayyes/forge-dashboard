@@ -69,6 +69,20 @@ func (s StoredSchedule) Missed() *MissedSchedule {
 	return missed
 }
 
+// HandRunSince is from when a run by hand counts for a workflow: the first due
+// time it missed, or when it was first seen while no schedule has started it.
+// False for a workflow that has its scheduled runs, or is turned off.
+func (s StoredSchedule) HandRunSince() (time.Time, bool) {
+	if s.RunReason != "" || s.State.TurnedOff() {
+		return time.Time{}, false
+	}
+	if missed := s.Missed(); missed != nil {
+		return missed.FirstDueAt, true
+	}
+
+	return s.Since, s.LastRun == nil && !s.RunReadAt.IsZero()
+}
+
 // dueBetween merges the due times of every line, oldest first. It reports false
 // when a line's can't be worked out: the count would be short.
 func (s StoredSchedule) dueBetween(after, until time.Time) ([]time.Time, bool) {
