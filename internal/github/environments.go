@@ -458,13 +458,35 @@ func (c *Client) askForReview(ctx context.Context, owner, name string, env *dash
 	}
 	for _, review := range wait.Environments {
 		if review.Name == env.Name && !c.requiredChecks.environmentApproved(env.Attempt.RunID, review.ID) {
-			attempt := *env.Attempt
-			attempt.State, attempt.CanApprove = dashboard.AttemptApproval, review.CanApprove
-			env.Attempt = &attempt
+			env.Attempt = c.underReview(*env.Attempt, review, wait)
 
 			return
 		}
 	}
+}
+
+// underReview is attempt as one waiting for review of wait's run.
+func (c *Client) underReview(attempt dashboard.DeploymentAttempt, review dashboard.ReviewEnvironment, wait dashboard.ReviewWait) *dashboard.DeploymentAttempt {
+	attempt.State, attempt.CanApprove, attempt.CannotApprove = dashboard.AttemptApproval, review.CanApprove, review.Blocked
+	if review.CanApprove {
+		attempt.Environments = c.environmentsOneApprovalDeploys(attempt.RunID, wait)
+	}
+
+	return &attempt
+}
+
+// environmentsOneApprovalDeploys names, in order, what approving the run
+// reviews: every environment of its wait the owner may approve and hasn't.
+func (c *Client) environmentsOneApprovalDeploys(runID int64, wait dashboard.ReviewWait) []string {
+	var names []string
+	for _, e := range wait.Environments {
+		if e.CanApprove && !c.requiredChecks.environmentApproved(runID, e.ID) {
+			names = append(names, e.Name)
+		}
+	}
+	slices.Sort(names)
+
+	return names
 }
 
 func rateLimited(err error) bool {

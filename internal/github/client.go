@@ -206,6 +206,8 @@ type Client struct {
 	// dispatch needs this as a second signal for "use GraphQL," since an
 	// App-mode Client's token field stays empty for its whole lifetime.
 	appAuthenticated bool
+	// installation is what an App installation is granted, nil otherwise.
+	installation *installationGrant
 	// installationID is the installation an App Client reads through, zero for
 	// any other.
 	installationID int64
@@ -411,11 +413,13 @@ func NewAppClient(appID, installationID int64, privateKeyPEM []byte, baseURL str
 	// Authorization header is set by the installation-token transport,
 	// then handed down to etagTransport for its own GET-caching logic.
 	etag := newETagTransport(nil, apistats.AppCredential(installationID))
-	transport, err := ghinstallation.New(etag, appID, installationID, privateKeyPEM)
+	grant := &installationGrant{next: etag}
+	transport, err := ghinstallation.New(grant, appID, installationID, privateKeyPEM)
 	if err != nil {
 		return nil, fmt.Errorf("github: build app installation transport: %w", err)
 	}
 	transport.BaseURL = baseURL
+	grant.transport = transport
 
 	httpClient := &http.Client{Timeout: 30 * time.Second, Transport: forgereply.DrainingTransport(transport)}
 	newRESTClient := func() *ghsdk.Client {
@@ -442,6 +446,7 @@ func NewAppClient(appID, installationID int64, privateKeyPEM []byte, baseURL str
 		hooksRestClient:  newRESTClient(),
 		appAuthenticated: true,
 		installationID:   installationID,
+		installation:     grant,
 		routes:           NewRouteMemory(),
 		recorder:         rec,
 		renderedBodies:   NewRenderedBodyCache(),

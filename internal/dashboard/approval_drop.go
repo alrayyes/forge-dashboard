@@ -64,7 +64,7 @@ func (e *Environments) withoutReview(runID int64) (*Environments, bool) {
 	for i := range out.Items {
 		if waits(out.Items[i]) {
 			attempt := *out.Items[i].Attempt
-			attempt.State, attempt.CanApprove = AttemptWaiting, false
+			attempt.State, attempt.CanApprove, attempt.Environments = AttemptWaiting, false, nil
 			out.Items[i].Attempt = &attempt
 		}
 	}

@@ -10,7 +10,7 @@ import (
 
 func environmentsRow() MainBranch {
 	attempt := func(runID int64) *DeploymentAttempt {
-		return &DeploymentAttempt{State: AttemptApproval, CanApprove: true, RunID: runID}
+		return &DeploymentAttempt{State: AttemptApproval, CanApprove: true, RunID: runID, Environments: []string{"staging"}}
 	}
 
 	return MainBranch{Forge: ForgeGitHub, FullName: "o/r", Environments: &Environments{Items: []Environment{
@@ -24,6 +24,7 @@ func assertOnlyRunNineApproved(t *testing.T, row MainBranch) {
 	items := row.Environments.Items
 	assert.False(t, items[0].Attempt.CanApprove)
 	assert.Equal(t, AttemptWaiting, items[0].Attempt.State)
+	assert.Empty(t, items[0].Attempt.Environments)
 	assert.True(t, items[1].Attempt.CanApprove, "another run still waits")
 }
 
