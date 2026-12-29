@@ -77,7 +77,8 @@
     readUnaccepted,
     type UnacceptedAccount,
   } from "#lib/features/connections/index.js";
-  import PipelineDialog from "#lib/PipelineDialog.svelte";
+  import type { PipelineTarget } from "#lib/PipelineDialog.svelte";
+  import { lazyPipelineDialog } from "#lib/lazy-pipeline-dialog.svelte.js";
   import { BRANCH_ROW_CANDIDATES } from "#lib/address-focus.js";
   import { drawnFallback } from "#lib/ui/dom.js";
   import FilterGroup from "#lib/FilterGroup.svelte";
@@ -296,7 +297,7 @@
   let redrawFailed = $state(false);
   let loading = $state(true);
   let filter = $state<MainBranchFilter>({ ...DEFAULT_FILTER });
-  let pipeline = $state<PipelineDialog>();
+  const pipeline = lazyPipelineDialog(() => true);
   let advisories = $state<AdvisoriesDialog>();
   // An open advisories dialog follows the rows on the board (#6992).
   $effect(() => {
@@ -733,7 +734,7 @@
     const key = rowKey(b);
     checkWarmer.releaseExcept(key);
     const warm = warmed.get(key)?.handoff();
-    pipeline?.open({
+    const target: PipelineTarget = {
       ...pipelineTarget({
         forge: b.forge,
         fullName: b.fullName,
@@ -793,9 +794,19 @@
         dialogNote = null;
         liveChecks = null;
       },
-    });
-    // The dialog watches the row now, so the hold from the hover can go.
-    checkWarmer.opened(key);
+    };
+    return pipeline
+      .ready(() => {
+        pipeline.dialog?.open(target);
+        // The dialog watches the row now, so the hold from the hover can go.
+        checkWarmer.opened(key);
+      })
+      .catch((error: unknown) => {
+        refreshError =
+          "Couldn't load the checks. Reload the page to try again.";
+        // Rethrown for the chunk-reload guard.
+        throw error;
+      });
   }
 
   // The same dialog the Releases page uses, here fed a published release or an
@@ -1437,10 +1448,14 @@
     if (!row && (!rows.length || firstRefresh.done === false)) return;
     untrack(() => {
       tapped = null;
+      // The notice stays in the address until its dialog is open, so the
+      // reload that follows a failed load opens it.
+      if (row && target.open !== "alerts") {
+        void openPipeline(row, null).then(() => dropFromAddress("open"));
+        return;
+      }
       dropFromAddress("open");
-      if (!row) return;
-      if (target.open === "alerts") openAlerts(row, null);
-      else openPipeline(row, null);
+      if (row) openAlerts(row, null);
     });
   });
 
@@ -2973,7 +2988,9 @@
       </a>{:else}<Marked text={part.text} {ranges} />{/if}{/each}
 {/snippet}
 
-<PipelineDialog bind:this={pipeline} />
+{#if pipeline.view}
+  <pipeline.view bind:this={pipeline.dialog} />
+{/if}
 <AdvisoriesDialog bind:this={advisories} {unaccepted} />
 <PullRequestDetailsDialog
   bind:this={detailsDialog}

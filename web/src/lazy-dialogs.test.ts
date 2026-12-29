@@ -56,6 +56,21 @@ test('the pipeline dialog is loaded by the pages that have it', () => {
   );
 });
 
+// Branches opens the same dialog from its checks pills, and it's the page the
+// app starts on.
+
+test('the pipeline dialog is not in the first load of Branches', () => {
+  const source = readFileSync(
+    join(import.meta.dir, 'routes/(app)/+page.svelte'),
+    'utf8',
+  );
+
+  expect(source).toContain('lazyPipelineDialog(');
+  expect(source).not.toMatch(
+    /^\s*import (?!type )[^;]*from "#lib\/PipelineDialog\.svelte"/m,
+  );
+});
+
 // The logos of every package type are the largest script on a board, and only a
 // row with a package draws one.
 // https://github.com/alrayyes/forge-dashboard/issues/8706
