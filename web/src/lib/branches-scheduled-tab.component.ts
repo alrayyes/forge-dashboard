@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import Branches from '../routes/(app)/+page.svelte';
@@ -17,6 +17,11 @@ let scheduledReads = 0;
 // What the server says about rerunning the nightly run, and what was posted.
 let nightlyRerun: object | null = null;
 let posts: unknown[] = [];
+// How the server's last nightly run differs from the first one read, and the
+// run its job list is of when that one has moved on ahead of the row.
+let nightlyRun: object = {};
+let listedRun: object | null = null;
+let clock = 0;
 
 const run = (name: string, conclusion: string) => ({
   forge: 'foundry',
@@ -50,6 +55,15 @@ beforeEach(async () => {
   scheduledReads = 0;
   nightlyRerun = null;
   posts = [];
+  nightlyRun = {};
+  listedRun = null;
+  clock = 0;
+  const first = run('nightly', 'failure');
+  const nightly = () => ({
+    ...first,
+    lastRun: { ...first.lastRun, ...nightlyRun },
+    rerun: nightlyRerun,
+  });
   window.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input instanceof Request ? input.url : input);
     if (url.includes('/api/v1/checks/scheduled-run/checks'))
@@ -63,7 +77,7 @@ beforeEach(async () => {
               url: 'https://example.test/job/1',
             },
           ],
-          run: run('nightly', 'failure').lastRun,
+          run: { ...nightly().lastRun, ...listedRun },
         }),
       );
     if (url.includes('/api/v1/scheduled-workflows/rerun-checks')) {
@@ -75,10 +89,7 @@ beforeEach(async () => {
     scheduledReads += 1;
     return Promise.resolve(
       Response.json({
-        workflows: [
-          run('backup', 'success'),
-          { ...run('nightly', 'failure'), rerun: nightlyRerun },
-        ],
+        workflows: [run('backup', 'success'), nightly()],
         unread: [],
       }),
     );
@@ -101,6 +112,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   resetScheduledReruns();
   axeHelper.reset();
   window.fetch = realFetch;
@@ -222,6 +234,93 @@ test('the run’s checks panel reruns its failed checks', async () => {
   expect(posts).toHaveLength(1);
   expect(await axeHelper.clean()).toEqual([]);
   expect(await axeHelper.contrastClean()).toEqual([]);
+});
+
+// What the minute poll does: the rows and the open panel's jobs are read again.
+function readAgain() {
+  vi.restoreAllMocks();
+  clock += 61_000;
+  const now = Date.now() + clock;
+  vi.spyOn(Date, 'now').mockReturnValue(now);
+  document.dispatchEvent(new Event('visibilitychange'));
+}
+
+const later = () => new Date(Date.now() + 30_000).toISOString();
+
+test('a rerun that fails again can be pressed again', async () => {
+  nightlyRerun = { runId: 1, available: true };
+  await openNightlyChecks();
+  await expect.poll(() => panelButton()?.textContent).toContain('Rerun failed');
+  panelButton()?.click();
+  await expect.poll(() => panelButton()?.textContent).toContain('Rerun queued');
+
+  nightlyRun = { finishedAt: later() };
+  readAgain();
+
+  await expect.poll(() => panelButton()?.textContent).toContain('Rerun failed');
+  expect(panelButton()?.getAttribute('aria-disabled')).toBe(null);
+});
+
+test('a running run that fails gets the button', async () => {
+  nightlyRun = { status: 'running', finishedAt: null };
+  await openNightlyChecks();
+  expect(panelButton()).toBeUndefined();
+
+  nightlyRun = {};
+  nightlyRerun = { runId: 1, available: true };
+  readAgain();
+
+  await expect.poll(() => panelButton()?.textContent).toContain('Rerun failed');
+});
+
+test('a newer failed run keeps the button', async () => {
+  nightlyRerun = { runId: 1, available: true };
+  await openNightlyChecks();
+  await expect.poll(() => panelButton()?.textContent).toContain('Rerun failed');
+  const reads = scheduledReads;
+
+  nightlyRun = {
+    id: 2,
+    url: 'https://example.test/run/2',
+    commit: 'abc1234',
+  };
+  nightlyRerun = { runId: 2, available: true };
+  readAgain();
+
+  await expect.poll(() => scheduledReads).toBeGreaterThan(reads);
+  await expect.poll(() => panel()?.textContent).toContain('abc1234');
+  await expect.poll(() => panelButton()?.textContent).toContain('Rerun failed');
+});
+
+test('a rerun that stops being possible takes the button away', async () => {
+  nightlyRerun = { runId: 1, available: true };
+  await openNightlyChecks();
+  await expect.poll(() => panelButton()?.textContent).toContain('Rerun failed');
+
+  const reason = 'The workflow is turned off.';
+  nightlyRerun = {
+    runId: 1,
+    available: false,
+    code: 'workflow_disabled',
+    reason,
+  };
+  readAgain();
+
+  await expect.poll(() => panel()?.textContent).toContain(reason);
+  expect(panelButton()).toBeUndefined();
+});
+
+test('no button while the jobs listed are of another run than the row’s', async () => {
+  nightlyRerun = { runId: 1, available: true };
+  listedRun = { id: 2 };
+  await openNightlyChecks();
+  expect(panelButton()).toBeUndefined();
+
+  nightlyRun = { id: 2 };
+  nightlyRerun = { runId: 2, available: true };
+  readAgain();
+
+  await expect.poll(() => panelButton()?.textContent).toContain('Rerun failed');
 });
 
 test('a run that can’t be rerun says why in the panel', async () => {

@@ -71,7 +71,9 @@
     // The source's own control above the list, such as a scheduled run's rerun.
     control?: {
       component: Component<SourceControlProps>;
-      row: SourceControlProps["row"];
+      // The row as last read, so the control follows it while the dialog is
+      // open; undefined once it is no longer listed.
+      row: () => SourceControlProps["row"] | undefined;
       onQueued: () => void;
     };
   };
@@ -1221,16 +1223,19 @@
   <div class="pipeline-dialog-body" hidden={!!form} {@attach scrollStop}>
     {#if target && "control" in target && target.control && phase !== "loading"}
       {const control = $derived(target.control)}
-      <div class="pipeline-source-control">
-        <control.component
-          row={control.row}
-          runId={heading.runId}
-          onQueued={() => {
-            control.onQueued();
-            if (target) void reread(target);
-          }}
-        />
-      </div>
+      {const row = $derived(control.row())}
+      {#if row}
+        <div class="pipeline-source-control">
+          <control.component
+            {row}
+            runId={heading.runId}
+            onQueued={() => {
+              control.onQueued();
+              if (target) void reread(target);
+            }}
+          />
+        </div>
+      {/if}
     {/if}
     {#if phase === "loading"}
       <p class="pipeline-status">Loading checks…</p>

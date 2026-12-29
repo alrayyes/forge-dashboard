@@ -112,11 +112,17 @@ the live control and what it knows of each forge's health.
   function checksOpener(row: ScheduledRow) {
     const { lastRun } = row;
     if (!onchecks || !lastRun || scheduleStateOf(row) === "unknown") return;
+    const key = rowKey(row);
+    const latest = () => read?.workflows.find((r) => rowKey(r) === key);
     return (opener: HTMLElement) =>
       onchecks({
         ...scheduledRunTarget({ ...row, lastRun }),
         opener,
-        control: { component: ScheduledRerunControl, row, onQueued: load },
+        control: {
+          component: ScheduledRerunControl,
+          row: latest,
+          onQueued: load,
+        },
       });
   }
 
