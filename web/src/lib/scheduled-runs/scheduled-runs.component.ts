@@ -8,6 +8,7 @@ import {
   resetForgeCapabilities,
 } from '#lib/forges.js';
 import ScheduledRuns from './ScheduledRuns.svelte';
+import { resetScheduledReruns } from './scheduled-rerun.svelte.js';
 import {
   DEFAULT_SCHEDULE_FILTER,
   type ScheduledRead,
@@ -75,6 +76,8 @@ const fresh = row({
 
 let answer: () => Promise<Response>;
 let reads = 0;
+const posts: { url: string; body: unknown }[] = [];
+let rerunAnswer: () => Response;
 
 const serve = (read: Partial<ScheduledRead>) => {
   answer = () =>
@@ -82,9 +85,16 @@ const serve = (read: Partial<ScheduledRead>) => {
 };
 
 beforeEach(async () => {
+  resetScheduledReruns();
+  posts.length = 0;
+  rerunAnswer = () => new Response(null, { status: 204 });
   reads = 0;
   serve({ workflows: [failing, passing, fresh] });
-  window.fetch = (() => {
+  window.fetch = ((input: string, init?: RequestInit) => {
+    if (init?.method === 'POST') {
+      posts.push({ url: input, body: JSON.parse(String(init.body)) });
+      return Promise.resolve(rerunAnswer());
+    }
     reads += 1;
     return answer();
   }) as unknown as typeof fetch;
@@ -515,3 +525,153 @@ test.each(['light', 'dark'])(
     }
   },
 );
+
+const rerunnable = row({ ...failing, rerun: { runId: 2, available: true } });
+// The row once the forge lists a run other than the finished failure.
+const attempt = (
+  status: 'queued' | 'running' | 'awaitingApproval' | 'cancelled',
+  id: number,
+) =>
+  row({
+    ...rerunnable,
+    lastRun: {
+      id,
+      status,
+      url: `https://example.test/run/${id}`,
+      commit: 'd98f3c2',
+      startedAt: at(-0.01),
+      finishedAt: status === 'cancelled' ? at(-0.01) : null,
+    },
+  });
+const act = () => rows()[0].querySelector<HTMLElement>('.sched-act > *');
+
+test('a failed run that can be rerun is rerun from its row', async () => {
+  serve({ workflows: [rerunnable] });
+  await draw();
+  await expect.poll(() => flat(act())).toContain('Rerun failed checks');
+  expect(flat(act())).toContain('Nightly tests in acme/shop');
+
+  act()?.click();
+  await expect.poll(() => flat(act())).toContain('Rerun queued');
+  expect(posts).toEqual([
+    {
+      url: '/api/v1/scheduled-workflows/rerun-checks',
+      body: { forge: 'github', fullName: 'acme/shop', workflow: 'nightly.yml' },
+    },
+  ]);
+  expect(act()?.getAttribute('aria-disabled')).toBe('true');
+  expect(flat(document.querySelector('.sched > [role="status"]'))).toBe(
+    'Rerun queued for Nightly tests in acme/shop.',
+  );
+  act()?.click();
+  expect(posts).toHaveLength(1);
+});
+
+test.each(['queued', 'running', 'awaitingApproval'] as const)(
+  'the new attempt listed %s still reads Rerun queued',
+  async (status) => {
+    serve({ workflows: [rerunnable] });
+    const screen = await draw();
+    await expect.poll(() => flat(act())).toContain('Rerun failed checks');
+    act()?.click();
+    await expect.poll(() => flat(act())).toContain('Rerun queued');
+
+    serve({ workflows: [attempt(status, 2)] });
+    await screen.rerender({ refreshed: 1 });
+    await expect.poll(() => flat(rows()[0])).not.toContain('Failed');
+    expect(flat(act())).toContain('Rerun queued');
+    expect(act()?.getAttribute('aria-disabled')).toBe('true');
+    act()?.click();
+    expect(posts).toHaveLength(1);
+  },
+);
+
+test.each(['queued', 'running', 'cancelled'] as const)(
+  'a newer run that is %s offers no rerun of the older one',
+  async (status) => {
+    serve({ workflows: [attempt(status, 3)] });
+    await draw();
+    await expect.poll(() => rows().length).toBe(1);
+    expect(rows()[0].querySelector('.sched-act button')).toBe(null);
+    expect(flat(act())).toContain('Open run');
+  },
+);
+
+test('a row offering a rerun still opens its run', async () => {
+  serve({ workflows: [rerunnable] });
+  await draw();
+  await expect.poll(() => flat(act())).toContain('Rerun failed checks');
+  const link = rows()[0].querySelector<HTMLAnchorElement>('.sched-act a');
+  expect(flat(link)).toContain('Open run');
+  expect(link?.href).toBe('https://example.test/run/2');
+});
+
+test('after a permission refusal the row has Open run and no button', async () => {
+  serve({ workflows: [rerunnable] });
+  rerunAnswer = () =>
+    Response.json(
+      { code: 'permission', message: 'Its connection may not rerun checks.' },
+      { status: 403 },
+    );
+  await draw();
+  await expect.poll(() => flat(act())).toContain('Rerun failed checks');
+  act()?.click();
+
+  await expect
+    .poll(() => flat(rows()[0]))
+    .toContain('Its connection may not rerun checks.');
+  expect(rows()[0].querySelector('.sched-act button')).toBe(null);
+  expect(flat(act())).toContain('Open run');
+});
+
+test('a refused rerun says why on the row and can be tried again', async () => {
+  serve({ workflows: [rerunnable] });
+  rerunAnswer = () =>
+    Response.json(
+      { code: 'forge_refused', message: 'This run is already running.' },
+      { status: 409 },
+    );
+  await draw();
+  await expect.poll(() => flat(act())).toContain('Rerun failed checks');
+  act()?.click();
+
+  await expect
+    .poll(() => flat(rows()[0].querySelector('.status-area')))
+    .toContain('GitHub refused the rerun');
+  expect(flat(rows()[0])).toContain('This run is already running.');
+  expect(flat(act())).toContain('Rerun failed checks');
+  expect(act()?.getAttribute('aria-disabled')).toBe(null);
+});
+
+test('a run that can’t be rerun says why and opens the run', async () => {
+  const reason = 'GitHub can’t rerun a run older than 30 days.';
+  serve({
+    workflows: [
+      row({
+        ...failing,
+        rerun: { runId: 2, available: false, code: 'run_too_old', reason },
+      }),
+      row({
+        ...failing,
+        workflow: 'fork.yml',
+        name: 'Zed',
+        state: 'disabledFork',
+        rerun: {
+          runId: 2,
+          available: false,
+          code: 'workflow_disabled',
+          reason: 'The workflow is turned off.',
+        },
+      }),
+    ],
+  });
+  await draw();
+  await expect.poll(() => rows().length).toBe(2);
+  for (const [i, why] of [reason, 'The workflow is turned off.'].entries()) {
+    expect(flat(rows()[i])).toContain(why);
+    expect(rows()[i].querySelector('.sched-act button')).toBe(null);
+    const link = rows()[i].querySelector<HTMLAnchorElement>('.sched-act a');
+    expect(flat(link)).toContain('Open run');
+    expect(link?.href).toBe('https://example.test/run/2');
+  }
+});

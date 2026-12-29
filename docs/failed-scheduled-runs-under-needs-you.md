@@ -24,14 +24,15 @@ text says how it went.
 
 ## Rerun the failed jobs
 
-The line has no rerun button. An [AI client](what-an-ai-client-can-do.md) can
-start the run's failed jobs again, and so can the API. If the rerun passes, the
-line goes.
+**Rerun failed checks** asks the forge to run the run's failed jobs again. The
+button then reads **Rerun queued** and can't be pressed again. If the forge
+refuses, the line says why. If the rerun passes, the line goes. An
+[AI client](what-an-ai-client-can-do.md) and the API can rerun them too.
 
-It can't rerun a GitHub run over 30 days old, a workflow that's turned off or a
-run on a Forgejo older than version 17. Nor can it while the forge is
-unreachable or out of requests, or with a connection that isn't allowed to
-rerun. It says which.
+There's no button for a GitHub run over 30 days old, a workflow that's turned
+off, a run on a Forgejo older than version 17, or a forge that's unreachable or
+out of requests. The line says which. A connection that isn't allowed to rerun
+is only found when you press the button, which then goes.
 
 ## When the line goes
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.51.0](https://github.com/alrayyes/forge-dashboard/compare/v26.50.0...v26.51.0) (2026-12-29)
+
+
+### Features
+
+* **api:** list a deployment waiting for my approval under needs you ([#9113](https://github.com/alrayyes/forge-dashboard/issues/9113)) ([8bc27bc](https://github.com/alrayyes/forge-dashboard/commit/8bc27bcf5eab390189dc99d41597b5789d601f35))
+
 ## [26.50.0](https://github.com/alrayyes/forge-dashboard/compare/v26.49.1...v26.50.0) (2026-12-29)
 
 
