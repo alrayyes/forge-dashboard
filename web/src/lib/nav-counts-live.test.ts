@@ -83,6 +83,52 @@ describe('applyLiveCi', () => {
     );
   });
 
+  // The queued icon turns once something it counts has finished a job (#9047).
+  test('a row whose first job passes while the rest queue is counted queued and part way', () => {
+    const queued = fold('pending');
+    queued.counts.passed = 1;
+    queued.counts.waiting = 1;
+    queued.reportsQueued = true;
+
+    const after = applyLiveCi(
+      nav({ pullRequests: page({ total: 1, queued: 1 }) }),
+      [
+        pr(1, {
+          ci: 'pending',
+          queuedOnly: true,
+          checks: { ...jobs, waiting: 2 },
+        }),
+      ],
+      live([1, queued]),
+    );
+
+    expect(after?.pullRequests).toEqual(
+      page({ total: 1, queued: 1, queuedStarted: 1 }),
+    );
+  });
+
+  test('a part-way queued row that starts running stops being counted part way', () => {
+    const going = fold('pending');
+    going.counts.passed = 1;
+    going.counts.running = 1;
+
+    const after = applyLiveCi(
+      nav({
+        pullRequests: page({ total: 1, queued: 1, queuedStarted: 1 }),
+      }),
+      [
+        pr(1, {
+          ci: 'pending',
+          queuedOnly: true,
+          checks: { ...jobs, passed: 1, waiting: 1 },
+        }),
+      ],
+      live([1, going]),
+    );
+
+    expect(after?.pullRequests).toEqual(page({ total: 1, running: 1 }));
+  });
+
   test('a failure whose last job ends stops being still running', () => {
     const after = applyLiveCi(
       nav({

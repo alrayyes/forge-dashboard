@@ -40,7 +40,14 @@ export function pillParts(
     { kind: 'passed' as const, n: count.passed ?? 0, words: 'passing' },
     { kind: 'cancelled' as const, n: count.cancelled ?? 0, words: 'cancelled' },
     { kind: 'running' as const, n: count.running ?? 0, words: 'running' },
-    { kind: 'queued' as const, n: count.queued ?? 0, words: 'queued' },
+    {
+      kind: 'queued' as const,
+      n: count.queued ?? 0,
+      // The ring turns for these, so the name says it too (#9047).
+      words: count.queuedStarted
+        ? `queued (${count.queuedStarted} part way through)`
+        : 'queued',
+    },
     {
       kind: 'awaiting' as const,
       n: count.awaitingApproval ?? 0,

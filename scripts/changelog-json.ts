@@ -77,11 +77,20 @@ export function parseChangelog(markdown: string): Release[] {
 // As many as the page's first screen of cards.
 const FIRST_RELEASES = 20;
 
+const onGitHub = (r: Release) => r.url.startsWith('https://github.com/');
+
 export function splitReleases(releases: Release[]) {
+  const newest = releases.slice(0, FIRST_RELEASES);
+  // The page reads the project from a github.com release address, which the
+  // newest ones may not have. Then name the newest older one that does.
+  const projectRelease = newest.some(onGitHub)
+    ? undefined
+    : releases.find(onGitHub)?.url;
   return {
     first: {
-      releases: releases.slice(0, FIRST_RELEASES),
+      releases: newest,
       total: releases.length,
+      ...(projectRelease ? { projectRelease } : {}),
     },
     older: { releases: releases.slice(FIRST_RELEASES) },
   };

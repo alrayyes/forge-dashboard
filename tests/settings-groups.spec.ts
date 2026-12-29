@@ -155,8 +155,8 @@ test.describe('settings groups', { tag: '@smoke' }, () => {
   test(`axe passes in every group, light and dark, every width`, async ({
     page,
   }) => {
-    // Five passes over five groups.
-    test.setTimeout(90_000);
+    // Five passes over five groups. A slow runner needs several minutes.
+    test.setTimeout(300_000);
     for (const scheme of ['light', 'dark'] as const) {
       for (const width of [1280, 360]) {
         await test.step(`${scheme} ${width}px`, async () => {

@@ -50,7 +50,7 @@ function repo(files: string[], runner: 'ltex' | 'docker' = 'ltex') {
     const fake = path.join(bin, 'ltex-cli-plus');
     writeFileSync(
       fake,
-      `#!/usr/bin/env bash\nprintf '%s\\n' "$@" >> "${dir}/received.txt"\necho call >> "${dir}/calls.txt"\nexit "\${FAKE_LTEX_STATUS:-0}"\n`,
+      `#!/usr/bin/env bash\nprintf '%s\\n' "$@" >> "${dir}/received.txt"\necho call >> "${dir}/calls.txt"\nif [ -n "\${FAKE_LTEX_SAYS:-}" ]; then echo "$FAKE_LTEX_SAYS"; fi\nif [ -n "\${FAKE_LTEX_HANG:-}" ]; then trap 'echo "fake thread dump"' QUIT; while :; do sleep 1; done; fi\nexit "\${FAKE_LTEX_STATUS:-0}"\n`,
     );
     chmodSync(fake, 0o755);
   } else {
@@ -58,7 +58,7 @@ function repo(files: string[], runner: 'ltex' | 'docker' = 'ltex') {
     const fake = path.join(bin, 'docker');
     writeFileSync(
       fake,
-      `#!/usr/bin/env bash\nprintf '%s\\n' "$*" >> "${dir}/docker.log"\ncase "$1" in\n  image) exit "\${FAKE_INSPECT_STATUS:-1}" ;;\n  pull) exit "\${FAKE_PULL_STATUS:-0}" ;;\n  run) printf '%s\\n' "$@" > "${dir}/received.txt"; exit "\${FAKE_LTEX_STATUS:-0}" ;;\nesac\n`,
+      `#!/usr/bin/env bash\nprintf '%s\\n' "$*" >> "${dir}/docker.log"\ncase "$1" in\n  image) exit "\${FAKE_INSPECT_STATUS:-1}" ;;\n  pull) exit "\${FAKE_PULL_STATUS:-0}" ;;\n  run) printf '%s\\n' "$@" > "${dir}/received.txt"; if [ -n "\${FAKE_LTEX_HANG:-}" ]; then while :; do sleep 1; done; fi; exit "\${FAKE_LTEX_STATUS:-0}" ;;\nesac\n`,
     );
     chmodSync(fake, 0o755);
     mkdirSync(path.join(dir, '.github', 'ltex'), { recursive: true });
@@ -252,3 +252,48 @@ test('a failing batch fails the run even when a later batch passes (#7873)', () 
   expect(r.status).toBe(1);
   expect(r.out).toContain('ltex found grammar or spelling problems');
 });
+
+test('a hung ltex is stopped, with a thread dump and its output in the log', () => {
+  const started = Date.now();
+  const r = repo(tree).run(['docs/a.md'], {
+    LTEX_TIMEOUT: '1',
+    FAKE_LTEX_SAYS: 'half a check',
+    FAKE_LTEX_HANG: '1',
+  });
+  expect(r.status).toBe(1);
+  expect(r.out).toContain('did not finish within 1s');
+  expect(r.out).toContain('fake thread dump');
+  expect(r.out).toContain('half a check');
+  expect(Date.now() - started).toBeLessThan(20_000);
+}, 30_000);
+
+test('a hung run of the image also removes its container', () => {
+  const r = repo(tree, 'docker').run(['docs/a.md'], {
+    LTEX_TIMEOUT: '1',
+    FAKE_LTEX_HANG: '1',
+  });
+  expect(r.status).toBe(1);
+  const name = r.docker
+    ?.find((l) => l.startsWith('run '))
+    ?.match(/--name (\S+)/)?.[1];
+  expect(name).toBeDefined();
+  expect(r.docker).toContain(`rm -f ${name}`);
+}, 30_000);
+
+test('what ltex found is in the output of a failing run', () => {
+  const r = repo(tree).run(['docs/a.md'], {
+    FAKE_LTEX_STATUS: '3',
+    FAKE_LTEX_SAYS: 'docs/a.md:1: a finding',
+  });
+  expect(r.out).toContain('docs/a.md:1: a finding');
+});
+
+test.each(['soon', '0', '-1'])(
+  'LTEX_TIMEOUT=%s is refused before ltex starts',
+  (limit) => {
+    const r = repo(tree).run(['docs/a.md'], { LTEX_TIMEOUT: limit });
+    expect(r.status).toBe(2);
+    expect(r.out).toContain('LTEX_TIMEOUT');
+    expect(r.calls).toBe(0);
+  },
+);

@@ -3955,6 +3955,129 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/v1/milestones/close:
+    post:
+      operationId: closeMilestone
+      summary: Close one milestone, on the signed-in user's behalf
+      description: |
+        Closes the named milestone on the forge. Only its state changes: the title,
+        description and due date stay. Its open issues stay open and stay in the
+        milestone, so a caller that wants to warn first reads `openCount` from
+        `GET /api/v1/milestones`. Closing one that is already closed is not refused.
+
+        Once the forge accepts, the milestones list shows the new state at once and
+        the change is pushed to open pages.
+
+        It needs write access: on GitHub the Issues or Pull requests permission set
+        to Read and write, on Forgejo the `write:issue` scope. Without it this
+        answers 403 with an `ActionError` whose `code` is `permission` and whose
+        `message` names what to add.
+      tags: [dashboard]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MilestoneActionRequest"
+      responses:
+        "204":
+          description: Closed.
+        "400":
+          description: |
+            The request body wasn't valid JSON, `fullName` wasn't "owner/repo", `number` wasn't a positive integer, no credentials are saved for that forge, or that forge's client doesn't support closing milestones at all.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: "The forge rejected the request as unauthorized: the connection lacks write access. `code` is `permission`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
+        "404":
+          description: The forge reported the repo or milestone doesn't exist (or isn't visible to this token). `code` is `unknown` or `forge_refused`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
+        "429":
+          description: The forge rate-limited the request. `code` is `rate_limited`; `resetsAt` carries when the budget comes back, when the forge said.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
+        "502":
+          description: The forge was unreachable, or answered with something this app couldn't classify more specifically.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
+  /api/v1/milestones/reopen:
+    post:
+      operationId: reopenMilestone
+      summary: Reopen one closed milestone, on the signed-in user's behalf
+      description: |
+        Reopens the named milestone: the undo for close. Only its state changes.
+        Reopening one that is already open is not refused.
+
+        It needs the same access as closing, and a refusal is an `ActionError` in
+        the same way.
+      tags: [dashboard]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MilestoneActionRequest"
+      responses:
+        "204":
+          description: Reopened.
+        "400":
+          description: |
+            The request body wasn't valid JSON, `fullName` wasn't "owner/repo", `number` wasn't a positive integer, no credentials are saved for that forge, or that forge's client doesn't support reopening milestones at all.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: "The forge rejected the request as unauthorized: the connection lacks write access. `code` is `permission`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
+        "404":
+          description: The forge reported the repo or milestone doesn't exist (or isn't visible to this token). `code` is `unknown` or `forge_refused`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
+        "429":
+          description: The forge rate-limited the request. `code` is `rate_limited`; `resetsAt` carries when the budget comes back, when the forge said.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
+        "502":
+          description: The forge was unreachable, or answered with something this app couldn't classify more specifically.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
   /api/v1/milestones:
     get:
       operationId: listMilestones
@@ -4798,6 +4921,47 @@ paths:
                 $ref: "#/components/schemas/MainBranches"
         "401":
           description: No valid session cookie was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/scheduled-workflows:
+    get:
+      operationId: getScheduledWorkflows
+      summary: List every scheduled workflow with its last and next run
+      description: |
+        Every workflow with a schedule on the default branch of a tracked
+        repository, on both forges, with or without a webhook. A repository
+        ignored for pull requests, or no longer tracked, is left out.
+
+        The server collects this in the background, within each forge's request
+        budget, so this request never reads a forge. A workflow that was deleted
+        drops out on the next read. A repository with no scheduled workflow is
+        not listed again until its default branch moves, or after an hour where
+        the forge doesn't say which commit that is.
+
+        `nextRunAt` is worked out from the cron lines. Neither forge gives it,
+        and a forge may start a run late or skip it.
+
+        On Forgejo the last run is looked for among the workflow's newest 150
+        runs. An older one is reported as `outOfReach`.
+      tags: [dashboard]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: The scheduled workflows, and the repositories that could not be read.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduledWorkflows"
+        "401":
+          description: No valid session cookie or token was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The stored workflows or settings could not be read.
           content:
             application/json:
               schema:
@@ -7330,6 +7494,22 @@ components:
             deleting it would strand that pull request. `unsupported`: the
             forge's client can't delete branches. Absent unless `outcome`
             is `skipped`.
+    MilestoneActionRequest:
+      type: object
+      required: [forge, fullName, number]
+      description: Which milestone to act on.
+      properties:
+        forge:
+          $ref: "#/components/schemas/Forge"
+        fullName:
+          type: string
+          maxLength: 255
+          description: '"owner/repo", matching a milestone''s repo from GET /api/v1/milestones.'
+        number:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+          description: The milestone's number from GET /api/v1/milestones. On Forgejo this is its id.
     IssueActionRequest:
       type: object
       required: [forge, fullName, number]
@@ -8056,7 +8236,8 @@ components:
             The same fact as `PullRequest.queuedOnly`, so a pill can say a
             pipeline waits for a runner without opening the pull request: true
             when `ci` reads `pending`, no check runs, and every unfinished
-            check is known to be queued. False when anything runs, when a run
+            check is known to be queued, whether or not some have finished.
+            False when anything runs or has failed, when a run
             is held for approval, and when the forge does not say which waits
             are queued. `ci` is unchanged beside it. Always sent; a client that
             may talk to an older server reads a missing one as false.
@@ -10352,12 +10533,12 @@ components:
         queuedOnly:
           type: boolean
           description: |
-            True when the pipeline is waiting for a runner and nothing has
-            started: `ci` reads `pending`, no check is running, every check that has
+            True when the pipeline is only waiting for a runner, whether or not
+            some checks have finished: `ci` reads `pending`, no check is running, every check that has
             not finished is known to be queued (`checks.queued` equals
             `checks.waiting`, and is above 0), and none is held for approval or
-            ungradable. Only skipped checks may sit beside the queued
-            ones. False when anything runs, when a workflow is held for
+            ungradable. Passed and skipped checks may sit beside the queued
+            ones. False when anything runs or has failed, when a workflow is held for
             approval (`awaitingWorkflowApproval`, `checks.held`), and when the
             forge does not say which waiting checks are queued, as with a
             pending commit status. It is a fact beside `ci`, not a new value of
@@ -12129,7 +12310,8 @@ components:
         `behindBase` and `inConflict` are not parts of `total`. They are facts
         about the same pull requests, so a client can mark the group that holds
         one. A draft, a hidden pull request and an empty one (behind only) are
-        counted nowhere. All ten are always present; `failedRunning` is left out when zero.
+        counted nowhere. All ten are always present; `failedRunning` and `queuedStarted` are left
+        out when zero.
       properties:
         total:
           type: integer
@@ -12145,8 +12327,14 @@ components:
           type: integer
           minimum: 0
           description: |
-            How many of them have pending CI whose checks all wait for a
-            runner (`queuedOnly`).
+            How many of them have pending CI that only waits for a runner
+            (`queuedOnly`).
+        queuedStarted:
+          type: integer
+          minimum: 1
+          description: |
+            How many of the `queued` ones have a check already passed.
+            Not a part of `total`. Left out when there are none.
         failed:
           type: integer
           minimum: 0
@@ -12662,6 +12850,214 @@ components:
         reason:
           type: string
           description: Why `jobs` is empty, as a sentence a person can read. Absent otherwise.
+    ScheduledWorkflows:
+      type: object
+      required: [workflows, unread]
+      properties:
+        workflows:
+          type: array
+          description: Ordered by forge, repository and file name.
+          items:
+            $ref: "#/components/schemas/ScheduledWorkflow"
+        unread:
+          type: array
+          description: |
+            The tracked repositories whose workflows the newest try could not
+            list, or has not come to yet. One with a `readAt` keeps the
+            workflows of that read in `workflows`; one without may have any
+            number of them.
+          items:
+            $ref: "#/components/schemas/UnreadScheduleRepository"
+    UnreadScheduleRepository:
+      type: object
+      required: [forge, fullName, reason, readAt]
+      properties:
+        forge:
+          $ref: "#/components/schemas/Forge"
+        fullName:
+          type: string
+        reason:
+          $ref: "#/components/schemas/ScheduleReason"
+        readAt:
+          type: [string, "null"]
+          format: date-time
+          description: When its workflows were last listed, null if never.
+    ScheduleReason:
+      type: string
+      enum: [notReadYet, budget, failed, outOfReach]
+      description: |
+        Why something isn't known: not read yet, the request budget is spent,
+        the read failed, or the run is further back than the server looks.
+    ScheduledWorkflow:
+      type: object
+      required:
+        [
+          forge,
+          fullName,
+          workflow,
+          name,
+          url,
+          schedules,
+          state,
+          dispatchable,
+          since,
+          nextRunAt,
+          lastRunStatus,
+          lastRunReadAt,
+          lastRun,
+          failingSince,
+          missed,
+        ]
+      properties:
+        forge:
+          $ref: "#/components/schemas/Forge"
+        fullName:
+          type: string
+          description: '"owner/repo".'
+        workflow:
+          type: string
+          description: The workflow's file name, such as "nightly.yml".
+        name:
+          type: string
+          description: The workflow's name, or its file name when it has none.
+        url:
+          type: string
+          description: The workflow's page on the forge.
+        schedules:
+          type: array
+          description: The cron lines, as written, in the file's order. At most 20.
+          items:
+            $ref: "#/components/schemas/ScheduleLine"
+        state:
+          type: string
+          enum:
+            [
+              active,
+              disabledInactivity,
+              disabledManually,
+              disabledFork,
+              unknown,
+            ]
+          description: |
+            Whether the forge runs it. GitHub turns a workflow off after a
+            stretch of inactivity, by hand, or in a fork. Forgejo's API has no
+            workflow state, so it is `unknown` there.
+        dispatchable:
+          type: boolean
+          description: True when the workflow can also be run by hand.
+        since:
+          type: string
+          format: date-time
+          description: |
+            When the server first saw the workflow with these cron lines, or saw
+            it turned back on. A time due before this says nothing.
+        nextRunAt:
+          type: [string, "null"]
+          format: date-time
+          description: |
+            The earliest time any line is next due. Null when the workflow is
+            turned off, when a line can't be read, or when every line runs on
+            an interval. An interval line among others is left out of it.
+        lastRunStatus:
+          type: string
+          enum: [run, none, unknown]
+          description: |
+            `run`: `lastRun` is the newest scheduled run. `none`: there is none.
+            `unknown`: it could not be read, see `lastRunReason`; a `lastRun`
+            beside it is from the read at `lastRunReadAt`.
+        lastRunReason:
+          $ref: "#/components/schemas/ScheduleReason"
+        lastRunReadAt:
+          type: [string, "null"]
+          format: date-time
+          description: When the last run was last read, null if never.
+        lastRun:
+          oneOf:
+            - $ref: "#/components/schemas/ScheduleRun"
+            - type: "null"
+        failingSince:
+          type: [string, "null"]
+          format: date-time
+          description: |
+            When the streak of failures began, while `lastRun` failed. Null
+            otherwise, or when the server didn't see it start.
+        missed:
+          description: |
+            Set when a run that was due more than two hours ago never started,
+            as of `lastRunReadAt`. Due times since the last scheduled run was
+            made are counted, and none before `since`. A run started by hand,
+            or a rerun, changes nothing. Null otherwise, and always null when
+            `lastRunStatus` is `unknown`, the workflow is turned off, a run
+            waits for approval, or a line has an `error`. Forgejo doesn't say
+            whether a workflow is turned off, so a missed one there may be.
+          oneOf:
+            - $ref: "#/components/schemas/MissedSchedule"
+            - type: "null"
+    MissedSchedule:
+      type: object
+      required: [lastRunAt, firstDueAt, dueCount]
+      properties:
+        lastRunAt:
+          type: [string, "null"]
+          format: date-time
+          description: |
+            When the last scheduled run was made, null when there never was one.
+        firstDueAt:
+          type: string
+          format: date-time
+          description: The oldest due time no run started for.
+        dueCount:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          description: |
+            How many times it was due since. Counting stops at 1000, so 1000
+            means that many or more.
+    ScheduleLine:
+      type: object
+      required: [cron]
+      properties:
+        cron:
+          type: string
+        timezone:
+          type: string
+          description: The IANA time zone the line names. Absent means UTC.
+        error:
+          type: string
+          description: |
+            Why the line's next time can't be given: it can't be read, or it
+            is a Forgejo `@every` interval. Absent otherwise.
+    ScheduleRun:
+      type: object
+      required: [id, status, url, commit, startedAt, finishedAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum:
+            [
+              queued,
+              running,
+              awaitingApproval,
+              success,
+              failure,
+              cancelled,
+              skipped,
+              other,
+            ]
+        url:
+          type: string
+          description: The run's page on the forge.
+        commit:
+          type: string
+        startedAt:
+          type: [string, "null"]
+          format: date-time
+        finishedAt:
+          type: [string, "null"]
+          format: date-time
     ScheduledFailure:
       type: object
       required: [workflow, url, commit, finishedAt, hideId]
@@ -12770,12 +13166,12 @@ components:
         queuedOnly:
           type: boolean
           description: |
-            True when the pipeline is waiting for a runner and nothing has
-            started: `status` reads "running", no check is running, every check
+            True when the pipeline is only waiting for a runner, whether or not
+            some checks have finished: `status` reads "running", no check is running, every check
             that has not finished is known to be queued (`checks.queued` equals
             `checks.waiting`, and is above 0), and none is held for approval or
-            ungradable. Only skipped checks may sit beside the queued
-            ones. False when anything runs, when a workflow is held for
+            ungradable. Passed and skipped checks may sit beside the queued
+            ones. False when anything runs or has failed, when a workflow is held for
             approval (`status` reads "awaiting_approval", or `checks.held` is above 0), and when the
             forge does not say which waiting checks are queued, as with a
             pending commit status. It is a fact beside `status`, not a new value of
@@ -12857,6 +13253,21 @@ components:
             published anything. Among the newest 50 deployments and 30 releases.
             Absent when there are none, when the read was refused and for a
             Forgejo row. Read with the deployments, so it costs no forge request.
+        environments:
+          $ref: "#/components/schemas/Environments"
+          description: |
+            What is live, failed, waiting and running in each deployment
+            environment. Absent when the repository has none, when the read
+            was refused and for a Forgejo row. Kept with the row, so reading it
+            costs no forge request.
+        environmentsError:
+          type: string
+          enum: [forbidden, unreadable]
+          description: |
+            Why `environments` is missing or old. "forbidden" means the token or
+            the App may not read this repository's deployments. "unreadable"
+            means the read failed, and `environments` then holds the last
+            answer, when there is one. Absent otherwise.
         staleSince:
           type: [string, "null"]
           format: date-time
@@ -13296,6 +13707,129 @@ components:
           type: [string, "null"]
           format: date-time
           description: When the oldest of those commits was committed, or null when the forge didn't say.
+    Environments:
+      type: object
+      required: [total, historyComplete, items]
+      description: The deployment environments of one repository. Torn-down ones are left out.
+      properties:
+        total:
+          type: integer
+          minimum: 1
+          description: |
+            How many environments the deployments read name, which may be more
+            than `items` holds. When `historyComplete` is false it is a floor.
+        historyComplete:
+          type: boolean
+          description: |
+            True when every deployment of the repository was read, so an item
+            with no `live` has never had a success. False when only the newest
+            50 were read.
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Environment"
+          description: |
+            Ordered by name. Holds every environment whose last finished
+            deployment failed or whose attempt is waiting, then the most
+            recently deployed up to ten.
+    Environment:
+      type: object
+      required: [name]
+      description: |
+        One environment, as separate facts. An unfinished `attempt` never
+        replaces `finished`: a retry of a failed deployment is both.
+      properties:
+        name:
+          type: string
+        historyUrl:
+          type: string
+          description: The environment's deployments on the forge.
+        finished:
+          $ref: "#/components/schemas/FinishedDeployment"
+          description: The newest deployment that succeeded or failed.
+        live:
+          $ref: "#/components/schemas/EnvironmentDeployment"
+          description: |
+            The newest successful deployment still active, or failing that the
+            newest replaced one that had succeeded. Absent when none is known.
+        attempt:
+          $ref: "#/components/schemas/DeploymentAttempt"
+          description: The newest deployment, while it hasn't finished. An abandoned one is never reported.
+        behind:
+          type: integer
+          minimum: 0
+          description: |
+            How many commits the default branch holds beyond `live`. 0 is up to
+            date. Absent when it isn't known, so a client never shows a missing
+            count as 0.
+    EnvironmentDeployment:
+      type: object
+      required: [sha, fullSha]
+      properties:
+        tag:
+          type: string
+          description: The tag that was deployed. Absent when a branch or a bare commit was.
+        sha:
+          type: string
+          description: The deployed commit, shortened to seven characters.
+        fullSha:
+          type: string
+          description: The deployed commit.
+        at:
+          type: string
+          format: date-time
+          description: |
+            When it succeeded or failed, or for an attempt when it got to its
+            state. Absent when the forge didn't say.
+        actor:
+          type: object
+          description: Who started the deployment.
+          required: [login]
+          properties:
+            login:
+              type: string
+            avatarUrl:
+              type: string
+            url:
+              type: string
+        runId:
+          type: integer
+          format: int64
+          description: The GitHub Actions run that made the deployment. Absent when its link names none.
+        runUrl:
+          type: string
+          description: That run's page. Only a run of the same repository on the same host is sent.
+        address:
+          type: string
+          description: |
+            Where the environment is served, as the deployment reports it. Only
+            an http or https address without a user name or password is sent,
+            and the server never fetches it.
+    FinishedDeployment:
+      allOf:
+        - $ref: "#/components/schemas/EnvironmentDeployment"
+        - type: object
+          required: [state]
+          properties:
+            state:
+              type: string
+              enum: [success, failed]
+    DeploymentAttempt:
+      allOf:
+        - $ref: "#/components/schemas/EnvironmentDeployment"
+        - type: object
+          required: [state]
+          properties:
+            state:
+              type: string
+              enum: [running, waiting, approval]
+              description: |
+                "running" is queued, pending or in progress. "approval" waits
+                for a required reviewer. "waiting" is held by anything else,
+                such as a wait timer.
+            canApprove:
+              type: boolean
+              description: True when you are one of the reviewers it waits for. Absent otherwise.
     MainBranchDeployment:
       type: object
       required: [environment, state, sha, at]

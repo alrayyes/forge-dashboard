@@ -165,11 +165,11 @@ func (s *Store) Init(ctx context.Context) error {
 		armed_at TIMESTAMP NOT NULL,
 		PRIMARY KEY (forge, repo_full_name, number)
 	);
-	` + repoChoiceOffSchema + hiddenPullRequestsSchema + queuedActionsSchema + pullRequestAutoUpdateSchema + oauthTokensSchema + oauthClientsSchema + forgejoNotificationSchema + githubAppSchema + githubAppBindingSchema + installationsSchema + knownInstallationsSchema + hookLedgerSchema + choiceInstancesSchema + factCountsTable + detailsCacheSchema + mergeStackJobsSchema + releasesSchema + milestonesSchema + accessChangesSchema + accessBaselinesSchema + pushMirrorFailuresSchema + hiddenNeedsYouSchema + publishedPackagesSchema + scheduledRunsSchema + approvalWaitsSchema + ownPullRequestsToldSchema + forgeNoticesToldSchema + failedDeploymentsToldSchema + allowanceToldSchema + vulnerabilityReportsToldSchema + accessTokensSchema + pushSchema + pageAutoUpdateSchema
+	` + repoChoiceOffSchema + hiddenPullRequestsSchema + queuedActionsSchema + pullRequestAutoUpdateSchema + oauthTokensSchema + oauthClientsSchema + forgejoNotificationSchema + githubAppSchema + githubAppBindingSchema + installationsSchema + knownInstallationsSchema + hookLedgerSchema + choiceInstancesSchema + factCountsTable + detailsCacheSchema + mergeStackJobsSchema + releasesSchema + milestonesSchema + accessChangesSchema + accessBaselinesSchema + pushMirrorFailuresSchema + hiddenNeedsYouSchema + publishedPackagesSchema + scheduledRunsSchema + workflowSchedulesSchema + approvalWaitsSchema + ownPullRequestsToldSchema + forgeNoticesToldSchema + failedDeploymentsToldSchema + allowanceToldSchema + vulnerabilityReportsToldSchema + accessTokensSchema + pushSchema + pageAutoUpdateSchema
 	if _, err := s.db.ExecContext(ctx, schema); err != nil {
 		return fmt.Errorf("settings: create schema: %w", err)
 	}
-	for _, step := range []func(context.Context) error{s.initRepoDefaults, s.keepReleaseRefs, s.keepAccessQuiet, s.keepSignInRevoked, s.keepGitHubAppReplacement, s.dateScheduledFailures, s.keepAnnouncedFailures, s.initCache} {
+	for _, step := range []func(context.Context) error{s.initRepoDefaults, s.keepReleaseRefs, s.keepAccessQuiet, s.keepSignInRevoked, s.keepGitHubAppReplacement, s.dateScheduledFailures, s.keepAnnouncedFailures, s.keepRunCreationTimes, s.initCache} {
 		if err := step(ctx); err != nil {
 			return err
 		}

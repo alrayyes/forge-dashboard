@@ -175,6 +175,7 @@ type branchRun struct {
 	TriggerEvent string    `json:"trigger_event"`
 	CommitSHA    string    `json:"commit_sha"`
 	Status       string    `json:"status"`
+	CreatedAt    time.Time `json:"created"`
 	StartedAt    time.Time `json:"started"`
 	StoppedAt    time.Time `json:"stopped"`
 	HTMLURL      string    `json:"html_url"`

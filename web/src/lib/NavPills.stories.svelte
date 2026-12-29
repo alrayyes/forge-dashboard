@@ -312,3 +312,23 @@
 >
   {@render inLink({ total: 5, failed: 0, running: 1, passed: 2, queued: 2 })}
 </Story>
+
+<!-- One of the queued ones has a job passed: the ring turns (#9047). -->
+<Story
+  asChild
+  name="Queued part way through"
+  play={async ({ canvasElement }) => {
+    await expect(
+      canvasElement.querySelector(".nav-queued .check-glyph-spin"),
+    ).not.toBeNull();
+  }}
+>
+  {@render inLink({
+    total: 5,
+    failed: 0,
+    running: 1,
+    passed: 2,
+    queued: 2,
+    queuedStarted: 1,
+  })}
+</Story>

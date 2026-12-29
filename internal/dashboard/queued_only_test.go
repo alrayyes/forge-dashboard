@@ -7,8 +7,9 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// A pipeline nothing has started is queued only when every unfinished check is
-// known to wait for a runner. The ci state stays pending for it (#6660).
+// A pipeline with nothing running is queued when every unfinished check is
+// known to wait for a runner, whether or not some have finished. The ci state
+// stays pending for it (#6660, #9047).
 func TestIsQueuedOnly(t *testing.T) {
 	t.Parallel()
 
@@ -22,7 +23,7 @@ func TestIsQueuedOnly(t *testing.T) {
 		}, true},
 		{"part way through, the rest queued", dashboard.PullRequest{
 			CI: dashboard.CIPending, Checks: dashboard.CheckCounts{Passed: 2, Waiting: 1, Queued: 1},
-		}, false},
+		}, true},
 		{"only skipped checks finished", dashboard.PullRequest{
 			CI: dashboard.CIPending, Checks: dashboard.CheckCounts{Passed: 2, Skipped: 2, Waiting: 1, Queued: 1},
 		}, true},
@@ -31,6 +32,9 @@ func TestIsQueuedOnly(t *testing.T) {
 		}, false},
 		{"one running, one queued", dashboard.PullRequest{
 			CI: dashboard.CIPending, Checks: dashboard.CheckCounts{Running: 1, Waiting: 1, Queued: 1},
+		}, false},
+		{"finished and queued, one the forge does not call queued", dashboard.PullRequest{
+			CI: dashboard.CIPending, Checks: dashboard.CheckCounts{Passed: 2, Waiting: 2, Queued: 1},
 		}, false},
 		{"held for approval", dashboard.PullRequest{
 			CI: dashboard.CIPending, AwaitingWorkflowApproval: true,
@@ -72,6 +76,9 @@ func TestMainBranch_IsQueuedOnly(t *testing.T) {
 	t.Parallel()
 
 	queued := dashboard.CheckCounts{Waiting: 2, Queued: 2}
+	partly := dashboard.CheckCounts{Passed: 3, Waiting: 2, Queued: 2}
+
+	assert.True(t, dashboard.MainBranch{Status: dashboard.MainBranchRunning, Checks: partly}.IsQueuedOnly(), "partly run")
 
 	assert.True(t, dashboard.MainBranch{Status: dashboard.MainBranchRunning, Checks: queued}.IsQueuedOnly())
 	assert.False(t, dashboard.MainBranch{

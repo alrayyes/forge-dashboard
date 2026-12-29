@@ -707,6 +707,31 @@ claim of a streak answers, and it is kept with the streak, so a restart tells
 nothing twice. A hidden streak, or a repository ignored for pull requests, is
 claimed and not sent.
 
+The list of every scheduled workflow is collected apart from that, so a
+repository with no webhook is covered. Every five minutes
+`Aggregator.CollectSchedules` reads the workflow files on the default branch of
+each repository that isn't ignored for pull requests, then each scheduled
+workflow's newest scheduled run, at the same request priority as other
+background detail. A rate limit refusal ends the asking for that owner until
+the next pass, and three repositories failing in a row ends it for the forge.
+Unchanged files are not read again, and GitHub answers an unchanged listing
+with a free 304. A repository with no scheduled workflow is left alone until
+its default branch's newest commit changes, or for an hour on a forge that
+doesn't name it. What was read is kept in `internal/settings`; a read that
+fails, or is held back for the budget, marks the rows and keeps them. GitHub
+lists a workflow's runs by the `schedule` event. Forgejo's list has no such
+filter, so the newest 150 runs of the workflow are searched and an older one is
+reported as out of reach. Neither forge gives the next run:
+`internal/cronschedule` works it out when asked, with each forge's own `cron`
+rules.
+
+A missed run is worked out the same way, on each request, and nothing about it
+is kept. The times due since the last scheduled run was made, and since the
+workflow was seen with these lines, are counted up to the last read of that run,
+so a run made after the read can't be reported as missing. The oldest must be
+more than two hours old at that read. The count stops at 1000. A rerun keeps
+the run's creation time, so it doesn't count as the schedule starting again.
+
 ### Server events
 
 `internal/serverevent` keeps a small, bounded log of what the server did, so the
@@ -1343,7 +1368,10 @@ and the cost are in
   The server keeps the list in SQLite, reads each repository once, applies a
   GitHub `milestone` delivery with no forge read, and re-reads a repository an
   issue event marked stale within a minute or two. Forgejo sends no milestone
-  event, so each of its repositories is also read hourly. A further tool is
+  event, so each of its repositories is also read hourly. A close or reopen made
+  here is written to the stored row once the forge accepts it
+  (`SetMilestoneState`), so neither forge needs a read to show it. A further
+  tool is
   `get_pull_request_checks`, which reads a pull request's individual CI
   checks. It has no HTTP endpoint: the jobs travel on the dashboard stream.
   It spends budget too: 4 REST
@@ -1410,7 +1438,9 @@ and the cost are in
   `POST /api/v1/pull-requests/…` routes the same way. Merge, close and arming
   auto-merge are annotated destructive. `close_issue`,
   `reopen_issue` and `comment_on_issue` run the handlers of
-  `POST /api/v1/issues/close`, `/reopen` and `/comment` the same way, and so do
+  `POST /api/v1/issues/close`, `/reopen` and `/comment` the same way. So do
+  `close_milestone` and `reopen_milestone`
+  (`POST /api/v1/milestones/close` and `/reopen`), and
   `rerun_main_branch_checks` (`POST /api/v1/main-branches/rerun-checks`) and
   `cancel_workflow_run` (`POST /api/v1/checks/cancel-run`). `queue_action` and
   `cancel_queued_action` mirror `POST /api/v1/queued-actions` and

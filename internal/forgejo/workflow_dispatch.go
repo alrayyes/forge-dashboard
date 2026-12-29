@@ -33,6 +33,33 @@ type contentsEntry struct {
 func (c *Client) ListRunnableWorkflows(ctx context.Context, owner, name, ref string) ([]dashboard.RunnableWorkflow, error) {
 	c = c.withContext(ctx)
 
+	dir, files, err := c.workflowFiles(ctx, owner, name, ref)
+	if err != nil {
+		return nil, err
+	}
+	if dir == "" {
+		return []dashboard.RunnableWorkflow{}, nil
+	}
+
+	workflows, err := c.workflows.Runnable(files, c.readWorkflowFile(ctx, owner, name, dir, ref))
+	if err != nil {
+		//nolint:wrapcheck // the read's error is already the forge's own
+		return nil, err
+	}
+	for i := range workflows {
+		workflows[i].URL = c.workflowURL(owner, name, workflows[i].File)
+	}
+
+	return workflows, nil
+}
+
+func (c *Client) workflowURL(owner, name, file string) string {
+	return fmt.Sprintf("%s/%s/%s/actions?workflow=%s", c.instanceURL, owner, name, url.QueryEscape(file))
+}
+
+// workflowFiles lists the first workflow directory the repository has, "" when
+// it has none.
+func (c *Client) workflowFiles(ctx context.Context, owner, name, ref string) (string, []workflowfile.File, error) {
 	for _, dir := range workflowDirs {
 		var entries []contentsEntry
 		err := c.readContents(ctx, owner, name, dir, ref, &entries)
@@ -40,25 +67,24 @@ func (c *Client) ListRunnableWorkflows(ctx context.Context, owner, name, ref str
 			continue
 		}
 		if err != nil {
-			return nil, err
+			return "", nil, err
+		}
+		files := make([]workflowfile.File, 0, len(entries))
+		for _, e := range entries {
+			if e.Type == "file" {
+				files = append(files, workflowfile.File{Name: e.Name, SHA: e.SHA})
+			}
 		}
 
-		return c.runnableIn(ctx, owner, name, dir, ref, entries)
+		return dir, files, nil
 	}
 
-	return []dashboard.RunnableWorkflow{}, nil
+	return "", nil, nil
 }
 
-// runnableIn is the workflows among dir's entries that can be run by hand.
-func (c *Client) runnableIn(ctx context.Context, owner, name, dir, ref string, entries []contentsEntry) ([]dashboard.RunnableWorkflow, error) {
-	files := make([]workflowfile.File, 0, len(entries))
-	for _, e := range entries {
-		if e.Type == "file" {
-			files = append(files, workflowfile.File{Name: e.Name, SHA: e.SHA})
-		}
-	}
-
-	workflows, err := c.workflows.Runnable(files, func(file string) ([]byte, error) {
+// readWorkflowFile reads one file of the workflow directory dir.
+func (c *Client) readWorkflowFile(ctx context.Context, owner, name, dir, ref string) func(string) ([]byte, error) {
+	return func(file string) ([]byte, error) {
 		var entry contentsEntry
 		if err := c.readContents(ctx, owner, name, dir+"/"+url.PathEscape(file), ref, &entry); err != nil {
 			return nil, err
@@ -69,16 +95,7 @@ func (c *Client) runnableIn(ctx context.Context, owner, name, dir, ref string, e
 		}
 
 		return content, nil
-	})
-	if err != nil {
-		//nolint:wrapcheck // the read's error is already the forge's own
-		return nil, err
 	}
-	for i := range workflows {
-		workflows[i].URL = fmt.Sprintf("%s/%s/%s/actions?workflow=%s", c.instanceURL, owner, name, url.QueryEscape(workflows[i].File))
-	}
-
-	return workflows, nil
 }
 
 // readContents decodes one path of a repository into v. It is a raw request

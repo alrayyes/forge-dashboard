@@ -503,6 +503,16 @@ func (m *Multi) CloseIssue(ctx context.Context, owner, name string, number int, 
 	return t.CloseIssue(ctx, owner, name, number, reason)
 }
 
+// SetMilestoneState implements dashboard.MilestoneStateSetter.
+func (m *Multi) SetMilestoneState(ctx context.Context, owner, name string, number int, state dashboard.MilestoneState) error {
+	t, err := routeWrite[dashboard.MilestoneStateSetter](m, owner, name)
+	if err != nil {
+		return err
+	}
+
+	return t.SetMilestoneState(ctx, owner, name, number, state) //nolint:wrapcheck // the member's *ClientError is what callers classify on
+}
+
 // ReopenIssue implements dashboard.IssueReopener.
 func (m *Multi) ReopenIssue(ctx context.Context, owner, name string, number int) error {
 	t, err := routeWrite[dashboard.IssueReopener](m, owner, name)
@@ -581,6 +591,29 @@ func (m *Multi) ListMilestones(ctx context.Context, owner, name string) ([]dashb
 // milestoneLister is an installation's source that can list milestones.
 type milestoneLister interface {
 	ListMilestones(ctx context.Context, owner, name string) ([]dashboard.RepoMilestone, error)
+}
+
+// ReadsSchedules says every installation can list scheduled workflows.
+func (m *Multi) ReadsSchedules() bool { return true }
+
+// ListWorkflowSchedules implements dashboard.ScheduleLister.
+func (m *Multi) ListWorkflowSchedules(ctx context.Context, owner, name string) ([]dashboard.WorkflowSchedule, error) {
+	t, err := routeTo[dashboard.ScheduleLister](m, owner, name)
+	if err != nil {
+		return nil, err
+	}
+
+	return t.ListWorkflowSchedules(ctx, owner, name)
+}
+
+// LastScheduledRun implements dashboard.ScheduleLister.
+func (m *Multi) LastScheduledRun(ctx context.Context, owner, name, file string) (*dashboard.ScheduleRun, error) {
+	t, err := routeTo[dashboard.ScheduleLister](m, owner, name)
+	if err != nil {
+		return nil, err
+	}
+
+	return t.LastScheduledRun(ctx, owner, name, file)
 }
 
 // DeletePullRequestBranch implements dashboard.PullRequestBranchDeleter.

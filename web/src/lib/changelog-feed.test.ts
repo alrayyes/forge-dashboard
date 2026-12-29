@@ -41,6 +41,13 @@ describe('readReleases', () => {
     expect(got.total).toBe(1);
   });
 
+  test('passes on the project release the file names', async () => {
+    const projectRelease = 'https://github.com/o/r/releases/tag/v1.0.0';
+    serve({ '/changelog.json': { ...newest, projectRelease } });
+    const got = await readReleases('/changelog.json');
+    expect(got.projectRelease).toBe(projectRelease);
+  });
+
   test('fails on an answer that is not ok', async () => {
     serve({});
     expect(readReleases('/changelog.json')).rejects.toThrow('500');

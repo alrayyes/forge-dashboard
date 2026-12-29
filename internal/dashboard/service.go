@@ -70,6 +70,10 @@ type Service struct {
 	// a repository due.
 	milestones         MilestoneStore
 	milestonesInterval time.Duration
+	// schedules is the store the scheduled workflows are collected into, nil
+	// until SetSchedules is called, and schedulesInterval how often.
+	schedules         ScheduleStore
+	schedulesInterval time.Duration
 	// activity is nil until SetActivity is called; every Aggregator built
 	// before that, or ever, if it's never called, refreshes on its schedule
 	// whether or not anyone is using the dashboard.
@@ -487,6 +491,16 @@ func (s *Service) SetMilestones(store MilestoneStore, interval time.Duration) {
 	s.milestones, s.milestonesInterval = store, interval
 }
 
+// SetSchedules makes every Aggregator this Service builds from now on collect
+// the scheduled workflows of each repository and their last runs into store,
+// every interval. A nil store or a zero interval leaves it off. Call before the
+// first Ensure that should carry it.
+func (s *Service) SetSchedules(store ScheduleStore, interval time.Duration) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.schedules, s.schedulesInterval = store, interval
+}
+
 // MilestonesChanged tells the running Aggregator that a delivery marked a
 // repository's milestones stale, so it reads them again. A no-op if none is
 // running or milestones are off.
@@ -745,6 +759,9 @@ func (s *Service) startPollsLocked(runCtx context.Context, agg *Aggregator) {
 	}
 	if s.milestones != nil && s.milestonesInterval > 0 {
 		agg.work.run(func() { agg.RunMilestoneBackfill(runCtx, s.milestones, s.milestonesInterval) })
+	}
+	if s.schedules != nil && s.schedulesInterval > 0 {
+		agg.work.run(func() { agg.RunScheduleCollection(runCtx, s.schedules, s.schedulesInterval) })
 	}
 }
 

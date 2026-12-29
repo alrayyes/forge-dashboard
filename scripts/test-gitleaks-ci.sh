@@ -50,6 +50,13 @@ run() {
 
 run "12:00AM INF 482 commits scanned." 0 || fail "a scan of 482 commits with no leaks should pass"
 
+# A log larger than the pipe buffer, with the count near its start: a reader that
+# stops at the first match must not turn the writer's broken pipe into a failure.
+# Under 128 KiB, the most one environment string can hold.
+filler=$(printf '%0100000d' 0)
+run "12:00AM INF 482 commits scanned."$'\n'"$filler" 0 ||
+  fail "a large log that names 482 commits should pass"
+
 run "12:00AM INF 0 commits scanned." 0 && fail "a scan of 0 commits should fail"
 grep -q 'scanned nothing' "$tmp/out" || fail "a zero-commit scan should say it scanned nothing"
 

@@ -24,10 +24,11 @@ func TestClient_Forget_ADeploymentDropsThatRepositorysKeptAnswerOnly(t *testing.
 
 	NewMulti([]Member{{Source: c}}).Forget(dashboard.Fact{Kind: dashboard.FactDeployment, Forge: dashboard.ForgeGitHub, Repo: "o/r"})
 
-	_, dropped := c.deployments.Load("o/r")
-	_, kept := c.deployments.Load("o/other")
-	assert.False(t, dropped, "the next read asks again")
-	assert.True(t, kept, "another repository keeps its answer")
+	dropped, _ := c.keptEntry("o/r")
+	kept, _ := c.keptEntry("o/other")
+	assert.False(t, dropped.fresh(), "the next read asks again")
+	assert.Len(t, dropped.value, 1, "what had been read stays until that read answers")
+	assert.True(t, kept.fresh(), "another repository keeps its answer")
 }
 
 func TestClient_Forget_ADeploymentDropsARefusalToo(t *testing.T) {
@@ -49,6 +50,6 @@ func TestClient_Forget_OtherFactsLeaveTheDeploymentsAlone(t *testing.T) {
 		c.Forget(dashboard.Fact{Kind: kind, Forge: dashboard.ForgeGitHub, Repo: "o/r", Commit: "abc"})
 	}
 
-	_, held := c.deployments.Load("o/r")
-	assert.True(t, held)
+	kept, _ := c.keptEntry("o/r")
+	assert.True(t, kept.fresh())
 }

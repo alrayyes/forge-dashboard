@@ -41,6 +41,14 @@ type deploymentForge struct {
 	files           map[string]string
 	manifestQueries []graphqlRequestBody
 	manifestsDown   bool
+	// down fails the deployments read, moreDeployments says there are older
+	// ones than those served, pending is a run's waiting deployments and
+	// statuses are a deployment's, by node id.
+	down, moreDeployments bool
+	pending               []map[string]any
+	statuses              map[string][]map[string]any
+	// during runs once, while a deployments read is being answered.
+	during func()
 }
 
 func newDeploymentForge(t *testing.T, nodes ...map[string]any) (*deploymentForge, *github.Client) {
@@ -55,6 +63,10 @@ func newDeploymentForge(t *testing.T, nodes ...map[string]any) (*deploymentForge
 
 		if strings.Contains(body.Query, "deployments(") {
 			f.queries = append(f.queries, body)
+			if during := f.during; during != nil {
+				f.during = nil
+				during()
+			}
 			f.answerDeployments(t, w)
 
 			return
@@ -62,6 +74,11 @@ func newDeploymentForge(t *testing.T, nodes ...map[string]any) (*deploymentForge
 		if strings.Contains(body.Query, "object(expression:") {
 			f.manifestQueries = append(f.manifestQueries, body)
 			f.answerManifests(t, w, body)
+
+			return
+		}
+		if strings.Contains(body.Query, "statuses(") {
+			f.answerStatuses(t, w, body)
 
 			return
 		}
@@ -80,6 +97,11 @@ func newDeploymentForge(t *testing.T, nodes ...map[string]any) (*deploymentForge
 				"nodes":    []map[string]any{node},
 			}},
 		}})
+	})
+	mux.HandleFunc("/repos/alrayyes/a/actions/runs/9/pending_deployments", func(w http.ResponseWriter, _ *http.Request) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		writeJSON(t, w, append([]map[string]any{}, f.pending...))
 	})
 	mux.HandleFunc("/repos/alrayyes/a/compare/", func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
@@ -114,6 +136,11 @@ func newDeploymentForge(t *testing.T, nodes ...map[string]any) (*deploymentForge
 func (f *deploymentForge) answerDeployments(t *testing.T, w http.ResponseWriter) {
 	t.Helper()
 
+	if f.down {
+		w.WriteHeader(http.StatusInternalServerError)
+
+		return
+	}
 	if f.refuse {
 		writeJSON(t, w, map[string]any{
 			"data":   map[string]any{"r0": nil},
@@ -125,10 +152,36 @@ func (f *deploymentForge) answerDeployments(t *testing.T, w http.ResponseWriter)
 	writeJSON(t, w, map[string]any{"data": map[string]any{
 		"rateLimit": map[string]any{"cost": 1},
 		"r0": map[string]any{
-			"deployments": map[string]any{"nodes": f.nodes},
+			"url":         "https://github.com/alrayyes/a",
+			"deployments": map[string]any{"nodes": f.nodes, "pageInfo": map[string]any{"hasNextPage": f.moreDeployments}},
 			"releases":    map[string]any{"nodes": f.releases},
 		},
 	}})
+}
+
+func (f *deploymentForge) answerStatuses(t *testing.T, w http.ResponseWriter, body graphqlRequestBody) {
+	t.Helper()
+
+	var nodes []any
+	ids, _ := body.Variables["ids"].([]any)
+	for _, id := range ids {
+		key, _ := id.(string)
+		// A deployment the fake has no statuses for is one that couldn't be read.
+		statuses, known := f.statuses[key]
+		if !known {
+			nodes = append(nodes, nil)
+
+			continue
+		}
+		// Newest first, as GitHub answers, so first and last take opposite ends.
+		if strings.Contains(body.Query, "statuses(first: 10)") {
+			statuses = statuses[:min(10, len(statuses))]
+		} else {
+			statuses = statuses[max(0, len(statuses)-10):]
+		}
+		nodes = append(nodes, map[string]any{"id": key, "statuses": map[string]any{"nodes": statuses}})
+	}
+	writeJSON(t, w, map[string]any{"data": map[string]any{"nodes": nodes}})
 }
 
 func (f *deploymentForge) answerManifests(t *testing.T, w http.ResponseWriter, body graphqlRequestBody) {

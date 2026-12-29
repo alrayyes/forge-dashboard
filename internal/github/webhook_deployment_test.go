@@ -30,17 +30,18 @@ func TestWebhookChange_ADeploymentThatFinished_NamesTheRepositoryAsADeploymentFa
 	}
 }
 
-func TestWebhookChange_ADeploymentThatIsStillGoing_StatesNothingTheLineShows(t *testing.T) {
+// An unfinished deployment is what its environment's row shows.
+func TestWebhookChange_ADeploymentThatIsStillGoing_IsADeploymentFactToo(t *testing.T) {
 	t.Parallel()
 
-	for _, state := range []string{"pending", "queued", "in_progress"} {
+	for _, state := range []string{"queued", "waiting", "pending", "in_progress"} {
 		t.Run(state, func(t *testing.T) {
 			t.Parallel()
 
 			got, ok := github.WebhookChange([]byte(deploymentStatus(state)))
 
 			require.True(t, ok)
-			assert.Empty(t, got.Facts)
+			assert.Equal(t, []dashboard.FactKind{dashboard.FactDeployment}, factKinds(got))
 		})
 	}
 }

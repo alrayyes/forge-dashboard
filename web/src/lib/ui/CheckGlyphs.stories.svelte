@@ -27,6 +27,7 @@
     "failing",
     "running",
     "queued",
+    "queued_started",
     "unknown",
   ];
 </script>

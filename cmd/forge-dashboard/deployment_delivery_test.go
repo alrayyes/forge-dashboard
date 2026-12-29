@@ -23,6 +23,8 @@ type deployingForge struct {
 	down      atomic.Bool
 	broken    atomic.Bool
 	fullReads atomic.Int64
+	// deploymentReads counts the queries for deployments.
+	deploymentReads atomic.Int64
 }
 
 func (f *deployingForge) serve(w http.ResponseWriter, r *http.Request) {
@@ -54,6 +56,7 @@ func (f *deployingForge) serve(w http.ResponseWriter, r *http.Request) {
 		f.fullReads.Add(1)
 	}
 	if strings.Contains(query, "deployments(") {
+		f.deploymentReads.Add(1)
 		state := "ACTIVE"
 		if f.broken.Load() {
 			state = "FAILURE"
@@ -113,6 +116,40 @@ func TestDeploymentNotify_ADeliveryOfAFailedDeploymentPushesOnce(t *testing.T) {
 
 	assert.Equal(t, []string{"demo-lab/portal production"}, append(told, spy.take()...))
 	assert.Equal(t, swept, forge.fullReads.Load(), "nothing swept the account again")
+}
+
+// A run sends a delivery for each state it passes through.
+func TestDeploymentDelivery_ABurstOfUnfinishedStatesCostsOneRead(t *testing.T) {
+	t.Parallel()
+	forge := &deployingForge{}
+	srv := httptest.NewServer(http.HandlerFunc(forge.serve))
+	t.Cleanup(srv.Close)
+	client := github.NewClient("token", srv.URL)
+	client.ReadDeployments()
+	agg := dashboard.NewAggregator([]dashboard.Source{client},
+		dashboard.WithDebounceTimer(func(_ time.Duration, f func()) func() bool {
+			return time.AfterFunc(200*time.Millisecond, f).Stop
+		}))
+	agg.Refresh(t.Context())
+	require.EqualValues(t, 1, forge.deploymentReads.Load())
+
+	forge.broken.Store(true)
+	for _, state := range []string{"queued", "waiting", "pending", "in_progress"} {
+		change, ok := github.WebhookChange([]byte(`{"action":"created","deployment_status":{"state":"` + state + `"},` +
+			`"deployment":{"environment":"production"},"repository":{"full_name":"demo-lab/portal","default_branch":"main"}}`))
+		require.True(t, ok)
+		require.True(t, agg.Delivered(change))
+		if !agg.RefreshTargetedDebounced(t.Context(), change, "demo-lab", "portal") {
+			require.True(t, agg.RefreshRepoDebounced(t.Context(), dashboard.ForgeGitHub, "demo-lab", "portal", "demo-lab/portal"))
+		}
+	}
+
+	require.Eventually(t, func() bool {
+		rows := agg.Get().MainBranches
+
+		return len(rows) == 1 && len(rows[0].Deployments) == 1 && rows[0].Deployments[0].State == dashboard.DeploymentFailed
+	}, 10*time.Second, 10*time.Millisecond)
+	assert.Never(t, func() bool { return forge.deploymentReads.Load() > 2 }, 500*time.Millisecond, 20*time.Millisecond)
 }
 
 // A failed installation drops its repo rows from the board for that refresh.

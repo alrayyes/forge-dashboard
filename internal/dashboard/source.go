@@ -549,6 +549,13 @@ const (
 	IssueNotPlanned IssueCloseReason = "not_planned"
 )
 
+// MilestoneStateSetter closes or reopens one milestone, changing nothing else
+// about it. number is the one ListMilestones reports. Closing leaves the
+// milestone's open issues as they are.
+type MilestoneStateSetter interface {
+	SetMilestoneState(ctx context.Context, owner, name string, number int, state MilestoneState) error
+}
+
 // IssueReopener is the undo for IssueCloser.
 type IssueReopener interface {
 	ReopenIssue(ctx context.Context, owner, name string, number int) error

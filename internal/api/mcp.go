@@ -180,24 +180,8 @@ func newMCPServer(deps Deps) *mcp.Server {
 	})
 
 	mcp.AddTool(server, &mcp.Tool{
-		Name: "get_main_branches",
-		Description: "Fetch the CI status of every tracked repo's default branch " +
-			"(newest commit first, one row per repo), the same data the web UI's " +
-			"Main branches page renders, runs you can approve under approval, including each repo's open dependency advisories " +
-			"(count, highest severity and a link), and each forge's health (reachable, rate " +
-			"limits as of the last refresh) under forges. The advisories key is absent when no source " +
-			"reads the repository's forge. A state of unknown means the source could not say, " +
-			"never zero; a Forgejo repo is unknown unless the operator switched lockfile checking on (reason not_enabled). " +
-			"A partial: true answer left out some of the repository's packages (private ones), so its " +
-			"count is a floor and a zero does not mean the repository is clean. " +
-			"A row's checks counts tally the jobs get_main_branch_checks lists; the " +
-			"CheckCounts schema says how cancelled and held runs count. On GitHub the " +
-			"two are read separately, so they can differ briefly. A row does not " +
-			"repeat those jobs as runs: call get_main_branch_checks for them. " +
-			"scheduledFailures names each scheduled workflow that failed the last time a " +
-			"finished run of it passed or failed, which status may not reflect. An " +
-			"entry hidden on the page is marked hidden, with any hiddenUntil. Read-only: this app never writes to either forge through this tool. Reads the snapshot the background refresh " +
-			"already holds, so it costs no forge budget however often you call it.",
+		Name:        "get_main_branches",
+		Description: mainBranchesDescription,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, mainBranchesResponse, error) {
 		// The page orders its own rows, so the tool does the same for its caller.
 		res := withoutRunFacts(resolveMainBranchesFor(ctx, deps))
@@ -223,11 +207,36 @@ func newMCPServer(deps Deps) *mcp.Server {
 	return server
 }
 
-// addCILogTools registers the tools that read CI jobs and their output.
+// mainBranchesDescription is what get_main_branches tells an agent.
+const mainBranchesDescription = "Fetch the CI status of every tracked repo's default branch " +
+	"(newest commit first, one row per repo), the same data the web UI's " +
+	"Main branches page renders, runs you can approve under approval, including each repo's open dependency advisories " +
+	"(count, highest severity and a link), and each forge's health (reachable, rate " +
+	"limits as of the last refresh) under forges. The advisories key is absent when no source " +
+	"reads the repository's forge. A state of unknown means the source could not say, " +
+	"never zero; a Forgejo repo is unknown unless the operator switched lockfile checking on (reason not_enabled). " +
+	"A partial: true answer left out some of the repository's packages (private ones), so its " +
+	"count is a floor and a zero does not mean the repository is clean. " +
+	"A row's checks counts tally the jobs get_main_branch_checks lists; the " +
+	"CheckCounts schema says how cancelled and held runs count. On GitHub the " +
+	"two are read separately, so they can differ briefly. A row does not " +
+	"repeat those jobs as runs: call get_main_branch_checks for them. " +
+	"scheduledFailures names each scheduled workflow that failed the last time a " +
+	"finished run of it passed or failed, which status may not reflect. An " +
+	"entry hidden on the page is marked hidden, with any hiddenUntil. " +
+	"A GitHub row's environments lists each deployment environment: finished is the newest that " +
+	"succeeded or failed, live the newest success still active (else the newest replaced one), attempt an unfinished one (running, waiting or " +
+	"approval), behind the commits the default branch is ahead of live (0 is up to date, absent is " +
+	"unknown). total may exceed items, and historyComplete false means only the newest 50 deployments " +
+	"were read. environmentsError is forbidden or unreadable. Read-only: this app never writes to either forge through this tool. Reads the snapshot the background refresh " +
+	"already holds, so it costs no forge budget however often you call it."
+
+// addCILogTools registers the tools that read CI, its jobs and their output.
 func addCILogTools(server *mcp.Server, deps Deps) {
 	addMainBranchChecksTool(server, deps)
 	addCheckLogTool(server, deps)
 	addScheduledRunJobsTool(server, deps)
+	addScheduledWorkflowsTool(server, deps)
 }
 
 // addActionsAllowanceTool registers get_actions_allowance.

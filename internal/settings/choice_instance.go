@@ -41,7 +41,7 @@ var choiceTables = []string{
 // instanceReadTables hold what was read from a forge's instance. A move empties
 // them too, but they are no choice of the person's, so ForgejoChoices leaves
 // them out and asks nothing about them.
-var instanceReadTables = []string{"releases", "release_reads", "release_delivered", "milestones", "milestone_reads", "milestone_delivered", "scheduled_runs", "own_pull_requests_told", "access_baselines", "access_changes"}
+var instanceReadTables = []string{"releases", "release_reads", "release_delivered", "milestones", "milestone_reads", "milestone_delivered", "scheduled_runs", "workflow_schedules", "workflow_schedule_reads", "own_pull_requests_told", "access_baselines", "access_changes"}
 
 // ForgejoChoices says whether anything is stored that saving another Forgejo
 // instance would delete, and the identity of the instance it belongs to. The

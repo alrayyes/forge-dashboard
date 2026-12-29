@@ -19,6 +19,9 @@ type forgeWrite struct {
 	repo      string
 	// number is the pull request, zero for a write that is about none.
 	number int
+	// milestone is the milestone, zero for a write that is about none. It is
+	// not number, which names a pull request.
+	milestone int
 	// run is the run a cancel is about, zero otherwise.
 	run int64
 	// command is which of a bot's commands was sent, empty otherwise.
@@ -37,6 +40,9 @@ func recordForgeWrite(ctx context.Context, deps Deps, w forgeWrite) {
 	attrs := map[string]string{"forge": w.forge, "repo": w.repo, "initiator": "user"}
 	if w.number > 0 {
 		attrs["number"] = strconv.Itoa(w.number)
+	}
+	if w.milestone > 0 {
+		attrs["milestone"] = strconv.Itoa(w.milestone)
 	}
 	if w.run > 0 {
 		attrs["run"] = strconv.FormatInt(w.run, 10)

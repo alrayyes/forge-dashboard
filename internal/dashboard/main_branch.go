@@ -226,6 +226,11 @@ type MainBranch struct {
 	// RegistryReleases are releases inferred, from a successful deployment, to
 	// be published to PyPI or Packagist, which send no package event (#8442).
 	RegistryReleases []PublishedPackage `json:"registryReleases,omitempty"`
+	// Environments is what the repository's deployment environments hold, nil
+	// when it has none. GitHub only.
+	Environments *Environments `json:"environments,omitempty"`
+	// EnvironmentsError is set when Environments is missing or old.
+	EnvironmentsError EnvironmentsError `json:"environmentsError,omitempty"`
 	// ScheduledFailures is each scheduled workflow whose newest finished run
 	// failed. Set when a response is built, from what the server keeps, so a
 	// row the board holds leaves it empty.
@@ -332,7 +337,7 @@ func markMainBranchesStale(rows []MainBranch, since time.Time) []MainBranch {
 }
 
 // IsQueuedOnly is the queuedOnly fact for a default branch: it reads running
-// and nothing has started. A branch held for approval keeps its own status.
+// and only waits for a runner. A branch held for approval keeps its own status.
 func (m MainBranch) IsQueuedOnly() bool {
 	return m.Status == MainBranchRunning && m.Checks.queuedOnly()
 }
