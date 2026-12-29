@@ -6,6 +6,7 @@ import type { CiFilterStatus } from '#lib/FilterPill.svelte';
 // slash.
 export const GLYPH_STATE: Record<CiFilterStatus, string> = {
   failed: 'failure',
+  missed: 'not_started',
   passed: 'success',
   running: 'running',
   queued: 'queued',

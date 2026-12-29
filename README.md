@@ -48,7 +48,8 @@ The pages:
   other pages too, and **Needs you** under **Show** in their filters
   [keeps only those rows](docs/open-what-needs-you.md#only-the-rows-that-need-you).
 - **Branches**. The CI status of every default branch, latest commit first, and
-  the GitHub ones with merged work that isn't released yet. A scheduled
+  the GitHub ones with merged work that isn't released yet. A **Scheduled
+  runs** tab lists every scheduled workflow with its last and next run. A scheduled
   workflow whose last run failed shows under **Needs you**, and the API and MCP
   server report it too.
 - **Pull requests**. Open pull requests across both forges, with CI status,
@@ -131,6 +132,8 @@ the history of `main`.
 | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Branches                                 | ![Screenshot of Branches in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/branches-light.png)                                      | ![Screenshot of Branches in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/branches-dark.png)                                      |
 | Branches on a phone                      | ![Screenshot of Branches on a phone in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/branches-phone-light.png)                     | ![Screenshot of Branches on a phone in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/branches-phone-dark.png)                     |
+| Scheduled runs                           | ![Screenshot of Scheduled runs in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/scheduled-runs-light.png)                          | ![Screenshot of Scheduled runs in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/scheduled-runs-dark.png)                          |
+| Scheduled runs on a phone                | ![Screenshot of Scheduled runs on a phone in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/scheduled-runs-phone-light.png)         | ![Screenshot of Scheduled runs on a phone in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/scheduled-runs-phone-dark.png)         |
 | Needs you                                | ![Screenshot of Needs you in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/needs-you-light.png)                                    | ![Screenshot of Needs you in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/needs-you-dark.png)                                    |
 | Needs you on a phone                     | ![Screenshot of Needs you on a phone in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/needs-you-phone-light.png)                   | ![Screenshot of Needs you on a phone in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/needs-you-phone-dark.png)                   |
 | Pull requests                            | ![Screenshot of Pull requests in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/pull-requests-light.png)                            | ![Screenshot of Pull requests in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/pull-requests-dark.png)                            |
@@ -234,10 +237,11 @@ notifications; it caches nothing. To turn them on, see
 - **Scheduled workflows.** The server keeps every scheduled workflow with its
   `cron` lines, last scheduled run and next run time, webhook or not, and serves
   them at `GET /api/v1/scheduled-workflows` and to an AI client. It says when a
-  run was due over two hours ago and never started. It sends no notification for
-  that. For such a workflow, and one with no scheduled run yet, it also says
-  whether you can run it by hand, and shows the newest run you started. No page
-  shows the list yet.
+  run was due over two hours ago and never started, and sends no notification
+  for that. For such a workflow, and one with no scheduled run yet, it also says
+  whether you can run it by hand, and shows the newest run you started. The
+  **Scheduled runs** tab of the Branches page shows the list. See
+  [Read the Scheduled runs tab](docs/read-the-scheduled-runs-tab.md).
 - **Hide what you've seen.** Hide one line under **Needs you**, all of a kind or
   the lot, for good or for 7 days, and restore it later. See
   [Hide lines](docs/leaked-secrets-under-needs-you.md#hide-lines).
@@ -411,6 +415,7 @@ checks it).
   [close or reopen a milestone](docs/close-or-reopen-a-milestone.md) and
   [Milestones: how the page works](docs/design/milestones.md).
 - [Read the Branches page](docs/read-the-branches-page.md),
+  [read its Scheduled runs tab](docs/read-the-scheduled-runs-tab.md),
   [filter it](docs/filter-the-branches-page.md),
   [read the advisory dialog](docs/read-the-advisory-dialog.md),
   [check advisories on Forgejo](docs/check-advisories-on-forgejo.md),

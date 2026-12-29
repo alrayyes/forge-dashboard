@@ -1,0 +1,517 @@
+import axe from 'axe-core';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { page } from 'vitest/browser';
+import { render } from 'vitest-browser-svelte';
+import '../../style.css';
+import {
+  registerForgeCapabilities,
+  resetForgeCapabilities,
+} from '#lib/forges.js';
+import ScheduledRuns from './ScheduledRuns.svelte';
+import {
+  DEFAULT_SCHEDULE_FILTER,
+  type ScheduledRead,
+  type ScheduledRow,
+} from './scheduled-runs.js';
+
+const realFetch = window.fetch;
+const HOUR = 3_600_000;
+const at = (hours: number) => new Date(Date.now() + hours * HOUR).toISOString();
+
+const row = (over: Partial<ScheduledRow>): ScheduledRow => ({
+  forge: 'github',
+  fullName: 'acme/shop',
+  workflow: 'nightly.yml',
+  name: 'Nightly tests',
+  url: 'https://example.test/wf',
+  schedules: [{ cron: '0 3 * * *' }],
+  state: 'active',
+  dispatchable: false,
+  since: at(-2000),
+  nextRunAt: at(15),
+  lastRunStatus: 'run',
+  lastRunReadAt: at(-0.7),
+  lastRun: {
+    id: 1,
+    status: 'success',
+    url: 'https://example.test/run/1',
+    commit: 'd98f3c2',
+    startedAt: at(-9),
+    finishedAt: at(-9),
+  },
+  failingSince: null,
+  missed: null,
+  rerun: null,
+  runByHand: null,
+  lastRunByHand: null,
+  ...over,
+});
+
+const failing = row({
+  lastRun: {
+    id: 2,
+    status: 'failure',
+    url: 'https://example.test/run/2',
+    commit: 'd98f3c2',
+    startedAt: at(-9),
+    finishedAt: at(-9),
+  },
+  failingSince: at(-73),
+});
+const passing = row({
+  forge: 'forgejo',
+  fullName: 'acme/api',
+  workflow: 'backup.yml',
+  name: 'Backup',
+});
+const fresh = row({
+  fullName: 'acme/docs',
+  workflow: 'links.yml',
+  name: 'Link check',
+  lastRunStatus: 'none',
+  lastRun: null,
+  state: 'active',
+});
+
+let answer: () => Promise<Response>;
+let reads = 0;
+
+const serve = (read: Partial<ScheduledRead>) => {
+  answer = () =>
+    Promise.resolve(Response.json({ workflows: [], unread: [], ...read }));
+};
+
+beforeEach(async () => {
+  reads = 0;
+  serve({ workflows: [failing, passing, fresh] });
+  window.fetch = (() => {
+    reads += 1;
+    return answer();
+  }) as unknown as typeof fetch;
+  registerForgeCapabilities([
+    { forge: 'github', capabilities: { label: 'GitHub' } },
+    { forge: 'forgejo', capabilities: { label: 'Forgejo' } },
+  ]);
+  await page.viewport(1280, 900);
+});
+
+afterEach(() => {
+  window.fetch = realFetch;
+  resetForgeCapabilities();
+  delete document.documentElement.dataset.theme;
+});
+
+const draw = (props: Record<string, unknown> = {}) =>
+  render(ScheduledRuns, {
+    saved: DEFAULT_SCHEDULE_FILTER,
+    onfilter: () => {},
+    forges: [],
+    ...props,
+  });
+
+const rows = () => [...document.querySelectorAll<HTMLElement>('li.mb-row')];
+const names = () =>
+  rows().map((r) => r.querySelector('.mb-subject')?.textContent?.trim());
+const flat = (el: Element | null | undefined) =>
+  el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+const pills = (group: string) =>
+  [
+    ...document.querySelectorAll(
+      `[aria-labelledby="${group}-label"] .filter-pill`,
+    ),
+  ].map(flat);
+const text = () => flat(document.body);
+
+test('each workflow is a row with its schedule, runs, pill and link', async () => {
+  await draw();
+  await expect
+    .poll(() => names())
+    .toEqual(['Nightly tests', 'Backup', 'Link check']);
+
+  const [first] = rows();
+  expect(flat(first.querySelector('.mb-repo'))).toBe('acme/shop');
+  expect(flat(first)).toContain('Every day at 03:00 UTC');
+  expect(flat(first)).toContain('nightly.yml');
+  expect(flat(first)).toContain('9 h ago');
+  expect(flat(first)).toContain('in 15h');
+  expect(flat(first)).toContain('Failing for 3 days');
+  expect(flat(first.querySelector('.ci-slot'))).toBe('Failed');
+  const run = first.querySelector<HTMLAnchorElement>('.sched-act a');
+  expect(flat(run)).toBe('Open run Nightly tests in acme/shop');
+  expect(run?.href).toBe('https://example.test/run/2');
+
+  const never = rows()[2];
+  expect(flat(never)).toContain('None yet');
+  expect(flat(never.querySelector('.sched-act a'))).toContain('Open workflow');
+  expect(never.querySelector<HTMLAnchorElement>('.sched-act a')?.href).toBe(
+    'https://example.test/wf',
+  );
+  expect(text()).toContain('3 scheduled');
+});
+
+test('a past run’s exact time is a tip away, and an old one is a date', async () => {
+  serve({
+    workflows: [
+      row({
+        lastRun: {
+          id: 3,
+          status: 'success',
+          url: 'https://example.test/run/3',
+          commit: 'd98f3c2',
+          startedAt: '2023-11-08T03:00:00Z',
+          finishedAt: null,
+        },
+      }),
+    ],
+  });
+  await draw();
+  await expect.poll(() => rows().length).toBe(1);
+
+  const when = rows()[0].querySelector<HTMLElement>('time');
+  expect(flat(when)).toBe('8 Nov 2023');
+  expect(when?.getAttribute('datetime')).toBe('2023-11-08T03:00:00Z');
+  const tip = document.getElementById(
+    when?.closest('[aria-describedby]')?.getAttribute('aria-describedby') ?? '',
+  );
+  expect(flat(tip)).toContain('2023');
+  expect(flat(tip)).toMatch(/\d\d:00/);
+});
+
+test('a running row says when its run started', async () => {
+  serve({
+    workflows: [
+      row({
+        lastRun: {
+          id: 4,
+          status: 'running',
+          url: 'https://example.test/run/4',
+          commit: 'd98f3c2',
+          startedAt: at(-2),
+          finishedAt: null,
+        },
+      }),
+    ],
+  });
+  await draw();
+  await expect.poll(() => rows().length).toBe(1);
+
+  expect(flat(rows()[0])).toContain('Last run started 2 h ago');
+});
+
+test('a missed run has its pill, its box, its filter and its workflow link', async () => {
+  serve({
+    workflows: [
+      failing,
+      row({
+        name: 'Check the backups',
+        workflow: 'backups.yml',
+        state: 'unknown',
+        missed: { lastRunAt: at(-34), firstDueAt: at(-10), dueCount: 1 },
+      }),
+    ],
+  });
+  draw();
+  await expect.poll(() => rows().length).toBe(2);
+  const late = rows()[1];
+  expect(flat(late)).toContain('Missed');
+  expect(flat(late)).toContain('No run since');
+  expect(flat(late)).toContain('It may be turned off in GitHub.');
+  expect(flat(late.querySelector('.sched-act'))).toContain('Open workflow');
+
+  const pill = [...document.querySelectorAll<HTMLElement>('button')].find((b) =>
+    flat(b).startsWith('Missed'),
+  );
+  expect(pill?.dataset.status).toBe('missed');
+  pill?.click();
+  await expect.poll(() => rows().length).toBe(1);
+});
+
+test('loading shows the skeleton and says so', async () => {
+  answer = () => new Promise(() => {});
+  await draw();
+  await expect.element(page.getByRole('status').first()).toBeInTheDocument();
+  expect(text()).toContain('Loading scheduled runs');
+  expect(document.querySelector('[aria-busy="true"] .list-skeleton')).not.toBe(
+    null,
+  );
+  expect(document.querySelector('#sched-search')).toBe(null);
+});
+
+test('a failed load says so and reads again on Retry', async () => {
+  answer = () => Promise.resolve(new Response(null, { status: 500 }));
+  await draw();
+  await expect.poll(() => text()).toContain('Couldn’t load scheduled runs.');
+
+  serve({ workflows: [passing] });
+  await page.getByRole('button', { name: 'Retry' }).click();
+  await expect.poll(() => names()).toEqual(['Backup']);
+});
+
+test('no scheduled workflows says so', async () => {
+  serve({});
+  await draw();
+  await expect.poll(() => text()).toContain('No scheduled workflows yet.');
+});
+
+test('a repository not read yet is never called empty', async () => {
+  serve({
+    unread: [
+      {
+        forge: 'github',
+        fullName: 'acme/shop',
+        reason: 'failed',
+        readAt: null,
+      },
+    ],
+  });
+  await draw();
+  await expect
+    .poll(() => text())
+    .toContain('acme/shop couldn’t be read, so its workflows may be missing.');
+  expect(text()).not.toContain('No scheduled workflows yet.');
+});
+
+test('only the choices with rows are offered, and each narrows the list', async () => {
+  const saved = vi.fn();
+  await draw({ onfilter: saved });
+  await expect.poll(() => rows().length).toBe(3);
+
+  expect(pills('sched-status')).toEqual([
+    'All',
+    'Failing 1',
+    'Passing 1',
+    'No runs yet 1',
+  ]);
+  expect(pills('sched-forge')).toEqual(['All', 'Forgejo 1', 'GitHub 2']);
+
+  await page.getByRole('radio', { name: 'Failing 1' }).click();
+  await expect.poll(() => names()).toEqual(['Nightly tests']);
+  expect(saved).toHaveBeenLastCalledWith(
+    expect.objectContaining({ status: 'failed' }),
+  );
+
+  document.getElementById('clear-filters-button')?.click();
+  await expect.poll(() => rows().length).toBe(3);
+
+  await page.getByRole('searchbox').fill('backup');
+  await expect.poll(() => names()).toEqual(['Backup']);
+  await page.getByRole('searchbox').fill('nothing like it');
+  await expect
+    .poll(() => text())
+    .toContain('No scheduled runs match these filters.');
+  document.querySelector<HTMLButtonElement>('.mb-no-match button')?.click();
+  await expect.poll(() => rows().length).toBe(3);
+});
+
+test('the rows can be sorted and narrowed to a repository', async () => {
+  await draw();
+  await expect.poll(() => rows().length).toBe(3);
+
+  await page.getByLabelText('Sort scheduled runs by').selectOptions('repo');
+  await expect.poll(() => names()[0]).toBe('Backup');
+
+  await page
+    .getByLabelText('Repository', { exact: true })
+    .selectOptions('github:acme/docs');
+  await expect.poll(() => names()).toEqual(['Link check']);
+});
+
+const emptyUnread = {
+  unread: [
+    {
+      forge: 'github' as const,
+      fullName: 'acme/shop',
+      reason: 'failed' as const,
+      readAt: at(-3),
+    },
+  ],
+};
+
+test('no rows and a repository not read since never leaves the tab blank', async () => {
+  serve(emptyUnread);
+  await draw();
+  await expect
+    .poll(() => text())
+    .toContain(
+      'No scheduled workflows when last read. acme/shop couldn’t be read since, so it may have new ones.',
+    );
+});
+
+test('a queued run is not started yet, not "none yet"', async () => {
+  serve({
+    workflows: [
+      row({
+        lastRun: {
+          id: 5,
+          status: 'queued',
+          url: 'https://example.test/run/5',
+          commit: 'd98f3c2',
+          startedAt: null,
+          finishedAt: null,
+        },
+      }),
+    ],
+  });
+  await draw();
+  await expect.poll(() => rows().length).toBe(1);
+  expect(flat(rows()[0])).toContain('Last run Not started yet');
+});
+
+test('a saved repository or forge with no rows stays chosen', async () => {
+  await draw({
+    saved: {
+      ...DEFAULT_SCHEDULE_FILTER,
+      repo: 'forgejo:acme/gone',
+      forge: 'forgejo',
+    },
+  });
+  await expect.poll(() => text()).toContain('No scheduled runs match');
+  const select = document.querySelector<HTMLSelectElement>('#sched-repository');
+  expect(select?.value).toBe('forgejo:acme/gone');
+  expect(select?.selectedOptions[0]?.textContent).toContain('acme/gone');
+});
+
+test('a saved forge keeps its pills when only the other has rows', async () => {
+  serve({ workflows: [failing] });
+  await draw({ saved: { ...DEFAULT_SCHEDULE_FILTER, forge: 'forgejo' } });
+  await expect.poll(() => text()).toContain('No scheduled runs match');
+  await expect
+    .element(page.getByRole('radio', { name: 'Forgejo 0' }))
+    .toBeVisible();
+});
+
+test('links keep a forge’s sub-path, and a bad address draws no link', async () => {
+  serve({
+    workflows: [
+      row({ url: 'https://host.test/forgejo/acme/shop/actions' }),
+      row({
+        workflow: 'bad.yml',
+        name: 'Zed',
+        url: 'not a url',
+        lastRun: null,
+        lastRunStatus: 'none',
+      }),
+    ],
+  });
+  await draw();
+  await expect.poll(() => rows().length).toBe(2);
+  expect(rows()[0].querySelector<HTMLAnchorElement>('a.mb-repo')?.href).toBe(
+    'https://host.test/forgejo/acme/shop',
+  );
+  expect(rows()[1].querySelectorAll('a').length).toBe(0);
+  expect(flat(rows()[1])).toContain('acme/shop');
+});
+
+test('a stale row says why when its forge is healthy', async () => {
+  serve({ workflows: [failing], ...emptyUnread });
+  await draw();
+  await expect.poll(() => rows().length).toBe(1);
+  await page
+    .getByRole('button', { name: 'About stale Nightly tests in acme/shop' })
+    .click();
+  expect(flat(rows()[0])).toContain('This row is as read 3 h ago.');
+});
+
+test('a turned-off or missed row has no failing streak', async () => {
+  serve({
+    workflows: [
+      { ...failing, state: 'disabledManually' },
+      {
+        ...failing,
+        workflow: 'late.yml',
+        missed: { lastRunAt: at(-34), firstDueAt: at(-10), dueCount: 1 },
+      },
+    ],
+  });
+  await draw();
+  await expect.poll(() => rows().length).toBe(2);
+  expect(text()).not.toContain('Failing for');
+});
+
+const down = {
+  forge: 'github',
+  reachable: false,
+  errorKind: 'upstream_error',
+};
+
+test('an unreachable forge’s rows are marked stale', async () => {
+  await draw({ forges: [down] });
+  await expect.poll(() => rows().length).toBe(3);
+
+  expect(text()).toMatch(
+    /GitHub can’t be read right now, so its rows are the ones last read 4\d min ago\./,
+  );
+  expect(rows().map((r) => r.querySelector('.mb-stale') !== null)).toEqual([
+    true,
+    false,
+    true,
+  ]);
+});
+
+test('a spent limit says when the rows update', async () => {
+  await draw({
+    forges: [
+      {
+        forge: 'github',
+        reachable: true,
+        rateLimits: [
+          { kind: 'core', limit: 5000, remaining: 0, resetsAt: at(1) },
+        ],
+      },
+    ],
+  });
+  await expect.poll(() => rows().length).toBe(3);
+  expect(text()).toContain('GitHub’s request limit is used up');
+  expect(text()).toContain('They update after');
+});
+
+test('reads again when the page asks', async () => {
+  const screen = await draw({ refreshed: 0 });
+  await expect.poll(() => reads).toBe(1);
+  await screen.rerender({ refreshed: 1 });
+  await expect.poll(() => reads).toBe(2);
+});
+
+test.each(['light', 'dark'])(
+  'is axe clean and fits a phone, a tablet and a desktop, %s',
+  async (theme) => {
+    document.documentElement.dataset.theme = theme;
+    serve({
+      workflows: [
+        failing,
+        passing,
+        fresh,
+        row({
+          workflow: 'old.yml',
+          name: 'A workflow with a very long name that has to wrap somewhere',
+          state: 'disabledInactivity',
+          nextRunAt: null,
+          schedules: [{ cron: '0 3 1-7 * 1', timezone: 'Europe/Amsterdam' }],
+        }),
+      ],
+      ...emptyUnread,
+    });
+    await draw();
+    await expect.poll(() => rows().length).toBe(4);
+
+    for (const width of [390, 768, 1280]) {
+      await page.viewport(width, 900);
+      const wide = [...document.querySelectorAll('body *')]
+        .filter((el) => el.getBoundingClientRect().right > width)
+        .map((el) => `${el.tagName}.${el.className}`)
+        .slice(0, 8);
+      expect(
+        document.documentElement.scrollWidth,
+        `${wide}`,
+      ).toBeLessThanOrEqual(width);
+      const result = await axe.run(document.body, {
+        runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
+        rules: { 'document-title': { enabled: false } },
+      });
+      expect(
+        result.violations.map((v) => `${v.id} ${v.nodes[0]?.html}`),
+        `${width}px`,
+      ).toEqual([]);
+    }
+  },
+);
