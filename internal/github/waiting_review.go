@@ -57,7 +57,7 @@ func reviewWaitOf(pending []*ghsdk.PendingDeployment, known bool) dashboard.Revi
 			continue
 		}
 		wait.Environments = append(wait.Environments, dashboard.ReviewEnvironment{
-			ID: p.GetEnvironment().GetID(), CanApprove: known && p.GetCurrentUserCanApprove(),
+			ID: p.GetEnvironment().GetID(), Name: p.GetEnvironment().GetName(), CanApprove: known && p.GetCurrentUserCanApprove(),
 		})
 	}
 

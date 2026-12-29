@@ -3,7 +3,9 @@ package github
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
 	"slices"
 	"strings"
 	"time"
@@ -22,18 +24,30 @@ const (
 	releasesWindow = 30
 	// maxEnvironments bounds what one row carries.
 	maxEnvironments = 10
+	// deploymentsBatchSize is how many repositories one query reads: twenty
+	// busy ones have been too much for GitHub.
+	deploymentsBatchSize = 10
 )
 
-// deploymentsEntry is the last answer for one repository. A refused read keeps
-// nil and waits refusalMemory, since a permission can be granted later.
+// deploymentsEntry is what is kept of one repository's deployments. A refused
+// read keeps nothing and waits refusalMemory, since a permission can be granted
+// later.
 type deploymentsEntry struct {
-	value     []dashboard.MainBranchDeployment
-	published []dashboard.PublishedPackage
-	at        time.Time
-	refused   bool
+	value        []dashboard.MainBranchDeployment
+	environments *dashboard.Environments
+	published    []dashboard.PublishedPackage
+	at           time.Time
+	// answered is true once the forge has said anything about the repository.
+	answered, refused, forbidden bool
+	// failed marks a last read that got no answer, and dropped one a delivery
+	// made out of date. Either is read again at the next refresh.
+	failed, dropped bool
 }
 
 func (e deploymentsEntry) fresh() bool {
+	if e.failed || e.dropped {
+		return false
+	}
 	if e.refused {
 		return time.Since(e.at) < refusalMemory
 	}
@@ -42,6 +56,7 @@ func (e deploymentsEntry) fresh() bool {
 }
 
 type deploymentNode struct {
+	ID          string    `json:"id"`
 	Environment string    `json:"environment"`
 	State       string    `json:"state"`
 	CreatedAt   time.Time `json:"createdAt"`
@@ -52,121 +67,183 @@ type deploymentNode struct {
 		Name   string `json:"name"`
 		Prefix string `json:"prefix"`
 	} `json:"ref"`
-	LatestStatus *struct {
-		CreatedAt      time.Time `json:"createdAt"`
-		LogURL         string    `json:"logUrl"`
-		EnvironmentURL string    `json:"environmentUrl"`
-	} `json:"latestStatus"`
+	Creator *struct {
+		Login     string `json:"login"`
+		AvatarURL string `json:"avatarUrl"`
+		URL       string `json:"url"`
+	} `json:"creator"`
+	LatestStatus *deploymentStatusNode `json:"latestStatus"`
+}
+
+type deploymentStatusNode struct {
+	State          string    `json:"state"`
+	CreatedAt      time.Time `json:"createdAt"`
+	LogURL         string    `json:"logUrl"`
+	EnvironmentURL string    `json:"environmentUrl"`
 }
 
 type deploymentsPage struct {
+	URL         string `json:"url"`
 	Deployments struct {
-		Nodes []deploymentNode `json:"nodes"`
+		Nodes    []deploymentNode `json:"nodes"`
+		PageInfo struct {
+			HasNextPage bool `json:"hasNextPage"`
+		} `json:"pageInfo"`
 	} `json:"deployments"`
 	Releases struct {
 		Nodes []releaseNode `json:"nodes"`
 	} `json:"releases"`
 }
 
-// keptDeployments is the last answer read for a repository, asking nothing.
-func (c *Client) keptDeployments(fullName string) []dashboard.MainBranchDeployment {
-	if held, ok := c.deployments.Load(fullName); ok {
-		entry, _ := held.(deploymentsEntry)
-
-		return entry.value
+func (c *Client) keptEntry(fullName string) (deploymentsEntry, bool) {
+	held, ok := c.deployments.Load(fullName)
+	if !ok {
+		return deploymentsEntry{}, false
 	}
+	entry, ok := held.(deploymentsEntry)
 
-	return nil
+	return entry, ok
 }
 
 // deploymentsRead reports whether the kept answer is one the forge gave.
 func (c *Client) deploymentsRead(fullName string) bool {
-	held, ok := c.deployments.Load(fullName)
-	if !ok {
-		return false
-	}
-	entry, _ := held.(deploymentsEntry)
+	entry, _ := c.keptEntry(fullName)
 
-	return !entry.refused
+	return entry.answered && !entry.refused
 }
 
-// keptRegistryReleases is what the last deployments read said was published,
-// asking nothing.
-func (c *Client) keptRegistryReleases(fullName string) []dashboard.PublishedPackage {
-	if held, ok := c.deployments.Load(fullName); ok {
-		entry, _ := held.(deploymentsEntry)
+// deploymentsDropped reports whether nothing usable is kept, so a refresh of
+// one repository has to read it.
+func (c *Client) deploymentsDropped(fullName string) bool {
+	entry, held := c.keptEntry(fullName)
 
-		return entry.published
-	}
-
-	return nil
+	return !held || entry.dropped
 }
 
-// deploymentsForAll gives each repository's deployments, keyed by "owner/name".
-// A repository whose answer is kept and fresh costs nothing; the rest share
-// batched requests. A repository the forge refuses reads as having none, and
-// isn't asked again for refusalMemory. A request that fails keeps the last
-// answer and is tried again at the next refresh.
-func (c *Client) deploymentsForAll(ctx context.Context, repos []graphqlRepo) map[string][]dashboard.MainBranchDeployment {
-	result := make(map[string][]dashboard.MainBranchDeployment, len(repos))
+// dropDeployments makes the next fetch read a repository again. The last answer
+// stays until that read gives another, so a failed one doesn't lose what had
+// failed. A refusal is forgotten: it may have been lifted.
+func (c *Client) dropDeployments(fullName string) {
+	entry, held := c.keptEntry(fullName)
+	switch {
+	case !held:
+	case entry.refused:
+		c.deployments.Delete(fullName)
+	default:
+		entry.dropped = true
+		c.deployments.Store(fullName, entry)
+	}
+}
+
+// deploymentsForAll reads and keeps the deployments of each repository whose
+// kept answer isn't fresh, sharing batched requests. A repository the forge
+// refuses reads as having none, and isn't asked again for refusalMemory. A
+// request that fails keeps the last answer and is tried again at the next
+// refresh.
+func (c *Client) deploymentsForAll(ctx context.Context, repos []graphqlRepo) {
 	var stale []graphqlRepo
 	for _, r := range repos {
-		full := r.Owner.Login + "/" + r.Name
-		if held, ok := c.deployments.Load(full); ok {
-			if entry, _ := held.(deploymentsEntry); entry.fresh() {
-				result[full] = entry.value
-
-				continue
-			}
+		if entry, held := c.keptEntry(r.Owner.Login + "/" + r.Name); !held || !entry.fresh() {
+			stale = append(stale, r)
 		}
-		stale = append(stale, r)
 	}
 
-	for len(stale) > 0 {
-		batch := stale[:min(appRepoBatchSize, len(stale))]
-		stale = stale[len(batch):]
-		c.readDeploymentBatch(ctx, batch, result)
+	for batch := range slices.Chunk(stale, deploymentsBatchSize) {
+		if !c.readDeploymentBatch(ctx, batch) {
+			c.readDeploymentBatch(ctx, batch[:len(batch)/2])
+			c.readDeploymentBatch(ctx, batch[len(batch)/2:])
+		}
 	}
-
-	return result
 }
 
-func (c *Client) readDeploymentBatch(ctx context.Context, batch []graphqlRepo, result map[string][]dashboard.MainBranchDeployment) {
+// readDeploymentBatch reads one batch. It reports false for a query GitHub
+// found too much for more than one repository, which halves may pass.
+func (c *Client) readDeploymentBatch(ctx context.Context, batch []graphqlRepo) bool {
 	query, vars := buildDeploymentsQuery(batch)
 	aliases := make([]string, len(batch))
 	for i := range batch {
 		aliases[i] = fmt.Sprintf("r%d", i)
 	}
-	var resp map[string]*deploymentsPage
-	failed, err := c.graphqlDoPartial(withOnlyPermanentPartial(ctx), query, vars, aliases, &resp)
-	for _, r := range batch {
-		// A failed request leaves the last answer in place.
-		full := r.Owner.Login + "/" + r.Name
-		result[full] = c.keptDeployments(full)
-	}
+	answer := deploymentsAnswer{kinds: map[string]dashboard.ForgeErrorKind{}}
+	var err error
+	answer.failed, err = c.graphqlDoPartial(withAliasKinds(withOnlyPermanentPartial(ctx), answer.kinds), query, vars, aliases, &answer.pages)
 	if err != nil {
-		return
-	}
+		if len(batch) > 1 && smallerMayPass(err) {
+			return false
+		}
+		for _, r := range batch {
+			c.keepUnread(r.Owner.Login + "/" + r.Name)
+		}
 
+		return true
+	}
+	c.keepDeployments(ctx, batch, answer)
+
+	return true
+}
+
+// deploymentsAnswer is one batch's reply, keyed by alias.
+type deploymentsAnswer struct {
+	pages  map[string]*deploymentsPage
+	failed map[string]struct{}
+	kinds  map[string]dashboard.ForgeErrorKind
+}
+
+// keepDeployments stores what answer says of each repository of batch.
+func (c *Client) keepDeployments(ctx context.Context, batch []graphqlRepo, answer deploymentsAnswer) {
+	var read []readDeploymentsOf
 	published := map[string][]dashboard.PublishedPackage{}
 	commits := map[string]map[string]string{}
 	for i, r := range batch {
-		full := r.Owner.Login + "/" + r.Name
-		page := resp[aliases[i]]
-		if _, bad := failed[aliases[i]]; bad || page == nil {
-			c.deployments.Store(full, deploymentsEntry{at: time.Now(), refused: true})
-			result[full] = nil
+		full, alias := r.Owner.Login+"/"+r.Name, fmt.Sprintf("r%d", i)
+		page := answer.pages[alias]
+		if _, bad := answer.failed[alias]; bad {
+			c.deployments.Store(full, deploymentsEntry{
+				at: time.Now(), answered: true, refused: true,
+				forbidden: answer.kinds[alias] == dashboard.ForgeErrorUnauthorized,
+			})
 
 			continue
 		}
-		result[full] = deploymentsFrom(page.Deployments.Nodes)
+		if page == nil {
+			c.keepUnread(full)
+
+			continue
+		}
 		published[full] = registryReleasesFrom(full, page.Deployments.Nodes, page.Releases.Nodes)
 		commits[full] = tagCommits(page.Releases.Nodes)
+		read = append(read, readDeploymentsOf{full: full, page: page, histories: environmentHistories(page.Deployments.Nodes)})
 	}
 	c.nameRegistryReleases(ctx, batch, published, commits)
-	for full, releases := range published {
-		c.deployments.Store(full, deploymentsEntry{value: result[full], published: releases, at: time.Now()})
+	c.timeReplacedDeployments(ctx, read)
+	for _, r := range read {
+		c.deployments.Store(r.full, deploymentsEntry{
+			value:        deploymentsFrom(r.histories),
+			environments: environmentsFrom(r.full, r.page, r.histories),
+			published:    published[r.full],
+			at:           time.Now(),
+			answered:     true,
+		})
 	}
+}
+
+// keepUnread marks a repository whose read got no answer, keeping what it had.
+func (c *Client) keepUnread(fullName string) {
+	entry, _ := c.keptEntry(fullName)
+	entry.failed = true
+	c.deployments.Store(fullName, entry)
+}
+
+// smallerMayPass reports whether a query of fewer repositories may pass where
+// this one failed: GitHub refused its cost, or ran out of time on it.
+func smallerMayPass(err error) bool {
+	apiErr, ok := errors.AsType[*apiError](err)
+	if !ok {
+		return false
+	}
+
+	return apiErr.tooHeavy || apiErr.fault == dashboard.FaultTimeout ||
+		apiErr.status == http.StatusBadGateway || apiErr.status == http.StatusGatewayTimeout
 }
 
 // buildDeploymentsQuery asks for each repository's newest deployments under its
@@ -183,7 +260,7 @@ func buildDeploymentsQuery(batch []graphqlRepo) (string, map[string]any) {
 	}
 	query.WriteString(") {\n  rateLimit {\n    cost\n  }\n")
 	for i := range batch {
-		fmt.Fprintf(&query, "  r%[1]d: repository(owner: $owner%[1]d, name: $name%[1]d) {\n    deployments(first: %[2]d, orderBy: {field: CREATED_AT, direction: DESC}) {\n      nodes {\n        environment state createdAt\n        commit { oid }\n        ref { name prefix }\n        latestStatus { createdAt logUrl environmentUrl }\n      }\n    }\n    releases(first: %[3]d, orderBy: {field: CREATED_AT, direction: DESC}) {\n      nodes { tagName isDraft tagCommit { oid } }\n    }\n  }\n", i, deploymentsWindow, releasesWindow)
+		fmt.Fprintf(&query, "  r%[1]d: repository(owner: $owner%[1]d, name: $name%[1]d) {\n    url\n    deployments(first: %[2]d, orderBy: {field: CREATED_AT, direction: DESC}) {\n      nodes {\n        id environment state createdAt\n        commit { oid }\n        ref { name prefix }\n        creator { login avatarUrl url }\n        latestStatus { state createdAt logUrl environmentUrl }\n      }\n      pageInfo { hasNextPage }\n    }\n    releases(first: %[3]d, orderBy: {field: CREATED_AT, direction: DESC}) {\n      nodes { tagName isDraft tagCommit { oid } }\n    }\n  }\n", i, deploymentsWindow, releasesWindow)
 	}
 	query.WriteString("}")
 
@@ -194,7 +271,7 @@ func buildDeploymentsQuery(batch []graphqlRepo) (string, map[string]any) {
 // neither (still going, torn down, abandoned).
 func deploymentOutcome(state string) (dashboard.DeploymentState, bool) {
 	switch state {
-	case "ACTIVE", "INACTIVE":
+	case "ACTIVE", "INACTIVE", "SUCCESS":
 		return dashboard.DeploymentSucceeded, true
 	case "FAILURE", "ERROR":
 		return dashboard.DeploymentFailed, true
@@ -203,28 +280,22 @@ func deploymentOutcome(state string) (dashboard.DeploymentState, bool) {
 	return "", false
 }
 
-// deploymentsFrom keeps the newest finished deployment of each environment,
-// newest first in nodes, failed environments first.
-func deploymentsFrom(nodes []deploymentNode) []dashboard.MainBranchDeployment {
+// deploymentsFrom is what the default-branch row's Deployed line holds: the
+// newest finished deployment of each environment, failed environments first.
+func deploymentsFrom(histories []environmentHistory) []dashboard.MainBranchDeployment {
 	var out []dashboard.MainBranchDeployment
-	seen := map[string]int{}
-	live := map[string]bool{}
-	for _, n := range nodes {
-		state, ok := deploymentOutcome(n.State)
-		if !ok || n.Environment == "" {
+	for _, h := range histories {
+		if h.finished == nil {
 			continue
 		}
-		i, known := seen[n.Environment]
-		switch {
-		case !known:
-			seen[n.Environment] = len(out)
-			out = append(out, deploymentFrom(n, state))
-		case out[i].State == dashboard.DeploymentFailed && state == dashboard.DeploymentSucceeded && !live[n.Environment]:
-			live[n.Environment] = true
-			stillOn := deploymentFrom(n, state)
-			out[i].Live = &dashboard.MainBranchDeploymentLive{Tag: stillOn.Tag, SHA: stillOn.SHA}
-			out[i].LiveOID = stillOn.LiveOID
+		state, _ := deploymentOutcome(h.finished.State)
+		line := deploymentFrom(*h.finished, state)
+		if state == dashboard.DeploymentFailed && h.live != nil {
+			stillOn := deploymentFrom(*h.live, dashboard.DeploymentSucceeded)
+			line.Live = &dashboard.MainBranchDeploymentLive{Tag: stillOn.Tag, SHA: stillOn.SHA}
+			line.LiveOID = stillOn.LiveOID
 		}
+		out = append(out, line)
 	}
 
 	slices.SortStableFunc(out, func(a, b dashboard.MainBranchDeployment) int {

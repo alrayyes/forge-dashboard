@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
-	"sync"
 	"sync/atomic"
 	"time"
 
@@ -35,15 +34,20 @@ func (c *Client) withBehind(ctx context.Context, owner, name string, ref *graphq
 	}
 	out := slices.Clone(deployments)
 	for i := range out {
-		out[i].Behind = c.behindFor(ctx, owner, name, out[i].Environment, out[i].LiveOID, ref.Target.OID, stop)
+		out[i].Behind, _ = c.behindFor(ctx, owner, name, out[i].Environment, out[i].LiveOID, ref.Target.OID, stop)
 	}
 
 	return out
 }
 
-func (c *Client) behindFor(ctx context.Context, owner, name, environment, live, head string, stop *atomic.Bool) int {
-	if live == "" || live == head {
-		return 0
+// behindFor is how many commits head is past live, and false when that isn't
+// known.
+func (c *Client) behindFor(ctx context.Context, owner, name, environment, live, head string, stop *atomic.Bool) (int, bool) {
+	if live == "" {
+		return 0, false
+	}
+	if live == head {
+		return 0, true
 	}
 	key := owner + "/" + name + "|" + environment
 	var last behindEntry
@@ -51,10 +55,10 @@ func (c *Client) behindFor(ctx context.Context, owner, name, environment, live, 
 		last, _ = held.(behindEntry)
 	}
 	if last.live == live && last.head == head && (!last.refused || time.Since(last.refusedAt) < refusalMemory) {
-		return last.behind
+		return last.behind, !last.refused
 	}
 	if stop != nil && stop.Load() {
-		return 0
+		return 0, false
 	}
 
 	path := fmt.Sprintf("/repos/%s/%s/compare/%s...%s", owner, name, live, head)
@@ -69,36 +73,12 @@ func (c *Client) behindFor(ctx context.Context, owner, name, environment, live, 
 			c.deployedBehind.Store(key, behindEntry{live: live, head: head, refused: true, refusedAt: time.Now()})
 		}
 
-		return 0
+		return 0, false
 	}
 	c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
 
 	behind := max(compared.GetAheadBy(), 0)
 	c.deployedBehind.Store(key, behindEntry{live: live, head: head, behind: behind})
 
-	return behind
-}
-
-// withBehindForAll is withBehind over every repository read, bounded
-// concurrently, keyed by "owner/name".
-func (c *Client) withBehindForAll(ctx context.Context, repos []graphqlRepo, deployments map[string][]dashboard.MainBranchDeployment) map[string][]dashboard.MainBranchDeployment {
-	result := make(map[string][]dashboard.MainBranchDeployment, len(repos))
-	var mu sync.Mutex
-	sem := make(chan struct{}, dashboard.DefaultMaxConcurrency)
-	var wg sync.WaitGroup
-	var stop atomic.Bool
-	for _, r := range repos {
-		full := r.Owner.Login + "/" + r.Name
-		sem <- struct{}{}
-		wg.Go(func() {
-			defer func() { <-sem }()
-			value := c.withBehind(ctx, r.Owner.Login, r.Name, r.DefaultBranchRef, deployments[full], &stop)
-			mu.Lock()
-			defer mu.Unlock()
-			result[full] = value
-		})
-	}
-	wg.Wait()
-
-	return result
+	return behind, true
 }

@@ -3490,9 +3490,23 @@ func (c *Client) branchFailures(ctx context.Context, resp *http.Response, partia
 			return nil, c.graphqlQueryError(ctx, resp, entry)
 		}
 		failed[entry.alias()] = struct{}{}
+		noteAliasKind(ctx, entry)
 	}
 
 	return failed, nil
+}
+
+type aliasKindsKey struct{}
+
+// withAliasKinds makes an aliased read record why each failed alias did.
+func withAliasKinds(ctx context.Context, into map[string]dashboard.ForgeErrorKind) context.Context {
+	return context.WithValue(ctx, aliasKindsKey{}, into)
+}
+
+func noteAliasKind(ctx context.Context, entry graphqlErrorEntry) {
+	if kinds, ok := ctx.Value(aliasKindsKey{}).(map[string]dashboard.ForgeErrorKind); ok {
+		kinds[entry.alias()] = graphqlErrorKind(cmp.Or(entry.Type, entry.Extensions.Type))
+	}
 }
 
 // graphqlReply is an out for a caller that decodes the data a second time, so
@@ -4093,9 +4107,9 @@ func (c *Client) appendFetched(ctx context.Context, res *dashboard.Result, fetch
 	}
 	c.settleHeadChecks(ctx, nodes)
 	unreleased := c.unreleasedForAll(ctx, fetched)
-	var deployments map[string][]dashboard.MainBranchDeployment
+	var deployments map[string]dashboard.MainBranch
 	if c.readDeployments {
-		deployments = c.withBehindForAll(ctx, fetched, c.deploymentsForAll(ctx, fetched))
+		deployments = c.deploymentRowsForAll(ctx, fetched)
 	}
 	for _, r := range fetched {
 		fullName := r.Owner.Login + "/" + r.Name
@@ -4121,9 +4135,7 @@ func (c *Client) appendFetched(ctx context.Context, res *dashboard.Result, fetch
 		c.noteBranchStatuses(fullName, r.DefaultBranchRef)
 		row := withAdvisories(mainBranchFrom(fullName, r.URL, r.LatestRelease, r.DefaultBranchRef), advisories[fullName])
 		row.Unreleased = unreleased[fullName]
-		row.Deployments = deployments[fullName]
-		row.DeploymentsRead = c.deploymentsRead(fullName)
-		row.RegistryReleases = c.keptRegistryReleases(fullName)
+		copyDeployments(&row, deployments[fullName])
 		res.MainBranches = append(res.MainBranches, row)
 	}
 	c.resolveAmbiguousBehind(ctx, res.PullRequests, behindChecks)

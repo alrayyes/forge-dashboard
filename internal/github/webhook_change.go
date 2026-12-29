@@ -228,15 +228,10 @@ func (p *webhookBody) addRunOrDeployment(c *dashboard.RepoChange) bool {
 	return true
 }
 
-// addDeployment records a deployment that finished. One that is queued, pending
-// or running is skipped by the Deployed line, so it says nothing the line could
-// show. A state not listed here counts as finished: one read too many costs
-// less than a stale line.
+// addDeployment records a deployment that moved. Every state counts: one that
+// is queued, pending, waiting or running is what its environment's row shows. A
+// burst of them is coalesced into one read by the refresh they ask for.
 func (p *webhookBody) addDeployment(c *dashboard.RepoChange) {
-	switch p.DeploymentStatus.State {
-	case "pending", "queued", "in_progress":
-		return
-	}
 	addFact(c, dashboard.FactDeployment, "", "")
 }
 
@@ -885,10 +880,7 @@ func (c *Client) Forget(f dashboard.Fact) {
 	case dashboard.FactCheck:
 		c.requiredChecks.forgetHeld(f.Commit)
 	case dashboard.FactDeployment:
-		// The Deployed line is read again on the next fetch, whatever the answer
-		// was, so a refusal is dropped as well. How far behind an environment is
-		// is kept with the commits it compared, so a new deployment is compared again.
-		c.deployments.Delete(f.Repo)
+		c.dropDeployments(f.Repo)
 	default:
 	}
 }

@@ -279,7 +279,7 @@ func TestReviewWait_LeavesOutWaitTimers_AndAlwaysAsksAgain(t *testing.T) {
 	for range 2 {
 		wait, err := client.ReviewWait(t.Context(), "alrayyes", "a", 9)
 		require.NoError(t, err)
-		assert.Equal(t, dashboard.ReviewWait{Environments: []dashboard.ReviewEnvironment{{ID: 1}}}, wait)
+		assert.Equal(t, dashboard.ReviewWait{Environments: []dashboard.ReviewEnvironment{{ID: 1, Name: "production"}}}, wait)
 	}
 	assert.Equal(t, 2, s.count(pendingPath))
 }
