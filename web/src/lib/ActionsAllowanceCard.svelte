@@ -56,6 +56,8 @@
   <p class="hint">
     What's left of the Actions use that comes free with each GitHub plan. GitHub
     counts it in dollars. Public repositories and your own runners don't use it.
+    Dependabot's free runs are counted as used too, so you may have more left
+    than shown.
   </p>
 {/snippet}
 

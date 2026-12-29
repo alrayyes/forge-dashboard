@@ -1,12 +1,5 @@
 # Changelog
 
-## [26.40.2](https://github.com/alrayyes/forge-dashboard/compare/v26.40.1...v26.40.2) (2026-12-29)
-
-
-### Bug Fixes
-
-* **web:** name the repository on stacked pull request rows ([#9022](https://github.com/alrayyes/forge-dashboard/issues/9022)) ([ededcff](https://github.com/alrayyes/forge-dashboard/commit/ededcff83f052eabeda39995e128cb6b55f78039))
-
 ## [26.40.1](https://github.com/alrayyes/forge-dashboard/compare/v26.40.0...v26.40.1) (2026-12-28)
 
 

@@ -22,8 +22,8 @@ For organizations, under **Organization permissions**, then accept them on each
 installation's page:
 
 - **Administration** reads the organization's usage.
-- **Organization plan** reads the plan's name. Without it, you get what was used,
-  and no remaining amount.
+- **Organization plan** reads the plan's name. Without it, you get only what was
+  used.
 
 For your own account:
 
@@ -60,8 +60,11 @@ GitHub doesn't send what's left, so the server subtracts:
 - A public repository's standard runners are free, so their discounts don't
   count. A repository the board doesn't follow, or hasn't read since a restart,
   counts as private, so less can show as left than there is.
-- A repository's visibility is read as it is now. Make one public during the
-  month and its earlier use drops out. That overstates what's left.
+- Free
+  [Dependabot runs](https://docs.github.com/en/code-security/concepts/supply-chain-security/dependabot-on-actions)
+  in private repositories count as used, as the report can't tell them apart.
+- Make a repository public mid-month and its earlier use drops out, which
+  overstates what's left.
 - A reading is kept for 15 minutes; GitHub's report lags further.
 
 The same figures are served by `GET /api/v1/actions-allowance` and the

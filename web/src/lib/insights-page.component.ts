@@ -2976,6 +2976,15 @@ test('the allowance card shows what is left for each account, with a bar', async
   );
 });
 
+// The usage report can't tell them apart, so the card owns up (#9034).
+test('the allowance card says its figures include Dependabot runs', async () => {
+  await openAllowance([leftOf('demo-good', 4.56)]);
+  await expect.poll(() => allowanceCard()).toBeTruthy();
+  expect(allowanceCard()?.textContent?.replace(/\s+/g, ' ')).toContain(
+    "Dependabot's free runs are counted as used too, so you may have more left than shown.",
+  );
+});
+
 test('the allowance card says why a figure is missing, never zero', async () => {
   await openAllowance(everyState);
   await expect.poll(() => allowanceCard()).toBeTruthy();

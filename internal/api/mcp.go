@@ -239,6 +239,8 @@ func addActionsAllowanceTool(server *mcp.Server, deps Deps) {
 			"used and remaining dollars and the minutes behind them, or why a figure is " +
 			"unknown. A personal account is read only when it is the linked GitHub account. " +
 			"A figure left out is unknown, not zero. " +
+			"Used includes Dependabot's free runs, which GitHub's report can't tell apart, " +
+			"so more may be left than shown. " +
 			"approvalNeeded means the linked account's owner has to link the account " +
 			"again to authorize the App's Plan permission. " +
 			"Read-only; a reading is kept for 15 minutes.",
