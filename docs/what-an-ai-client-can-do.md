@@ -14,6 +14,7 @@ The dashboard's MCP endpoint offers these tools. To reach them,
 | `list_milestones`, `get_milestone_issues`                                                                           | Milestones with their counts, filtered or paged, and the issues in one.           |
 | `list_closed_issues`, `list_closed_pull_requests`                                                                   | What closed or merged in the last 90 days.                                        |
 | `get_main_branch_checks`, `get_check_log`, `get_scheduled_run_failed_jobs`                                          | A branch's jobs, one job's output, and the failed jobs of a failed scheduled run. |
+| `get_scheduled_workflows`                                                                                           | Every scheduled workflow with its last and next run.                              |
 | `get_repository_advisories`                                                                                         | A GitHub repository's open advisories.                                            |
 | `list_queued_actions`                                                                                               | Actions waiting on a rate-limited forge.                                          |
 | `list_forge_notifications`                                                                                          | Unread Forgejo mentions, assignments and review requests.                         |

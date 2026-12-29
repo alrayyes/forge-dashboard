@@ -230,6 +230,10 @@ notifications; it caches nothing. To turn them on, see
   **Copy error details** copies the run and its failed jobs' output. On GitHub
   this needs the webhook. See
   [Failed scheduled runs under Needs you](docs/failed-scheduled-runs-under-needs-you.md).
+- **Scheduled workflows.** The server keeps every scheduled workflow with its
+  `cron` lines, last scheduled run and next run time, webhook or not, and serves
+  them at `GET /api/v1/scheduled-workflows` and to an AI client. No page shows
+  the list yet.
 - **Hide what you've seen.** Hide one line under **Needs you**, all of a kind or
   the lot, for good or for 7 days, and restore it later. See
   [Hide lines](docs/leaked-secrets-under-needs-you.md#hide-lines).
