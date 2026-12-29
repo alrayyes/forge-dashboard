@@ -33,6 +33,11 @@ the live control and what it knows of each forge's health.
   import StateRail from "#lib/ui/StateRail.svelte";
   import StatusBlock from "#lib/ui/StatusBlock.svelte";
   import { forgeTroubles, unreadSentences } from "./forge-troubles.js";
+  import {
+    rerunScheduledRun,
+    runSignature,
+    scheduledRerunView,
+  } from "./scheduled-rerun.svelte.js";
   import { scheduleWords } from "./schedule-words.js";
   import {
     DEFAULT_SCHEDULE_FILTER,
@@ -135,6 +140,20 @@ the live control and what it knows of each forge's health.
     untrack(load);
   });
 
+  // Said once, in the tab's live region, when a rerun is accepted.
+  let said = $state("");
+
+  const signatureOf = (row: ScheduledRow) =>
+    runSignature(row.lastRun?.url, row.lastRun?.finishedAt);
+
+  async function rerun(row: ScheduledRow) {
+    said = "";
+    const signature = signatureOf(row);
+    await rerunScheduledRun(row, signature, load);
+    if (scheduledRerunView(row, signature, Date.now()).queued)
+      said = `Rerun queued for ${row.name} in ${row.fullName}.`;
+  }
+
   const now = $derived(tickingNow());
   const all = $derived(read?.workflows ?? []);
   const shown = $derived(sortRuns(filterRuns(all, filter), filter.sort));
@@ -214,7 +233,7 @@ the live control and what it knows of each forge's health.
 
 <div class="sched">
   <p class="sr-only" role="status">
-    {read || failed ? "" : "Loading scheduled runs"}
+    {read || failed ? said : "Loading scheduled runs"}
   </p>
   {#if !read}
     <div class="mb-panel">{@render header()}</div>
@@ -401,7 +420,20 @@ the live control and what it knows of each forge's health.
             {const last = $derived(lastRunAt(row))}
             {const streak = $derived(streakOf(row, now))}
             {const repo = $derived(repoHref(row))}
-            {const link = $derived(runLink(row))}
+            {const attempt = $derived(
+              scheduledRerunView(row, signatureOf(row), now),
+            )}
+            {const offer = $derived(
+              row.rerun?.available && !attempt.failure?.blocked,
+            )}
+            {const cannot = $derived(
+              row.rerun && !row.rerun.available ? row.rerun.reason : null,
+            )}
+            {const link = $derived(
+              (cannot || attempt.failure?.blocked) && row.lastRun
+                ? { word: "Open run", href: row.lastRun.url }
+                : runLink(row),
+            )}
             {const stale = $derived(staleWhy(row))}
             <li class="mb-row">
               <div class="mb-top">
@@ -443,6 +475,20 @@ the live control and what it knows of each forge's health.
                   <p class="mb-meta">{row.workflow}</p>
                 </div>
                 {#if notes.line}<p class="mb-meta">{notes.line}</p>{/if}
+                {#if cannot}<p class="mb-meta">{cannot}</p>{/if}
+                {#if attempt.failure}
+                  <div class="status-area" role="alert">
+                    <StatusBlock
+                      id="sched-rerun-{rowKey(row)}"
+                      level="error"
+                      message={attempt.failure.passes
+                        ? "Couldn’t rerun the failed checks"
+                        : `${forgeLabelOf(row.forge)} refused the rerun`}
+                      next={attempt.failure.message}
+                      fix={false}
+                    />
+                  </div>
+                {/if}
                 {#if notes.box}
                   <div class="status-area">
                     <StatusBlock
@@ -496,7 +542,22 @@ the live control and what it knows of each forge's health.
                 <CiPill model={pillOf(row)} />
               </div>
               <div class="sched-act">
-                {#if link}
+                {#if offer}
+                  <button
+                    type="button"
+                    class={[
+                      "row-action",
+                      attempt.queued && "row-action-outlined",
+                    ]}
+                    aria-disabled={attempt.queued ||
+                      attempt.sending ||
+                      undefined}
+                    onclick={() => rerun(row)}
+                  >
+                    {attempt.queued ? "Rerun queued" : "Rerun failed checks"}
+                    <span class="sr-only">{row.name} in {row.fullName}</span>
+                  </button>
+                {:else if link}
                   <a
                     class="row-action row-action-outlined"
                     href={link.href}
@@ -557,7 +618,7 @@ the live control and what it knows of each forge's health.
   .sched .mb-row {
     /* What StateRail needs of its row. */
     position: relative;
-    grid-template-columns: minmax(0, 280px) minmax(0, 1fr) 184px 112px 136px;
+    grid-template-columns: minmax(0, 280px) minmax(0, 1fr) 184px 112px 168px;
     grid-template-areas: "repo commit who ci act";
   }
   .sched .mb-row .ci-slot {
@@ -565,7 +626,7 @@ the live control and what it knows of each forge's health.
   }
   @media (width <= 1103px) {
     .sched .mb-row {
-      grid-template-columns: minmax(0, 1fr) auto 136px;
+      grid-template-columns: minmax(0, 1fr) auto 168px;
       grid-template-areas:
         "repo ci act"
         "commit ci act"

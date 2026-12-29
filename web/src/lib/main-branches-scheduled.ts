@@ -11,6 +11,7 @@ export type FailedScheduledRun = {
   at: string | null;
   url: string | null;
   commit: string;
+  rerun?: { runId: number; available: boolean; reason?: string } | null;
   hideId: string;
   hidden?: boolean;
   hiddenUntil?: string | null;
@@ -27,6 +28,7 @@ export function failedScheduledRuns(
       at: r.finishedAt,
       url: httpHref(r.url),
       commit: r.commit,
+      rerun: r.rerun,
       hideId: r.hideId,
       hidden: r.hidden,
       hiddenUntil: r.hiddenUntil,

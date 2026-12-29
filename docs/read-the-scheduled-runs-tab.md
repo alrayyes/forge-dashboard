@@ -9,7 +9,8 @@ own address, so you can bookmark it or share it.
 - The repository, the workflow's name, its schedule and its file.
 - **Last run** and **Next run**. Hover or tap a time for the exact date.
 - A status pill.
-- **Open run**, or **Open workflow** when there's no run to open.
+- **Rerun failed checks** on a failed run the forge can rerun. Otherwise
+  **Open run**, or **Open workflow** when there's no run to open.
 
 The schedule reads in words, such as "Every day at 03:00 UTC". One with no
 plain wording stays as written, with its time zone. Three or more lines read as
@@ -30,6 +31,14 @@ a count, such as "3 schedules".
 - **Passed**, **Cancelled** or **Skipped**: how the last run ended.
 - **No runs yet**: the schedule hasn't run.
 - **Not known**: the run couldn't be read. The row says why.
+
+## Rerun a failed run
+
+**Rerun failed checks** runs that run's failed jobs again. The button then reads
+**Rerun queued**. A refusal shows on the row. A passing rerun ends the streak.
+
+[Some runs can't be rerun](failed-scheduled-runs-under-needs-you.md). Their row
+says why, and its button is **Open run**.
 
 ## Sort, filter and search
 

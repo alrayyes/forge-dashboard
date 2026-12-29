@@ -8,6 +8,7 @@ import {
   resetForgeCapabilities,
 } from '#lib/forges.js';
 import ScheduledRuns from './ScheduledRuns.svelte';
+import { resetScheduledReruns } from './scheduled-rerun.svelte.js';
 import {
   DEFAULT_SCHEDULE_FILTER,
   type ScheduledRead,
@@ -75,6 +76,8 @@ const fresh = row({
 
 let answer: () => Promise<Response>;
 let reads = 0;
+const posts: { url: string; body: unknown }[] = [];
+let rerunAnswer: () => Response;
 
 const serve = (read: Partial<ScheduledRead>) => {
   answer = () =>
@@ -82,9 +85,16 @@ const serve = (read: Partial<ScheduledRead>) => {
 };
 
 beforeEach(async () => {
+  resetScheduledReruns();
+  posts.length = 0;
+  rerunAnswer = () => new Response(null, { status: 204 });
   reads = 0;
   serve({ workflows: [failing, passing, fresh] });
-  window.fetch = (() => {
+  window.fetch = ((input: string, init?: RequestInit) => {
+    if (init?.method === 'POST') {
+      posts.push({ url: input, body: JSON.parse(String(init.body)) });
+      return Promise.resolve(rerunAnswer());
+    }
     reads += 1;
     return answer();
   }) as unknown as typeof fetch;
@@ -515,3 +525,80 @@ test.each(['light', 'dark'])(
     }
   },
 );
+
+const rerunnable = row({ ...failing, rerun: { runId: 2, available: true } });
+const act = () => rows()[0].querySelector<HTMLElement>('.sched-act > *');
+
+test('a failed run that can be rerun is rerun from its row', async () => {
+  serve({ workflows: [rerunnable] });
+  await draw();
+  await expect.poll(() => flat(act())).toContain('Rerun failed checks');
+  expect(flat(act())).toContain('Nightly tests in acme/shop');
+
+  act()?.click();
+  await expect.poll(() => flat(act())).toContain('Rerun queued');
+  expect(posts).toEqual([
+    {
+      url: '/api/v1/scheduled-workflows/rerun-checks',
+      body: { forge: 'github', fullName: 'acme/shop', workflow: 'nightly.yml' },
+    },
+  ]);
+  expect(act()?.getAttribute('aria-disabled')).toBe('true');
+  expect(flat(document.querySelector('.sched > [role="status"]'))).toBe(
+    'Rerun queued for Nightly tests in acme/shop.',
+  );
+  act()?.click();
+  expect(posts).toHaveLength(1);
+});
+
+test('a refused rerun says why on the row and can be tried again', async () => {
+  serve({ workflows: [rerunnable] });
+  rerunAnswer = () =>
+    Response.json(
+      { code: 'permission', message: 'Its connection may not rerun checks.' },
+      { status: 403 },
+    );
+  await draw();
+  await expect.poll(() => flat(act())).toContain('Rerun failed checks');
+  act()?.click();
+
+  await expect
+    .poll(() => flat(rows()[0].querySelector('.status-area')))
+    .toContain('GitHub refused the rerun');
+  expect(flat(rows()[0])).toContain('Its connection may not rerun checks.');
+  expect(flat(act())).toContain('Rerun failed checks');
+  expect(act()?.getAttribute('aria-disabled')).toBe(null);
+});
+
+test('a run that can’t be rerun says why and opens the run', async () => {
+  const reason = 'GitHub can’t rerun a run older than 30 days.';
+  serve({
+    workflows: [
+      row({
+        ...failing,
+        rerun: { runId: 2, available: false, code: 'run_too_old', reason },
+      }),
+      row({
+        ...failing,
+        workflow: 'fork.yml',
+        name: 'Zed',
+        state: 'disabledFork',
+        rerun: {
+          runId: 2,
+          available: false,
+          code: 'workflow_disabled',
+          reason: 'The workflow is turned off.',
+        },
+      }),
+    ],
+  });
+  await draw();
+  await expect.poll(() => rows().length).toBe(2);
+  for (const [i, why] of [reason, 'The workflow is turned off.'].entries()) {
+    expect(flat(rows()[i])).toContain(why);
+    expect(rows()[i].querySelector('.sched-act button')).toBe(null);
+    const link = rows()[i].querySelector<HTMLAnchorElement>('.sched-act a');
+    expect(flat(link)).toContain('Open run');
+    expect(link?.href).toBe('https://example.test/run/2');
+  }
+});

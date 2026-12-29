@@ -5,6 +5,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import type { FailedDeployment } from '../../main-branches-deployed.js';
 import type { FailedScheduledRun } from '../../main-branches-scheduled.js';
+import { resetScheduledReruns } from '../../scheduled-runs/scheduled-rerun.svelte.js';
 import {
   type AccessChange,
   type ExpiringAccessToken,
@@ -1311,4 +1312,63 @@ test('the warning fills a region that was there, with Retry outside it', async (
   await page.getByRole('button', { name: 'Retry' }).click();
 
   expect(onretry).toHaveBeenCalledOnce();
+});
+
+test('a failed scheduled run that can be rerun is rerun from its line', async () => {
+  resetScheduledReruns();
+  const post = vi
+    .spyOn(window, 'fetch')
+    .mockResolvedValue(new Response(null, { status: 204 }));
+  const el = draw([], [], [], {
+    scheduled: [
+      scheduledRun('nightly.yml', { rerun: { runId: 9, available: true } }),
+    ],
+  });
+  const button = el.querySelector<HTMLButtonElement>('.needs-you-rerun');
+  expect(flat(button)).toBe('Rerun failed checks');
+  expect(button?.getAttribute('aria-label')).toBe(
+    'Rerun failed checks: scheduled run of nightly.yml in octo-demo/gadgets',
+  );
+
+  button?.click();
+  await expect.poll(() => flat(button)).toBe('Rerun queued');
+  expect(button?.getAttribute('aria-disabled')).toBe('true');
+  button?.click();
+  expect(post).toHaveBeenCalledTimes(1);
+});
+
+test('a refused rerun says why on the line', async () => {
+  resetScheduledReruns();
+  vi.spyOn(window, 'fetch').mockResolvedValue(
+    Response.json(
+      { code: 'permission', message: 'No permission.' },
+      { status: 403 },
+    ),
+  );
+  const el = draw([], [], [], {
+    scheduled: [
+      scheduledRun('nightly.yml', { rerun: { runId: 9, available: true } }),
+    ],
+  });
+  el.querySelector<HTMLButtonElement>('.needs-you-rerun')?.click();
+
+  await expect
+    .poll(() => flat(el.querySelector('li')))
+    .toContain('refused the rerun. No permission.');
+});
+
+test('a run that can’t be rerun has no button and says why', () => {
+  const el = draw([], [], [], {
+    scheduled: [
+      scheduledRun('nightly.yml', {
+        rerun: {
+          runId: 9,
+          available: false,
+          reason: 'The workflow is turned off.',
+        },
+      }),
+    ],
+  });
+  expect(el.querySelector('.needs-you-rerun')).toBeNull();
+  expect(flat(el.querySelector('li'))).toContain('The workflow is turned off.');
 });
