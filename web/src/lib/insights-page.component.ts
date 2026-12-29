@@ -2970,7 +2970,7 @@ test('the allowance card shows what is left for each account, with a bar', async
   expect(fill('demo-low').classList).toContain('warning');
   expect(fill('demo-last').classList).toContain('critical');
   expect(allowanceItem('demo-out').classList).toContain('exhausted');
-  expect(allowanceItem('demo-out').textContent).toContain('Used up.');
+  expect(allowanceItem('demo-out').textContent).toContain('Used up,');
   expect(allowanceItem('demo-out').textContent).toContain(
     '$0.00 of $12.00 left',
   );

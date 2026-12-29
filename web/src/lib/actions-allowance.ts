@@ -135,7 +135,7 @@ export function allowanceRow(account: AllowanceAccount): AllowanceRow {
       minutes,
       why:
         level === 'used-up'
-          ? 'Used up. Runs in private repositories stop unless the account pays for more.'
+          ? "Used up, counting Dependabot's free runs. With nothing left, runs in private repositories stop unless the account pays for more."
           : null,
       link: null,
     };

@@ -6,8 +6,8 @@ account the GitHub App is installed on. GitHub counts it in
 dollars. It isn't the API request budget in the card above.
 
 The bar turns amber under 20% left and red under 5%. At zero, the account gets a
-red box: runs in private repositories stop unless it pays for more. The minutes
-used this month are under the bar.
+red box: runs in private repositories stop unless it pays for more. Below it are
+the month's minutes.
 
 GitHub shows a personal account's use only to its owner, so that row has figures
 only when it's your [linked account](connect-github.md#link-your-account). With
@@ -51,7 +51,7 @@ A missing figure is never shown as zero.
 
 ## How the figure is worked out
 
-GitHub doesn't send what's left, so the server subtracts:
+GitHub doesn't send what's left:
 
 - The included amount comes from GitHub's
   [published amounts per plan](https://docs.github.com/en/billing/concepts/product-billing/github-actions).
@@ -67,12 +67,12 @@ GitHub doesn't send what's left, so the server subtracts:
   overstates what's left.
 - A reading is kept for 15 minutes; GitHub's report lags further.
 
-The same figures are served by `GET /api/v1/actions-allowance` and the
-`get_actions_allowance` MCP tool.
+`GET /api/v1/actions-allowance` and the `get_actions_allowance` MCP tool
+serve the same figures.
 
 ## The notification
 
 With **Included Actions use runs low** on, one
 [notification](turn-on-notifications.md) goes out when an account has less than
-20% left, once per month (UTC). No figure, no notice. The server checks every 6
-hours.
+20% left, once per month (UTC). It can fire early for the Dependabot reason. No
+figure, no notice. The server checks every 6 hours.

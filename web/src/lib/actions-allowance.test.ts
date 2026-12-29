@@ -42,7 +42,7 @@ describe('allowanceRow', () => {
 
   test('says why the board reads no further when nothing is left', () => {
     expect(allowanceRow(ok(0)).why).toBe(
-      'Used up. Runs in private repositories stop unless the account pays for more.',
+      "Used up, counting Dependabot's free runs. With nothing left, runs in private repositories stop unless the account pays for more.",
     );
   });
 
