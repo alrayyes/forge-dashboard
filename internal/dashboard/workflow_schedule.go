@@ -122,6 +122,10 @@ type StoredSchedule struct {
 	// TurnedOnAt is when a read last found the workflow turned on again, zero
 	// while none has.
 	TurnedOnAt time.Time
+	// Delivered is the newest finished scheduled run heard of, which a
+	// delivery can bring before a read does. Zero when none is kept.
+	DeliveredRunID         int64
+	DeliveredRunFinishedAt time.Time
 }
 
 // ScheduleStore keeps what a ScheduleLister read.

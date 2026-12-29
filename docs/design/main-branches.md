@@ -798,9 +798,9 @@ stays when a slower full refresh that began before it finishes.
 A row's status can miss a failed scheduled run: Forgejo posts no commit status
 for one, and on GitHub it only counts while its commit is the newest. So the
 server keeps each workflow's newest finished scheduled run itself. A row lists the
-failed ones under `scheduledFailures`: the workflow's file name, the run's
-page, its commit and when it finished. The Needs you page draws each entry as a
-line.
+failed ones under `scheduledFailures`: the workflow's file name and its `name`
+(the file name while that isn't known), the run's page, its commit and when it
+finished. The Needs you page draws each entry as a line.
 
 Each entry can be hidden like the other Needs you items, under the kind
 `scheduledFailure`. The hide names the streak of failures, dated from the first
@@ -823,6 +823,24 @@ The server learns of these runs without a request of its own. Both forges send
 a delivery when a run finishes, and on Forgejo the runs list a row's read
 already fetches holds them too. GitHub's only source is the webhook, so a
 GitHub repository without one reports none.
+
+A schedule can also stop starting runs. A row lists those workflows under
+`missedSchedules`: the file name, name, page and state, when a schedule last
+started it, the first due time since, how many due times there have been, and
+whether it can be run by hand. A run is missed once it is two hours late. The
+server counts due times up to the last read of the workflow's runs, and a workflow
+that is turned off, or whose runs couldn't be read, lists none. A finished
+scheduled run that a delivery brings before the next read ends the line.
+
+These come from the scheduled workflows the server already collects in the
+background, so they cost no request of their own. A pass of that collection
+republishes when it changed something a row lists, and a stream says
+`needsYou`.
+
+A missed line is hidden under the kind `missedSchedule`. The hide names the
+newest run seen of the workflow, so later due times in the same gap stay hidden,
+and so does a forge dropping that run from its history. It ends when the next
+scheduled run starts. A miss after that run shows again.
 
 ### Forgejo polling
 

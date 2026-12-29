@@ -7108,9 +7108,9 @@ paths:
             arrived or was published, when a deploy key, collaborator or public repository
             was added or undone, when a package version was published or deleted, and when the first GitHub repositories
             reach a connection that started without any. It is also sent when the
-            failed scheduled runs the rows list change; the changed rows follow
-            as `subject` events, so GET /api/v1/main-branches needn't be read for
-            them.
+            failed or missed scheduled runs the rows list change; the changed rows
+            follow as `subject` events, so GET /api/v1/main-branches needn't be
+            read for them.
           content:
             text/event-stream:
               schema:
@@ -8297,11 +8297,11 @@ paths:
       summary: Hide items from Needs you
       description: |
         Hides leaked secrets, vulnerability reports, offline runners, failed
-        deployments, access changes, failing push mirrors and failed scheduled
-        runs. Nothing is sent to a forge. A hidden item is still listed by its own
-        endpoint, marked `hidden`, so a client can offer a Restore. Failed
-        deployments and failed scheduled runs are listed on the rows of GET
-        /api/v1/main-branches.
+        deployments, access changes, failing push mirrors and failed and missed
+        scheduled runs. Nothing is sent to a forge. A hidden item is still listed
+        by its own endpoint, marked `hidden`, so a client can offer a Restore.
+        Failed deployments and failed and missed scheduled runs are listed on the
+        rows of GET /api/v1/main-branches.
 
         With `days`, the hide ends by itself that many days from now. Without it
         the item stays hidden until `POST /api/v1/needs-you/unhide`. A repeat call
@@ -14058,7 +14058,7 @@ components:
       description: |
         The `data` of a `needsYou` event on the dashboard stream: something under
         Needs you changed, such as the secret scanning alerts, the vulnerability
-        reports or the failed scheduled runs. It is empty, so the stream holds
+        reports or the failed and missed scheduled runs. It is empty, so the stream holds
         nothing about any of them.
       type: object
       additionalProperties: false
@@ -17618,7 +17618,8 @@ components:
         ignored repos, drafts and hidden pull requests whatever `includeDrafts`
         and `includeHidden` ask for. Always present, with zeros when there is
         nothing. Main branches aren't counted: a client counts the rows,
-        apart from the failed runs and deployments in `needsYou`.
+        apart from the failed runs, missed scheduled runs and deployments in
+        `needsYou`.
         `leakedSecrets` is the one fact about them: how many open leaked
         secrets the followed repositories have, for the key on the Branches
         link. It is a count only; the alerts are served to a signed-in session
