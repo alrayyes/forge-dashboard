@@ -39,6 +39,23 @@ describe('splitReleases', () => {
     expect(older).toEqual({ releases: all.slice(20) });
   });
 
+  // The page reads the project from a GitHub release, which the newest twenty
+  // may not hold.
+  test('names an older GitHub release when none of the newest is one', () => {
+    const url = 'https://github.com/o/r/releases/tag/v1.0.0';
+    const all = releases(23);
+    all[22] = { ...all[22], url };
+    expect(splitReleases(all).first.projectRelease).toBe(url);
+  });
+
+  test('names none when one of the newest is on GitHub', () => {
+    const all = releases(23).map((r) => ({
+      ...r,
+      url: 'https://github.com/o/r/releases/tag/v1.0.0',
+    }));
+    expect(splitReleases(all).first.projectRelease).toBeUndefined();
+  });
+
   test('leaves the older file empty for a short history', () => {
     const { first, older } = splitReleases(releases(2));
     expect(first.total).toBe(2);
