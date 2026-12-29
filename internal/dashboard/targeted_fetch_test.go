@@ -70,7 +70,7 @@ type targetFixture struct {
 	agg   *dashboard.Aggregator
 }
 
-func newTargetFixture(t *testing.T) *targetFixture {
+func newTargetFixture(t *testing.T, opts ...dashboard.AggregatorOption) *targetFixture {
 	t.Helper()
 
 	clock := newFakeTimers()
@@ -86,7 +86,8 @@ func newTargetFixture(t *testing.T) *targetFixture {
 		{Forge: dashboard.ForgeGitHub, Repo: tfRepo, Number: 7, Title: "seven"},
 		{Forge: dashboard.ForgeGitHub, Repo: tfRepo, Number: 8, Title: "eight"},
 	}
-	agg := dashboard.NewAggregator([]dashboard.Source{src}, dashboard.WithClock(clock.Now), dashboard.WithDebounceTimer(clock.After))
+	opts = append(opts, dashboard.WithClock(clock.Now), dashboard.WithDebounceTimer(clock.After))
+	agg := dashboard.NewAggregator([]dashboard.Source{src}, opts...)
 	agg.Refresh(t.Context())
 	require.Len(t, agg.Get().PullRequests, 4)
 

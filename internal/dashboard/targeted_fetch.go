@@ -105,7 +105,15 @@ func (q *targetQueue) take(key string) repoTargets {
 // hold as any webhook fetch.
 func (a *Aggregator) RefreshTargetedDebounced(ctx context.Context, c RepoChange, owner, name string, attrs ...any) bool {
 	refresher := a.repoRefresherFor(c.Forge)
-	if refresher == nil || c.Unfiltered || c.Relisted || len(c.Facts) == 0 {
+	if refresher == nil {
+		return false
+	}
+	// Before anything that leaves the delivery to a whole-repository read, which
+	// can come too soon just the same.
+	if c.QueueMoved && a.pendingRefresherFor(c.Forge) != nil {
+		a.rereadQueue(ctx, c, owner, name, attrs)
+	}
+	if c.Unfiltered || c.Relisted || len(c.Facts) == 0 {
 		return false
 	}
 	refs, branch, ok := a.wanted(c, refresher)
@@ -120,9 +128,6 @@ func (a *Aggregator) RefreshTargetedDebounced(ctx context.Context, c RepoChange,
 
 	key := string(c.Forge) + "/" + c.Repo
 	a.targets.want(key, refs, branch)
-	if c.QueueMoved && a.pendingRefresherFor(c.Forge) != nil {
-		a.rereadQueue(ctx, c.Forge, owner, name, c.Repo, refs, attrs)
-	}
 
 	return a.debounce.Submit(ctx, key, a.dueRepo(ctx, c.Forge, owner, name, c.Repo, attrs))
 }
