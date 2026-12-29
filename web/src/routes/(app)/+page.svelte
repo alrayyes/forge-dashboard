@@ -1,5 +1,14 @@
 <script lang="ts">
   import { onDestroy, onMount, tick, untrack } from "svelte";
+  import { afterNavigate } from "$app/navigation";
+  import {
+    DEFAULT_SCHEDULE_FILTER,
+    type ScheduleFilter,
+    ScheduledRuns,
+    scheduleFilterFrom,
+    scheduleFilterTo,
+  } from "#lib/scheduled-runs/index.js";
+  import Tabs from "#lib/Tabs.svelte";
   import {
     forgeLabelOf,
     forgeIds,
@@ -940,6 +949,8 @@
       }
       forcing = false;
       await load(false, true);
+      // The scheduled runs are a read of their own.
+      scheduledReads += 1;
     } catch (err) {
       forcing = false;
       // With no rows the read-failure alert already says it.
@@ -1000,8 +1011,44 @@
     // cookie is shared, so start from it and change only this page's group.
     if (document.cookie.includes("forge-board-filters="))
       saved = { ...readCookieState(), branches: {} };
-    saved.branches = { ...filterToState(filter), sort };
+    saved.branches = {
+      ...filterToState(filter),
+      sort,
+      ...scheduleFilterTo(scheduled),
+    };
     saveState(saved, freeText ? "title" : undefined);
+  }
+  // The Scheduled runs tab saves beside the branches' filters.
+  let scheduled = $state.raw<ScheduleFilter>(DEFAULT_SCHEDULE_FILTER);
+  let scheduledReads = $state(0);
+  function setScheduled(next: ScheduleFilter) {
+    const before = scheduleFilterTo(scheduled);
+    const after = scheduleFilterTo(next);
+    const changed = Object.keys(after).filter((k) => after[k] !== before[k]);
+    scheduled = next;
+    save(changed, changed.join() === "scheduledSearch");
+  }
+
+  // The address picks the tab, so a link can open Scheduled runs. The
+  // prerendered page has no address, so it draws Branches.
+  const TABS = [
+    { id: "branches", label: "Branches" },
+    { id: "scheduled", label: "Scheduled runs" },
+  ];
+  let tab = $state("branches");
+  const readTab = () =>
+    (tab = window.location.hash === "#scheduled" ? "scheduled" : "branches");
+  // The app's own links change the address without a hashchange event.
+  afterNavigate(readTab);
+  onMount(() => {
+    readTab();
+    window.addEventListener("hashchange", readTab);
+    return () => window.removeEventListener("hashchange", readTab);
+  });
+  function selectTab(id: string) {
+    if (id === tab) return;
+    history.pushState(history.state, "", `#${id}`);
+    readTab();
   }
   function setStatus(status: StatusPill) {
     filter.status = status;
@@ -1364,6 +1411,7 @@
     saved = loadState();
     filter = filterFromState(saved.branches);
     sort = mainSortFrom(saved.branches?.sort);
+    scheduled = scheduleFilterFrom(saved.branches);
     page = currentPage();
     tapped = parseTapTarget(window.location.search);
     // The cookie painted the page; the server copy is what a second browser
@@ -1373,6 +1421,7 @@
       applyServerState(saved, got);
       filter = filterFromState(saved.branches);
       sort = mainSortFrom(saved.branches?.sort);
+      scheduled = scheduleFilterFrom(saved.branches);
       // An edit made while the copy loaded went out on top of the cookie's
       // values; save the merged state so the server keeps the rest too.
       if (hasTouched()) saveState(saved);
@@ -1417,12 +1466,17 @@
 </script>
 
 <svelte:head>
-  <title>Main branches — Forge Board</title>
+  <title>
+    {tab === "scheduled" ? "Scheduled runs" : "Main branches"} — Forge Board
+  </title>
   <meta
     name="description"
     content="The CI status of every tracked repository's default branch, newest commit first."
   />
   <style>
+    .mb-tab {
+      padding-top: 16px;
+    }
     .mb-wrap {
       max-width: var(--wrap-max);
       margin: 0 auto;
@@ -1926,6 +1980,19 @@
   <!-- The heading and the live control are the panel's first row (#5896).
        While the search and filters have not drawn yet it is a panel of its own;
        once they have, it is the top of theirs. -->
+  {#snippet liveControl()}
+    <LiveControl
+      forges={healthFacts(data?.forges, data?.generatedAt)}
+      shared={dashboardRead.data?.sharedFailure}
+      freshness={connection.freshness}
+      {paused}
+      updatedAt={pending ? null : (data?.generatedAt ?? null)}
+      onpause={togglePause}
+      onrefresh={forceRefresh}
+      {refreshing}
+      locked={cooling}
+    />
+  {/snippet}
   {#snippet header(listed: boolean)}
     <SectionHeader heading="Main branches" class="mb-header">
       {#snippet controls()}
@@ -1934,24 +2001,10 @@
             <strong>{result.number}</strong>{result.rest}
           </p>
         {/if}
-        <LiveControl
-          forges={healthFacts(data?.forges, data?.generatedAt)}
-          shared={dashboardRead.data?.sharedFailure}
-          freshness={connection.freshness}
-          {paused}
-          updatedAt={pending ? null : (data?.generatedAt ?? null)}
-          onpause={togglePause}
-          onrefresh={forceRefresh}
-          {refreshing}
-          locked={cooling}
-        />
+        {@render liveControl()}
       {/snippet}
     </SectionHeader>
   {/snippet}
-  {#if !barShown}
-    <div class="mb-panel">{@render header(false)}</div>
-  {/if}
-
   <!-- Always mounted, so it is empty before it speaks and is announced when
        filled. -->
   <span
@@ -1994,622 +2047,674 @@
   >
     {redrawFailed ? REDRAW_NOTE : ""}
   </p>
-  {#if pending}
-    <div class="list-region" aria-busy="true">
-      <ListSkeleton />
-    </div>
-  {:else if loading}
-    <p class="mb-loading" role="status">Loading the main branches…</p>
-  {:else if failure}
-    <ReadFailureAlert message={failure} onretry={retry} />
-  {:else if data}
-    {#if startingRows.length > 0}
-      <div class="mb-banner" role="status" data-testid="starting-banner">
-        <p>{startingRowsBanner(startingRows, data.forges ?? [])}</p>
-      </div>
-    {/if}
-    {#if staleRows.length > 0}
-      <div class="mb-banner" role="status" data-testid="stale-banner">
-        <p>
-          {staleRows.length === 1
-            ? "1 repository shows"
-            : `${staleRows.length} repositories show`} the last known status because
-          their forge can't be read right now{staleSince
-            ? ` (last read ${formatTime(staleSince)})`
-            : ""}. Those rows are marked stale.
-        </p>
-      </div>
-    {/if}
-
-    {#each permissionNotices as account (`${account.forge}/${account.account}`)}
-      <PermissionsNotice
-        {account}
-        ondismiss={() => dismissPermissions(account)}
-      />
-    {/each}
-
-    {#each advisoryNotices as notice (notice.forge)}
-      <AdvisoriesNotice forge={notice.forge} reason={notice.reason} />
-    {/each}
-
-    {#if branchesAwaitingFlag(firstRefresh.settled, counts.total)}
-      <p class="mb-loading" data-testid="branches-awaiting-flag">
-        Loading the main branches…
-      </p>
-    {:else if counts.total === 0}
-      {#if data?.forges.length === 0}
-        <div data-testid="no-repos"><NoForgeConnected /></div>
-      {:else}
-        <div class="mb-empty" data-testid="no-repos">
-          <p>No repositories are tracked yet.</p>
-        </div>
-      {/if}
-    {:else}
-      {#if allGreen}
-        <div class="mb-note good" data-testid="all-green">
-          <p>Every default branch is passing.</p>
-        </div>
-      {/if}
-
-      <PollingOnlyNotice
-        id="mb-polling"
-        count={pollingCount}
-        pressed={onlyPolling}
-        onpress={() => (onlyPolling = !onlyPolling)}
-      />
-
-      <div class="filter-bar mb-bar folds" {@attach wireFilterSheet}>
-        {@render header(true)}
-        <!-- The search leads the bar, as on the list pages (#5870). -->
-        <div class="filter-bar-top">
-          <span class="filter-group-label bar-label" aria-hidden="true">
-            Search
-          </span>
-          <span class="search-wrap">
-            <input
-              type="search"
-              id="mb-search"
-              class="mb-search col-filter filter-field"
-              aria-label="Search repos, commit messages, authors, jobs"
-              aria-keyshortcuts="/"
-              placeholder="Search repos, commit messages, authors, jobs"
-              value={filter.query}
-              oninput={setQuery}
-              bind:this={searchBox}
-            />
-            <kbd class="search-hint keyboard-only" aria-hidden="true">/</kbd>
-            <button
-              type="button"
-              class="search-clear"
-              aria-label="Clear search"
-              aria-controls="mb-search"
-              bind:this={searchClear}
-            >
-              <svg
-                viewBox="0 0 16 16"
-                width="14"
-                height="14"
-                aria-hidden="true"
-              >
-                <path
-                  d="M4 4l8 8M12 4l-8 8"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.75"
-                  stroke-linecap="round"
-                />
-              </svg>
-            </button>
-          </span>
-          <div class="board-sorting">
-            <SortSelect
-              id="mb-sort-select"
-              noun="branches"
-              options={MAIN_SORT_OPTIONS}
-              value={sort}
-              onchange={setSort}
-            />
-          </div>
-          <SearchActions
-            clear={{
-              disabled: !isFiltered(filter) && !onlyPolling,
-              onclick: clearFilters,
-            }}
+  <Tabs label="Branches" tabs={TABS} selected={tab} onselect={selectTab}>
+    {#snippet panel(id)}
+      <div class="mb-tab">
+        {#if id === "scheduled"}
+          <ScheduledRuns
+            saved={scheduled}
+            onfilter={setScheduled}
+            forges={healthFacts(data?.forges, data?.generatedAt)}
+            live={liveControl}
+            {paused}
+            refreshed={scheduledReads}
           />
-        </div>
-        <!-- On a phone these move into the Filters sheet while it is open. -->
-        <div class="filter-controls" id="filter-controls">
-          <FilterGroup label="Show" id="mb-needs">
-            <FilterPill
-              hidden={groups.needs.shared !== undefined}
-              pressed={groups.needs.pressed("all")}
-              onclick={() => setNeeds("all")}
-            >
-              All
-            </FilterPill>
-            <FilterPill
-              pressed={groups.needs.pressed("you")}
-              count={chips.needs.you}
-              noMatch={chips.needs.you === 0 && !groups.needs.pressed("you")}
-              onclick={() => groups.needs.press("you", setNeeds)}
-            >
-              Needs you
-            </FilterPill>
-          </FilterGroup>
-          <StatusPills
-            offered={statusOffered}
-            counts={chips.status}
-            status={filter.status}
-            shared={groups.status.shared}
-            onselect={setStatus}
-          />
-          <FilterGroup
-            label="Forge"
-            id="mb-forge"
-            hidden={configuredForges.length < 2}
-          >
-            <FilterPill
-              hidden={groups.forge.shared !== undefined}
-              pressed={groups.forge.pressed("all")}
-              onclick={() => setForge("all")}
-            >
-              All
-            </FilterPill>
-            {#each configuredForges as forge (forge)}
-              <FilterPill
-                {forge}
-                pressed={groups.forge.pressed(forge)}
-                count={chips.forge[forge]}
-                noMatch={chips.forge[forge] === 0 &&
-                  !groups.forge.pressed(forge)}
-                onclick={() => groups.forge.press(forge, setForge)}
-              >
-                {forgeLabelOf(forge)}
-              </FilterPill>
-            {/each}
-          </FilterGroup>
-          <FilterGroup label="Alerts" id="mb-advisories">
-            <FilterPill
-              hidden={groups.advisories.shared !== undefined}
-              pressed={groups.advisories.pressed("all")}
-              onclick={() => setAdvisories("all")}
-            >
-              Any
-            </FilterPill>
-            {#each [["leaked", "Leaked secret"], ["has", "Has alerts"], ["none", "No alerts"]] as const as [key, label] (key)}
-              <FilterPill
-                pressed={groups.advisories.pressed(key)}
-                count={chips.advisories[key]}
-                noMatch={!advisoryOffered.has(key)}
-                onclick={() => groups.advisories.press(key, setAdvisories)}
-              >
-                {label}
-              </FilterPill>
-            {/each}
-            <FilterPill
-              status="unknown"
-              pressed={groups.advisories.pressed("unknown")}
-              count={chips.advisories.unknown}
-              noMatch={!advisoryOffered.has("unknown")}
-              onclick={() => groups.advisories.press("unknown", setAdvisories)}
-            >
-              Unknown
-            </FilterPill>
-          </FilterGroup>
-          <FilterGroup label="Release" id="mb-release">
-            <FilterPill
-              hidden={groups.release.shared !== undefined}
-              pressed={groups.release.pressed("all")}
-              onclick={() => setRelease("all")}
-            >
-              Any
-            </FilterPill>
-            <FilterPill
-              pressed={groups.release.pressed("unreleased")}
-              count={chips.release.unreleased}
-              noMatch={chips.release.unreleased === 0 &&
-                filter.release !== "unreleased"}
-              onclick={() => groups.release.press("unreleased", setRelease)}
-            >
-              Unreleased work
-            </FilterPill>
-            <FilterPill
-              pressed={groups.release.pressed("failed")}
-              count={chips.release.failed}
-              noMatch={chips.release.failed === 0 &&
-                filter.release !== "failed"}
-              onclick={() => groups.release.press("failed", setRelease)}
-            >
-              Failed deployment
-            </FilterPill>
-          </FilterGroup>
-          <!-- Drawn once the packages are read, and then stays put. -->
-          {#if packages}
-            <FilterGroup label="Package" id="mb-package">
-              <FilterPill
-                hidden={groups.package.shared !== undefined}
-                pressed={groups.package.pressed("all")}
-                onclick={() => setPackage("all")}
-              >
-                Any
-              </FilterPill>
-              {#each packageTypes as type (type)}
-                {const count = $derived(chips.package.types[type] ?? 0)}
-                <FilterPill
-                  pressed={groups.package.pressed(type)}
-                  {count}
-                  noMatch={count === 0 && filter.package !== type}
-                  onclick={() => groups.package.press(type, setPackage)}
-                >
-                  {type}
-                </FilterPill>
-              {/each}
-              <FilterPill
-                pressed={groups.package.pressed("none")}
-                count={chips.package.none}
-                noMatch={chips.package.none === 0 && filter.package !== "none"}
-                onclick={() => groups.package.press("none", setPackage)}
-              >
-                None
-              </FilterPill>
-            </FilterGroup>
+        {:else}
+          {#if !barShown}
+            <div class="mb-panel">{@render header(false)}</div>
           {/if}
-          <span class="filter-group-label bar-label" aria-hidden="true">
-            Narrow to
-          </span>
-          <div class="sheet-field">
-            <span class="sheet-field-label" aria-hidden="true">Author</span>
-            <div id="mb-author-filter" {@attach wireAuthors}></div>
-          </div>
-          <DateFilters
-            filters={[["committed", "Committed"]]}
-            value={filter.committed || groups.committed}
-            offered={ages}
-            onchange={setCommitted}
-          />
-        </div>
-        <span
-          class="sr-only"
-          role="status"
-          aria-live="polite"
-          aria-atomic="true"
-        >
-          {resultNote}
-        </span>
-      </div>
-      <FilterSheet />
+          {#if pending}
+            <div class="list-region" aria-busy="true">
+              <ListSkeleton />
+            </div>
+          {:else if loading}
+            <p class="mb-loading" role="status">Loading the main branches…</p>
+          {:else if failure}
+            <ReadFailureAlert message={failure} onretry={retry} />
+          {:else if data}
+            {#if startingRows.length > 0}
+              <div
+                class="mb-banner"
+                role="status"
+                data-testid="starting-banner"
+              >
+                <p>{startingRowsBanner(startingRows, data.forges ?? [])}</p>
+              </div>
+            {/if}
+            {#if staleRows.length > 0}
+              <div class="mb-banner" role="status" data-testid="stale-banner">
+                <p>
+                  {staleRows.length === 1
+                    ? "1 repository shows"
+                    : `${staleRows.length} repositories show`} the last known status
+                  because their forge can't be read right now{staleSince
+                    ? ` (last read ${formatTime(staleSince)})`
+                    : ""}. Those rows are marked stale.
+                </p>
+              </div>
+            {/if}
 
-      <EmptyResults
-        class="mb-no-match"
-        data-testid="no-match"
-        empty={visible.length === 0}
-        view={emptyText}
-      />
-      {#if visible.length > 0}
-        <ul
-          class="mb-list"
-          aria-label="Default branches"
-          {@attach openMarkedCuts}
-        >
-          {#each shown.rows as b (rowKey(b))}
-            {const adv = $derived(advisoryPill(b.advisories))}
-            {const leaked = $derived(
-              secretsOf(secretAlerts, b.forge, b.fullName),
-            )}
-            {const reported = $derived(
-              reportsOf(vulnerabilityReports, b.forge, b.fullName),
-            )}
-            {const scanned = $derived(
-              codeAlertsOf(codeAlerts, b.forge, b.fullName),
-            )}
-            {const pillText = $derived(
-              alertPillText(
-                {
-                  secrets: leaked.length,
-                  reports: reported.length,
-                  code: scanned.length,
-                },
-                adv?.text,
-              ),
-            )}
-            {const model = $derived(branchRowModel(b))}
-            <li
-              class="mb-row"
-              data-testid="main-branch-row"
-              data-status={b.status}
-            >
-              <div class="ci-slot mb-status" data-status={b.status}>
-                {#if model}
-                  <!-- The pull request pages' own pill: a native button that
+            {#each permissionNotices as account (`${account.forge}/${account.account}`)}
+              <PermissionsNotice
+                {account}
+                ondismiss={() => dismissPermissions(account)}
+              />
+            {/each}
+
+            {#each advisoryNotices as notice (notice.forge)}
+              <AdvisoriesNotice forge={notice.forge} reason={notice.reason} />
+            {/each}
+
+            {#if branchesAwaitingFlag(firstRefresh.settled, counts.total)}
+              <p class="mb-loading" data-testid="branches-awaiting-flag">
+                Loading the main branches…
+              </p>
+            {:else if counts.total === 0}
+              {#if data?.forges.length === 0}
+                <div data-testid="no-repos"><NoForgeConnected /></div>
+              {:else}
+                <div class="mb-empty" data-testid="no-repos">
+                  <p>No repositories are tracked yet.</p>
+                </div>
+              {/if}
+            {:else}
+              {#if allGreen}
+                <div class="mb-note good" data-testid="all-green">
+                  <p>Every default branch is passing.</p>
+                </div>
+              {/if}
+
+              <PollingOnlyNotice
+                id="mb-polling"
+                count={pollingCount}
+                pressed={onlyPolling}
+                onpress={() => (onlyPolling = !onlyPolling)}
+              />
+
+              <div class="filter-bar mb-bar folds" {@attach wireFilterSheet}>
+                {@render header(true)}
+                <!-- The search leads the bar, as on the list pages (#5870). -->
+                <div class="filter-bar-top">
+                  <span class="filter-group-label bar-label" aria-hidden="true">
+                    Search
+                  </span>
+                  <span class="search-wrap">
+                    <input
+                      type="search"
+                      id="mb-search"
+                      class="mb-search col-filter filter-field"
+                      aria-label="Search repos, commit messages, authors, jobs"
+                      aria-keyshortcuts="/"
+                      placeholder="Search repos, commit messages, authors, jobs"
+                      value={filter.query}
+                      oninput={setQuery}
+                      bind:this={searchBox}
+                    />
+                    <kbd class="search-hint keyboard-only" aria-hidden="true">
+                      /
+                    </kbd>
+                    <button
+                      type="button"
+                      class="search-clear"
+                      aria-label="Clear search"
+                      aria-controls="mb-search"
+                      bind:this={searchClear}
+                    >
+                      <svg
+                        viewBox="0 0 16 16"
+                        width="14"
+                        height="14"
+                        aria-hidden="true"
+                      >
+                        <path
+                          d="M4 4l8 8M12 4l-8 8"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.75"
+                          stroke-linecap="round"
+                        />
+                      </svg>
+                    </button>
+                  </span>
+                  <div class="board-sorting">
+                    <SortSelect
+                      id="mb-sort-select"
+                      noun="branches"
+                      options={MAIN_SORT_OPTIONS}
+                      value={sort}
+                      onchange={setSort}
+                    />
+                  </div>
+                  <SearchActions
+                    clear={{
+                      disabled: !isFiltered(filter) && !onlyPolling,
+                      onclick: clearFilters,
+                    }}
+                  />
+                </div>
+                <!-- On a phone these move into the Filters sheet while it is open. -->
+                <div class="filter-controls" id="filter-controls">
+                  <FilterGroup label="Show" id="mb-needs">
+                    <FilterPill
+                      hidden={groups.needs.shared !== undefined}
+                      pressed={groups.needs.pressed("all")}
+                      onclick={() => setNeeds("all")}
+                    >
+                      All
+                    </FilterPill>
+                    <FilterPill
+                      pressed={groups.needs.pressed("you")}
+                      count={chips.needs.you}
+                      noMatch={chips.needs.you === 0 &&
+                        !groups.needs.pressed("you")}
+                      onclick={() => groups.needs.press("you", setNeeds)}
+                    >
+                      Needs you
+                    </FilterPill>
+                  </FilterGroup>
+                  <StatusPills
+                    offered={statusOffered}
+                    counts={chips.status}
+                    status={filter.status}
+                    shared={groups.status.shared}
+                    onselect={setStatus}
+                  />
+                  <FilterGroup
+                    label="Forge"
+                    id="mb-forge"
+                    hidden={configuredForges.length < 2}
+                  >
+                    <FilterPill
+                      hidden={groups.forge.shared !== undefined}
+                      pressed={groups.forge.pressed("all")}
+                      onclick={() => setForge("all")}
+                    >
+                      All
+                    </FilterPill>
+                    {#each configuredForges as forge (forge)}
+                      <FilterPill
+                        {forge}
+                        pressed={groups.forge.pressed(forge)}
+                        count={chips.forge[forge]}
+                        noMatch={chips.forge[forge] === 0 &&
+                          !groups.forge.pressed(forge)}
+                        onclick={() => groups.forge.press(forge, setForge)}
+                      >
+                        {forgeLabelOf(forge)}
+                      </FilterPill>
+                    {/each}
+                  </FilterGroup>
+                  <FilterGroup label="Alerts" id="mb-advisories">
+                    <FilterPill
+                      hidden={groups.advisories.shared !== undefined}
+                      pressed={groups.advisories.pressed("all")}
+                      onclick={() => setAdvisories("all")}
+                    >
+                      Any
+                    </FilterPill>
+                    {#each [["leaked", "Leaked secret"], ["has", "Has alerts"], ["none", "No alerts"]] as const as [key, label] (key)}
+                      <FilterPill
+                        pressed={groups.advisories.pressed(key)}
+                        count={chips.advisories[key]}
+                        noMatch={!advisoryOffered.has(key)}
+                        onclick={() =>
+                          groups.advisories.press(key, setAdvisories)}
+                      >
+                        {label}
+                      </FilterPill>
+                    {/each}
+                    <FilterPill
+                      status="unknown"
+                      pressed={groups.advisories.pressed("unknown")}
+                      count={chips.advisories.unknown}
+                      noMatch={!advisoryOffered.has("unknown")}
+                      onclick={() =>
+                        groups.advisories.press("unknown", setAdvisories)}
+                    >
+                      Unknown
+                    </FilterPill>
+                  </FilterGroup>
+                  <FilterGroup label="Release" id="mb-release">
+                    <FilterPill
+                      hidden={groups.release.shared !== undefined}
+                      pressed={groups.release.pressed("all")}
+                      onclick={() => setRelease("all")}
+                    >
+                      Any
+                    </FilterPill>
+                    <FilterPill
+                      pressed={groups.release.pressed("unreleased")}
+                      count={chips.release.unreleased}
+                      noMatch={chips.release.unreleased === 0 &&
+                        filter.release !== "unreleased"}
+                      onclick={() =>
+                        groups.release.press("unreleased", setRelease)}
+                    >
+                      Unreleased work
+                    </FilterPill>
+                    <FilterPill
+                      pressed={groups.release.pressed("failed")}
+                      count={chips.release.failed}
+                      noMatch={chips.release.failed === 0 &&
+                        filter.release !== "failed"}
+                      onclick={() => groups.release.press("failed", setRelease)}
+                    >
+                      Failed deployment
+                    </FilterPill>
+                  </FilterGroup>
+                  <!-- Drawn once the packages are read, and then stays put. -->
+                  {#if packages}
+                    <FilterGroup label="Package" id="mb-package">
+                      <FilterPill
+                        hidden={groups.package.shared !== undefined}
+                        pressed={groups.package.pressed("all")}
+                        onclick={() => setPackage("all")}
+                      >
+                        Any
+                      </FilterPill>
+                      {#each packageTypes as type (type)}
+                        {const count = $derived(chips.package.types[type] ?? 0)}
+                        <FilterPill
+                          pressed={groups.package.pressed(type)}
+                          {count}
+                          noMatch={count === 0 && filter.package !== type}
+                          onclick={() => groups.package.press(type, setPackage)}
+                        >
+                          {type}
+                        </FilterPill>
+                      {/each}
+                      <FilterPill
+                        pressed={groups.package.pressed("none")}
+                        count={chips.package.none}
+                        noMatch={chips.package.none === 0 &&
+                          filter.package !== "none"}
+                        onclick={() => groups.package.press("none", setPackage)}
+                      >
+                        None
+                      </FilterPill>
+                    </FilterGroup>
+                  {/if}
+                  <span class="filter-group-label bar-label" aria-hidden="true">
+                    Narrow to
+                  </span>
+                  <div class="sheet-field">
+                    <span class="sheet-field-label" aria-hidden="true">
+                      Author
+                    </span>
+                    <div id="mb-author-filter" {@attach wireAuthors}></div>
+                  </div>
+                  <DateFilters
+                    filters={[["committed", "Committed"]]}
+                    value={filter.committed || groups.committed}
+                    offered={ages}
+                    onchange={setCommitted}
+                  />
+                </div>
+                <span
+                  class="sr-only"
+                  role="status"
+                  aria-live="polite"
+                  aria-atomic="true"
+                >
+                  {resultNote}
+                </span>
+              </div>
+              <FilterSheet />
+
+              <EmptyResults
+                class="mb-no-match"
+                data-testid="no-match"
+                empty={visible.length === 0}
+                view={emptyText}
+              />
+              {#if visible.length > 0}
+                <ul
+                  class="mb-list"
+                  aria-label="Default branches"
+                  {@attach openMarkedCuts}
+                >
+                  {#each shown.rows as b (rowKey(b))}
+                    {const adv = $derived(advisoryPill(b.advisories))}
+                    {const leaked = $derived(
+                      secretsOf(secretAlerts, b.forge, b.fullName),
+                    )}
+                    {const reported = $derived(
+                      reportsOf(vulnerabilityReports, b.forge, b.fullName),
+                    )}
+                    {const scanned = $derived(
+                      codeAlertsOf(codeAlerts, b.forge, b.fullName),
+                    )}
+                    {const pillText = $derived(
+                      alertPillText(
+                        {
+                          secrets: leaked.length,
+                          reports: reported.length,
+                          code: scanned.length,
+                        },
+                        adv?.text,
+                      ),
+                    )}
+                    {const model = $derived(branchRowModel(b))}
+                    <li
+                      class="mb-row"
+                      data-testid="main-branch-row"
+                      data-status={b.status}
+                    >
+                      <div class="ci-slot mb-status" data-status={b.status}>
+                        {#if model}
+                          <!-- The pull request pages' own pill: a native button that
                        opens the pipeline panel, the visible word leading the
                        name (WCAG 2.5.3). A poll changes only what is in the
                        button, so a click it lands in the middle of still
                        arrives, and focus, hover and the panel's way back to it
                        need no handing over. The warmer goes with the page. -->
-                  <span class="ci-host">
-                    <CiPill
-                      {model}
-                      onopen={(button) => openPipeline(b, button)}
-                      wire={(el) => intentOn(el, checkWarmer, () => rowKey(b))}
-                    />
-                  </span>
-                  <CiTally
-                    tally={model.tally}
-                    onopen={(button) => openPipeline(b, button)}
-                  />
-                {:else}
-                  <AttrChip
-                    name="mb-nopipe"
-                    icon="no-pipeline"
-                    label={STATUS_LABEL[b.status]}
-                  />
-                {/if}
-              </div>
-              <div class="mb-top">
-                <!-- The forge's logo leads the name, as the row's one forge
+                          <span class="ci-host">
+                            <CiPill
+                              {model}
+                              onopen={(button) => openPipeline(b, button)}
+                              wire={(el) =>
+                                intentOn(el, checkWarmer, () => rowKey(b))}
+                            />
+                          </span>
+                          <CiTally
+                            tally={model.tally}
+                            onopen={(button) => openPipeline(b, button)}
+                          />
+                        {:else}
+                          <AttrChip
+                            name="mb-nopipe"
+                            icon="no-pipeline"
+                            label={STATUS_LABEL[b.status]}
+                          />
+                        {/if}
+                      </div>
+                      <div class="mb-top">
+                        <!-- The forge's logo leads the name, as the row's one forge
                     cue, always: rows that lose it when a filter leaves one
                     forge look broken. Its name is the hidden text. A forge
                     with no logo keeps its tag. -->
-                <span class="mb-name">
-                  <span class="mb-forge" data-testid="main-branch-forge-mark">
-                    <ForgeMark
-                      forge={b.forge}
-                      size={18}
-                      alone
-                      label={forgeLabelOf(b.forge)}
-                    >
-                      <ForgeBadge forge={b.forge} />
-                    </ForgeMark>
-                  </span>
-                  <a
-                    id={repoLinkId(b)}
-                    class="mb-repo"
-                    href={b.url}
-                    title={b.fullName}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label="{b.fullName} (opens in a new tab)"
-                  >
-                    <Marked
-                      text={b.fullName}
-                      ranges={searchMarks(b.fullName, filter.query)}
-                    />
-                  </a>
-                </span>
-                <NeedsYouChip tone="red" label={branchMarkLabel(b)} />
-                {#if pollingKeys.has(rowKey(b))}<span
-                    class="mb-chip mb-polling"
-                    data-testid="polling-only-chip"
-                  >
-                    Polling only<a
-                      class="mb-polling-link"
-                      href="/settings.html#repositories"
-                    >
-                      See why in Settings<span class="sr-only">
-                        for {b.fullName}
-                      </span>
-                    </a>
-                  </span>{/if}
-                {#if rerunQueued(b)}<span
-                    class="mb-chip mb-rerun-queued"
-                    data-testid="rerun-queued-chip"
-                  >
-                    Rerun queued
-                  </span>{/if}
-                {#if isStale(b)}<span class="mb-chip mb-stale">stale</span>
-                  <InfoButton label="About stale {b.fullName}">
-                    {mainBranchClaim(
-                      b,
-                      b.staleSince ? formatTime(b.staleSince) : undefined,
-                    ).reason}
-                  </InfoButton>{/if}
-                {#if b.latestRelease && httpHref(b.latestRelease.url)}
-                  {const release = $derived(b.latestRelease)}
-                  <!-- A native button, as the CI pill is: it opens the
+                        <span class="mb-name">
+                          <span
+                            class="mb-forge"
+                            data-testid="main-branch-forge-mark"
+                          >
+                            <ForgeMark
+                              forge={b.forge}
+                              size={18}
+                              alone
+                              label={forgeLabelOf(b.forge)}
+                            >
+                              <ForgeBadge forge={b.forge} />
+                            </ForgeMark>
+                          </span>
+                          <a
+                            id={repoLinkId(b)}
+                            class="mb-repo"
+                            href={b.url}
+                            title={b.fullName}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label="{b.fullName} (opens in a new tab)"
+                          >
+                            <Marked
+                              text={b.fullName}
+                              ranges={searchMarks(b.fullName, filter.query)}
+                            />
+                          </a>
+                        </span>
+                        <NeedsYouChip tone="red" label={branchMarkLabel(b)} />
+                        {#if pollingKeys.has(rowKey(b))}<span
+                            class="mb-chip mb-polling"
+                            data-testid="polling-only-chip"
+                          >
+                            Polling only<a
+                              class="mb-polling-link"
+                              href="/settings.html#repositories"
+                            >
+                              See why in Settings<span class="sr-only">
+                                for {b.fullName}
+                              </span>
+                            </a>
+                          </span>{/if}
+                        {#if rerunQueued(b)}<span
+                            class="mb-chip mb-rerun-queued"
+                            data-testid="rerun-queued-chip"
+                          >
+                            Rerun queued
+                          </span>{/if}
+                        {#if isStale(b)}<span class="mb-chip mb-stale">
+                            stale
+                          </span>
+                          <InfoButton label="About stale {b.fullName}">
+                            {mainBranchClaim(
+                              b,
+                              b.staleSince
+                                ? formatTime(b.staleSince)
+                                : undefined,
+                            ).reason}
+                          </InfoButton>{/if}
+                        {#if b.latestRelease && httpHref(b.latestRelease.url)}
+                          {const release = $derived(b.latestRelease)}
+                          <!-- A native button, as the CI pill is: it opens the
                       release dialog, which carries the link to the forge. -->
-                  <RefChip
-                    icon="tag"
-                    text={release.tag}
-                    id={releaseTriggerId(b)}
-                    testid="main-branch-release"
-                    title={release.tag}
-                    haspopup
-                    label="Latest release {release.tag}, open details"
-                    onclick={() => openRelease(b)}
-                  />
-                  <PackagePill packages={packagePills(b, packages ?? [])} />
-                {/if}
-                {#if advisoryStateByForge[b.forge] === "partial" && advisoryRowUnreadable(b)}
-                  <span
-                    class="mb-advisory-cue"
-                    data-testid="main-branch-advisories-cue"
-                    role="img"
-                    aria-label={advisoryRowHint(b)}
-                  >
-                    <span aria-hidden="true">&#8211;</span>
-                  </span>
-                  {#if advisoryRowHint(b) !== "Advisories unknown"}
-                    <InfoButton
-                      label="About unknown advisories for {b.fullName}"
-                    >
-                      {advisoryRowHint(b)}
-                    </InfoButton>
-                  {/if}
-                {/if}
-                {#if leaked.length > 0 || reported.length > 0 || scanned.length > 0}
-                  <!-- One pill for the row: the leaked secrets first, then the
+                          <RefChip
+                            icon="tag"
+                            text={release.tag}
+                            id={releaseTriggerId(b)}
+                            testid="main-branch-release"
+                            title={release.tag}
+                            haspopup
+                            label="Latest release {release.tag}, open details"
+                            onclick={() => openRelease(b)}
+                          />
+                          <PackagePill
+                            packages={packagePills(b, packages ?? [])}
+                          />
+                        {/if}
+                        {#if advisoryStateByForge[b.forge] === "partial" && advisoryRowUnreadable(b)}
+                          <span
+                            class="mb-advisory-cue"
+                            data-testid="main-branch-advisories-cue"
+                            role="img"
+                            aria-label={advisoryRowHint(b)}
+                          >
+                            <span aria-hidden="true">&#8211;</span>
+                          </span>
+                          {#if advisoryRowHint(b) !== "Advisories unknown"}
+                            <InfoButton
+                              label="About unknown advisories for {b.fullName}"
+                            >
+                              {advisoryRowHint(b)}
+                            </InfoButton>
+                          {/if}
+                        {/if}
+                        {#if leaked.length > 0 || reported.length > 0 || scanned.length > 0}
+                          <!-- One pill for the row: the leaked secrets first, then the
                       reports, then the advisories. The words carry it, not the
                       colour. -->
-                  <button
-                    type="button"
-                    class="mb-advisory"
-                    data-tone={leaked.length > 0 ? "critical" : "high"}
-                    data-testid="main-branch-secrets"
-                    aria-haspopup="dialog"
-                    aria-label="{pillText} (opens the security alerts)"
-                    onclick={(e) => openAlerts(b, e.currentTarget)}
-                  >
-                    {pillText}
-                  </button>
-                {:else if adv}
-                  <!-- Severity is the word beside the count; the colour
+                          <button
+                            type="button"
+                            class="mb-advisory"
+                            data-tone={leaked.length > 0 ? "critical" : "high"}
+                            data-testid="main-branch-secrets"
+                            aria-haspopup="dialog"
+                            aria-label="{pillText} (opens the security alerts)"
+                            onclick={(e) => openAlerts(b, e.currentTarget)}
+                          >
+                            {pillText}
+                          </button>
+                        {:else if adv}
+                          <!-- Severity is the word beside the count; the colour
                       only echoes it. -->
-                  {#if advisoryPillOpensDialog(b.forge, adv)}
-                    <!-- A pill opens the list of the row's advisories here;
+                          {#if advisoryPillOpensDialog(b.forge, adv)}
+                            <!-- A pill opens the list of the row's advisories here;
                         each advisory there links on to the forge's page for it,
                         or to OSV's. -->
-                    <button
-                      type="button"
-                      class="mb-advisory"
-                      data-tone={adv.tone}
-                      data-testid="main-branch-advisories"
-                      title={adv.hint}
-                      {@attach (el) =>
-                        intentOn(el, advisoryWarmer, () => rowKey(b))}
-                      aria-haspopup="dialog"
-                      aria-label="{adv.text} (opens the advisories){adv.hint
-                        ? `. ${adv.hint}`
-                        : ''}"
-                      onclick={(e) => {
-                        openAlerts(
-                          b,
-                          e.currentTarget,
-                          advisoriesReadInFlight(b),
-                        );
-                        advisoryWarmer.opened(rowKey(b));
+                            <button
+                              type="button"
+                              class="mb-advisory"
+                              data-tone={adv.tone}
+                              data-testid="main-branch-advisories"
+                              title={adv.hint}
+                              {@attach (el) =>
+                                intentOn(el, advisoryWarmer, () => rowKey(b))}
+                              aria-haspopup="dialog"
+                              aria-label="{adv.text} (opens the advisories){adv.hint
+                                ? `. ${adv.hint}`
+                                : ''}"
+                              onclick={(e) => {
+                                openAlerts(
+                                  b,
+                                  e.currentTarget,
+                                  advisoriesReadInFlight(b),
+                                );
+                                advisoryWarmer.opened(rowKey(b));
+                              }}
+                            >
+                              {adv.text}
+                            </button>
+                          {:else if adv.href}
+                            <a
+                              class="mb-advisory"
+                              data-tone={adv.tone}
+                              data-testid="main-branch-advisories"
+                              href={adv.href}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label="{adv.text} (opens in a new tab)"
+                            >
+                              {adv.text}
+                            </a>
+                          {:else}
+                            <span
+                              class="mb-advisory"
+                              data-tone={adv.tone}
+                              title={adv.hint}
+                              data-testid="main-branch-advisories"
+                            >
+                              {adv.text}
+                            </span>
+                          {/if}
+                        {/if}
+                        {@render repoFigures(b)}
+                      </div>
+                      <div class="mb-commit">
+                        {#if b.commit}<p class="mb-subject">
+                            {@render commitLine(b, b.commit)}
+                          </p>{/if}
+                        {#if b.status === "none"}
+                          <p class="mb-none">
+                            No run was found for this branch.
+                          </p>
+                        {:else}
+                          {const holder = $derived(
+                            runnerHolding(b, offlineRunners),
+                          )}
+                          {#if holder}
+                            <p class="mb-waiting">
+                              {noRunnerNotice} Waiting for {waitedFor(
+                                waitingSince(b, holder),
+                              )}.
+                            </p>
+                          {/if}
+                        {/if}
+                        {#if b.status === "failed" && b.failingJobs.length > 0}
+                          <div class="mb-failing">
+                            <FailedJobChips
+                              jobs={b.failingJobs}
+                              marks={(job) => searchMarks(job, filter.query)}
+                              onopen={(button, job) =>
+                                openPipeline(b, button, job)}
+                            />
+                          </div>
+                        {/if}
+                        <div class="mb-line">
+                          <p class="mb-meta">
+                            {#if b.branch}<RefChip
+                                icon="branch"
+                                prefix="Branch"
+                                text={b.branch}
+                                marks={searchMarks(b.branch, filter.query)}
+                              />{" "}{/if}
+                            {#if b.commit}<span class="mb-sha">
+                                <CommitHash
+                                  short={b.commit.sha}
+                                  full={b.commit.fullSha}
+                                  url={b.commit.url}
+                                  marks={searchMarks(
+                                    b.commit.sha,
+                                    filter.query,
+                                  )}
+                                />
+                              </span>{/if}
+                          </p>
+                          {@render unreleasedNote(b)}
+                          {@render deployedNote(b)}
+                          {#if b.status === "awaiting_approval" && model}
+                            <button
+                              type="button"
+                              class="row-action mb-approve"
+                              aria-haspopup="dialog"
+                              aria-label="Approve held runs of {b.fullName}"
+                              onclick={(event) =>
+                                openPipeline(b, event.currentTarget)}
+                            >
+                              Approve
+                            </button>
+                          {/if}
+                        </div>
+                      </div>
+                      <div class="mb-who">{@render whoAndWhen(b)}</div>
+                      <StateRail />
+                    </li>
+                  {/each}
+                </ul>
+              {/if}
+              <!-- A short list needs no pager; a picked size keeps its select, so
+        another can be picked (#3400). -->
+              {#if shown.pages > 1 || (sizeChosen && visible.length > 0)}
+                <div class="pagination mb-pagination">
+                  {#if shown.pages > 1}
+                    <div class="pagination-pages">
+                      <ListPager
+                        page={shown.page}
+                        pages={shown.pages}
+                        onpage={setPage}
+                      />
+                    </div>
+                  {/if}
+                  <label class="pagination-size">
+                    Per page
+                    <select
+                      aria-label="Results per page"
+                      value={pageSize}
+                      onchange={(e) => {
+                        pageSize = Number(e.currentTarget.value);
+                        sizeChosen = true;
                       }}
                     >
-                      {adv.text}
-                    </button>
-                  {:else if adv.href}
-                    <a
-                      class="mb-advisory"
-                      data-tone={adv.tone}
-                      data-testid="main-branch-advisories"
-                      href={adv.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label="{adv.text} (opens in a new tab)"
-                    >
-                      {adv.text}
-                    </a>
-                  {:else}
-                    <span
-                      class="mb-advisory"
-                      data-tone={adv.tone}
-                      title={adv.hint}
-                      data-testid="main-branch-advisories"
-                    >
-                      {adv.text}
-                    </span>
-                  {/if}
-                {/if}
-                {@render repoFigures(b)}
-              </div>
-              <div class="mb-commit">
-                {#if b.commit}<p class="mb-subject">
-                    {@render commitLine(b, b.commit)}
-                  </p>{/if}
-                {#if b.status === "none"}
-                  <p class="mb-none">No run was found for this branch.</p>
-                {:else}
-                  {const holder = $derived(runnerHolding(b, offlineRunners))}
-                  {#if holder}
-                    <p class="mb-waiting">
-                      {noRunnerNotice} Waiting for {waitedFor(
-                        waitingSince(b, holder),
-                      )}.
-                    </p>
-                  {/if}
-                {/if}
-                {#if b.status === "failed" && b.failingJobs.length > 0}
-                  <div class="mb-failing">
-                    <FailedJobChips
-                      jobs={b.failingJobs}
-                      marks={(job) => searchMarks(job, filter.query)}
-                      onopen={(button, job) => openPipeline(b, button, job)}
-                    />
-                  </div>
-                {/if}
-                <div class="mb-line">
-                  <p class="mb-meta">
-                    {#if b.branch}<RefChip
-                        icon="branch"
-                        prefix="Branch"
-                        text={b.branch}
-                        marks={searchMarks(b.branch, filter.query)}
-                      />{" "}{/if}
-                    {#if b.commit}<span class="mb-sha">
-                        <CommitHash
-                          short={b.commit.sha}
-                          full={b.commit.fullSha}
-                          url={b.commit.url}
-                          marks={searchMarks(b.commit.sha, filter.query)}
-                        />
-                      </span>{/if}
-                  </p>
-                  {@render unreleasedNote(b)}
-                  {@render deployedNote(b)}
-                  {#if b.status === "awaiting_approval" && model}
-                    <button
-                      type="button"
-                      class="row-action mb-approve"
-                      aria-haspopup="dialog"
-                      aria-label="Approve held runs of {b.fullName}"
-                      onclick={(event) => openPipeline(b, event.currentTarget)}
-                    >
-                      Approve
-                    </button>
-                  {/if}
+                      <option value={10}>10</option>
+                      <option value={25}>25</option>
+                      <option value={50}>50</option>
+                      <option value={100}>100</option>
+                    </select>
+                  </label>
                 </div>
-              </div>
-              <div class="mb-who">{@render whoAndWhen(b)}</div>
-              <StateRail />
-            </li>
-          {/each}
-        </ul>
-      {/if}
-      <!-- A short list needs no pager; a picked size keeps its select, so
-        another can be picked (#3400). -->
-      {#if shown.pages > 1 || (sizeChosen && visible.length > 0)}
-        <div class="pagination mb-pagination">
-          {#if shown.pages > 1}
-            <div class="pagination-pages">
-              <ListPager
-                page={shown.page}
-                pages={shown.pages}
-                onpage={setPage}
-              />
-            </div>
+              {/if}
+              <span
+                class="sr-only"
+                id="mb-pagination-live"
+                role="status"
+                aria-live="polite"
+              >
+                {pageNote}
+              </span>
+            {/if}
           {/if}
-          <label class="pagination-size">
-            Per page
-            <select
-              aria-label="Results per page"
-              value={pageSize}
-              onchange={(e) => {
-                pageSize = Number(e.currentTarget.value);
-                sizeChosen = true;
-              }}
-            >
-              <option value={10}>10</option>
-              <option value={25}>25</option>
-              <option value={50}>50</option>
-              <option value={100}>100</option>
-            </select>
-          </label>
-        </div>
-      {/if}
-      <span
-        class="sr-only"
-        id="mb-pagination-live"
-        role="status"
-        aria-live="polite"
-      >
-        {pageNote}
-      </span>
-    {/if}
-  {/if}
+        {/if}
+      </div>
+    {/snippet}
+  </Tabs>
 </div>
 
 <!-- The subject, its numbers linked. No space between the pieces: the

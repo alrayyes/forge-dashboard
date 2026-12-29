@@ -10332,7 +10332,10 @@ components:
         The dashboard/Insights filter bar's own saved shape (and the
         Branches page's status, forge, advisories, package type (`package`, `all`
         while unset), search, author and commit date (`author` and `committed`,
-        the empty string while unset), in a `branches` group) —
+        the empty string while unset), and its Scheduled runs tab's
+        `scheduledStatus`, `scheduledForge` (`all` while unset),
+        `scheduledRepo`, `scheduledSearch` (the empty string while unset)
+        and `scheduledSort`, in a `branches` group) —
         whatever the frontend's `$lib/filters` `loadState`/`saveState` already produce
         client-side (shared forge/repo/label/author/milestone/title/created/
         updated/groupBy, plus the two board-owned extras with no
@@ -18216,7 +18219,8 @@ components:
           description: |
             Whether the failed run held for this workflow can be rerun with POST
             /api/v1/scheduled-workflows/rerun-checks. Null when no failed run is
-            held, or when lastRun passed.
+            held, or when lastRun passed and is newer than it: a higher run id,
+            or the same run finished later. An older pass hides nothing.
         missed:
           description: |
             Set when a run that was due more than two hours ago never started,

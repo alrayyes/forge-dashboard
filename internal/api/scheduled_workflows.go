@@ -101,7 +101,9 @@ func addScheduledWorkflowsTool(server *mcp.Server, deps Deps) {
 			"lastRunStatus unknown means the run could not be read, never that there was " +
 			"none; lastRunReason says why, and any lastRun beside it is as old as " +
 			"lastRunReadAt. rerun says whether the failed run held for a workflow can be " +
-			"rerun with rerun_scheduled_run_checks, and why not; null when none is held. " +
+			"rerun with rerun_scheduled_run_checks, and why not; null when none is held, " +
+			"or when lastRun passed and is newer than it (a higher run id, or the same " +
+			"run finished later). " +
 			"state disabledInactivity is GitHub turning a schedule off after 60 days " +
 			"without activity in the repository, which someone has to undo on GitHub; " +
 			"disabledManually and disabledFork were turned off by hand or in a fork. " +
@@ -280,14 +282,13 @@ func failingSince(stored dashboard.StoredSchedule, failed []dashboard.ScheduledR
 }
 
 // scheduledRerunFor says whether the failed run held for a workflow can be
-// rerun, or nil when none is held or the last run read passed.
+// rerun, or nil when none is held or a newer run passed.
 func scheduledRerunFor(stored dashboard.StoredSchedule, failed []dashboard.ScheduledRun, forges []dashboard.ForgeHealth, now time.Time) *dashboard.ScheduledRerun {
-	if stored.LastRun != nil && stored.LastRun.Status == dashboard.ScheduleRunSuccess {
-		return nil
-	}
-
 	for _, run := range failed {
 		if run.Forge == stored.Forge && run.Repo == stored.Repo && run.Workflow == stored.File {
+			if passedSince(stored.LastRun, run) {
+				return nil
+			}
 			rerun := dashboard.ScheduledRerunOf(run, turnedOff(stored.State), forges, now)
 
 			return &rerun
@@ -295,6 +296,16 @@ func scheduledRerunFor(stored dashboard.StoredSchedule, failed []dashboard.Sched
 	}
 
 	return nil
+}
+
+// passedSince reports whether last is a pass newer than failed: a later run has
+// a higher id, and a rerun keeps its id and finishes later.
+func passedSince(last *dashboard.ScheduleRun, failed dashboard.ScheduledRun) bool {
+	if last == nil || last.Status != dashboard.ScheduleRunSuccess {
+		return false
+	}
+
+	return last.ID > failed.RunID || last.ID == failed.RunID && last.FinishedAt.After(failed.FinishedAt)
 }
 
 func timeOrNil(t time.Time) *time.Time {
