@@ -9,7 +9,10 @@
   import type { OfflineRunner } from "./offline-runners.js";
   import type { SecretAlert } from "./secret-alerts.js";
   import type { FailedDeployment } from "#lib/main-branches-deployed.js";
-  import type { FailedScheduledRun } from "#lib/main-branches-scheduled.js";
+  import type {
+    FailedScheduledRun,
+    MissedRun,
+  } from "#lib/main-branches-scheduled.js";
   import type { VulnerabilityReport } from "./vulnerability-reports.js";
   import type { MainBranch } from "#lib/main-branches.js";
   import type { PullRequest } from "#lib/main-branch-stream.js";
@@ -90,10 +93,26 @@
     forge: "github",
     fullName: "octo-demo/gadgets",
     workflow,
+    name: workflow,
     hideId: `scheduled-${workflow}`,
     at: new Date(Date.now() - 2 * 3_600_000).toISOString(),
     url: "https://example.com/octo-demo/gadgets/actions/runs/12",
     commit: "0123456789abcdef0123456789abcdef01234567",
+  });
+
+  const missedRun = (name: string, repo: string): MissedRun => ({
+    forge: "forgejo",
+    fullName: repo,
+    branch: "main",
+    workflow: "backups.yml",
+    name,
+    state: "unknown",
+    firstDueAt: new Date(Date.now() - 3 * 3_600_000).toISOString(),
+    dueCount: 1,
+    url: "https://example.com/demo-org/infra/actions?workflow=backups.yml",
+    // A story reads no server, so it can't be told the connection may run it.
+    runByHand: { available: false },
+    hideId: `missed-${repo}`,
   });
 
   const runner = (name: string): OfflineRunner => ({
@@ -275,6 +294,17 @@
   args={{
     alerts: [],
     scheduled: [scheduledRun("nightly.yml"), scheduledRun("weekly.yml")],
+  }}
+/>
+
+<Story
+  name="Missed scheduled runs"
+  args={{
+    alerts: [],
+    missed: [
+      missedRun("Check the backups", "demo-org/infra"),
+      missedRun("Check for broken links", "demo-org/website"),
+    ],
   }}
 />
 

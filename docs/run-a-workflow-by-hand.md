@@ -23,7 +23,8 @@ workflow chosen, on the repository's default branch. The button then reads
 
 Some minutes later the row says how it went, such as "Run by hand 2 min ago:
 passed". The row stays **Missed** and offers **Run workflow** again, because
-only a scheduled run clears it.
+only a scheduled run clears it. **Run workflow** is also on a missed run's line
+under [Needs you](failed-scheduled-runs-under-needs-you.md#missed-runs).
 
 A row that can't be run has **Open workflow** and says why: it has no
 `workflow_dispatch` trigger, it's turned off, or the GitHub App installation

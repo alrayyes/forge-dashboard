@@ -1,7 +1,8 @@
 <!--
 @component
-The "Run a workflow" drawer a scheduled run's row opens, holding the same form
-as the pipeline checks dialog, held to the row's workflow. It is open for as
+The "Run a workflow" drawer a scheduled run's row or a missed line of Needs you
+opens, holding the same form as the pipeline checks dialog, held to the row's
+workflow. It is open for as
 long as it is mounted.
 -->
 <script lang="ts">
@@ -17,7 +18,13 @@ long as it is mounted.
     onsend,
     onclose,
   }: {
-    row: ScheduledRow;
+    // A row, or a missed line of Needs you.
+    row: {
+      forge: string;
+      fullName: string;
+      workflow: string;
+      name: string;
+    };
     // The repository's default branch, or "" when it isn't known.
     startRef: string;
     // As RunWorkflow's, with whether the drawer is still open to say it.

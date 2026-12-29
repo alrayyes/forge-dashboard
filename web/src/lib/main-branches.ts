@@ -752,6 +752,8 @@ export const failedDeployments = (b: MainBranch) =>
   );
 export const shownScheduledFailures = (b: MainBranch) =>
   (b.scheduledFailures ?? []).filter((r) => !r.hidden);
+export const shownMissedSchedules = (b: MainBranch) =>
+  (b.missedSchedules ?? []).filter((r) => !r.hidden);
 
 // The branch's own wait and each deployment's, a hidden line aside.
 export const shownApprovals = (b: MainBranch) =>
@@ -762,6 +764,7 @@ export const shownApprovals = (b: MainBranch) =>
 const needsYou = (b: MainBranch) =>
   failedDeployments(b).length > 0 ||
   shownScheduledFailures(b).length > 0 ||
+  shownMissedSchedules(b).length > 0 ||
   // Not through row-marks: that module would leave the header's chunk and give
   // every page one more script to load.
   shownApprovals(b).length > 0;

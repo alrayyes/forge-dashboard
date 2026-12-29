@@ -54,16 +54,28 @@ say.
   import type { PushMirror, PushMirrorSyncResult } from "./push-mirrors.js";
   import type { VulnerabilityReport } from "./vulnerability-reports.js";
   import type { FailedDeployment } from "#lib/main-branches-deployed.js";
-  import type { FailedScheduledRun } from "#lib/main-branches-scheduled.js";
+  import type {
+    FailedScheduledRun,
+    MissedRun,
+  } from "#lib/main-branches-scheduled.js";
+  import { acceptedText } from "#lib/run-workflow.js";
   import {
+    handRunRefusal,
+    isHandRunSending,
+    isHandRunStarted,
+    markHandRunAnswered,
+    markHandRunSending,
+    markHandRunStarted,
     rerunScheduledRun,
     runSignature,
     scheduledRerunView,
   } from "#lib/scheduled-runs/index.js";
+  import { createMissedRunOffers } from "./missed-run-offers.svelte.js";
   import type { CopyOutcome } from "#lib/run-log.js";
   import {
     effectiveZone,
     elapsedShort,
+    formatTime,
     formatterFor,
     tickingNow,
   } from "#lib/time.svelte.js";
@@ -72,7 +84,7 @@ say.
 
   // `ago` words an age the way the rows below do. Leaked secrets come first,
   // then vulnerability reports, offline runners, failed deployments, failed
-  // scheduled runs, access changes, failing push mirrors, the runs
+  // scheduled runs, missed ones, access changes, failing push mirrors, the runs
   // waiting for approval, the forge
   // notifications that need the account and, last, the access tokens about to
   // expire, each as the server ordered them. `onhide`
@@ -87,6 +99,7 @@ say.
     runners = [],
     deployments = [],
     scheduled = [],
+    missed = [],
     waitingRuns = () => 0,
     access = [],
     mirrors = [],
@@ -120,6 +133,7 @@ say.
     runners?: OfflineRunner[];
     deployments?: FailedDeployment[];
     scheduled?: FailedScheduledRun[];
+    missed?: MissedRun[];
     // How many runs wait for a runner that has nothing else online.
     waitingRuns?: (runner: OfflineRunner) => number;
     access?: AccessChange[];
@@ -183,7 +197,62 @@ say.
     for (const { flow } of copies.values()) flow.destroy();
   });
   const scheduledRunName = (run: FailedScheduledRun) =>
-    `scheduled run of ${run.workflow} in ${run.fullName}`;
+    `scheduled run of ${run.name} in ${run.fullName}`;
+
+  const offers = createMissedRunOffers();
+  $effect(() => {
+    const listed = missed;
+    untrack(() => offers.ask(listed));
+  });
+
+  const sameDay = (iso: string, now: number) => {
+    const date = formatterFor("en-CA", effectiveZone(), {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
+    return date.format(new Date(iso)) === date.format(now);
+  };
+  // What was due and never started, and why that may be.
+  function missedWords({ forge, state, firstDueAt, dueCount }: MissedRun) {
+    const now = tickingNow();
+    const today = sameDay(firstDueAt, now) ? "today " : "";
+    const when = `${today}at ${formatTime(firstDueAt, effectiveZone(), now)}`;
+    // The server counts to 1000, which then means that or more.
+    const count = dueCount >= 1000 ? `${dueCount} or more` : `${dueCount}`;
+    const due =
+      dueCount > 1
+        ? `${count} runs were due, the first ${when}.`
+        : `It was due ${when}.`;
+    // With no state from the forge, turned off can't be ruled out.
+    return state === "unknown"
+      ? `${due} It may be turned off in ${forgeLabelOf(forge)}.`
+      : due;
+  }
+
+  // The missed run whose "Run a workflow" drawer is open.
+  let running = $state.raw<MissedRun | null>(null);
+  // The drawer and its form are loaded when one is first asked for.
+  let RunDialog =
+    $state.raw<
+      typeof import("#lib/scheduled-runs/RunScheduledDialog.svelte").default
+    >();
+  async function openRun(run: MissedRun) {
+    RunDialog ??= (
+      await import("#lib/scheduled-runs/RunScheduledDialog.svelte")
+    ).default;
+    running = run;
+  }
+  function send(run: MissedRun, workflowName: string, ref: string) {
+    markHandRunSending(run);
+    return (error: string | undefined, drawerOpen: boolean) => {
+      // An open drawer says a refusal itself.
+      markHandRunAnswered(run, drawerOpen ? undefined : error);
+      if (error) return;
+      markHandRunStarted(run);
+      spoken = acceptedText(forgeLabelOf(run.forge), workflowName, ref);
+    };
+  }
 
   const rerunView = (run: FailedScheduledRun) =>
     scheduledRerunView(run, runSignature(run.url, run.at), tickingNow());
@@ -437,6 +506,7 @@ say.
     | { kind: "runner"; key: string; runner: OfflineRunner }
     | { kind: "deployment"; key: string; deployment: FailedDeployment }
     | { kind: "scheduled"; key: string; run: FailedScheduledRun }
+    | { kind: "missed"; key: string; run: MissedRun }
     | { kind: "access"; key: string; change: AccessChange }
     | { kind: "mirror"; key: string; mirror: PushMirror }
     | { kind: "notification"; key: string; notification: ForgeNotification }
@@ -465,6 +535,11 @@ say.
     ...scheduled.map((run) => ({
       kind: "scheduled" as const,
       key: `scheduled:${run.forge}:${run.fullName}/${run.workflow}`,
+      run,
+    })),
+    ...missed.map((run) => ({
+      kind: "missed" as const,
+      key: `missed:${run.forge}:${run.fullName}/${run.workflow}`,
       run,
     })),
     ...access.map((change) => ({
@@ -631,7 +706,13 @@ say.
         return [
           "scheduledFailure",
           line.run,
-          `failed scheduled run of ${line.run.workflow} in ${line.run.fullName}`,
+          `failed scheduled run of ${line.run.name} in ${line.run.fullName}`,
+        ];
+      case "missed":
+        return [
+          "missedSchedule",
+          line.run,
+          `missed scheduled run of ${line.run.name} in ${line.run.fullName}`,
         ];
       case "access":
         return ["accessChange", line.change, what(line.change)];
@@ -708,7 +789,9 @@ say.
     if (line.kind === "approval") return "pull" in line.of ? "pull" : "branch";
     if (line.kind === "notification")
       return line.notification.isPullRequest ? "pull" : "issue";
-    return line.kind === "deployment" || line.kind === "scheduled"
+    return line.kind === "deployment" ||
+      line.kind === "scheduled" ||
+      line.kind === "missed"
       ? "branch"
       : "repo";
   };
@@ -735,6 +818,7 @@ say.
     notification: "forge-notifications",
     deployment: "main-branches",
     scheduled: "main-branches",
+    missed: "main-branches",
     token: "access-tokens",
   };
   // A pull request's wait comes with the board's pull requests, a branch's with
@@ -931,6 +1015,7 @@ say.
       "needs-you-warned":
         line.kind === "notification" ||
         line.kind === "token" ||
+        line.kind === "missed" ||
         line.kind === "approval",
     }}
     data-approval={line.kind === "approval" ? line.key : undefined}
@@ -950,7 +1035,7 @@ say.
         {:else if line.kind === "deployment"}
           <circle cx="8" cy="8" r="6" />
           <path d="M5.5 5.5l5 5M10.5 5.5l-5 5" />
-        {:else if line.kind === "scheduled" || line.kind === "token"}
+        {:else if line.kind === "scheduled" || line.kind === "missed" || line.kind === "token"}
           <circle cx="8" cy="8" r="6" />
           <path d="M8 4.5V8l2.5 1.5" />
         {:else if line.kind === "runner"}
@@ -1044,7 +1129,7 @@ say.
       {const flow = $derived(copyOf(line.key, line.run))}
       <p>
         <strong>
-          Scheduled run of {line.run.workflow} failed for {line.run.fullName}.
+          Scheduled run of “{line.run.name}” failed for {line.run.fullName}.
         </strong>
         {#if line.run.at}
           <span class="needs-you-age">{ago(line.run.at)}</span>
@@ -1053,6 +1138,18 @@ say.
           {flow.busy ? "Copying" : flow.status}
         </span>
         <span class="needs-you-said" role="status">{rerunWords(line.run)}</span>
+      </p>
+    {:else if line.kind === "missed"}
+      <p>
+        <strong>
+          Scheduled run of “{line.run.name}” missed for {line.run.fullName}.
+        </strong>
+        {missedWords(line.run)}
+        {#if handRunRefusal(line.run)}
+          <span class="needs-you-said">
+            Couldn’t start the workflow: {handRunRefusal(line.run)}
+          </span>
+        {/if}
       </p>
     {:else if line.kind === "access"}
       <p>
@@ -1207,8 +1304,7 @@ say.
           <a href={line.run.url} target="_blank" rel="noopener noreferrer">
             Open run
             <span class="sr-only">
-              the failed scheduled run of {line.run.workflow} in {line.run
-                .fullName}
+              the failed scheduled run of {line.run.name} in {line.run.fullName}
             </span>
           </a>
         {/if}
@@ -1222,6 +1318,27 @@ say.
         >
           Copy error details
         </button>
+      {:else if line.kind === "missed"}
+        {const run = $derived(line.run)}
+        {#if !row.hidden && offers.offers(run)}
+          {const starting = $derived(isHandRunSending(run))}
+          {const started = $derived(isHandRunStarted(run, tickingNow()))}
+          <button
+            type="button"
+            class={["needs-you-rerun", { queued: started }]}
+            aria-disabled={starting || started || undefined}
+            onclick={() => starting || started || openRun(run)}
+          >
+            {starting ? "Starting…" : started ? "Run started" : "Run workflow"}
+            <span class="sr-only">{run.name} in {run.fullName}</span>
+          </button>
+        {/if}
+        {#if run.url}
+          <a href={run.url} target="_blank" rel="noopener noreferrer">
+            Open workflow
+            <span class="sr-only">{run.name} in {run.fullName}</span>
+          </a>
+        {/if}
       {:else if line.kind === "access"}
         <a href={line.change.url} target="_blank" rel="noopener noreferrer">
           Open
@@ -1387,6 +1504,16 @@ say.
     </p>
   {/if}
 </section>
+
+{#if running && RunDialog}
+  {const run = $derived(running)}
+  <RunDialog
+    row={run}
+    startRef={run.branch}
+    onsend={(name, ref) => send(run, name, ref)}
+    onclose={() => (running = null)}
+  />
+{/if}
 
 <style>
   .needs-you {

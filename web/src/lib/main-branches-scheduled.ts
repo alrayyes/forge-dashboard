@@ -1,6 +1,6 @@
-// Failed scheduled runs as the Needs you card lists them (#8760). A row's
-// status can miss one, so the server keeps them apart from it and drops each
-// when a later run of its workflow passes.
+// Failed and missed scheduled runs as the Needs you card lists them (#8760,
+// #9057). A row's status can miss one, so the server keeps them apart from it
+// and drops each when a later run of its workflow passes, or starts.
 
 import { httpHref, type MainBranch } from './main-branches';
 
@@ -8,6 +8,7 @@ export type FailedScheduledRun = {
   forge: string;
   fullName: string;
   workflow: string;
+  name: string;
   at: string | null;
   url: string | null;
   commit: string;
@@ -25,10 +26,50 @@ export function failedScheduledRuns(
       forge: b.forge,
       fullName: b.fullName,
       workflow: r.workflow,
+      name: r.name,
       at: r.finishedAt,
       url: httpHref(r.url),
       commit: r.commit,
       rerun: r.rerun,
+      hideId: r.hideId,
+      hidden: r.hidden,
+      hiddenUntil: r.hiddenUntil,
+    })),
+  );
+}
+
+type Missed = NonNullable<MainBranch['missedSchedules']>[number];
+
+export type MissedRun = {
+  forge: MainBranch['forge'];
+  fullName: string;
+  // The default branch, which a run by hand starts on.
+  branch: string;
+  workflow: string;
+  name: string;
+  state: Missed['state'];
+  firstDueAt: string;
+  dueCount: number;
+  url: string | null;
+  runByHand: Missed['runByHand'];
+  hideId: string;
+  hidden?: boolean;
+  hiddenUntil?: string | null;
+};
+
+export function missedScheduledRuns(branches: MainBranch[]): MissedRun[] {
+  return branches.flatMap((b) =>
+    (b.missedSchedules ?? []).map((r) => ({
+      forge: b.forge,
+      fullName: b.fullName,
+      branch: b.branch,
+      workflow: r.workflow,
+      name: r.name,
+      state: r.state,
+      firstDueAt: r.firstDueAt,
+      dueCount: r.dueCount,
+      url: httpHref(r.url),
+      runByHand: r.runByHand,
       hideId: r.hideId,
       hidden: r.hidden,
       hiddenUntil: r.hiddenUntil,
