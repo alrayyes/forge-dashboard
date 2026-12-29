@@ -51,6 +51,8 @@ type requiredChecks struct {
 	// dropped is when a delivery last dropped each commit's answers, so that a
 	// read begun before isn't kept.
 	dropped map[string]time.Time
+	// reposDropped is the same for a repository's waits, by lower-case name.
+	reposDropped map[string]time.Time
 	// approved is what was approved of each run from here, for heldRunsTTL.
 	approved map[int64]approvedRun
 }
@@ -83,7 +85,9 @@ type heldAnswer struct {
 	failed []dashboard.Check
 	// waiting are the runs GitHub calls waiting.
 	waiting []waitingRun
-	// started is when each held run was created.
+	// names are the workflow names of all the runs listed.
+	names map[int64]string
+	// started is when each listed run was created.
 	started map[int64]time.Time
 }
 
