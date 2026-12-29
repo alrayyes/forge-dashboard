@@ -16,6 +16,13 @@ const SUBSETS = ['latin', 'latin-ext'] as const;
 // Named by fontsource's sheets and left to the fallback font here: two control
 // characters and the combining accents.
 const NOT_CLAIMED = [0x0, 0xd, 0x300, 0x301, 0x303, 0x309, 0x323];
+// Named by fontsource's latin-ext sheets too, and the latin face's job here:
+// both spaces and the modifier apostrophe.
+const LEFT_TO_LATIN = [0x20, 0xa0, 0x2bc];
+const EXCEPTIONS = {
+  latin: NOT_CLAIMED,
+  'latin-ext': [...NOT_CLAIMED, ...LEFT_TO_LATIN],
+};
 
 const layout = read('routes/+layout.svelte');
 const faces = read('fonts.css').match(/@font-face\s*\{[^}]*\}/g) ?? [];
@@ -63,21 +70,25 @@ describe('the app fonts', () => {
           });
         }
 
-        test('claims every character fontsource does', () => {
-          const ours = new Set(SUBSETS.flatMap((s) => codePoints(face(s))));
-          const wanted = SUBSETS.flatMap((s) => codePoints(theirs(s)));
+        for (const subset of SUBSETS) {
+          test(`${subset} claims every character fontsource's does`, () => {
+            const ours = new Set(codePoints(face(subset)));
+            const wanted = codePoints(theirs(subset));
 
-          expect(wanted.length).toBeGreaterThan(0);
-          expect(
-            wanted.filter((c) => !ours.has(c) && !NOT_CLAIMED.includes(c)),
-          ).toEqual([]);
-        });
+            expect(wanted.length).toBeGreaterThan(0);
+            expect(
+              wanted.filter(
+                (c) => !ours.has(c) && !EXCEPTIONS[subset].includes(c),
+              ),
+            ).toEqual([]);
+          });
+        }
 
-        test('leaves latin-ext unfetched for plain ASCII text', () => {
+        test('leaves latin-ext unfetched for ASCII and Latin-1 text', () => {
           const ext = codePoints(face('latin-ext'));
 
           expect(ext.length).toBeGreaterThan(0);
-          expect(ext.filter((c) => c < 0x7f)).toEqual([]);
+          expect(ext.filter((c) => c <= 0xff)).toEqual([]);
         });
       });
     }
