@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -28,7 +29,35 @@ func (s *approveSource) ApproveRun(_ context.Context, owner, name string, a dash
 	defer s.mu.Unlock()
 	s.approved = append(s.approved, fmt.Sprintf("%s/%s:%d#%d@%s", owner, name, a.RunID, a.Number, a.HeadSHA))
 
+	if s.approveErr == nil {
+		s.stopListing(a.RunID)
+	}
+
 	return s.approveErr
+}
+
+// stopListing takes an approved run off the rows the source reads, as a forge
+// does. The caller holds s.mu.
+func (s *approveSource) stopListing(run int64) {
+	without := func(a *dashboard.Approval) *dashboard.Approval {
+		if a == nil {
+			return nil
+		}
+		runs := slices.DeleteFunc(slices.Clone(a.Runs), func(r dashboard.ApprovalRun) bool { return r.RunID == run })
+		if len(runs) == 0 {
+			return nil
+		}
+
+		return &dashboard.Approval{Runs: runs}
+	}
+	s.prs = slices.Clone(s.prs)
+	for i := range s.prs {
+		s.prs[i].Approval = without(s.prs[i].Approval)
+	}
+	s.branches = slices.Clone(s.branches)
+	for i := range s.branches {
+		s.branches[i].Approval = without(s.branches[i].Approval)
+	}
 }
 
 func (s *approveSource) approvals() []string {

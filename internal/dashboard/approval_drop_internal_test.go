@@ -38,26 +38,41 @@ func TestApply_AReadBegunBeforeAnApproval_DoesNotBringItBack(t *testing.T) {
 
 			return repoRead{forge: ForgeGitHub, seq: seq, fullName: "o/r", pullRequests: []PullRequest{approvalRow(ForgeGitHub)}, branch: &branch, branchOK: true}
 		},
+		"branch": func(seq uint64) change {
+			return branchRead{forge: ForgeGitHub, seq: seq, fullName: "o/r", branch: branchApprovalRow(ForgeGitHub)}
+		},
+		"poll": func(seq uint64) change {
+			return pollRead{forge: ForgeGitHub, seq: seq, result: PendingResult{Pulls: []PullRequest{approvalRow(ForgeGitHub)}}}
+		},
 	}
+	// A branch read carries no pull request, and a poll no branch.
+	noPulls, noBranch := map[string]bool{"branch": true}, map[string]bool{"poll": true}
 
 	for name, read := range reads {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			at := time.Now()
-			approved, _ := apply(newBoard(), runApproved{forge: ForgeGitHub, repo: "o/r", runID: 9, seq: 5}, at)
+			start := newBoard()
+			// A poll only replaces a pull request the board already has.
+			start.snap.PullRequests = []PullRequest{{Forge: ForgeGitHub, Repo: "o/r", Number: 4}}
+			approved, _ := apply(start, runApproved{forge: ForgeGitHub, repo: "o/r", runID: 9, seq: 5}, at)
 
 			older, _ := apply(approved, read(5), at)
-			require.Len(t, older.snap.PullRequests, 1)
-			assert.Nil(t, older.snap.PullRequests[0].Approval)
-			require.Len(t, older.snap.MainBranches, 1)
-			assert.Nil(t, older.snap.MainBranches[0].Approval)
-
 			// A later read lists what waits now, such as the run's next stage.
 			later, _ := apply(approved, read(6), at)
-			require.Len(t, later.snap.PullRequests, 1)
-			assert.NotNil(t, later.snap.PullRequests[0].Approval)
-			require.Len(t, later.snap.MainBranches, 1)
-			assert.NotNil(t, later.snap.MainBranches[0].Approval)
+
+			if !noPulls[name] {
+				require.Len(t, older.snap.PullRequests, 1)
+				assert.Nil(t, older.snap.PullRequests[0].Approval)
+				require.Len(t, later.snap.PullRequests, 1)
+				assert.NotNil(t, later.snap.PullRequests[0].Approval)
+			}
+			if !noBranch[name] {
+				require.Len(t, older.snap.MainBranches, 1)
+				assert.Nil(t, older.snap.MainBranches[0].Approval)
+				require.Len(t, later.snap.MainBranches, 1)
+				assert.NotNil(t, later.snap.MainBranches[0].Approval)
+			}
 		})
 	}
 }
