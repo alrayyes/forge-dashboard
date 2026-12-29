@@ -42,6 +42,8 @@ export type NavCount = Retyped<'NavIssueCount', { total: number }> &
       failedRunning?: number;
       running?: number;
       queued?: number;
+      // Of the queued ones, how many have a check already passed (#9047).
+      queuedStarted?: number;
       passed?: number;
       cancelled?: number;
       noChecks?: number;

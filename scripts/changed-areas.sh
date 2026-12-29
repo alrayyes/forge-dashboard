@@ -78,7 +78,11 @@ while IFS= read -r path; do
     scripts/*)
       web_checks=true
       ;;
-    *.go | go.mod | go.sum | .golangci.yml | integration/* | internal/* | cmd/*)
+    # scripts/golang-pins.test.ts holds the hooks' golang image to go.mod.
+    go.mod)
+      go=true web_checks=true
+      ;;
+    *.go | go.sum | .golangci.yml | integration/* | internal/* | cmd/*)
       go=true
       ;;
     # svelte-check type-checks the web app against types generated from the
@@ -143,7 +147,12 @@ while IFS= read -r path; do
     .goreleaser.yml)
       release=true
       ;;
-    Dockerfile | Dockerfile.release | .dockerignore | .hadolint.yaml)
+    # The pin tests read its images (scripts/golang-pins.test.ts and
+    # scripts/bun-pins.test.ts).
+    Dockerfile)
+      image=true hadolint=true web_checks=true
+      ;;
+    Dockerfile.release | .dockerignore | .hadolint.yaml)
       image=true hadolint=true
       ;;
     # The js job runs the tests that read the hook config.

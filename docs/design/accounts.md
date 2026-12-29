@@ -285,6 +285,8 @@ The endpoint offers these tools:
 | `close_issue`                     | Closes an issue.                                                             |
 | `reopen_issue`                    | Reopens an issue.                                                            |
 | `comment_on_issue`                | Posts a comment on an issue.                                                 |
+| `close_milestone`                 | Closes a milestone. Its open issues stay open.                               |
+| `reopen_milestone`                | Reopens a closed milestone.                                                  |
 | `rerun_main_branch_checks`        | Reruns the failed checks on a default branch.                                |
 | `cancel_workflow_run`             | Cancels a workflow run.                                                      |
 | `queue_action`                    | Queues an action until a rate limited forge has budget again.                |

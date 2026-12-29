@@ -650,6 +650,16 @@ func (s *GenericSource) CloseIssue(ctx context.Context, owner, name string, numb
 	return nil
 }
 
+// SetMilestoneState implements MilestoneStateSetter at the Source level.
+func (s *GenericSource) SetMilestoneState(ctx context.Context, owner, name string, number int, state MilestoneState) error {
+	setter, ok := s.client.(MilestoneStateSetter)
+	if !ok {
+		return fmt.Errorf("dashboard: %s's client can't close milestones: %w", s.forge, errUnsupportedByClient)
+	}
+
+	return setter.SetMilestoneState(ctx, owner, name, number, state) //nolint:wrapcheck // the client's *ClientError is what callers classify on
+}
+
 // ReopenIssue implements IssueReopener at the Source level.
 func (s *GenericSource) ReopenIssue(ctx context.Context, owner, name string, number int) error {
 	reopener, ok := s.client.(IssueReopener)
@@ -1285,6 +1295,39 @@ func (s *GenericSource) ListReleases(ctx context.Context, owner, name string) ([
 	}
 
 	return r.ListReleases(ctx, owner, name) //nolint:wrapcheck // the client's own error, wrapped by the caller
+}
+
+// scheduleListingClient is a ForgeClient that can list scheduled workflows.
+type scheduleListingClient interface {
+	ListWorkflowSchedules(ctx context.Context, owner, name string) ([]WorkflowSchedule, error)
+	LastScheduledRun(ctx context.Context, owner, name, file string) (*ScheduleRun, error)
+}
+
+// ReadsSchedules says whether the client can list scheduled workflows.
+func (s *GenericSource) ReadsSchedules() bool {
+	_, ok := s.client.(scheduleListingClient)
+
+	return ok
+}
+
+// ListWorkflowSchedules implements ScheduleLister for a client that does.
+func (s *GenericSource) ListWorkflowSchedules(ctx context.Context, owner, name string) ([]WorkflowSchedule, error) {
+	r, ok := s.client.(scheduleListingClient)
+	if !ok {
+		return nil, fmt.Errorf("list scheduled workflows on %s: %w", s.forge, errUnsupportedByClient)
+	}
+
+	return r.ListWorkflowSchedules(ctx, owner, name) //nolint:wrapcheck // the client's own error, wrapped by the caller
+}
+
+// LastScheduledRun implements ScheduleLister for a client that does.
+func (s *GenericSource) LastScheduledRun(ctx context.Context, owner, name, file string) (*ScheduleRun, error) {
+	r, ok := s.client.(scheduleListingClient)
+	if !ok {
+		return nil, fmt.Errorf("read a scheduled run on %s: %w", s.forge, errUnsupportedByClient)
+	}
+
+	return r.LastScheduledRun(ctx, owner, name, file) //nolint:wrapcheck // the client's own error, wrapped by the caller
 }
 
 // ReadsClosedIssues says whether the client can read closed issues. The method

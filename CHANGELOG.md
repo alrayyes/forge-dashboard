@@ -1,5 +1,26 @@
 # Changelog
 
+## [26.45.0](https://github.com/alrayyes/forge-dashboard/compare/v26.44.0...v26.45.0) (2026-12-29)
+
+
+### Features
+
+* close and reopen a milestone ([#9072](https://github.com/alrayyes/forge-dashboard/issues/9072)) ([9f516c8](https://github.com/alrayyes/forge-dashboard/commit/9f516c887688e31c0ee738700a872dcb8aba20b7))
+
+## [26.44.0](https://github.com/alrayyes/forge-dashboard/compare/v26.43.0...v26.44.0) (2026-12-29)
+
+
+### Features
+
+* **web:** show a real date for anything older than 30 days ([#9062](https://github.com/alrayyes/forge-dashboard/issues/9062)) ([a96feb6](https://github.com/alrayyes/forge-dashboard/commit/a96feb6b990225ccfe4e7bcd70626368834d9b4e))
+
+
+### Bug Fixes
+
+* **dashboard:** read merge queue positions again after GitHub renumbers ([#9046](https://github.com/alrayyes/forge-dashboard/issues/9046)) ([e7c9e6b](https://github.com/alrayyes/forge-dashboard/commit/e7c9e6bd62360427b0d403ea5b5e3305676bdc7b))
+* **github:** show a hand-started deployment as waiting for approval ([#9048](https://github.com/alrayyes/forge-dashboard/issues/9048)) ([32b7113](https://github.com/alrayyes/forge-dashboard/commit/32b71132cdcb6a47df05cfbbfc76d917ee78569f))
+* read failed_checks as a checks drop ([#9071](https://github.com/alrayyes/forge-dashboard/issues/9071)) ([48a4923](https://github.com/alrayyes/forge-dashboard/commit/48a4923afe725e72e7d4bebc80a038c1a5c116a5))
+
 ## [26.43.0](https://github.com/alrayyes/forge-dashboard/compare/v26.42.0...v26.43.0) (2026-12-29)
 
 

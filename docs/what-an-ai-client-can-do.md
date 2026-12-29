@@ -14,6 +14,7 @@ The dashboard's MCP endpoint offers these tools. To reach them,
 | `list_milestones`, `get_milestone_issues`                                                                           | Milestones with their counts, filtered or paged, and the issues in one.           |
 | `list_closed_issues`, `list_closed_pull_requests`                                                                   | What closed or merged in the last 90 days.                                        |
 | `get_main_branch_checks`, `get_check_log`, `get_scheduled_run_failed_jobs`                                          | A branch's jobs, one job's output, and the failed jobs of a failed scheduled run. |
+| `get_scheduled_workflows`                                                                                           | Every scheduled workflow with its last and next run.                              |
 | `get_repository_advisories`                                                                                         | A GitHub repository's open advisories.                                            |
 | `list_queued_actions`                                                                                               | Actions waiting on a rate-limited forge.                                          |
 | `list_forge_notifications`                                                                                          | Unread Forgejo mentions, assignments and review requests.                         |
@@ -30,6 +31,7 @@ The dashboard's MCP endpoint offers these tools. To reach them,
 | `update_pull_request_branch`, `rerun_pull_request_checks`                                                           | Updates the branch, reruns checks.                                                |
 | `hide_pull_request`, `unhide_pull_request`                                                                          | Hides or shows it.                                                                |
 | `close_issue`, `reopen_issue`, `comment_on_issue`                                                                   | Closes, reopens or comments on an issue.                                          |
+| `close_milestone`, `reopen_milestone`                                                                               | Closes or reopens a milestone. Open issues stay open.                             |
 | `rerun_main_branch_checks`, `cancel_workflow_run`                                                                   | Reruns failed default branch checks, or cancels a run.                            |
 | `list_runnable_workflows`, `run_workflow`                                                                           | The workflows that can be run by hand, and runs one.                              |
 | `queue_action`, `cancel_queued_action`                                                                              | Queues an action for a rate limited forge, or removes it.                         |
@@ -41,8 +43,8 @@ The dashboard's MCP endpoint offers these tools. To reach them,
 `set_pull_request_auto_update` and `set_repo_default` change only this app's
 own settings. `set_page_auto_update` changes a setting too, and turning it on
 writes to the forge for every pull request it covers. These write to the forge
-with the same checks as the buttons: the retry, bot rebase, issue, run, workflow
-and pull request tools, apart from the two that hide and show a pull request.
+with the same checks as the buttons: the retry, bot rebase, issue, milestone, run,
+workflow and pull request tools, apart from the two that hide and show a pull request.
 A merge is final, so let your client ask first. An action `queue_action` stores
 writes to the forge later, and Auto-update and Rebase bots write to it once they
 are on. Several of the reads spend forge request budget, as does

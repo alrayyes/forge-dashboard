@@ -203,6 +203,7 @@ func TestMulti_WritesToARepoNoInstallationHasReportedAreRefused(t *testing.T) {
 	assert.False(t, dashboard.Sent(err), "no installation was asked")
 	require.ErrorIs(t, m.CommentPullRequest(t.Context(), "stranger", "repo", 1, "hi"), github.ErrUnknownRepository)
 	require.ErrorIs(t, m.CloseIssue(t.Context(), "stranger", "repo", 1, ""), github.ErrUnknownRepository)
+	require.ErrorIs(t, m.SetMilestoneState(t.Context(), "stranger", "repo", 1, dashboard.MilestoneClosed), github.ErrUnknownRepository)
 	assert.Equal(t, dashboard.BranchDeleteFailed, m.DeletePullRequestBranch(t.Context(), "stranger", "repo", 1).Outcome)
 }
 

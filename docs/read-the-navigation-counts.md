@@ -12,7 +12,8 @@ never the only signal.
   neutral ink for cancelled. An arc turns round failing's cross while any still
   run (still with reduced motion).
 - After a thin divider (not on a phone), the state: running in amber with a
-  spinner, and queued with an hourglass, for what only waits for a runner.
+  spinner, and queued with an hourglass, ringed by a turning arc if a check
+  passed.
 - A neutral count with a dashed circle, worded "without checks", for pull
   requests with no checks. They aren't counted as running.
 - A pull request held for workflow approval is a part of its own, "waiting for

@@ -225,17 +225,18 @@ const mainBranchesDescription = "Fetch the CI status of every tracked repo's def
 	"finished run of it passed or failed, which status may not reflect. An " +
 	"entry hidden on the page is marked hidden, with any hiddenUntil. " +
 	"A GitHub row's environments lists each deployment environment: finished is the newest that " +
-	"succeeded or failed, live the newest success, attempt an unfinished one (running, waiting or " +
+	"succeeded or failed, live the newest success still active (else the newest replaced one), attempt an unfinished one (running, waiting or " +
 	"approval), behind the commits the default branch is ahead of live (0 is up to date, absent is " +
 	"unknown). total may exceed items, and historyComplete false means only the newest 50 deployments " +
 	"were read. environmentsError is forbidden or unreadable. Read-only: this app never writes to either forge through this tool. Reads the snapshot the background refresh " +
 	"already holds, so it costs no forge budget however often you call it."
 
-// addCILogTools registers the tools that read CI jobs and their output.
+// addCILogTools registers the tools that read CI, its jobs and their output.
 func addCILogTools(server *mcp.Server, deps Deps) {
 	addMainBranchChecksTool(server, deps)
 	addCheckLogTool(server, deps)
 	addScheduledRunJobsTool(server, deps)
+	addScheduledWorkflowsTool(server, deps)
 }
 
 // addActionsAllowanceTool registers get_actions_allowance.

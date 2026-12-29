@@ -9,7 +9,9 @@ page's footer shows no version. The page lists the releases in
 `CHANGELOG.md`, newest first, 20 at a time with a button for the older ones, and
 makes no request to GitHub. The web build turns `CHANGELOG.md` into two
 same-origin files (`scripts/changelog-json.ts`, build outputs that aren't
-committed): `/changelog.json` with the newest 20 releases and the total, and
+committed): `/changelog.json` with the newest 20 releases and the total (plus,
+when none of those is on GitHub, the address of the newest older GitHub
+release, which names the project), and
 `/changelog-older.json` with the rest. Opening the page reads only the first;
 the second is read the first time you ask for older releases, and if that fails
 the page says so and the button tries again. It therefore lists exactly the

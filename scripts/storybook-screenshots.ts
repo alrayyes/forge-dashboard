@@ -1,7 +1,7 @@
 // Screenshots every Storybook story and scans each with axe (#3239).
 //
 //   bun run storybook:screenshots
-//   bun run storybook:screenshots --axe-only
+//   bun run storybook:screenshots --axe-only [--variant=desktop|phone|dark]
 //
 // 1. `storybook build` writes the catalog to a temp directory.
 // 2. The build is served, and the script waits until index.json lists stories.
@@ -50,6 +50,7 @@ import {
   shotName,
   stallReport,
   VARIANTS,
+  variantsNamed,
   withBrowser,
   workerCount,
 } from './storybook-shots';
@@ -412,7 +413,18 @@ async function main() {
   try {
     const stories = await waitForIndex(base);
     const chosen = stories.filter((s) => !only || s.id.includes(only));
-    jobs = shotJobs(chosen.map((s) => s.id));
+    // `--variant desktop` would match nothing and scan all three sizes, so a
+    // bare flag is an error.
+    if (process.argv.includes('--variant')) {
+      throw new Error('write --variant=<name>, with an equals sign');
+    }
+    const variant = process.argv
+      .find((a) => a.startsWith('--variant='))
+      ?.slice(10);
+    jobs = shotJobs(
+      chosen.map((s) => s.id),
+      variantsNamed(variant),
+    );
     const count = workerCount(availableParallelism());
     console.log(`${jobs.length} shots in ${count} browsers`);
     outcomes = await shootAll(jobs, count, LIMITS, {

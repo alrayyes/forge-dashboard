@@ -11,6 +11,7 @@ import { type EffectiveCi, effectiveCi, standingFold } from './effective-ci';
 import type { NavCount, NavCounts } from './nav-counts.svelte';
 import type { PullRequestFold } from './pr-fold';
 import { pullRequestKey } from './pr-row-watch';
+import { hasFinished } from './ui/ci-pill-model';
 
 // The facts the snapshot sends about a pull request that say where it was
 // counted.
@@ -28,7 +29,7 @@ export type CountedPullRequest = Retyped<
     hidden?: boolean;
     // Failing, and not only because a run waits for approval.
     failingCi?: boolean;
-    // Pending with every check waiting for a runner.
+    // Pending with every unfinished check waiting for a runner.
     queuedOnly?: boolean;
     outOfDate?: boolean;
     // Whether the snapshot counted it in its page's behindBase (#4656).
@@ -78,10 +79,21 @@ function failedAndGoing(read: EffectiveCi): boolean {
   return stateOf(read) === 'failed' && stillGoing(read.counts);
 }
 
-function addRunning(count: NavCount, n: number): void {
-  const sum = (count.failedRunning ?? 0) + n;
-  if (sum > 0) count.failedRunning = sum;
-  else delete count.failedRunning;
+// Whether a queued pipeline has a check already passed, the fact the server
+// adds up as queuedStarted (#9047).
+function queuedAndStarted(read: EffectiveCi): boolean {
+  return stateOf(read) === 'queued' && hasFinished(read.counts);
+}
+
+// A fact beside the parts, left out at zero.
+function addFact(
+  count: NavCount,
+  key: 'failedRunning' | 'queuedStarted',
+  n: number,
+): void {
+  const sum = (count[key] ?? 0) + n;
+  if (sum > 0) count[key] = sum;
+  else delete count[key];
 }
 
 // Moves one pull request from the number its snapshot state counted it in to
@@ -124,13 +136,16 @@ export function applyLiveCi(
     const to = stateOf(after);
     const going =
       Number(failedAndGoing(after)) - Number(failedAndGoing(before));
-    if (from === to && going === 0) continue;
+    const started =
+      Number(queuedAndStarted(after)) - Number(queuedAndStarted(before));
+    if (from === to && going === 0 && started === 0) continue;
 
     const page = pageOf(pr.kind);
     const count = moved[page] ?? { ...counts[page] };
     moved[page] = count;
     if (from !== to) move(count, pr, from, to);
-    addRunning(count, going);
+    addFact(count, 'failedRunning', going);
+    addFact(count, 'queuedStarted', started);
   }
 
   return Object.keys(moved).length === 0 ? counts : { ...counts, ...moved };

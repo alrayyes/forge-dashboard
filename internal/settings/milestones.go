@@ -3,6 +3,7 @@ package settings
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 
@@ -216,6 +217,64 @@ func (s *Store) ApplyMilestoneDelivery(ctx context.Context, m dashboard.RepoMile
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("apply milestone delivery: %w", err)
+	}
+
+	return nil
+}
+
+// MilestoneRepoName is the casing a repository's milestones are stored under.
+// Forges ignore casing in a name, so a caller may use another one. A repository
+// never read keeps the name given.
+func (s *Store) MilestoneRepoName(ctx context.Context, forge dashboard.Forge, repo string) (string, error) {
+	var stored string
+	err := s.db.QueryRowContext(ctx,
+		`SELECT repo_full_name FROM milestone_reads WHERE forge = ? AND repo_full_name = ? COLLATE NOCASE
+		ORDER BY repo_full_name = ? DESC LIMIT 1`, string(forge), repo, repo).Scan(&stored)
+	if errors.Is(err, sql.ErrNoRows) {
+		return repo, nil
+	}
+	if err != nil {
+		return repo, fmt.Errorf("milestone repository name: %w", err)
+	}
+
+	return stored, nil
+}
+
+// SetMilestoneState stores a close or reopen the forge accepted, without a
+// read: Forgejo sends no webhook for one. A read already running can't undo
+// it. A milestone the list doesn't hold marks the repository to be read, and a
+// repository never read has nothing to store.
+func (s *Store) SetMilestoneState(ctx context.Context, forge dashboard.Forge, repo string, number int, state dashboard.MilestoneState, at time.Time) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("set milestone state: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	res, err := tx.ExecContext(ctx,
+		`UPDATE milestones SET state = ?, updated_at = ?
+		WHERE forge = ? AND repo_full_name = ? AND number = ? AND removed = 0`,
+		string(state), at.UTC(), string(forge), repo, number)
+	if err != nil {
+		return fmt.Errorf("set milestone state: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("set milestone state: %w", err)
+	}
+	if n == 0 {
+		_, err = tx.ExecContext(ctx,
+			`UPDATE milestone_reads SET stale = 1 WHERE forge = ? AND repo_full_name = ?`, string(forge), repo)
+	} else {
+		_, err = tx.ExecContext(ctx,
+			`INSERT OR IGNORE INTO milestone_delivered (forge, repo_full_name, number) VALUES (?, ?, ?)`,
+			string(forge), repo, number)
+	}
+	if err != nil {
+		return fmt.Errorf("set milestone state: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("set milestone state: %w", err)
 	}
 
 	return nil

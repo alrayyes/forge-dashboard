@@ -239,6 +239,28 @@
     expectState(canvasElement, STATES[1].word, STATES[1].name)}
 />
 
+<!-- A job has passed and the rest wait: the same word, the hourglass inside a
+     turning arc (#9047). -->
+<Story
+  name="Queued part way through"
+  args={{
+    model: ciPillModel({
+      cls: "pending",
+      glyph: "running",
+      word: "Running",
+      reportsQueued: true,
+      counts: all(1, 0, 4),
+    }),
+    onopen: () => {},
+  }}
+  play={async ({ canvasElement }) => {
+    await expectState(canvasElement, "Queued", "Queued. 1 of 5 checks done");
+    await expect(
+      canvasElement.querySelector(".check-glyph-spin"),
+    ).not.toBeNull();
+  }}
+/>
+
 <Story
   name="Passed"
   args={{ model: STATES[2].model, onopen: () => {} }}

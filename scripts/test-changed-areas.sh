@@ -39,7 +39,7 @@ check "api prose" "docs/api/index.html"
 # Go only.
 check "go image e2e" "internal/forgejo/client.go"
 check "go image e2e" "integration/forgejo_test.go"
-check "go image e2e" "go.mod"
+check "go web image e2e" "go.mod"
 # The format check covers every yml, so a config in yml is prose as well.
 check "go image e2e prose" ".golangci.yml"
 check "go image e2e prose" "internal/forgejo/README.md"
@@ -112,7 +112,8 @@ check "web api image e2e prose" "bun.lock"
 
 # Docker only.
 check "prose release" ".goreleaser.yml"
-check "image e2e hadolint" "Dockerfile"
+# scripts/golang-pins.test.ts and scripts/bun-pins.test.ts read its images.
+check "web image e2e hadolint" "Dockerfile"
 check "image e2e hadolint" ".dockerignore"
 
 # The pipeline's own files.

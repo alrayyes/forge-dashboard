@@ -26,7 +26,9 @@ if [ "$status" -ne 0 ]; then
   exit "$status"
 fi
 
-if ! printf '%s\n' "$out" | grep -Eq '[1-9][0-9]* commits scanned'; then
+# A here-string, not a pipe: under pipefail, grep -q stopping at its first match
+# breaks the writer's pipe on a large log and fails a scan that passed.
+if ! grep -Eq '[1-9][0-9]* commits scanned' <<<"$out"; then
   echo "gitleaks scanned nothing: no commit count above zero in its log" >&2
   exit 1
 fi

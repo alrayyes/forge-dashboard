@@ -623,7 +623,8 @@ test.describe('A pull request can have its own automatic branch update', () => {
         });
       }
     }
-  });
+    // Four full axe runs: a slow runner needs more than the usual 30 seconds.
+  }, 120_000);
 });
 
 // #7281: the two automatic settings are rows of one Automation card, and

@@ -65,6 +65,7 @@ var optionalCapabilities = []optionalCapability{
 	capabilityNamed[dashboard.IssueCloser](false),
 	capabilityNamed[dashboard.IssueReopener](false),
 	capabilityNamed[dashboard.IssueCommenter](false),
+	capabilityNamed[dashboard.MilestoneStateSetter](false),
 
 	// Forgejo cancels a merge scheduled on the forge (#1571).
 	capabilityNamed[dashboard.PullRequestAutoMergeDisabler](false),

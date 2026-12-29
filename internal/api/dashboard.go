@@ -481,8 +481,8 @@ type pullRequestView struct {
 	// pill's Failed number (#1946): CI is failing and not only because a
 	// workflow run is held for approval.
 	FailingCI bool `json:"failingCi"`
-	// QueuedOnly says the checks all wait for a runner and none has started
-	// (#6660). CI stays pending beside it.
+	// QueuedOnly says every unfinished check waits for a runner and none is
+	// running, finished ones or not (#6660, #9047). CI stays pending beside it.
 	QueuedOnly bool `json:"queuedOnly"`
 	// OutOfDate is the Out of date badge's and quick filter's answer (#4993):
 	// behind its base with something left to merge, at any CI state.

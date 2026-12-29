@@ -29,6 +29,23 @@ export const LIMITS: Record<string, Limit> = {
 };
 export const STEPS = Object.keys(LIMITS);
 
+// The limits for a runner slower than the one they were set on. It only
+// loosens: a factor under 1 would be a second way to lower a limit.
+export function scaled(
+  limits: Record<string, Limit>,
+  factor: string | undefined,
+): Record<string, Limit> {
+  const by = Number(factor ?? 1);
+  if (!(by >= 1 && Number.isFinite(by)))
+    throw new Error(`PERF_LIMIT_SCALE must be 1 or more, not "${factor}"`);
+  return Object.fromEntries(
+    Object.entries(limits).map(([step, limit]) => [
+      step,
+      { ...limit, '1x': limit['1x'] * by, '4x': limit['4x'] * by },
+    ]),
+  );
+}
+
 // A limit is worth lowering when the run used under a quarter of it: less
 // than that is the noise of a shared runner.
 const SLACK = 0.25;

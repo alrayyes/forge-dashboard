@@ -5,7 +5,7 @@ import {
   SpecValidator,
 } from '../tests/mock-spec/spec-validator';
 import { bodies, SIZES } from './perf-board/board';
-import { judge, LIMITS, STEPS, TARGET_MS } from './perf-board/limits';
+import { judge, LIMITS, STEPS, scaled, TARGET_MS } from './perf-board/limits';
 
 describe('the made-up board', () => {
   const board = bodies();
@@ -103,6 +103,27 @@ describe('the verdict', () => {
       'open at 1x: limit 8000 ms, measured 100 ms',
     ]);
   });
+});
+
+describe('a slower runner', () => {
+  const limits = { open: { '1x': 500, '4x': 1500, ticket: '#1' } };
+
+  test('PERF_LIMIT_SCALE multiplies every limit', () => {
+    expect(scaled(limits, '2')).toEqual({
+      open: { '1x': 1000, '4x': 3000, ticket: '#1' },
+    });
+  });
+
+  test('the limits stand as written without it', () => {
+    expect(scaled(limits, undefined)).toEqual(limits);
+  });
+
+  test.each(['', 'fast', '0', '0.5', 'Infinity'])(
+    'it only loosens: "%s" is refused',
+    (factor) => {
+      expect(() => scaled(limits, factor)).toThrow('PERF_LIMIT_SCALE');
+    },
+  );
 });
 
 describe('the limits', () => {
