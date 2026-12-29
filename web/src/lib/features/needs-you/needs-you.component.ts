@@ -5,7 +5,10 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import type { FailedDeployment } from '../../main-branches-deployed.js';
 import type { FailedScheduledRun } from '../../main-branches-scheduled.js';
-import { resetScheduledReruns } from '../../scheduled-runs/scheduled-rerun.svelte.js';
+import {
+  noteScheduledRuns,
+  resetScheduledReruns,
+} from '../../scheduled-runs/scheduled-rerun.svelte.js';
 import {
   type AccessChange,
   type ExpiringAccessToken,
@@ -1337,6 +1340,40 @@ test('a failed scheduled run that can be rerun is rerun from its line', async ()
   expect(post).toHaveBeenCalledTimes(1);
 });
 
+// The line of a run whose rerun the Scheduled runs tab last read as going.
+const goingRow = {
+  forge: 'github',
+  fullName: 'octo-demo/gadgets',
+  workflow: 'nightly.yml',
+  rerun: { runId: 9, available: true },
+  lastRun: { id: 9, status: 'running' },
+} as Parameters<typeof noteScheduledRuns>[0][number];
+
+test('a rerun the Scheduled runs tab reads as going reads queued here too', () => {
+  resetScheduledReruns();
+  noteScheduledRuns([goingRow]);
+  const run = scheduledRun('nightly.yml', {
+    rerun: { runId: 9, available: true },
+  });
+  const el = draw([], [], [], { scheduled: [run] });
+  const button = el.querySelector('.needs-you-rerun');
+  expect(flat(button)).toBe('Rerun queued');
+  expect(button?.getAttribute('aria-disabled')).toBe('true');
+});
+
+test('a failure newer than that reading can be rerun', () => {
+  resetScheduledReruns();
+  noteScheduledRuns([goingRow]);
+  const run = scheduledRun('nightly.yml', {
+    rerun: { runId: 9, available: true },
+    at: new Date(Date.now() + 1000).toISOString(),
+  });
+  const el = draw([], [], [], { scheduled: [run] });
+  expect(flat(el.querySelector('.needs-you-rerun'))).toBe(
+    'Rerun failed checks',
+  );
+});
+
 test('a refused rerun says why on the line', async () => {
   resetScheduledReruns();
   vi.spyOn(window, 'fetch').mockResolvedValue(
@@ -1355,6 +1392,7 @@ test('a refused rerun says why on the line', async () => {
   await expect
     .poll(() => flat(el.querySelector('li')))
     .toContain('refused the rerun. No permission.');
+  expect(el.querySelector('.needs-you-rerun')).toBeNull();
 });
 
 test('a run that can’t be rerun has no button and says why', () => {

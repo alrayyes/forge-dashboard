@@ -32,7 +32,7 @@ refuses, the line says why. If the rerun passes, the line goes. An
 There's no button for a GitHub run over 30 days old, a workflow that's turned
 off, a run on a Forgejo older than version 17, or a forge that's unreachable or
 out of requests. The line says which. A connection that isn't allowed to rerun
-is only found when you press the button.
+is only found when you press the button, which then goes.
 
 ## When the line goes
 

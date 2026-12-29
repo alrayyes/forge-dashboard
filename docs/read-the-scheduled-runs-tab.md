@@ -10,7 +10,8 @@ own address, so you can bookmark it or share it.
 - **Last run** and **Next run**. Hover or tap a time for the exact date.
 - A status pill.
 - **Rerun failed checks** on a failed run the forge can rerun. Otherwise
-  **Open run**, or **Open workflow** when there's no run to open.
+  **Open run**, or **Open workflow** when there's no run to open. An **Open run**
+  link stays under the rerun button.
 
 The schedule reads in words, such as "Every day at 03:00 UTC". One with no
 plain wording stays as written, with its time zone. Three or more lines read as
@@ -35,10 +36,13 @@ a count, such as "3 schedules".
 ## Rerun a failed run
 
 **Rerun failed checks** runs that run's failed jobs again. The button then reads
-**Rerun queued**. A refusal shows on the row. A passing rerun ends the streak.
+**Rerun queued** until that run ends. A refusal shows on the row. A passing
+rerun ends the streak. While the row shows a newer run, rerun the older failure
+from [Needs you](failed-scheduled-runs-under-needs-you.md).
 
 [Some runs can't be rerun](failed-scheduled-runs-under-needs-you.md). Their row
-says why, and its button is **Open run**.
+says why, and its button is **Open run**, also once a press finds that your
+connection may not rerun.
 
 ## Sort, filter and search
 
@@ -51,13 +55,12 @@ from the Branches tab's own.
 
 ## When a forge can't be read
 
-A banner names the forge and why: it can't be reached, or its request limit is
-used up. Its rows stay as last read, marked **stale**. A repository whose
-workflows couldn't be listed at all is named too.
+A banner names the forge and why: unreachable, or out of requests. Its rows stay
+as last read, marked **stale**, and it names any repository whose workflows
+couldn't be listed.
 
-A row can also be **stale** while its forge is fine, when its repository or its
-runs couldn't be read again at the last try. The ⓘ button beside the chip says
-which, and how old the row is.
+A row is also **stale** when its repository or runs couldn't be re-read. The ⓘ
+button beside the chip says which, and how old the row is.
 
 ## Next
 

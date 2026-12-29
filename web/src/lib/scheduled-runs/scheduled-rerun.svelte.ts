@@ -12,8 +12,16 @@ import {
 import type { Loose } from '#lib/data/api.js';
 import { goToSignIn } from '#lib/data/sign-in.js';
 import { lockFromActionError } from '#lib/forge-lock.js';
+import type { ScheduledRow } from './scheduled-runs.js';
 
-type ScheduledRerunTarget = Loose<'ScheduledRerunRequest', { forge: string }>;
+type ScheduledRerunTarget = Loose<
+  'ScheduledRerunRequest',
+  { forge: string }
+> & {
+  rerun?: { runId: number } | null;
+  // When the failure a Needs you line is about finished.
+  at?: string | null;
+};
 
 // How long after the forge accepts a rerun the list is read again: long enough
 // for it to show the new attempt. No event says it has started.
@@ -30,6 +38,12 @@ type Attempt = { signature: string } & (
 
 const attempts = new SvelteMap<string, Attempt>();
 
+// Reruns the Scheduled runs tab last read as on their way. A Needs you line
+// can't tell by itself: it lists the finished failure until the rerun ends.
+const going = new SvelteMap<string, { runId: number; notedAt: number }>();
+
+const GOING = new Set(['queued', 'running', 'awaitingApproval']);
+
 const keyOf = (t: ScheduledRerunTarget) =>
   [t.forge, t.fullName, t.workflow].join(' ');
 
@@ -38,6 +52,30 @@ export const runSignature = (
   url: string | null | undefined,
   finishedAt: string | null | undefined,
 ) => `${url ?? ''}|${finishedAt ?? ''}`;
+
+/** Whether the failed run held for a row is being run again right now. */
+function isRerunGoing(row: ScheduledRow): boolean {
+  const run = row.lastRun;
+  return !!run && run.id === row.rerun?.runId && GOING.has(run.status);
+}
+
+/** Notes what a read of the scheduled runs says about reruns. */
+export function noteScheduledRuns(rows: ScheduledRow[]): void {
+  for (const row of rows) {
+    const runId = row.rerun?.runId;
+    if (runId !== undefined && isRerunGoing(row))
+      going.set(keyOf(row), { runId, notedAt: Date.now() });
+    else going.delete(keyOf(row));
+  }
+}
+
+function isNotedGoing(target: ScheduledRerunTarget, now: number): boolean {
+  const noted = going.get(keyOf(target));
+  if (!noted || noted.runId !== target.rerun?.runId) return false;
+  // A failure that finished after the read is the rerun's own, over.
+  if (target.at && Date.parse(target.at) > noted.notedAt) return false;
+  return now - noted.notedAt <= HOLD_MS;
+}
 
 export type ScheduledRerunView = {
   queued: boolean;
@@ -55,7 +93,9 @@ export function scheduledRerunView(
   const found = attempts.get(keyOf(target));
   const attempt = found?.signature === signature ? found : undefined;
   return {
-    queued: attempt?.phase === 'queued' && now - attempt.queuedAt <= HOLD_MS,
+    queued:
+      isNotedGoing(target, now) ||
+      (attempt?.phase === 'queued' && now - attempt.queuedAt <= HOLD_MS),
     sending: attempt?.phase === 'requesting',
     failure: attempt?.phase === 'failed' ? attempt : null,
   };
@@ -105,7 +145,7 @@ export async function rerunScheduledRun(
       signature,
       message: err.status === undefined ? NETWORK_FAILURE : err.message,
       passes: isTransientFailure(err) || err.code === 'rate_limited',
-      blocked: lockFromActionError(err) !== null,
+      blocked: err.code === 'permission' || lockFromActionError(err) !== null,
     });
     return;
   }
@@ -116,4 +156,5 @@ export async function rerunScheduledRun(
 /** Forgets every attempt. For tests, which share the module. */
 export function resetScheduledReruns(): void {
   attempts.clear();
+  going.clear();
 }

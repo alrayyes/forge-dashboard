@@ -19,6 +19,7 @@ the live control and what it knows of each forge's health.
   import FilterGroup from "#lib/FilterGroup.svelte";
   import FilterPill, { type CiFilterStatus } from "#lib/FilterPill.svelte";
   import ForgeMark from "#lib/ForgeMark.svelte";
+  import { httpHref } from "#lib/main-branches.js";
   import { forgeLabelOf } from "#lib/forges.js";
   import ListSkeleton from "#lib/ListSkeleton.svelte";
   import type { CausedForges } from "#lib/live-control.js";
@@ -34,6 +35,7 @@ the live control and what it knows of each forge's health.
   import StatusBlock from "#lib/ui/StatusBlock.svelte";
   import { forgeTroubles, unreadSentences } from "./forge-troubles.js";
   import {
+    noteScheduledRuns,
     rerunScheduledRun,
     runSignature,
     scheduledRerunView,
@@ -114,6 +116,7 @@ the live control and what it knows of each forge's health.
       if (res.status === 401) return goToSignIn();
       if (!res.ok) throw new Error(String(res.status));
       read = (await res.json()) as ScheduledRead;
+      noteScheduledRuns(read.workflows);
       failed = false;
     } catch {
       // Rows already on screen stay, under a line that says they are old.
@@ -423,11 +426,16 @@ the live control and what it knows of each forge's health.
             {const attempt = $derived(
               scheduledRerunView(row, signatureOf(row), now),
             )}
+            {const held = $derived(
+              row.rerun?.runId === row.lastRun?.id ? row.rerun : null,
+            )}
             {const offer = $derived(
-              row.rerun?.available && !attempt.failure?.blocked,
+              held &&
+                (held.available || attempt.queued) &&
+                !attempt.failure?.blocked,
             )}
             {const cannot = $derived(
-              row.rerun && !row.rerun.available ? row.rerun.reason : null,
+              held && !held.available && !attempt.queued ? held.reason : null,
             )}
             {const link = $derived(
               (cannot || attempt.failure?.blocked) && row.lastRun
@@ -557,6 +565,17 @@ the live control and what it knows of each forge's health.
                     {attempt.queued ? "Rerun queued" : "Rerun failed checks"}
                     <span class="sr-only">{row.name} in {row.fullName}</span>
                   </button>
+                  {#if row.lastRun && httpHref(row.lastRun.url)}
+                    <a
+                      class="sched-open"
+                      href={row.lastRun.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Open run
+                      <span class="sr-only">{row.name} in {row.fullName}</span>
+                    </a>
+                  {/if}
                 {:else if link}
                   <a
                     class="row-action row-action-outlined"
@@ -612,8 +631,17 @@ the live control and what it knows of each forge's health.
     grid-area: act;
     justify-self: end;
   }
-  .sched-act a {
+  .sched-act a.row-action {
     text-decoration: none;
+  }
+  .sched-open {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: var(--tap);
+    color: var(--accent);
+    font-size: 0.78125rem;
+    text-decoration: underline;
   }
   .sched .mb-row {
     /* What StateRail needs of its row. */
