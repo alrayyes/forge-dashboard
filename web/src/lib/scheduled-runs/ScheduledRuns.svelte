@@ -49,8 +49,10 @@ the live control and what it knows of each forge's health.
     noteScheduledRuns,
     rerunScheduledRun,
     runSignature,
+    scheduledRerunOffer,
     scheduledRerunView,
   } from "./scheduled-rerun.svelte.js";
+  import ScheduledRerunControl from "./ScheduledRerunControl.svelte";
   import { scheduledRunTarget } from "./scheduled-run-checks.js";
   import { scheduleWords } from "./schedule-words.js";
   import {
@@ -111,7 +113,11 @@ the live control and what it knows of each forge's health.
     const { lastRun } = row;
     if (!onchecks || !lastRun || scheduleStateOf(row) === "unknown") return;
     return (opener: HTMLElement) =>
-      onchecks({ ...scheduledRunTarget({ ...row, lastRun }), opener });
+      onchecks({
+        ...scheduledRunTarget({ ...row, lastRun }),
+        opener,
+        control: { component: ScheduledRerunControl, row, onQueued: load },
+      });
   }
 
   // Follows what is saved, and takes the person's own choice until it changes.
@@ -492,17 +498,9 @@ the live control and what it knows of each forge's health.
             {const attempt = $derived(
               scheduledRerunView(row, signatureOf(row), now),
             )}
-            {const held = $derived(
-              row.rerun?.runId === row.lastRun?.id ? row.rerun : null,
-            )}
-            {const offer = $derived(
-              held &&
-                (held.available || attempt.queued) &&
-                !attempt.failure?.blocked,
-            )}
-            {const cannot = $derived(
-              held && !held.available && !attempt.queued ? held.reason : null,
-            )}
+            {const rerunOffer = $derived(scheduledRerunOffer(row, attempt))}
+            {const offer = $derived(rerunOffer.offer)}
+            {const cannot = $derived(rerunOffer.cannot)}
             {const link = $derived(
               (cannot || attempt.failure?.blocked) && row.lastRun
                 ? { word: "Open run", href: row.lastRun.url }

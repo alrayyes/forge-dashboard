@@ -9,6 +9,12 @@ failed and the end of its log, and **Open run** takes you to the forge.
 A row with **No runs yet** or **Not known** doesn't have a run to open, so its
 pill isn't a button.
 
+## Rerun from the panel
+
+On a failed run the forge can rerun, **Rerun failed checks** sits above the
+jobs. It does what the button on the row does, and reads **Rerun queued** until
+the run ends. Where the run can't be rerun, the panel says why.
+
 ## Next
 
 [Read the Scheduled runs tab](read-the-scheduled-runs-tab.md).

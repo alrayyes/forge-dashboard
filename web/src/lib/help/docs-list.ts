@@ -436,7 +436,7 @@ export const USER_DOCS: readonly WrittenDoc[] = [
   {
     slug: 'open-a-scheduled-runs-checks',
     title: "Open a scheduled run's checks",
-    description: 'The jobs of a scheduled run, and the step that failed.',
+    description: "A run's jobs, its failed step and the rerun button.",
     group: 'understand',
   },
   {

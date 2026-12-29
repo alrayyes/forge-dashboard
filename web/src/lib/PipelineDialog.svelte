@@ -68,6 +68,12 @@
   // says where to read it instead of naming a subject.
   export type SourceTarget = Omit<PipelineTarget, "subject"> & {
     source: ChecksSource;
+    // The source's own control above the list, such as a scheduled run's rerun.
+    control?: {
+      component: Component<SourceControlProps>;
+      row: SourceControlProps["row"];
+      onQueued: () => void;
+    };
   };
   type AnyTarget = PipelineTarget | SourceTarget;
   const subjectOf = (row: AnyTarget | null | undefined) =>
@@ -93,11 +99,12 @@
   // the Main branches page. The page calls open() from a row's pill. The dialog
   // watches its row's job list on the dashboard stream, and the server sends a
   // new one whenever the row's CI changes.
-  import { onDestroy, tick, untrack } from "svelte";
+  import { type Component, onDestroy, tick, untrack } from "svelte";
   import {
     checkFeed,
     type ChecksHeading,
     type ChecksSource,
+    type SourceControlProps,
     type SourceMessage,
     type RunFacts,
     type Subject,
@@ -1212,6 +1219,19 @@
   </p>
   <p class="sr-only pipeline-live-status" aria-live="polite">{announcement}</p>
   <div class="pipeline-dialog-body" hidden={!!form} {@attach scrollStop}>
+    {#if target && "control" in target && target.control && phase !== "loading"}
+      {const control = $derived(target.control)}
+      <div class="pipeline-source-control">
+        <control.component
+          row={control.row}
+          runId={heading.runId}
+          onQueued={() => {
+            control.onQueued();
+            if (target) void reread(target);
+          }}
+        />
+      </div>
+    {/if}
     {#if phase === "loading"}
       <p class="pipeline-status">Loading checks…</p>
     {:else if phase === "error"}
@@ -1395,6 +1415,16 @@
 <style>
   /* The slot the board's own control is drawn into adds no box of its own. */
   .pipeline-controls {
+    display: contents;
+  }
+  .pipeline-source-control {
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .pipeline-source-control:not(:has(button, p:not(.sr-only))) {
     display: contents;
   }
   .pipeline-run-note,

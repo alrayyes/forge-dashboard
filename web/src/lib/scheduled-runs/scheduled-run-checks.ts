@@ -56,6 +56,7 @@ async function readJobs(row: ScheduledRow): Promise<SourceMessage> {
     return {
       checks: body.checks,
       heading: {
+        runId: body.run.id,
         subtitle: subtitleOf(row, body.run),
         pill: runPill(row, body.run),
         emptyText: body.reason ?? NO_JOBS,

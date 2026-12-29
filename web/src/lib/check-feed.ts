@@ -7,6 +7,7 @@
 import type { Retyped, Schema, Unchecked } from './data/api.js';
 import { goToSignIn } from './data/sign-in.js';
 import type { Check } from './pipeline-checks';
+import type { ScheduledRow } from './scheduled-runs/scheduled-runs.js';
 import type { CiPillModel } from './ui/ci-pill-model';
 
 // The dashboard stream takes this many watched subjects in one call; the server
@@ -48,6 +49,15 @@ export type ChecksHeading = {
   pill: CiPillModel;
   emptyText: string;
   runUrl?: string;
+  // The run listed, when a source's list can move on to a newer one.
+  runId?: number;
+};
+
+// What a source's own control is drawn with, above its list.
+export type SourceControlProps = {
+  row: ScheduledRow;
+  runId?: number;
+  onQueued: () => void;
 };
 
 export type SourceMessage = CheckFeedMessage & { heading?: ChecksHeading };

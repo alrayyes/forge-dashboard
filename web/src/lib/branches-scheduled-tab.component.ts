@@ -6,12 +6,17 @@ import {
   resetDashboardRead,
   settleDashboardRead,
 } from './dashboard-read.svelte.js';
+import { dialogAxe } from './dialog-axe';
+import { resetScheduledReruns } from './scheduled-runs/scheduled-rerun.svelte.js';
 
 // The Branches page's two tabs: the address picks one, the title follows it,
 // and the Scheduled runs filters are saved beside the branches' own.
 
 const realFetch = window.fetch;
 let scheduledReads = 0;
+// What the server says about rerunning the nightly run, and what was posted.
+let nightlyRerun: object | null = null;
+let posts: unknown[] = [];
 
 const run = (name: string, conclusion: string) => ({
   forge: 'foundry',
@@ -43,7 +48,9 @@ const run = (name: string, conclusion: string) => ({
 
 beforeEach(async () => {
   scheduledReads = 0;
-  window.fetch = ((input: RequestInfo | URL) => {
+  nightlyRerun = null;
+  posts = [];
+  window.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input instanceof Request ? input.url : input);
     if (url.includes('/api/v1/checks/scheduled-run/checks'))
       return Promise.resolve(
@@ -59,12 +66,19 @@ beforeEach(async () => {
           run: run('nightly', 'failure').lastRun,
         }),
       );
+    if (url.includes('/api/v1/scheduled-workflows/rerun-checks')) {
+      posts.push(JSON.parse(String(init?.body)));
+      return Promise.resolve(new Response(null, { status: 204 }));
+    }
     if (!url.includes('/api/v1/scheduled-workflows'))
       return new Promise<Response>(() => {});
     scheduledReads += 1;
     return Promise.resolve(
       Response.json({
-        workflows: [run('backup', 'success'), run('nightly', 'failure')],
+        workflows: [
+          run('backup', 'success'),
+          { ...run('nightly', 'failure'), rerun: nightlyRerun },
+        ],
         unread: [],
       }),
     );
@@ -87,6 +101,8 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  resetScheduledReruns();
+  axeHelper.reset();
   window.fetch = realFetch;
   resetDashboardRead();
   history.replaceState(history.state, '', location.pathname + location.search);
@@ -169,4 +185,55 @@ test('a status pill opens the run’s checks and gets the focus back', async () 
   expect(dialog()?.textContent).toContain('acme/shop · nightly · ');
   dialog()?.close();
   await expect.poll(() => document.activeElement).toBe(pill);
+});
+
+const panel = () =>
+  document.querySelector<HTMLDialogElement>('#pipeline-dialog[open]');
+const axeHelper = dialogAxe(() => panel() as HTMLDialogElement);
+
+async function openNightlyChecks() {
+  history.replaceState(history.state, '', '#scheduled');
+  await render(Branches);
+  await expect.poll(() => rows().length).toBe(2);
+  document
+    .querySelector<HTMLButtonElement>('li.mb-row .ci-slot button')
+    ?.click();
+  await expect.poll(() => panel()?.textContent).toContain('browser tests');
+}
+
+const panelButton = () =>
+  [...(panel()?.querySelectorAll('button') ?? [])].find((b) =>
+    /Rerun (failed checks|queued)/.test(b.textContent ?? ''),
+  );
+
+test('the run’s checks panel reruns its failed checks', async () => {
+  nightlyRerun = { runId: 1, available: true };
+  await openNightlyChecks();
+  await expect.poll(() => panelButton()?.textContent).toContain('Rerun failed');
+
+  panelButton()?.click();
+
+  await expect.poll(() => panelButton()?.textContent).toContain('Rerun queued');
+  expect(panelButton()?.getAttribute('aria-disabled')).toBe('true');
+  expect(posts).toEqual([
+    { forge: 'foundry', fullName: 'acme/shop', workflow: 'nightly.yml' },
+  ]);
+  panelButton()?.click();
+  expect(posts).toHaveLength(1);
+  expect(await axeHelper.clean()).toEqual([]);
+  expect(await axeHelper.contrastClean()).toEqual([]);
+});
+
+test('a run that can’t be rerun says why in the panel', async () => {
+  const reason = 'The workflow is turned off.';
+  nightlyRerun = {
+    runId: 1,
+    available: false,
+    code: 'workflow_disabled',
+    reason,
+  };
+  await openNightlyChecks();
+
+  await expect.poll(() => panel()?.textContent).toContain(reason);
+  expect(panelButton()).toBeUndefined();
 });
