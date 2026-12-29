@@ -35,6 +35,15 @@ type FailedRunJobsReader interface {
 	FailedRunJobs(ctx context.Context, owner, name string, runID int64) ([]FailedJob, error)
 }
 
+// RunChecksReader lists every job of the newest attempt of one scheduled
+// workflow run, passed, failed, going and skipped alike, as the checks the
+// board shows. file is the workflow's file name. A run too long to list whole
+// answers a *RunTooLargeError, and a run or route that isn't there a
+// not-found *ClientError.
+type RunChecksReader interface {
+	RunChecks(ctx context.Context, owner, name string, run ScheduleRun, file string) ([]Check, error)
+}
+
 // JobLogReader is implemented by a Source (or a ForgeClient behind a
 // GenericSource) that can read the output of one Actions job, by the id a
 // Check carries. Fetched on demand, never as part of a snapshot.
