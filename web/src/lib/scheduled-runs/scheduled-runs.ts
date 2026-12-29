@@ -135,12 +135,48 @@ function missedBox(
   };
 }
 
+// What a run started by hand is at.
+const HAND_WORDS: Record<string, string> = {
+  success: 'passed',
+  failure: 'failed',
+  running: 'running',
+  queued: 'queued',
+  awaitingApproval: 'waiting for approval',
+  cancelled: 'cancelled',
+  skipped: 'skipped',
+};
+
+/** What became of the run started by hand, or null when there is none. */
+export function handRunLine(row: ScheduledRow, now: number): string | null {
+  const run = row.lastRunByHand;
+  if (!run) return null;
+  const at = run.finishedAt ?? run.startedAt;
+  const when = at ? ` ${ago(at, now)}` : '';
+  return `Run by hand${when}: ${HAND_WORDS[run.status] ?? 'finished'}`;
+}
+
 /** The line or box a row carries to explain itself. */
 export function notesOf(
   row: ScheduledRow,
   forge: string,
   now: number = Date.now(),
   zone: string = effectiveZone(),
+): RowNotes {
+  const notes = stateNotes(row, forge, now, zone);
+  const { runByHand } = row;
+  // A turned-off row has already said why.
+  if (!runByHand || runByHand.available || isOff(row)) return notes;
+  const why = runByHand.reason ?? null;
+  if (!notes.box) return { ...notes, line: why };
+  const next = [notes.box.next, why].filter(Boolean).join(' ');
+  return { ...notes, box: { ...notes.box, next } };
+}
+
+function stateNotes(
+  row: ScheduledRow,
+  forge: string,
+  now: number,
+  zone: string,
 ): RowNotes {
   if (row.missed && !isOff(row)) {
     const when = (iso: string) => formatTime(iso, zone, now);

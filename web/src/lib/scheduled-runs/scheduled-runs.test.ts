@@ -5,6 +5,7 @@ import {
   failingFor,
   filterRuns,
   forgesOf,
+  handRunLine,
   isScheduleFiltered,
   lastRunUntimed,
   notesOf,
@@ -600,5 +601,70 @@ describe('the failing streak of a row', () => {
       null,
     );
     expect(streakOf(row({ ...since, missed: missed() }), NOW)).toBe(null);
+  });
+});
+
+describe('a run by hand', () => {
+  const missed = { lastRunAt: at(-60), firstDueAt: at(-10), dueCount: 1 };
+  const cannot = {
+    available: false,
+    code: 'permission' as const,
+    reason: 'Your connection can’t start it.',
+  };
+  const item = (over: Partial<ScheduledRow>) =>
+    ({
+      state: 'active',
+      missed: null,
+      lastRun: null,
+      lastRunStatus: 'none',
+      runByHand: null,
+      lastRunByHand: null,
+      ...over,
+    }) as ScheduledRow;
+
+  test('why it can’t be started follows what the row already says', () => {
+    const over = notesOf(
+      item({ missed, runByHand: cannot }),
+      'GitHub',
+      NOW,
+      'UTC',
+    );
+    expect(over.box?.next).toEndWith(' Your connection can’t start it.');
+    expect(notesOf(item({ runByHand: cannot }), 'GitHub', NOW).line).toBe(
+      cannot.reason,
+    );
+  });
+
+  test('a turned-off row says nothing more', () => {
+    const off = item({ state: 'disabledManually', runByHand: cannot });
+    expect(notesOf(off, 'GitHub', NOW).line).toBe('Turned off by hand');
+  });
+
+  test.each([
+    ['success', 'passed'],
+    ['failure', 'failed'],
+    ['running', 'running'],
+    ['queued', 'queued'],
+    ['awaitingApproval', 'waiting for approval'],
+    ['cancelled', 'cancelled'],
+    ['skipped', 'skipped'],
+    ['other', 'finished'],
+  ])('a run in %s reads %s', (status, word) => {
+    const lastRunByHand = run(status, -2);
+    expect(handRunLine(item({ lastRunByHand }), NOW)).toBe(
+      `Run by hand 2 h ago: ${word}`,
+    );
+  });
+
+  test('a run with no time yet, and no run at all', () => {
+    const lastRunByHand = {
+      ...run('queued'),
+      startedAt: null,
+      finishedAt: null,
+    } as ScheduledRow['lastRunByHand'];
+    expect(handRunLine(item({ lastRunByHand }), NOW)).toBe(
+      'Run by hand: queued',
+    );
+    expect(handRunLine(item({}), NOW)).toBeNull();
   });
 });

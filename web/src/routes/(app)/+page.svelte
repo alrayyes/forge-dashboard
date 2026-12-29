@@ -2118,6 +2118,10 @@
             live={liveControl}
             {paused}
             refreshed={scheduledReads}
+            branchOf={(forge, fullName) =>
+              data?.branches.find(
+                (x) => x.forge === forge && x.fullName === fullName,
+              )?.branch ?? ""}
           />
         {:else if id === "deployments"}
           {#if DeploymentsPanel}

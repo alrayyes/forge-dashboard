@@ -11,6 +11,7 @@ import LiveDetails from './LiveDetails.svelte';
 import MilestoneDialog from './MilestoneDialog.svelte';
 import PipelineDialog from './PipelineDialog.svelte';
 import PullRequestDetailsDialog from './PullRequestDetailsDialog.svelte';
+import RunScheduledDialog from './scheduled-runs/RunScheduledDialog.svelte';
 
 // One walk over every dialog the app can open (#8315). Each one is opened at a
 // phone, a tablet and a desktop width and held to the same chrome: a heading
@@ -173,6 +174,29 @@ const entries: Entry[] = [
         copy: () => {},
         copiedKey: null,
       }).open(audit, from);
+    },
+  },
+  {
+    name: 'Run a scheduled workflow',
+    kind: 'panel',
+    open: () => {
+      window.fetch = (async () =>
+        json({
+          workflows: [],
+          canRun: false,
+          reason: 'Your connection may not start it.',
+        })) as unknown as typeof fetch;
+      draw(RunScheduledDialog, {
+        row: {
+          forge: 'alpha',
+          fullName: REPO,
+          workflow: 'nightly.yml',
+          name: 'Nightly',
+        },
+        startRef: 'main',
+        onstarted: () => {},
+        onclose: () => {},
+      });
     },
   },
   {

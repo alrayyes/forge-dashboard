@@ -8,6 +8,7 @@ import {
   resetForgeCapabilities,
 } from '#lib/forges.js';
 import ScheduledRuns from './ScheduledRuns.svelte';
+import { resetScheduledHandRuns } from './scheduled-hand-run.svelte.js';
 import { resetScheduledReruns } from './scheduled-rerun.svelte.js';
 import {
   DEFAULT_SCHEDULE_FILTER,
@@ -77,7 +78,27 @@ const fresh = row({
 let answer: () => Promise<Response>;
 let reads = 0;
 const posts: { url: string; body: unknown }[] = [];
+const asked: string[] = [];
+
+const runnable = {
+  canRun: true,
+  workflows: [
+    {
+      file: 'deploy.yml',
+      name: 'Deploy',
+      url: 'https://example.test/deploy',
+      inputs: [],
+    },
+    {
+      file: 'nightly.yml',
+      name: 'Nightly tests',
+      url: 'https://example.test/wf',
+      inputs: [{ name: 'full', type: 'boolean', required: false }],
+    },
+  ],
+};
 let rerunAnswer: () => Response;
+let workflows: () => Response;
 
 const serve = (read: Partial<ScheduledRead>) => {
   answer = () =>
@@ -86,7 +107,10 @@ const serve = (read: Partial<ScheduledRead>) => {
 
 beforeEach(async () => {
   resetScheduledReruns();
+  resetScheduledHandRuns();
+  workflows = () => Response.json(runnable);
   posts.length = 0;
+  asked.length = 0;
   rerunAnswer = () => new Response(null, { status: 204 });
   reads = 0;
   serve({ workflows: [failing, passing, fresh] });
@@ -94,6 +118,10 @@ beforeEach(async () => {
     if (init?.method === 'POST') {
       posts.push({ url: input, body: JSON.parse(String(init.body)) });
       return Promise.resolve(rerunAnswer());
+    }
+    if (input.startsWith('/api/v1/workflows?')) {
+      asked.push(input);
+      return Promise.resolve(workflows());
     }
     reads += 1;
     return answer();
@@ -675,3 +703,327 @@ test('a run that can’t be rerun says why and opens the run', async () => {
     expect(link?.href).toBe('https://example.test/run/2');
   }
 });
+
+const missed = row({
+  lastRunStatus: 'run',
+  missed: { lastRunAt: at(-60), firstDueAt: at(-10), dueCount: 1 },
+  dispatchable: true,
+  runByHand: { available: true },
+});
+const branchOf = () => 'main';
+const action = () =>
+  rows()[0].querySelector<HTMLElement>('.sched-act > button, .sched-act > a');
+const drawer = () => document.querySelector<HTMLDialogElement>('dialog[open]');
+const runButton = () =>
+  [...(drawer()?.querySelectorAll('button') ?? [])].find(
+    (b) => flat(b) === 'Run workflow',
+  );
+const handRun = (status: 'success' | 'failure' | 'running', id = 9) => ({
+  id,
+  status,
+  url: 'https://example.test/run/9',
+  commit: 'd98f3c2',
+  startedAt: at(-2 / 60),
+  finishedAt: status === 'running' ? null : at(-2 / 60),
+});
+
+test('a missed workflow is run from its row, with the form on it', async () => {
+  serve({ workflows: [missed] });
+  await draw({ branchOf });
+  await expect.poll(() => rows().length).toBe(1);
+  expect(flat(action())).toBe('Run workflow Nightly tests in acme/shop');
+
+  action()?.click();
+  await expect.poll(() => flat(drawer())).toContain('Run a workflow');
+  await expect.poll(() => flat(drawer())).toContain('What Nightly tests asks');
+  expect(flat(drawer())).toContain('acme/shop · main');
+  expect(asked).toEqual([
+    '/api/v1/workflows?forge=github&fullName=acme%2Fshop&ref=main',
+  ]);
+  const results = await axe.run(document.body);
+  expect(results.violations).toEqual([]);
+
+  runButton()?.click();
+  await expect.poll(() => drawer()).toBe(null);
+  expect(posts).toEqual([
+    {
+      url: '/api/v1/workflows/run',
+      body: {
+        forge: 'github',
+        fullName: 'acme/shop',
+        workflow: 'nightly.yml',
+        ref: 'main',
+        inputs: { full: 'false' },
+      },
+    },
+  ]);
+  await expect
+    .poll(() => flat(action()))
+    .toBe('Run started Nightly tests in acme/shop');
+  expect(action()?.getAttribute('aria-disabled')).toBe('true');
+  expect(text()).toContain('Asked GitHub to run Nightly tests on main.');
+  action()?.click();
+  expect(drawer()).toBe(null);
+});
+
+test('a workflow with no runs yet offers a run by hand too', async () => {
+  serve({
+    workflows: [
+      row({ ...fresh, dispatchable: true, runByHand: { available: true } }),
+    ],
+  });
+  await draw({ branchOf });
+  await expect.poll(() => rows().length).toBe(1);
+  expect(flat(action())).toContain('Run workflow');
+});
+
+test('a workflow that can’t be started says why and opens its file', async () => {
+  const reason = 'Your GitHub connection can’t start it.';
+  const runByHand = {
+    available: false,
+    code: 'permission' as const,
+    reason,
+  };
+  serve({
+    workflows: [row({ ...missed, runByHand }), row({ ...fresh, runByHand })],
+  });
+  await draw({ branchOf });
+  await expect.poll(() => rows().length).toBe(2);
+  for (const r of rows()) {
+    expect(flat(r)).toContain(reason);
+    expect(r.querySelector('.sched-act button')).toBe(null);
+    const link = r.querySelector<HTMLAnchorElement>('.sched-act a');
+    expect(flat(link)).toContain('Open workflow');
+    expect(link?.href).toBe('https://example.test/wf');
+  }
+});
+
+test.each([
+  ['success', 'passed'],
+  ['failure', 'failed'],
+] as const)(
+  'a run by hand that ended in %s is said on the row, which stays Missed',
+  async (status, word) => {
+    serve({ workflows: [row({ ...missed, lastRunByHand: handRun(status) })] });
+    await draw({ branchOf });
+    await expect.poll(() => rows().length).toBe(1);
+    expect(flat(rows()[0])).toContain(`Run by hand 2 min ago: ${word}`);
+    expect(flat(rows()[0].querySelector('.ci-slot'))).toBe('Missed');
+    expect(flat(action())).toContain('Run workflow');
+  },
+);
+
+test('a run by hand still going reads Run started', async () => {
+  serve({ workflows: [row({ ...missed, lastRunByHand: handRun('running') })] });
+  await draw({ branchOf });
+  await expect.poll(() => rows().length).toBe(1);
+  expect(flat(rows()[0])).toContain('Run by hand 2 min ago: running');
+  expect(flat(action())).toContain('Run started');
+});
+
+test('the run that was started finishing offers the run again', async () => {
+  serve({ workflows: [row({ ...missed, lastRunByHand: handRun('failure') })] });
+  const screen = await draw({ branchOf });
+  await expect.poll(() => rows().length).toBe(1);
+  action()?.click();
+  await expect
+    .poll(() => runButton()?.getAttribute('aria-disabled'))
+    .toBe('false');
+  runButton()?.click();
+  await expect.poll(() => flat(action())).toContain('Run started');
+
+  serve({
+    workflows: [row({ ...missed, lastRunByHand: handRun('success', 10) })],
+  });
+  await screen.rerender({ refreshed: 1 });
+  await expect.poll(() => flat(action())).toContain('Run workflow');
+});
+
+test.each([
+  [
+    'the branch has no such workflow',
+    () => Response.json({ canRun: true, workflows: [runnable.workflows[0]] }),
+    'Nightly tests can’t be run by hand on main.',
+  ],
+  [
+    'the connection may not start it',
+    () =>
+      Response.json({ ...runnable, canRun: false, reason: 'No write access.' }),
+    'No write access.',
+  ],
+  [
+    'the read fails',
+    () => Response.json({ error: 'GitHub is down' }, { status: 502 }),
+    'Couldn’t read the workflows. The forge didn',
+  ],
+])('the drawer says so when %s', async (_case, reply, words) => {
+  workflows = reply;
+  serve({ workflows: [missed] });
+  await draw({ branchOf });
+  await expect.poll(() => rows().length).toBe(1);
+  action()?.click();
+  await expect.poll(() => flat(drawer())).toContain(words);
+  expect(drawer()?.querySelector('form')).toBe(null);
+});
+
+test('the drawer is held to the row’s workflow', async () => {
+  serve({ workflows: [missed] });
+  await draw({ branchOf });
+  await expect.poll(() => rows().length).toBe(1);
+  action()?.click();
+  await expect.poll(() => flat(drawer())).toContain('What Nightly tests asks');
+  expect(drawer()?.querySelector('select')).toBe(null);
+});
+
+test('a branch without the row’s workflow starts nothing', async () => {
+  serve({ workflows: [missed] });
+  await draw({ branchOf });
+  await expect.poll(() => rows().length).toBe(1);
+  action()?.click();
+  await expect.poll(() => flat(drawer())).toContain('What Nightly tests asks');
+
+  workflows = () =>
+    Response.json({ canRun: true, workflows: [runnable.workflows[0]] });
+  const ref = drawer()?.querySelector<HTMLInputElement>('#run-ref');
+  if (ref) ref.value = 'old';
+  ref?.dispatchEvent(new Event('input', { bubbles: true }));
+  runButton()?.click();
+  await expect
+    .poll(() => flat(drawer()))
+    .toContain('Nightly tests can’t be run by hand on old.');
+  expect(flat(drawer())).not.toContain('Deploy');
+  expect(runButton()?.getAttribute('aria-disabled')).toBe('true');
+  expect(posts).toEqual([]);
+  expect(flat(action())).toContain('Run workflow');
+});
+
+const missedFailing = (over: Partial<ScheduledRow> = {}) =>
+  row({
+    ...rerunnable,
+    missed: missed.missed,
+    dispatchable: true,
+    ...over,
+  });
+const actions = () =>
+  [...rows()[0].querySelectorAll('.sched-act > button, .sched-act > a')].map(
+    (el) => flat(el).replace(' Nightly tests in acme/shop', ''),
+  );
+
+test('a missed row with a failed run offers both the run and the rerun', async () => {
+  serve({ workflows: [missedFailing({ runByHand: { available: true } })] });
+  await draw({ branchOf });
+  await expect.poll(() => rows().length).toBe(1);
+  expect(actions()).toEqual([
+    'Run workflow',
+    'Rerun failed checks',
+    'Open run',
+  ]);
+  // A component drawn on its own has no landmark.
+  const results = await axe.run(document.body, {
+    rules: { region: { enabled: false } },
+  });
+  expect(results.violations).toEqual([]);
+});
+
+const noStart = {
+  available: false,
+  code: 'permission' as const,
+  reason: 'Your GitHub connection can’t start it.',
+};
+
+test('a missed row that can’t be started keeps Open workflow beside the rerun', async () => {
+  serve({ workflows: [missedFailing({ runByHand: noStart })] });
+  await draw({ branchOf });
+  await expect.poll(() => rows().length).toBe(1);
+  expect(actions()).toEqual([
+    'Open workflow',
+    'Rerun failed checks',
+    'Open run',
+  ]);
+  expect(flat(rows()[0])).toContain(noStart.reason);
+});
+
+test('a missed row that can be neither started nor rerun says both', async () => {
+  const rerun = { runId: 2, available: false, reason: 'Over 30 days old.' };
+  serve({ workflows: [missedFailing({ runByHand: noStart, rerun })] });
+  await draw({ branchOf });
+  await expect.poll(() => rows().length).toBe(1);
+  expect(actions()).toEqual(['Open workflow', 'Open run']);
+  expect(flat(rows()[0])).toContain(noStart.reason);
+  expect(flat(rows()[0])).toContain(rerun.reason);
+});
+
+test.each([
+  ['accepts it', () => new Response(null, { status: 204 }), 'Run started'],
+  [
+    'refuses it',
+    () => Response.json({ error: 'No.' }, { status: 403 }),
+    'Run workflow',
+  ],
+])(
+  'closing the drawer while the run is sent holds the row until the forge %s',
+  async (_case, reply, after) => {
+    const errors: unknown[] = [];
+    const note = (e: Event) => errors.push(e);
+    window.addEventListener('error', note);
+    window.addEventListener('unhandledrejection', note);
+    let release = () => {};
+    const served = window.fetch;
+    window.fetch = ((input: string, init?: RequestInit) => {
+      if (init?.method !== 'POST') return served(input, init);
+      posts.push({ url: input, body: null });
+      return new Promise<Response>((done) => {
+        release = () => done(reply());
+      });
+    }) as typeof fetch;
+
+    serve({ workflows: [missed] });
+    await draw({ branchOf });
+    await expect.poll(() => rows().length).toBe(1);
+    action()?.click();
+    await expect
+      .poll(() => runButton()?.getAttribute('aria-disabled'))
+      .toBe('false');
+    runButton()?.click();
+    await expect.poll(() => posts.length).toBe(1);
+    drawer()?.close();
+    await expect.poll(() => drawer()).toBe(null);
+    await expect.poll(() => flat(action())).toContain('Starting…');
+    expect(action()?.getAttribute('aria-disabled')).toBe('true');
+    action()?.click();
+    expect(drawer()).toBe(null);
+
+    release();
+    await expect.poll(() => flat(action())).toContain(after);
+    expect(text().includes('Couldn’t start the workflow')).toBe(
+      after === 'Run workflow',
+    );
+    expect(posts.length).toBe(1);
+    expect(errors).toEqual([]);
+    window.removeEventListener('error', note);
+    window.removeEventListener('unhandledrejection', note);
+  },
+);
+
+test.each([320, 390])(
+  'at %ipx a stack of actions has its own full-width row',
+  async (width) => {
+    // The page's own list styles make the row a grid; they aren't loaded here.
+    const grid = document.head.appendChild(document.createElement('style'));
+    grid.textContent = '.mb-row { display: grid; gap: 6px 16px; }';
+    serve({
+      workflows: [missedFailing({ runByHand: { available: true } })],
+    });
+    await draw({ branchOf });
+    await expect.poll(() => rows().length).toBe(1);
+    await page.viewport(width, 900);
+    const box = (selector: string) =>
+      rows()[0].querySelector(selector)!.getBoundingClientRect();
+    const act = box('.sched-act');
+    expect(act.top).toBeGreaterThanOrEqual(box('.sched-times').bottom);
+    expect(act.width).toBeGreaterThanOrEqual(box('.sched-times').width);
+    // The pill's row is no taller than the pill.
+    expect(box('.mb-top').top - box('.ci-slot').bottom).toBeLessThan(24);
+    grid.remove();
+  },
+);

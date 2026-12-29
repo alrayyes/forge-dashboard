@@ -33,7 +33,17 @@ the live control and what it knows of each forge's health.
   import CiPill from "#lib/ui/CiPill.svelte";
   import StateRail from "#lib/ui/StateRail.svelte";
   import StatusBlock from "#lib/ui/StatusBlock.svelte";
+  import { acceptedText } from "#lib/run-workflow.js";
   import { forgeTroubles, unreadSentences } from "./forge-troubles.js";
+  import RunScheduledDialog from "./RunScheduledDialog.svelte";
+  import {
+    handRunRefusal,
+    isHandRunSending,
+    isHandRunStarted,
+    markHandRunAnswered,
+    markHandRunSending,
+    markHandRunStarted,
+  } from "./scheduled-hand-run.svelte.js";
   import {
     noteScheduledRuns,
     rerunScheduledRun,
@@ -45,6 +55,7 @@ the live control and what it knows of each forge's health.
     DEFAULT_SCHEDULE_FILTER,
     filterRuns,
     forgesOf,
+    handRunLine,
     isOff,
     isScheduleFiltered,
     lastRunAt,
@@ -76,6 +87,7 @@ the live control and what it knows of each forge's health.
     live,
     paused = false,
     refreshed = 0,
+    branchOf = () => "",
   }: {
     saved: ScheduleFilter;
     onfilter: (filter: ScheduleFilter) => void;
@@ -84,6 +96,8 @@ the live control and what it knows of each forge's health.
     paused?: boolean;
     // Counts the page's Refresh presses, each of which reads again.
     refreshed?: number;
+    // The repository's default branch, for the run-by-hand form to start on.
+    branchOf?: (forge: string, fullName: string) => string;
   } = $props();
 
   // Follows what is saved, and takes the person's own choice until it changes.
@@ -143,7 +157,7 @@ the live control and what it knows of each forge's health.
     untrack(load);
   });
 
-  // Said once, in the tab's live region, when a rerun is accepted.
+  // Said once, in the tab's live region, when a rerun or a run is accepted.
   let said = $state("");
 
   const signatureOf = (row: ScheduledRow) =>
@@ -155,6 +169,27 @@ the live control and what it knows of each forge's health.
     await rerunScheduledRun(row, signature, load);
     if (scheduledRerunView(row, signature, Date.now()).queued)
       said = `Rerun queued for ${row.name} in ${row.fullName}.`;
+  }
+
+  // The row whose "Run a workflow" drawer is open.
+  let running = $state.raw<ScheduledRow | null>(null);
+
+  function started(row: ScheduledRow, workflowName: string, ref: string) {
+    markHandRunStarted(row);
+    said = acceptedText(forgeLabelOf(row.forge), workflowName, ref);
+    // The server lists the run a while after the forge accepts it.
+    for (const ms of [4000, 15_000]) setTimeout(load, ms);
+  }
+
+  // The row is taken as the run is sent: closing the drawer mid-send leaves
+  // the row holding the press until the forge answers.
+  function send(row: ScheduledRow, workflowName: string, ref: string) {
+    markHandRunSending(row);
+    return (error: string | undefined, drawerOpen: boolean) => {
+      // An open drawer says a refusal itself.
+      markHandRunAnswered(row, drawerOpen ? undefined : error);
+      if (!error) started(row, workflowName, ref);
+    };
   }
 
   const now = $derived(tickingNow());
@@ -222,6 +257,23 @@ the live control and what it knows of each forge's health.
     searchBox && searchClear ? wireClearBox(searchBox, searchClear) : undefined,
   );
 </script>
+
+{#snippet outlined(
+  row: ScheduledRow,
+  link: { word: string; href: string } | null,
+)}
+  {#if link}
+    <a
+      class="row-action row-action-outlined"
+      href={link.href}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      {link.word}
+      <span class="sr-only">{row.name} in {row.fullName}</span>
+    </a>
+  {/if}
+{/snippet}
 
 {#snippet header()}
   <SectionHeader heading="Workflows" class="mb-header">
@@ -443,6 +495,11 @@ the live control and what it knows of each forge's health.
                 : runLink(row),
             )}
             {const stale = $derived(staleWhy(row))}
+            {const byHand = $derived(handRunLine(row, now))}
+            {const sent = $derived(isHandRunStarted(row, now))}
+            {const sending = $derived(isHandRunSending(row))}
+            {const busy = $derived(sent || sending)}
+            {const refusal = $derived(handRunRefusal(row))}
             <li class="mb-row">
               <div class="mb-top">
                 <span class="mb-name">
@@ -484,6 +541,18 @@ the live control and what it knows of each forge's health.
                 </div>
                 {#if notes.line}<p class="mb-meta">{notes.line}</p>{/if}
                 {#if cannot}<p class="mb-meta">{cannot}</p>{/if}
+                {#if byHand}<p class="mb-meta">{byHand}</p>{/if}
+                {#if refusal}
+                  <div class="status-area" role="alert">
+                    <StatusBlock
+                      id="sched-hand-{rowKey(row)}"
+                      level="error"
+                      message="Couldn’t start the workflow"
+                      next={refusal}
+                      fix={false}
+                    />
+                  </div>
+                {/if}
                 {#if attempt.failure}
                   <div class="status-area" role="alert">
                     <StatusBlock
@@ -550,6 +619,27 @@ the live control and what it knows of each forge's health.
                 <CiPill model={pillOf(row)} />
               </div>
               <div class="sched-act">
+                {#if row.runByHand?.available}
+                  <button
+                    type="button"
+                    class={["row-action", busy && "row-action-outlined"]}
+                    aria-disabled={busy || undefined}
+                    onclick={() => {
+                      if (busy) return;
+                      said = "";
+                      running = row;
+                    }}
+                  >
+                    {sending
+                      ? "Starting…"
+                      : sent
+                        ? "Run started"
+                        : "Run workflow"}
+                    <span class="sr-only">{row.name} in {row.fullName}</span>
+                  </button>
+                {:else if row.runByHand}
+                  {@render outlined(row, runLink(row))}
+                {/if}
                 {#if offer}
                   <button
                     type="button"
@@ -576,16 +666,8 @@ the live control and what it knows of each forge's health.
                       <span class="sr-only">{row.name} in {row.fullName}</span>
                     </a>
                   {/if}
-                {:else if link}
-                  <a
-                    class="row-action row-action-outlined"
-                    href={link.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {link.word}
-                    <span class="sr-only">{row.name} in {row.fullName}</span>
-                  </a>
+                {:else if !row.runByHand || cannot || attempt.failure?.blocked}
+                  {@render outlined(row, link)}
                 {/if}
               </div>
               <StateRail />
@@ -596,6 +678,16 @@ the live control and what it knows of each forge's health.
     {/if}
   {/if}
 </div>
+
+{#if running}
+  {const row = $derived(running)}
+  <RunScheduledDialog
+    {row}
+    startRef={branchOf(row.forge, row.fullName)}
+    onsend={(name, ref) => send(row, name, ref)}
+    onclose={() => (running = null)}
+  />
+{/if}
 
 <style>
   .sched-times {
@@ -630,9 +722,15 @@ the live control and what it knows of each forge's health.
   .sched-act {
     grid-area: act;
     justify-self: end;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
   }
   .sched-act a.row-action {
     text-decoration: none;
+  }
+  .sched-act .row-action {
+    justify-content: center;
   }
   .sched-open {
     display: flex;
@@ -666,16 +764,19 @@ the live control and what it knows of each forge's health.
   }
   @media (width <= 420px) {
     .sched .mb-row {
-      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-columns: minmax(0, 1fr);
       grid-template-areas:
-        "ci act"
-        "repo repo"
-        "commit commit"
-        "who who";
+        "ci"
+        "repo"
+        "commit"
+        "who"
+        "act";
     }
     .sched .mb-row .ci-slot {
-      align-self: center;
       margin-top: 0;
+    }
+    .sched-act {
+      justify-self: stretch;
     }
   }
 </style>

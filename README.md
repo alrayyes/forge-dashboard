@@ -251,7 +251,7 @@ notifications; it caches nothing. To turn them on, see
   started. A schedule GitHub turned off after 60 days without activity is in
   that count too, until you hide it or turn the workflow on again. One turned
   off by hand or in a fork isn't. The **Scheduled runs** tab of the Branches
-  page shows the list. See
+  page shows the list, and runs such a workflow from its row. See
   [Read the Scheduled runs tab](docs/read-the-scheduled-runs-tab.md).
 - **Hide what you've seen.** Hide one line under **Needs you**, all of a kind or
   the lot, for good or for 7 days, and restore it later. See
