@@ -45,6 +45,20 @@ beforeEach(async () => {
   scheduledReads = 0;
   window.fetch = ((input: RequestInfo | URL) => {
     const url = String(input instanceof Request ? input.url : input);
+    if (url.includes('/api/v1/checks/scheduled-run/checks'))
+      return Promise.resolve(
+        Response.json({
+          checks: [
+            {
+              name: 'browser tests',
+              status: 'completed',
+              conclusion: 'failure',
+              url: 'https://example.test/job/1',
+            },
+          ],
+          run: run('nightly', 'failure').lastRun,
+        }),
+      );
     if (!url.includes('/api/v1/scheduled-workflows'))
       return new Promise<Response>(() => {});
     scheduledReads += 1;
@@ -137,4 +151,22 @@ test('the Scheduled runs filters are saved', async () => {
 
   await expect.poll(() => rows()).toEqual(['nightly']);
   expect(document.cookie).toContain('scheduledStatus');
+});
+
+test('a status pill opens the run’s checks and gets the focus back', async () => {
+  history.replaceState(history.state, '', '#scheduled');
+  await render(Branches);
+  await expect.poll(() => rows().length).toBe(2);
+  const pill = document.querySelector<HTMLButtonElement>(
+    'li.mb-row .ci-slot button',
+  );
+
+  pill?.click();
+
+  const dialog = () =>
+    document.querySelector<HTMLDialogElement>('#pipeline-dialog[open]');
+  await expect.poll(() => dialog()?.textContent).toContain('browser tests');
+  expect(dialog()?.textContent).toContain('acme/shop · nightly · ');
+  dialog()?.close();
+  await expect.poll(() => document.activeElement).toBe(pill);
 });

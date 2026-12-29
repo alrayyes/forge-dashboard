@@ -795,18 +795,20 @@
         liveChecks = null;
       },
     };
-    return pipeline
-      .ready(() => {
-        pipeline.dialog?.open(target);
-        // The dialog watches the row now, so the hold from the hover can go.
-        checkWarmer.opened(key);
-      })
-      .catch((error: unknown) => {
-        refreshError =
-          "Couldn't load the checks. Reload the page to try again.";
-        // Rethrown for the chunk-reload guard.
-        throw error;
-      });
+    return withPipeline(() => {
+      pipeline.dialog?.open(target);
+      // The dialog watches the row now, so the hold from the hover can go.
+      checkWarmer.opened(key);
+    });
+  }
+
+  // Runs `open` once the dialog is drawn, and says so if it can't be fetched.
+  function withPipeline(open: () => void) {
+    return pipeline.ready(open).catch((error: unknown) => {
+      refreshError = "Couldn't load the checks. Reload the page to try again.";
+      // Rethrown for the chunk-reload guard.
+      throw error;
+    });
   }
 
   // The same dialog the Releases page uses, here fed a published release or an
@@ -2137,6 +2139,10 @@
               data?.branches.find(
                 (x) => x.forge === forge && x.fullName === fullName,
               )?.branch ?? ""}
+            onchecks={(target) =>
+              withPipeline(() =>
+                pipeline.dialog?.open({ ...target, paused: () => paused }),
+              )}
           />
         {:else if id === "deployments"}
           {#if DeploymentsPanel}
