@@ -103,6 +103,18 @@ func newDeploymentForge(t *testing.T, nodes ...map[string]any) (*deploymentForge
 		defer f.mu.Unlock()
 		writeJSON(t, w, append([]map[string]any{}, f.pending...))
 	})
+	mux.HandleFunc("POST /repos/alrayyes/a/actions/runs/9/pending_deployments", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, []map[string]any{})
+	})
+	// A run that is no fork's refuses the held-run approval, which leaves its
+	// deployments to review.
+	mux.HandleFunc("GET /repos/alrayyes/a/actions/runs/9", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, map[string]any{"id": 9, "head_sha": shaB})
+	})
+	mux.HandleFunc("POST /repos/alrayyes/a/actions/runs/9/approve", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+		writeJSON(t, w, map[string]any{"message": "not a fork run"})
+	})
 	mux.HandleFunc("/repos/alrayyes/a/compare/", func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		defer f.mu.Unlock()

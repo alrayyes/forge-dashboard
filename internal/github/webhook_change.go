@@ -932,13 +932,13 @@ func (r *requiredChecks) forgetHeld(sha string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	now := time.Now()
-	// The deployments of the commit's waiting runs are kept by run id, and are
-	// as old as the answer that named them.
-	for _, w := range r.held[sha].waiting {
-		if r.reviews == nil {
-			r.reviews = map[int64]keptReview{}
-		}
-		r.reviews[w.id] = keptReview{forgotten: true, fetched: now}
+	// The deployments of the commit's runs are as old as the rest. One of an
+	// unknown commit goes too, since it could be this one's.
+	maps.DeleteFunc(r.reviews, func(_ int64, kept keptReview) bool { return kept.sha == sha || kept.sha == "" })
+	if r.dropped == nil {
+		r.dropped = map[string]time.Time{}
 	}
+	maps.DeleteFunc(r.dropped, func(_ string, at time.Time) bool { return now.Sub(at) > heldRunsTTL })
+	r.dropped[sha] = now
 	r.putHeld(sha, heldAnswer{forgotten: true, fetched: now, since: now})
 }

@@ -451,13 +451,13 @@ func (c *Client) askForReview(ctx context.Context, owner, name string, env *dash
 			return
 		}
 		var err error
-		wait, err = c.keptReviewWait(ctx, owner, name, env.Attempt.RunID)
+		wait, err = c.keptReviewWait(ctx, owner, name, env.Attempt.FullSHA, env.Attempt.RunID)
 		if rateLimited(err) && stop != nil {
 			stop.Store(true)
 		}
 	}
 	for _, review := range wait.Environments {
-		if review.Name == env.Name {
+		if review.Name == env.Name && !c.requiredChecks.environmentApproved(env.Attempt.RunID, review.ID) {
 			attempt := *env.Attempt
 			attempt.State, attempt.CanApprove = dashboard.AttemptApproval, review.CanApprove
 			env.Attempt = &attempt

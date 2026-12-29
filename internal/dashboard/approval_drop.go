@@ -50,6 +50,28 @@ func (a *Approval) without(runID int64) (*Approval, bool) {
 	return &Approval{Runs: runs}, true
 }
 
+// withoutReview is e with the reviews the run was waiting for made, and whether
+// there were any. e is shared with older snapshots, so it is never edited.
+func (e *Environments) withoutReview(runID int64) (*Environments, bool) {
+	waits := func(env Environment) bool {
+		return env.Attempt != nil && env.Attempt.RunID == runID && env.Attempt.CanApprove
+	}
+	if e == nil || !slices.ContainsFunc(e.Items, waits) {
+		return e, false
+	}
+	out := *e
+	out.Items = slices.Clone(e.Items)
+	for i := range out.Items {
+		if waits(out.Items[i]) {
+			attempt := *out.Items[i].Attempt
+			attempt.State, attempt.CanApprove = AttemptWaiting, false
+			out.Items[i].Attempt = &attempt
+		}
+	}
+
+	return &out, true
+}
+
 func (b *board) dropApproval(c runApproved, at time.Time) bool {
 	if b.approved == nil {
 		b.approved = map[approvedRunKey]approvalHold{}
@@ -71,6 +93,8 @@ func (b *board) dropApproval(c runApproved, at time.Time) bool {
 		}
 		next, listed := branches[i].Approval.without(c.runID)
 		branches[i].Approval, changed = next, changed || listed
+		environments, waited := branches[i].Environments.withoutReview(c.runID)
+		branches[i].Environments, changed = environments, changed || waited
 	}
 	if changed {
 		b.snap.PullRequests, b.snap.MainBranches = prs, branches
@@ -139,6 +163,7 @@ func (b *board) branchesWithoutApproved(branches []MainBranch, seq uint64) []Mai
 	branches = slices.Clone(branches)
 	for i := range branches {
 		branches[i].Approval = b.approvalWithoutApproved(branches[i].Approval, branches[i].Forge, branches[i].FullName, seq)
+		branches[i].Environments = b.environmentsWithoutApproved(branches[i].Environments, branches[i].Forge, branches[i].FullName, seq)
 	}
 
 	return branches
@@ -152,6 +177,16 @@ func (b *board) approvalWithoutApproved(a *Approval, forge Forge, repo string, s
 	}
 
 	return a
+}
+
+func (b *board) environmentsWithoutApproved(e *Environments, forge Forge, repo string, seq uint64) *Environments {
+	for run, hold := range b.approved {
+		if run.forge == forge && run.repo == repo && seq <= hold.seq {
+			e, _ = e.withoutReview(run.runID)
+		}
+	}
+
+	return e
 }
 
 // DropApproval takes an approved run off the rows that list it and tells

@@ -21,14 +21,19 @@ const waitingStatus = "waiting"
 
 // keptReview is a run's last read waiting deployments.
 type keptReview struct {
-	wait    dashboard.ReviewWait
+	wait dashboard.ReviewWait
+	// sha is the run's commit, "" where the read didn't know it.
+	sha     string
 	fetched time.Time
-	// forgotten marks no answer, only that a delivery dropped one, at fetched.
-	forgotten bool
 }
 
 // ReviewWait implements dashboard.ApprovalReader.
 func (c *Client) ReviewWait(ctx context.Context, owner, name string, runID int64) (dashboard.ReviewWait, error) {
+	return c.readReviewWait(ctx, owner, name, "", runID)
+}
+
+// readReviewWait is ReviewWait for a run of the commit sha.
+func (c *Client) readReviewWait(ctx context.Context, owner, name, sha string, runID int64) (dashboard.ReviewWait, error) {
 	began := time.Now()
 	rest, asUser := c.deploymentReviewer()
 	path := fmt.Sprintf("/repos/%s/%s/actions/runs/%d/pending_deployments", owner, name, runID)
@@ -48,7 +53,7 @@ func (c *Client) ReviewWait(ctx context.Context, owner, name string, runID int64
 		c.recordRESTSuccess(ctx, http.MethodGet, path, resp)
 	}
 	wait := reviewWaitOf(pending, asUser || !c.appAuthenticated)
-	c.requiredChecks.storeReview(runID, wait, began)
+	c.requiredChecks.storeReview(runID, sha, wait, began)
 
 	return wait, nil
 }
@@ -70,15 +75,15 @@ func reviewWaitOf(pending []*ghsdk.PendingDeployment, known bool) dashboard.Revi
 // keptReviewWait is ReviewWait kept for heldRunsTTL, for the lists, which are
 // read far more often than a review changes. A read that fails answers with no
 // review, so the job stays queued, and is kept too. The error is that read's.
-func (c *Client) keptReviewWait(ctx context.Context, owner, name string, runID int64) (dashboard.ReviewWait, error) {
+func (c *Client) keptReviewWait(ctx context.Context, owner, name, sha string, runID int64) (dashboard.ReviewWait, error) {
 	if wait, ok := c.requiredChecks.cachedReview(runID); ok {
 		return wait, nil
 	}
 	began := time.Now()
-	wait, err := c.ReviewWait(ctx, owner, name, runID)
+	wait, err := c.readReviewWait(ctx, owner, name, sha, runID)
 	if err != nil {
 		slog.Debug("github waiting deployments unreadable", "repo", owner+"/"+name, "run", runID, "error", err)
-		c.requiredChecks.storeReview(runID, dashboard.ReviewWait{}, began)
+		c.requiredChecks.storeReview(runID, sha, dashboard.ReviewWait{}, began)
 	}
 
 	return wait, err
@@ -88,7 +93,7 @@ func (r *requiredChecks) cachedReview(runID int64) (dashboard.ReviewWait, bool) 
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	kept, found := r.reviews[runID]
-	if !found || kept.forgotten || time.Since(kept.fetched) > heldRunsTTL {
+	if !found || time.Since(kept.fetched) > heldRunsTTL {
 		return dashboard.ReviewWait{}, false
 	}
 
@@ -96,11 +101,11 @@ func (r *requiredChecks) cachedReview(runID int64) (dashboard.ReviewWait, bool) 
 }
 
 // storeReview keeps what a read that began at began answered, unless the run
-// has been approved or its answer dropped since.
-func (r *requiredChecks) storeReview(runID int64, wait dashboard.ReviewWait, began time.Time) {
+// has been approved or its commit's answers dropped since.
+func (r *requiredChecks) storeReview(runID int64, sha string, wait dashboard.ReviewWait, began time.Time) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if kept := r.reviews[runID]; r.approved[runID].last.After(began) || kept.forgotten && kept.fetched.After(began) {
+	if r.approved[runID].last.After(began) || r.dropped[sha].After(began) {
 		return
 	}
 	if r.reviews == nil {
@@ -111,7 +116,7 @@ func (r *requiredChecks) storeReview(runID int64, wait dashboard.ReviewWait, beg
 			delete(r.reviews, id)
 		}
 	}
-	r.reviews[runID] = keptReview{wait: wait, fetched: time.Now()}
+	r.reviews[runID] = keptReview{wait: wait, sha: sha, fetched: time.Now()}
 }
 
 // markReviewWaits turns each job of runs that GitHub calls waiting into one
@@ -123,7 +128,7 @@ func (c *Client) markReviewWaits(ctx context.Context, owner, name, sha string, c
 		if runID == 0 {
 			continue
 		}
-		wait, _ := c.keptReviewWait(ctx, owner, name, runID)
+		wait, _ := c.keptReviewWait(ctx, owner, name, sha, runID)
 		if len(wait.Environments) == 0 {
 			continue
 		}
@@ -179,7 +184,7 @@ func (c *Client) reviewRunURL(ctx context.Context, owner, name, sha string, roll
 		return ""
 	}
 	for _, run := range c.headWorkflowRuns(ctx, owner, name, sha, true).waiting {
-		if wait, _ := c.keptReviewWait(ctx, owner, name, run.id); len(wait.Environments) > 0 {
+		if wait, _ := c.keptReviewWait(ctx, owner, name, sha, run.id); len(wait.Environments) > 0 {
 			return run.url
 		}
 	}

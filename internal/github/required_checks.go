@@ -48,6 +48,9 @@ type requiredChecks struct {
 	held map[string]heldAnswer
 	// reviews is each run's waiting deployments, kept for heldRunsTTL.
 	reviews map[int64]keptReview
+	// dropped is when a delivery last dropped each commit's answers, so that a
+	// read begun before isn't kept.
+	dropped map[string]time.Time
 	// approved is what was approved of each run from here, for heldRunsTTL.
 	approved map[int64]approvedRun
 }

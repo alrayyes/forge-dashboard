@@ -55,6 +55,7 @@ func (c *Client) ApproveRun(ctx context.Context, owner, name string, approval da
 	// first, so a read still in flight can't store that again.
 	c.requiredChecks.noteApproved(runID, environments)
 	c.requiredChecks.forgetHeldRun(runID)
+	c.dropDeployments(owner + "/" + name)
 
 	return nil
 }

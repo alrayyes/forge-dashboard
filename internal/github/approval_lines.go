@@ -22,7 +22,7 @@ func (c *Client) approvalOf(ctx context.Context, owner, name, sha string) *dashb
 		runs = append(runs, approvalRun(check.RunID, check.Name, check.URL, sha, check.HeadOwner, owner, answer.started[check.RunID]))
 	}
 	for _, w := range answer.waiting {
-		wait, _ := c.keptReviewWait(ctx, owner, name, w.id)
+		wait, _ := c.keptReviewWait(ctx, owner, name, sha, w.id)
 		if !slices.ContainsFunc(wait.Environments, func(e dashboard.ReviewEnvironment) bool {
 			return e.CanApprove && !c.requiredChecks.environmentApproved(w.id, e.ID)
 		}) {
