@@ -1,0 +1,54 @@
+# Read the Deployments tab
+
+The [Branches page](read-the-branches-page.md) has a **Deployments** tab beside
+**Scheduled runs**. It lists every environment of every repository you track,
+one row each. It has its own address, so you can bookmark it or share it.
+
+Only GitHub records deployments. The tab shows when GitHub is connected, and not
+with Forgejo alone.
+
+## What a row shows
+
+- The repository and the environment. The environment's name opens its
+  deployments on GitHub.
+- The version: a tag, or a short commit.
+- How many commits the default branch is ahead of what is live, or **up to
+  date**. Nothing when that isn't known.
+- The address the deployment reports, when it has one. It opens in a new tab.
+- Who started it and when.
+- A status, and **Open run**, or **Open on GitHub** when there is no run.
+
+## The statuses
+
+- **Failed**: the last deployment failed.
+- **Approval**: it waits for a reviewer.
+- **Waiting**: something else holds it, such as a wait timer.
+- **Running**: it's queued or under way.
+- **Deployed**: the last deployment succeeded.
+
+A failed, waiting or running row says **still on** the version that is live,
+**nothing live before it**, or **no earlier success in the last 50
+deployments**. A running row whose last attempt failed adds that failure.
+
+## Sort, filter and search
+
+**Sort** offers **Status**, **Newest**, **Most behind** and **Repository**.
+**Most behind** leaves out rows whose distance isn't known. Filter by
+**Status**, narrow to one environment or repository, or search by repository,
+environment or version. Press **/** to jump to the search box. Your choices are
+saved, apart from the other tabs'.
+
+## When GitHub can't be read
+
+A banner says why: it can't be reached, its request limit is used up, or Forge
+Board may not read deployments. For that last one, allow **Deployments** for the
+token or the App, starting from **Settings**. Rows that can't be refreshed are
+marked **stale**.
+
+A repository with more than ten environments shows the failed and waiting ones
+and those used last, and says how many it has.
+
+## Next
+
+[Read the Branches page](read-the-branches-page.md), or see
+[the Deployed line](read-the-deployed-line.md).

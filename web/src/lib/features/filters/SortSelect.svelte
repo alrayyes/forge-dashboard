@@ -11,7 +11,8 @@
       | "branches"
       | "milestones"
       | "releases"
-      | "scheduled runs";
+      | "scheduled runs"
+      | "environments";
     options?: readonly { value: string; label: string }[];
   };
 

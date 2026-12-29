@@ -428,6 +428,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'understand',
   },
   {
+    slug: 'read-the-deployments-tab',
+    title: 'Read the Deployments tab',
+    description: 'What is live, failed or waiting in every environment.',
+    group: 'understand',
+  },
+  {
     slug: 'read-the-deployed-line',
     title: 'Read the Deployed line',
     description: 'Where a repo is deployed, and what a failed deploy shows.',

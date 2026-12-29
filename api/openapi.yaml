@@ -10434,7 +10434,10 @@ components:
         the empty string while unset), and its Scheduled runs tab's
         `scheduledStatus`, `scheduledForge` (`all` while unset),
         `scheduledRepo`, `scheduledSearch` (the empty string while unset)
-        and `scheduledSort`, in a `branches` group) —
+        and `scheduledSort`, and its Deployments tab's `deploymentStatus`,
+        `deploymentEnvironment`, `deploymentRepo`, `deploymentSearch` (the
+        empty string while unset) and `deploymentSort`, in a `branches`
+        group) —
         whatever the frontend's `$lib/filters` `loadState`/`saveState` already produce
         client-side (shared forge/repo/label/author/milestone/title/created/
         updated/groupBy, plus the two board-owned extras with no

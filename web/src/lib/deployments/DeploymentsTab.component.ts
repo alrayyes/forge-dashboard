@@ -1,0 +1,214 @@
+import axe from 'axe-core';
+import { beforeEach, expect, test } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+import { render } from 'vitest-browser-svelte';
+import DeploymentsTab from './DeploymentsTab.svelte';
+import {
+  DEFAULT_DEPLOYMENT_FILTER,
+  type DeploymentBranch,
+  type DeploymentFilter,
+} from './deployments.js';
+import '../../style.css';
+
+// The words, order and filters are deployments.test.ts's and the sentences
+// deployment-notes.test.ts's; this is the tab drawing them.
+
+// Wide enough that the filters are on the page, not in the sheet.
+beforeEach(() => page.viewport(1280, 800));
+
+const ago = (minutes: number) =>
+  new Date(Date.now() - minutes * 60_000).toISOString();
+
+const dep = (over: Record<string, unknown> = {}) => ({
+  sha: 'd98f3c2',
+  fullSha: 'd98f3c2000000000000000000000000000000000',
+  at: ago(35),
+  actor: { login: 'sam-example' },
+  ...over,
+});
+
+const branches: DeploymentBranch[] = [
+  {
+    forge: 'github',
+    fullName: 'example-org/shop-api',
+    url: 'https://example.com/example-org/shop-api',
+    staleSince: null,
+    environments: {
+      total: 2,
+      historyComplete: true,
+      items: [
+        {
+          name: 'staging',
+          behind: 0,
+          live: dep(),
+          finished: { ...dep(), state: 'success' },
+        },
+        {
+          name: 'production',
+          historyUrl: 'https://example.com/history',
+          behind: 9,
+          live: dep({
+            tag: 'v2.4.1',
+            address: 'https://api.shop.example',
+          }),
+          finished: {
+            ...dep({
+              tag: 'v2.5.0',
+              at: ago(20),
+              runUrl: 'https://example.com/run/7',
+            }),
+            state: 'failed',
+          },
+        },
+      ],
+    },
+  },
+];
+
+const show = (
+  props: {
+    branches?: DeploymentBranch[] | null;
+    failed?: boolean;
+    saved?: Partial<DeploymentFilter>;
+    onfilter?: (f: DeploymentFilter) => void;
+    onretry?: () => void;
+  } = {},
+) =>
+  render(DeploymentsTab, {
+    branches: props.branches === undefined ? branches : props.branches,
+    failed: props.failed ?? false,
+    onretry: props.onretry ?? (() => {}),
+    saved: { ...DEFAULT_DEPLOYMENT_FILTER, ...props.saved },
+    onfilter: props.onfilter ?? (() => {}),
+    forges: [{ forge: 'github' }],
+    forgeKinds: [{ forge: 'github', deployments: true }],
+  });
+
+const rows = () =>
+  page.getByRole('list', { name: 'Environments' }).getByRole('listitem');
+
+test('draws a row for each environment, the failed one first', async () => {
+  show();
+  await expect.element(rows().first()).toBeVisible();
+  const first = rows().nth(0).element().textContent?.replace(/\s+/g, ' ');
+  expect(first).toContain('example-org/shop-api');
+  expect(first).toContain('production');
+  expect(first).toContain('v2.5.0');
+  expect(first).toContain('still on');
+  expect(first).toContain('v2.4.1');
+  expect(first).toContain('9 commits behind');
+  expect(first).toContain('sam-example');
+  expect(first).toContain('failed 20m ago');
+  expect(first).toContain('Failed');
+  expect(rows().nth(1).element().textContent).toContain('up to date');
+  expect(document.querySelector('.result-count')?.textContent).toContain(
+    'environments',
+  );
+});
+
+test('links the address, the history and the run', async () => {
+  show();
+  const address = page.getByRole('link', { name: /api\.shop\.example/ });
+  await expect.element(address).toHaveAttribute('rel', 'noopener noreferrer');
+  await expect.element(address).toHaveAttribute('target', '_blank');
+  await expect
+    .element(page.getByRole('link', { name: /^production/ }))
+    .toHaveAttribute('href', 'https://example.com/history');
+  await expect
+    .element(page.getByRole('link', { name: /^Open run/ }))
+    .toHaveAttribute('href', 'https://example.com/run/7');
+});
+
+test('opens the forge where there is no run', async () => {
+  show();
+  await expect
+    .element(page.getByRole('link', { name: /^Open on github/i }))
+    .toHaveAttribute('href', 'https://example.com/example-org/shop-api');
+});
+
+test('offers only the statuses with rows, and filters by one', async () => {
+  let saved: DeploymentFilter | undefined;
+  show({ onfilter: (f) => (saved = f) });
+  await expect
+    .element(page.getByRole('radio', { name: /^Deployed/ }))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole('radio', { name: /^Running/ }))
+    .not.toBeInTheDocument();
+  await page.getByRole('radio', { name: /^Deployed/ }).click();
+  expect(saved?.status).toBe('deployed');
+  await expect.element(rows()).toHaveLength(1);
+});
+
+test('shows the status every row shares, not All', async () => {
+  show({ saved: { environment: 'staging' } });
+  await expect
+    .element(page.getByRole('radio', { name: /^Deployed/ }))
+    .toHaveAttribute('aria-checked', 'true');
+  await expect
+    .element(page.getByRole('radio', { name: 'All', exact: true }))
+    .not.toBeInTheDocument();
+});
+
+test('says nothing matches, and clears back', async () => {
+  show();
+  await userEvent.type(
+    page.getByRole('searchbox', {
+      name: 'Search repos, environments, versions',
+    }),
+    'zzz',
+  );
+  await expect
+    .element(page.getByText('No environments match these filters.').first())
+    .toBeVisible();
+});
+
+test('shows a skeleton while loading', async () => {
+  const screen = await show({ branches: null });
+  await expect
+    .element(page.getByText('Loading deployments'))
+    .toBeInTheDocument();
+  expect(screen.container.querySelector('[aria-busy="true"]')).not.toBeNull();
+});
+
+test('offers a retry when the read fails', async () => {
+  let tries = 0;
+  show({ branches: null, failed: true, onretry: () => (tries += 1) });
+  await expect
+    .element(page.getByText('Couldn’t load deployments.'))
+    .toBeVisible();
+  await page.getByRole('button', { name: 'Retry' }).click();
+  expect(tries).toBe(1);
+});
+
+test('says where deployments come from when there are none', async () => {
+  show({ branches: [] });
+  await expect.element(page.getByText(/^No deployments yet/)).toBeVisible();
+});
+
+test('links Settings when permission is refused', async () => {
+  show({
+    branches: [
+      ...branches,
+      {
+        forge: 'github',
+        fullName: 'example-org/shop-admin',
+        url: 'https://example.com/a',
+        staleSince: null,
+        environmentsError: 'forbidden',
+      },
+    ],
+  });
+  await expect
+    .element(page.getByRole('link', { name: 'Settings' }))
+    .toHaveAttribute('href', '/settings.html#connections');
+});
+
+test('has no accessibility violations', async () => {
+  const screen = await show();
+  await expect.element(rows().first()).toBeVisible();
+  const found = await axe.run(screen.container, {
+    rules: { region: { enabled: false } },
+  });
+  expect(found.violations).toEqual([]);
+});
