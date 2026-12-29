@@ -46,6 +46,10 @@ A banner names the forge and why: it can't be reached, or its request limit is
 used up. Its rows stay as last read, marked **stale**. A repository whose
 workflows couldn't be listed at all is named too.
 
+A row can also be **stale** while its forge is fine, when its repository or its
+runs couldn't be read again at the last try. The ⓘ button beside the chip says
+which, and how old the row is.
+
 ## Next
 
 [Read the Branches page](read-the-branches-page.md), or see [Failed scheduled

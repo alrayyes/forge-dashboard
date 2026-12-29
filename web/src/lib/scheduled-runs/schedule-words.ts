@@ -61,20 +61,23 @@ const plural = (n: number, unit: string) =>
 const atMinute = (minute: number) =>
   minute === 0 ? '' : ` at :${pad(minute)}`;
 
+// A step starts again each hour or day, so only one that divides it is even.
+const even = (every: number, whole: number, unit: string) =>
+  whole % every === 0 ? plural(every, unit) : null;
+
 // A line that runs more than once a day.
 function frequent(minute: string, hour: string): string | null {
   if (hour === '*') {
     if (minute === '*') return 'Every minute';
     const every = step(minute);
-    if (every !== null) return plural(every, 'minute');
+    if (every !== null) return even(every, 60, 'minute');
     const m = num(minute, 59);
     return m === null ? null : `Every hour${atMinute(m)}`;
   }
   const every = step(hour);
   const m = num(minute, 59);
-  return every === null || m === null
-    ? null
-    : `${plural(every, 'hour')}${atMinute(m)}`;
+  const hours = every === null || m === null ? null : even(every, 24, 'hour');
+  return hours && `${hours}${atMinute(m as number)}`;
 }
 
 function weekday(field: string): number | null {

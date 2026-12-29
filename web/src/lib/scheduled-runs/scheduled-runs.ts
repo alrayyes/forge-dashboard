@@ -2,7 +2,8 @@
 // state and pill, the order, the filters and what is remembered of them.
 
 import type { Schema } from '#lib/data/api.js';
-import { effectiveZone, formatTime } from '#lib/time.svelte.js';
+import { httpHref } from '#lib/main-branches.js';
+import { ago, effectiveZone, formatTime } from '#lib/time.svelte.js';
 import { type CiPillModel, ciPillModel } from '#lib/ui/ci-pill-model.js';
 
 export type ScheduledRow = Schema<'ScheduledWorkflow'>;
@@ -162,6 +163,55 @@ export function notesOf(
   return { line, box: null };
 }
 
+// Why a repository's workflows weren't listed again.
+function unlistedCause(reason: string, forge: string): string {
+  if (reason === 'notReadYet')
+    return 'This repository’s workflows haven’t been listed again yet.';
+  return reason === 'budget'
+    ? `${forge}’s request limit is used up, so this repository’s workflows couldn’t be listed again.`
+    : `${forge} refused or failed the last read of this repository’s workflows.`;
+}
+
+// Why a row's run wasn't read again.
+function rereadCause(row: ScheduledRow, forge: string): string {
+  switch (row.lastRunReason) {
+    case 'notReadYet':
+      return 'Its runs haven’t been read again yet.';
+    case 'budget':
+      return `${forge}’s request limit is used up, so its runs couldn’t be read again.`;
+    case 'failed':
+      return `${forge} refused or failed the last read of its runs.`;
+    case 'outOfReach':
+      return 'Its last scheduled run is further back than the board now looks.';
+    default:
+      return 'Its runs couldn’t be read again.';
+  }
+}
+
+/**
+ * Why a row shows something read earlier than the newest try, or null when it
+ * doesn't. `trouble` is what the forge's banner says, when it has one.
+ */
+export function staleReason(
+  row: ScheduledRow,
+  forge: string,
+  trouble: string | null,
+  unread: ScheduledRead['unread'],
+  now: number,
+): string | null {
+  if (trouble) return trouble;
+  const listed = unread.find((r) => r.readAt && repoKey(r) === repoKey(row));
+  if (listed?.readAt) {
+    const cause = unlistedCause(listed.reason, forge);
+    return `${cause} This row is as read ${ago(listed.readAt, now)}.`;
+  }
+  if (row.lastRunStatus !== 'unknown' || !row.lastRun) return null;
+  const when = row.lastRunReadAt
+    ? ` The run shown was read ${ago(row.lastRunReadAt, now)}.`
+    : '';
+  return rereadCause(row, forge) + when;
+}
+
 const DAY = 86_400_000;
 
 export function failingFor(since: string | null, now: number): string | null {
@@ -169,6 +219,14 @@ export function failingFor(since: string | null, now: number): string | null {
   const days = Math.floor((now - Date.parse(since)) / DAY);
   if (days < 1) return null;
   return `Failing for ${days} ${days === 1 ? 'day' : 'days'}`;
+}
+
+/** A row's streak, where its status is still about that failure. */
+export function streakOf(row: ScheduledRow, now: number): string | null {
+  const state = scheduleStateOf(row);
+  return state === 'off' || state === 'missed'
+    ? null
+    : failingFor(row.failingSince, now);
 }
 
 /** How long until a time still to come. */
@@ -183,18 +241,58 @@ export function until(iso: string, now: number): string {
 export const lastRunAt = (row: ScheduledRow) =>
   row.lastRun?.startedAt ?? row.lastRun?.finishedAt ?? null;
 
+const isWaiting = (row: ScheduledRow) =>
+  Object.hasOwn(WAITING_WORDS, row.lastRun?.status ?? '');
+
+/** What Last run says when there is no time to show. */
+export function lastRunUntimed(row: ScheduledRow): string {
+  if (isWaiting(row)) return 'Not started yet';
+  return !row.lastRun && row.lastRunStatus === 'none'
+    ? 'None yet'
+    : 'Not known';
+}
+
+// A run that waits to start is newer than any that has started.
+function lastRunOrder(row: ScheduledRow): number {
+  const at = lastRunAt(row);
+  if (at) return Date.parse(at);
+  return isWaiting(row) ? Number.MAX_SAFE_INTEGER : 0;
+}
+
+/**
+ * The repository's page, cut from the workflow's so that a forge served under
+ * a sub-path keeps it.
+ */
+export function repoHref(row: ScheduledRow): string | null {
+  const url = httpHref(row.url);
+  const path = `/${row.fullName}/`.toLowerCase();
+  const found = url ? url.toLowerCase().indexOf(path) : -1;
+  return url && found >= 0 ? url.slice(0, found + path.length - 1) : null;
+}
+
+/** The row's button: the run when there is something to see in it. */
+export function runLink(
+  row: ScheduledRow,
+): { href: string; word: 'Open run' | 'Open workflow' } | null {
+  const opensRun = !['off', 'missed', 'unknown'].includes(scheduleStateOf(row));
+  const run = opensRun && row.lastRun ? httpHref(row.lastRun.url) : null;
+  if (run) return { href: run, word: 'Open run' };
+  const workflow = httpHref(row.url);
+  return workflow ? { href: workflow, word: 'Open workflow' } : null;
+}
+
 export const repoKey = (row: { forge: string; fullName: string }) =>
   `${row.forge}:${row.fullName}`;
 
 export const rowKey = (row: ScheduledRow) => `${repoKey(row)}:${row.workflow}`;
 
-const time = (iso: string | null | undefined, none: number) =>
-  iso ? Date.parse(iso) : none;
-
 const byRepo = (a: ScheduledRow, b: ScheduledRow) =>
   a.fullName.localeCompare(b.fullName) ||
   a.forge.localeCompare(b.forge) ||
   a.name.localeCompare(b.name);
+
+const time = (iso: string | null, none: number) =>
+  iso ? Date.parse(iso) : none;
 
 // Those with no time go last in both directions.
 const byNext = (a: ScheduledRow, b: ScheduledRow) =>
@@ -216,7 +314,7 @@ const ORDERS: Record<
 > = {
   status: (a, b) => rank(a) - rank(b) || byNext(a, b),
   next: byNext,
-  last: (a, b) => time(lastRunAt(b), 0) - time(lastRunAt(a), 0),
+  last: (a, b) => lastRunOrder(b) - lastRunOrder(a),
   repo: () => 0,
 };
 
@@ -283,7 +381,18 @@ export type RepoOption = {
   count: number;
 };
 
-/** The repositories the other filters still have rows for. */
+/** The forges with rows, and the chosen one though it has none. */
+export function forgesOf(rows: ScheduledRow[], f: ScheduleFilter): string[] {
+  const chosen = f.forge === 'all' ? [] : [f.forge];
+  return [
+    ...new Set([...rows.map((r) => r.forge as string), ...chosen]),
+  ].sort();
+}
+
+/**
+ * The repositories the other filters still have rows for, and the chosen one
+ * though it has none, so the select never goes blank while it applies.
+ */
 export function repoOptions(
   rows: ScheduledRow[],
   f: ScheduleFilter,
@@ -299,6 +408,15 @@ export function repoOptions(
     };
     option.count += 1;
     found.set(key, option);
+  }
+  if (f.repo && !found.has(f.repo)) {
+    const colon = f.repo.indexOf(':');
+    found.set(f.repo, {
+      key: f.repo,
+      forge: f.repo.slice(0, colon),
+      fullName: f.repo.slice(colon + 1),
+      count: 0,
+    });
   }
   return [...found.values()];
 }

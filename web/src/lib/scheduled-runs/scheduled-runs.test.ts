@@ -4,17 +4,23 @@ import {
   DEFAULT_SCHEDULE_FILTER,
   failingFor,
   filterRuns,
+  forgesOf,
   isScheduleFiltered,
+  lastRunUntimed,
   notesOf,
   pillOf,
+  repoHref,
   repoKey,
   repoOptions,
+  runLink,
   type ScheduledRow,
   scheduleFilterFrom,
   scheduleFilterTo,
   scheduleStateOf,
   sortRuns,
+  staleReason,
   stateCounts,
+  streakOf,
   until,
 } from './scheduled-runs.js';
 
@@ -439,5 +445,157 @@ describe('the saved filters', () => {
       scheduleFilterFrom({ scheduledStatus: 'nope', scheduledSort: 'nope' }),
     ).toEqual(DEFAULT_SCHEDULE_FILTER);
     expect(scheduleFilterFrom(undefined)).toEqual(DEFAULT_SCHEDULE_FILTER);
+  });
+});
+
+describe('a run that has no time yet', () => {
+  const untimed = (status: string) => ({
+    ...(run(status) as NonNullable<ScheduledRow['lastRun']>),
+    startedAt: null,
+    finishedAt: null,
+  });
+
+  test.each(['queued', 'awaitingApproval'])(
+    'a %s run is not "none yet"',
+    (status) => {
+      expect(lastRunUntimed(row({ lastRun: untimed(status) }))).toBe(
+        'Not started yet',
+      );
+    },
+  );
+
+  test('a finished run with no time is not known, and no run is none', () => {
+    expect(lastRunUntimed(row({ lastRun: untimed('success') }))).toBe(
+      'Not known',
+    );
+    expect(lastRunUntimed(row({ lastRun: null, lastRunStatus: 'none' }))).toBe(
+      'None yet',
+    );
+    expect(
+      lastRunUntimed(row({ lastRun: null, lastRunStatus: 'unknown' })),
+    ).toBe('Not known');
+  });
+
+  test('a waiting run is the newest when sorting by last run', () => {
+    const waiting = row({ name: 'Waiting', lastRun: untimed('queued') });
+    expect(names(sortRuns([passed, waiting, fresh], 'last'))).toEqual([
+      'Waiting',
+      passed.name,
+      fresh.name,
+    ]);
+  });
+});
+
+describe('a filter that has no rows left', () => {
+  const f = { ...DEFAULT_SCHEDULE_FILTER, repo: 'forgejo:acme/gone' };
+
+  test('keeps the chosen repository in the list', () => {
+    expect(repoOptions([row()], f)).toContainEqual({
+      key: 'forgejo:acme/gone',
+      fullName: 'acme/gone',
+      forge: 'forgejo',
+      count: 0,
+    });
+  });
+
+  test('keeps the chosen forge among the forges', () => {
+    expect(
+      forgesOf([row()], { ...DEFAULT_SCHEDULE_FILTER, forge: 'forgejo' }),
+    ).toEqual(['forgejo', 'github']);
+    expect(forgesOf([row()], DEFAULT_SCHEDULE_FILTER)).toEqual(['github']);
+  });
+});
+
+describe('where a row links', () => {
+  test.each([
+    [
+      'https://host.test/forgejo/acme/shop/actions?workflow=nightly.yml',
+      'https://host.test/forgejo/acme/shop',
+    ],
+    [
+      'https://github.com/Acme/Shop/blob/main/.github/workflows/nightly.yml',
+      'https://github.com/Acme/Shop',
+    ],
+    ['not a url', null],
+    ['javascript:alert(1)//acme/shop/', null],
+    ['https://host.test/elsewhere', null],
+  ])('the repository of %s', (url, repo) => {
+    expect(repoHref(row({ url }))).toBe(repo);
+  });
+
+  test('the run when there is one to open, else the workflow', () => {
+    expect(runLink(row())).toEqual({
+      href: 'https://example.test/run/1',
+      word: 'Open run',
+    });
+    expect(runLink(row({ state: 'disabledManually' }))).toEqual({
+      href: 'https://example.test/wf',
+      word: 'Open workflow',
+    });
+    expect(runLink(row({ url: 'nope', lastRun: null }))).toBe(null);
+  });
+});
+
+describe('why a row is stale', () => {
+  const why = (
+    over: Partial<ScheduledRow>,
+    unread: Parameters<typeof staleReason>[3] = [],
+    trouble: string | null = null,
+  ) => staleReason(row(over), 'GitHub', trouble, unread, NOW);
+  const listing = (reason: string, readAt: string | null) =>
+    ({ forge: 'github', fullName: 'acme/shop', reason, readAt }) as Parameters<
+      typeof staleReason
+    >[3][number];
+
+  test('nothing for a row read at the last try', () => {
+    expect(why({})).toBe(null);
+  });
+
+  test('the forge’s trouble when it has one', () => {
+    expect(why({}, [], 'GitHub can’t be read.')).toBe('GitHub can’t be read.');
+  });
+
+  test.each([
+    ['failed', 'GitHub refused or failed the last read'],
+    ['budget', 'GitHub’s request limit is used up'],
+    ['notReadYet', 'haven’t been listed again yet'],
+  ])('a repository not listed again: %s', (reason, said) => {
+    const text = why({}, [listing(reason, at(-3))]);
+    expect(text).toContain(said);
+    expect(text).toContain('This row is as read 3 h ago.');
+  });
+
+  test('a repository never read says nothing about a row', () => {
+    expect(why({}, [listing('failed', null)])).toBe(null);
+  });
+
+  test.each([
+    ['failed', 'GitHub refused or failed the last read of its runs.'],
+    ['budget', 'GitHub’s request limit is used up'],
+    ['outOfReach', 'further back than the board now looks'],
+    ['notReadYet', 'haven’t been read again yet'],
+  ])('runs not read again: %s', (lastRunReason, said) => {
+    const text = why({
+      lastRunStatus: 'unknown',
+      lastRunReason: lastRunReason as ScheduledRow['lastRunReason'],
+      lastRunReadAt: at(-2),
+    });
+    expect(text).toContain(said);
+    expect(text).toContain('The run shown was read 2 h ago.');
+  });
+});
+
+describe('the failing streak of a row', () => {
+  const since = { failingSince: at(-73), lastRun: run('failure') };
+
+  test('shows on a failing row', () => {
+    expect(streakOf(row(since), NOW)).toBe('Failing for 3 days');
+  });
+
+  test('not on a turned-off or missed one', () => {
+    expect(streakOf(row({ ...since, state: 'disabledManually' }), NOW)).toBe(
+      null,
+    );
+    expect(streakOf(row({ ...since, missed: missed() }), NOW)).toBe(null);
   });
 });

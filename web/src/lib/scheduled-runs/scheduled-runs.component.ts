@@ -313,6 +313,118 @@ test('the rows can be sorted and narrowed to a repository', async () => {
   await expect.poll(() => names()).toEqual(['Link check']);
 });
 
+const emptyUnread = {
+  unread: [
+    {
+      forge: 'github' as const,
+      fullName: 'acme/shop',
+      reason: 'failed' as const,
+      readAt: at(-3),
+    },
+  ],
+};
+
+test('no rows and a repository not read since never leaves the tab blank', async () => {
+  serve(emptyUnread);
+  await draw();
+  await expect
+    .poll(() => text())
+    .toContain(
+      'No scheduled workflows when last read. acme/shop couldn’t be read since, so it may have new ones.',
+    );
+});
+
+test('a queued run is not started yet, not "none yet"', async () => {
+  serve({
+    workflows: [
+      row({
+        lastRun: {
+          id: 5,
+          status: 'queued',
+          url: 'https://example.test/run/5',
+          commit: 'd98f3c2',
+          startedAt: null,
+          finishedAt: null,
+        },
+      }),
+    ],
+  });
+  await draw();
+  await expect.poll(() => rows().length).toBe(1);
+  expect(flat(rows()[0])).toContain('Last run Not started yet');
+});
+
+test('a saved repository or forge with no rows stays chosen', async () => {
+  await draw({
+    saved: {
+      ...DEFAULT_SCHEDULE_FILTER,
+      repo: 'forgejo:acme/gone',
+      forge: 'forgejo',
+    },
+  });
+  await expect.poll(() => text()).toContain('No scheduled runs match');
+  const select = document.querySelector<HTMLSelectElement>('#sched-repository');
+  expect(select?.value).toBe('forgejo:acme/gone');
+  expect(select?.selectedOptions[0]?.textContent).toContain('acme/gone');
+});
+
+test('a saved forge keeps its pills when only the other has rows', async () => {
+  serve({ workflows: [failing] });
+  await draw({ saved: { ...DEFAULT_SCHEDULE_FILTER, forge: 'forgejo' } });
+  await expect.poll(() => text()).toContain('No scheduled runs match');
+  await expect
+    .element(page.getByRole('radio', { name: 'Forgejo 0' }))
+    .toBeVisible();
+});
+
+test('links keep a forge’s sub-path, and a bad address draws no link', async () => {
+  serve({
+    workflows: [
+      row({ url: 'https://host.test/forgejo/acme/shop/actions' }),
+      row({
+        workflow: 'bad.yml',
+        name: 'Zed',
+        url: 'not a url',
+        lastRun: null,
+        lastRunStatus: 'none',
+      }),
+    ],
+  });
+  await draw();
+  await expect.poll(() => rows().length).toBe(2);
+  expect(rows()[0].querySelector<HTMLAnchorElement>('a.mb-repo')?.href).toBe(
+    'https://host.test/forgejo/acme/shop',
+  );
+  expect(rows()[1].querySelectorAll('a').length).toBe(0);
+  expect(flat(rows()[1])).toContain('acme/shop');
+});
+
+test('a stale row says why when its forge is healthy', async () => {
+  serve({ workflows: [failing], ...emptyUnread });
+  await draw();
+  await expect.poll(() => rows().length).toBe(1);
+  await page
+    .getByRole('button', { name: 'About stale Nightly tests in acme/shop' })
+    .click();
+  expect(flat(rows()[0])).toContain('This row is as read 3 h ago.');
+});
+
+test('a turned-off or missed row has no failing streak', async () => {
+  serve({
+    workflows: [
+      { ...failing, state: 'disabledManually' },
+      {
+        ...failing,
+        workflow: 'late.yml',
+        missed: { lastRunAt: at(-34), firstDueAt: at(-10), dueCount: 1 },
+      },
+    ],
+  });
+  await draw();
+  await expect.poll(() => rows().length).toBe(2);
+  expect(text()).not.toContain('Failing for');
+});
+
 const down = {
   forge: 'github',
   reachable: false,
@@ -374,6 +486,7 @@ test.each(['light', 'dark'])(
           schedules: [{ cron: '0 3 1-7 * 1', timezone: 'Europe/Amsterdam' }],
         }),
       ],
+      ...emptyUnread,
     });
     await draw();
     await expect.poll(() => rows().length).toBe(4);

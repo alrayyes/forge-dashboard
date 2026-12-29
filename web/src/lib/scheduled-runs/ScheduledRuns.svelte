@@ -22,6 +22,7 @@ the live control and what it knows of each forge's health.
   import { forgeLabelOf } from "#lib/forges.js";
   import ListSkeleton from "#lib/ListSkeleton.svelte";
   import type { CausedForges } from "#lib/live-control.js";
+  import InfoButton from "#lib/InfoButton.svelte";
   import { pollWhileVisible } from "#lib/poll-while-visible.js";
   import ReadFailureAlert from "#lib/ReadFailureAlert.svelte";
   import SectionHeader from "#lib/SectionHeader.svelte";
@@ -35,16 +36,18 @@ the live control and what it knows of each forge's health.
   import { scheduleWords } from "./schedule-words.js";
   import {
     DEFAULT_SCHEDULE_FILTER,
-    failingFor,
     filterRuns,
+    forgesOf,
     isOff,
     isScheduleFiltered,
     lastRunAt,
+    lastRunUntimed,
     notesOf,
     pillOf,
-    repoKey,
+    repoHref,
     repoOptions,
     rowKey,
+    runLink,
     SCHEDULE_SORTS,
     SCHEDULE_STATES,
     type ScheduledRead,
@@ -52,9 +55,10 @@ the live control and what it knows of each forge's health.
     type ScheduleFilter,
     type ScheduleSort,
     type ScheduleState,
-    scheduleStateOf,
     sortRuns,
+    staleReason,
     stateCounts,
+    streakOf,
     until,
   } from "./scheduled-runs.js";
 
@@ -135,7 +139,7 @@ the live control and what it knows of each forge's health.
   const all = $derived(read?.workflows ?? []);
   const shown = $derived(sortRuns(filterRuns(all, filter), filter.sort));
   const counts = $derived(stateCounts(all, filter));
-  const forgesHere = $derived([...new Set(all.map((r) => r.forge))].sort());
+  const forgesHere = $derived(forgesOf(all, filter));
   const forgeCount = (id: string) =>
     filterRuns(all, { ...filter, forge: id }).length;
   const repos = $derived(repoOptions(all, filter));
@@ -144,21 +148,25 @@ the live control and what it knows of each forge's health.
   const unreadNotes = $derived(
     unreadSentences(read?.unread ?? [], new Set(troubles.map((t) => t.forge))),
   );
-  // A row read earlier than the newest try.
-  const staleRepos = $derived(
-    new Set(
-      (read?.unread ?? []).filter((r) => r.readAt).map((r) => repoKey(r)),
-    ),
-  );
-  const isStale = (row: ScheduledRow) =>
-    troubles.some((t) => t.forge === row.forge) ||
-    staleRepos.has(repoKey(row)) ||
-    (row.lastRunStatus === "unknown" && row.lastRun !== null);
+  const staleWhy = (row: ScheduledRow) =>
+    staleReason(
+      row,
+      forgeLabelOf(row.forge),
+      troubles.find((t) => t.forge === row.forge)?.sentence ?? null,
+      read?.unread ?? [],
+      now,
+    );
 
-  // Open run is for a run there is something to see in.
-  const opensRun = (row: ScheduledRow) =>
-    row.lastRun !== null &&
-    !["off", "missed", "unknown"].includes(scheduleStateOf(row));
+  // What an empty list means: never "none yet" about a repository unread since.
+  function emptyWords(unread: ScheduledRead["unread"]): string {
+    if (unread.length === 0)
+      return "No scheduled workflows yet. They appear here once a tracked repository has one.";
+    const rest =
+      unread.length === 1
+        ? `${unread[0].fullName} couldn’t be read since, so it may have new ones.`
+        : `${unread.length} repositories couldn’t be read since, so they may have new ones.`;
+    return `No scheduled workflows when last read. ${rest}`;
+  }
 
   function clear() {
     change({ ...DEFAULT_SCHEDULE_FILTER, sort: filter.sort });
@@ -300,7 +308,7 @@ the live control and what it knows of each forge's health.
           <FilterGroup
             label="Forge"
             id="sched-forge"
-            hidden={forgesHere.length < 2}
+            hidden={forgesHere.length < 2 && filter.forge === "all"}
           >
             <FilterPill
               pressed={filter.forge === "all"}
@@ -364,12 +372,9 @@ the live control and what it knows of each forge's health.
     {/each}
 
     {#if all.length === 0}
-      {#if read.unread.length === 0}
+      {#if unreadNotes.length === 0}
         <div class="mb-empty">
-          <p>
-            No scheduled workflows yet. They appear here once a tracked
-            repository has one.
-          </p>
+          <p>{emptyWords(read.unread)}</p>
         </div>
       {/if}
     {:else}
@@ -394,7 +399,10 @@ the live control and what it knows of each forge's health.
             {const words = $derived(scheduleWords(row.schedules))}
             {const notes = $derived(notesOf(row, forgeLabelOf(row.forge), now))}
             {const last = $derived(lastRunAt(row))}
-            {const streak = $derived(failingFor(row.failingSince, now))}
+            {const streak = $derived(streakOf(row, now))}
+            {const repo = $derived(repoHref(row))}
+            {const link = $derived(runLink(row))}
+            {const stale = $derived(staleWhy(row))}
             <li class="mb-row">
               <div class="mb-top">
                 <span class="mb-name">
@@ -406,17 +414,24 @@ the live control and what it knows of each forge's health.
                       label={forgeLabelOf(row.forge)}
                     />
                   </span>
-                  <a
-                    class="mb-repo"
-                    href={new URL(row.url).origin + "/" + row.fullName}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {row.fullName}
-                  </a>
+                  {#if repo}
+                    <a
+                      class="mb-repo"
+                      href={repo}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {row.fullName}
+                    </a>
+                  {:else}
+                    <span class="mb-repo">{row.fullName}</span>
+                  {/if}
                 </span>
-                {#if isStale(row)}
+                {#if stale}
                   <span class="mb-chip mb-stale">stale</span>
+                  <InfoButton label="About stale {row.name} in {row.fullName}">
+                    {stale}
+                  </InfoButton>
                 {/if}
               </div>
               <div class="mb-commit">
@@ -453,10 +468,8 @@ the live control and what it knows of each forge's health.
                         age={ago(last, now)}
                         tip={formatDateTime(last)}
                       />
-                    {:else if row.lastRunStatus === "unknown"}
-                      Not known
                     {:else}
-                      None yet
+                      {lastRunUntimed(row)}
                     {/if}
                     {#if streak}<span class="sched-note">{streak}</span>{/if}
                   </dd>
@@ -483,15 +496,17 @@ the live control and what it knows of each forge's health.
                 <CiPill model={pillOf(row)} />
               </div>
               <div class="sched-act">
-                <a
-                  class="row-action row-action-outlined"
-                  href={opensRun(row) ? row.lastRun?.url : row.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {opensRun(row) ? "Open run" : "Open workflow"}
-                  <span class="sr-only">{row.name} in {row.fullName}</span>
-                </a>
+                {#if link}
+                  <a
+                    class="row-action row-action-outlined"
+                    href={link.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {link.word}
+                    <span class="sr-only">{row.name} in {row.fullName}</span>
+                  </a>
+                {/if}
               </div>
               <StateRail />
             </li>

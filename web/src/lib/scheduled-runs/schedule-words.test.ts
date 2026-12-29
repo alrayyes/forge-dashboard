@@ -36,6 +36,13 @@ describe('one cron line in words', () => {
     expect(words(cron)).toEqual({ text: said, raw: false });
   });
 
+  test.each(['*/45 * * * *', '0 */5 * * *', '*/7 * * * *'])(
+    'keeps %s as written, since its last gap is shorter than the rest',
+    (cron) => {
+      expect(words(cron)).toEqual({ text: `${cron} UTC`, raw: true });
+    },
+  );
+
   test('names the zone the line gives', () => {
     expect(words(['0 3 * * *', 'Europe/Amsterdam']).text).toBe(
       'Every day at 03:00 Europe/Amsterdam',
