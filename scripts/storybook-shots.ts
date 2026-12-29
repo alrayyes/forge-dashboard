@@ -61,8 +61,22 @@ export function planShot(measure: Measure, viewport: Size): Plan {
 // One shot to take: a story at one size.
 export type ShotJob = { id: string; variant: Variant };
 
-export const shotJobs = (ids: string[]): ShotJob[] =>
-  VARIANTS.flatMap((variant) => ids.map((id) => ({ id, variant })));
+export const shotJobs = (
+  ids: string[],
+  variants: Variant[] = VARIANTS,
+): ShotJob[] =>
+  variants.flatMap((variant) => ids.map((id) => ({ id, variant })));
+
+// `--variant=<name>` keeps one size, so CI can share the scan out between jobs.
+export function variantsNamed(name: string | undefined): Variant[] {
+  if (name === undefined) return VARIANTS;
+  const found = VARIANTS.filter((v) => v.name === name);
+  if (found.length === 0) {
+    const known = VARIANTS.map((v) => v.name).join(', ');
+    throw new Error(`no variant "${name}"; the variants are ${known}`);
+  }
+  return found;
+}
 
 // Browsers to run at once: one per core, and no more than the four a CI runner
 // has, so a many-core workstation doesn't start dozens.

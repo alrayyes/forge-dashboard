@@ -913,8 +913,12 @@ beforeEach(() => {
 });
 
 export const test = Object.assign(
-  (name: string, fn: (fixtures: Fixtures) => Promise<unknown>) =>
-    vtest(name, { timeout: 30_000 }, async () => {
+  (
+    name: string,
+    fn: (fixtures: Fixtures) => Promise<unknown>,
+    timeout = 30_000,
+  ) =>
+    vtest(name, { timeout }, async () => {
       await fn(current);
     }),
   {

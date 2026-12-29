@@ -24,7 +24,10 @@
   [ghcr.io/alrayyes/ltex-cli-plus](https://github.com/alrayyes/ltex-cli-plus)
   image, pinned once in `.github/ltex/Dockerfile`, which Dependabot bumps. The
   pre-push hook runs it only when the push contains Markdown, and checks just
-  those files; `bun run lint:mechanics` and CI check everything.
+  those files; `bun run lint:mechanics` and CI check everything. A run that
+  hasn't finished after 200 seconds is stopped and fails, with a thread dump
+  from the server and the machine's load and memory in its output.
+  `LTEX_TIMEOUT=<seconds>` changes that limit.
 
 - **Docker**, for `internal/forgejo`'s container-based integration test
   (real testcontainers-go, a real Forgejo instance — see its own file
@@ -90,7 +93,9 @@ container through `scripts/hook-docker.sh`, and `scripts/hook-docker.test.ts`
 fails when one doesn't.
 
 `bun run storybook:screenshots` takes its shots in one browser per core, up to
-four. A story mustn't count on running after
+four. `--variant=desktop`, `--variant=phone` or `--variant=dark` takes that
+size only, so the scan can be shared out between jobs. A story mustn't count on
+running after
 another one. A story whose render hasn't finished 15 seconds after its page
 loaded fails the run, and the failure lists its render phases, whether
 animation frames still came, the requests still open and its last console
@@ -515,6 +520,9 @@ normal speed and at 4x CPU slowdown. A step is opening a page, switching an
 Insights tab, or typing a search. `PERF_RATES=1x` measures one speed only.
 The board is built by `scripts/perf-board/board.ts`, and its answers are
 checked against `api/openapi.yaml` by the unit tests.
+
+On a machine slower than CI's, `PERF_LIMIT_SCALE=2` doubles every limit for
+that run. It only loosens: a value under 1 is refused.
 
 CI runs it as the `perf-board` job when the web app or the check changes. It
 isn't required to merge. It fails when a step's longest task is over its limit

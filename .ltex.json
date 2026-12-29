@@ -1,4 +1,5 @@
 {
+  "ltex-ls.logLevel": "warning",
   "ltex.language": "en-GB",
   "ltex.dictionary": {
     "en-GB": [
