@@ -35,8 +35,8 @@ func scheduledRecorder(deps Deps) dashboard.ScheduledRunRecorder {
 	return deps.SettingsStore
 }
 
-// addScheduledRuns puts each kept scheduled failure and each missed scheduled
-// run on its repository's row, with whether it can be rerun, going by forges'
+// addScheduledRuns puts each kept scheduled failure, missed scheduled run and
+// inactive schedule on its repository's row, with whether it can be rerun, going by forges'
 // health, or run by hand. A repository with no row, such as an ignored one,
 // shows none. rows is changed in place. It reports whether the kept runs, and
 // the workflows, could be read.
@@ -50,6 +50,7 @@ func addScheduledRuns(ctx context.Context, store *settings.Store, forges []dashb
 	workflowsRead = err == nil
 	now := time.Now()
 	addMissedSchedules(workflows, rows)
+	addInactiveSchedules(workflows, rows)
 
 	runs, err := store.FailedScheduledRuns(ctx)
 	if err != nil {
@@ -98,6 +99,30 @@ func addMissedSchedules(workflows []dashboard.StoredSchedule, rows []dashboard.M
 	}
 	for i := range rows {
 		rows[i].MissedSchedules = slices.Clone(missed[settings.WebhookDeliveryKey(string(rows[i].Forge), rows[i].FullName)])
+	}
+}
+
+// addInactiveSchedules lists on each row the workflows of its repository that
+// the forge turned off for inactivity. One turned off by hand, or in a fork,
+// was meant to be, so it isn't listed.
+func addInactiveSchedules(workflows []dashboard.StoredSchedule, rows []dashboard.MainBranch) {
+	inactive := make(map[string][]dashboard.InactiveSchedule)
+	for _, w := range workflows {
+		if w.State != dashboard.WorkflowDisabledInactivity {
+			continue
+		}
+		var turnedOnAt int64
+		if !w.TurnedOnAt.IsZero() {
+			turnedOnAt = w.TurnedOnAt.Unix()
+		}
+		key := settings.WebhookDeliveryKey(string(w.Forge), w.Repo)
+		inactive[key] = append(inactive[key], dashboard.InactiveSchedule{
+			Workflow: w.File, Name: w.Name, URL: w.URL,
+			HideID: w.File + "@" + strconv.FormatInt(turnedOnAt, 10),
+		})
+	}
+	for i := range rows {
+		rows[i].InactiveSchedules = slices.Clone(inactive[settings.WebhookDeliveryKey(string(rows[i].Forge), rows[i].FullName)])
 	}
 }
 
@@ -151,6 +176,9 @@ func markScheduledRuns(hides needsYouHides, rows []dashboard.MainBranch) {
 		for j := range rows[i].MissedSchedules {
 			hides.mark(&rows[i].MissedSchedules[j].Hiding, settings.HiddenMissedSchedule, rows[i].Forge, rows[i].FullName)
 		}
+		for j := range rows[i].InactiveSchedules {
+			hides.mark(&rows[i].InactiveSchedules[j].Hiding, settings.HiddenInactiveSchedule, rows[i].Forge, rows[i].FullName)
+		}
 	}
 }
 
@@ -177,7 +205,8 @@ func resolveScheduledFailures(ctx context.Context, deps Deps, rows []dashboard.M
 }
 
 // scheduledFingerprint is which scheduled runs rows list as failed or missed,
-// whatever their order and whether they are hidden.
+// and which schedules as inactive, whatever their order and whether they are
+// hidden.
 func scheduledFingerprint(rows []dashboard.MainBranch) string {
 	var listed []string
 	for _, r := range rows {
@@ -197,6 +226,9 @@ func scheduledFingerprint(rows []dashboard.MainBranch) string {
 				string(r.Forge), r.FullName, m.HideID, "missed", m.FirstDueAt.Format(time.RFC3339),
 				strconv.Itoa(m.DueCount), m.RunByHand.Code,
 			}, "|"))
+		}
+		for _, s := range r.InactiveSchedules {
+			listed = append(listed, strings.Join([]string{string(r.Forge), r.FullName, s.HideID, "inactive", s.Name}, "|"))
 		}
 	}
 	slices.Sort(listed)

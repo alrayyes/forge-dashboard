@@ -12083,6 +12083,7 @@ components:
               expiringToken,
               approval,
               missedSchedule,
+              inactiveSchedule,
             ]
         forge:
           $ref: "#/components/schemas/Forge"
@@ -18166,7 +18167,9 @@ components:
           description: |
             Whether the forge runs it. GitHub turns a workflow off after a
             stretch of inactivity, by hand, or in a fork. Forgejo's API has no
-            workflow state, so it is `unknown` there.
+            workflow state, so it is `unknown` there. A `disabledInactivity`
+            one is also listed under Needs you, as `inactiveSchedules` on GET
+            /api/v1/main-branches.
         dispatchable:
           type: boolean
           description: True when the workflow can also be run by hand.
@@ -18442,6 +18445,37 @@ components:
             forge nothing, so a connection that lacks the permission to run it
             still says it is available. GET /api/v1/workflows says so, and has
             the inputs the run takes.
+    InactiveSchedule:
+      type: object
+      required: [workflow, name, url, hideId]
+      description: |
+        A scheduled workflow GitHub turned off because its repository saw no
+        activity for 60 days. It runs again once someone turns it on, on the
+        forge. No notification is sent.
+      properties:
+        workflow:
+          type: string
+          description: The workflow's file name, such as "nightly.yml".
+        name:
+          type: string
+          description: The workflow's name.
+        url:
+          type: string
+          description: The workflow's page on the forge, where it is turned on.
+        hideId:
+          type: string
+          description: |
+            Names this line to POST /api/v1/needs-you/hide and /unhide, as kind
+            `inactiveSchedule`. A hide without `days` holds until the workflow
+            is turned on. Send it back as it is, and don't read anything into
+            it.
+        hidden:
+          type: boolean
+          description: True while this item is hidden. Absent otherwise.
+        hiddenUntil:
+          type: string
+          format: date-time
+          description: When the hide ends by itself. Absent when it has no end.
     ScheduledRerun:
       type: object
       required: [runId, available]
@@ -18633,6 +18667,17 @@ components:
             runs, ordered by workflow. It goes by the last read of the
             workflow's newest scheduled run, so it costs no forge request of its
             own. Absent when there are none.
+        inactiveSchedules:
+          type: array
+          items:
+            $ref: "#/components/schemas/InactiveSchedule"
+          description: |
+            Each scheduled workflow of the repository that GitHub turned off
+            for inactivity, ordered by workflow. One turned off by hand, or in a
+            fork, isn't listed: `state` on GET /api/v1/scheduled-workflows says
+            which it is. It goes by the list of workflows the server already
+            reads, so it costs no forge request of its own. Absent when there
+            are none.
         approval:
           $ref: "#/components/schemas/Approval"
           description: |

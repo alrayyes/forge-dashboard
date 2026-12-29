@@ -264,6 +264,24 @@ func TestDigestOf_AHiddenScheduledFailureIsTheSameFailure(t *testing.T) {
 	assert.NotEqual(t, of(dashboard.Hiding{HideID: "nightly.yml@1"}), of(dashboard.Hiding{HideID: "nightly.yml@2"}))
 }
 
+func TestDigestOf_AnInactiveScheduleIsNewsAndItsHideIsNot(t *testing.T) {
+	t.Parallel()
+
+	of := func(hidings ...dashboard.Hiding) string {
+		row := dashboard.MainBranch{Forge: dashboard.ForgeGitHub, FullName: "o/r"}
+		for _, h := range hidings {
+			row.InactiveSchedules = append(row.InactiveSchedules, dashboard.InactiveSchedule{Workflow: "nightly.yml", Hiding: h})
+		}
+		var r dashboardResponse
+		r.MainBranches.Branches = []dashboard.MainBranch{row}
+
+		return digestOf(r).scheduled
+	}
+
+	assert.NotEqual(t, of(), of(dashboard.Hiding{HideID: "nightly.yml@0"}))
+	assert.Equal(t, of(dashboard.Hiding{HideID: "nightly.yml@0"}), of(dashboard.Hiding{HideID: "nightly.yml@0", Hidden: true}))
+}
+
 func TestSubjectFeed_NeedsNothingWhenTheFirstSnapshotHasRepositories(t *testing.T) {
 	t.Parallel()
 

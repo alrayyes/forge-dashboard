@@ -18,8 +18,8 @@ with an exclamation mark when something is broken or exposed, and amber when
 every line is a person asking for you or a token running out. With nothing open
 there is no number. Above 99 it reads 99+.
 
-It counts [waiting approvals](when-a-run-is-held-or-doesnt-start.md) and
-missed scheduled runs, not listed yet.
+It counts [waiting approvals](when-a-run-is-held-or-doesnt-start.md), missed
+runs and inactive schedules, not listed.
 
 ## Marks on rows
 

@@ -76,7 +76,8 @@ type boardDigest struct {
 	// comparison.
 	board []byte
 	resp  dashboardResponse
-	// scheduled is which scheduled runs the rows list as failed.
+	// scheduled is which scheduled runs the rows list as failed or missed, and
+	// which schedules as inactive.
 	scheduled string
 
 	boardOnce sync.Once

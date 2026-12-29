@@ -119,6 +119,9 @@ type StoredSchedule struct {
 	// NewestRunID is the highest run id any read has kept, zero when none has.
 	// It outlasts a forge dropping the run from its history.
 	NewestRunID int64
+	// TurnedOnAt is when a read last found the workflow turned on again, zero
+	// while none has.
+	TurnedOnAt time.Time
 }
 
 // ScheduleStore keeps what a ScheduleLister read.

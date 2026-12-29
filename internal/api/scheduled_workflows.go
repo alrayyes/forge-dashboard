@@ -102,6 +102,9 @@ func addScheduledWorkflowsTool(server *mcp.Server, deps Deps) {
 			"none; lastRunReason says why, and any lastRun beside it is as old as " +
 			"lastRunReadAt. rerun says whether the failed run held for a workflow can be " +
 			"rerun with rerun_scheduled_run_checks, and why not; null when none is held. " +
+			"state disabledInactivity is GitHub turning a schedule off after 60 days " +
+			"without activity in the repository, which someone has to undo on GitHub; " +
+			"disabledManually and disabledFork were turned off by hand or in a fork. " +
 			"missed is set when a run has been due for over two hours " +
 			"and none started: lastRunAt (null if never), firstDueAt and dueCount " +
 			"(at most 1000), as of lastRunReadAt. Forgejo doesn't say whether a " +

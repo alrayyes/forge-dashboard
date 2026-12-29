@@ -238,7 +238,9 @@ notifications; it caches nothing. To turn them on, see
   includes it until you hide it or the next scheduled run starts. It sends no
   notification for that. For such a workflow, and one with no scheduled run yet,
   it also says whether you can run it by hand, and shows the newest run you
-  started. No page shows the list yet.
+  started. A schedule GitHub turned off after 60 days without activity is in
+  that count too, until you hide it or turn the workflow on again. One turned
+  off by hand or in a fork isn't. No page shows the list yet.
 - **Hide what you've seen.** Hide one line under **Needs you**, all of a kind or
   the lot, for good or for 7 days, and restore it later. See
   [Hide lines](docs/leaked-secrets-under-needs-you.md#hide-lines).
