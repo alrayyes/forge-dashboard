@@ -20,9 +20,33 @@ const workflowDir = ".github/workflows"
 // nothing changed, and reads a file only when its content is new. A repository
 // with no workflow directory has no workflows.
 func (c *Client) ListRunnableWorkflows(ctx context.Context, owner, name, ref string) ([]dashboard.RunnableWorkflow, error) {
+	files, err := c.workflowFiles(ctx, owner, name, ref)
+	if err != nil {
+		return nil, err
+	}
+
+	workflows, err := c.workflows.Runnable(files, c.readWorkflowFile(ctx, owner, name, ref))
+	if err != nil {
+		//nolint:wrapcheck // the read's error is already the forge's own
+		return nil, err
+	}
+	for i := range workflows {
+		workflows[i].URL = workflowURL(owner, name, workflows[i].File)
+	}
+
+	return workflows, nil
+}
+
+// GitHub.com only, as a repo's own URL is.
+func workflowURL(owner, name, file string) string {
+	return fmt.Sprintf("https://github.com/%s/%s/actions/workflows/%s", owner, name, url.PathEscape(file))
+}
+
+// workflowFiles lists the workflow directory, none for a repository without.
+func (c *Client) workflowFiles(ctx context.Context, owner, name, ref string) ([]workflowfile.File, error) {
 	_, entries, err := c.contents(ctx, owner, name, workflowDir, ref)
 	if clientErr, ok := errors.AsType[*dashboard.ClientError](err); ok && clientErr.Kind == dashboard.ForgeErrorNotFound {
-		return []dashboard.RunnableWorkflow{}, nil
+		return nil, nil
 	}
 	if err != nil {
 		return nil, err
@@ -34,7 +58,12 @@ func (c *Client) ListRunnableWorkflows(ctx context.Context, owner, name, ref str
 		}
 	}
 
-	workflows, err := c.workflows.Runnable(files, func(file string) ([]byte, error) {
+	return files, nil
+}
+
+// readWorkflowFile reads one file of the workflow directory.
+func (c *Client) readWorkflowFile(ctx context.Context, owner, name, ref string) func(string) ([]byte, error) {
+	return func(file string) ([]byte, error) {
 		content, _, err := c.contents(ctx, owner, name, workflowDir+"/"+file, ref)
 		if err != nil {
 			return nil, err
@@ -49,17 +78,7 @@ func (c *Client) ListRunnableWorkflows(ctx context.Context, owner, name, ref str
 		}
 
 		return []byte(text), nil
-	})
-	if err != nil {
-		//nolint:wrapcheck // the read's error is already the forge's own
-		return nil, err
 	}
-	// GitHub.com only, as a repo's own URL is.
-	for i := range workflows {
-		workflows[i].URL = fmt.Sprintf("https://github.com/%s/%s/actions/workflows/%s", owner, name, url.PathEscape(workflows[i].File))
-	}
-
-	return workflows, nil
 }
 
 // contents reads one path of a repository: a file, or a directory's entries.
