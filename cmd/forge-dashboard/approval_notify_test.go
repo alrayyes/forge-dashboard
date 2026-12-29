@@ -61,7 +61,7 @@ func (r *approvalReads) RunHead(context.Context, string, string, int64) (string,
 }
 
 func approvable() dashboard.ReviewWait {
-	return dashboard.ReviewWait{Environments: []dashboard.ReviewEnvironment{{ID: 1, CanApprove: true}}}
+	return dashboard.ReviewWait{Environments: []dashboard.ReviewEnvironment{{ID: 1, CanApprove: true, Reviewer: true}}}
 }
 
 // tell hands every signal to n and waits for what they set off.
@@ -135,16 +135,21 @@ func TestApprovalNotify_ADeploymentIsToldOnceUntilItsRunEnds(t *testing.T) {
 
 func TestApprovalNotify_WhoseDeploymentItIs(t *testing.T) {
 	t.Parallel()
-	env := func(canApprove bool) dashboard.ReviewWait {
-		return dashboard.ReviewWait{Environments: []dashboard.ReviewEnvironment{{ID: 1, CanApprove: canApprove}}}
+	env := func(reviewer bool, blocked dashboard.ApproveBlock) dashboard.ReviewWait {
+		return dashboard.ReviewWait{Environments: []dashboard.ReviewEnvironment{{
+			ID: 1, Reviewer: reviewer, Blocked: blocked, CanApprove: reviewer && blocked == "",
+		}}}
 	}
 	for name, tc := range map[string]struct {
 		wait dashboard.ReviewWait
 		told int
 	}{
 		"a wait timer":                 {dashboard.ReviewWait{}, 0},
-		"the linked account can":       {env(true), 1},
-		"the linked account can't say": {env(false), 0},
+		"the linked account can":       {env(true, ""), 1},
+		"the linked account can't say": {env(false, dashboard.ApproveNoLinkedAccount), 0},
+		"someone else's":               {env(false, dashboard.ApproveNotReviewer), 0},
+		// They're still asked to review, on the forge.
+		"a reviewer the app can't act for": {env(true, dashboard.ApproveMissingPermission), 1},
 	} {
 		got := tell(t, &approvalReads{wait: tc.wait}, &approvalPushes{}, approvalSignal(dashboard.ApprovalRunWaiting))
 

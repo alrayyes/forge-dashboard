@@ -16,6 +16,9 @@ type ReviewEnvironment struct {
 	// CanApprove is the owner's own answer. It is false for an App with no
 	// linked account, which reads the deployments as itself.
 	CanApprove bool
+	// Reviewer is true where the forge says the owner is one of the required
+	// reviewers, whether or not they can approve here.
+	Reviewer bool
 	// Blocked says why not, "" when CanApprove.
 	Blocked ApproveBlock
 }

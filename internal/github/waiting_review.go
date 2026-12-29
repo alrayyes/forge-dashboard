@@ -87,6 +87,8 @@ func reviewWaitOf(pending []*ghsdk.PendingDeployment, blocked dashboard.ApproveB
 		}
 		wait.Environments = append(wait.Environments, dashboard.ReviewEnvironment{
 			ID: p.GetEnvironment().GetID(), Name: p.GetEnvironment().GetName(), CanApprove: reason == "", Blocked: reason,
+			// Without a linked account, GitHub answered for the App.
+			Reviewer: blocked != dashboard.ApproveNoLinkedAccount && p.GetCurrentUserCanApprove(),
 		})
 	}
 

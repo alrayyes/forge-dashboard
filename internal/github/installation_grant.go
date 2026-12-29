@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strings"
 	"sync/atomic"
+	"time"
 
 	"github.com/bradleyfalzon/ghinstallation/v2"
 )
@@ -21,7 +22,12 @@ type installationGrant struct {
 	transport *ghinstallation.Transport
 	// deployments is the granted Deployments level, nil until GitHub says.
 	deployments atomic.Pointer[string]
+	// wait bounds the mint a read waits for.
+	wait time.Duration
 }
+
+// grantWait is how long a read waits to learn what an installation holds.
+const grantWait = 5 * time.Second
 
 // RoundTrip implements http.RoundTripper.
 func (g *installationGrant) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -54,6 +60,8 @@ func (g *installationGrant) lacksDeploymentsWrite(ctx context.Context) bool {
 		return false
 	}
 	// Mints only when no token is kept, as before the first read.
+	ctx, cancel := context.WithTimeout(ctx, g.wait)
+	defer cancel()
 	_, _ = g.transport.Token(ctx)
 	level := g.deployments.Load()
 

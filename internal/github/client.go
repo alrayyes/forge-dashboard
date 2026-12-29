@@ -413,7 +413,7 @@ func NewAppClient(appID, installationID int64, privateKeyPEM []byte, baseURL str
 	// Authorization header is set by the installation-token transport,
 	// then handed down to etagTransport for its own GET-caching logic.
 	etag := newETagTransport(nil, apistats.AppCredential(installationID))
-	grant := &installationGrant{next: etag}
+	grant := &installationGrant{next: etag, wait: grantWait}
 	transport, err := ghinstallation.New(grant, appID, installationID, privateKeyPEM)
 	if err != nil {
 		return nil, fmt.Errorf("github: build app installation transport: %w", err)

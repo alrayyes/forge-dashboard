@@ -91,7 +91,8 @@ func (n *approvalNotify) claimReviews(ctx context.Context, s dashboard.ApprovalS
 	}
 	fresh := false
 	for _, env := range wait.Environments {
-		if env.CanApprove && n.claim(ctx, fmt.Sprintf("%s run %d environment %d", key, s.RunID, env.ID)) {
+		// A reviewer is told even where only the forge lets them approve.
+		if env.Reviewer && n.claim(ctx, fmt.Sprintf("%s run %d environment %d", key, s.RunID, env.ID)) {
 			fresh = true
 		}
 	}
