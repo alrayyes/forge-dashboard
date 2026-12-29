@@ -1407,6 +1407,12 @@ and the cost are in
   what webhooks recorded, so a workflow or repository that isn't listed costs no
   forge call, then spends one request per page of jobs. A run with no readable
   job list answers 200 with a reason.
+  `get_scheduled_run_checks` mirrors `GET /api/v1/checks/scheduled-run/checks`
+  (every job of one workflow's last scheduled run, passed ones included). It
+  makes the same checks first, then spends one request per page of jobs, plus on
+  GitHub one log download for each of the first few failed jobs. A finished run
+  is kept in memory for ten minutes, so a second read costs the forge nothing,
+  and a rerun from here drops it.
   `list_queued_actions` mirrors `GET /api/v1/queued-actions` (your actions
   waiting on a rate-limited forge, and the finished ones from the last 24
   hours, under a `queuedActions` key). It costs no forge budget.

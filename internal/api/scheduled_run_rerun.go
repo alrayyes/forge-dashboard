@@ -59,6 +59,10 @@ func handleScheduledRunRerunChecks(deps Deps) http.HandlerFunc {
 			return
 		}
 
+		if deps.runChecks != nil {
+			deps.runChecks.drop(req.Forge, req.FullName, rerun.RunID)
+		}
+
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
