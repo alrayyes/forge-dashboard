@@ -30,7 +30,8 @@ on issue rows.
 
 A row missing its comment counts or its action can widen the column to fit the
 longest name in the list, up to 376px. A row in a stack shows its step number
-there instead of the name, which the stack's header carries once.
+and then the name, so it says which repository it is after the stack's header
+has scrolled away.
 
 A name that's cut ends in an ellipsis. Hover it to see the whole `owner/name`.
 Clicking it opens the pull request.

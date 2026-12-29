@@ -21,8 +21,8 @@ would become text there.
     titleHover: TitleHover;
     /** Which of the cell's parts the list leaves out (#5857). */
     fields?: Pick<RowFields, "forge" | "repo" | "logo">;
-    /** A stacked row's step, drawn in the name's place (#5879). The stack's
-     * header names the repository, so the name is left to screen readers. */
+    /** A stacked row's step, drawn before the name in the logo's place. The
+     * name stays: a long stack scrolls its header away (#9020). */
     step?: { n: number; of: number };
   }
 
@@ -112,9 +112,9 @@ would become text there.
       referrerpolicy="no-referrer"
       onerror={dropLogo}
     />{/if}{#if fields.repo}<span
-      class={["repo-name", step && "sr-only"]}
-      {@attach step ? undefined : hoverText}
-      {@attach step ? undefined : passClick}
+      class="repo-name"
+      {@attach hoverText}
+      {@attach passClick}
     >
       {item.repo}
     </span>{/if}

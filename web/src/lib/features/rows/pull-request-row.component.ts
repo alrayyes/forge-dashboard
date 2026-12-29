@@ -516,7 +516,7 @@ test('a resize moves the same nodes', () => {
   }
 });
 
-// #5879: the step number stands where the repository would, and a step waiting
+// #5879: a step draws its number in the repository cell, and a step waiting
 // on an earlier one says why to a screen reader only.
 test('a step of a stack numbers itself and hides the reason it waits', () => {
   const message = 'Stacked on #6. Merge that one first.';

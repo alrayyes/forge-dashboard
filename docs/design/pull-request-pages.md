@@ -612,8 +612,9 @@ repository name of 34 characters, owner included, is cut in either column.
 Rows with every column filled share one column width. A row
 that's missing its comment counts, its action or both can widen its repository
 column to fit the longest name in the list, up to 376px (23.5rem), where there is
-room. A row in a stack group shows its step number in the column instead, and
-the group's header names the repository once.
+room. A row in a stack group shows its step number, then the repository name, in
+the column: the group's header names the repository too, but scrolls away in a
+long stack.
 
 A repository name that is too long for its column is cut with an ellipsis. Hover
 it and the whole `owner/name` shows as hover text, the same as a cut pull
