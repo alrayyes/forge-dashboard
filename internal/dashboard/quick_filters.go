@@ -21,22 +21,26 @@ func IsFailingCI(pr PullRequest) bool {
 	return pr.CI == CIFailure && !pr.FailingOnlyForApproval
 }
 
-// IsQueuedOnly is the queuedOnly fact (#6660): the pipeline waits for a runner
-// and nothing has started. CI reads pending, no check runs, and every
-// unfinished check is known to be queued, so a stuck queue shows apart from
-// progress. A held run, an ungradable check, a wait the forge doesn't call
-// queued and a check list still being read all keep it false. CI itself is
-// untouched.
+// IsQueuedOnly is the queuedOnly fact (#6660): the pipeline waits for a
+// runner. CI reads pending, no check runs, and every unfinished check is known
+// to be queued, so a stuck queue shows apart from progress, whether or not some
+// checks have finished (#9047). A held run, a failed or ungradable check, a
+// wait the forge doesn't call queued and a check list still being read all keep
+// it false. CI itself is untouched.
 func IsQueuedOnly(pr PullRequest) bool {
 	return pr.CI == CIPending && !pr.AwaitingWorkflowApproval && !pr.ChecksIncomplete &&
 		pr.Checks.queuedOnly()
 }
 
-// queuedOnly is the count half of the rule: nothing runs or has run (a skipped
-// check never ran), nothing is held or ungradable, and every waiting check is a
-// known queued one.
+// queuedOnly is the count half of the rule: nothing runs, nothing failed, is
+// held or ungradable, and every waiting check is a known queued one.
 func (c CheckCounts) queuedOnly() bool {
-	return c.Running == 0 && c.Passed == c.Skipped && c.Failed == 0 && c.Held == 0 && c.Unknown == 0 && c.Queued > 0 && c.Queued == c.Waiting
+	return c.Running == 0 && c.Failed == 0 && c.Held == 0 && c.Unknown == 0 && c.Queued > 0 && c.Queued == c.Waiting
+}
+
+// HasFinished says whether a check has run to a pass. A skipped one never ran.
+func (c CheckCounts) HasFinished() bool {
+	return c.Passed > c.Skipped
 }
 
 // Going says whether a check is still running or waiting, so the pipeline has

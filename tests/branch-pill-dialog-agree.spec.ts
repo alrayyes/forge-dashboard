@@ -179,8 +179,8 @@ test.describe('the Branches pill and its dialog agree during a rerun', () => {
   });
 });
 
-// Part of the pipeline has run, so it stays Running between jobs.
-test('a part-finished branch with only queued jobs left stays Running (#7062)', async ({
+// Part of the pipeline has run, and nothing is running between jobs.
+test('a part-finished branch with only queued jobs left reads Queued (#9047)', async ({
   page,
 }) => {
   await open(
@@ -194,5 +194,5 @@ test('a part-finished branch with only queued jobs left stays Running (#7062)', 
   );
   await expect(
     page.locator('.ci-slot').getByRole('button', PIPELINE),
-  ).toHaveAccessibleName(/^Running 1 of 2 checks done/);
+  ).toHaveAccessibleName(/^Queued 1 of 2 checks done/);
 });

@@ -37,6 +37,8 @@ import { type Range, textMarks } from './search-marks.js';
 import {
   type CiPillModel,
   ciPillModel,
+  hasFinished,
+  isQueuedRun,
   isRechecking,
 } from './ui/ci-pill-model';
 
@@ -98,6 +100,9 @@ export type MainBranchCounts = Record<
   // Of the failed rows, how many still have a check going (#8599). Absent
   // for none.
   failedRunning?: number;
+  // Of the queued, how many have a check already passed (#9047). Left out at
+  // none.
+  queuedStarted?: number;
 };
 
 // The status a row is filed under by the filter and the chips: running, except
@@ -141,6 +146,9 @@ export function countMainBranches(
     if (status === 'failed' && stillGoing(row.checks)) {
       counts.failedRunning = (counts.failedRunning ?? 0) + 1;
     }
+    if (status === 'queued' && hasFinished(row.checks)) {
+      counts.queuedStarted = (counts.queuedStarted ?? 0) + 1;
+    }
     switch (status) {
       case 'failed':
       case 'passed':
@@ -174,6 +182,7 @@ export function branchNavCount(counts: MainBranchCounts): NavCount {
     total: counts.total,
     failed: counts.failed,
     ...(counts.failedRunning && { failedRunning: counts.failedRunning }),
+    ...(counts.queuedStarted && { queuedStarted: counts.queuedStarted }),
     running: counts.running,
     queued: counts.queued,
     passed: counts.passed,
@@ -513,6 +522,12 @@ export function rowsToWatch(
     .map(({ forge, fullName }) => ({ kind: 'main_branch', forge, fullName }));
 }
 
+// A row's queuedOnly once a job list is folded into it: the answer its pill
+// draws, so the filter, the chips and the menu pill file the row where the pill
+// reads, whichever way the list moved from the server's answer.
+const queuedByList = ({ status, counts, reportsQueued }: BranchPill) =>
+  status === 'running' && isQueuedRun(reportsQueued, counts);
+
 // The rows read from the run facts the snapshot carries: each row with runs
 // takes the pill, counts and Failing: names from folding the jobs of all its
 // runs, so no row waits for the stream (which watches only a few) to agree
@@ -531,10 +546,12 @@ export function withSnapshotRuns(rows: readonly MainBranch[]): MainBranch[] {
       jobs,
       row.runs,
     );
+    const kept = keepApproval(row.status, status);
 
     return {
       ...row,
-      status: keepApproval(row.status, status),
+      queuedOnly: queuedByList({ status: kept, counts, reportsQueued }),
+      status: kept,
       checks: counts,
       failingJobs: failing,
       reportsQueued,
@@ -551,21 +568,13 @@ export function withLiveJobs(
 ): MainBranch[] {
   return rows.map((row) => {
     const checks = live.get(branchKey(row));
-    if (!checks) return row;
+    if (!checks?.length) return row;
 
     const { status, counts, failing, reportsQueued } = branchPill(row, checks);
 
     return {
       ...row,
-      // The server's answer holds only until the list says a job runs: a list
-      // can take the fact away, never give it.
-      ...(row.queuedOnly === true && {
-        // Nothing may have run: only skipped checks sit beside the queued.
-        queuedOnly:
-          status === 'running' &&
-          counts.running === 0 &&
-          counts.passed === (counts.skipped ?? 0),
-      }),
+      queuedOnly: queuedByList({ status, counts, reportsQueued }),
       status,
       checks: counts,
       failingJobs: failing,

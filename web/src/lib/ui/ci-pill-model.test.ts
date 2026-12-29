@@ -179,14 +179,22 @@ describe('ciPillModel', () => {
     expect(m.count).toBe('0/5');
   });
 
-  test('a run part way through stays Running between jobs', () => {
-    for (const done of [{ passed: 1 }, { failed: 1 }]) {
-      const m = running({ ...done, waiting: 4 }, { reportsQueued: true });
+  test('a run part way through with the rest queued is Queued, with a turning glyph (#9047)', () => {
+    const m = running({ passed: 1, waiting: 4 }, { reportsQueued: true });
 
-      expect(m.word).toBe('Running');
-      expect(m.classes).toBe('ci-pill pending filled');
-      expect(m.count).toBe('1/5');
-    }
+    expect(m.word).toBe('Queued');
+    expect(m.glyph).toBe('queued_started');
+    expect(m.classes).toBe('ci-pill pending queued filled');
+    expect(m.count).toBe('1/5');
+    expect(m.name).toBe('Queued. 1 of 5 checks done');
+  });
+
+  test('a run with a failed check stays Running between jobs', () => {
+    const m = running({ failed: 1, waiting: 4 }, { reportsQueued: true });
+
+    expect(m.word).toBe('Running');
+    expect(m.classes).toBe('ci-pill pending filled');
+    expect(m.count).toBe('1/5');
   });
 
   test('skipped checks alone have not started a run', () => {

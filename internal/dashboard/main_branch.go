@@ -329,7 +329,7 @@ func markMainBranchesStale(rows []MainBranch, since time.Time) []MainBranch {
 }
 
 // IsQueuedOnly is the queuedOnly fact for a default branch: it reads running
-// and nothing has started. A branch held for approval keeps its own status.
+// and only waits for a runner. A branch held for approval keeps its own status.
 func (m MainBranch) IsQueuedOnly() bool {
 	return m.Status == MainBranchRunning && m.Checks.queuedOnly()
 }

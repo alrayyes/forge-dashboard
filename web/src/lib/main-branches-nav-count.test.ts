@@ -64,6 +64,36 @@ describe('branchNavCount', () => {
     expect(nav.failedRunning).toBe(2);
   });
 
+  // The queued icon turns once a queued branch has finished a job (#9047).
+  test('counts the queued branches that are part way through', () => {
+    const checks = {
+      passed: 0,
+      skipped: 0,
+      running: 0,
+      waiting: 1,
+      failed: 0,
+      unknown: 0,
+    };
+    const nav = branchNavCount(
+      countMainBranches([
+        { status: 'running', queuedOnly: true, checks },
+        {
+          status: 'running',
+          queuedOnly: true,
+          checks: { ...checks, passed: 2 },
+        },
+        {
+          status: 'running',
+          queuedOnly: true,
+          checks: { ...checks, passed: 2, skipped: 2 },
+        },
+      ]),
+    );
+
+    expect(nav.queued).toBe(3);
+    expect(nav.queuedStarted).toBe(1);
+  });
+
   test('carries every chip of the page into the pill', () => {
     expect(branchNavCount(counts)).toEqual({
       total: 76,
