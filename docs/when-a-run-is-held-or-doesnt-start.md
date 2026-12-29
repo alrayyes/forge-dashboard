@@ -17,7 +17,6 @@ asks first. Read the changes behind **See the changes**, above all in
 `.github/workflows`, then press **Yes, approve run** or **Not now**.
 
 If the branch has moved since you saw the commit, nothing is approved.
-[Needs you](approve-from-needs-you.md) also approves.
 
 The Merge button locks and says `Workflow runs are waiting for approval`. With
 auto-merge armed, its status line reads
@@ -42,7 +41,8 @@ required reviewer and the dashboard may write deployments. With a GitHub App,
 that takes the optional **Deployments: Read and write** permission and a linked
 account. Otherwise, open the job on the forge.
 
-The bell counts each such run you can approve, tags included.
+[Needs you](approve-from-needs-you.md) lists and approves each such run you can
+approve, from any branch or tag.
 
 ## A run that ends before it starts
 

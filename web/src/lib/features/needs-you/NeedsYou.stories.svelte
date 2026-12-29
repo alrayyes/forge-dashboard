@@ -181,6 +181,19 @@
       url: "https://example.com/acme/gadgets",
       branch: "main",
       approval: { hideId: "approval-main", runs: [waitingRun(4, "CI")] },
+      deploymentApprovals: [
+        {
+          hideId: "deployment-main",
+          runs: [
+            {
+              ...waitingRun(5, "Release"),
+              deployment: true,
+              environments: ["production"],
+              tag: "v1.4.0",
+            },
+          ],
+        },
+      ],
     }) as unknown as MainBranch;
 
   const ONE = [alert(2, "acme/auth-service", "active")];
@@ -207,7 +220,12 @@
     const canvas = within(canvasElement);
     await expect(
       canvas.getAllByRole("button", { name: /^Approve/ }),
-    ).toHaveLength(3);
+    ).toHaveLength(4);
+    await expect(
+      canvas.getByText(
+        "Deployment waiting for approval on production of acme/gadgets (v1.4.0).",
+      ),
+    ).toBeVisible();
   }}
 />
 

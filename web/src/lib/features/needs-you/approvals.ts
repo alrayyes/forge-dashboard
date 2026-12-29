@@ -6,6 +6,11 @@ import type { Schema } from '../../data/api.js';
 import { waitingWhat } from '../../row-marks.js';
 
 export type Approval = Schema<'Approval'>;
+type Deploying = {
+  forge: string;
+  fullName: string;
+  deploymentApprovals?: Approval[];
+};
 
 export const heldRunsOf = (approval: Approval): HeldRun[] =>
   nameApart(
@@ -21,6 +26,30 @@ export const heldRunsOf = (approval: Approval): HeldRun[] =>
 
 const shaped = (runs: HeldRun[]) =>
   runs.map((r) => ({ deployment: r.deploymentUrl !== undefined }));
+
+// A deployment waiting on any branch or tag is its own line (#9069).
+export function deploymentLines<B extends Deploying>(branches: B[]) {
+  const lines = branches.flatMap((branch) =>
+    (branch.deploymentApprovals ?? []).map((approval) => {
+      const run = approval.runs[0];
+      const places = listed(run?.environments ?? []);
+      const repo = places ? `${places} of ${branch.fullName}` : branch.fullName;
+      return {
+        branch,
+        approval,
+        key: `approval:${branch.forge}:${branch.fullName}!${run?.runId}`,
+        where: run?.tag ? `${repo} (${run.tag})` : repo,
+        runId: run?.runId,
+      };
+    }),
+  );
+  // Two waits for the same place would share a name, so their run tells them apart.
+  return lines.map((line) =>
+    lines.filter((other) => other.where === line.where).length > 1
+      ? { ...line, where: `${line.where}, run ${line.runId}` }
+      : line,
+  );
+}
 
 export const approvalTitle = (runs: HeldRun[]) =>
   `${waitingWhat(shaped(runs))} waiting for approval`;

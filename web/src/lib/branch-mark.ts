@@ -1,6 +1,7 @@
 import {
   failedDeployments,
   type MainBranch,
+  shownApprovals,
   shownScheduledFailures,
 } from './main-branches.js';
 import { approvalWords, joined } from './row-marks.js';
@@ -21,5 +22,7 @@ export function branchMarkLabel(branch: MainBranch): string | null {
   if (deployed) words.push('Deployment failed');
   if (runs === 1) words.push('Scheduled run failed');
   if (runs > 1) words.push(`${runs} scheduled runs failed`);
-  return joined([...words, ...approvalWords(branch.approval)]);
+  const held = shownApprovals(branch).flatMap((a) => a.runs);
+  if (held.length) words.push(...approvalWords({ runs: held }));
+  return joined(words);
 }

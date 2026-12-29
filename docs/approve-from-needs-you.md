@@ -4,6 +4,13 @@ A GitHub pull request or default branch with a run or deployment you can
 approve gets one line on the [Needs you](open-what-needs-you.md) page. You don't
 have to open the board to find it.
 
+## A deployment from any branch or tag
+
+A deployment you can approve gets its own line, whichever branch or tag started
+it. The line names the environments and the repository, and the tag if there is
+one. A run already on a pull request's or the default branch's line isn't listed
+twice.
+
 ## Approving
 
 **Approve** asks the same question the
@@ -15,8 +22,9 @@ opens the panel.
 ## When the line goes
 
 The line goes once GitHub accepts. If it refuses, the line stays and says why.
-You can hide it, and it comes back after a new push. A run you can't approve
-has no line, and neither does anything on Forgejo.
+You can hide it. It comes back after a new push, or, for a deployment from a
+branch or tag, when a new run waits. A run you can't approve has no line, and
+neither does anything on Forgejo.
 
 ## The CI pill
 
