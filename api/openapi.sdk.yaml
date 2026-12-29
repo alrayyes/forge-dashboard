@@ -2095,7 +2095,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
         "409":
-          description: There is no failed Actions job to rerun ("no failed job to rerun"), or the pull request was already merged or closed.
+          description: There is no failed Actions job to rerun ("no failed job to rerun"), or the pull request was already merged or closed. Also when the forge won't rerun it as it is, such as a run already running or over a month old.
           content:
             application/json:
               schema:
@@ -4339,6 +4339,94 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/v1/environments/deployments:
+    get:
+      operationId: getDeploymentHistory
+      summary: List one environment's recent deployments, on demand
+      description: |
+        The newest deployments (at most 30) of one environment of one GitHub
+        repository, newest first. Fetched live on every call, never as part of
+        GET /api/v1/main-branches' snapshot: that reads a repository's newest 50
+        deployments, shared between all its environments.
+
+        One GraphQL query, plus one REST request when the newest deployment is
+        waiting, to see whether it needs a reviewer.
+
+        `at` is when a deployment succeeded or failed, not when a later one
+        replaced it. An abandoned deployment is left out, as is an unfinished
+        one that a newer deployment has passed, and a replaced one that never
+        succeeded. An environment with no deployments, or one that doesn't
+        exist, answers an empty list.
+
+        Only repositories on the board are read; any other answers 404 and the
+        forge isn't asked.
+      tags: [dashboard]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: forge
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/Forge"
+          description: Only `github` has deployments.
+        - name: fullName
+          in: query
+          required: true
+          schema:
+            type: string
+            maxLength: 255
+          description: '"owner/repo", matching a MainBranch.fullName from GET /api/v1/main-branches.'
+        - name: environment
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+          description: Matching an Environment.name from GET /api/v1/main-branches.
+      responses:
+        "200":
+          description: The environment's recent deployments.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeploymentHistory"
+        "400":
+          description: '`environment` was empty or too long, `fullName` wasn''t "owner/repo" or was too long, no credentials are saved for that forge, or that forge has no deployments.'
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie or token was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: "The forge rejected the request as unauthorized: your connection's permissions don't cover reading deployments."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: The repository isn't on your board, or the forge reported it doesn't exist (or isn't visible to this token).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: The forge rate-limited the request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateLimitedError"
+        "502":
+          description: The forge was unreachable, or answered with something this app couldn't classify more specifically.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/releases/details:
     get:
       operationId: getReleaseDetails
@@ -4966,6 +5054,89 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/v1/scheduled-workflows/rerun-checks:
+    post:
+      operationId: rerunScheduledRunChecks
+      summary: Rerun the failed jobs of a failed scheduled run, on the signed-in user's behalf
+      description: |
+        Asks the forge to rerun the failed jobs of the failed scheduled run the
+        dashboard keeps for one workflow: the one behind a row's
+        `scheduledFailures`. The caller names the workflow, never the run. It
+        answers once the forge has queued the jobs, not when they finish. The
+        rerun keeps the run's id, so one that passes ends the workflow's streak
+        of failures.
+
+        `rerun` on a `ScheduledFailure` or a `ScheduledWorkflow` says
+        beforehand whether this works. When it says no, the call answers 409 with
+        an `ActionError` and the forge is not asked. A connection that lacks the
+        permission to rerun is only found out here, as a 403.
+
+        Only for a repository the dashboard tracks.
+      tags: [dashboard]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScheduledRerunRequest"
+      responses:
+        "204":
+          description: The failed jobs were queued to rerun.
+        "400":
+          description: The request body wasn't valid JSON, `fullName` wasn't "owner/repo", `workflow` was missing, no credentials are saved for that forge, or that forge's client can't rerun a run.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie or token was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The connection can't write to Actions on that repository. `code` is `permission`. GitHub also answers 403 for a run that's already running or over a month old, which is a 409 here.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
+        "404":
+          description: The repository isn't tracked, no failed scheduled run of that workflow is listed, or the forge reports the run doesn't exist. Only the last is an `ActionError`, with `code` `unknown` or `forge_refused`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The run can't be rerun. `code` is `rerun_unsupported` for a GitHub run over 30 days old, a workflow that is turned off or a Forgejo older than version 17, `forge_unreachable` or `rate_limited`. Also when the run has no failed job, or the forge won't rerun it as it is, such as a run already running or over a month old (`code` is then `forge_refused`, with the forge's sentence as `message`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
+        "429":
+          description: The forge rate-limited the request. `code` is `rate_limited`; `resetsAt` carries when the budget comes back, when the forge said.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
+        "500":
+          description: The stored runs or workflows could not be read.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: The forge was unreachable, or answered with something this app couldn't classify more specifically.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionError"
+        "503":
+          description: The repositories aren't loaded yet. Retry shortly.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/checks/scheduled-run:
     get:
       operationId: getScheduledRunFailedJobs
@@ -5439,7 +5610,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ActionError"
         "409":
-          description: There is no failed Actions job to rerun on the default branch.
+          description: There is no failed Actions job to rerun on the default branch, or the forge won't rerun the run as it is, such as one already running or over a month old.
           content:
             application/json:
               schema:
@@ -12839,6 +13010,7 @@ components:
           lastRunReadAt,
           lastRun,
           failingSince,
+          rerun,
           missed,
         ]
       properties:
@@ -12914,6 +13086,14 @@ components:
           description: |
             When the streak of failures began, while `lastRun` failed. Null
             otherwise, or when the server didn't see it start.
+        rerun:
+          oneOf:
+            - $ref: "#/components/schemas/ScheduledRerun"
+            - type: "null"
+          description: |
+            Whether the failed run held for this workflow can be rerun with POST
+            /api/v1/scheduled-workflows/rerun-checks. Null when no failed run is
+            held, or when lastRun passed.
         missed:
           description: |
             Set when a run that was due more than two hours ago never started,
@@ -13024,6 +13204,55 @@ components:
           type: [string, "null"]
           format: date-time
           description: When the run finished, or null when the forge didn't say.
+        rerun:
+          $ref: "#/components/schemas/ScheduledRerun"
+    ScheduledRerun:
+      type: object
+      required: [runId, available]
+      description: |
+        Whether a failed scheduled run can be rerun with POST
+        /api/v1/scheduled-workflows/rerun-checks, going by what the server
+        already knows. It doesn't ask the forge, so a connection that lacks the
+        permission to rerun still says it is available.
+      properties:
+        runId:
+          type: integer
+          format: int64
+          description: The failed run's id on the forge.
+        available:
+          type: boolean
+          description: Whether it can be rerun.
+        code:
+          type: string
+          enum:
+            [
+              forge_unreachable,
+              rate_limited,
+              rerun_unsupported,
+              workflow_disabled,
+              run_too_old,
+            ]
+          description: |
+            Why it can't. Absent when it can. `rerun_unsupported` is a forge with
+            no rerun route, such as Forgejo older than version 17.
+            `run_too_old` is a GitHub run that finished more than 30 days ago.
+        reason:
+          type: string
+          description: The same in words, to show as written. Absent when it can.
+    ScheduledRerunRequest:
+      type: object
+      required: [forge, fullName, workflow]
+      properties:
+        forge:
+          $ref: "#/components/schemas/Forge"
+        fullName:
+          type: string
+          maxLength: 255
+          description: '"owner/repo".'
+        workflow:
+          type: string
+          maxLength: 255
+          description: The workflow's file name, such as "nightly.yml".
     MainBranch:
       type: object
       required:
@@ -13732,6 +13961,40 @@ components:
             Where the environment is served, as the deployment reports it. Only
             an http or https address without a user name or password is sent,
             and the server never fetches it.
+    DeploymentHistory:
+      type: object
+      required: [environment, more, items]
+      properties:
+        environment:
+          type: string
+        historyUrl:
+          type: string
+          description: Every deployment of the environment, on the forge.
+        more:
+          type: boolean
+          description: True when there are older deployments of the environment than the ones listed.
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeploymentHistoryEntry"
+          description: Newest first.
+    DeploymentHistoryEntry:
+      allOf:
+        - $ref: "#/components/schemas/EnvironmentDeployment"
+        - type: object
+          required: [state, live]
+          properties:
+            state:
+              type: string
+              enum: [success, failed, running, waiting, approval]
+              description: |
+                `running` is queued, pending or in progress, `waiting` is held
+                with nobody to ask, and `approval` waits for a required
+                reviewer. Only the newest deployment can be `running`, `waiting` or
+                `approval`.
+            live:
+              type: boolean
+              description: True for the deployment the environment runs now. At most one is.
     FinishedDeployment:
       allOf:
         - $ref: "#/components/schemas/EnvironmentDeployment"

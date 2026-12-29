@@ -10,6 +10,7 @@ The dashboard's MCP endpoint offers these tools. To reach them,
 | `get_dashboard`, `get_main_branches`                                                                                | Your pull requests, and default-branch CI.                                        |
 | `get_pull_request_details`, `get_pull_request_checks`, `get_pull_request_merge_state`                               | One pull request's description, checks and merge state.                           |
 | `get_issue_details`, `get_release_details`                                                                          | One issue's conversation, and one release's notes.                                |
+| `get_deployment_history`                                                                                            | The recent deployments of one environment.                                        |
 | `list_releases`                                                                                                     | Every published release, filtered, sorted and paged.                              |
 | `list_milestones`, `get_milestone_issues`                                                                           | Milestones with their counts, filtered or paged, and the issues in one.           |
 | `list_closed_issues`, `list_closed_pull_requests`                                                                   | What closed or merged in the last 90 days.                                        |
@@ -33,6 +34,7 @@ The dashboard's MCP endpoint offers these tools. To reach them,
 | `close_issue`, `reopen_issue`, `comment_on_issue`                                                                   | Closes, reopens or comments on an issue.                                          |
 | `close_milestone`, `reopen_milestone`                                                                               | Closes or reopens a milestone. Open issues stay open.                             |
 | `rerun_main_branch_checks`, `cancel_workflow_run`                                                                   | Reruns failed default branch checks, or cancels a run.                            |
+| `rerun_scheduled_run_checks`                                                                                        | Reruns the failed jobs of a failed scheduled run.                                 |
 | `list_runnable_workflows`, `run_workflow`                                                                           | The workflows that can be run by hand, and runs one.                              |
 | `queue_action`, `cancel_queued_action`                                                                              | Queues an action for a rate limited forge, or removes it.                         |
 | `ignore_repo`, `unignore_repo`                                                                                      | Hides a repository from the board, or shows it again.                             |

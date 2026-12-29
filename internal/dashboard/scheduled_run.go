@@ -41,6 +41,8 @@ type ScheduledFailure struct {
 	// HideID names the streak of failures, so a hide of it holds over later
 	// failed runs and ends with the first that passes.
 	Hiding
+	// Rerun is whether the run can be rerun from here, and why not.
+	Rerun *ScheduledRerun `json:"rerun,omitempty"`
 }
 
 // ScheduledRunRecorder keeps the newest finished scheduled run of each

@@ -299,6 +299,16 @@ func (m *Multi) RerunFailedDefaultBranchChecks(ctx context.Context, owner, name,
 	return t.RerunFailedDefaultBranchChecks(ctx, owner, name, branch)
 }
 
+// RerunScheduledRun implements dashboard.ScheduledRunRerunner.
+func (m *Multi) RerunScheduledRun(ctx context.Context, owner, name string, runID int64) error {
+	t, err := routeWrite[dashboard.ScheduledRunRerunner](m, owner, name)
+	if err != nil {
+		return err
+	}
+
+	return t.RerunScheduledRun(ctx, owner, name, runID)
+}
+
 // ReadAdvisories implements dashboard.AdvisoryReader.
 func (m *Multi) ReadAdvisories(ctx context.Context, owner, name, repoURL string) (dashboard.Advisories, error) {
 	t, err := routeTo[dashboard.AdvisoryReader](m, owner, name)
@@ -555,6 +565,13 @@ func (m *Multi) GetReleaseDetails(ctx context.Context, owner, name, tag string) 
 	}
 
 	return t.GetReleaseDetails(ctx, owner, name, tag)
+}
+
+// GetDeploymentHistory implements dashboard.DeploymentHistorian.
+func (m *Multi) GetDeploymentHistory(ctx context.Context, owner, name, environment string) (dashboard.DeploymentHistory, error) {
+	return readFrom(m, owner, name, func(t dashboard.DeploymentHistorian) (dashboard.DeploymentHistory, error) {
+		return t.GetDeploymentHistory(ctx, owner, name, environment)
+	})
 }
 
 // ReadsReleases says every installation can list releases.

@@ -25,6 +25,7 @@ var (
 	_ dashboard.JobLogReader                 = (*github.Multi)(nil)
 	_ dashboard.ProviderStatusSource         = (*github.Multi)(nil)
 	_ dashboard.ReleaseDetailer              = (*github.Multi)(nil)
+	_ dashboard.DeploymentHistorian          = (*github.Multi)(nil)
 	_ dashboard.PullRequestDetailer          = (*github.Multi)(nil)
 	_ dashboard.PullRequestBodyEditor        = (*github.Multi)(nil)
 	_ dashboard.CredentialLabeler            = (*github.Multi)(nil)

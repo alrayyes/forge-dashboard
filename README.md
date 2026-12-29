@@ -231,7 +231,8 @@ notifications; it caches nothing. To turn them on, see
 - **Failed scheduled runs.** A scheduled workflow whose last run failed shows
   under **Needs you** with an **Open run** link, until a later run passes.
   **Copy error details** copies the run and its failed jobs' output. On GitHub
-  this needs the webhook. See
+  this needs the webhook. The
+  API and an AI client can rerun the run's failed jobs; no page offers it yet. See
   [Failed scheduled runs under Needs you](docs/failed-scheduled-runs-under-needs-you.md).
 - **Scheduled workflows.** The server keeps every scheduled workflow with its
   `cron` lines, last scheduled run and next run time, webhook or not, and serves

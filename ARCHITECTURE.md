@@ -707,6 +707,12 @@ claim of a streak answers, and it is kept with the streak, so a restart tells
 nothing twice. A hidden streak, or a repository ignored for pull requests, is
 claimed and not sent.
 
+A rerun of a failed scheduled run takes the run's id from that store, never from
+the request. `dashboard.ScheduledRerunOf` says from the stored run, the
+workflow's state and the forge's health whether it can go ahead, and the rows,
+the list and `POST /api/v1/scheduled-workflows/rerun-checks` all ask it. A
+rerun keeps the run's id, so the recorder replaces the failure with its result.
+
 The list of every scheduled workflow is collected apart from that, so a
 repository with no webhook is covered. Every five minutes
 `Aggregator.CollectSchedules` reads the workflow files on the default branch of
@@ -1441,7 +1447,9 @@ and the cost are in
   `POST /api/v1/issues/close`, `/reopen` and `/comment` the same way. So do
   `close_milestone` and `reopen_milestone`
   (`POST /api/v1/milestones/close` and `/reopen`), and
-  `rerun_main_branch_checks` (`POST /api/v1/main-branches/rerun-checks`) and
+  `rerun_main_branch_checks` (`POST /api/v1/main-branches/rerun-checks`),
+  `rerun_scheduled_run_checks`
+  (`POST /api/v1/scheduled-workflows/rerun-checks`) and
   `cancel_workflow_run` (`POST /api/v1/checks/cancel-run`). `queue_action` and
   `cancel_queued_action` mirror `POST /api/v1/queued-actions` and
   `DELETE /api/v1/queued-actions/{id}`. `ignore_repo`, `unignore_repo` and the

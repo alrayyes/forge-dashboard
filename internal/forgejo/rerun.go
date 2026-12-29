@@ -163,6 +163,27 @@ func (c *Client) RerunFailedChecks(ctx context.Context, owner, name string, numb
 	return nil
 }
 
+// errNothingToRerunInRun is errNothingToRerun for one run.
+var errNothingToRerunInRun = errors.New("no failed job to rerun in this run")
+
+// RerunScheduledRun implements dashboard.ScheduledRunRerunner: it asks Forgejo
+// to rerun each failed job of one run.
+func (c *Client) RerunScheduledRun(ctx context.Context, owner, name string, runID int64) error {
+	if err := c.rerunBlocked(ctx); err != nil {
+		return dashboard.NotSent(err)
+	}
+	c = c.withContext(ctx)
+	n, err := c.rerunFailedJobs(ctx, owner, name, []failedRun{{id: runID}})
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return dashboard.NotSent(&dashboard.ClientError{Kind: dashboard.ForgeErrorConflict, Err: errNothingToRerunInRun})
+	}
+
+	return nil
+}
+
 // errNothingToRerunOnBranch is errNothingToRerun for a default branch.
 var errNothingToRerunOnBranch = errors.New("no failed job to rerun on this branch")
 
