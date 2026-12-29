@@ -422,7 +422,12 @@ test.describe('pills inside the pull request dialog', () => {
     });
     await page.goto('/pull-requests.html');
     await openPullDialog(page, 1).click();
-    await pullDialog(page).locator('.closing-issue').focus();
+    // On a phone the band only shows once the description and comments are in
+    // (#9084), and focus() on a hidden pill does nothing.
+    const pill = pullDialog(page).locator('.closing-issue');
+    await expect(pill).toBeVisible();
+    await pill.focus();
+    await expect(pill).toBeFocused();
     await page.keyboard.press('Enter');
 
     await expect(issueDialog(page)).toBeVisible();

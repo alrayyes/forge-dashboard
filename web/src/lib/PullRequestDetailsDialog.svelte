@@ -628,6 +628,9 @@
   // Opened from a row's "+N", which lands on the Related band once the details
   // are drawn: the band is brought into view, opened and focused.
   let pendingRelated = $state(false);
+  // Where that open left the reader, so the jump never pulls them back from
+  // somewhere they went themselves.
+  let relatedAim: ReturnType<typeof landingFromHere> | null = null;
   // Opened from a row's sub-issue or blocked chip, which lands on that
   // section's heading once it is drawn (#8047).
   let pendingSection = $state<string | null>(null);
@@ -646,7 +649,10 @@
       void tick().then(landOnSection);
   });
   function landOnRelated() {
+    if (!pendingRelated) return;
     pendingRelated = false;
+    const scrolls = scroller();
+    if (relatedAim && scrolls && readerMoved(relatedAim, scrolls)) return;
     const head = dialogEl?.querySelector<HTMLButtonElement>(
       ".related-band .related-head-button",
     );
@@ -656,7 +662,9 @@
     head.focus();
   }
   $effect(() => {
-    if (pendingRelated && phase === "ready") void tick().then(landOnRelated);
+    // The sheet has no band to land on while it waits.
+    if (pendingRelated && phase === "ready" && !(sheet.current && relatedWaits))
+      void tick().then(landOnRelated);
   });
 
   // Where focus and the dialog's own scroll are before a jump; the body is
@@ -667,6 +675,20 @@
     dialogTop: dialogEl?.scrollTop ?? 0,
   });
 
+  // Whether focus or the scroll has left where the open put them.
+  function readerMoved(
+    aim: ReturnType<typeof landingFromHere>,
+    scrolls: HTMLElement,
+  ) {
+    const at = document.activeElement;
+
+    return (
+      (at !== aim.held && at !== dialogEl && at !== document.body) ||
+      scrolls.scrollTop !== aim.top ||
+      dialogEl?.scrollTop !== aim.dialogTop
+    );
+  }
+
   // `settled` says the details on show are the ones this open read.
   async function landOnNewest(settled: boolean) {
     const aim = landing;
@@ -674,11 +696,7 @@
     await tick();
     const scrolls = scroller();
     if (landing !== aim || !bodyEl || !scrolls) return;
-    const at = document.activeElement;
-    const moved =
-      (at !== aim.held && at !== dialogEl && at !== document.body) ||
-      scrolls.scrollTop !== aim.top ||
-      dialogEl?.scrollTop !== aim.dialogTop;
+    const moved = readerMoved(aim, scrolls);
     const id = details?.comments.at(-1)?.id;
     if (!moved && id !== undefined && id !== landedId) {
       landedId = id;
@@ -723,6 +741,7 @@
     const fromTop =
       atNewestComment || atRelated || !!atSection || landedId !== null;
     pendingRelated = atRelated;
+    relatedAim = null;
     pendingSection = atSection ?? null;
     landing = null;
     landedId = null;
@@ -765,6 +784,8 @@
       details = hit.details as Details;
       html = hit.html;
       phase = "ready";
+      // A read left behind by the last open says nothing about this one.
+      commentsRead = "done";
       shownReaction = null;
       showIssueState(target ?? item, hit.details as Details);
       showFoundState(target ?? item, hit.details as Details);
@@ -772,12 +793,14 @@
     } else {
       load(false, hit?.details as Details | undefined);
     }
+    relatedShown = phase === "ready";
     dialogEl?.showModal();
     if (fromTop) {
       if (dialogEl) dialogEl.scrollTop = 0;
       if (bodyEl) bodyEl.scrollTop = 0;
       if (scrollEl) scrollEl.scrollTop = 0;
     }
+    if (atRelated) relatedAim = landingFromHere();
     if (atNewestComment) {
       // Where showModal put focus: the reader hasn't moved from there yet.
       landing = landingFromHere();
@@ -853,6 +876,16 @@
   // a webhook delivery, #7906) has the description only: its empty comment
   // list is "not read yet", and "not read" if the live read then fails.
   let commentsRead = $state<"done" | "loading" | "failed">("done");
+  // The sheet's band sits under what is being read, so it waits for that
+  // (#9084). Once shown for this open it stays: taking it away on a reload
+  // would drop focus from a pill.
+  let relatedShown = $state(false);
+  const relatedWaits = $derived(
+    !relatedShown && (phase === "loading" || commentsRead === "loading"),
+  );
+  $effect(() => {
+    if (!relatedWaits) relatedShown = true;
+  });
   // The next change is the user's own: it is not announced.
   let ownAction = false;
   const OLDER_NOTE =
@@ -1345,7 +1378,11 @@
 
   <!-- The right column on two columns, and above the description on one. -->
   <!-- Plain on one or two columns; the sheet's one scroll area on a phone. -->
-  <div class="details-scroll" bind:this={scrollEl}>
+  <div
+    class="details-scroll"
+    bind:this={scrollEl}
+    data-reading={relatedWaits ? "" : undefined}
+  >
     <div class="details-side-top">
       {#if wide.current && target && (stateMenu || target.status?.state || stateWord !== null)}
         <section
@@ -1775,6 +1812,11 @@
     }
     .details-side-top > :global(.related-band) {
       order: 3;
+    }
+    /* What is above Related is still being read, and would push its pills away
+       as it arrived, under a finger going for one (#9084). */
+    .details-scroll[data-reading] :global(.related-band) {
+      display: none;
     }
     .details-side-top > :global(.details-automation) {
       order: 4;
