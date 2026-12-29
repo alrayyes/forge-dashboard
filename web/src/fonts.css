@@ -4,9 +4,11 @@
  * their glyphs. IBM Plex is licensed under the SIL Open Font License 1.1; see
  * the README.
  *
- * Written out rather than imported from fontsource's per-subset files, which
- * carry no unicode-range: without it a browser downloads the Latin Extended
- * file on every page (#8706). fonts.test.ts holds the ranges to fontsource's.
+ * Written out rather than imported from fontsource's per-subset files: their
+ * longer unicode-ranges push the layout's CSS past inlineStyleThreshold
+ * (vite.config.ts), which turns it into a stylesheet that blocks the first
+ * paint (#1069). The ranges keep a browser from downloading the Latin Extended
+ * file on every page (#8706). fonts.test.ts checks them against fontsource's.
  */
 
 @font-face {
