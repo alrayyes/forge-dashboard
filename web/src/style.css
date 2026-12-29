@@ -7566,6 +7566,7 @@ footer a[aria-current="page"] {
   --mb-tone-bg: var(--good-bg);
 }
 .ci-filter-pill[data-status="running"],
+.ci-filter-pill[data-status="missed"],
 .ci-filter-pill[data-status="awaiting_approval"] {
   --mb-tone: var(--warning);
   --mb-tone-bg: var(--warning-bg);

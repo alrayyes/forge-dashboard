@@ -4,6 +4,8 @@
 shows the default branch's CI status for every repository you track. A repo you
 ignore for pull requests is left out.
 
+See also [Scheduled runs](read-the-scheduled-runs-tab.md).
+
 ## What a row shows
 
 A wide window shows columns: repository, commit, author and date, CI. A narrow
