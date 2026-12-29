@@ -15,7 +15,7 @@ const flat = readFileSync(join(root, 'docs', `${SLUG}.md`), 'utf8').replace(
 );
 const source = (path: string) => readFileSync(join(root, path), 'utf8');
 
-const CHIPS = 'web/src/lib/features/rows/row-chips.ts';
+const PILL = 'web/src/lib/pull-ci-pill.ts';
 const APPROVE = 'web/src/lib/features/pipeline/ApproveRuns.svelte';
 const CHECKS = 'web/src/lib/pipeline-checks.ts';
 const LOG = 'web/src/lib/run-log.ts';
@@ -27,7 +27,7 @@ const AUTO = 'internal/dashboard/auto_merge_status.go';
 const QUOTES: [string, string, string, string][] = [
   [
     'the CI pill for a held run',
-    CHIPS,
+    PILL,
     "'Waiting for workflow approval'",
     '`Waiting for workflow approval`',
   ],

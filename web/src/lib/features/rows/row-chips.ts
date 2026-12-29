@@ -16,7 +16,6 @@ import {
   isSaidAbove,
 } from '#lib/earlier-data.js';
 import {
-  type EffectiveCi,
   effectiveCi,
   liveRunHoldsMerge,
   standingFold,
@@ -29,6 +28,7 @@ import type { LinkedPullRequest, PillCi } from '#lib/linked-pull-requests.js';
 import type { LockInfo } from '#lib/lock-info.js';
 import { droppedReason } from '#lib/merge-queue.js';
 import type { PullRequestFold } from '#lib/pr-fold.js';
+import { pullCiPill, pullCiRead } from '#lib/pull-ci-pill.js';
 import {
   type RowClaim,
   rowClaim,
@@ -91,33 +91,6 @@ export function createRowChips(page: RowChipsPage) {
     );
   }
 
-  function countsShown(status: string): boolean {
-    return (
-      SEGMENTED_CI.has(status) || status === 'cancelled' || status === 'unknown'
-    );
-  }
-
-  // A reset pill says nothing of the old checks, so they are all zero.
-  function countsFor(read: EffectiveCi, reset: boolean) {
-    if (reset) return { passed: 0, running: 0, waiting: 0, failed: 0 };
-    return read.counts;
-  }
-
-  // Which pipeline the pill speaks of: the watched jobs, else the snapshot's.
-  // A branch update starts it over: nothing of the old head's result, and no
-  // count until the new head's checks are read.
-  function ciRead(item: PullRequestItem, live: PullRequestFold | null) {
-    const read = effectiveCi(item, live);
-    const reset = read.status !== 'none' && page.updateRequested(item);
-
-    return {
-      read,
-      reset,
-      status: reset ? 'pending' : read.status,
-      awaiting: read.awaiting && !reset,
-    };
-  }
-
   // The word and the counts a pipeline says, shared by the pull request row
   // and the pill on an issue row, so the two never word it differently. A
   // pipeline that ran says how far it got (#2004, #2074), running, passed or
@@ -125,6 +98,12 @@ export function createRowChips(page: RowChipsPage) {
   // leaves the plain pill.
   // `live` is the fold to read; the pipeline dialog's header hands over the one
   // of the jobs it lists, so it says what the row says.
+  // Which pipeline the pill speaks of: the watched jobs, else the snapshot's.
+  // A branch update starts it over: nothing of the old head's result, and no
+  // count until the new head's checks are read.
+  const ciRead = (item: PullRequestItem, live: PullRequestFold | null) =>
+    pullCiRead(item, live, page.updateRequested(item));
+
   function ciModel(
     item: PullRequestItem,
     live: PullRequestFold | null = liveFold(item),
@@ -133,26 +112,8 @@ export function createRowChips(page: RowChipsPage) {
     // row reads what the dialog lists. Null leaves the server's pill.
     // A row the page watches reads its own jobs the same way; the open
     // dialog's list wins for its row.
-    const { read, reset, status, awaiting } = ciRead(item, live);
-    const model = ciPillModel({
-      cls: status,
-      glyph: awaiting ? 'awaiting_approval' : (CI_SLOT_GLYPHS[status] ?? ''),
-      word: awaiting
-        ? 'Waiting for workflow approval'
-        : CI_LABELS[status] || status,
-      awaiting,
-      // The dialog's own list is read in full, so only the snapshot's pill
-      // can be counting.
-      incomplete: reset || (!live && item.checksIncomplete === true),
-      // Kept on the dialog's own list too: that row is still being re-read.
-      rechecking: isRechecking(item),
-      counts: countsShown(status) ? countsFor(read, reset) : undefined,
-      // Before a read of the jobs, only the server knows the pipeline is
-      // queued and nothing has run.
-      reportsQueued: read.reportsQueued,
-    });
-    const holdsMerge = liveRunHoldsMerge(item, live);
-    return { status, awaiting, model, holdsMerge };
+    const pill = pullCiPill(item, live, page.updateRequested(item));
+    return { ...pill, holdsMerge: liveRunHoldsMerge(item, live) };
   }
 
   // What a pull request's CI pill is drawn from, on a row and in the dialog's
