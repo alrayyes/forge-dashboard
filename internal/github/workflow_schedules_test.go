@@ -104,13 +104,13 @@ func TestLastScheduledRun(t *testing.T) {
 			t.Parallel()
 			client := scheduleServer(t, map[string]any{
 				"id": 7, "status": tt.status, "conclusion": tt.conclusion, "head_sha": "abc", "html_url": "https://github.com/alrayyes/a/actions/runs/7",
-				"run_started_at": "2026-12-01T03:00:00Z", "updated_at": "2026-12-01T03:05:00Z",
+				"created_at": "2026-12-01T02:59:00Z", "run_started_at": "2026-12-01T03:00:00Z", "updated_at": "2026-12-01T03:05:00Z",
 			})
 
 			got, err := client.LastScheduledRun(t.Context(), "alrayyes", "a", "nightly.yml")
 
 			require.NoError(t, err)
-			assert.Equal(t, &dashboard.ScheduleRun{ID: 7, Status: tt.want, URL: "https://github.com/alrayyes/a/actions/runs/7", Commit: "abc", StartedAt: started, FinishedAt: tt.finished}, got)
+			assert.Equal(t, &dashboard.ScheduleRun{ID: 7, Status: tt.want, URL: "https://github.com/alrayyes/a/actions/runs/7", Commit: "abc", CreatedAt: started.Add(-time.Minute), StartedAt: started, FinishedAt: tt.finished}, got)
 		})
 	}
 }
