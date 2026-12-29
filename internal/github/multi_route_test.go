@@ -23,6 +23,8 @@ var (
 	_ dashboard.ImageLinkResolver            = (*github.Multi)(nil)
 	_ dashboard.IssueDetailer                = (*github.Multi)(nil)
 	_ dashboard.JobLogReader                 = (*github.Multi)(nil)
+	_ dashboard.RunChecksReader              = (*github.Multi)(nil)
+	_ dashboard.FailedRunJobsReader          = (*github.Multi)(nil)
 	_ dashboard.ProviderStatusSource         = (*github.Multi)(nil)
 	_ dashboard.ReleaseDetailer              = (*github.Multi)(nil)
 	_ dashboard.DeploymentHistorian          = (*github.Multi)(nil)
@@ -81,6 +83,14 @@ func (a actingInstallation) JobLog(context.Context, string, string, int64) (dash
 	return dashboard.JobLog{Text: a.id}, nil
 }
 
+func (a actingInstallation) RunChecks(context.Context, string, string, dashboard.ScheduleRun, string) ([]dashboard.Check, error) {
+	return []dashboard.Check{{Name: a.id}}, nil
+}
+
+func (a actingInstallation) FailedRunJobs(context.Context, string, string, int64) ([]dashboard.FailedJob, error) {
+	return []dashboard.FailedJob{{Name: a.id}}, nil
+}
+
 func (a actingInstallation) DeletePullRequestBranch(context.Context, string, string, int) dashboard.BranchDeletion {
 	return dashboard.BranchDeletion{Outcome: dashboard.BranchDeletionOutcome(a.id)}
 }
@@ -136,6 +146,14 @@ func TestMulti_ReadsGoToTheInstallationThatOwnsTheRepo(t *testing.T) {
 	log, err := m.JobLog(t.Context(), "acme", "b", 9)
 	require.NoError(t, err)
 	assert.Equal(t, "two", log.Text)
+
+	checks, err := m.RunChecks(t.Context(), "acme", "b", dashboard.ScheduleRun{ID: 9}, "nightly.yml")
+	require.NoError(t, err)
+	assert.Equal(t, []dashboard.Check{{Name: "two"}}, checks)
+
+	jobs, err := m.FailedRunJobs(t.Context(), "alice", "a", 9)
+	require.NoError(t, err)
+	assert.Equal(t, []dashboard.FailedJob{{Name: "one"}}, jobs)
 
 	prs, _, err := m.FetchRepo(t.Context(), "alice", "a", "alice/a")
 	require.NoError(t, err)

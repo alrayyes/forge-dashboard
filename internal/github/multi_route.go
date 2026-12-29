@@ -503,6 +503,20 @@ func (m *Multi) JobLog(ctx context.Context, owner, name string, id int64) (dashb
 	return t.JobLog(ctx, owner, name, id)
 }
 
+// RunChecks implements dashboard.RunChecksReader.
+func (m *Multi) RunChecks(ctx context.Context, owner, name string, run dashboard.ScheduleRun, file string) ([]dashboard.Check, error) {
+	return readFrom(m, owner, name, func(t dashboard.RunChecksReader) ([]dashboard.Check, error) {
+		return t.RunChecks(ctx, owner, name, run, file)
+	})
+}
+
+// FailedRunJobs implements dashboard.FailedRunJobsReader.
+func (m *Multi) FailedRunJobs(ctx context.Context, owner, name string, runID int64) ([]dashboard.FailedJob, error) {
+	return readFrom(m, owner, name, func(t dashboard.FailedRunJobsReader) ([]dashboard.FailedJob, error) {
+		return t.FailedRunJobs(ctx, owner, name, runID)
+	})
+}
+
 // CloseIssue implements dashboard.IssueCloser.
 func (m *Multi) CloseIssue(ctx context.Context, owner, name string, number int, reason dashboard.IssueCloseReason) error {
 	t, err := routeWrite[dashboard.IssueCloser](m, owner, name)
