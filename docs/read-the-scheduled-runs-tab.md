@@ -9,7 +9,8 @@ own address, so you can bookmark it or share it.
 - The repository, the workflow's name, its schedule and its file.
 - **Last run** and **Next run**. Hover or tap a time for the exact date.
 - A status pill.
-- **Run workflow** on a row you can [run by hand](run-a-workflow-by-hand.md).
+- **Run workflow** on a **Missed** or **No runs yet** row you can
+  [run by hand](run-a-workflow-by-hand.md), beside any rerun.
 - **Rerun failed checks** on a failed run the forge can rerun. Otherwise
   **Open run**, or **Open workflow** when there's no run to open. An **Open run**
   link stays under the rerun button.

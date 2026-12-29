@@ -1,7 +1,7 @@
 <!--
 @component
 The "Run a workflow" drawer a scheduled run's row opens, holding the same form
-as the pipeline checks dialog with the row's workflow chosen. It is open for as
+as the pipeline checks dialog, held to the row's workflow. It is open for as
 long as it is mounted.
 -->
 <script lang="ts">
@@ -14,13 +14,17 @@ long as it is mounted.
   let {
     row,
     startRef,
-    onstarted,
+    onsend,
     onclose,
   }: {
     row: ScheduledRow;
     // The repository's default branch, or "" when it isn't known.
     startRef: string;
-    onstarted: (workflowName: string, ref: string) => void;
+    // As RunWorkflow's, with whether the drawer is still open to say it.
+    onsend: (
+      workflowName: string,
+      ref: string,
+    ) => (error: string | undefined, open: boolean) => void;
     onclose: () => void;
   } = $props();
 
@@ -89,10 +93,12 @@ long as it is mounted.
         {startRef}
         {initial}
         chosen={row.workflow}
+        locked
         oncancel={() => dialog.close()}
-        onstarted={(name, ref) => {
-          onstarted(name, ref);
-          dialog.close();
+        onstarted={() => dialog.close()}
+        onsend={(name, ref) => {
+          const answered = onsend(name, ref);
+          return (error) => answered(error, dialog.open);
         }}
       />
     {/await}

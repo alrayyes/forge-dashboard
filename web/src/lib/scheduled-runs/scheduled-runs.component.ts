@@ -865,3 +865,142 @@ test.each([
   await expect.poll(() => flat(drawer())).toContain(words);
   expect(drawer()?.querySelector('form')).toBe(null);
 });
+
+test('the drawer is held to the row’s workflow', async () => {
+  serve({ workflows: [missed] });
+  await draw({ branchOf });
+  await expect.poll(() => rows().length).toBe(1);
+  action()?.click();
+  await expect.poll(() => flat(drawer())).toContain('What Nightly tests asks');
+  expect(drawer()?.querySelector('select')).toBe(null);
+});
+
+test('a branch without the row’s workflow starts nothing', async () => {
+  serve({ workflows: [missed] });
+  await draw({ branchOf });
+  await expect.poll(() => rows().length).toBe(1);
+  action()?.click();
+  await expect.poll(() => flat(drawer())).toContain('What Nightly tests asks');
+
+  workflows = () =>
+    Response.json({ canRun: true, workflows: [runnable.workflows[0]] });
+  const ref = drawer()?.querySelector<HTMLInputElement>('#run-ref');
+  if (ref) ref.value = 'old';
+  ref?.dispatchEvent(new Event('input', { bubbles: true }));
+  runButton()?.click();
+  await expect
+    .poll(() => flat(drawer()))
+    .toContain('Nightly tests can’t be run by hand on old.');
+  expect(flat(drawer())).not.toContain('Deploy');
+  expect(runButton()?.getAttribute('aria-disabled')).toBe('true');
+  expect(posts).toEqual([]);
+  expect(flat(action())).toContain('Run workflow');
+});
+
+const missedFailing = (over: Partial<ScheduledRow> = {}) =>
+  row({
+    ...rerunnable,
+    missed: missed.missed,
+    dispatchable: true,
+    ...over,
+  });
+const actions = () =>
+  [...rows()[0].querySelectorAll('.sched-act > button, .sched-act > a')].map(
+    (el) => flat(el).replace(' Nightly tests in acme/shop', ''),
+  );
+
+test('a missed row with a failed run offers both the run and the rerun', async () => {
+  serve({ workflows: [missedFailing({ runByHand: { available: true } })] });
+  await draw({ branchOf });
+  await expect.poll(() => rows().length).toBe(1);
+  expect(actions()).toEqual([
+    'Run workflow',
+    'Rerun failed checks',
+    'Open run',
+  ]);
+  // A component drawn on its own has no landmark.
+  const results = await axe.run(document.body, {
+    rules: { region: { enabled: false } },
+  });
+  expect(results.violations).toEqual([]);
+});
+
+const noStart = {
+  available: false,
+  code: 'permission' as const,
+  reason: 'Your GitHub connection can’t start it.',
+};
+
+test('a missed row that can’t be started keeps Open workflow beside the rerun', async () => {
+  serve({ workflows: [missedFailing({ runByHand: noStart })] });
+  await draw({ branchOf });
+  await expect.poll(() => rows().length).toBe(1);
+  expect(actions()).toEqual([
+    'Open workflow',
+    'Rerun failed checks',
+    'Open run',
+  ]);
+  expect(flat(rows()[0])).toContain(noStart.reason);
+});
+
+test('a missed row that can be neither started nor rerun says both', async () => {
+  const rerun = { runId: 2, available: false, reason: 'Over 30 days old.' };
+  serve({ workflows: [missedFailing({ runByHand: noStart, rerun })] });
+  await draw({ branchOf });
+  await expect.poll(() => rows().length).toBe(1);
+  expect(actions()).toEqual(['Open workflow', 'Open run']);
+  expect(flat(rows()[0])).toContain(noStart.reason);
+  expect(flat(rows()[0])).toContain(rerun.reason);
+});
+
+test.each([
+  ['accepts it', () => new Response(null, { status: 204 }), 'Run started'],
+  [
+    'refuses it',
+    () => Response.json({ error: 'No.' }, { status: 403 }),
+    'Run workflow',
+  ],
+])(
+  'closing the drawer while the run is sent holds the row until the forge %s',
+  async (_case, reply, after) => {
+    const errors: unknown[] = [];
+    const note = (e: Event) => errors.push(e);
+    window.addEventListener('error', note);
+    window.addEventListener('unhandledrejection', note);
+    let release = () => {};
+    const served = window.fetch;
+    window.fetch = ((input: string, init?: RequestInit) => {
+      if (init?.method !== 'POST') return served(input, init);
+      posts.push({ url: input, body: null });
+      return new Promise<Response>((done) => {
+        release = () => done(reply());
+      });
+    }) as typeof fetch;
+
+    serve({ workflows: [missed] });
+    await draw({ branchOf });
+    await expect.poll(() => rows().length).toBe(1);
+    action()?.click();
+    await expect
+      .poll(() => runButton()?.getAttribute('aria-disabled'))
+      .toBe('false');
+    runButton()?.click();
+    await expect.poll(() => posts.length).toBe(1);
+    drawer()?.close();
+    await expect.poll(() => drawer()).toBe(null);
+    await expect.poll(() => flat(action())).toContain('Starting…');
+    expect(action()?.getAttribute('aria-disabled')).toBe('true');
+    action()?.click();
+    expect(drawer()).toBe(null);
+
+    release();
+    await expect.poll(() => flat(action())).toContain(after);
+    expect(text().includes('Couldn’t start the workflow')).toBe(
+      after === 'Run workflow',
+    );
+    expect(posts.length).toBe(1);
+    expect(errors).toEqual([]);
+    window.removeEventListener('error', note);
+    window.removeEventListener('unhandledrejection', note);
+  },
+);

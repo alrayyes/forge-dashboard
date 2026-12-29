@@ -37,7 +37,11 @@ the live control and what it knows of each forge's health.
   import { forgeTroubles, unreadSentences } from "./forge-troubles.js";
   import RunScheduledDialog from "./RunScheduledDialog.svelte";
   import {
+    handRunRefusal,
+    isHandRunSending,
     isHandRunStarted,
+    markHandRunAnswered,
+    markHandRunSending,
     markHandRunStarted,
   } from "./scheduled-hand-run.svelte.js";
   import {
@@ -177,6 +181,17 @@ the live control and what it knows of each forge's health.
     for (const ms of [4000, 15_000]) setTimeout(load, ms);
   }
 
+  // The row is taken as the run is sent: closing the drawer mid-send leaves
+  // the row holding the press until the forge answers.
+  function send(row: ScheduledRow, workflowName: string, ref: string) {
+    markHandRunSending(row);
+    return (error: string | undefined, drawerOpen: boolean) => {
+      // An open drawer says a refusal itself.
+      markHandRunAnswered(row, drawerOpen ? undefined : error);
+      if (!error) started(row, workflowName, ref);
+    };
+  }
+
   const now = $derived(tickingNow());
   const all = $derived(read?.workflows ?? []);
   const shown = $derived(sortRuns(filterRuns(all, filter), filter.sort));
@@ -242,6 +257,23 @@ the live control and what it knows of each forge's health.
     searchBox && searchClear ? wireClearBox(searchBox, searchClear) : undefined,
   );
 </script>
+
+{#snippet outlined(
+  row: ScheduledRow,
+  link: { word: string; href: string } | null,
+)}
+  {#if link}
+    <a
+      class="row-action row-action-outlined"
+      href={link.href}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      {link.word}
+      <span class="sr-only">{row.name} in {row.fullName}</span>
+    </a>
+  {/if}
+{/snippet}
 
 {#snippet header()}
   <SectionHeader heading="Workflows" class="mb-header">
@@ -465,6 +497,9 @@ the live control and what it knows of each forge's health.
             {const stale = $derived(staleWhy(row))}
             {const byHand = $derived(handRunLine(row, now))}
             {const sent = $derived(isHandRunStarted(row, now))}
+            {const sending = $derived(isHandRunSending(row))}
+            {const busy = $derived(sent || sending)}
+            {const refusal = $derived(handRunRefusal(row))}
             <li class="mb-row">
               <div class="mb-top">
                 <span class="mb-name">
@@ -507,6 +542,17 @@ the live control and what it knows of each forge's health.
                 {#if notes.line}<p class="mb-meta">{notes.line}</p>{/if}
                 {#if cannot}<p class="mb-meta">{cannot}</p>{/if}
                 {#if byHand}<p class="mb-meta">{byHand}</p>{/if}
+                {#if refusal}
+                  <div class="status-area" role="alert">
+                    <StatusBlock
+                      id="sched-hand-{rowKey(row)}"
+                      level="error"
+                      message="Couldn’t start the workflow"
+                      next={refusal}
+                      fix={false}
+                    />
+                  </div>
+                {/if}
                 {#if attempt.failure}
                   <div class="status-area" role="alert">
                     <StatusBlock
@@ -576,18 +622,25 @@ the live control and what it knows of each forge's health.
                 {#if row.runByHand?.available}
                   <button
                     type="button"
-                    class={["row-action", sent && "row-action-outlined"]}
-                    aria-disabled={sent || undefined}
+                    class={["row-action", busy && "row-action-outlined"]}
+                    aria-disabled={busy || undefined}
                     onclick={() => {
-                      if (sent) return;
+                      if (busy) return;
                       said = "";
                       running = row;
                     }}
                   >
-                    {sent ? "Run started" : "Run workflow"}
+                    {sending
+                      ? "Starting…"
+                      : sent
+                        ? "Run started"
+                        : "Run workflow"}
                     <span class="sr-only">{row.name} in {row.fullName}</span>
                   </button>
-                {:else if offer}
+                {:else if row.runByHand}
+                  {@render outlined(row, runLink(row))}
+                {/if}
+                {#if offer}
                   <button
                     type="button"
                     class={[
@@ -613,16 +666,8 @@ the live control and what it knows of each forge's health.
                       <span class="sr-only">{row.name} in {row.fullName}</span>
                     </a>
                   {/if}
-                {:else if link}
-                  <a
-                    class="row-action row-action-outlined"
-                    href={link.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {link.word}
-                    <span class="sr-only">{row.name} in {row.fullName}</span>
-                  </a>
+                {:else if !row.runByHand || cannot || attempt.failure?.blocked}
+                  {@render outlined(row, link)}
                 {/if}
               </div>
               <StateRail />
@@ -639,7 +684,7 @@ the live control and what it knows of each forge's health.
   <RunScheduledDialog
     {row}
     startRef={branchOf(row.forge, row.fullName)}
-    onstarted={(name, ref) => started(row, name, ref)}
+    onsend={(name, ref) => send(row, name, ref)}
     onclose={() => (running = null)}
   />
 {/if}
@@ -677,9 +722,15 @@ the live control and what it knows of each forge's health.
   .sched-act {
     grid-area: act;
     justify-self: end;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
   }
   .sched-act a.row-action {
     text-decoration: none;
+  }
+  .sched-act .row-action {
+    justify-content: center;
   }
   .sched-open {
     display: flex;

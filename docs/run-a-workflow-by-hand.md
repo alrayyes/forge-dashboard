@@ -26,7 +26,13 @@ passed". The row stays **Missed** and offers **Run workflow** again, because
 only a scheduled run clears it.
 
 A row that can't be run has **Open workflow** and says why: it has no
-`workflow_dispatch` trigger, it's turned off, or your token may not start it.
+`workflow_dispatch` trigger, it's turned off, or the GitHub App installation
+is missing the Actions permission. The dashboard can't tell ahead of time what
+else a connection may not do. The forge refuses when you press **Run
+workflow**, and you're told why.
+
+A missed row whose last run failed offers the
+[rerun](read-the-scheduled-runs-tab.md) too.
 
 ## Follow the run
 

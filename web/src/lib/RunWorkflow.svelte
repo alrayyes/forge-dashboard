@@ -30,8 +30,10 @@ what each asks for, and the forge checks what is sent.
     startRef,
     initial,
     chosen,
+    locked = false,
     oncancel,
     onstarted,
+    onsend,
   }: {
     forge: string;
     fullName: string;
@@ -42,8 +44,13 @@ what each asks for, and the forge checks what is sent.
     initial: Workflows;
     // The workflow file to start on; the first one when left out.
     chosen?: string;
+    // Whether `chosen` is the only workflow this form may start.
+    locked?: boolean;
     oncancel: () => void;
     onstarted: (workflowName: string, ref: string) => void;
+    // Told as the run is sent, and then what the forge answered: nothing when
+    // it took it. It hears even when the form is gone by then.
+    onsend?: (workflowName: string, ref: string) => (error?: string) => void;
   } = $props();
 
   // The form is a draft of what it opened with: a later read replaces the list.
@@ -91,11 +98,18 @@ what each asks for, and the forge checks what is sent.
       if (mine !== reads) return;
       listRef = at;
       workflows = answer.workflows;
-      const next = workflows.find((w) => w.file === file) ?? workflows[0];
-      file = next?.file ?? "";
-      values = keepValues(next?.inputs ?? [], values);
+      const next =
+        workflows.find((w) => w.file === file) ??
+        (locked ? undefined : workflows[0]);
       fields = {};
       problems = {};
+      // A locked form keeps its choice and what was typed for another branch.
+      if (!next && locked) {
+        failure = `${first?.name} can’t be run by hand on ${at}.`;
+        return;
+      }
+      file = next?.file ?? "";
+      values = keepValues(next?.inputs ?? [], values);
       if (!next)
         failure = `No workflow on ${at} can be run by hand. The branch or tag may not exist.`;
     } catch (err) {
@@ -150,6 +164,7 @@ what each asks for, and the forge checks what is sent.
     const own = at ? {} : { ref: "Enter a branch or tag" };
     await showProblems(own, found);
     if (!at || Object.keys(found).length) return;
+    const answered = onsend?.(workflow.name, at);
     const result = await startRun({
       forge,
       fullName,
@@ -157,6 +172,13 @@ what each asks for, and the forge checks what is sent.
       ref: at,
       inputs: requestInputs(workflow.inputs, values),
     });
+    answered?.(
+      result.ok
+        ? undefined
+        : result.field
+          ? result.message
+          : refusalText(result, forgeName),
+    );
     if (result.ok) return report(workflow.name, at);
     if (result.field === "ref" || result.field === "workflow")
       return showProblems({ [result.field]: result.message });
@@ -200,7 +222,7 @@ what each asks for, and the forge checks what is sent.
 <div class="pipeline-dialog-body">
   <form id="run-workflow-form" novalidate onsubmit={submit} bind:this={form}>
     <div class="workflow-field">
-      {#if workflows.length > 1}
+      {#if workflows.length > 1 && !locked}
         <label class="workflow-name" for="run-workflow">Workflow</label>
         <select
           id="run-workflow"
