@@ -13280,7 +13280,9 @@ components:
           description: The newest deployment that succeeded or failed.
         live:
           $ref: "#/components/schemas/EnvironmentDeployment"
-          description: The newest deployment that succeeded. Absent when none is known.
+          description: |
+            The newest successful deployment still active, or failing that the
+            newest replaced one that had succeeded. Absent when none is known.
         attempt:
           $ref: "#/components/schemas/DeploymentAttempt"
           description: The newest deployment, while it hasn't finished. An abandoned one is never reported.

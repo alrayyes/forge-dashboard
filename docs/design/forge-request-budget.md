@@ -508,11 +508,13 @@ GitHub deployments are a GraphQL query of their own, ten repos each, at most
 every five minutes per repo, or sooner after a deployment delivery. A query asks
 for 50 deployments and 30 releases per repo, about 800 nodes for ten repos, and
 costs about 1 point. GitHub refusing its cost, or timing out on it, has it asked
-once more in two halves. What else it costs:
+again in halves, down to one repo, so a batch of ten costs at most 19 queries.
+No new halving starts after 90 seconds. What else it costs:
 
 - one REST compare per environment whose live commit or branch head moved
-- one GraphQL read, for all of them together, when a shown success was since
-  replaced
+- one GraphQL read for all of a batch's repos together, per hundred
+  deployments, when a shown one is inactive; a deployment that turns out never
+  to have succeeded brings an older one into view, for at most three rounds
 - one REST request per waiting run, to see whether it has a required reviewer,
   kept for a minute and shared with the checks lists
 
