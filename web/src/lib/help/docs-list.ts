@@ -447,6 +447,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'understand',
   },
   {
+    slug: 'approve-from-needs-you',
+    title: 'Approve a waiting run from Needs you',
+    description: 'One button for the runs that wait for you.',
+    group: 'understand',
+  },
+  {
     slug: 'leaked-secrets-under-needs-you',
     title: 'Leaked secrets under Needs you',
     description: 'What a line says, hiding lines and what it needs.',

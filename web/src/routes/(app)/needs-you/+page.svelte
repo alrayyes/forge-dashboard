@@ -13,6 +13,7 @@
     type LineKind,
     lineRefOf,
     NeedsYou,
+    type MissingList,
     type NeedsYouList,
     pollWhileVisible,
     syncPushMirrors,
@@ -32,12 +33,19 @@
   import PullRequestDetailsDialog from "#lib/PullRequestDetailsDialog.svelte";
   import { detailsCache, detailsKey } from "#lib/details-cache.js";
   import { cachedKind, referenceTitle } from "#lib/changelog-references.js";
-  import { followMainBranchPage } from "#lib/main-branch-stream.js";
+  import {
+    followMainBranchPage,
+    type PullRequest,
+  } from "#lib/main-branch-stream.js";
   import {
     sortMainBranches,
     withSnapshotRuns,
+    type MainBranch,
     type MainBranches,
   } from "#lib/main-branches.js";
+  import { lazyPipelineDialog } from "#lib/lazy-pipeline-dialog.svelte.js";
+  import { pipelineTarget } from "#lib/pipeline-target.js";
+  import { repoUrlOf } from "#lib/repo-url.js";
   import { failedDeployments } from "#lib/main-branches-deployed.js";
   import { failedScheduledRuns } from "#lib/main-branches-scheduled.js";
   import { firstRefreshCallsForRead } from "#lib/first-refresh.js";
@@ -63,8 +71,9 @@
   import ListSkeleton from "#lib/ListSkeleton.svelte";
   import ReadFailureAlert from "#lib/ReadFailureAlert.svelte";
 
-  // The lists the server can name as unread, in the order it names them.
-  const LISTS: readonly NeedsYouList[] = [
+  // The lists the server can name as unread, in the order it names them, and
+  // the pull requests this page reads for their waiting approvals.
+  const LISTS: readonly MissingList[] = [
     "leaked-secrets",
     "vulnerability-reports",
     "offline-runners",
@@ -73,15 +82,16 @@
     "forge-notifications",
     "main-branches",
     "access-tokens",
+    "waiting-approvals",
   ];
 
   // The lists whose last read from this page failed, and why the first did.
-  const failed = new SvelteSet<NeedsYouList>();
+  const failed = new SvelteSet<MissingList>();
   let failureText = $state("");
 
   // A fetch that records whether its list could be read.
   const reading =
-    (list: NeedsYouList) => async (url: string, init?: RequestInit) => {
+    (list: MissingList) => async (url: string, init?: RequestInit) => {
       try {
         const res = await fetch(url, init);
         if (res.ok) failed.delete(list);
@@ -198,6 +208,24 @@
   const deployments = $derived(failedDeployments(branches));
   const scheduled = $derived(failedScheduledRuns(branches));
 
+  // The pull requests of the board, drafts too: the number beside the avatar
+  // counts a draft's waiting approval.
+  let pulls = $state.raw<PullRequest[]>([]);
+  const readPulls = async () => {
+    try {
+      const res = await reading("waiting-approvals")(
+        "/api/v1/dashboard?includeDrafts=true",
+        { headers: { Accept: "application/json" } },
+      );
+      if (!res.ok) return;
+      const board = (await res.json()) as { pullRequests?: PullRequest[] };
+      pulls = board.pullRequests ?? [];
+    } catch {
+      // Recorded by the read.
+    }
+  };
+  const readBoard = () => Promise.all([readBranches(), readPulls()]);
+
   const readLists = () =>
     Promise.all([
       forgeNotices.read(),
@@ -215,7 +243,7 @@
     LISTS.filter(
       (l) =>
         failed.has(l) ||
-        count?.unread.includes(l) ||
+        count?.unread.includes(l as NeedsYouList) ||
         (l === "forge-notifications" && !!forgeNotices.problem),
     ),
   );
@@ -230,6 +258,8 @@
       deployments,
       scheduled,
       accessTokens,
+      pulls.filter((p) => p.approval),
+      branches.filter((b) => b.approval),
     ].every((list) => list.length === 0),
   );
   // With no line to show, a dashboard read that failed before any count means
@@ -255,13 +285,16 @@
       // The reads below say what can't be reached.
     }
     retryDashboardRead();
-    await Promise.all([readLists(), readBranches()]);
+    await Promise.all([readLists(), readBoard()]);
   }
   // The server republishes after a hide, and the lists are asked for afresh so
   // the page agrees without waiting for that.
   async function answer(sent: Promise<boolean>) {
     const kept = await sent;
-    if (kept) void readLists();
+    if (kept) {
+      void readLists();
+      void readBoard();
+    }
     return kept;
   }
   // A repository that syncs again is asked for afresh, so its line goes.
@@ -271,6 +304,50 @@
     const result = await syncPushMirrors(mirror.forge, fullName);
     if (result.result !== "failed") void readPushMirrors();
     return result;
+  }
+
+  // The checks panel, from a line's CI pill or its "Review approvals".
+  const pipeline = lazyPipelineDialog(() => pulls.length > 0);
+  function openChecks(
+    of: { pull: PullRequest } | { branch: MainBranch },
+    opener?: HTMLElement,
+  ) {
+    void pipeline.ready(() => {
+      // Approving in the panel changes the lines, whether or not the stream is up.
+      const onClose = () => {
+        opener?.focus();
+        void readBoard();
+      };
+      if ("branch" in of) {
+        const { forge, fullName, branch, runUrl, url } = of.branch;
+        pipeline.dialog?.open({
+          ...pipelineTarget({ forge, fullName, branch, runUrl }),
+          approve: { forge, fullName, repoUrl: url },
+          opener,
+          onClose,
+        });
+        return;
+      }
+      const { forge, repo, number, headBranch, crossRepository, url } = of.pull;
+      pipeline.dialog?.open({
+        ...pipelineTarget({
+          forge,
+          fullName: repo,
+          number,
+          headBranch,
+          crossRepository,
+        }),
+        approve: {
+          forge,
+          fullName: repo,
+          number,
+          repoUrl: repoUrlOf(url) ?? url,
+          base: of.pull.baseBranch,
+        },
+        opener,
+        onClose,
+      });
+    });
   }
 
   let detailsDialog = $state<PullRequestDetailsDialog>();
@@ -328,16 +405,15 @@
       parseAccessTarget(search);
     if (asked)
       for (const name of ["notice", "line", "access"]) dropFromAddress(name);
-    void Promise.all([readLists(), readBranches()]).then(
-      () => (listsRead = true),
-    );
+    void Promise.all([readLists(), readBoard()]).then(() => (listsRead = true));
     // A gap in the stream may have held a change to either.
     const catchUp = () => {
-      void readBranches();
+      void readBoard();
       void readLists();
     };
     const unfollow = followMainBranchPage({
       onPage: (next) => (branchPage = next),
+      onPulls: (next) => (pulls = next),
       onDown: catchUp,
       onUp: catchUp,
       onNeedsYou: () => void readLists(),
@@ -371,6 +447,9 @@
       waitingRuns={(runner) => waitingRunCount(runner, branches)}
       access={accessChanges}
       {accessTokens}
+      {pulls}
+      {branches}
+      onchecks={openChecks}
       mirrors={pushMirrors}
       notifications={forgeNotices.list}
       {asked}
@@ -400,6 +479,10 @@
     </section>
   {/if}
 </div>
+
+{#if pipeline.view}
+  <pipeline.view bind:this={pipeline.dialog} />
+{/if}
 
 <PullRequestDetailsDialog
   bind:this={detailsDialog}

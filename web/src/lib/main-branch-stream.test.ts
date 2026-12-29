@@ -46,6 +46,7 @@ function harness() {
   // The watchdog is the timer asked for right after a stream is opened.
   let opening = false;
   const pages: MainBranches[] = [];
+  const pulls: unknown[][] = [];
   let down = 0;
   let up = 0;
   const stop = followMainBranchPage({
@@ -56,6 +57,7 @@ function harness() {
       return source;
     },
     onPage: (page) => pages.push(page),
+    onPulls: (list) => pulls.push(list),
     onDown: () => down++,
     onUp: () => up++,
     onShown: () => () => {},
@@ -82,6 +84,7 @@ function harness() {
     timers,
     retries,
     pages,
+    pulls,
     stop,
     down: () => down,
     up: () => up,
@@ -95,6 +98,29 @@ describe('followMainBranchPage', () => {
     const h = harness();
     h.sources[0].send({ mainBranches: PAGE, pullRequests: [] });
     expect(h.pages).toEqual([PAGE as unknown as MainBranches]);
+  });
+
+  test('hands over the pull requests, and each change to one', () => {
+    const h = harness();
+    const pull = (number: number, updatedAt: string) => ({
+      forge: 'github',
+      repo: 'a/b',
+      number,
+      updatedAt,
+    });
+    h.sources[0].send({
+      generatedAt: 'now',
+      pullRequests: [pull(1, '2026-01-01T00:00:00Z')],
+    });
+    h.sources[0].emit('subject', {
+      kind: 'pullRequest',
+      forge: 'github',
+      repo: 'a/b',
+      number: 1,
+      removed: true,
+    });
+
+    expect(h.pulls).toEqual([[pull(1, '2026-01-01T00:00:00Z')], []]);
   });
 
   test('a changed main branch event changes that row of the page', () => {

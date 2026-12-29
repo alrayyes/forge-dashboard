@@ -37,9 +37,14 @@ const CONNECT_MS = 30000;
 // the page back (#6135).
 const FAILURE_LIMIT = 5;
 
+export type PullRequest = Schema<'PullRequest'>;
+
 type Follow = {
   open?: () => StreamSource;
   onPage: (page: MainBranches) => void;
+  // The open pull requests, for the page that lists them (#9037). Asking for
+  // them opens the stream with drafts, whose approvals the badge counts too.
+  onPulls?: (pulls: PullRequest[]) => void;
   // The stream closed: read the page once, as the fallback.
   onDown: () => void;
   // The stream opened again after being down: read the page once, for what
@@ -60,10 +65,10 @@ type Follow = {
   onResubscribe?: (fn: () => void) => () => void;
 };
 
-function openDashboardStream(): StreamSource {
+function openDashboardStream(query: string): StreamSource {
   // An EventSource passes its handlers an event; these take none they use.
   const source = new EventSource(
-    checkFeed.streamUrl('/api/v1/dashboard/stream'),
+    checkFeed.streamUrl(`/api/v1/dashboard/stream${query}`),
   );
   // The job lists of an open pipeline dialog ride this stream too.
   checkFeed.attach(source as unknown as FeedSource);
@@ -84,9 +89,39 @@ function scheduleTimeout(fn: () => void, ms: number): () => void {
   return () => clearTimeout(timer);
 }
 
+// The pull requests as the stream describes them: the list of the snapshot,
+// then each `subject` event about one folded into it.
+function holdPulls(
+  source: StreamSource,
+  onPulls: (pulls: PullRequest[]) => void,
+) {
+  let held: StreamSnapshot | undefined;
+  source.addEventListener('subject', (event) => {
+    if (!held) return;
+    try {
+      const data: SubjectEvent | null = JSON.parse(event.data);
+      if (data?.kind !== 'pullRequest') return;
+      const next = applySubjectEvent(held, data);
+      if (next === held) return;
+      held = next;
+      onPulls((next.pullRequests ?? []) as unknown as PullRequest[]);
+    } catch {
+      // A malformed event is not worth surfacing; the next one replaces it.
+    }
+  });
+  return (snapshot: StreamSnapshot) => {
+    held = snapshot;
+    onPulls((snapshot.pullRequests ?? []) as unknown as PullRequest[]);
+  };
+}
+
 // Hands onPage the page the stream describes: the whole snapshot sent on
 // connect, then each `subject` or `board` event folded into it.
-function holdPages(source: StreamSource, onPage: (page: MainBranches) => void) {
+function holdPages(
+  source: StreamSource,
+  onPage: (page: MainBranches) => void,
+  onSnapshot?: (snapshot: StreamSnapshot) => void,
+) {
   // The whole snapshot comes on connect and reconnect; after it, a `subject`
   // event changes one row and a `board` event the forges and the time.
   let held: MainBranches | undefined;
@@ -98,9 +133,11 @@ function holdPages(source: StreamSource, onPage: (page: MainBranches) => void) {
     try {
       const message: Retyped<
         'Dashboard',
-        { mainBranches?: MainBranches }
+        { mainBranches?: MainBranches; pullRequests?: unknown[] }
       > | null = JSON.parse(event.data);
       if (message?.mainBranches) hold(message.mainBranches);
+      if (message?.pullRequests)
+        onSnapshot?.(message as unknown as StreamSnapshot);
     } catch {
       // A malformed event is not worth surfacing; the next one replaces it.
     }
@@ -145,8 +182,9 @@ function holdPages(source: StreamSource, onPage: (page: MainBranches) => void) {
 // never retries a non-200) is opened again after a wait that doubles, from 2s,
 // up to 30s, and starts over once a connection opens. Returns the cleanup.
 export function followMainBranchPage({
-  open = openDashboardStream,
+  open,
   onPage,
+  onPulls,
   onDown,
   onUp,
   onStream,
@@ -165,7 +203,8 @@ export function followMainBranchPage({
   function connect() {
     cancelRetry = null;
     if (stopped) return;
-    const next = open();
+    const next =
+      open?.() ?? openDashboardStream(onPulls ? '?includeDrafts=true' : '');
     source = next;
     const cancelWatchdog = schedule(() => {
       if (next !== source) return;
@@ -180,7 +219,7 @@ export function followMainBranchPage({
       if (wasDown) onUp();
       wasDown = false;
     };
-    holdPages(next, onPage);
+    holdPages(next, onPage, onPulls && holdPulls(next, onPulls));
     next.addEventListener('needsYou', () => onNeedsYou?.());
     next.onerror = () => {
       // Not closed means the browser is retrying on its own. It reopens the

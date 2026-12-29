@@ -4,8 +4,12 @@
 import type { Schema } from '#lib/data/api.js';
 
 export type NeedsYouList = Schema<'NeedsYouList'>;
+/** What the page can fail to read: the server's lists, and the pull requests
+ * whose waiting approvals it reads itself. */
+export type MissingList = NeedsYouList | 'waiting-approvals';
 
-const NAMES: Record<NeedsYouList, string> = {
+const NAMES: Record<MissingList, string> = {
+  'waiting-approvals': 'waiting approvals',
   'leaked-secrets': 'leaked secrets',
   'vulnerability-reports': 'vulnerability reports',
   'offline-runners': 'offline runners',
@@ -25,8 +29,8 @@ const joined = (names: string[]) =>
 // follows says whether those on screen may be old. `stillShown` says whether a
 // list has a line on screen.
 export function missingSentence(
-  unread: readonly NeedsYouList[],
-  stillShown: (list: NeedsYouList) => boolean,
+  unread: readonly MissingList[],
+  stillShown: (list: MissingList) => boolean,
   anyShown: boolean,
 ): string {
   if (unread.length === 0) return '';

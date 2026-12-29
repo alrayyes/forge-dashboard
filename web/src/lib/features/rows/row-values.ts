@@ -1,5 +1,6 @@
 import { findAction, primaryAction } from '#lib/allowed-actions.js';
 import { autoUpdateBadge } from '#lib/auto-update.js';
+import { CI_LABELS, CI_SLOT_GLYPHS, SEGMENTED_CI } from '#lib/ci-words.js';
 import { domSafeId, prKey } from '#lib/data/pull-key.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
 import { effectiveCi } from '#lib/effective-ci.js';
@@ -35,30 +36,10 @@ export function relativeTime(iso: string): string {
   return oldDate(iso) ?? `${since} ago`;
 }
 
+export { CI_LABELS, CI_SLOT_GLYPHS, SEGMENTED_CI };
+
 // A pager's values before its board's first render sets them.
 export const onePage = { page: 1, pages: 1, onpage: () => {} };
-
-export const CI_LABELS: Record<string, string> = {
-  success: 'Passed',
-  failure: 'Failed',
-  pending: 'Running',
-  cancelled: 'Cancelled',
-  none: 'No checks',
-};
-
-// The CI slot (#1563) holds a state (running) and the outcomes it leads to
-// (failed, passed): one pill in one fixed-size slot, a glyph and a word,
-// so a run turns into its result without the row moving. The glyphs are
-// the pipeline panel's own (#1473). A run held for approval is not
-// running, so it gets the pause glyph the pipeline panel uses for it.
-export const SEGMENTED_CI = new Set(['pending', 'failure', 'success']);
-
-export const CI_SLOT_GLYPHS: Record<string, string> = {
-  pending: 'running',
-  failure: 'failure',
-  success: 'success',
-  cancelled: 'cancelled',
-};
 
 // The forge's flag stayed false and no refusal named a conflict (#3308).
 // The pill says it, with its reason; Merge is described by that reason

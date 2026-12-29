@@ -70,6 +70,7 @@ let runners: unknown[] = [];
 let mirrors: unknown[] = [];
 let tokens: unknown[] = [];
 let changes: unknown[] = [];
+let pulls: unknown[] = [];
 let failing: string[] = [];
 let held: Promise<void> | null = null;
 let posted: string[] = [];
@@ -89,6 +90,7 @@ const reads: Record<string, () => unknown> = {
     forges: [],
     branches: rows,
   }),
+  '/api/v1/dashboard?includeDrafts=true': () => ({ pullRequests: pulls }),
 };
 
 const part = {
@@ -131,6 +133,7 @@ beforeEach(async () => {
   mirrors = [];
   tokens = [];
   changes = [];
+  pulls = [];
   failing = [];
   held = null;
   posted = [];
@@ -173,6 +176,38 @@ test('the lines are listed under the one heading of the page', async () => {
   await expect.element(heading()).toHaveTextContent('Needs you 2');
   await expect
     .element(page.getByText('You were mentioned in demo-org/infra#97.'))
+    .toBeVisible();
+});
+
+test("a draft's waiting approval is a line here", async () => {
+  alerts = [];
+  pulls = [
+    {
+      forge: 'github',
+      repo: 'acme/target',
+      number: 12,
+      title: 'Try the new runner',
+      url: 'https://example.test/acme/target/pull/12',
+      draft: true,
+      approval: {
+        hideId: 'a-1',
+        runs: [
+          {
+            runId: 31,
+            name: 'ci',
+            url: 'https://example.test/acme/target/actions/runs/31',
+            headSha: 'd98f3c2',
+            headOwner: 'somebody',
+            deployment: false,
+          },
+        ],
+      },
+    },
+  ];
+  await render(NeedsYouPage);
+
+  await expect
+    .element(page.getByRole('button', { name: /^Approve/ }))
     .toBeVisible();
 });
 

@@ -11,7 +11,34 @@ const WORDS = {
 
 const ORDER = ['reviewRequest', 'assigned', 'mention'] as const;
 
-export type NoticedItem = { forge: string; repo: string; number: number };
+export type Waiting = {
+  hidden?: boolean;
+  runs: readonly { deployment: boolean }[];
+};
+
+export type NoticedItem = {
+  forge: string;
+  repo: string;
+  number: number;
+  approval?: Waiting;
+};
+
+/** The runs and deployments waiting, counted: "Run", "2 deployments",
+ * "1 run and 1 deployment". The mark and the Needs you line both say it. */
+export function waitingWhat(runs: Waiting['runs']): string {
+  const deploys = runs.filter((r) => r.deployment).length;
+  const held = runs.length - deploys;
+  if (held && deploys)
+    return `${held} ${held === 1 ? 'run' : 'runs'} and ${deploys} ${deploys === 1 ? 'deployment' : 'deployments'}`;
+  if (deploys) return deploys === 1 ? 'Deployment' : `${deploys} deployments`;
+  return held === 1 ? 'Run' : `${held} runs`;
+}
+
+/** The mark's words for an approval, none once its line is hidden (#9037). */
+export const approvalWords = (approval?: Waiting): string[] =>
+  approval && !approval.hidden
+    ? [`${waitingWhat(approval.runs)} awaiting approval`]
+    : [];
 
 /** Several phrases as one sentence: only the first keeps its capital. */
 export function joined(phrases: string[]): string | null {
@@ -23,7 +50,7 @@ export function joined(phrases: string[]): string | null {
   ].join(', ');
 }
 
-/** Null when no open, unhidden notification is about the item. */
+/** Null when nothing about the item waits on the person. */
 export function noticeMarkLabel(
   notifications: readonly ForgeNotification[],
   item: NoticedItem,
@@ -39,5 +66,8 @@ export function noticeMarkLabel(
       )
       .flatMap((n) => n.kinds),
   );
-  return joined(ORDER.filter((k) => kinds.has(k)).map((k) => WORDS[k]));
+  return joined([
+    ...ORDER.filter((k) => kinds.has(k)).map((k) => WORDS[k]),
+    ...approvalWords(item.approval),
+  ]);
 }

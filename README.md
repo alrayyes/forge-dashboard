@@ -43,9 +43,11 @@ The pages:
 
 - **Needs you**. One list of what waits for you, behind a bell next to your
   picture that says how many. See
-  [Open what needs you](docs/open-what-needs-you.md). The rows that wait for you
-  carry a "Needs you" [mark](docs/open-what-needs-you.md#marks-on-rows) on the
-  other pages too, and **Needs you** under **Show** in their filters
+  [Open what needs you](docs/open-what-needs-you.md). A run or deployment
+  waiting for your approval gets an **Approve** button there
+  ([Approve from Needs you](docs/approve-from-needs-you.md)). The rows that wait
+  for you carry a "Needs you" [mark](docs/open-what-needs-you.md#marks-on-rows)
+  on the other pages too, and **Needs you** under **Show** in their filters
   [keeps only those rows](docs/open-what-needs-you.md#only-the-rows-that-need-you).
 - **Branches**. The CI status of every default branch, latest commit first, and
   the GitHub ones with merged work that isn't released yet. A **Scheduled

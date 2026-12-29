@@ -754,7 +754,11 @@ export const shownScheduledFailures = (b: MainBranch) =>
   (b.scheduledFailures ?? []).filter((r) => !r.hidden);
 
 const needsYou = (b: MainBranch) =>
-  failedDeployments(b).length > 0 || shownScheduledFailures(b).length > 0;
+  failedDeployments(b).length > 0 ||
+  shownScheduledFailures(b).length > 0 ||
+  // Not through row-marks: that module would leave the header's chunk and give
+  // every page one more script to load.
+  (!!b.approval && !b.approval.hidden);
 
 // Whether the row is under the forge, alert and release picks.
 const matchesChoices = (

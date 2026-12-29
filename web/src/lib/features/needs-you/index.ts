@@ -15,7 +15,11 @@ export {
 } from './code-scanning-alerts.js';
 export { type HideItem, hideNeedsYou, unhideNeedsYou } from './hiding.js';
 export { type LineKind, lineRefOf } from './line-ref.js';
-export { missingSentence, type NeedsYouList } from './missing.js';
+export {
+  type MissingList,
+  missingSentence,
+  type NeedsYouList,
+} from './missing.js';
 export { default as NeedsYou } from './NeedsYou.svelte';
 export {
   createOfflineRunners,

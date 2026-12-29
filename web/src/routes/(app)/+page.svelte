@@ -46,7 +46,7 @@
   import { catchItemLinks, type ForgeItem } from "#lib/in-app-links.js";
   import { cachedKind, referenceTitle } from "#lib/changelog-references.js";
   import { detailsCache, detailsKey } from "#lib/details-cache.js";
-  import { branchMarkLabel } from "#lib/branch-mark.js";
+  import { branchMarkLabel, branchMarkTone } from "#lib/branch-mark.js";
   import { branchSubject, createBranchRerun } from "#lib/branch-rerun.js";
   import { createRedrawGuard } from "#lib/redraw-guard.js";
   import {
@@ -2462,7 +2462,10 @@
                             />
                           </a>
                         </span>
-                        <NeedsYouChip tone="red" label={branchMarkLabel(b)} />
+                        <NeedsYouChip
+                          tone={branchMarkTone(b)}
+                          label={branchMarkLabel(b)}
+                        />
                         {#if pollingKeys.has(rowKey(b))}<span
                             class="mb-chip mb-polling"
                             data-testid="polling-only-chip"

@@ -1,0 +1,24 @@
+# Approve a waiting run from Needs you
+
+A GitHub pull request or default branch with a run or deployment you can
+approve gets one line on the [Needs you](open-what-needs-you.md) page. You don't
+have to open the board to find it.
+
+## Approving
+
+**Approve** asks the same question the
+[checks panel](when-a-run-is-held-or-doesnt-start.md#approving-a-run) asks, and
+nothing starts until you say yes. With several runs it reads **Approve all**
+and counts them. If one is a deployment, it reads **Review approvals** and
+opens the panel.
+
+## When the line goes
+
+The line goes once GitHub accepts. If it refuses, the line stays and says why.
+You can hide it, and it comes back after a new push. A run you can't approve
+has no line, and neither does anything on Forgejo.
+
+## The CI pill
+
+A line about a pull request shows its CI pill. Press it to open the checks. A
+pull request the board has no checks for gets none.

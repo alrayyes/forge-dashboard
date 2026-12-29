@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { branchMarkLabel } from './branch-mark.js';
+import { branchMarkLabel, branchMarkTone } from './branch-mark.js';
 import type { ForgeNotification } from './forge-notifications.js';
 import { noticeMarkLabel } from './row-marks.js';
 
@@ -45,6 +45,56 @@ describe('the mark on a pull request or issue row', () => {
     expect(
       noticeMarkLabel([notice(['mention'], { hidden: true })], row),
     ).toBeNull();
+  });
+});
+
+const waiting = (runs: boolean[], hidden = false) => ({
+  hideId: 'a',
+  hidden,
+  runs: runs.map((deployment) => ({ deployment })),
+});
+
+describe('the mark for a waiting approval', () => {
+  test.each([
+    [[false], 'Run awaiting approval'],
+    [[false, false], '2 runs awaiting approval'],
+    [[true], 'Deployment awaiting approval'],
+    [[true, true], '2 deployments awaiting approval'],
+    [[false, true], '1 run and 1 deployment awaiting approval'],
+    [[false, false, true], '2 runs and 1 deployment awaiting approval'],
+  ])('%j reads %s', (runs, label) => {
+    const approval = waiting(runs);
+
+    expect(noticeMarkLabel([], { ...row, approval })).toBe(label);
+    expect(branchMarkLabel({ approval } as never)).toBe(label);
+  });
+
+  test('joins the notification words', () => {
+    expect(
+      noticeMarkLabel([notice(['mention'])], {
+        ...row,
+        approval: waiting([false]),
+      }),
+    ).toBe('Mentions you, run awaiting approval');
+  });
+
+  test('is amber on a branch, red once something failed', () => {
+    const approval = waiting([true]);
+
+    expect(branchMarkTone({ approval } as never)).toBe('amber');
+    expect(
+      branchMarkTone({
+        approval,
+        deployments: [{ state: 'failed' }],
+      } as never),
+    ).toBe('red');
+  });
+
+  test('a hidden approval leaves no mark', () => {
+    const approval = waiting([false], true);
+
+    expect(noticeMarkLabel([], { ...row, approval })).toBeNull();
+    expect(branchMarkLabel({ approval } as never)).toBeNull();
   });
 });
 
