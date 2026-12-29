@@ -1,5 +1,13 @@
 # Changelog
 
+## [26.48.0](https://github.com/alrayyes/forge-dashboard/compare/v26.47.1...v26.48.0) (2026-12-29)
+
+
+### Features
+
+* rerun a failed scheduled run's failed checks ([#9094](https://github.com/alrayyes/forge-dashboard/issues/9094)) ([8fbb129](https://github.com/alrayyes/forge-dashboard/commit/8fbb12926e416c164e288c9ffa93c4ddf5f7be32))
+* serve the deployment history of one environment ([#9103](https://github.com/alrayyes/forge-dashboard/issues/9103)) ([5dcf98e](https://github.com/alrayyes/forge-dashboard/commit/5dcf98e2c9257c94a1bb43c1e5e71b4d1f650a5c))
+
 ## [26.47.1](https://github.com/alrayyes/forge-dashboard/compare/v26.47.0...v26.47.1) (2026-12-29)
 
 
