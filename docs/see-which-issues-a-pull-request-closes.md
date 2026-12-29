@@ -11,9 +11,7 @@ accessible name say it references the ticket and doesn't close it.
 - The row shows up to three numbers across both words. A "+N" button after them
   opens the pop-up at its Related list, which holds the rest.
 - An issue in another repository names its repo.
-- A pill's icon shows issue or pull request. A ref or mention the board
-  doesn't hold has none, and so does a Forgejo "Closes" it doesn't hold,
-  since a closing keyword there may name a pull request.
+- A pill's icon shows issue or pull request, if known.
 - Each pill is a button that opens that issue's pop-up on this page, and Escape
   puts focus back on the pill. On a phone the hit area is 44 pixels.
 - An issue the board doesn't list still opens, with a link to its forge. If the
