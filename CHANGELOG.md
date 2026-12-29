@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.49.1](https://github.com/alrayyes/forge-dashboard/compare/v26.49.0...v26.49.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **api:** offer the rerun of a failed run newer than the last pass ([#9109](https://github.com/alrayyes/forge-dashboard/issues/9109)) ([8ec1194](https://github.com/alrayyes/forge-dashboard/commit/8ec1194789fc2cab1d2c364a14f5f19acdb34f46))
+
 ## [26.49.0](https://github.com/alrayyes/forge-dashboard/compare/v26.48.0...v26.49.0) (2026-12-29)
 
 
