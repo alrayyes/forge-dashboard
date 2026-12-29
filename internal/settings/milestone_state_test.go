@@ -60,3 +60,18 @@ func TestSetMilestoneState_AnUnknownMilestoneMarksTheRepositoryStale(t *testing.
 	require.NoError(t, err)
 	assert.True(t, reads[0].Stale)
 }
+
+// Forges ignore the casing of a repository name, so a write made under another
+// casing changed the milestone the list holds under this one.
+func TestMilestoneRepoName_IsTheStoredCasing(t *testing.T) {
+	t.Parallel()
+	store := newTestStore(t)
+	readMilestones(t, store, storedMilestone(1, "a"))
+
+	for given, want := range map[string]string{"O/R": "o/r", "o/r": "o/r", "Other/Repo": "Other/Repo"} {
+		got, err := store.MilestoneRepoName(t.Context(), dashboard.ForgeGitHub, given)
+
+		require.NoError(t, err)
+		assert.Equal(t, want, got, given)
+	}
+}

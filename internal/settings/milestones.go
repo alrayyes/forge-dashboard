@@ -3,6 +3,7 @@ package settings
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 
@@ -219,6 +220,24 @@ func (s *Store) ApplyMilestoneDelivery(ctx context.Context, m dashboard.RepoMile
 	}
 
 	return nil
+}
+
+// MilestoneRepoName is the casing a repository's milestones are stored under.
+// Forges ignore casing in a name, so a caller may use another one. A repository
+// never read keeps the name given.
+func (s *Store) MilestoneRepoName(ctx context.Context, forge dashboard.Forge, repo string) (string, error) {
+	var stored string
+	err := s.db.QueryRowContext(ctx,
+		`SELECT repo_full_name FROM milestone_reads WHERE forge = ? AND repo_full_name = ? COLLATE NOCASE
+		ORDER BY repo_full_name = ? DESC LIMIT 1`, string(forge), repo, repo).Scan(&stored)
+	if errors.Is(err, sql.ErrNoRows) {
+		return repo, nil
+	}
+	if err != nil {
+		return repo, fmt.Errorf("milestone repository name: %w", err)
+	}
+
+	return stored, nil
 }
 
 // SetMilestoneState stores a close or reopen the forge accepted, without a

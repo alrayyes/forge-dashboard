@@ -67,12 +67,16 @@ func runMilestoneStateAction(w http.ResponseWriter, r *http.Request, deps Deps, 
 // stop with the request.
 func showMilestoneState(ctx context.Context, deps Deps, t actionTarget, state dashboard.MilestoneState) {
 	forge := dashboard.Forge(t.req.Forge)
-	err := deps.SettingsStore.SetMilestoneState(context.WithoutCancel(ctx), forge, t.req.FullName, t.req.Number, state, time.Now())
+	ctx = context.WithoutCancel(ctx)
+	repo, err := deps.SettingsStore.MilestoneRepoName(ctx, forge, t.req.FullName)
+	if err == nil {
+		err = deps.SettingsStore.SetMilestoneState(ctx, forge, repo, t.req.Number, state, time.Now())
+	}
 	if err != nil {
-		slog.Warn("storing a milestone's state failed", "forge", forge, "repo", t.req.FullName, "number", t.req.Number, "error", err)
+		slog.Warn("storing a milestone's state failed", "forge", forge, "repo", repo, "number", t.req.Number, "error", err)
 	}
 	// A kept milestone dialog page still says the old state.
-	deps.Service.RecordDetailsDoubt(forge, t.req.FullName)
+	deps.Service.RecordDetailsDoubt(forge, repo)
 	deps.Service.MilestonesChanged()
 	deps.Service.Republish()
 }
