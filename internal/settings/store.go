@@ -169,7 +169,7 @@ func (s *Store) Init(ctx context.Context) error {
 	if _, err := s.db.ExecContext(ctx, schema); err != nil {
 		return fmt.Errorf("settings: create schema: %w", err)
 	}
-	for _, step := range []func(context.Context) error{s.initRepoDefaults, s.keepReleaseRefs, s.keepAccessQuiet, s.keepSignInRevoked, s.keepGitHubAppReplacement, s.dateScheduledFailures, s.keepAnnouncedFailures, s.keepRunCreationTimes, s.keepHandRuns, s.initCache} {
+	for _, step := range []func(context.Context) error{s.initRepoDefaults, s.keepReleaseRefs, s.keepAccessQuiet, s.keepSignInRevoked, s.keepGitHubAppReplacement, s.dateScheduledFailures, s.keepAnnouncedFailures, s.keepRunCreationTimes, s.keepHandRuns, s.keepNewestRunIDs, s.initCache} {
 		if err := step(ctx); err != nil {
 			return err
 		}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -34,30 +35,33 @@ func scheduledRecorder(deps Deps) dashboard.ScheduledRunRecorder {
 	return deps.SettingsStore
 }
 
-// addScheduledFailures puts each kept scheduled failure on its repository's
-// row, with whether it can be rerun, going by forges' health. A repository with
-// no row, such as an ignored one, shows none. rows is changed in place. It
-// reports whether the kept runs could be read.
-func addScheduledFailures(ctx context.Context, store *settings.Store, forges []dashboard.ForgeHealth, rows []dashboard.MainBranch) bool {
+// addScheduledRuns puts each kept scheduled failure and each missed scheduled
+// run on its repository's row, with whether it can be rerun, going by forges'
+// health, or run by hand. A repository with no row, such as an ignored one,
+// shows none. rows is changed in place. It reports whether the kept runs, and
+// the workflows, could be read.
+func addScheduledRuns(ctx context.Context, store *settings.Store, forges []dashboard.ForgeHealth, rows []dashboard.MainBranch) (runsRead, workflowsRead bool) {
+	// Without them no workflow reads as turned off or missed, and the forge
+	// refuses a rerun of one that is turned off.
+	workflows, err := store.WorkflowSchedules(ctx)
+	if err != nil {
+		slog.Warn("reading scheduled workflows failed", "error", err)
+	}
+	workflowsRead = err == nil
+	now := time.Now()
+	addMissedSchedules(workflows, rows)
+
 	runs, err := store.FailedScheduledRuns(ctx)
 	if err != nil {
 		slog.Warn("reading scheduled runs failed", "error", err)
 
-		return false
+		return false, workflowsRead
 	}
-	var workflows []dashboard.StoredSchedule
-	if len(runs) > 0 {
-		// Without them no workflow reads as turned off, and the forge refuses.
-		if workflows, err = store.WorkflowSchedules(ctx); err != nil {
-			slog.Warn("reading scheduled workflows failed", "error", err)
-		}
-	}
-	now := time.Now()
 	failures := make(map[string][]dashboard.ScheduledFailure)
 	for _, run := range runs {
 		rerun := dashboard.ScheduledRerunOf(run, scheduledTurnedOff(workflows, run), forges, now)
 		failure := dashboard.ScheduledFailure{
-			Workflow: run.Workflow, URL: run.URL, Commit: run.Commit,
+			Workflow: run.Workflow, Name: scheduledName(workflows, run), URL: run.URL, Commit: run.Commit,
 			HideID: run.HideID(), Rerun: &rerun,
 		}
 		if !run.FinishedAt.IsZero() {
@@ -72,39 +76,87 @@ func addScheduledFailures(ctx context.Context, store *settings.Store, forges []d
 		rows[i].ScheduledFailures = slices.Clone(failures[settings.WebhookDeliveryKey(string(rows[i].Forge), rows[i].FullName)])
 	}
 
-	return true
+	return true, workflowsRead
 }
 
-// scheduledBranchRows is snap's default-branch rows with their failed
-// scheduled runs, and whether those could be read.
+// addMissedSchedules lists on each row the workflows of its repository that
+// have stopped starting runs.
+func addMissedSchedules(workflows []dashboard.StoredSchedule, rows []dashboard.MainBranch) {
+	missed := make(map[string][]dashboard.MissedScheduledRun)
+	for _, w := range workflows {
+		m := w.Missed()
+		if m == nil {
+			continue
+		}
+		key := settings.WebhookDeliveryKey(string(w.Forge), w.Repo)
+		missed[key] = append(missed[key], dashboard.MissedScheduledRun{
+			Workflow: w.File, Name: w.Name, URL: w.URL, State: w.State,
+			LastRunAt: m.LastRunAt, FirstDueAt: m.FirstDueAt, DueCount: m.DueCount,
+			HideID:    w.File + "@" + strconv.FormatInt(w.NewestRunID, 10),
+			RunByHand: dashboard.RunByHandOf(w.Dispatchable),
+		})
+	}
+	for i := range rows {
+		rows[i].MissedSchedules = slices.Clone(missed[settings.WebhookDeliveryKey(string(rows[i].Forge), rows[i].FullName)])
+	}
+}
+
+// scheduledBranchRows is snap's default-branch rows with their failed and
+// missed scheduled runs, and whether those could be read.
 func (b boardSettings) scheduledBranchRows(ctx context.Context, store *settings.Store, snap dashboard.Snapshot) ([]dashboard.MainBranch, bool) {
 	rows := b.mainBranchRows(snap.MainBranches)
-	read := addScheduledFailures(ctx, store, snap.Forges, rows)
-	markScheduledFailures(b.needsYouHides, rows)
+	runsRead, workflowsRead := addScheduledRuns(ctx, store, snap.Forges, rows)
+	markScheduledRuns(b.needsYouHides, rows)
 
-	return rows, read
+	return rows, runsRead && workflowsRead
+}
+
+// workflowOfRun is the kept workflow run came from.
+func workflowOfRun(workflows []dashboard.StoredSchedule, run dashboard.ScheduledRun) (dashboard.StoredSchedule, bool) {
+	wanted := settings.WebhookDeliveryKey(string(run.Forge), run.Repo)
+	i := slices.IndexFunc(workflows, func(w dashboard.StoredSchedule) bool {
+		return w.File == run.Workflow && settings.WebhookDeliveryKey(string(w.Forge), w.Repo) == wanted
+	})
+	if i < 0 {
+		return dashboard.StoredSchedule{}, false
+	}
+
+	return workflows[i], true
 }
 
 // scheduledTurnedOff reports whether the workflow run came from is turned off.
 func scheduledTurnedOff(workflows []dashboard.StoredSchedule, run dashboard.ScheduledRun) bool {
-	wanted := settings.WebhookDeliveryKey(string(run.Forge), run.Repo)
+	w, ok := workflowOfRun(workflows, run)
 
-	return slices.ContainsFunc(workflows, func(w dashboard.StoredSchedule) bool {
-		return w.File == run.Workflow && turnedOff(w.State) && settings.WebhookDeliveryKey(string(w.Forge), w.Repo) == wanted
-	})
+	return ok && turnedOff(w.State)
 }
 
-// markScheduledFailures says which of the rows' scheduled failures are hidden.
-func markScheduledFailures(hides needsYouHides, rows []dashboard.MainBranch) {
+// scheduledName is the name of the workflow run came from, its file name while
+// that isn't known.
+func scheduledName(workflows []dashboard.StoredSchedule, run dashboard.ScheduledRun) string {
+	if w, ok := workflowOfRun(workflows, run); ok && w.Name != "" {
+		return w.Name
+	}
+
+	return run.Workflow
+}
+
+// markScheduledRuns says which of the rows' failed and missed scheduled runs
+// are hidden.
+func markScheduledRuns(hides needsYouHides, rows []dashboard.MainBranch) {
 	for i := range rows {
 		for j := range rows[i].ScheduledFailures {
 			hides.mark(&rows[i].ScheduledFailures[j].Hiding, settings.HiddenScheduledFailure, rows[i].Forge, rows[i].FullName)
+		}
+		for j := range rows[i].MissedSchedules {
+			hides.mark(&rows[i].MissedSchedules[j].Hiding, settings.HiddenMissedSchedule, rows[i].Forge, rows[i].FullName)
 		}
 	}
 }
 
 // resolveScheduledFailures marks the hidden ones of rows just filled by
-// addScheduledFailures, and forgets the hides of runs those no longer list.
+// addScheduledRuns, and forgets the hides of failures those no longer list. A
+// missed run's hide is kept: a failed read lists none.
 func resolveScheduledFailures(ctx context.Context, deps Deps, rows []dashboard.MainBranch) {
 	open := openItems{}
 	for _, r := range rows {
@@ -121,11 +173,11 @@ func resolveScheduledFailures(ctx context.Context, deps Deps, rows []dashboard.M
 
 		return
 	}
-	markScheduledFailures(hides, rows)
+	markScheduledRuns(hides, rows)
 }
 
-// scheduledFingerprint is which scheduled runs rows list as failed, whatever
-// their order and whether they are hidden.
+// scheduledFingerprint is which scheduled runs rows list as failed or missed,
+// whatever their order and whether they are hidden.
 func scheduledFingerprint(rows []dashboard.MainBranch) string {
 	var listed []string
 	for _, r := range rows {
@@ -139,6 +191,12 @@ func scheduledFingerprint(rows []dashboard.MainBranch) string {
 				blocked = string(f.Rerun.Code)
 			}
 			listed = append(listed, strings.Join([]string{string(r.Forge), r.FullName, f.HideID, at, blocked}, "|"))
+		}
+		for _, m := range r.MissedSchedules {
+			listed = append(listed, strings.Join([]string{
+				string(r.Forge), r.FullName, m.HideID, "missed", m.FirstDueAt.Format(time.RFC3339),
+				strconv.Itoa(m.DueCount), m.RunByHand.Code,
+			}, "|"))
 		}
 	}
 	slices.Sort(listed)

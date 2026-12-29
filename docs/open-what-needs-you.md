@@ -13,13 +13,13 @@ with one line each for:
 - [mentions, assignments, and review requests](mentions-and-review-requests-under-needs-you.md)
 - [access tokens about to expire](expiring-access-tokens-under-needs-you.md)
 
-The number counts every open line, and leaves out the ones you hid. It is red
+The number counts every open line but the ones you hid. It is red
 with an exclamation mark when something is broken or exposed, and amber when
 every line is a person asking for you or a token running out. With nothing open
 there is no number. Above 99 it reads 99+.
 
-It counts [waiting approvals](when-a-run-is-held-or-doesnt-start.md), not
-listed yet.
+It counts [waiting approvals](when-a-run-is-held-or-doesnt-start.md) and
+missed scheduled runs, not listed yet.
 
 ## Marks on rows
 
@@ -66,7 +66,7 @@ See [Hide lines](leaked-secrets-under-needs-you.md#hide-lines).
 
 ## When a list can't be read
 
-A failed read never looks like an empty page. An amber line names what couldn't
+A failed read never looks empty. An amber line names what couldn't
 be checked, and **Retry** reads it again. Lines from the last good read can stay,
 and the amber line says they may be out of date.
 

@@ -218,7 +218,7 @@ func newMCPServer(deps Deps) *mcp.Server {
 // mainBranchesDescription is what get_main_branches tells an agent.
 const mainBranchesDescription = "Fetch the CI status of every tracked repo's default branch " +
 	"(newest commit first, one row per repo), the same data the web UI's " +
-	"Main branches page renders, runs you can approve under approval, including each repo's open dependency advisories " +
+	"Main branches page renders, runs you can approve under approval, scheduled workflows whose newest run failed under scheduledFailures and ones that have stopped starting runs under missedSchedules, including each repo's open dependency advisories " +
 	"(count, highest severity and a link), and each forge's health (reachable, rate " +
 	"limits as of the last refresh) under forges. The advisories key is absent when no source " +
 	"reads the repository's forge. A state of unknown means the source could not say, " +

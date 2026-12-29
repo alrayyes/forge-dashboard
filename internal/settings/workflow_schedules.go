@@ -44,6 +44,7 @@ const workflowSchedulesSchema = `
 		run_read_at INTEGER NOT NULL DEFAULT 0,
 		run_reason TEXT NOT NULL DEFAULT 'notReadYet',
 		hand_run TEXT NOT NULL DEFAULT '',
+		seen_run_id INTEGER NOT NULL DEFAULT 0,
 		PRIMARY KEY (forge, repo_full_name, workflow)
 	);
 `
@@ -60,6 +61,14 @@ func (s *Store) keepRunCreationTimes(ctx context.Context) error {
 func (s *Store) keepHandRuns(ctx context.Context) error {
 	return s.addColumn(ctx, "workflow_schedules", "hand_run", "runs by hand",
 		`ALTER TABLE workflow_schedules ADD COLUMN hand_run TEXT NOT NULL DEFAULT ''`)
+}
+
+// keepNewestRunIDs adds the column for the highest run id kept to a database
+// made before it existed, starting at the run each row holds.
+func (s *Store) keepNewestRunIDs(ctx context.Context) error {
+	return s.addColumn(ctx, "workflow_schedules", "seen_run_id", "newest scheduled run ids",
+		`ALTER TABLE workflow_schedules ADD COLUMN seen_run_id INTEGER NOT NULL DEFAULT 0`,
+		`UPDATE workflow_schedules SET seen_run_id = run_id`)
 }
 
 func unixOrZero(t time.Time) int64 {
@@ -124,7 +133,7 @@ func (s *Store) WorkflowSchedules(ctx context.Context) ([]dashboard.StoredSchedu
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT forge, repo_full_name, workflow, name, url, schedules, state, dispatchable, since,
 			run_id, run_status, run_url, run_commit, run_started_at, run_finished_at, run_read_at, run_reason,
-			run_created_at, hand_run
+			run_created_at, hand_run, seen_run_id
 		FROM workflow_schedules ORDER BY forge, repo_full_name, workflow`)
 	if err != nil {
 		return nil, fmt.Errorf("settings: list workflow schedules: %w", err)
@@ -152,7 +161,7 @@ func scanSchedule(rows *sql.Rows) (dashboard.StoredSchedule, error) {
 	var lines, hand string
 	var since, started, finished, readAt, created int64
 	err := rows.Scan(&w.Forge, &w.Repo, &w.File, &w.Name, &w.URL, &lines, &w.State, &w.Dispatchable, &since,
-		&run.ID, &run.Status, &run.URL, &run.Commit, &started, &finished, &readAt, &w.RunReason, &created, &hand)
+		&run.ID, &run.Status, &run.URL, &run.Commit, &started, &finished, &readAt, &w.RunReason, &created, &hand, &w.NewestRunID)
 	if err != nil {
 		return w, fmt.Errorf("settings: scan workflow schedule: %w", err)
 	}
@@ -274,9 +283,10 @@ func (s *Store) SaveScheduledLastRun(ctx context.Context, forge dashboard.Forge,
 	}
 	_, err := s.db.ExecContext(ctx, `
 		UPDATE workflow_schedules SET run_id = ?, run_status = ?, run_url = ?, run_commit = ?,
-			run_started_at = ?, run_finished_at = ?, run_created_at = ?, run_read_at = ?, run_reason = ''
+			run_started_at = ?, run_finished_at = ?, run_created_at = ?, run_read_at = ?, run_reason = '',
+			seen_run_id = MAX(seen_run_id, ?)
 		WHERE forge = ? AND repo_full_name = ? AND workflow = ?`,
-		kept.ID, kept.Status, kept.URL, kept.Commit, unixOrZero(kept.StartedAt), unixOrZero(kept.FinishedAt), unixOrZero(kept.CreatedAt), at.Unix(), forge, repo, file)
+		kept.ID, kept.Status, kept.URL, kept.Commit, unixOrZero(kept.StartedAt), unixOrZero(kept.FinishedAt), unixOrZero(kept.CreatedAt), at.Unix(), kept.ID, forge, repo, file)
 	if err != nil {
 		return fmt.Errorf("settings: save a scheduled run: %w", err)
 	}

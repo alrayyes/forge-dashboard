@@ -128,7 +128,7 @@ func withoutRunFacts(page mainBranchesResponse) mainBranchesResponse {
 func resolveMainBranchesFor(ctx context.Context, deps Deps) mainBranchesResponse {
 	snap, rows := followedSnapshot(ctx, deps)
 	forgetResolvedDeployments(ctx, deps, rows)
-	if addScheduledFailures(ctx, deps.SettingsStore, snap.Forges, rows) {
+	if runsRead, _ := addScheduledRuns(ctx, deps.SettingsStore, snap.Forges, rows); runsRead {
 		resolveScheduledFailures(ctx, deps, rows)
 	}
 

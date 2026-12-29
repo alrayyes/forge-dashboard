@@ -36,6 +36,7 @@ const (
 	HiddenScheduledFailure    HiddenKind = "scheduledFailure"
 	HiddenNotification        HiddenKind = "notification"
 	HiddenApproval            HiddenKind = "approval"
+	HiddenMissedSchedule      HiddenKind = "missedSchedule"
 )
 
 // HiddenItem names one Needs you item. ID is the hideId its list gave it.

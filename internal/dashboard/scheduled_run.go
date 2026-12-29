@@ -34,7 +34,9 @@ func (r ScheduledRun) HideID() string {
 // ScheduledFailure is a scheduled workflow whose newest finished run failed.
 // Matches components.schemas.ScheduledFailure.
 type ScheduledFailure struct {
-	Workflow   string     `json:"workflow"`
+	Workflow string `json:"workflow"`
+	// Name is the workflow's name, its file name while that isn't known.
+	Name       string     `json:"name"`
 	URL        string     `json:"url"`
 	Commit     string     `json:"commit"`
 	FinishedAt *time.Time `json:"finishedAt"`

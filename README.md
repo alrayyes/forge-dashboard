@@ -234,10 +234,11 @@ notifications; it caches nothing. To turn them on, see
 - **Scheduled workflows.** The server keeps every scheduled workflow with its
   `cron` lines, last scheduled run and next run time, webhook or not, and serves
   them at `GET /api/v1/scheduled-workflows` and to an AI client. It says when a
-  run was due over two hours ago and never started. It sends no notification for
-  that. For such a workflow, and one with no scheduled run yet, it also says
-  whether you can run it by hand, and shows the newest run you started. No page
-  shows the list yet.
+  run was due over two hours ago and never started, and the **Needs you** count
+  includes it until you hide it or the next scheduled run starts. It sends no
+  notification for that. For such a workflow, and one with no scheduled run yet,
+  it also says whether you can run it by hand, and shows the newest run you
+  started. No page shows the list yet.
 - **Hide what you've seen.** Hide one line under **Needs you**, all of a kind or
   the lot, for good or for 7 days, and restore it later. See
   [Hide lines](docs/leaked-secrets-under-needs-you.md#hide-lines).

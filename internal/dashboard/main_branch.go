@@ -235,6 +235,8 @@ type MainBranch struct {
 	// failed. Set when a response is built, from what the server keeps, so a
 	// row the board holds leaves it empty.
 	ScheduledFailures []ScheduledFailure `json:"scheduledFailures,omitempty"`
+	// MissedSchedules is set the same way.
+	MissedSchedules []MissedScheduledRun `json:"missedSchedules,omitempty"`
 	// StaleSince is set on a row carried over from an earlier refresh because
 	// its forge couldn't be read (#922): when it was last fetched. The API
 	// derives the stale flag from it.
