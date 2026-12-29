@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.41.1](https://github.com/alrayyes/forge-dashboard/compare/v26.41.0...v26.41.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* say the Actions allowance figure includes Dependabot runs ([#9036](https://github.com/alrayyes/forge-dashboard/issues/9036)) ([013dddf](https://github.com/alrayyes/forge-dashboard/commit/013dddf0c1eac19d5679d373703a9448d4b9f40a))
+
 ## [26.41.0](https://github.com/alrayyes/forge-dashboard/compare/v26.40.2...v26.41.0) (2026-12-29)
 
 
