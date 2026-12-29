@@ -108,6 +108,36 @@ func TestMilestoneState_CloseAndReopenShowInTheListAtOnce(t *testing.T) {
 	assert.Equal(t, []string{"closed o/r#1", "open o/r#1"}, source.made())
 }
 
+func TestMilestoneState_ARepositoryNameInAnotherCasingStillShowsClosed(t *testing.T) {
+	t.Parallel()
+
+	source := &milestoneStateSource{}
+	srvURL, cookie := milestoneStateServer(t, source)
+
+	status, _ := postMilestone(t, srvURL, cookie, "close", `{"forge":"github","fullName":"O/R","number":1}`)
+
+	require.Equal(t, http.StatusNoContent, status)
+	assert.Equal(t, "closed", listedState(t, srvURL, cookie))
+}
+
+func TestMilestoneState_WithoutASessionIs401(t *testing.T) {
+	t.Parallel()
+
+	source := &milestoneStateSource{}
+	srvURL, _ := milestoneStateServer(t, source)
+
+	for _, action := range []string{"close", "reopen"} {
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, srvURL+"/api/v1/milestones/"+action, strings.NewReader(milestoneBody))
+		require.NoError(t, err)
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := testClient(t).Do(req)
+		require.NoError(t, err)
+		require.NoError(t, resp.Body.Close())
+		assert.Equal(t, http.StatusUnauthorized, resp.StatusCode, action)
+	}
+	assert.Empty(t, source.made())
+}
+
 func TestMilestoneState_ARefusalSaysWhyAndChangesNothing(t *testing.T) {
 	t.Parallel()
 
