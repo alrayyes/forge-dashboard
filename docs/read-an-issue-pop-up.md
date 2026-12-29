@@ -4,26 +4,27 @@ Press an issue's title to open its pop-up. It shows the description and
 comments.
 
 The header shows whether the issue is open or closed, who filed it with their
-avatar, and its labels. **Open on GitHub** (or **Open on Forgejo**) in the header
+avatar, and its labels. **Open on GitHub** (or **Open on Forgejo**) there
 opens the issue on its forge. Escape or
 **Close details** returns you to the issue's row.
 
 A Forgejo issue with logged time shows **Time spent**. If your token can't
 write issues, that's only your own time.
 
-It also lists an issue's open blockers under **Blocked by**, above the
+It lists open blockers under **Blocked by**, above the
 description. A GitHub issue's sub-issues come after it, with a progress bar.
 Finished ones sit behind **Show N done**. Press a row to open that issue.
 
 If the forge can't be read, the pop-up says why and offers **Try again**.
 
-The badge follows the forge while the pop-up is open: close or reopen the
+The badge follows the forge: close or reopen the
 issue there and it changes. To close it from here, see [Close an
 issue](close-an-issue.md).
 
 ## The Related band
 
-The band lists the pull requests and issues around this one.
+It lists the pull requests and issues around this one. On a phone it appears
+once comments load.
 
 - **Closed by**: pull requests that close it.
 - **Referenced by**: items that refer to it with `Refs`, `Related to`, `See`
@@ -32,11 +33,11 @@ The band lists the pull requests and issues around this one.
 - **Closes**, **Refs** and **Mentions**: what this issue's own title and
   description point at. Up to 20 are shown.
 
-An item that appears under two relations is drawn once, under the strongest:
+An item under two relations is drawn once, under the strongest:
 closes, then refs, then mentions. An issue nothing refers to has no band.
 Commits that mention the issue aren't listed.
 
-Every pill says its state in words: **Open**, **Merged**, **Closed**, or
+Every pill names its state: **Open**, **Merged**, **Closed**, or
 **Draft** for an open draft. Press one to swap the pop-up for that item's. Its
 icon shows issue or pull request, when known.
 
@@ -59,7 +60,7 @@ and its own Related band.
 ## Closing the pop-up
 
 Escape or the close button ends the whole chain of pop-ups. Focus returns to
-the control on the page that opened the first one. If a refresh removed that
+the control that opened the first one. If a refresh removed that
 row, focus goes to the first filter control.
 
 ## Open one from a link

@@ -2,9 +2,9 @@
 
 The pop-up shows the pull request's description, its comments and the thumbs up
 and thumbs down reactions on each. **Open on GitHub** (or **Forgejo**) at the top
-opens it on the forge.
+opens it there.
 From 900 pixels wide, status and footer sit in a right column.
-On the Releases page it shows the release notes in place of the description. A
+On the Releases page it shows the release notes instead of the description. A
 Dependabot or Renovate pull request folds its long generated description under
 **Generated description**.
 
@@ -25,7 +25,7 @@ Closing is in the menu on the state pill, not the footer.
 
 The footer follows the pull request while it's open. If it has left the board,
 it says so and keeps only **Open on** in the header. Merging closes the pop-up.
-On a phone it's a full sheet.
+On phones, it's a full sheet; **Related** waits for comments.
 
 ## Open one from a link
 

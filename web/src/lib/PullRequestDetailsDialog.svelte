@@ -656,7 +656,9 @@
     head.focus();
   }
   $effect(() => {
-    if (pendingRelated && phase === "ready") void tick().then(landOnRelated);
+    // The sheet draws the band only once nothing more is coming above it.
+    if (pendingRelated && phase === "ready" && commentsRead !== "loading")
+      void tick().then(landOnRelated);
   });
 
   // Where focus and the dialog's own scroll are before a jump; the body is
@@ -1345,7 +1347,13 @@
 
   <!-- The right column on two columns, and above the description on one. -->
   <!-- Plain on one or two columns; the sheet's one scroll area on a phone. -->
-  <div class="details-scroll" bind:this={scrollEl}>
+  <div
+    class="details-scroll"
+    bind:this={scrollEl}
+    data-reading={phase === "loading" || commentsRead === "loading"
+      ? ""
+      : undefined}
+  >
     <div class="details-side-top">
       {#if wide.current && target && (stateMenu || target.status?.state || stateWord !== null)}
         <section
@@ -1775,6 +1783,11 @@
     }
     .details-side-top > :global(.related-band) {
       order: 3;
+    }
+    /* What is above Related is still being read, and would push its pills away
+       as it arrived, under a finger going for one (#9084). */
+    .details-scroll[data-reading] :global(.related-band) {
+      display: none;
     }
     .details-side-top > :global(.details-automation) {
       order: 4;
