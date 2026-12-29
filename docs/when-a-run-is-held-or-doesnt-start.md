@@ -42,10 +42,7 @@ required reviewer and the dashboard may write deployments. With a GitHub App,
 that takes the optional **Deployments: Read and write** permission and a linked
 account. Otherwise, open the job on the forge.
 
-The bell also counts a waiting deployment you can approve when a tag or another
-branch started it, once per run. It goes when you approve it or it stops
-waiting. The dashboard looks among the repository's newest 50 deployments, so it
-needs the [Deployments permission](set-the-github-app-permissions.md).
+The bell counts each such run you can approve, tags included.
 
 ## A run that ends before it starts
 
@@ -63,6 +60,5 @@ commit, so a rerun that did start clears it.
 When nothing on the head commit reported a required check, the panel lists it
 as **Not reported** with the line `Required check {name} hasn't reported.`
 
-This row blocks the merge but doesn't count as failed. When it's the only
-problem, the dialog has no failed check, so it offers no Copy log or Rerun
-failed checks, and the Failed number stays at zero.
+This row blocks the merge but doesn't count as failed, so on its own it offers
+no Copy log or Rerun failed checks.
