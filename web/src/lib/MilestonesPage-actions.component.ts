@@ -1,9 +1,10 @@
 import axe from 'axe-core';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { CONFIRM_GUARD_MS } from './confirm-arm';
 import { AXE_TAGS } from './dialog-axe';
+import '../style.css';
 import MilestonesPage from './MilestonesPage.svelte';
 import { body, counts, json, LIST, ready } from './milestones-page-fixture';
 
@@ -11,6 +12,7 @@ import { body, counts, json, LIST, ready } from './milestones-page-fixture';
 
 const realFetch = window.fetch;
 afterEach(() => {
+  vi.restoreAllMocks();
   window.fetch = realFetch;
   document.body.replaceChildren();
   document.documentElement.removeAttribute('data-theme');
@@ -22,7 +24,7 @@ type Sent = { path: string; body: unknown };
 // A server that holds rows' states: an open read leaves the closed ones out.
 async function open(
   rows: Row[] = LIST.slice(0, 4),
-  { refuse = '', state = '' } = {},
+  { refuse = '', state = '', gate = Promise.resolve() } = {},
 ) {
   const held = rows.map((r) => ({ ...r }));
   const sent: Sent[] = [];
@@ -32,6 +34,7 @@ async function open(
     if (action) {
       const asked = JSON.parse(String(init?.body));
       sent.push({ path: at.pathname, body: asked });
+      await gate;
       if (refuse) return json({ code: 'permission', message: refuse }, 403);
       const hit = held.find(
         (r) => r.repo === asked.fullName && r.number === asked.number,
@@ -40,10 +43,19 @@ async function open(
       return new Response(null, { status: 204 });
     }
     const want = at.searchParams.get('state') ?? 'open';
-    const left = held.filter((r) => want === 'all' || r.state === want);
+    const forge = at.searchParams.get('forge');
+    const left = held.filter(
+      (r) =>
+        (want === 'all' || r.state === want) && (!forge || r.forge === forge),
+    );
+    // Paged as the server does: no such page answers the last one.
+    const last = Math.max(1, Math.ceil(left.length / 25));
+    const number = Math.min(Number(at.searchParams.get('page') ?? 1), last);
     const openNow = held.filter((r) => r.state === 'open').length;
     return json(
-      body(left, {
+      body(left.slice((number - 1) * 25, number * 25), {
+        total: left.length,
+        page: number,
         all: held.length,
         counts: counts({
           state: {
@@ -215,5 +227,115 @@ for (const scheme of ['light', 'dark']) {
     await userEvent.click(button('Far off', 'Yes, close milestone'));
     await expect.element(row('Far off').getByRole('alert')).toBeVisible();
     expect(await violations()).toEqual([]);
+  });
+}
+
+test('closing the only row of the last page leaves a way back', async () => {
+  const many = Array.from({ length: 26 }, (_, i) => ({
+    ...LIST[0],
+    number: i + 1,
+    title: `Milestone ${i + 1}`,
+  }));
+  await open(many);
+  await userEvent.click(page.getByRole('button', { name: 'Next' }));
+  await expect.poll(titles).toEqual(['Milestone 26']);
+  await choose('Milestone 26', 'Close milestone');
+  await pause();
+  await userEvent.click(button('Milestone 26', 'Yes, close milestone'));
+  await expect.poll(status).toContain('Closed “Milestone 26”');
+
+  const where = () =>
+    document.querySelector('.pagination-status')?.textContent?.trim();
+  await expect.poll(where).toBe('Page 2 of 2');
+  await userEvent.click(page.getByRole('button', { name: 'Previous' }));
+  await expect.poll(() => titles().length).toBe(25);
+  expect(where()).toBeUndefined();
+});
+
+test('the button that confirms is described by the question', async () => {
+  await open();
+  await choose('Overdue one', 'Close milestone');
+  await expect
+    .element(page.getByRole('button', { name: 'Yes, close milestone' }))
+    .toHaveAccessibleDescription(/3 issues are still open/);
+});
+
+for (const answer of ['Yes, close milestone', 'Not now']) {
+  test(`Escape on "${answer}" drops the question`, async () => {
+    const { sent } = await open();
+    await choose('Overdue one', 'Close milestone');
+    (button('Overdue one', answer).element() as HTMLElement).focus();
+    await userEvent.keyboard('{Escape}');
+    await expect
+      .element(page.getByRole('group', { name: /Confirm closing/ }))
+      .not.toBeInTheDocument();
+    await expect.element(menu('Overdue one')).toHaveFocus();
+    expect(sent).toEqual([]);
+  });
+}
+
+test('Enter held down from the button that asked does not confirm', async () => {
+  const { sent } = await open();
+  // Long past the double-click guard by the time the key repeats.
+  let now = Date.now();
+  vi.spyOn(Date, 'now').mockImplementation(() => (now += 1000));
+  (
+    button('Done and dusted', 'Close milestone').element() as HTMLElement
+  ).focus();
+  // Down three times and up once, as a held key repeats.
+  await userEvent.keyboard('{Enter>3/}');
+  await expect
+    .element(button('Done and dusted', 'Yes, close milestone'))
+    .toBeInTheDocument();
+  await new Promise((r) => setTimeout(r, 100));
+  expect(sent).toEqual([]);
+});
+
+function gated() {
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { gate, release };
+}
+
+for (const [outcome, refuse] of [
+  ['success', ''],
+  ['refusal', 'The app may not write here.'],
+]) {
+  test(`a ${outcome} shows though the filter changed mid-request`, async () => {
+    const { gate, release } = gated();
+    await open(undefined, { gate, refuse });
+    await choose('Far off', 'Close milestone');
+    await pause();
+    await userEvent.click(button('Far off', 'Yes, close milestone'));
+    await userEvent.click(page.getByRole('radio', { name: /^forgejo/i }));
+    await expect.poll(titles).toEqual(['Done and dusted']);
+    release();
+
+    const said = refuse
+      ? () => document.querySelector('[role="alert"]')?.textContent?.trim()
+      : status;
+    await expect.poll(said).toContain('“Far off” in demo-org/zeta');
+    expect(titles()).toEqual(['Done and dusted']);
+    // The next change of filter is done with it.
+    await userEvent.click(page.getByRole('radio', { name: /^forgejo/i }));
+    await userEvent.click(page.getByRole('radio', { name: /^All/ }).first());
+    await expect.poll(said).toBeFalsy();
+  });
+}
+
+for (const width of [1280, 390]) {
+  test(`the menu of the last row is not cut off at ${width}px`, async () => {
+    await open(LIST.slice(0, 3).map((r) => ({ ...r, description: '' })));
+    await page.viewport(width, 900);
+    await userEvent.click(menu('Far off'));
+    const item = page
+      .getByRole('menuitem', { name: 'Close milestone' })
+      .element();
+    item.scrollIntoView({ block: 'nearest' });
+    const box = item.getBoundingClientRect();
+    for (const y of [box.top + 2, box.bottom - 2])
+      expect(document.elementFromPoint(box.left + box.width / 2, y)).toBe(item);
   });
 }

@@ -16,20 +16,26 @@
   let {
     m,
     hold,
+    forget,
+    refusal,
     children,
   }: {
     m: ListedMilestone;
     /** Holds the row's place while its state changes. */
-    hold: (
-      m: ListedMilestone,
-    ) => (row: ListedMilestone, sentence: string) => void;
+    hold: (m: ListedMilestone) => {
+      done: (row: ListedMilestone, sentence: string) => void;
+      refused: (sentence: string) => void;
+    };
+    forget: (m: ListedMilestone) => void;
+    /** Why the forge refused the last thing asked of this row. */
+    refusal: string;
     /** The progress the control sits under. */
     children: Snippet;
   } = $props();
 
   let asking = $state(false);
   let busy = $state(false);
-  let refused = $state("");
+  const askId = $props.id();
   let askedAt = 0;
   let side = $state<HTMLElement>();
   let question = $state<HTMLElement>();
@@ -39,7 +45,7 @@
 
   async function ask() {
     asking = true;
-    refused = "";
+    forget(m);
     askedAt = Date.now();
     await tick();
     question?.querySelector("button")?.focus({ preventScroll: true });
@@ -56,6 +62,17 @@
     focusControl();
   }
 
+  function onKeydown(event: KeyboardEvent) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      void cancel();
+    } else if (event.key === "Enter" && event.repeat) {
+      // A key held since the question was asked is not an answer to it.
+      event.preventDefault();
+    }
+  }
+
   function confirm() {
     // The tail of a double-click is not a decision.
     if (Date.now() - askedAt >= CONFIRM_GUARD_MS) void run("close");
@@ -64,15 +81,14 @@
   async function run(action: MilestoneAction) {
     if (busy) return;
     busy = true;
-    refused = "";
     const was = m;
-    const done = hold(was);
+    const held = hold(was);
     try {
       await sendMilestoneAction(was, action);
       const state = action === "close" ? "closed" : "open";
-      done({ ...was, state }, doneSentence(was, action));
+      held.done({ ...was, state }, doneSentence(was, action));
     } catch (error) {
-      refused = refusedSentence(was, action, (error as Error).message);
+      held.refused(refusedSentence(was, action, (error as Error).message));
     }
     busy = false;
     asking = false;
@@ -115,7 +131,7 @@
     aria-label="Confirm closing {m.title}"
     bind:this={question}
   >
-    <p>
+    <p id={askId}>
       <strong>Close “{m.title}”?</strong>
       {closeQuestion(m.openCount)}
     </p>
@@ -124,7 +140,9 @@
         type="button"
         class="row-action confirm"
         aria-disabled={busy}
+        aria-describedby={askId}
         onclick={confirm}
+        onkeydown={onKeydown}
       >
         Yes, close milestone
       </button>
@@ -133,14 +151,15 @@
         class="row-action row-action-outlined"
         aria-disabled={busy}
         onclick={cancel}
+        onkeydown={onKeydown}
       >
         Not now
       </button>
     </div>
   </div>
-{:else if refused}
+{:else if refusal}
   <div class="mile-ask">
-    <p class="mile-refused" role="alert">{refused}</p>
+    <p class="mile-refused" role="alert">{refusal}</p>
   </div>
 {/if}
 

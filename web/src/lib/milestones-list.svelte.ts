@@ -44,8 +44,11 @@ export function createMilestonesList({
   let shown = $state.raw<{ query: MilestoneQuery; read: Ready } | null>(null);
   let asked = 0;
   let kept: KeptRow[] = [];
-  // What was last closed or reopened, in words.
+  // What was last closed or reopened, what the forge last refused, and the
+  // query on the page when it was said: a change of filter is done with both.
   let done = $state('');
+  let refused = $state.raw<{ key: string; sentence: string } | null>(null);
+  let saidFor: MilestoneQuery | undefined;
   let pause: ReturnType<typeof setTimeout> | undefined;
 
   function failed(wanted: MilestoneQuery, why: string) {
@@ -64,9 +67,11 @@ export function createMilestonesList({
 
   // A read for other rows lets go of the ones held.
   function withHeld(wanted: MilestoneQuery, read: Ready): Ready {
-    if (shown && !same(wanted, shown.query)) {
-      kept = [];
+    if (shown && !same(wanted, shown.query)) kept = [];
+    if (saidFor && !same(wanted, saidFor)) {
       done = '';
+      refused = null;
+      saidFor = undefined;
     }
     if (kept.length === 0) return read;
     // Closing the last row of the last page leaves no such page: the rows held
@@ -106,9 +111,28 @@ export function createMilestonesList({
     else failed(wanted, read.message);
   }
 
+  function forget(m: ListedMilestone) {
+    if (refused?.key === milestoneKey(m)) refused = null;
+  }
+
+  // Not if the rows on screen, or the ones asked for, are others by now.
+  function keep(view: typeof shown, at: number, row: ListedMilestone) {
+    if (!view || !shown) return;
+    if (!same(view.query, shown.query) || !same(view.query, query())) return;
+    const others = kept.filter(
+      (k) => milestoneKey(k.row) !== milestoneKey(row),
+    );
+    kept = [...others, { row, at }];
+    const milestones = shown.read.milestones.map((r) =>
+      milestoneKey(r) === milestoneKey(row) ? row : r,
+    );
+    shown = { query: shown.query, read: { ...shown.read, milestones } };
+  }
+
   /**
    * Call before asking the forge to change a row. What it returns takes the
-   * row as it now is, holds its place and reads the list again.
+   * answer: the row as it now is, which holds its place while the list is read
+   * again, or why it was refused.
    */
   function hold(m: ListedMilestone) {
     const view = shown;
@@ -116,20 +140,18 @@ export function createMilestonesList({
       view?.read.milestones.findIndex(
         (r) => milestoneKey(r) === milestoneKey(m),
       ) ?? 0;
-    return (row: ListedMilestone, sentence: string) => {
-      // Not if the rows on screen are others by now.
-      if (view && shown && same(view.query, shown.query)) {
-        const others = kept.filter(
-          (k) => milestoneKey(k.row) !== milestoneKey(row),
-        );
-        kept = [...others, { row, at }];
-        const milestones = shown.read.milestones.map((r) =>
-          milestoneKey(r) === milestoneKey(row) ? row : r,
-        );
-        shown = { query: shown.query, read: { ...shown.read, milestones } };
+    forget(m);
+    return {
+      done(row: ListedMilestone, sentence: string) {
+        keep(view, at, row);
         done = sentence;
-      }
-      void load();
+        saidFor = query();
+        void load();
+      },
+      refused(sentence: string) {
+        refused = { key: milestoneKey(m), sentence };
+        saidFor = query();
+      },
     };
   }
 
@@ -146,7 +168,11 @@ export function createMilestonesList({
     get done() {
       return done;
     },
+    get refused() {
+      return refused;
+    },
     hold,
+    forget,
     load,
     loadAfterPause() {
       supersede();

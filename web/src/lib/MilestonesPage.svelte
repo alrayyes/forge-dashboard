@@ -83,7 +83,19 @@
   const answered = $derived(list.shown?.query.filters ?? filters);
   const rows = $derived<ListedMilestone[]>(data?.milestones ?? []);
   const total = $derived(data?.total ?? 0);
-  const pages = $derived(Math.max(1, Math.ceil(total / PAGE_SIZE)));
+  // Never fewer than the page on screen: closing the only row of the last page
+  // holds it there, and the pager is the way back.
+  const pages = $derived(
+    Math.max(1, data?.page ?? 1, Math.ceil(total / PAGE_SIZE)),
+  );
+  // A refusal whose row the filters have since left out is said above the list.
+  const lost = $derived(
+    list.refused && !rows.some((m) => key(m) === list.refused?.key)
+      ? list.refused.sentence
+      : "",
+  );
+  const refusalOf = (m: ListedMilestone) =>
+    list.refused?.key === key(m) ? list.refused.sentence : "";
   // Read only once the list is ready.
   const counts = $derived(data?.counts);
   const forgeCounts = $derived.by(() => {
@@ -255,6 +267,9 @@
     <p class="note error" role="alert">{list.message}</p>
   {:else if counts}
     <p class="mile-done" role="status">{list.done}</p>
+    {#if lost}
+      <p class="mile-lost" role="alert">{lost}</p>
+    {/if}
     <section class="board">
       <SectionHeader heading="Milestones" class="milestones-head">
         {#snippet controls()}
@@ -436,10 +451,10 @@
               {const countsId = $derived(
                 `milestone-counts-${domSafeId(key(m))}`,
               )}
-              <!-- The row is a pointer shortcut to its title: the title stays
-                   the one control, so the keyboard and screen readers meet no
-                   second button, and a click on the row's own links or on
-                   selected text is left alone. -->
+              <!-- The row is a pointer shortcut to its title, so it is no
+                   control of its own to a keyboard or screen reader. A click
+                   on its link, its Close or Reopen control, its question or
+                   selected text keeps that meaning. -->
               <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
               <li
                 class="mile-row"
@@ -488,7 +503,12 @@
                     </p>
                   {/if}
                 </div>
-                <MilestoneRowActions {m} hold={list.hold}>
+                <MilestoneRowActions
+                  {m}
+                  hold={list.hold}
+                  forget={list.forget}
+                  refusal={refusalOf(m)}
+                >
                   <div class="mile-progress">
                     <p
                       class={["mile-counts", { done: note.done }]}
@@ -546,6 +566,19 @@
   }
   .mile-done:empty {
     padding: 0;
+  }
+  .mile-lost {
+    margin: 0;
+    padding: 0 0 0.75rem;
+    color: var(--critical);
+    font-size: 0.8125rem;
+    overflow-wrap: anywhere;
+  }
+  /* The card clips to its corners, which would cut the last row's menu off.
+     Lifted only while one is open, as for a locked button's reason (#6408). */
+  section.board:has(:global(.actions-menu-list)) {
+    overflow: visible;
+    min-width: 0;
   }
   .mile-list {
     list-style: none;
