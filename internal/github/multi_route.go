@@ -583,6 +583,29 @@ type milestoneLister interface {
 	ListMilestones(ctx context.Context, owner, name string) ([]dashboard.RepoMilestone, error)
 }
 
+// ReadsSchedules says every installation can list scheduled workflows.
+func (m *Multi) ReadsSchedules() bool { return true }
+
+// ListWorkflowSchedules implements dashboard.ScheduleLister.
+func (m *Multi) ListWorkflowSchedules(ctx context.Context, owner, name string) ([]dashboard.WorkflowSchedule, error) {
+	t, err := routeTo[dashboard.ScheduleLister](m, owner, name)
+	if err != nil {
+		return nil, err
+	}
+
+	return t.ListWorkflowSchedules(ctx, owner, name)
+}
+
+// LastScheduledRun implements dashboard.ScheduleLister.
+func (m *Multi) LastScheduledRun(ctx context.Context, owner, name, file string) (*dashboard.ScheduleRun, error) {
+	t, err := routeTo[dashboard.ScheduleLister](m, owner, name)
+	if err != nil {
+		return nil, err
+	}
+
+	return t.LastScheduledRun(ctx, owner, name, file)
+}
+
 // DeletePullRequestBranch implements dashboard.PullRequestBranchDeleter.
 func (m *Multi) DeletePullRequestBranch(ctx context.Context, owner, name string, number int) dashboard.BranchDeletion {
 	t, err := routeWrite[dashboard.PullRequestBranchDeleter](m, owner, name)
