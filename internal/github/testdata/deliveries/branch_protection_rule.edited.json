@@ -1,0 +1,56 @@
+{
+  "action": "edited",
+  "rule": {
+    "name": "main",
+    "created_at": "2026-12-29T08:23:25.000+01:00",
+    "updated_at": "2026-12-29T08:23:31.000+01:00",
+    "pull_request_reviews_enforcement_level": "off",
+    "required_approving_review_count": 1,
+    "dismiss_stale_reviews_on_push": false,
+    "require_code_owner_review": false,
+    "authorized_dismissal_actors_only": false,
+    "ignore_approvals_from_contributors": false,
+    "required_status_checks": ["dummy-check"],
+    "required_status_checks_enforcement_level": "everyone",
+    "strict_required_status_checks_policy": true,
+    "signature_requirement_enforcement_level": "off",
+    "linear_history_requirement_enforcement_level": "off",
+    "admin_enforced": true,
+    "create_protected": false,
+    "allow_force_pushes_enforcement_level": "off",
+    "allow_deletions_enforcement_level": "off",
+    "merge_queue_enforcement_level": "off",
+    "required_deployments_enforcement_level": "off",
+    "required_conversation_resolution_level": "off",
+    "authorized_actors_only": false,
+    "authorized_actor_names": [],
+    "require_last_push_approval": false,
+    "lock_branch_enforcement_level": "off"
+  },
+  "changes": {
+    "required_status_checks": {
+      "from": []
+    },
+    "required_status_checks_enforcement_level": {
+      "from": "off"
+    },
+    "admin_enforced": {
+      "from": false
+    }
+  },
+  "repository": {
+    "name": "r",
+    "full_name": "o/r",
+    "owner": {
+      "login": "o"
+    },
+    "default_branch": "main",
+    "visibility": "public",
+    "private": false,
+    "archived": false,
+    "updated_at": "2026-12-29T07:22:46Z"
+  },
+  "sender": {
+    "login": "octocat"
+  }
+}

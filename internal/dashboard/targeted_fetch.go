@@ -128,9 +128,11 @@ func (a *Aggregator) RefreshTargetedDebounced(ctx context.Context, c RepoChange,
 // that states a pull request or an issue open or not is only read: whoever took
 // the delivery reported it as it arrived, and this runs later, on a goroutine
 // that a newer delivery can overtake, so reporting it again would let a late
-// close hide what has since reopened (#7164).
+// close hide what has since reopened (#7164). A branch rule is only read too:
+// the first fact of a ruleset delivery, reported again, would take back the
+// statements that followed it.
 func (a *Aggregator) rowsMoved(f Fact) []Item {
-	if !f.statesSubject() {
+	if !f.statesSubject() && f.Kind != FactBranchRule {
 		return a.Report(f)
 	}
 	a.mu.RLock()

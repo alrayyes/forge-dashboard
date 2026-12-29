@@ -130,6 +130,9 @@ type Fact struct {
 	// UpToDate is whether that rule asks for a branch up to date with its base,
 	// empty when the delivery doesn't say or the rule's checks are not enforced.
 	UpToDate UpToDateRule `json:"upToDate,omitempty"`
+	// Ruleset is the id of the ruleset a branch rule fact is from, 0 for a
+	// protection rule.
+	Ruleset int64 `json:"ruleset,omitempty"`
 	// Visibility is who a visibility fact states can see the repository.
 	Visibility Visibility `json:"visibility,omitempty"`
 	// Labels is the set of every label a labels fact states its pull request or
@@ -207,8 +210,15 @@ func (a *Aggregator) proves(f Fact) bool {
 		return a.comparisons.proven(f.Forge, f.Kind)
 	case FactVisibility:
 		return a.comparisons.proven(f.Forge, FactVisibility)
-	case FactRelease, FactReleaseRemoved, FactAdvisory, FactBranchRule:
+	case FactRelease, FactReleaseRemoved, FactAdvisory:
 		return f.statesComparable() && a.comparisons.proven(f.Forge, f.Kind)
+	case FactBranchRule:
+		kind := f.Kind
+		if f.Ruleset != 0 {
+			kind = factRuleset
+		}
+
+		return f.statesComparable() && a.comparisons.proven(f.Forge, kind)
 	default:
 		return false
 	}

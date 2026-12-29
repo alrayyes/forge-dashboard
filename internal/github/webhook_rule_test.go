@@ -56,15 +56,3 @@ func TestReadDelivery_AProtectionRuleStatesWhetherItAsksForAnUpToDateBranch(t *t
 		})
 	}
 }
-
-// A ruleset states no such thing in its delivery, so it is not compared.
-func TestReadDelivery_ARulesetStatesNothingToCompare(t *testing.T) {
-	t.Parallel()
-
-	d := delivery("repository_ruleset", `{"action":"edited","repository_ruleset":{"target":"branch"},"repository":{"name":"r","full_name":"o/r","owner":{"login":"o"},"default_branch":"main"}}`)
-
-	require.NotNil(t, d.Change)
-	require.Len(t, d.Change.Facts, 1)
-	assert.Empty(t, d.Change.Facts[0].Rule)
-	assert.Empty(t, d.Change.Facts[0].UpToDate)
-}
