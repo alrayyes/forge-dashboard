@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"path"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	ghsdk "github.com/google/go-github/v75/github"
@@ -92,10 +93,22 @@ var errNoRunList = errors.New("github: no run list in the reply")
 
 // LastScheduledRun implements dashboard.ScheduleLister.
 func (c *Client) LastScheduledRun(ctx context.Context, owner, name, file string) (*dashboard.ScheduleRun, error) {
-	apiPath := fmt.Sprintf("/repos/%s/%s/actions/workflows/%s/runs?event=schedule", owner, name, file)
+	return c.newestRunOf(ctx, owner, name, file, "schedule")
+}
+
+// LastHandRun implements dashboard.ScheduleLister. The newest one is asked for
+// whatever since is: it is one conditional request either way.
+func (c *Client) LastHandRun(ctx context.Context, owner, name, file string, _ time.Time) (*dashboard.ScheduleRun, error) {
+	return c.newestRunOf(ctx, owner, name, file, "workflow_dispatch")
+}
+
+// newestRunOf is the workflow's newest run that event started, nil when there
+// is none.
+func (c *Client) newestRunOf(ctx context.Context, owner, name, file, event string) (*dashboard.ScheduleRun, error) {
+	apiPath := fmt.Sprintf("/repos/%s/%s/actions/workflows/%s/runs?event=%s", owner, name, file, event)
 	slog.Debug("github request", "method", http.MethodGet, "url", apiPath)
 	runs, resp, err := c.restClient.Actions.ListWorkflowRunsByFileName(ctx, owner, name, file,
-		&ghsdk.ListWorkflowRunsOptions{Event: "schedule", PerPage: 1})
+		&ghsdk.ListWorkflowRunsOptions{Event: event, PerPage: 1})
 	if err != nil {
 		return nil, asClientError(c.restError(ctx, http.MethodGet, apiPath, resp, err))
 	}
@@ -104,7 +117,7 @@ func (c *Client) LastScheduledRun(ctx context.Context, owner, name, file string)
 		return nil, errNoRunList
 	}
 	if len(runs.WorkflowRuns) == 0 {
-		return nil, nil //nolint:nilnil // no scheduled run is an answer, not a failure
+		return nil, nil //nolint:nilnil // no run is an answer, not a failure
 	}
 
 	return scheduleRun(runs.WorkflowRuns[0]), nil

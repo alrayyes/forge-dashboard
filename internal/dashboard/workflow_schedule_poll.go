@@ -63,6 +63,45 @@ func (a *Aggregator) CollectSchedules(ctx context.Context, store ScheduleStore) 
 			}
 			pass.read(ctx, repo)
 		}
+		pass.handRuns(ctx)
+	}
+}
+
+// handRuns reads the newest run by hand of each workflow whose row offers one:
+// missed or never run by its schedule, and able to be run by hand. Only the
+// repositories of this pass are asked about.
+func (p *schedulePass) handRuns(ctx context.Context) {
+	workflows, err := p.store.WorkflowSchedules(ctx)
+	if err != nil {
+		p.note(err)
+
+		return
+	}
+	repos := p.repos()
+	for _, w := range workflows {
+		if ctx.Err() != nil {
+			return
+		}
+		if w.Forge != p.forge || !w.Dispatchable || !slices.Contains(repos, w.Repo) {
+			continue
+		}
+		since, wanted := w.HandRunSince()
+		if !wanted {
+			continue
+		}
+		owner, name, ok := strings.Cut(w.Repo, "/")
+		if !ok || p.blocked(owner, name) != "" {
+			continue
+		}
+		run, err := p.lister.LastHandRun(ctx, owner, name, w.File, since)
+		if err != nil {
+			// What was kept stays: the next pass asks again.
+			slog.Warn("schedules: could not read a run by hand", "forge", p.forge, "error", err)
+			p.refusal(owner, err)
+
+			continue
+		}
+		p.note(p.store.SaveScheduledHandRun(ctx, p.forge, w.Repo, w.File, run))
 	}
 }
 
