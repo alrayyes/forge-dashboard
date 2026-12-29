@@ -89,6 +89,25 @@ func (c *Client) RerunFailedDefaultBranchChecks(ctx context.Context, owner, name
 	return c.rerunFailedRuns(ctx, owner, name, runs, errNothingToRerunOnBranch)
 }
 
+// RerunScheduledRun implements dashboard.ScheduledRunRerunner: it asks GitHub
+// to rerun the failed jobs of one workflow run.
+func (c *Client) RerunScheduledRun(ctx context.Context, owner, name string, runID int64) error {
+	return c.rerunRun(ctx, owner, name, runID)
+}
+
+// rerunRun asks GitHub to rerun the failed jobs of one workflow run.
+func (c *Client) rerunRun(ctx context.Context, owner, name string, runID int64) error {
+	rerunPath := fmt.Sprintf("/repos/%s/%s/actions/runs/%d/rerun-failed-jobs", owner, name, runID)
+	slog.Debug("github request", "method", http.MethodPost, "url", rerunPath)
+	resp, err := c.restClient.Actions.RerunFailedJobsByID(ctx, owner, name, runID)
+	if err != nil {
+		return asClientError(c.restError(ctx, http.MethodPost, rerunPath, resp, err))
+	}
+	c.recordRESTSuccess(ctx, http.MethodPost, rerunPath, resp)
+
+	return nil
+}
+
 // rerunFailedRuns maps the failed or timed-out check runs to their workflow
 // runs and asks GitHub to rerun the failed jobs of each, once per workflow run.
 // none is the conflict's sentence when no such run is found.
@@ -99,13 +118,9 @@ func (c *Client) rerunFailedRuns(ctx context.Context, owner, name string, checkR
 	}
 
 	for _, runID := range workflowRuns {
-		rerunPath := fmt.Sprintf("/repos/%s/%s/actions/runs/%d/rerun-failed-jobs", owner, name, runID)
-		slog.Debug("github request", "method", http.MethodPost, "url", rerunPath)
-		resp, err := c.restClient.Actions.RerunFailedJobsByID(ctx, owner, name, runID)
-		if err != nil {
-			return asClientError(c.restError(ctx, http.MethodPost, rerunPath, resp, err))
+		if err := c.rerunRun(ctx, owner, name, runID); err != nil {
+			return err
 		}
-		c.recordRESTSuccess(ctx, http.MethodPost, rerunPath, resp)
 	}
 
 	return nil

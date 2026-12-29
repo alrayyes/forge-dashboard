@@ -72,6 +72,7 @@ var mcpToolOperations = map[string]string{
 	"close_pull_request":             "closePullRequest",
 	"reopen_pull_request":            "reopenPullRequest",
 	"update_pull_request_branch":     "updatePullRequestBranch",
+	"rerun_scheduled_run_checks":     "rerunScheduledRunChecks",
 	"rerun_pull_request_checks":      "rerunPullRequestChecks",
 	"hide_pull_request":              "hidePullRequest",
 	"unhide_pull_request":            "unhidePullRequest",

@@ -66,9 +66,10 @@ func addWorkflowTools(server *mcp.Server, deps Deps) {
 		handleRunWorkflow(deps))
 }
 
-// addRunTools registers rerun_main_branch_checks, cancel_workflow_run and the
-// workflow tools.
+// addRunTools registers rerun_main_branch_checks, rerun_scheduled_run_checks,
+// cancel_workflow_run and the workflow tools.
 func addRunTools(server *mcp.Server, deps Deps) {
+	addScheduledRerunTool(server, deps)
 	addWorkflowTools(server, deps)
 	addActionTool[rerunMainBranchChecksInput](server, writeTool("rerun_main_branch_checks", false,
 		"Rerun the failed checks on a repository's default branch. This writes to the forge "+

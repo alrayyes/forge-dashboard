@@ -57,6 +57,7 @@ var optionalCapabilities = []optionalCapability{
 	capabilityNamed[dashboard.ChecksRerunner](false),
 	capabilityNamed[dashboard.ChecksRerunProber](false),
 	capabilityNamed[dashboard.DefaultBranchRerunner](false),
+	capabilityNamed[dashboard.ScheduledRunRerunner](false),
 	capabilityNamed[dashboard.RunCanceler](false),
 	capabilityNamed[dashboard.BranchUpdater](false),
 	capabilityNamed[dashboard.PullRequestChecker](false),
