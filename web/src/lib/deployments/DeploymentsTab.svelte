@@ -397,6 +397,7 @@ rows; the page owns the filters' saved copy, the live control and the read.
                     rel="noopener noreferrer"
                   >
                     {row.environment}
+                    <span class="sr-only">(opens in a new tab)</span>
                   </a>
                 {:else}
                   {row.environment}

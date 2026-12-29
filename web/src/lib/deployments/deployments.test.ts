@@ -168,6 +168,12 @@ describe('failedBefore', () => {
   });
 });
 
+describe('the approval pill', () => {
+  test('wears the pause glyph, as the filter pill does', () => {
+    expect(pillOf('approval').glyph).toBe('awaiting_approval');
+  });
+});
+
 describe('behindText', () => {
   test.each([
     [0, 'up to date'],

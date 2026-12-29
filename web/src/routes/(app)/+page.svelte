@@ -2136,8 +2136,22 @@
               }))}
               live={liveControl}
             />
-          {:else if deploymentsUnloaded}
-            <p role="alert">Couldn't load this tab. Reload the page.</p>
+          {:else}
+            <div class="mb-panel">
+              <SectionHeader heading="Environments" class="mb-header">
+                {#snippet controls()}{@render liveControl()}{/snippet}
+              </SectionHeader>
+            </div>
+            {#if deploymentsUnloaded}
+              <!-- A failed import stays failed, so only a reload retries it. -->
+              <ReadFailureAlert
+                message="Couldn’t load this tab."
+                onretry={() => location.reload()}
+              />
+            {:else}
+              <p class="sr-only" role="status">Loading deployments</p>
+              <div class="list-region" aria-busy="true"><ListSkeleton /></div>
+            {/if}
           {/if}
         {:else}
           {#if !barShown}

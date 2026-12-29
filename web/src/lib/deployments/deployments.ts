@@ -174,7 +174,7 @@ const FACES: Record<DeployState, Face> = {
   failed: { cls: 'failure filled', glyph: 'failure', word: 'Failed' },
   approval: {
     cls: 'pending',
-    glyph: 'queued',
+    glyph: 'awaiting_approval',
     word: 'Waiting for approval',
     awaiting: true,
   },

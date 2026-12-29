@@ -197,6 +197,13 @@ test('says the sort hides them, not the filters, and offers another', async () =
   await expect.element(rows()).toHaveLength(1);
 });
 
+test('says the environment link opens a new tab', async () => {
+  show();
+  await expect
+    .element(page.getByRole('link', { name: /^production/ }))
+    .toHaveAccessibleName('production (opens in a new tab)');
+});
+
 test('shows a skeleton while loading', async () => {
   const screen = await show({ branches: null });
   await expect

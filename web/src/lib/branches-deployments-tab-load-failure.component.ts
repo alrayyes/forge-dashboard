@@ -24,6 +24,9 @@ test('a Deployments tab that cannot load says what to do', async () => {
   await render(Branches);
 
   await expect
-    .element(page.getByRole('alert'))
-    .toHaveTextContent("Couldn't load this tab. Reload the page.");
+    .element(page.getByRole('alert').getByText('Couldn’t load this tab.'))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole('button', { name: 'Retry' }))
+    .toBeVisible();
 });
