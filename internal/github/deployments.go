@@ -42,6 +42,8 @@ type deploymentsEntry struct {
 	// failed marks a last read that got no answer, and dropped one a delivery
 	// made out of date. Either is read again at the next refresh.
 	failed, dropped bool
+	// generation is the one the read that last wrote this began at.
+	generation uint64
 }
 
 func (e deploymentsEntry) fresh() bool {
@@ -122,8 +124,15 @@ func (c *Client) deploymentsDropped(fullName string) bool {
 
 // dropDeployments makes the next fetch read a repository again. The last answer
 // stays until that read gives another, so a failed one doesn't lose what had
-// failed. A refusal is forgotten: it may have been lifted.
+// failed. A refusal is forgotten: it may have been lifted. A read already under
+// way is out of date too.
 func (c *Client) dropDeployments(fullName string) {
+	c.deploymentsMu.Lock()
+	defer c.deploymentsMu.Unlock()
+	if c.deploymentsMoved == nil {
+		c.deploymentsMoved = map[string]uint64{}
+	}
+	c.deploymentsMoved[fullName]++
 	entry, held := c.keptEntry(fullName)
 	switch {
 	case !held:
@@ -148,31 +157,51 @@ func (c *Client) deploymentsForAll(ctx context.Context, repos []graphqlRepo) {
 		}
 	}
 
+	deadline := time.Now().Add(splitBudget)
 	for batch := range slices.Chunk(stale, deploymentsBatchSize) {
-		if !c.readDeploymentBatch(ctx, batch) {
-			c.readDeploymentBatch(ctx, batch[:len(batch)/2])
-			c.readDeploymentBatch(ctx, batch[len(batch)/2:])
-		}
+		c.readDeploymentsHalving(ctx, batch, deadline)
 	}
+}
+
+// readDeploymentsHalving reads batch, in halves for as long as GitHub finds it
+// too much. With no time left to halve, its repositories go unread.
+func (c *Client) readDeploymentsHalving(ctx context.Context, batch []graphqlRepo, deadline time.Time) {
+	began := make(map[string]uint64, len(batch))
+	for _, r := range batch {
+		full := r.Owner.Login + "/" + r.Name
+		began[full] = c.deploymentsGeneration(full)
+	}
+	if c.readDeploymentBatch(ctx, batch, began) {
+		return
+	}
+	if ctx.Err() != nil || !time.Now().Before(deadline) {
+		for full, generation := range began {
+			c.keepUnread(full, generation)
+		}
+
+		return
+	}
+	c.readDeploymentsHalving(ctx, batch[:len(batch)/2], deadline)
+	c.readDeploymentsHalving(ctx, batch[len(batch)/2:], deadline)
 }
 
 // readDeploymentBatch reads one batch. It reports false for a query GitHub
 // found too much for more than one repository, which halves may pass.
-func (c *Client) readDeploymentBatch(ctx context.Context, batch []graphqlRepo) bool {
+func (c *Client) readDeploymentBatch(ctx context.Context, batch []graphqlRepo, began map[string]uint64) bool {
 	query, vars := buildDeploymentsQuery(batch)
 	aliases := make([]string, len(batch))
 	for i := range batch {
 		aliases[i] = fmt.Sprintf("r%d", i)
 	}
-	answer := deploymentsAnswer{kinds: map[string]dashboard.ForgeErrorKind{}}
+	answer := deploymentsAnswer{kinds: map[string]dashboard.ForgeErrorKind{}, began: began}
 	var err error
 	answer.failed, err = c.graphqlDoPartial(withAliasKinds(withOnlyPermanentPartial(ctx), answer.kinds), query, vars, aliases, &answer.pages)
 	if err != nil {
 		if len(batch) > 1 && smallerMayPass(err) {
 			return false
 		}
-		for _, r := range batch {
-			c.keepUnread(r.Owner.Login + "/" + r.Name)
+		for full, generation := range began {
+			c.keepUnread(full, generation)
 		}
 
 		return true
@@ -187,6 +216,8 @@ type deploymentsAnswer struct {
 	pages  map[string]*deploymentsPage
 	failed map[string]struct{}
 	kinds  map[string]dashboard.ForgeErrorKind
+	// began is each repository's generation when it was asked.
+	began map[string]uint64
 }
 
 // keepDeployments stores what answer says of each repository of batch.
@@ -198,7 +229,7 @@ func (c *Client) keepDeployments(ctx context.Context, batch []graphqlRepo, answe
 		full, alias := r.Owner.Login+"/"+r.Name, fmt.Sprintf("r%d", i)
 		page := answer.pages[alias]
 		if _, bad := answer.failed[alias]; bad {
-			c.deployments.Store(full, deploymentsEntry{
+			c.storeDeployments(full, answer.began[full], deploymentsEntry{
 				at: time.Now(), answered: true, refused: true,
 				forbidden: answer.kinds[alias] == dashboard.ForgeErrorUnauthorized,
 			})
@@ -206,7 +237,7 @@ func (c *Client) keepDeployments(ctx context.Context, batch []graphqlRepo, answe
 			continue
 		}
 		if page == nil {
-			c.keepUnread(full)
+			c.keepUnread(full, answer.began[full])
 
 			continue
 		}
@@ -217,7 +248,7 @@ func (c *Client) keepDeployments(ctx context.Context, batch []graphqlRepo, answe
 	c.nameRegistryReleases(ctx, batch, published, commits)
 	c.timeReplacedDeployments(ctx, read)
 	for _, r := range read {
-		c.deployments.Store(r.full, deploymentsEntry{
+		c.storeDeployments(r.full, answer.began[r.full], deploymentsEntry{
 			value:        deploymentsFrom(r.histories),
 			environments: environmentsFrom(r.full, r.page, r.histories),
 			published:    published[r.full],
@@ -227,10 +258,37 @@ func (c *Client) keepDeployments(ctx context.Context, batch []graphqlRepo, answe
 	}
 }
 
+// deploymentsGeneration is what a read notes before it asks.
+func (c *Client) deploymentsGeneration(fullName string) uint64 {
+	c.deploymentsMu.Lock()
+	defer c.deploymentsMu.Unlock()
+
+	return c.deploymentsMoved[fullName]
+}
+
+// storeDeployments keeps what a read begun at generation found, unless a later
+// one has answered. A delivery since it began leaves it to be read again.
+func (c *Client) storeDeployments(fullName string, generation uint64, entry deploymentsEntry) {
+	c.deploymentsMu.Lock()
+	defer c.deploymentsMu.Unlock()
+	if kept, _ := c.keptEntry(fullName); kept.generation > generation {
+		return
+	}
+	entry.generation = generation
+	entry.dropped = c.deploymentsMoved[fullName] != generation
+	c.deployments.Store(fullName, entry)
+}
+
 // keepUnread marks a repository whose read got no answer, keeping what it had.
-func (c *Client) keepUnread(fullName string) {
+func (c *Client) keepUnread(fullName string, generation uint64) {
+	c.deploymentsMu.Lock()
+	defer c.deploymentsMu.Unlock()
 	entry, _ := c.keptEntry(fullName)
-	entry.failed = true
+	if entry.generation > generation {
+		return
+	}
+	entry.generation, entry.failed = generation, true
+	entry.dropped = entry.dropped || c.deploymentsMoved[fullName] != generation
 	c.deployments.Store(fullName, entry)
 }
 

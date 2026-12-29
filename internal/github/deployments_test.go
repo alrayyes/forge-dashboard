@@ -47,6 +47,8 @@ type deploymentForge struct {
 	down, moreDeployments bool
 	pending               []map[string]any
 	statuses              map[string][]map[string]any
+	// during runs once, while a deployments read is being answered.
+	during func()
 }
 
 func newDeploymentForge(t *testing.T, nodes ...map[string]any) (*deploymentForge, *github.Client) {
@@ -61,6 +63,10 @@ func newDeploymentForge(t *testing.T, nodes ...map[string]any) (*deploymentForge
 
 		if strings.Contains(body.Query, "deployments(") {
 			f.queries = append(f.queries, body)
+			if during := f.during; during != nil {
+				f.during = nil
+				during()
+			}
 			f.answerDeployments(t, w)
 
 			return

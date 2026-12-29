@@ -113,6 +113,11 @@ type Client struct {
 	// deployments keeps each repository's last deployment read, so the
 	// refresh asks again only after deploymentsTTL (#8052).
 	deployments sync.Map
+	// deploymentsMu orders the writes to deployments, and guards
+	// deploymentsMoved: how many deliveries each repository has had, so a read
+	// one landed during isn't taken as current.
+	deploymentsMu    sync.Mutex
+	deploymentsMoved map[string]uint64
 	// manifestNames keeps the package name each release's manifest declares
 	// (registry_manifests.go).
 	manifestNames sync.Map
