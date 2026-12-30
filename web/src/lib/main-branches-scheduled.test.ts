@@ -1,12 +1,16 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
 import type { MainBranch } from './main-branches';
-import { failedScheduledRuns } from './main-branches-scheduled';
+import {
+  failedScheduledRuns,
+  missedScheduledRuns,
+} from './main-branches-scheduled';
 
 // Failed scheduled runs for Needs you (#8760).
 
 const run = (workflow: string, over: Record<string, unknown> = {}) => ({
   workflow,
+  name: `Name of ${workflow}`,
   url: 'https://example.com/run/9',
   commit: 'd98f3c2',
   finishedAt: '2026-12-26T03:00:00Z',
@@ -45,6 +49,7 @@ describe('failed scheduled runs', () => {
       forge: 'github',
       fullName: 'demo/gadgets',
       workflow: 'nightly.yml',
+      name: 'Name of nightly.yml',
       at: '2026-12-26T03:00:00Z',
       url: 'https://example.com/run/9',
       hideId: 'hide-nightly.yml',
@@ -59,6 +64,57 @@ describe('failed scheduled runs', () => {
 
     expect(
       failedScheduledRuns([repo('demo/gadgets', [bad])])[0].url,
+    ).toBeNull();
+  });
+});
+
+// Scheduled workflows that stopped starting runs (#9057).
+const missed = (over: Record<string, unknown> = {}) => ({
+  workflow: 'backups.yml',
+  name: 'Check the backups',
+  url: 'https://example.com/workflow/backups',
+  state: 'unknown',
+  lastRunAt: null,
+  firstDueAt: '2026-12-26T02:00:00Z',
+  dueCount: 2,
+  hideId: 'm1',
+  runByHand: { available: true },
+  ...over,
+});
+
+describe('missed scheduled runs', () => {
+  const rows = (...list: unknown[]) => [
+    {
+      forge: 'forgejo',
+      fullName: 'demo/web',
+      branch: 'trunk',
+      missedSchedules: list,
+    } as unknown as MainBranch,
+  ];
+
+  test('lists one per workflow with the branch to run it on', () => {
+    expect(missedScheduledRuns(rows(missed()))).toEqual([
+      {
+        forge: 'forgejo',
+        fullName: 'demo/web',
+        branch: 'trunk',
+        workflow: 'backups.yml',
+        name: 'Check the backups',
+        url: 'https://example.com/workflow/backups',
+        state: 'unknown',
+        firstDueAt: '2026-12-26T02:00:00Z',
+        dueCount: 2,
+        runByHand: { available: true },
+        hideId: 'm1',
+        hidden: undefined,
+        hiddenUntil: undefined,
+      },
+    ]);
+  });
+
+  test('keeps a workflow link that is an http(s) address only', () => {
+    expect(
+      missedScheduledRuns(rows(missed({ url: 'javascript:alert(1)' })))[0].url,
     ).toBeNull();
   });
 });

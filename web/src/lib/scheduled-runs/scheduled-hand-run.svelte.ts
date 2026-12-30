@@ -15,7 +15,14 @@ const started = new SvelteMap<
   { before: number | null; startedAt: number }
 >();
 
-const keyOf = (row: ScheduledRow) =>
+// A row of the tab, or a missed line of Needs you, which knows no earlier run.
+export type HandRunTarget = {
+  forge: string;
+  fullName: string;
+  workflow: string;
+} & Partial<Pick<ScheduledRow, 'lastRunByHand'>>;
+
+const keyOf = (row: HandRunTarget) =>
   [row.forge, row.fullName, row.workflow].join(' ');
 
 // The rows whose start the forge hasn't answered yet, drawer open or not.
@@ -24,32 +31,32 @@ const sending = new SvelteSet<string>();
 // What the forge said to a start whose drawer was closed before it answered.
 const refused = new SvelteMap<string, string>();
 
-export function markHandRunSending(row: ScheduledRow): void {
+export function markHandRunSending(row: HandRunTarget): void {
   refused.delete(keyOf(row));
   sending.add(keyOf(row));
 }
 
 export function markHandRunAnswered(
-  row: ScheduledRow,
+  row: HandRunTarget,
   unheard: string | undefined,
 ): void {
   sending.delete(keyOf(row));
   if (unheard) refused.set(keyOf(row), unheard);
 }
 
-export const isHandRunSending = (row: ScheduledRow): boolean =>
+export const isHandRunSending = (row: HandRunTarget): boolean =>
   sending.has(keyOf(row));
 
-export const handRunRefusal = (row: ScheduledRow): string | undefined =>
+export const handRunRefusal = (row: HandRunTarget): string | undefined =>
   refused.get(keyOf(row));
 
-export function markHandRunStarted(row: ScheduledRow): void {
+export function markHandRunStarted(row: HandRunTarget): void {
   const before = row.lastRunByHand?.id ?? null;
   started.set(keyOf(row), { before, startedAt: Date.now() });
 }
 
 /** Whether a run by hand is on its way, so another isn't offered. */
-export function isHandRunStarted(row: ScheduledRow, now: number): boolean {
+export function isHandRunStarted(row: HandRunTarget, now: number): boolean {
   const run = row.lastRunByHand;
   if (run && GOING.has(run.status)) return true;
   const mine = started.get(keyOf(row));

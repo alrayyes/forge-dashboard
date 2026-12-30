@@ -138,6 +138,24 @@ describe('the mark on a branch row', () => {
     expect(branchMarkLabel(branch(over))).toBe(label);
   });
 
+  const missed = (extra = {}) => ({ workflow: 'backups.yml', ...extra });
+
+  test.each([
+    [[missed()], 'Scheduled run missed'],
+    [[missed(), missed()], '2 scheduled runs missed'],
+  ])('a missed run is amber and reads %#', (missedSchedules, label) => {
+    const row = branch({ missedSchedules });
+
+    expect(branchMarkLabel(row)).toBe(label);
+    expect(branchMarkTone(row)).toBe('amber');
+  });
+
+  test('a hidden missed run leaves no mark', () => {
+    const missedSchedules = [missed({ hideId: 'm', hidden: true })];
+
+    expect(branchMarkLabel(branch({ missedSchedules }))).toBeNull();
+  });
+
   test.each([
     ['nothing failed', {}],
     ['a deployment that passed', { deployments: [{ state: 'success' }] }],

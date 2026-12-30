@@ -2,6 +2,7 @@ import {
   failedDeployments,
   type MainBranch,
   shownApprovals,
+  shownMissedSchedules,
   shownScheduledFailures,
 } from './main-branches.js';
 import { approvalWords, joined } from './row-marks.js';
@@ -14,7 +15,8 @@ export const branchMarkTone = (branch: MainBranch): 'red' | 'amber' =>
     : 'amber';
 
 /** The words on the "Needs you" chip of a branch row (#8876). Null when nothing
- * on the branch failed or waits for approval, or every line of it is hidden. */
+ * on the branch failed, was missed or waits for approval, or every line of it
+ * is hidden. */
 export function branchMarkLabel(branch: MainBranch): string | null {
   const deployed = failedDeployments(branch).length > 0;
   const runs = shownScheduledFailures(branch).length;
@@ -22,6 +24,9 @@ export function branchMarkLabel(branch: MainBranch): string | null {
   if (deployed) words.push('Deployment failed');
   if (runs === 1) words.push('Scheduled run failed');
   if (runs > 1) words.push(`${runs} scheduled runs failed`);
+  const missed = shownMissedSchedules(branch).length;
+  if (missed === 1) words.push('Scheduled run missed');
+  if (missed > 1) words.push(`${missed} scheduled runs missed`);
   const held = shownApprovals(branch).flatMap((a) => a.runs);
   if (held.length) words.push(...approvalWords({ runs: held }));
   return joined(words);

@@ -253,6 +253,7 @@ test('a failed scheduled run of a default branch is a line here', async () => {
       scheduledFailures: [
         {
           workflow: 'nightly.yml',
+          name: 'Nightly tests',
           url: 'https://example.test/acme/target/actions/runs/9',
           commit: 'd98f3c2',
           finishedAt: new Date().toISOString(),
@@ -265,7 +266,40 @@ test('a failed scheduled run of a default branch is a line here', async () => {
 
   await expect
     .element(
-      page.getByText('Scheduled run of nightly.yml failed for acme/target.'),
+      page.getByText(
+        'Scheduled run of “Nightly tests” failed for acme/target.',
+      ),
+    )
+    .toBeVisible();
+});
+
+test('a missed scheduled run of a default branch is a line here', async () => {
+  alerts = [];
+  rows = [
+    {
+      ...branch,
+      missedSchedules: [
+        {
+          workflow: 'backups.yml',
+          name: 'Check the backups',
+          url: 'https://example.test/acme/target/actions?workflow=backups.yml',
+          state: 'unknown',
+          lastRunAt: null,
+          firstDueAt: new Date().toISOString(),
+          dueCount: 1,
+          hideId: 'missed-1',
+          runByHand: { available: false },
+        },
+      ],
+    },
+  ];
+  await render(NeedsYouPage);
+
+  await expect
+    .element(
+      page.getByText(
+        'Scheduled run of “Check the backups” missed for acme/target.',
+      ),
     )
     .toBeVisible();
 });
