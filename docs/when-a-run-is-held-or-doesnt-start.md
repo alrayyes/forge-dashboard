@@ -42,7 +42,8 @@ that takes the optional **Deployments: Read and write** permission and a linked
 account. Otherwise, open the job on the forge.
 
 [Needs you](approve-from-needs-you.md) lists and approves each such run you can
-approve, from any branch or tag.
+approve, from any branch or tag. So does the
+[Deployments tab](approve-from-the-deployments-tab.md).
 
 ## A run that ends before it starts
 

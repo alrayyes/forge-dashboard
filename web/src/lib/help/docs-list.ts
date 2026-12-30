@@ -434,6 +434,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'understand',
   },
   {
+    slug: 'approve-from-the-deployments-tab',
+    title: 'Approve from the Deployments tab',
+    description: 'Approve a waiting deployment from its row.',
+    group: 'understand',
+  },
+  {
     slug: 'open-a-scheduled-runs-checks',
     title: "Open a scheduled run's checks",
     description: "A run's jobs, its failed step and the rerun button.",

@@ -26,13 +26,13 @@ deployment succeeded or failed. **Live now** marks the one that's running
 there. **Open run** opens its run, or **Open on GitHub** when there is none. For
 older ones, follow **All deployments on GitHub** at the bottom.
 
-The history is read when you open the window. If it can't be read, it says why
-and offers **Retry**. Close it with its button or **Escape**.
+If the history can't be read, the window says why and offers **Retry**.
 
 ## The statuses
 
 - **Failed**: the last deployment failed.
 - **Approval**: it waits for a reviewer.
+  [Approve it from its row](approve-from-the-deployments-tab.md).
 - **Waiting**: something else holds it, such as a wait timer.
 - **Running**: it's queued or under way.
 - **Deployed**: the last deployment succeeded.

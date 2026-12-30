@@ -1332,6 +1332,9 @@ const ENVIRONMENTS: Record<string, unknown[]> = {
       attempt: {
         ...deployed('b07d1f4', 120, 'alex-example'),
         state: 'approval',
+        runId: 1,
+        canApprove: true,
+        environments: ['production'],
       },
     }),
   ],
