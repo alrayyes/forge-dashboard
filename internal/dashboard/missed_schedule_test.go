@@ -39,9 +39,7 @@ func TestStoredSchedule_MissedAllowsForTheForgesDelay(t *testing.T) {
 				Since:     day(1, 0, 0),
 				RunReadAt: c.readAt,
 				LastRun:   &dashboard.ScheduleRun{ID: 1, Status: dashboard.ScheduleRunSuccess, CreatedAt: c.last},
-				WorkflowSchedule: dashboard.WorkflowSchedule{
-					Schedules: []dashboard.CronLine{{Cron: c.cron}},
-				},
+				Schedules: []dashboard.CronLine{{Cron: c.cron}},
 			}
 
 			assert.Equal(t, c.missed, schedule.Missed() != nil)

@@ -37,10 +37,9 @@ is only found when you press the button, which then goes.
 ## Missed runs
 
 A workflow that was due and never started gets an amber line
-after the failed ones. On GitHub that takes a day, because GitHub often starts
-scheduled runs hours late. On Forgejo it takes two hours. The line says when it
-was due. On Forgejo it says the workflow
-may be turned off, because Forgejo doesn't tell.
+after the failed ones: a day late on GitHub, which starts runs late, two hours
+on Forgejo. The line says when it was due. On Forgejo the workflow may be
+turned off.
 
 **Run workflow** opens the [run form](run-a-workflow-by-hand.md) on the default
 branch. It's there when the workflow has a `workflow_dispatch` trigger and
