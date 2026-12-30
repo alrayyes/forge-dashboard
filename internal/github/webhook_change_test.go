@@ -49,6 +49,8 @@ func TestWebhookChange(t *testing.T) {
 	}
 	relisted := change(fact(dashboard.FactRepository, "", ""))
 	relisted.Relisted = true
+	deleted := relisted
+	deleted.Deleted = true
 	stated := func(kind dashboard.FactKind) dashboard.RepoChange {
 		c := change(fact(dashboard.FactRepository, "", ""), fact(kind, "", ""))
 		c.Relisted = true
@@ -81,7 +83,7 @@ func TestWebhookChange(t *testing.T) {
 		"repository transferred": {`{"action":"transferred",` + repo + `}`, relisted},
 		"repository archived":    {`{"action":"archived",` + repo + `}`, stated(dashboard.FactArchived)},
 		"repository unarchived":  {`{"action":"unarchived",` + repo + `}`, stated(dashboard.FactUnarchived)},
-		"repository deleted":     {`{"action":"deleted",` + repo + `}`, relisted},
+		"repository deleted":     {`{"action":"deleted",` + repo + `}`, deleted},
 		"branch ruleset":         {`{"action":"edited","repository_ruleset":{"target":"branch"},` + repo + `}`, change(fact(dashboard.FactBranchRule, "", ""))},
 		"tag ruleset":            {`{"action":"edited","repository_ruleset":{"target":"tag"},` + repo + `}`, change()},
 		"push ruleset":           {`{"action":"edited","repository_ruleset":{"target":"push"},` + repo + `}`, change()},
