@@ -509,11 +509,18 @@ the live control and what it knows of each forge's health.
             {const rerunOffer = $derived(scheduledRerunOffer(row, attempt))}
             {const offer = $derived(rerunOffer.offer)}
             {const cannot = $derived(rerunOffer.cannot)}
+            {const runHref = $derived(httpHref(row.lastRun?.url ?? ""))}
             {const link = $derived(
-              (cannot || attempt.failure?.blocked) && row.lastRun
-                ? { word: "Open run", href: row.lastRun.url }
+              (cannot || attempt.failure?.blocked) && runHref
+                ? { word: "Open run", href: runHref }
                 : runLink(row),
             )}
+            {const linked = $derived([
+              row.runByHand && !row.runByHand.available ? runLink(row) : null,
+              !offer && (!row.runByHand || cannot || attempt.failure?.blocked)
+                ? link
+                : null,
+            ])}
             {const stale = $derived(staleWhy(row))}
             {const byHand = $derived(handRunLine(row, now))}
             {const sent = $derived(isHandRunStarted(row, now))}
@@ -675,19 +682,20 @@ the live control and what it knows of each forge's health.
                     {attempt.queued ? "Rerun queued" : "Rerun failed checks"}
                     <span class="sr-only">{row.name} in {row.fullName}</span>
                   </button>
-                  {#if row.lastRun && httpHref(row.lastRun.url)}
-                    <a
-                      class="sched-open"
-                      href={row.lastRun.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Open run
-                      <span class="sr-only">{row.name} in {row.fullName}</span>
-                    </a>
-                  {/if}
                 {:else if !row.runByHand || cannot || attempt.failure?.blocked}
                   {@render outlined(row, link)}
+                {/if}
+                <!-- The last run, where no button above already opens it. -->
+                {#if runHref && !linked.some((l) => l?.href === runHref)}
+                  <a
+                    class="sched-open"
+                    href={runHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Open run
+                    <span class="sr-only">{row.name} in {row.fullName}</span>
+                  </a>
                 {/if}
               </div>
               <StateRail />

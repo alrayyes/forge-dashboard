@@ -1032,6 +1032,8 @@ const missedRun = (over: Partial<MissedRun> = {}): MissedRun => ({
   firstDueAt: new Date(Date.now() - 3 * 3600_000).toISOString(),
   dueCount: 1,
   url: 'https://forge.example/octo-demo/web/actions?workflow=backups.yml',
+  lastRunAt: null,
+  lastRunUrl: null,
   runByHand: { available: true },
   hideId: 'missed-backups',
   ...over,
@@ -1062,10 +1064,46 @@ test('a missed run says what was due and links the workflow', () => {
     'Scheduled run of “Check the backups” missed for octo-demo/web.',
   ]);
   expect(flat(el.querySelector('li p'))).toMatch(
-    /It was due (today )?at .*\d\d:\d\d.*\. It may be turned off in forgejo\.$/i,
+    /It was due (today )?at .*\d\d:\d\d.*\. It has never had a scheduled run\. It may be turned off in forgejo\.$/i,
   );
   expect(el.querySelector('li')?.classList).toContain('needs-you-warned');
   expect(el.querySelector('.needs-you-age')).toBeNull();
+  expect(links(el)).toEqual([
+    'Open workflow Check the backups in octo-demo/web',
+  ]);
+});
+
+const lastRun = {
+  lastRunAt: new Date(Date.now() - 27 * 3600_000).toISOString(),
+  lastRunUrl: 'https://forge.example/octo-demo/web/actions/runs/7',
+};
+
+test('a missed run says when the last run was and links it', () => {
+  answerWorkflows(false);
+  const el = draw([], [], [], { missed: [missedRun(lastRun)] });
+
+  expect(flat(el.querySelector('li p'))).toContain(
+    'The last scheduled run was 2h ago.',
+  );
+  expect(flat(el.querySelector('li p'))).not.toContain('never');
+  expect(links(el)).toEqual([
+    'Last run of Check the backups in octo-demo/web',
+    'Open workflow Check the backups in octo-demo/web',
+  ]);
+  expect(el.querySelector('li a')?.getAttribute('href')).toBe(
+    lastRun.lastRunUrl,
+  );
+});
+
+test('a last run with no link is still said to have been', () => {
+  answerWorkflows(false);
+  const el = draw([], [], [], {
+    missed: [missedRun({ ...lastRun, lastRunUrl: null })],
+  });
+
+  expect(flat(el.querySelector('li p'))).toContain(
+    'The last scheduled run was 2h ago.',
+  );
   expect(links(el)).toEqual([
     'Open workflow Check the backups in octo-demo/web',
   ]);

@@ -216,8 +216,9 @@ say.
     });
     return date.format(new Date(iso)) === date.format(now);
   };
-  // What was due and never started, and why that may be.
-  function missedWords({ forge, state, firstDueAt, dueCount }: MissedRun) {
+  // What was due and never started, when one last did, and why that may be.
+  function missedWords(run: MissedRun) {
+    const { forge, state, firstDueAt, dueCount, lastRunAt } = run;
     const now = tickingNow();
     const today = sameDay(firstDueAt, now) ? "today " : "";
     const when = `${today}at ${formatTime(firstDueAt, effectiveZone(), now)}`;
@@ -227,10 +228,15 @@ say.
       dueCount > 1
         ? `${count} runs were due, the first ${when}.`
         : `It was due ${when}.`;
+    const last = lastRunAt
+      ? `The last scheduled run was ${ago(lastRunAt)}.`
+      : "It has never had a scheduled run.";
     // With no state from the forge, turned off can't be ruled out.
-    return state === "unknown"
-      ? `${due} It may be turned off in ${forgeLabelOf(forge)}.`
-      : due;
+    const off =
+      state === "unknown"
+        ? ` It may be turned off in ${forgeLabelOf(forge)}.`
+        : "";
+    return `${due} ${last}${off}`;
   }
 
   // The missed run whose "Run a workflow" drawer is open.
@@ -1359,6 +1365,12 @@ say.
             {starting ? "Starting…" : started ? "Run started" : "Run workflow"}
             <span class="sr-only">{run.name} in {run.fullName}</span>
           </button>
+        {/if}
+        {#if run.lastRunUrl}
+          <a href={run.lastRunUrl} target="_blank" rel="noopener noreferrer">
+            Last run
+            <span class="sr-only">of {run.name} in {run.fullName}</span>
+          </a>
         {/if}
         {#if run.url}
           <a href={run.url} target="_blank" rel="noopener noreferrer">
