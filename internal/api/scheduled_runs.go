@@ -92,7 +92,7 @@ func addMissedSchedules(workflows []dashboard.StoredSchedule, rows []dashboard.M
 		key := settings.WebhookDeliveryKey(string(w.Forge), w.Repo)
 		missed[key] = append(missed[key], dashboard.MissedScheduledRun{
 			Workflow: w.File, Name: w.Name, URL: w.URL, State: w.State,
-			LastRunAt: m.LastRunAt, FirstDueAt: m.FirstDueAt, DueCount: m.DueCount,
+			LastRunAt: m.LastRunAt, LastRunURL: w.LastRunURL(), FirstDueAt: m.FirstDueAt, DueCount: m.DueCount,
 			HideID:    w.File + "@" + strconv.FormatInt(w.NewestRunID, 10),
 			RunByHand: dashboard.RunByHandOf(w.Dispatchable),
 		})
@@ -204,6 +204,19 @@ func resolveScheduledFailures(ctx context.Context, deps Deps, rows []dashboard.M
 	markScheduledRuns(hides, rows)
 }
 
+// missedFingerprint is one missed line's part of scheduledFingerprint.
+func missedFingerprint(r dashboard.MainBranch, m dashboard.MissedScheduledRun) string {
+	lastRun := ""
+	if m.LastRunURL != nil {
+		lastRun = *m.LastRunURL
+	}
+
+	return strings.Join([]string{
+		string(r.Forge), r.FullName, m.HideID, "missed", m.FirstDueAt.Format(time.RFC3339),
+		strconv.Itoa(m.DueCount), m.RunByHand.Code, lastRun,
+	}, "|")
+}
+
 // scheduledFingerprint is which scheduled runs rows list as failed or missed,
 // and which schedules as inactive, whatever their order and whether they are
 // hidden.
@@ -222,10 +235,7 @@ func scheduledFingerprint(rows []dashboard.MainBranch) string {
 			listed = append(listed, strings.Join([]string{string(r.Forge), r.FullName, f.HideID, at, blocked}, "|"))
 		}
 		for _, m := range r.MissedSchedules {
-			listed = append(listed, strings.Join([]string{
-				string(r.Forge), r.FullName, m.HideID, "missed", m.FirstDueAt.Format(time.RFC3339),
-				strconv.Itoa(m.DueCount), m.RunByHand.Code,
-			}, "|"))
+			listed = append(listed, missedFingerprint(r, m))
 		}
 		for _, s := range r.InactiveSchedules {
 			listed = append(listed, strings.Join([]string{string(r.Forge), r.FullName, s.HideID, "inactive", s.Name}, "|"))

@@ -282,6 +282,24 @@ func TestDigestOf_AnInactiveScheduleIsNewsAndItsHideIsNot(t *testing.T) {
 	assert.Equal(t, of(dashboard.Hiding{HideID: "nightly.yml@0"}), of(dashboard.Hiding{HideID: "nightly.yml@0", Hidden: true}))
 }
 
+func TestDigestOf_AMissedRunWithAnotherLastRunIsNews(t *testing.T) {
+	t.Parallel()
+
+	of := func(url *string) string {
+		var r dashboardResponse
+		r.MainBranches.Branches = []dashboard.MainBranch{{
+			Forge: dashboard.ForgeGitHub, FullName: "o/r",
+			MissedSchedules: []dashboard.MissedScheduledRun{{Workflow: "nightly.yml", LastRunURL: url}},
+		}}
+
+		return digestOf(r).scheduled
+	}
+	first, second := "https://forge.invalid/runs/1", "https://forge.invalid/runs/2"
+
+	assert.NotEqual(t, of(&first), of(&second))
+	assert.NotEqual(t, of(nil), of(&first))
+}
+
 func TestSubjectFeed_NeedsNothingWhenTheFirstSnapshotHasRepositories(t *testing.T) {
 	t.Parallel()
 

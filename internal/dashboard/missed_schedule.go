@@ -27,6 +27,17 @@ type MissedSchedule struct {
 	DueCount   int        `json:"dueCount"`
 }
 
+// LastRunURL is the page of the last scheduled run that started, nil when none
+// is kept.
+func (s StoredSchedule) LastRunURL() *string {
+	if s.LastRun == nil || s.LastRun.URL == "" {
+		return nil
+	}
+	url := s.LastRun.URL
+
+	return &url
+}
+
 // TurnedOff says the forge will not run a workflow in this state.
 func (s WorkflowState) TurnedOff() bool {
 	return s == WorkflowDisabledInactivity || s == WorkflowDisabledManually || s == WorkflowDisabledFork

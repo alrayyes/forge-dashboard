@@ -46,6 +46,29 @@ func TestCollectSchedules_PublishesWhenAMissAppearsAndResolves(t *testing.T) {
 	require.True(t, toldAgain(updates), "the miss resolved")
 }
 
+func TestCollectSchedules_PublishesWhenAMissedLinesLastRunMoves(t *testing.T) {
+	t.Parallel()
+	source := newScheduleSource()
+	source.repos = []string{"o/a"}
+	source.last = &dashboard.ScheduleRun{
+		ID: 8, Status: dashboard.ScheduleRunSuccess, CreatedAt: time.Now().Add(-72 * time.Hour), URL: "https://forge.invalid/runs/8",
+	}
+	agg, store := collectOf(t, source)
+	require.NoError(t, store.SaveWorkflowSchedules(t.Context(), dashboard.ForgeGitHub, "o/a", "t0",
+		[]dashboard.WorkflowSchedule{nightly("0 3 * * *")}, time.Now().Add(-96*time.Hour)))
+	agg.CollectSchedules(t.Context(), store)
+	require.NotNil(t, onlySchedule(t, store).Missed())
+	updates, unsubscribe := agg.Subscribe()
+	defer unsubscribe()
+
+	moved := *source.last
+	moved.URL = "https://forge.invalid/runs/8/attempts/2"
+	source.last = &moved
+	agg.CollectSchedules(t.Context(), store)
+
+	require.True(t, toldAgain(updates), "the line links elsewhere")
+}
+
 func TestCollectSchedules_PublishesWhenAWorkflowTurnsInactiveAndBack(t *testing.T) {
 	t.Parallel()
 	source := newScheduleSource()
