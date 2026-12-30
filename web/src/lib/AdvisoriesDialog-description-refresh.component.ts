@@ -15,12 +15,15 @@ vi.mock('./markdown.js', async (original) => {
 const realFetch = window.fetch;
 let description: string | undefined;
 let count = 1;
+let reads = 0;
 let screen: Awaited<ReturnType<typeof render<typeof AdvisoriesDialog>>>;
 
 async function openAdvisory(first?: string) {
   description = first;
-  window.fetch = (async () =>
-    new Response(
+  reads = 0;
+  window.fetch = (async () => {
+    reads++;
+    return new Response(
       JSON.stringify({
         state: 'known',
         url: 'https://example.com/acme/api/security',
@@ -37,7 +40,8 @@ async function openAdvisory(first?: string) {
         ],
       }),
       { status: 200, headers: { 'Content-Type': 'application/json' } },
-    )) as unknown as typeof fetch;
+    );
+  }) as unknown as typeof fetch;
   screen = await render(AdvisoriesDialog);
   screen.component.open({
     forge: 'alpha',
@@ -97,7 +101,7 @@ test('an unchanged description is not rendered again and keeps focus', async () 
 
   // The advisory's row moved, the description did not.
   refresh(description);
-  await expect.poll(() => count).toBeGreaterThan(1);
+  await expect.poll(() => reads).toBe(2);
   await new Promise((done) => setTimeout(done, 100));
 
   expect(vi.mocked(renderMarkdown).mock.calls.length).toBe(1);
@@ -168,4 +172,31 @@ test('a changed description that fails to render does not leave the old text', a
     .element(page.getByText("Couldn't show the description."))
     .toBeVisible();
   expect(page.getByText('The old words.').elements()).toHaveLength(0);
+});
+
+const failRender = () => Promise.reject(new TypeError('Failed to fetch'));
+const retryButton = () => page.getByRole('button', { name: 'Try again' });
+
+test('focus on Try again follows the text a refresh brings', async () => {
+  vi.mocked(renderMarkdown).mockImplementationOnce(failRender);
+  await openAdvisory('The old words.');
+  await expect.element(retryButton()).toBeVisible();
+  (retryButton().element() as HTMLElement).focus();
+
+  refresh('The new words.');
+
+  await expect.element(page.getByText('The new words.')).toBeVisible();
+  await expect.poll(() => document.activeElement).toBe(box());
+});
+
+test('focus on a link moves to Try again when the new text fails to render', async () => {
+  await openAdvisory('A [link](https://example.com/x) here.');
+  const link = page.getByRole('link', { name: 'link' });
+  await expect.element(link).toBeVisible();
+  (link.element() as HTMLElement).focus();
+  vi.mocked(renderMarkdown).mockImplementationOnce(failRender);
+
+  refresh('The new words.');
+
+  await expect.element(retryButton()).toHaveFocus();
 });

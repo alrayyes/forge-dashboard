@@ -352,10 +352,10 @@
     // The open advisory's description may be new or changed.
     const open = next.advisories.find((i) => keyOf(i) === selected);
     if (open && sources[keyOf(open)] !== open.description) {
-      // Focus on a link in the old text would be lost with it.
-      const held = body
-        ?.querySelector(".adv-description")
-        ?.contains(document.activeElement);
+      // Focus on Try again, or on a link in the old text, would be lost.
+      const held = body?.querySelector(
+        ".adv-description:focus-within, " + RETRY + ":focus",
+      );
       void (held ? describeKeepingFocus(open) : describe(open));
     }
     if (!body || key === undefined) return;
@@ -388,6 +388,8 @@
     await describe(item);
   }
 
+  const RETRY = '[data-testid="advisory-description-retry"]';
+
   // Draws a description unless the same text is drawn or on its way already. A
   // failure is kept apart from the drawn text, so the next try asks again.
   async function describe(item: AdvisoryItem) {
@@ -414,8 +416,9 @@
     if (!stale()) html[key] = text;
   }
 
-  // What held focus is replaced by the text it brings (Try again, or a link
-  // in the old text), so focus moves to the description.
+  // What held focus is replaced by what comes next (Try again, or a link in
+  // the old text), so focus moves to the description, or to Try again when
+  // there is none.
   async function describeKeepingFocus(item: AdvisoryItem) {
     await describe(item);
     await tick();
@@ -423,7 +426,10 @@
       document.activeElement === document.body ||
       document.activeElement === dialog;
     if (lost && selected === keyOf(item))
-      dialog.querySelector<HTMLElement>(".adv-description")?.focus();
+      (
+        dialog.querySelector<HTMLElement>(".adv-description") ??
+        dialog.querySelector<HTMLElement>(RETRY)
+      )?.focus();
   }
 
   async function showReport(item: VulnerabilityReport) {
