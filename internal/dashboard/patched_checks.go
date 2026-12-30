@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -35,8 +36,9 @@ const patchedChecksWindow = 10 * time.Minute
 //     nothing reported for are all a miss.
 //   - Every workflow run delivery since names a run the copy lists a job of. A
 //     run held for approval has no jobs, so its held check doesn't count.
-//   - No fact that arrived since the read began was dropped from the ledger,
-//     whether to make room or for age.
+//   - No fact that arrived since the read began was dropped from the ledger to
+//     make room or for age, and none of this commit was dropped for a
+//     same-named job.
 //
 // A delivery in the same instant as the read counts as since, so doubt is a
 // miss. What a delivery doesn't carry (the required flag, workflow grouping,
@@ -74,7 +76,7 @@ func (a *Aggregator) PatchedChecks(forge Forge, repo string, number int, basis C
 // delivery names a run the read lists no job of.
 func (a *Aggregator) deliveredSince(forge Forge, repo, head string, held keptChecksCopy) ([]CheckFact, bool) {
 	key := commitKey{forge, a.credentialFor(forge), repo, head}
-	if a.checkFacts.lostSince(held.began) {
+	if a.checkFacts.lostSince(forge, repo, head, held.began) {
 		return nil, false
 	}
 	facts, latest := a.checkFacts.since(forge, repo, head, held.began)
@@ -98,13 +100,23 @@ func (a *Aggregator) deliveredSince(forge Forge, repo, head string, held keptChe
 	return facts, true
 }
 
-// lostSince says whether a fact that arrived at or after since was dropped from
-// the ledger, so the facts held may not be all of them.
-func (l *checkLedger) lostSince(since time.Time) bool {
+// lostSince says whether a fact that arrived at or after since and may have been
+// one of forge/repo at commit was dropped from the ledger, so the facts held may
+// not be all of them.
+func (l *checkLedger) lostSince(forge Forge, repo, commit string, since time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
-	return !l.lost.IsZero() && !l.lost.Before(since)
+	if !l.lost.IsZero() && !l.lost.Before(since) {
+		return true
+	}
+	for k, at := range l.lostSameName {
+		if k.forge == forge && k.repo == repo && sameCommit(k.commit, strings.ToLower(commit)) && !at.Before(since) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // since is the facts held for forge/repo at commit that arrived at or after

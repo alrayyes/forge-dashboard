@@ -386,7 +386,8 @@ One Go binary serves all of it. `web/` builds to static files that
   out, the same job id means the same attempt, and only a read of that attempt
   agrees or counts as a difference. A rerun is a new job, so the greater job id
   is the newer fact. Two jobs of one name share that one fact, so the one not kept
-  counts as dropped, and a checks list is not patched from what is left. A
+  counts as dropped, and that commit's checks list is not patched from what is
+  left. A
   `status` delivery gives a fact too, compared only with a listed commit status
   and never counted towards trust. A forge's check facts are trusted once twenty
   reads have agreed and none of the same attempt has differed. The counts
@@ -1190,8 +1191,10 @@ delivery; each fact names exactly one check of the read and moves it forward
 (queued, running, finished), so a new check, a later attempt, a state behind the
 read, a state it can't grade and a required check nothing had reported are all
 misses; every workflow run delivery since names a run the read lists; and no
-fact that arrived since the read began was dropped from the fact ledger, for
-room or for age, since the facts held could then be missing one. The fields a
+fact that arrived since the read began was dropped from the fact ledger, since
+the facts held could then be missing one. A fact dropped for room or for age
+makes every list a miss, and one dropped for a same-named job only the list of
+its forge, repository and commit. The fields a
 delivery lacks stay as the read had them. Any other case reads the forge once,
 and that read is the new base.
 
