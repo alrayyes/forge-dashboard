@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.66.4](https://github.com/alrayyes/forge-dashboard/compare/v26.66.3...v26.66.4) (2026-12-30)
+
+
+### Bug Fixes
+
+* **github:** drop a deleted label or milestone on a full pass ([#9218](https://github.com/alrayyes/forge-dashboard/issues/9218)) ([fe786f7](https://github.com/alrayyes/forge-dashboard/commit/fe786f7629e2e96b1410cc1c89e7505eeb8b6973))
+
 ## [26.66.3](https://github.com/alrayyes/forge-dashboard/compare/v26.66.2...v26.66.3) (2026-12-30)
 
 
