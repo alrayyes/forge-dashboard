@@ -446,6 +446,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'understand',
   },
   {
+    slug: 'open-a-deployments-checks',
+    title: "Open a deployment's checks",
+    description: 'The jobs and failed step of the run that deployed.',
+    group: 'understand',
+  },
+  {
     slug: 'open-a-scheduled-runs-checks',
     title: "Open a scheduled run's checks",
     description: "A run's jobs, its failed step and the rerun button.",

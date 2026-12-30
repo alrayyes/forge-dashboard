@@ -4,6 +4,7 @@
 
 import type { ChecksSource, SourceMessage } from '#lib/check-feed.js';
 import type { Schema } from '#lib/data/api.js';
+import type { SourceTarget } from '#lib/PipelineDialog.svelte';
 import { pollWhileVisible } from '#lib/poll-while-visible.js';
 import { send } from '#lib/run-workflow.js';
 
@@ -11,6 +12,8 @@ export const NO_JOBS = 'No jobs were found for this run.';
 const UNREADABLE = "The server's answer couldn't be read.";
 
 type JobList = { checks: Schema<'Check'>[]; reason?: string };
+// Why a run has no jobs is the same for every run, so the source says it.
+type Heading = Omit<NonNullable<SourceMessage['heading']>, 'emptyText'>;
 
 const refusalOf = (body: { error?: unknown } | null) =>
   typeof body?.error === 'string' && body.error
@@ -20,10 +23,27 @@ const refusalOf = (body: { error?: unknown } | null) =>
 const isJobList = (body: unknown): boolean =>
   Array.isArray((body as JobList | null)?.checks);
 
+/** What the dialog shows of one run, and where its jobs are read from. */
+export type RunTarget = Omit<SourceTarget, 'source' | 'emptyText'> & {
+  url: string;
+  headingOf: (body: JobList) => Heading;
+};
+
+/** The dialog's target for a run another tab names. */
+export const runTarget = ({
+  url,
+  headingOf,
+  ...target
+}: RunTarget): SourceTarget => ({
+  ...target,
+  emptyText: NO_JOBS,
+  source: runChecksSource(url, headingOf),
+});
+
 /** A source reading url, its heading made from each answer. */
 export function runChecksSource<Body extends JobList>(
   url: string,
-  headingOf: (body: Body) => NonNullable<SourceMessage['heading']>,
+  headingOf: (body: Body) => Heading,
 ): ChecksSource {
   async function readJobs(): Promise<SourceMessage> {
     try {
@@ -32,7 +52,10 @@ export function runChecksSource<Body extends JobList>(
       if (!res.ok) return { error: refusalOf(body) };
       if (!isJobList(body)) return { error: UNREADABLE };
       const jobs = body as Body;
-      return { checks: jobs.checks, heading: headingOf(jobs) };
+      return {
+        checks: jobs.checks,
+        heading: { ...headingOf(jobs), emptyText: jobs.reason ?? NO_JOBS },
+      };
     } catch (err) {
       return { error: (err as Error).message };
     }

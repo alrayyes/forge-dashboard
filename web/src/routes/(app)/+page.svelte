@@ -83,6 +83,7 @@
     type UnacceptedAccount,
   } from "#lib/features/connections/index.js";
   import type { PipelineTarget } from "#lib/PipelineDialog.svelte";
+  import { type RunTarget, runTarget } from "#lib/run-checks-source.js";
   import { lazyPipelineDialog } from "#lib/lazy-pipeline-dialog.svelte.js";
   import { BRANCH_ROW_CANDIDATES } from "#lib/address-focus.js";
   import { drawnFallback } from "#lib/ui/dom.js";
@@ -815,6 +816,22 @@
       throw error;
     });
   }
+
+  // The checks of a deployment's run, with Run a workflow offered on the
+  // repository's default branch.
+  function openRunChecks(target: RunTarget) {
+    withPipeline(() =>
+      pipeline.dialog?.open({
+        ...runTarget(target),
+        runRef:
+          target.repo && branchOf(target.repo.forge, target.repo.fullName),
+        paused: () => paused,
+      }),
+    );
+  }
+  const branchOf = (forge: string, fullName: string) =>
+    data?.branches.find((x) => x.forge === forge && x.fullName === fullName)
+      ?.branch ?? "";
 
   // The same dialog the Releases page uses, here fed a published release or an
   // item a commit subject names: it reads the forge when it opens, not before.
@@ -2178,10 +2195,7 @@
             live={liveControl}
             {paused}
             refreshed={scheduledReads}
-            branchOf={(forge, fullName) =>
-              data?.branches.find(
-                (x) => x.forge === forge && x.fullName === fullName,
-              )?.branch ?? ""}
+            {branchOf}
             onchecks={(target) =>
               withPipeline(() =>
                 pipeline.dialog?.open({ ...target, paused: () => paused }),
@@ -2204,6 +2218,7 @@
                 deployments: f.capabilities?.deployments ?? false,
               }))}
               live={liveControl}
+              onchecks={openRunChecks}
             />
           {:else}
             <div class="mb-panel">

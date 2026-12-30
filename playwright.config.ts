@@ -236,6 +236,7 @@ const singleUserSpecs = [
   '**/copy-failure.spec.ts',
   '**/copy-while-toast-open.spec.ts',
   '**/dependabot-ack.spec.ts',
+  '**/deployment-run-checks.spec.ts',
   '**/dependabot-stale-actions-layout.spec.ts',
   '**/earlier-data-once.spec.ts',
   '**/dependabot-recreate-menu.spec.ts',

@@ -40,7 +40,6 @@ function jobsOf(row: ScheduledRow): ChecksSource {
       runId: body.run.id,
       subtitle: subtitleOf(row, body.run),
       pill: runPill(row, body.run),
-      emptyText: body.reason ?? NO_JOBS,
       runUrl: httpHref(body.run.url) ?? undefined,
     }),
   );
