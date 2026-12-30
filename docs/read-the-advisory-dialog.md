@@ -38,16 +38,16 @@ Pick a row to read its detail:
 - the vulnerable and patched versions;
 - the severity score with its CVSS vector, the weaknesses and the exploit
   probability (EPSS) when GitHub states one;
-- the description and the references.
+- the description, with **Try again** if it fails, and the references.
 
 **Back to alerts** returns to the same list, scroll position and row.
-**Open on GitHub** goes to the alert. Escape or the close button closes the
-dialog and puts focus back on the pill.
+**Open on GitHub** goes to the alert. Escape or the close button closes it,
+returning focus to the pill.
 
 ## How fresh it is
 
-The dashboard keeps each list for 15 minutes. The dialog opens at once on the
-kept list. Only an aged-out list, or **Refresh**, reads the forge again.
+Each list is kept for 15 minutes. The dialog opens at once on that
+list. Only an aged-out list, or **Refresh**, reads the forge again.
 
 **Refresh** leaves the list on show while it reads. If the read fails or hits a
 rate limit, the last good list stays, and a line above it says it couldn't
