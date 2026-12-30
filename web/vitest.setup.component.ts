@@ -22,8 +22,9 @@ declare module 'vitest/browser' {
 // Each mocked /api/ answer is checked against api/openapi.yaml
 // (mock-spec-guard.ts). The mismatches that predate the check are listed per
 // file in tests/mock-spec-component-baseline.json. Any other fails the test,
-// and an entry the file no longer produces fails the file, so the list only
-// shrinks. MOCK_SPEC_RECORD=1 rewrites the entries of the files that ran.
+// and an entry the file no longer produces fails the file, so fixed mocks
+// leave the list. Nothing stops an entry being added: that is for review.
+// MOCK_SPEC_RECORD=1 rewrites the entries of the files that ran.
 installMockSpecGuard();
 const known: Record<string, string[] | undefined> = baseline;
 const found = new Set<string>();
@@ -66,7 +67,8 @@ afterAll(async () => {
   // Answers that arrived after their test ended.
   const lines = await mismatches();
   // A skipped or failed test may not have reached its mock, so only a whole,
-  // passing run says which entries are left.
+  // passing run says which entries are left. A file with entries declares no
+  // skips (scripts/mock-spec-baseline.test.ts).
   const whole = everyTestPassed(testFile);
   const file = `web/${testFile.name}`;
   if (await commands.mockSpecRecording()) {

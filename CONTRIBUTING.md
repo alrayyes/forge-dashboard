@@ -485,9 +485,15 @@ gives it, since a catch-all's "not mocked" would otherwise depend on timing.
 What predates the check is listed per file in
 `tests/mock-spec-component-baseline.json`. A mismatch that isn't listed fails
 the test, and a listed one that a whole, passing run of the file no longer
-produces fails the file. After fixing a mock, run
+produces fails the file, so a file with entries may not skip a test. Nothing
+stops an entry being added, so question one in review. After fixing a mock, run
 `MOCK_SPEC_RECORD=1 bunx vitest run --project component <file>` in `web/` to
 rewrite that file's entries.
+
+The check stays silent on a fetch nobody awaits that answers after the file's
+last test, a body that is cancelled, never ends or is read as `blob()` or
+another non-text form, and a `fetch` put in place with
+`Object.defineProperty`.
 
 The nav badges work the same way. A mocked `/api/v1/dashboard` takes its
 numbers from `navCountsFor` in `tests/nav-counts-helper.ts`, which adds up

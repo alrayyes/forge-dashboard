@@ -165,6 +165,41 @@ describe.each(['mock-spec-baseline.json', 'mock-spec-component-baseline.json'])(
   },
 );
 
+// vitest.setup.component.ts reports stale entries only when every test in a
+// file passed, since a -t filter and a declared skip look the same to it. So a
+// file with entries declares no skips, or they would never be reported.
+const SKIP =
+  /\b(?:test|it|describe)(?:\.\w+)*\.(?:skip|skipIf|runIf|todo)\b|\bskip\(|\bskip:\s*true/;
+
+describe('the component baseline cannot go stale unseen', () => {
+  test('the skip pattern sees each way to leave a test out', () => {
+    for (const line of [
+      "test.skip('x', () => {});",
+      'test.runIf(specific)(',
+      'describe.skipIf(ci)(',
+      "it.concurrent.todo('x');",
+      'context.skip();',
+      "test('x', { skip: true }, () => {});",
+    ]) {
+      expect(SKIP.test(line)).toBe(true);
+    }
+    expect(SKIP.test("test.for([1])('x', () => {});")).toBe(false);
+  });
+
+  test('no file with baseline entries skips a test', () => {
+    const listed: Baseline = JSON.parse(
+      readFileSync(
+        path.join(root, 'tests/mock-spec-component-baseline.json'),
+        'utf8',
+      ),
+    );
+    const offenders = Object.keys(listed).filter((f) =>
+      SKIP.test(readFileSync(path.join(root, f), 'utf8')),
+    );
+    expect(offenders).toEqual([]);
+  });
+});
+
 // from '…', require('…') and import('…'), in either kind of quote.
 const BYPASS =
   /(?:\bfrom\s*|\brequire\(\s*|\bimport\(\s*)(['"])(?:playwright(?:-core)?(?:\/[\w./-]*)?|(?:\.{1,2}\/)+node_modules\/@playwright\/test[\w./-]*)\1/;
