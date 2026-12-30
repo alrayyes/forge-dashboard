@@ -26,8 +26,7 @@ func hasUnfinishedJobs(pr PullRequest) bool {
 	return pr.CI == CIPending && pr.Checks.Running+pr.Checks.Waiting > len(pr.PendingChecks)
 }
 
-// jobRepo is one repo holding a pull request with an unfinished job, on a forge
-// read for those.
+// jobRepo is one repo with an unfinished job, on a forge read for those.
 type jobRepo struct {
 	forge Forge
 	name  string
@@ -37,11 +36,20 @@ func (r jobRepo) key() string { return "jobs/" + string(r.forge) + "/" + r.name 
 
 func repoOf(ref PullRequestRef) jobRepo { return jobRepo{forge: ref.Forge, name: ref.FullName} }
 
-func jobRepos(items []pendingItem) map[jobRepo]struct{} {
+func branchRepo(b MainBranch) jobRepo { return jobRepo{forge: b.Forge, name: b.FullName} }
+
+// jobRepos is the repos read by turns: those with an unfinished job on a pull
+// request or on the default branch.
+func jobRepos(items []pendingItem, branches []MainBranch) map[jobRepo]struct{} {
 	repos := make(map[jobRepo]struct{})
 	for _, it := range items {
 		if it.unfinishedJobs && readsJobsEveryPoll(it.ref.Forge) {
 			repos[repoOf(it.ref)] = struct{}{}
+		}
+	}
+	for _, b := range branches {
+		if b.Checks.Running+b.Checks.Waiting > 0 && readsJobsEveryPoll(b.Forge) {
+			repos[branchRepo(b)] = struct{}{}
 		}
 	}
 
@@ -59,8 +67,8 @@ func jobShare(repos int, base time.Duration) int {
 
 // jobReads decides, for each repo with unfinished jobs, whether this tick reads
 // it: each forge's share, the longest unread first. A repo it lists is read for
-// this and nothing else, so its pull requests' own back-offs cost no reads on
-// top. It lists none while nobody is using the dashboard, when they all back off
+// this and nothing else, so the own back-offs of its pull requests and default
+// branch cost no reads on top. It lists none while nobody is using the dashboard, when they all back off
 // like any other.
 func (a *Aggregator) jobReads(repos map[jobRepo]struct{}, now time.Time, base time.Duration) map[jobRepo]bool {
 	if base <= 0 || a.activity.Idle() {

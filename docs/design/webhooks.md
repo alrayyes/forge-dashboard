@@ -748,13 +748,13 @@ tried again on a later refresh.
   of a pull request**: Forgejo has no commit status webhook event, so there's
   nothing to add to the hook. While the pull request's CI is pending, failed or
   cancelled, the dashboard looks for it itself, every `CI_POLL_INTERVAL` to
-  start with. A pending pull request with a job still waiting or
-  running doesn't back off while someone's using the dashboard: with up to ten
-  repositories like that, a change shows within about one interval, and with
-  more they take turns, up to 15 minutes apart. Otherwise it backs off while
-  nothing changes: up to 15 minutes for pending CI, and up to 5 for failed or
-  cancelled CI, which it only checks while someone's using the dashboard. A new
-  status on a pull request that's already green waits for the next refresh.
+  start with. A pending pull request or a default branch with a job still
+  waiting or running doesn't back off while someone's using the dashboard: with
+  up to ten repositories like that, a change shows within about one interval,
+  and with more they take turns, up to 15 minutes apart. Otherwise it backs off
+  while nothing changes: up to 15 minutes for pending CI, and up to 5 for failed
+  or cancelled CI, which it only checks while someone's using the dashboard. A
+  new status on a pull request that's already green waits for the next refresh.
 - **The forge shows the delivery failing, or your dashboard never
   updates from it**: the hook's secret doesn't match the dashboard's. A
   mismatched secret is indistinguishable from an attacker's forged request

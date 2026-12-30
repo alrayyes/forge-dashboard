@@ -308,17 +308,18 @@ ones with GitHub's auto-merge armed. It asks less than it used to in three ways.
   auto-merge armed never backs off, because GitHub merges it without telling us
   and the board should notice within one interval.
 - **Unfinished Forgejo jobs don't back off while the dashboard is in use.**
-  Forgejo sends no webhook when a job starts, so a repository holding a pull
-  request with a job still waiting or running is read by turns, the longest
-  unread first. A commit status that is pending with no job behind it backs off
-  as above. This applies to a forge whose checks arrive by poll alone and which
-  has no request limit. A forge with check webhooks or a limited budget keeps
-  the gaps above. With nobody using the dashboard (`IDLE_AFTER`), these back
-  off too, so a job stuck in the queue for days costs no more than before.
-  `IDLE_AFTER=0s` means it always counts as in use.
+  Forgejo sends no webhook when a job starts, so a repository with a job still
+  waiting or running, on a pull request or its default branch, is read by turns,
+  the longest unread first. A commit status that is pending with no job behind
+  it backs off as above. This applies to a forge whose checks arrive by poll
+  alone and which has no request limit. A forge with check webhooks or a limited
+  budget keeps the gaps above. With nobody using the dashboard (`IDLE_AFTER`),
+  these back off too, so a job stuck in the queue for days costs no more than
+  before. `IDLE_AFTER=0s` means it always counts as in use.
 
-  The turns are per repository, not per pull request: one read covers every
-  pull request in it, and their own back-offs add none. Each forge gets at most
+  The turns are per repository, not per pull request or branch: one read covers
+  every pull request in it and its default branch, and their own back-offs add
+  none. Each forge gets at most
   ten such reads every `CI_POLL_INTERVAL`. At the default of one minute:
 
   | Repositories with unfinished jobs (N) | Each is read every       | Reads a minute       |
@@ -333,11 +334,13 @@ ones with GitHub's auto-merge armed. It asks less than it used to in three ways.
   waits longer than 15 minutes.
 
   A repo read is its open pull request and issue lists, about four requests for
-  each open pull request, and the default branch. One open pull request makes
-  six requests before the default branch. So up to 150 repositories the worst
-  case is 10 repo reads a minute, 14,400 a day: with one open pull request
-  each, 60 requests a minute and 86,400 a day, plus the default-branch reads.
-  Default-branch polls and webhooks are counted apart, as before.
+  each open pull request, and the default branch: its run list, its commit and
+  the jobs of each unfinished run. One open pull request makes six requests
+  before the default branch. So up to 150 repositories the worst case is 10 repo
+  reads a minute, 14,400 a day: with one open pull request each, 60 requests a
+  minute and 86,400 a day, plus the default-branch part of each read. Webhooks
+  are counted apart, as before, and so is the poll of a default branch with no
+  job waiting or running.
 - **No poll while the webhook is working.** A pull request is left out of the poll
   when its repo's webhook is confirmed to deliver check events (`check_run`)
   and a delivery for that pull request's own head commit arrived

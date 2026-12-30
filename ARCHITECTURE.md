@@ -293,9 +293,9 @@ One Go binary serves all of it. `web/` builds to static files that
   facts reach (`targeted_fetch.go`) when all can be named. Between refreshes
   the CI poll (`ci_poll.go`) reads unfinished pull requests, waiting longer
   while they read the same. Where a forge sends no check webhook and has no
-  request limit, repositories with unfinished jobs instead take turns while the
-  dashboard is in use, up to a per-forge number of reads each tick
-  (`job_poll.go`).
+  request limit, repositories with unfinished jobs, on a pull request or the
+  default branch, instead take turns while the dashboard is in use, up to a
+  per-forge number of reads each tick (`job_poll.go`).
   Every refresh changes the snapshot through one pure function, `apply` in
   `internal/dashboard/apply.go`, which is given what was read and the time and
   asks no forge, store or clock. News from an event or an action is meant to
