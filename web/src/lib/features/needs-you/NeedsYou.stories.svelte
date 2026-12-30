@@ -11,6 +11,7 @@
   import type { FailedDeployment } from "#lib/main-branches-deployed.js";
   import type {
     FailedScheduledRun,
+    InactiveSchedule,
     MissedRun,
   } from "#lib/main-branches-scheduled.js";
   import type { VulnerabilityReport } from "./vulnerability-reports.js";
@@ -113,6 +114,15 @@
     // A story reads no server, so it can't be told the connection may run it.
     runByHand: { available: false },
     hideId: `missed-${repo}`,
+  });
+
+  const inactiveSchedule = (repo: string): InactiveSchedule => ({
+    forge: "github",
+    fullName: repo,
+    workflow: "links.yml",
+    name: "Check for broken links",
+    url: "https://github.com/demo-org/website/actions/workflows/links.yml",
+    hideId: `inactive-${repo}`,
   });
 
   const runner = (name: string): OfflineRunner => ({
@@ -306,6 +316,11 @@
       missedRun("Check for broken links", "demo-org/website"),
     ],
   }}
+/>
+
+<Story
+  name="Schedules turned off"
+  args={{ alerts: [], inactive: [inactiveSchedule("demo-org/website")] }}
 />
 
 <Story name="Access changes" args={{ alerts: [], access: ACCESS }} />

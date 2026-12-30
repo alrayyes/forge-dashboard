@@ -12,6 +12,7 @@ import type { MainBranch } from '../../main-branches.js';
 import type { FailedDeployment } from '../../main-branches-deployed.js';
 import type {
   FailedScheduledRun,
+  InactiveSchedule,
   MissedRun,
 } from '../../main-branches-scheduled.js';
 import { resetScheduledHandRuns } from '../../scheduled-runs/scheduled-hand-run.svelte.js';
@@ -115,6 +116,7 @@ function draw(
     deployments?: FailedDeployment[];
     scheduled?: FailedScheduledRun[];
     missed?: MissedRun[];
+    inactive?: InactiveSchedule[];
     waitingRuns?: (runner: OfflineRunner) => number;
     mirrors?: PushMirror[];
     onSync?: (fullName: string) => Promise<PushMirrorSyncResult>;
@@ -1150,6 +1152,82 @@ for (const theme of ['light', 'dark']) {
       ],
     });
     await expect.element(runButton()).toBeInTheDocument();
+
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
+    const found = await axe.run(document.body, {
+      runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
+    });
+    expect(found.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+  });
+}
+
+const inactiveSchedule = (
+  over: Partial<InactiveSchedule> = {},
+): InactiveSchedule => ({
+  forge: 'github',
+  fullName: 'octo-demo/website',
+  workflow: 'links.yml',
+  name: 'Check for broken links',
+  url: 'https://forge.example/octo-demo/website/actions/workflows/links.yml',
+  hideId: 'inactive-links',
+  ...over,
+});
+
+test('a turned-off schedule says why and links the workflow', () => {
+  registerForgeCapabilities([
+    { forge: 'github', capabilities: { label: 'GitHub' } },
+  ]);
+  const el = draw([], [], [], { inactive: [inactiveSchedule()] });
+
+  expect(flat(el.querySelector('li p'))).toBe(
+    'Scheduled run of “Check for broken links” turned off by GitHub for octo-demo/website. No activity for 60 days. Turn it on again on GitHub.',
+  );
+  expect(el.querySelector('li')?.classList).toContain('needs-you-warned');
+  expect(links(el)).toEqual([
+    'Open workflow Check for broken links in octo-demo/website',
+  ]);
+  expect(runButton().query()).toBeNull();
+});
+
+test('turned-off schedules follow the missed ones, are counted and hide', async () => {
+  answerWorkflows(false);
+  const asked = recording();
+  const el = draw([], [], [access('public')], {
+    missed: [missedRun()],
+    inactive: [inactiveSchedule()],
+    ...asked,
+  });
+
+  expect(titles(el)[1]).toContain('turned off by github');
+  expect(el.querySelector('.needs-you-count')?.textContent).toBe('3');
+
+  await openMenu(
+    'More actions for turned-off schedule of Check for broken links in octo-demo/website',
+  );
+  await pick('Hide this');
+
+  expect(asked.hid[0]).toEqual([
+    [
+      expect.objectContaining({
+        kind: 'inactiveSchedule',
+        id: 'inactive-links',
+      }),
+    ],
+    undefined,
+  ]);
+});
+
+for (const theme of ['light', 'dark']) {
+  test(`a turned-off schedule fits 390px with no axe findings in ${theme}`, async () => {
+    await page.viewport(390, 800);
+    document.documentElement.setAttribute('data-theme', theme);
+    draw([], [], [], {
+      inactive: [
+        inactiveSchedule({
+          fullName: 'octo-demo/a-repository-with-a-rather-long-name',
+        }),
+      ],
+    });
 
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
     const found = await axe.run(document.body, {

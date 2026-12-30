@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import type { MainBranch } from './main-branches';
 import {
   failedScheduledRuns,
+  inactiveSchedules,
   missedScheduledRuns,
 } from './main-branches-scheduled';
 
@@ -116,5 +117,42 @@ describe('missed scheduled runs', () => {
     expect(
       missedScheduledRuns(rows(missed({ url: 'javascript:alert(1)' })))[0].url,
     ).toBeNull();
+  });
+});
+
+// Schedules GitHub turned off for inactivity (#9058).
+describe('inactive schedules', () => {
+  const rows = (url: string) => [
+    {
+      forge: 'github',
+      fullName: 'demo/web',
+      inactiveSchedules: [
+        {
+          workflow: 'links.yml',
+          name: 'Check for broken links',
+          url,
+          hideId: 'i1',
+        },
+      ],
+    } as unknown as MainBranch,
+  ];
+
+  test('lists one per workflow with its link', () => {
+    expect(inactiveSchedules(rows('https://example.com/links'))).toEqual([
+      {
+        forge: 'github',
+        fullName: 'demo/web',
+        workflow: 'links.yml',
+        name: 'Check for broken links',
+        url: 'https://example.com/links',
+        hideId: 'i1',
+        hidden: undefined,
+        hiddenUntil: undefined,
+      },
+    ]);
+  });
+
+  test('keeps a workflow link that is an http(s) address only', () => {
+    expect(inactiveSchedules(rows('javascript:alert(1)'))[0].url).toBeNull();
   });
 });

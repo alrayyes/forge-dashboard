@@ -54,8 +54,8 @@ The pages:
   runs** tab lists every scheduled workflow with its last and next run. With
   GitHub connected, a **Deployments** tab lists every environment with what is
   live, failed or waiting. A scheduled workflow whose last run failed, or that
-  stopped starting runs, shows under **Needs you**, and the API and MCP server
-  report it too.
+  stopped starting runs, or that GitHub turned off, shows under **Needs you**,
+  and the API and MCP server report it too.
 - **Pull requests**. Open pull requests across both forges, with CI status,
   filters, sorting, and an update-all action. A row someone else wrote is marked
   "Outside contributor" or "First-time contributor", and so is its details
@@ -240,7 +240,9 @@ notifications; it caches nothing. To turn them on, see
   this needs the webhook.
   **Rerun failed checks**, here and on the Scheduled runs tab, reruns the run's
   failed jobs, as can the API and an AI client. See
-  [Failed scheduled runs under Needs you](docs/failed-scheduled-runs-under-needs-you.md).
+  [Failed scheduled runs under Needs you](docs/failed-scheduled-runs-under-needs-you.md)
+  and
+  [Schedules turned off under Needs you](docs/schedules-turned-off-under-needs-you.md).
 - **Scheduled workflows.** The server keeps every scheduled workflow with its
   `cron` lines, last scheduled run and next run time, webhook or not, and serves
   them at `GET /api/v1/scheduled-workflows` and to an AI client. It says when a
@@ -249,10 +251,10 @@ notifications; it caches nothing. To turn them on, see
   scheduled run starts. It sends no notification for that. For such a workflow,
   and one with no scheduled run yet, it also says whether you can run it by
   hand, and shows the newest run you started. A schedule GitHub turned off after
-  60 days without activity is in that count too, until you hide it or turn the
-  workflow on again. One turned off by hand or in a fork isn't. The **Scheduled
-  runs** tab of the Branches page shows the list, and runs such a workflow from
-  its row. See
+  60 days without activity is listed there too, with **Open workflow**, until
+  you hide it or turn the workflow on again. One turned off by hand or in a
+  fork isn't. The **Scheduled runs** tab of the Branches page shows the list,
+  and runs such a workflow from its row. See
   [Read the Scheduled runs tab](docs/read-the-scheduled-runs-tab.md).
 - **Hide what you've seen.** Hide one line under **Needs you**, all of a kind or
   the lot, for good or for 7 days, and restore it later. See

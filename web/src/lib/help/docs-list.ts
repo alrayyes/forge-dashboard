@@ -471,6 +471,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'understand',
   },
   {
+    slug: 'schedules-turned-off-under-needs-you',
+    title: 'Schedules turned off under Needs you',
+    description: 'Why the line shows, and when it goes.',
+    group: 'understand',
+  },
+  {
     slug: 'offline-runners-under-needs-you',
     title: 'Offline runners under Needs you',
     description:

@@ -56,6 +56,7 @@ say.
   import type { FailedDeployment } from "#lib/main-branches-deployed.js";
   import type {
     FailedScheduledRun,
+    InactiveSchedule,
     MissedRun,
   } from "#lib/main-branches-scheduled.js";
   import { acceptedText } from "#lib/run-workflow.js";
@@ -84,7 +85,7 @@ say.
 
   // `ago` words an age the way the rows below do. Leaked secrets come first,
   // then vulnerability reports, offline runners, failed deployments, failed
-  // scheduled runs, missed ones, access changes, failing push mirrors, the runs
+  // scheduled runs, missed ones, schedules GitHub turned off, access changes, failing push mirrors, the runs
   // waiting for approval, the forge
   // notifications that need the account and, last, the access tokens about to
   // expire, each as the server ordered them. `onhide`
@@ -100,6 +101,7 @@ say.
     deployments = [],
     scheduled = [],
     missed = [],
+    inactive = [],
     waitingRuns = () => 0,
     access = [],
     mirrors = [],
@@ -134,6 +136,7 @@ say.
     deployments?: FailedDeployment[];
     scheduled?: FailedScheduledRun[];
     missed?: MissedRun[];
+    inactive?: InactiveSchedule[];
     // How many runs wait for a runner that has nothing else online.
     waitingRuns?: (runner: OfflineRunner) => number;
     access?: AccessChange[];
@@ -507,6 +510,7 @@ say.
     | { kind: "deployment"; key: string; deployment: FailedDeployment }
     | { kind: "scheduled"; key: string; run: FailedScheduledRun }
     | { kind: "missed"; key: string; run: MissedRun }
+    | { kind: "inactive"; key: string; schedule: InactiveSchedule }
     | { kind: "access"; key: string; change: AccessChange }
     | { kind: "mirror"; key: string; mirror: PushMirror }
     | { kind: "notification"; key: string; notification: ForgeNotification }
@@ -541,6 +545,11 @@ say.
       kind: "missed" as const,
       key: `missed:${run.forge}:${run.fullName}/${run.workflow}`,
       run,
+    })),
+    ...inactive.map((schedule) => ({
+      kind: "inactive" as const,
+      key: `inactive:${schedule.forge}:${schedule.fullName}/${schedule.workflow}`,
+      schedule,
     })),
     ...access.map((change) => ({
       kind: "access" as const,
@@ -714,6 +723,12 @@ say.
           line.run,
           `missed scheduled run of ${line.run.name} in ${line.run.fullName}`,
         ];
+      case "inactive":
+        return [
+          "inactiveSchedule",
+          line.schedule,
+          `turned-off schedule of ${line.schedule.name} in ${line.schedule.fullName}`,
+        ];
       case "access":
         return ["accessChange", line.change, what(line.change)];
       case "mirror":
@@ -791,7 +806,8 @@ say.
       return line.notification.isPullRequest ? "pull" : "issue";
     return line.kind === "deployment" ||
       line.kind === "scheduled" ||
-      line.kind === "missed"
+      line.kind === "missed" ||
+      line.kind === "inactive"
       ? "branch"
       : "repo";
   };
@@ -819,6 +835,7 @@ say.
     deployment: "main-branches",
     scheduled: "main-branches",
     missed: "main-branches",
+    inactive: "main-branches",
     token: "access-tokens",
   };
   // A pull request's wait comes with the board's pull requests, a branch's with
@@ -1016,6 +1033,7 @@ say.
         line.kind === "notification" ||
         line.kind === "token" ||
         line.kind === "missed" ||
+        line.kind === "inactive" ||
         line.kind === "approval",
     }}
     data-approval={line.kind === "approval" ? line.key : undefined}
@@ -1035,7 +1053,7 @@ say.
         {:else if line.kind === "deployment"}
           <circle cx="8" cy="8" r="6" />
           <path d="M5.5 5.5l5 5M10.5 5.5l-5 5" />
-        {:else if line.kind === "scheduled" || line.kind === "missed" || line.kind === "token"}
+        {:else if line.kind === "scheduled" || line.kind === "missed" || line.kind === "inactive" || line.kind === "token"}
           <circle cx="8" cy="8" r="6" />
           <path d="M8 4.5V8l2.5 1.5" />
         {:else if line.kind === "runner"}
@@ -1138,6 +1156,15 @@ say.
           {flow.busy ? "Copying" : flow.status}
         </span>
         <span class="needs-you-said" role="status">{rerunWords(line.run)}</span>
+      </p>
+    {:else if line.kind === "inactive"}
+      {const forge = $derived(forgeLabelOf(line.schedule.forge))}
+      <p>
+        <strong>
+          Scheduled run of “{line.schedule.name}” turned off by {forge} for {line
+            .schedule.fullName}.
+        </strong>
+        No activity for 60 days. Turn it on again on {forge}.
       </p>
     {:else if line.kind === "missed"}
       <p>
@@ -1337,6 +1364,15 @@ say.
           <a href={run.url} target="_blank" rel="noopener noreferrer">
             Open workflow
             <span class="sr-only">{run.name} in {run.fullName}</span>
+          </a>
+        {/if}
+      {:else if line.kind === "inactive"}
+        {#if line.schedule.url}
+          <a href={line.schedule.url} target="_blank" rel="noopener noreferrer">
+            Open workflow
+            <span class="sr-only">
+              {line.schedule.name} in {line.schedule.fullName}
+            </span>
           </a>
         {/if}
       {:else if line.kind === "access"}

@@ -7,7 +7,9 @@ with one line each for:
 - [leaked secrets and vulnerability reports](leaked-secrets-under-needs-you.md)
 - [offline runners](offline-runners-under-needs-you.md)
 - failed [deployments](read-the-deployed-line.md), and
-  [failed or missed scheduled runs](failed-scheduled-runs-under-needs-you.md)
+  [scheduled runs](failed-scheduled-runs-under-needs-you.md) that failed or were
+  missed
+- [schedules GitHub turned off](schedules-turned-off-under-needs-you.md)
 - [new access](review-new-access.md) to a repository
 - [failing push mirrors](failing-push-mirrors-under-needs-you.md)
 - [mentions, assignments, and review requests](mentions-and-review-requests-under-needs-you.md)
@@ -19,8 +21,6 @@ with an exclamation mark when something is broken or exposed, and amber when
 every line is a person asking for you or a token running out. With nothing open
 there is no number. Above 99 it reads 99+.
 
-Schedules GitHub turned off are counted, not listed yet.
-
 ## Marks on rows
 
 A row elsewhere that waits for you carries one chip with a bell and the reason.
@@ -31,8 +31,8 @@ A row elsewhere that waits for you carries one chip with a bell and the reason.
   Forgejo only, and need
   [notifications](mentions-and-review-requests-under-needs-you.md#turn-it-on) on.
 - On **Branches**, a red chip says a deployment or a scheduled run failed, an
-  amber one that a scheduled run was missed or something waits for your
-  approval.
+  amber one that a scheduled run was missed or turned off, or something waits
+  for your approval.
 
 A screen reader adds "(needs you)". The mark goes when its line goes or you hide
 it. If a later read fails, the marks from the last good one stay. Closed issues
