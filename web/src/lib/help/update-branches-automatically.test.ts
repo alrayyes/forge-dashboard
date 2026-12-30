@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { autoUpdateBadge } from '#lib/auto-update.js';
+import { autoUpdateBadge, autoUpdateControl } from '#lib/auto-update.js';
 import { replacementsFor, USER_DOCS } from './docs-list';
 
 // "Update branches automatically" quotes the pop-up switch and the row marker.
@@ -37,6 +37,11 @@ describe('the Update branches automatically page', () => {
     const off = { enabled: false, source: 'pullRequest' } as never;
     expect(flat).toContain(`**${autoUpdateBadge(on)}**`);
     expect(flat).toContain(`**${autoUpdateBadge(off)}**`);
+  });
+
+  test('quotes the line the row prints', () => {
+    const on = { enabled: true, source: 'autoMerge' } as never;
+    expect(flat).toContain(`**${autoUpdateControl(on)?.rowReason}**`);
   });
 
   test('names the repository switches', () => {

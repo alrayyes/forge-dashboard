@@ -67,6 +67,8 @@ export type AutoUpdateOffer = {
   unavailable?: string;
   /** The id of the line that says why, where one line covers every row. */
   describedBy?: string;
+  /** Printed under the switches: why it is on, where auto-merge turned it on. */
+  reason?: string;
   /** Sets it to where the press is taking it. */
   press(to: boolean): void;
 };

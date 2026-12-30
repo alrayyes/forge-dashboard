@@ -207,7 +207,7 @@ values.
         aria-haspopup="dialog"
         aria-label={`Approve held runs of ${item.repo}#${item.number}`}
         onclick={(event) => ci.onopen?.(event.currentTarget)}>Approve</button
-      >{/if}</div>{/if}{#if closeLock}<span
+      >{/if}</div>{/if}{#if autoUpdate?.reason}<p class="auto-update-reason">{autoUpdate.reason}</p>{/if}{#if closeLock}<span
       class="row-lock-cue row-action-note"
     >
       <span class="row-action-note-reason">Close locked</span
@@ -246,6 +246,28 @@ values.
     gap: 6px;
     flex-wrap: wrap;
     justify-content: flex-end;
+  }
+  /* A line of its own under the switches, ending where they do (#9152). It
+     goes as soon as the switch is pressed off, before the write has landed. */
+  .auto-update-reason {
+    flex: 1 0 100%;
+    min-width: 0;
+    margin: 0;
+    text-align: end;
+    font-size: 0.75rem;
+    color: var(--ink-2);
+    overflow-wrap: anywhere;
+  }
+  .row-action-bar:has(> :global(.row-action-auto-update[aria-checked="false"]))
+    + .auto-update-reason {
+    display: none;
+  }
+  /* Past a card's width the switches' 44px targets reach into the space
+     below them, so the line starts that much lower. */
+  @media (width > 760px) {
+    .auto-update-reason {
+      margin-top: 9px;
+    }
   }
   /* The reason comes from the forge; a long unbroken one wraps in the cue
      instead of pushing the row wider. */

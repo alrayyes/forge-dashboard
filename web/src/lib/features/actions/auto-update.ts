@@ -231,6 +231,7 @@ export function createAutoUpdate(page: {
       title: control.keptBy ? undefined : control.note,
       describedBy: control.keptBy ? PAGE_LINE_ID : undefined,
       unavailable: control.disabled ? control.note : undefined,
+      reason: control.rowReason,
       press: (to) => void doSetAutoUpdate(item, to),
     };
   }

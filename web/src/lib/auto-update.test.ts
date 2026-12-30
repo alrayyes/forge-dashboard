@@ -121,6 +121,18 @@ test('auto-merge turning it on is named as the reason (#7082)', () => {
   );
 });
 
+test('only auto-merge turning it on has words for the row', () => {
+  const on = { enabled: true, source: 'autoMerge' as const };
+  expect(autoUpdateControl(state(on))?.rowReason).toBe(
+    'On because auto-merge is set',
+  );
+  for (const source of ['repo', 'pullRequest', 'page'] as const) {
+    expect(
+      autoUpdateControl(state({ enabled: true, source }))?.rowReason,
+    ).toBeUndefined();
+  }
+});
+
 test('a failed update gives its reason under the switch (#7082)', () => {
   const control = autoUpdateControl(
     state({
