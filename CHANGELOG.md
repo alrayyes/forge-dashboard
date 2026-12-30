@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.57.0](https://github.com/alrayyes/forge-dashboard/compare/v26.56.1...v26.57.0) (2026-12-30)
+
+
+### Features
+
+* **web:** list missed scheduled runs on the Needs you page ([#9136](https://github.com/alrayyes/forge-dashboard/issues/9136)) ([5e43163](https://github.com/alrayyes/forge-dashboard/commit/5e43163c25cd21c567d20ec91cfd4b783b4a3b7f))
+
 ## [26.56.1](https://github.com/alrayyes/forge-dashboard/compare/v26.56.0...v26.56.1) (2026-12-30)
 
 
