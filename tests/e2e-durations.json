@@ -251,7 +251,7 @@
   "pull-request-rows-live.spec.ts": 21.157,
   "pull-request-update-branch.spec.ts": 8.418,
   "pulls-dialog-close-fallback.spec.ts": 2.897,
-  "queued-action-feedback.spec.ts": 21.483,
+  "queued-action-feedback.spec.ts": 1.763,
   "queued-for-reset.spec.ts": 10.158,
   "quiet-restart.spec.ts": 3.013,
   "rate-limit-actions.spec.ts": 0.847,
