@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.58.1](https://github.com/alrayyes/forge-dashboard/compare/v26.58.0...v26.58.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* allow GitHub a day before calling a scheduled run missed ([#9157](https://github.com/alrayyes/forge-dashboard/issues/9157)) ([eccee4a](https://github.com/alrayyes/forge-dashboard/commit/eccee4a2fc4bbb75b356af9d3574317d85032979))
+
 ## [26.58.0](https://github.com/alrayyes/forge-dashboard/compare/v26.57.0...v26.58.0) (2026-12-30)
 
 
