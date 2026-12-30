@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.65.3](https://github.com/alrayyes/forge-dashboard/compare/v26.65.2...v26.65.3) (2026-12-30)
+
+
+### Bug Fixes
+
+* **web:** follow an advisory description a refresh changes ([#9192](https://github.com/alrayyes/forge-dashboard/issues/9192)) ([9487f81](https://github.com/alrayyes/forge-dashboard/commit/9487f819cfe7241fde3608a4a933a2cf05d9e2d4))
+
 ## [26.65.2](https://github.com/alrayyes/forge-dashboard/compare/v26.65.1...v26.65.2) (2026-12-30)
 
 
