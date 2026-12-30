@@ -66,7 +66,7 @@ dependabot-stale-actions-layout.spec.ts,4.189,1,1,A,web/src/lib/features/actions
 deployment-run-checks.spec.ts,,2,1,A,web/src/lib/deployments/deployment-run-checks.test.ts,0.0
 details-kept-current.spec.ts,6.346,2,2,A,,0.0
 details-phone-sheet.spec.ts,6.862,2,2,A,,0.0
-dialog-patches-in-place.spec.ts,16.147,4,1,C,,12.1
+dialog-patches-in-place.spec.ts,5.4,1,1,A,,0.0
 dialog-scroll-lock.spec.ts,4.233,3,3,A,,0.0
 earlier-data-once.spec.ts,16.877,11,7,A,web/src/lib/earlier-data.test.ts,6.1
 empty-filter-message.spec.ts,13.888,7,7,A,,0.0
