@@ -309,7 +309,6 @@ settings-github-app-replace.spec.ts,3.8,2,2,A,,0.0
 settings-github-app.spec.ts,29.389,10,8,A,,5.9
 settings-groups.spec.ts,41.229,9,7,A,web/src/lib/settings-groups.test.ts,9.2
 settings-ignore-counts.spec.ts,4.144,8,2,C,,3.1
-settings-ignore-issues.spec.ts,15.653,2,0,C,web/src/lib/settings-ignore-issues.component.ts (proven),15.7
 settings-leave.spec.ts,1.192,2,0,C,web/src/lib/settings-leave.test.ts,1.2
 settings-mcp-help.spec.ts,11.13,3,2,A,,3.7
 settings-repositories-clear-filters.spec.ts,10.776,4,4,A,,0.0

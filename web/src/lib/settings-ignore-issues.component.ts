@@ -4,9 +4,10 @@
 // https://github.com/alrayyes/forge-dashboard/issues/1630
 //
 // Moved from tests/settings-ignore-issues.spec.ts (#5931): the real Settings
-// page over a stand-in server, so nothing here needs the binary. The two tests
-// that reload the page stay there. The harness gives the test bodies the part
-// of Playwright's API they were written in.
+// page over a stand-in server, so nothing here needs the binary. A reload is the
+// page mounted again, which reads the settings from the stand-in as before. The
+// harness gives the test bodies the part of Playwright's API they were written
+// in.
 
 import { beforeEach } from 'vitest';
 import { settingsBody } from '../../../tests/settings-body-helper';
@@ -127,6 +128,44 @@ async function addPattern(page: Page, text: string) {
 }
 
 test.describe('Settings: Issues (#1630)', () => {
+  test('adds a trimmed pattern, saves it on Add, and brings it back on a reload', async ({
+    page,
+  }) => {
+    const server = await standInSettings(page);
+    await page.goto('/settings.html#behaviour');
+    await addPattern(page, '  ^Weekly report  ');
+    await expect(entries(page)).toHaveCount(1);
+    await expect(entries(page).first()).toContainText('^Weekly report');
+    await expect(pattern(page)).toHaveValue('');
+    await expect(
+      page.getByRole('button', { name: 'Remove ^Weekly report' }),
+    ).toBeVisible();
+    await expect(section(page).locator('#ignored-titles-empty')).toBeHidden();
+
+    await expect(status(page)).toHaveText('Saved.');
+    expect(server.puts).toEqual([{ ignoredTitles: ['^Weekly report'] }]);
+    expect(server.stored.ignoredTitles).toEqual(['^Weekly report']);
+
+    // A reload: the page again, which reads the settings from the start.
+    await page.goto('/settings.html#behaviour');
+    await expect(entries(page)).toHaveCount(1);
+    await expect(entries(page).first()).toContainText('^Weekly report');
+  });
+
+  test('shows the Dependency Dashboard checkbox state and saves it', async ({
+    page,
+  }) => {
+    const server = await standInSettings(page);
+    await page.goto('/settings.html#behaviour');
+    await hideBox(page).check();
+    await expect(status(page)).toHaveText('Saved.');
+    expect(server.puts).toEqual([{ hideDependencyDashboard: true }]);
+    expect(server.stored.hideDependencyDashboard).toBe(true);
+    // A reload: the page again, which reads the settings from the start.
+    await page.goto('/settings.html#behaviour');
+    await expect(hideBox(page)).toBeChecked();
+  });
+
   test('has a labelled section with the checkbox, an empty state, and the syntax note', async ({
     page,
   }) => {

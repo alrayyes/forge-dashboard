@@ -690,6 +690,10 @@ One ticket per group, each doing moves with its own mutation proof:
   by its title itself, since the harness has no `filter({ has })`. Only the
   app's header and footer are no longer around the page, so the axe check covers
   the page alone.
+- The move of the rest of `settings-ignore-issues`: the two tests that reload
+  the page are in `web/src/lib/settings-ignore-issues.component.ts`, and the
+  spec is deleted. A reload there mounts the page again, which reads the
+  settings from the stand-in server as the reload did.
 
 ## Mocks match the spec
 
