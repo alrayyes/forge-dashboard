@@ -858,9 +858,12 @@ removed and added again counts as new.
 
 Forgejo sends no webhook when a finished run is rerun or when its jobs move.
 So the CI poll reads a Forgejo row again while a job on it is running or
-queued, and for ten minutes after its run finished. A row that reads the same
-waits longer before the next read, and once the ten minutes pass the row is
-left to the next full refresh. GitHub rows are left to its check events.
+queued, and for ten minutes after its run finished. A row with no job running
+or queued that reads the same waits longer before the next read, and once the
+ten minutes pass the row is left to the next full refresh. Rows with
+unfinished jobs are read by turns while the dashboard is in use, see
+[the forge request budget](forge-request-budget.md). GitHub rows are left
+to its check events.
 
 ### Watching jobs
 

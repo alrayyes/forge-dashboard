@@ -45,6 +45,16 @@ func TestReadsJobsEveryPoll_FollowsTheCapabilities(t *testing.T) {
 	assert.False(t, readsJobsEveryPoll("nope"))
 }
 
+func TestJobRepos_LeavesALimitedForgesBranchesAlone(t *testing.T) {
+	// Not parallel: it edits the shared table.
+	limited := Forge("limitedforge")
+	withForge(t, limited, ForgeCapabilities{RateLimitKind: RateLimitKindLimited})
+
+	branches := []MainBranch{{Forge: limited, FullName: "o/r", Checks: CheckCounts{Running: 1}}}
+
+	assert.Empty(t, jobRepos(nil, branches))
+}
+
 type hookedSource struct{ forge Forge }
 
 func (s hookedSource) Fetch(context.Context) Result { return Result{} }
