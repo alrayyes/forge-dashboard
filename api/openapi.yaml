@@ -12999,6 +12999,15 @@ components:
             is held for approval, and when the forge does not say which waits
             are queued. `ci` is unchanged beside it. Always sent; a client that
             may talk to an older server reads a missing one as false.
+        failingCi:
+          type: boolean
+          description: |
+            The same fact as `PullRequest.failingCi`: true when `ci` reads
+            `failure` and the cause isn't only a run held for approval. A
+            client says the failure rather than "waiting for approval" while it
+            is true, even with `awaitingWorkflowApproval` also true. Always
+            sent; a client that may talk to an older server, which can't say,
+            keeps showing the held run.
 
     Person:
       type: object

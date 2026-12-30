@@ -249,6 +249,9 @@ type linkedPullRequest struct {
 	ChecksIncomplete bool `json:"checksIncomplete"`
 	// QueuedOnly is the pull request's own queuedOnly fact (#6660).
 	QueuedOnly bool `json:"queuedOnly"`
+	// FailingCI is the pull request's own failingCi fact, so a pill says the
+	// failure beside a held run as the row does (#9196).
+	FailingCI bool `json:"failingCi"`
 	// Title is the pull request's title, for the pill's hover text (#4326).
 	Title string `json:"title,omitempty"`
 }
@@ -288,6 +291,7 @@ func (b boardSettings) pullRequestPills(prs []dashboard.PullRequest) []linkedPul
 			AwaitingWorkflowApproval: pr.AwaitingWorkflowApproval,
 			ChecksIncomplete:         pr.ChecksIncomplete,
 			QueuedOnly:               dashboard.IsQueuedOnly(pr),
+			FailingCI:                dashboard.IsFailingCI(pr),
 			PageURL:                  pullRequestPage(dashboard.KindOf(pr, b.renovateAuthors)) + "?pr=" + string(pr.Forge) + "/" + pr.Repo + "/" + strconv.Itoa(pr.Number),
 		})
 	}

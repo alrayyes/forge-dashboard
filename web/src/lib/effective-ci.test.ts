@@ -48,6 +48,16 @@ describe('effectiveCi without a fold', () => {
     );
   });
 
+  test('is not awaiting when something failed beside the held run', () => {
+    const item = {
+      ci: 'failure',
+      failingCi: true,
+      runAwaitingApproval: 'waiting',
+    };
+
+    expect(effectiveCi(item, null).awaiting).toBe(false);
+  });
+
   test('is awaiting when the server says the run waits', () => {
     expect(
       effectiveCi({ ci: 'failure', runAwaitingApproval: 'waiting' }, null)
@@ -70,7 +80,7 @@ describe('effectiveCi with a fold', () => {
     expect(got.queuedOnly).toBe(false);
   });
 
-  test('a held run beside a failed job still fails', () => {
+  test('a held run beside a failed job still fails, not awaiting', () => {
     const f = fold('failure', {
       awaiting: true,
       counts: { ...jobs, failed: 1, held: 1 },
@@ -78,7 +88,7 @@ describe('effectiveCi with a fold', () => {
 
     expect(effectiveCi({ ci: 'pending' }, f)).toMatchObject({
       status: 'failure',
-      awaiting: true,
+      awaiting: false,
       failing: true,
     });
   });
