@@ -81,6 +81,8 @@ type boardDigest struct {
 	scheduled string
 	// needsLines is which lines the Needs you lists have.
 	needsLines string
+	// milestoneList is what the milestones list says.
+	milestoneList string
 
 	boardOnce sync.Once
 	boardMsg  streamEvent
@@ -97,7 +99,7 @@ func (d *boardDigest) boardMessage() streamEvent {
 }
 
 func digestOf(r dashboardResponse) *boardDigest {
-	d := &boardDigest{resp: r, scheduled: scheduledFingerprint(r.MainBranches.Branches), needsLines: r.needsLines}
+	d := &boardDigest{resp: r, scheduled: scheduledFingerprint(r.MainBranches.Branches), needsLines: r.needsLines, milestoneList: r.CountsByKind.milestoneList}
 	add := func(id, full subjectEvent, data any) {
 		raw, _ := json.Marshal(data)
 		key := fmt.Sprintf("%s|%s|%s|%s|%d", id.Kind, id.Forge, id.Repo, id.Branch, numberOf(id))

@@ -41,7 +41,7 @@ func TestLoadBoardSettings_EveryFailedReadIsADegradedEventOfItsOwn(t *testing.T)
 
 	loadBoardSettings(t.Context(), deps)
 	loadIssueFilter(t.Context(), deps)
-	openMilestoneCount(t.Context(), deps, dashboard.Snapshot{}, nil)
+	milestonesSeen(t.Context(), deps, dashboard.Snapshot{}, nil)
 
 	subjects := make([]string, 0, len(sink.got))
 	for _, e := range sink.got {

@@ -7115,7 +7115,14 @@ paths:
             failed or missed scheduled runs or inactive schedules the rows list
             change; the changed rows
             follow as `subject` events, so GET /api/v1/main-branches needn't be
-            read for them.
+            read for them. A named `milestones` event carries an empty
+            `MilestonesEvent`: ask GET /api/v1/milestones again. It is sent
+            when what that list says changed, whether by a `milestone`
+            delivery, a re-read after an issue delivery, a close or reopen made
+            here, a timed read or a repository being ignored, and when the list
+            stops or starts `filling`. A read that finds nothing new sends
+            nothing. The first snapshot comes with no such event, so a client
+            that reconnects reads the list itself.
           content:
             text/event-stream:
               schema:
@@ -7126,6 +7133,7 @@ paths:
                   - $ref: "#/components/schemas/RunEvent"
                   - $ref: "#/components/schemas/RestartingEvent"
                   - $ref: "#/components/schemas/NeedsYouEvent"
+                  - $ref: "#/components/schemas/MilestonesEvent"
         "401":
           description: No valid session cookie was presented.
           content:
@@ -14166,6 +14174,14 @@ components:
         Needs you changed, such as the secret scanning alerts, the vulnerability
         reports, the push mirrors, the access changes, the failed and missed scheduled runs or the inactive schedules. It is empty, so the stream holds
         nothing about any of them.
+      type: object
+      additionalProperties: false
+
+    MilestonesEvent:
+      description: |
+        The `data` of a `milestones` event on the dashboard stream: what GET
+        /api/v1/milestones lists changed. It is empty, so the stream holds
+        nothing about any milestone.
       type: object
       additionalProperties: false
 

@@ -195,6 +195,10 @@ func (a *Aggregator) RereadMilestonesOlderThan(ctx context.Context, store Milest
 		defer stop()
 		defer close(finished)
 		batch.run(due)
+		// Others watching hear of what this visit read.
+		if batch.read > 0 {
+			a.Republish()
+		}
 	}()
 	select {
 	case <-finished:

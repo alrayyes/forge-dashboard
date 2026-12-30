@@ -99,6 +99,22 @@ type subjectFeed struct {
 	scheduled string
 	// needsLines is the Needs you lines of the snapshot last written.
 	needsLines string
+	// milestoneList is what the milestones list of the snapshot last written
+	// said.
+	milestoneList string
+}
+
+// milestonesMoved reports whether a connection that has had its first snapshot
+// has another milestones list than it did. An empty list is one that couldn't
+// be read, which is no change. Like needsYou, it comes before apply.
+func (f *subjectFeed) milestonesMoved(list string) bool {
+	if list == "" {
+		return false
+	}
+	moved := f.primed && f.milestoneList != "" && f.milestoneList != list
+	f.milestoneList = list
+
+	return moved
 }
 
 // scheduledMoved reports whether a connection that has had its first snapshot

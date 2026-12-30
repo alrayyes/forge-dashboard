@@ -2,39 +2,64 @@ package api
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/settings"
 )
 
-// openMilestoneCount counts the open milestones the Milestones page lists, from
-// the stored ones, so it costs a forge nothing. It is nil when there is no
-// number to give: the store can't be read, or none is known while some
-// repository is still unread, where a zero would be a guess.
-func openMilestoneCount(ctx context.Context, deps Deps, snap dashboard.Snapshot, ignored map[string]settings.IgnoreScope) *issueCount {
+// milestonesSeen reads the stored milestones once, so it costs a forge nothing,
+// and answers two things about the ones the Milestones page lists.
+//
+// open is how many are open. It is nil when there is no number to give: the
+// store can't be read, or none is known while some repository is still unread,
+// where a zero would be a guess.
+//
+// list is a fingerprint of what the list says, for the stream to compare. It is
+// empty when the store can't be read, which says nothing about the list.
+func milestonesSeen(ctx context.Context, deps Deps, snap dashboard.Snapshot, ignored map[string]settings.IgnoreScope) (open *issueCount, list string) {
 	stored, err := deps.SettingsStore.Milestones(ctx)
 	if err != nil {
 		deps.degrade(ctx, "could not load milestones for dashboard response", degradedMilestones, err)
 
-		return nil
+		return nil, ""
 	}
 	reads, err := deps.SettingsStore.MilestoneReads(ctx)
 	if err != nil {
 		deps.degrade(ctx, "could not load milestone reads for dashboard response", degradedMilestones, err)
 
-		return nil
+		return nil, ""
 	}
 
 	shown := shownRepos(snap, ignored)
+	listed := []listedMilestone{}
 	count := issueCount{}
 	for _, m := range stored {
-		if m.State == dashboard.MilestoneOpen && shown(m.Forge, m.Repo) {
+		if !shown(m.Forge, m.Repo) {
+			continue
+		}
+		listed = append(listed, listMilestoneOf(m))
+		if m.State == dashboard.MilestoneOpen {
 			count.Total++
 		}
 	}
-	if count.Total == 0 && milestonesFilling(snap, reads, shown) {
-		return nil
+	filling := milestonesFilling(snap, reads, shown)
+	list = milestoneFingerprint(listed, filling)
+	if count.Total == 0 && filling {
+		return nil, list
 	}
 
-	return &count
+	return &count, list
+}
+
+// milestoneFingerprint is what the list says: its milestones, and whether some
+// are still to come. When each repository was last read is left out, so a read
+// that found nothing new changes nothing.
+func milestoneFingerprint(listed []listedMilestone, filling bool) string {
+	data, _ := json.Marshal(milestonesReply{Milestones: listed, Filling: filling})
+	sum := sha256.Sum256(data)
+
+	return hex.EncodeToString(sum[:])
 }
