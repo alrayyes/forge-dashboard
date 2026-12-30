@@ -44,6 +44,8 @@ export function createMilestonesList({
   let shown = $state.raw<{ query: MilestoneQuery; read: Ready } | null>(null);
   let asked = 0;
   let kept: KeptRow[] = [];
+  // The last read failed, so what is on screen may be old.
+  let stale = false;
   // What was last closed or reopened, what the forge last refused, and the
   // query on the page when it was said: a change of filter is done with both.
   let done = $state('');
@@ -106,6 +108,7 @@ export function createMilestonesList({
     const wanted = query();
     const read = await readMilestones(wanted);
     if (mine !== asked) return;
+    stale = read.kind !== 'ready' && read.kind !== 'signed-out';
     if (read.kind === 'ready') take(wanted, read);
     else if (read.kind === 'signed-out') phase = 'signed-out';
     else failed(wanted, read.message);
@@ -164,6 +167,9 @@ export function createMilestonesList({
     },
     get shown() {
       return shown;
+    },
+    get stale() {
+      return stale;
     },
     get done() {
       return done;
