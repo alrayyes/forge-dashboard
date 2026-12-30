@@ -1,14 +1,51 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { type PillGroup, quickPill } from './quick-pills-helper';
-import { test } from './server-fixture';
+import { beforeEach } from 'vitest';
+import {
+  allowedActionsFixture,
+  installAllowedActionsStandIn,
+  outputFor,
+} from '../../../tests/allowed-actions-stand-in';
+import { dashboardBody } from '../../../tests/dashboard-body-helper';
+import capabilities from '../../../tests/generated/forge-capabilities.json';
+import {
+  quickPill as findPill,
+  type PillGroup,
+} from '../../../tests/quick-pills-helper';
+import {
+  AxeBuilder,
+  expect,
+  type Locator,
+  onHarness,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
 
 // An Out of date badge on every pull request that is behind its base, and a
 // quick filter that lists them. The page holds no rule of its own: the badge
 // and the filter both read the `behind` field the rows already carry, and a
 // pull request with nothing left to merge (`empty`) gets neither.
+//
+// Moved whole from tests/out-of-date-filter.spec.ts (#5931): the pull request
+// and Bots views only read what a stand-in server answers. The harness gives
+// the test bodies the part of Playwright's API they were written in. A reload
+// is a new mount over the same cookie and the stand-in's copy of the filters.
+
+// As tests/fixtures.ts does for every page: the fields a mocked pull request
+// leaves out, `outOfDate` among them, come from the server's generated table.
+beforeEach(() =>
+  installAllowedActionsStandIn(allowedActionsFixture, outputFor),
+);
+
+// The server's copy of the person's filters: what the page last sent.
+let saved: { pr?: { merge?: string } } = {};
+
+// `forge-health-helper` imports Playwright, so the entry is built here.
+const forgeHealth = (forge: keyof typeof capabilities.forges) => ({
+  forge,
+  reachable: true,
+  repoCount: 1,
+  capabilities: { ...capabilities.forges[forge] },
+});
 
 function makePR(number: number, overrides: Record<string, unknown> = {}) {
   return {
@@ -85,6 +122,11 @@ function mockDashboard(page: Page, pullRequests: unknown[]) {
   );
 }
 
+const quickPill = onHarness(findPill) as unknown as (
+  page: Page,
+  name: string,
+  group?: PillGroup,
+) => Locator;
 const pill = (page: Page, name: string, group?: PillGroup) =>
   quickPill(page, name, group);
 const rows = (page: Page) => page.locator('#pr-rows > .row');
@@ -92,9 +134,32 @@ const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
 test.describe('Out of date badge and quick filter', () => {
   test.beforeEach(async ({ page }) => {
-    // The live stream would push the server's own, newer snapshot over the
-    // mock, and the page drops the older one as stale.
-    await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
+    saved = {};
+    await page.addInitScript(() => {
+      // As tests/server-fixture.ts does: the filters start open.
+      localStorage.setItem('forge-board-filters-open', 'yes');
+      document.documentElement.setAttribute('data-filters-open', '');
+      // The live stream is refused: it errors and never opens.
+      window.EventSource = class extends EventTarget {
+        readyState = 2;
+        onerror: ((e: Event) => void) | null = null;
+        constructor() {
+          super();
+          setTimeout(() => {
+            const failure = new Event('error');
+            this.dispatchEvent(failure);
+            this.onerror?.(failure);
+          });
+        }
+        close() {}
+      } as unknown as typeof EventSource;
+    });
+    await page.route('**/api/v1/settings/filter-state', (route: Route) => {
+      if (route.request().method() !== 'PUT')
+        return route.fulfill({ json: saved });
+      saved = route.request().postDataJSON() as typeof saved;
+      return route.fulfill({ status: 204 });
+    });
   });
 
   test('a behind row has no pill, a live Update branch where it can act, and hidden words', async ({
@@ -170,14 +235,9 @@ test.describe('Out of date badge and quick filter', () => {
     await mockDashboard(page, PULLS);
     await page.goto('/pull-requests.html');
     await pill(page, 'Out of date').click();
-    await expect
-      .poll(async () => {
-        const resp = await page.request.get('/api/v1/settings/filter-state');
-        return (await resp.json())?.pr?.merge;
-      })
-      .toBe('out-of-date');
+    await expect.poll(() => saved.pr?.merge).toBe('out-of-date');
 
-    await page.reload();
+    await page.goto('/pull-requests.html');
     await expect(pill(page, 'Out of date')).toHaveAttribute(
       'aria-checked',
       'true',
