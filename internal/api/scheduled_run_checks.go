@@ -82,7 +82,7 @@ func readRunChecks(ctx context.Context, reader dashboard.RunChecksReader, src da
 		return nil, forgeLabel(forge) + " has no job list for this run. It may have expired.", nil
 	}
 	if err != nil {
-		warnReadFailed("scheduled run job list failed", src, owner, name, "forge", forge, "repo", fullName, "run", run.ID, "error", redactURLs(err))
+		warnReadFailed("run job list failed", src, owner, name, "forge", forge, "repo", fullName, "run", run.ID, "error", redactURLs(err))
 
 		return nil, "", runJobsFailure(err)
 	}

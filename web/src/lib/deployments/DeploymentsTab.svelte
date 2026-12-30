@@ -61,6 +61,8 @@ rows; the page owns the filters' saved copy, the live control and the read.
     versionOf,
     whenOf,
   } from "./deployments.js";
+  import { deploymentRunTarget } from "./deployment-run-checks.js";
+  import type { RunTarget } from "#lib/run-checks-source.js";
   import { heldRunOf, refusalOf } from "./row-approval.js";
   import { isApproved, RowApprovals } from "./row-approvals.svelte.js";
 
@@ -74,6 +76,7 @@ rows; the page owns the filters' saved copy, the live control and the read.
     forgeKinds,
     commitHash,
     live,
+    onchecks,
   }: {
     // Null until the dashboard has been read.
     branches: readonly DeploymentBranch[] | null;
@@ -87,6 +90,8 @@ rows; the page owns the filters' saved copy, the live control and the read.
     // The page's own, for the history window.
     commitHash: typeof CommitHash;
     live?: Snippet;
+    // Opens the checks of the run that made a deployment.
+    onchecks?: (target: RunTarget) => void;
   } = $props();
 
   // Follows what is saved, and takes the person's own choice until it changes.
@@ -148,6 +153,19 @@ rows; the page owns the filters' saved copy, the live control and the read.
 
   function clear() {
     change({ ...DEFAULT_DEPLOYMENT_FILTER, sort: filter.sort });
+  }
+
+  // A row whose deployment names no run has nothing to open.
+  function checksOpener(row: DeploymentRow) {
+    const { runId } = row.deployment;
+    if (!onchecks || !runId) return;
+    const latest = () =>
+      all.find((r) => r.key === row.key && r.deployment.runId === runId) ?? row;
+    return (opener: HTMLElement) =>
+      onchecks({
+        ...deploymentRunTarget({ row, runId, latest }),
+        opener,
+      });
   }
 
   let history = $state<ReturnType<typeof DeploymentHistoryDialog>>();
@@ -507,7 +525,10 @@ rows; the page owns the filters' saved copy, the live control and the read.
               {/if}
             </div>
             <div class="ci-slot mb-status">
-              <CiPill model={done ? APPROVED_PILL : pillOf(row.state)} />
+              <CiPill
+                model={done ? APPROVED_PILL : pillOf(row.state)}
+                onopen={checksOpener(row)}
+              />
             </div>
             <div class="dep-act">
               {#if !done && heldRunOf(row)}

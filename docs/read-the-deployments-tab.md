@@ -16,7 +16,8 @@ with Forgejo alone.
   date**. Nothing when that isn't known.
 - The deployment's address, if it has one. It opens in a new tab.
 - Who started it and when.
-- A status, and **Open run**, or **Open on GitHub** when there is no run.
+- A status, and **Open run**, or **Open on GitHub** when there is no run. With a
+  run, the status opens [its checks](open-a-deployments-checks.md).
 
 ## One environment's history
 

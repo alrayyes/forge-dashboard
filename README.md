@@ -53,10 +53,11 @@ The pages:
   the GitHub ones with merged work that isn't released yet. A **Scheduled
   runs** tab lists every scheduled workflow with its last and next run. With
   GitHub connected, a **Deployments** tab lists every environment with what is
-  live, failed or waiting, and an environment's name opens its recent
-  deployments. A scheduled workflow whose last run failed, or that stopped
-  starting runs, or that GitHub turned off, shows under **Needs you**, and the
-  API and MCP server report it too.
+  live, failed or waiting, an environment's name opens its recent deployments,
+  and a row's status opens the checks of the run that deployed. A scheduled
+  workflow whose last run failed, or that stopped starting runs, or that GitHub
+  turned off, shows under **Needs you**, and the API and MCP server report it
+  too.
 - **Pull requests**. Open pull requests across both forges, with CI status,
   filters, sorting, and an update-all action. A row someone else wrote is marked
   "Outside contributor" or "First-time contributor", and so is its details
@@ -440,6 +441,7 @@ checks it).
   [read its Scheduled runs tab](docs/read-the-scheduled-runs-tab.md),
   [open it from a branch row](docs/open-scheduled-runs-from-a-branch-row.md),
   [read its Deployments tab](docs/read-the-deployments-tab.md),
+  [open a deployment's checks](docs/open-a-deployments-checks.md),
   [approve from it](docs/approve-from-the-deployments-tab.md),
   [filter it](docs/filter-the-branches-page.md),
   [read the advisory dialog](docs/read-the-advisory-dialog.md),

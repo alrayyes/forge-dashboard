@@ -14,6 +14,7 @@ var mcpToolOperations = map[string]string{
 	"get_main_branches":             "getMainBranches",
 	"get_check_log":                 "getCheckLog",
 	"get_scheduled_run_failed_jobs": "getScheduledRunFailedJobs",
+	"get_deployment_run_checks":     "getDeploymentRunChecks",
 	"get_scheduled_run_checks":      "getScheduledRunChecks",
 	"get_scheduled_workflows":       "getScheduledWorkflows",
 	"get_repository_advisories":     "listAdvisories",
