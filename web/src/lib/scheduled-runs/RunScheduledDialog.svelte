@@ -102,10 +102,11 @@ long as it is mounted.
         chosen={row.workflow}
         locked
         oncancel={() => dialog.close()}
-        onstarted={() => dialog.close()}
+        onstarted={() => dialog?.close()}
         onsend={(name, ref) => {
           const answered = onsend(name, ref);
-          return (error) => answered(error, dialog.open);
+          // An answer can arrive after the close unmounted the dialog.
+          return (error) => answered(error, dialog?.open === true);
         }}
       />
     {/await}
