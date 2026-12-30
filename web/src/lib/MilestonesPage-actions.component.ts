@@ -2,6 +2,7 @@ import axe from 'axe-core';
 import { afterEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import { settled } from './animations-settled';
 import { CONFIRM_GUARD_MS } from './confirm-arm';
 import { AXE_TAGS } from './dialog-axe';
 import '../style.css';
@@ -204,16 +205,21 @@ test('a click on the question does not open the dialog', async () => {
   expect(document.querySelector('dialog[open]')).toBeNull();
 });
 
-const violations = async () =>
-  (await axe.run(document.body, { runOnly: AXE_TAGS })).violations.map(
-    (v) => `${v.id}: ${v.help}`,
-  );
+const violations = async () => {
+  await settled();
+  const found = await axe.run(document.body, { runOnly: AXE_TAGS });
+  return found.violations.map((v) => `${v.id}: ${v.help}`);
+};
 
 for (const scheme of ['light', 'dark']) {
   test(`axe finds nothing while asking, after closing and after a refusal, ${scheme}`, async () => {
     document.documentElement.setAttribute('data-theme', scheme);
     await open();
     await choose('Overdue one', 'Close milestone');
+    // axe skips an invisible button and fails a half faded one.
+    const confirm = button('Overdue one', 'Yes, close milestone').element();
+    await settled();
+    expect(getComputedStyle(confirm).opacity).toBe('1');
     expect(await violations()).toEqual([]);
     await pause();
     await userEvent.click(button('Overdue one', 'Yes, close milestone'));
