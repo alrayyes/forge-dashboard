@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS milestone_reads (
 	forge          TEXT NOT NULL,
 	repo_full_name TEXT NOT NULL,
 	read_at        TIMESTAMP,
+	listed_at      TIMESTAMP,
 	failed         INTEGER NOT NULL,
 	stale          INTEGER NOT NULL,
 	PRIMARY KEY (forge, repo_full_name)
@@ -92,8 +93,8 @@ func (s *Store) SaveMilestoneRead(ctx context.Context, forge dashboard.Forge, re
 	defer func() { _ = tx.Rollback() }()
 
 	res, err := tx.ExecContext(ctx,
-		`UPDATE milestone_reads SET read_at = ?, failed = 0 WHERE forge = ? AND repo_full_name = ?`,
-		at.UTC(), string(forge), repo)
+		`UPDATE milestone_reads SET read_at = ?, listed_at = ?, failed = 0 WHERE forge = ? AND repo_full_name = ?`,
+		at.UTC(), at.UTC(), string(forge), repo)
 	if err != nil {
 		return fmt.Errorf("save milestone read: %w", err)
 	}
@@ -311,7 +312,7 @@ func (s *Store) Milestones(ctx context.Context) ([]dashboard.RepoMilestone, erro
 // MilestoneReads returns where the reading of each repository's milestones
 // stands.
 func (s *Store) MilestoneReads(ctx context.Context) ([]dashboard.MilestoneRead, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT forge, repo_full_name, read_at, failed, stale FROM milestone_reads`)
+	rows, err := s.db.QueryContext(ctx, `SELECT forge, repo_full_name, read_at, listed_at, failed, stale FROM milestone_reads`)
 	if err != nil {
 		return nil, fmt.Errorf("list milestone reads: %w", err)
 	}
@@ -320,12 +321,15 @@ func (s *Store) MilestoneReads(ctx context.Context) ([]dashboard.MilestoneRead, 
 	var reads []dashboard.MilestoneRead
 	for rows.Next() {
 		var r dashboard.MilestoneRead
-		var readAt sql.NullTime
-		if err := rows.Scan(&r.Forge, &r.Repo, &readAt, &r.Failed, &r.Stale); err != nil {
+		var readAt, listedAt sql.NullTime
+		if err := rows.Scan(&r.Forge, &r.Repo, &readAt, &listedAt, &r.Failed, &r.Stale); err != nil {
 			return nil, fmt.Errorf("list milestone reads: %w", err)
 		}
 		if readAt.Valid {
 			r.ReadAt = readAt.Time.UTC()
+		}
+		if listedAt.Valid {
+			r.ListedAt = listedAt.Time.UTC()
 		}
 		reads = append(reads, r)
 	}

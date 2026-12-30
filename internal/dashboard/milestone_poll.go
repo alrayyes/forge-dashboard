@@ -43,9 +43,10 @@ type milestoneRepo struct {
 }
 
 // BackfillMilestones reads the milestones of every repository that is due: one
-// never read, one an event marked stale a gap after its last read, and a
-// Forgejo one whose list is old. It reports how many are still unread, and
-// whether a stale one is waiting out the gap.
+// never read, one an event marked stale a gap after its last read, and one not
+// listed for long enough, which is an hour on Forgejo and ListRereadAfter
+// elsewhere. It reports how many are still unread, and whether a stale one is
+// waiting out the gap.
 func (a *Aggregator) BackfillMilestones(ctx context.Context, store MilestoneStore) (unread int, waiting bool) {
 	reads, err := store.MilestoneReads(ctx)
 	if err != nil {
@@ -82,10 +83,14 @@ func pendingMilestoneRepos(repos []Repo, forge Forge, state map[milestoneRepo]Mi
 		}
 		read := state[milestoneRepo{forge, repo.FullName}]
 		age := now.Sub(read.ReadAt)
+		after := ListRereadAfter
+		if forge == ForgeForgejo {
+			after = ForgejoMilestoneRereadAfter
+		}
 		switch {
 		case read.ReadAt.IsZero():
 			pending = append(pending, repo.FullName)
-		case read.Stale && age >= MilestoneStaleGap, forge == ForgeForgejo && age >= ForgejoMilestoneRereadAfter:
+		case read.Stale && age >= MilestoneStaleGap, now.Sub(read.ListedAt) >= after:
 			pending = append(pending, repo.FullName)
 		case read.Stale:
 			waiting = true

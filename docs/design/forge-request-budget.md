@@ -968,6 +968,29 @@ requests share a read. An open page asks every minute, so a repository costs
 about one request every two minutes while someone watches the page, and none
 otherwise. GitHub is never read for it.
 
+## Reading the releases and milestones lists again
+
+Both lists are read once for each repository and then follow webhook
+deliveries. GitHub doesn't send a failed delivery again, so each GitHub
+repository's lists are also read again once the last read is six hours old,
+whatever deliveries arrived since. A release or milestone deleted without a
+delivery leaves the list within six hours and five minutes, the time between
+passes. A budget hold or a failing read makes that longer, and a failing read is
+tried again on every pass.
+
+For each GitHub repository this costs, four times a day:
+
+- one REST request for each 100 releases;
+- one GraphQL request, one point or so, for each 100 milestones.
+
+With 50 repositories of under 100 each, that is about 8 REST requests and 8
+GraphQL points an hour. The reads are in the details class. The first pass after
+upgrading reads each list once, on either forge, because older databases hold no
+read time of this kind.
+
+Forgejo milestones are read again after an hour, as above, and Forgejo releases
+after each full pass.
+
 ## A milestone's issues
 
 Opening a milestone's issue list reads one page for each repository, saved in
