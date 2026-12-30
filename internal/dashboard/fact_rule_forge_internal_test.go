@@ -7,9 +7,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Forgejo's run comparisons counted a run started again as a difference, so
-// those counts are dropped. GitHub's checks are compared as before (#8233).
-func TestFactCounts_ForgejoChecksStartOverAndGitHubsDoNot(t *testing.T) {
+// Both forges once counted a run started again as a difference, Forgejo's runs
+// (#8233) and GitHub's checks (#9242), so counts saved before are dropped.
+func TestFactCounts_ChecksCountedUnderTheOldRuleStartOver(t *testing.T) {
 	t.Parallel()
 	store := &memoryFactStore{}
 	for _, forge := range []Forge{ForgeGitHub, ForgeForgejo} {
@@ -19,6 +19,6 @@ func TestFactCounts_ForgejoChecksStartOverAndGitHubsDoNot(t *testing.T) {
 	log := newComparisonLog(t0, store)
 	log.use(t.Context(), map[Forge]string{ForgeGitHub: "token:a", ForgeForgejo: "token:a"})
 
-	assert.Equal(t, FactComparisonCount{Differed: 1}, log.count(ForgeGitHub, FactCheck))
+	assert.Equal(t, FactComparisonCount{}, log.count(ForgeGitHub, FactCheck))
 	assert.Equal(t, FactComparisonCount{}, log.count(ForgeForgejo, FactCheck))
 }

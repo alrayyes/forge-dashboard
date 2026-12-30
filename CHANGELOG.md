@@ -1,5 +1,24 @@
 # Changelog
 
+## [26.67.1](https://github.com/alrayyes/forge-dashboard/compare/v26.67.0...v26.67.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* keep a same-named job's lost fact to its own commit ([#9254](https://github.com/alrayyes/forge-dashboard/issues/9254)) ([a69de9c](https://github.com/alrayyes/forge-dashboard/commit/a69de9cc1637a5f80f963dbbb1e953f57f401ba4))
+
+## [26.67.0](https://github.com/alrayyes/forge-dashboard/compare/v26.66.7...v26.67.0) (2026-12-30)
+
+
+### Features
+
+* show a proven request for changes from its delivery ([#9244](https://github.com/alrayyes/forge-dashboard/issues/9244)) ([3982265](https://github.com/alrayyes/forge-dashboard/commit/3982265e2b734d936c32b69a58b7214af9a79601))
+
+
+### Bug Fixes
+
+* don't count a rerun as a check difference ([#9247](https://github.com/alrayyes/forge-dashboard/issues/9247)) ([38870d5](https://github.com/alrayyes/forge-dashboard/commit/38870d54b2b5880682730c89cc6dd6e675a049cb))
+
 ## [26.66.7](https://github.com/alrayyes/forge-dashboard/compare/v26.66.6...v26.66.7) (2026-12-30)
 
 

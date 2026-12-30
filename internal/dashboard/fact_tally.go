@@ -75,6 +75,8 @@ var forgeComparisonRevisions = map[comparisonKey]int{
 	{ForgeForgejo, FactPush}: 2,
 	// Several newer pushes are taken back too (#8824).
 	{ForgeGitHub, FactPush}: 1,
+	// A rerun whose attempt wasn't said counted as a difference (#9242).
+	{ForgeGitHub, FactCheck}: 1,
 }
 
 type comparisonKey struct {
@@ -121,7 +123,7 @@ func (l *comparisonLog) rule(key comparisonKey) int {
 	switch key.kind {
 	case factPushHead, factPushBase:
 		return of(key.kind) + of(FactPush)
-	case factReviewVerdict:
+	case factReviewVerdict, factRequestedChanges:
 		return of(key.kind) + of(FactReview)
 	case factIssueComment:
 		return of(key.kind) + of(FactComment)
@@ -315,7 +317,7 @@ func (l *comparisonLog) report() FactReport {
 		return cmp.Or(cmp.Compare(a.forge, b.forge), cmp.Compare(a.kind, b.kind))
 	}
 	for _, key := range slices.SortedFunc(maps.Keys(l.counts), byForgeAndKind) {
-		if key.kind == factPushHead || key.kind == factPushBase || key.kind == factReviewVerdict {
+		if key.kind == factPushHead || key.kind == factPushBase || key.kind == factReviewVerdict || key.kind == factRequestedChanges {
 			continue
 		}
 		if at := l.since[key]; !at.IsZero() && at.Before(out.Since) {
