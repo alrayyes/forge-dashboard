@@ -6,6 +6,9 @@ const STREAM_URL = '/api/v1/dashboard/stream';
 const CLOSED = 2;
 const RETRY_MIN_MS = 2000;
 const RETRY_MAX_MS = 30000;
+// Consecutive closes before the retries stop, as for the dashboard feed: a
+// signed-out session is refused every time.
+const FAILURE_LIMIT = 5;
 
 // The part of an EventSource this needs, so a test can stand in for it.
 type Source = {
@@ -33,35 +36,47 @@ function scheduleTimeout(fn: () => void, ms: number): () => void {
 }
 
 // Calls read when the server says the list changed, and after the snapshot of
-// each connection, which says nothing about what was missed. Returns the
-// cleanup.
+// each connection, which says nothing about what was missed. Call answered when
+// a read succeeds, so a stream that was given up on is tried again, and stop on
+// the way out.
 export function followMilestones(
   read: () => void,
   { open = openStream, schedule = scheduleTimeout }: Options = {},
-): () => void {
+): { answered: () => void; stop: () => void } {
   let source: Source;
   let cancelRetry: (() => void) | null = null;
   let retryMs = RETRY_MIN_MS;
+  let failures = 0;
 
   function connect() {
+    cancelRetry = null;
     source = open();
     source.onmessage = read;
     source.addEventListener('milestones', read);
     source.onopen = () => {
       retryMs = RETRY_MIN_MS;
+      failures = 0;
     };
     // The browser reconnects by itself unless the stream closed, as it does on
     // any answer but 200: the server gives 404 until it runs a refresh.
     source.onerror = () => {
       if (source.readyState !== CLOSED) return;
+      failures++;
+      if (failures >= FAILURE_LIMIT) return;
       cancelRetry = schedule(connect, retryMs);
       retryMs = Math.min(retryMs * 2, RETRY_MAX_MS);
     };
   }
 
   connect();
-  return () => {
-    cancelRetry?.();
-    source.close();
+  return {
+    answered() {
+      failures = 0;
+      if (source.readyState === CLOSED && !cancelRetry) connect();
+    },
+    stop() {
+      cancelRetry?.();
+      source.close();
+    },
   };
 }

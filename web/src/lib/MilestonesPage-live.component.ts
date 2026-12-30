@@ -149,6 +149,22 @@ test('tries a read that failed again on the timer', async () => {
   await shows('After');
 });
 
+test('follows the stream again once a read answers after giving up', async () => {
+  await open();
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  for (let i = 0; i < 5; i++) {
+    stream().readyState = 2;
+    stream().onerror?.();
+    await vi.advanceTimersByTimeAsync(30_000);
+  }
+  vi.useRealTimers();
+  expect(FakeStream.opened).toHaveLength(5);
+
+  document.dispatchEvent(new Event('visibilitychange'));
+
+  await expect.poll(() => FakeStream.opened).toHaveLength(6);
+});
+
 test('closes the stream when the page is left', async () => {
   const rendered = await open();
 

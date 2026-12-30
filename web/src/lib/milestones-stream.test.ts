@@ -32,7 +32,7 @@ function harness() {
   const waits: number[] = [];
   let retry: (() => void) | null = null;
   let reads = 0;
-  const stop = followMilestones(() => reads++, {
+  const stream = followMilestones(() => reads++, {
     open: () => {
       const source = new FakeSource();
       sources.push(source);
@@ -49,7 +49,8 @@ function harness() {
   return {
     sources,
     waits,
-    stop,
+    stop: stream.stop,
+    answered: stream.answered,
     reads: () => reads,
     last: () => sources.at(-1) as FakeSource,
     pending: () => retry !== null,
@@ -78,14 +79,45 @@ describe('followMilestones', () => {
 
   test('opens a closed stream again, waiting longer each time', () => {
     const h = harness();
+    for (let i = 0; i < 4; i++) {
+      h.last().fail();
+      h.run();
+    }
+    expect(h.waits).toEqual([2000, 4000, 8000, 16000]);
+    expect(h.sources).toHaveLength(5);
+    h.last().emit('milestones');
+    expect(h.reads()).toBe(1);
+  });
+
+  // A signed-out session is refused every time.
+  test('gives up after five closes in a row', () => {
+    const h = harness();
     for (let i = 0; i < 6; i++) {
       h.last().fail();
       h.run();
     }
-    expect(h.waits).toEqual([2000, 4000, 8000, 16000, 30000, 30000]);
-    expect(h.sources).toHaveLength(7);
-    h.last().emit('milestones');
-    expect(h.reads()).toBe(1);
+    expect(h.sources).toHaveLength(5);
+    expect(h.pending()).toBe(false);
+  });
+
+  test('tries again once a read answers', () => {
+    const h = harness();
+    for (let i = 0; i < 5; i++) {
+      h.last().fail();
+      h.run();
+    }
+    h.answered();
+    expect(h.sources).toHaveLength(6);
+    h.last().fail();
+    expect(h.pending()).toBe(true);
+  });
+
+  test('opens nothing more for a read while a stream is up or due', () => {
+    const h = harness();
+    h.answered();
+    h.last().fail();
+    h.answered();
+    expect(h.sources).toHaveLength(1);
   });
 
   test('starts the wait over once a stream opens', () => {

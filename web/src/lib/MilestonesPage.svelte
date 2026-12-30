@@ -66,8 +66,12 @@
     untrack(() => void list.load());
   });
   onMount(() => {
-    const read = () => void list.load();
-    const stopStream = followMilestones(read);
+    const read = () =>
+      void list.load().then(() => {
+        const answered = !list.stale && list.phase !== "signed-out";
+        if (answered) stream.answered();
+      });
+    const stream = followMilestones(read);
     // Forgejo sends no milestone webhook, so a change made there shows only
     // once the list is read: the server marks such a forge as not pushed. A
     // read that failed is tried again as well.
@@ -76,11 +80,11 @@
       if (list.stale || unpushed) read();
     }, 60_000);
     const onVisible = () => {
-      if (!document.hidden) void list.load();
+      if (!document.hidden) read();
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => {
-      stopStream();
+      stream.stop();
       list.stop();
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
