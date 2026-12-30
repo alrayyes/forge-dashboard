@@ -54,6 +54,7 @@ const failing = {
       commit: 'd98f3c2',
       finishedAt: new Date(Date.now() - 2 * 3_600_000).toISOString(),
       hideId: 'nightly.yml-2',
+      lastRunByHand: null,
     },
   ],
 };

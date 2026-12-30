@@ -65,6 +65,9 @@ func addScheduledRuns(ctx context.Context, store *settings.Store, forges []dashb
 			Workflow: run.Workflow, Name: scheduledName(workflows, run), URL: run.URL, Commit: run.Commit,
 			HideID: run.HideID(), Rerun: &rerun,
 		}
+		if w, ok := workflowOfRun(workflows, run); ok {
+			failure.LastRunByHand = w.HandRunOfFailureLine(run.FinishedAt)
+		}
 		if !run.FinishedAt.IsZero() {
 			at := run.FinishedAt
 			failure.FinishedAt = &at
@@ -211,15 +214,21 @@ func missedFingerprint(r dashboard.MainBranch, m dashboard.MissedScheduledRun) s
 		lastRun = *m.LastRunURL
 	}
 
-	byHand := ""
-	if run := m.LastRunByHand; run != nil {
-		byHand = strconv.FormatInt(run.ID, 10) + " " + string(run.Status)
-	}
+	byHand := byHandFingerprint(m.LastRunByHand)
 
 	return strings.Join([]string{
 		string(r.Forge), r.FullName, m.HideID, "missed", m.FirstDueAt.Format(time.RFC3339),
 		strconv.Itoa(m.DueCount), m.RunByHand.Code, lastRun, byHand,
 	}, "|")
+}
+
+// byHandFingerprint is a run by hand's part of scheduledFingerprint.
+func byHandFingerprint(run *dashboard.ScheduledLastRun) string {
+	if run == nil {
+		return ""
+	}
+
+	return strconv.FormatInt(run.ID, 10) + " " + string(run.Status)
 }
 
 // scheduledFingerprint is which scheduled runs rows list as failed or missed,
@@ -237,7 +246,7 @@ func scheduledFingerprint(rows []dashboard.MainBranch) string {
 			if f.Rerun != nil {
 				blocked = string(f.Rerun.Code)
 			}
-			listed = append(listed, strings.Join([]string{string(r.Forge), r.FullName, f.HideID, at, blocked}, "|"))
+			listed = append(listed, strings.Join([]string{string(r.Forge), r.FullName, f.HideID, at, blocked, byHandFingerprint(f.LastRunByHand)}, "|"))
 		}
 		for _, m := range r.MissedSchedules {
 			listed = append(listed, missedFingerprint(r, m))

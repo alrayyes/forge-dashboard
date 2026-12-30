@@ -18,6 +18,15 @@ const run = (workflow: string, over: Record<string, unknown> = {}) => ({
   hideId: `hide-${workflow}`,
   ...over,
 });
+const byHand = {
+  id: 12,
+  status: 'success' as const,
+  url: 'https://example.com/run/12',
+  commit: 'd98f3c2',
+  startedAt: '2026-12-26T09:00:00Z',
+  finishedAt: '2026-12-26T09:05:00Z',
+  branch: 'main',
+};
 const repo = (fullName: string, scheduledFailures?: unknown[]) =>
   ({ forge: 'github', fullName, scheduledFailures }) as unknown as MainBranch;
 
@@ -42,6 +51,7 @@ describe('failed scheduled runs', () => {
         run('nightly.yml', {
           hidden: true,
           hiddenUntil: '2027-01-02T03:00:00Z',
+          lastRunByHand: byHand,
         }),
       ]),
     ]);
@@ -57,6 +67,7 @@ describe('failed scheduled runs', () => {
       commit: 'd98f3c2',
       hidden: true,
       hiddenUntil: '2027-01-02T03:00:00Z',
+      lastRunByHand: byHand,
     });
   });
 

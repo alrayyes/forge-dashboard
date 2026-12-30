@@ -57,23 +57,34 @@ type scheduleBranchRun struct {
 // its runs by what started them, so the workflow's runs are read newest first
 // until one a schedule started turns up.
 func (c *Client) LastScheduledRun(ctx context.Context, owner, name, file string) (*dashboard.ScheduleRun, error) {
-	return c.newestRunOf(ctx, owner, name, file, scheduleTrigger, time.Time{})
+	return c.newestRunOf(ctx, owner, name, file, runFilter{trigger: scheduleTrigger})
 }
 
 // LastHandRun implements dashboard.ScheduleLister, stopping at the first run
 // made before since. One further down than the pages read counts as none.
-func (c *Client) LastHandRun(ctx context.Context, owner, name, file string, since time.Time) (*dashboard.ScheduleRun, error) {
-	run, err := c.newestRunOf(ctx, owner, name, file, "workflow_dispatch", since)
+// Forgejo ignores a branch filter, so a run's branch is matched here.
+func (c *Client) LastHandRun(ctx context.Context, owner, name, file, branch string, since time.Time) (*dashboard.ScheduleRun, error) {
+	run, err := c.newestRunOf(ctx, owner, name, file, runFilter{trigger: "workflow_dispatch", branch: branch, since: since})
 	if errors.Is(err, dashboard.ErrScheduledRunOutOfReach) {
 		return nil, nil //nolint:nilnil // see above
+	}
+	if run != nil {
+		run.Branch = branch
 	}
 
 	return run, err
 }
 
-// newestRunOf is the workflow's newest run that trigger started, nil when
-// there is none made since.
-func (c *Client) newestRunOf(ctx context.Context, owner, name, file, trigger string, since time.Time) (*dashboard.ScheduleRun, error) {
+// runFilter is which of a workflow's runs is looked for. An empty branch is
+// any, and a zero since any time.
+type runFilter struct {
+	trigger, branch string
+	since           time.Time
+}
+
+// newestRunOf is the workflow's newest run that want picks, nil when there is
+// none made since its time.
+func (c *Client) newestRunOf(ctx context.Context, owner, name, file string, want runFilter) (*dashboard.ScheduleRun, error) {
 	c = c.withContext(ctx)
 
 	seen := 0
@@ -91,7 +102,7 @@ func (c *Client) newestRunOf(ctx context.Context, owner, name, file, trigger str
 		if err := decodeRaw(ctx, path, resp, body, &list); err != nil {
 			return nil, fmt.Errorf("forgejo: unmarshal action runs response: %w", err)
 		}
-		if run, done := firstRunOf(list.WorkflowRuns, file, trigger, since); done {
+		if run, done := firstRunOf(list.WorkflowRuns, file, want); done {
 			return run, nil
 		}
 		seen += len(list.WorkflowRuns)
@@ -103,15 +114,16 @@ func (c *Client) newestRunOf(ctx context.Context, owner, name, file, trigger str
 	return nil, dashboard.ErrScheduledRunOutOfReach
 }
 
-// firstRunOf looks through a page, newest first, for the file's run that
-// trigger started. done says the search is over: that run is found, or one made
-// before since is reached and every run below it is older still.
-func firstRunOf(runs []*scheduleBranchRun, file, trigger string, since time.Time) (*dashboard.ScheduleRun, bool) {
+// firstRunOf looks through a page, newest first, for the file's run that want
+// picks. done says the search is over: that run is found, or one made before
+// want.since is reached and every run below it is older still.
+func firstRunOf(runs []*scheduleBranchRun, file string, want runFilter) (*dashboard.ScheduleRun, bool) {
 	for _, r := range runs {
-		if r.CreatedAt.Unix() > 0 && r.CreatedAt.Before(since) {
+		if r.CreatedAt.Unix() > 0 && r.CreatedAt.Before(want.since) {
 			return nil, true
 		}
-		if r.TriggerEvent == trigger && dashboard.ScheduledWorkflow(r.WorkflowID) == file {
+		if r.TriggerEvent == want.trigger && (want.branch == "" || r.Ref == want.branch) &&
+			dashboard.ScheduledWorkflow(r.WorkflowID) == file {
 			return r.scheduleRun(), true
 		}
 	}

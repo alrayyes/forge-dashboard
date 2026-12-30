@@ -17,6 +17,7 @@ func handRunServer(t *testing.T, runs ...map[string]any) *github.Client {
 	mux.HandleFunc("GET /repos/alrayyes/a/actions/workflows/nightly.yml/runs", func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "workflow_dispatch", r.URL.Query().Get("event"))
 		assert.Equal(t, "1", r.URL.Query().Get("per_page"))
+		assert.Equal(t, "main", r.URL.Query().Get("branch"))
 		writeJSON(t, w, map[string]any{"total_count": len(runs), "workflow_runs": runs})
 	})
 	srv := httptest.NewServer(mux)

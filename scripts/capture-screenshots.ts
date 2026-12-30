@@ -722,6 +722,7 @@ const NEEDS_YOU_BRANCHES = {
             url: `https://github.com/${GH_APP}/actions/runs/9`,
             commit: 'd98f3c2',
             finishedAt: minutes(300),
+            lastRunByHand: null,
           },
         ],
       };

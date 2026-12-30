@@ -950,6 +950,35 @@ test('a failed scheduled run names the workflow and repository and links the run
   expect(el.querySelector('.needs-you-count')?.textContent).toBe('1');
 });
 
+test('a failed scheduled run says a later run by hand passed, and stays', () => {
+  const el = draw([], [], [], {
+    scheduled: [
+      scheduledRun('nightly.yml', {
+        lastRunByHand: {
+          id: 12,
+          status: 'success',
+          url: 'https://forge.example/octo-demo/gadgets/actions/runs/12',
+          commit: 'abc',
+          startedAt: new Date().toISOString(),
+          finishedAt: new Date().toISOString(),
+          branch: 'main',
+        },
+      }),
+    ],
+  });
+
+  expect(titles(el)).toEqual([
+    'Scheduled run of “nightly.yml” failed for octo-demo/gadgets.',
+  ]);
+  const passed = [...el.querySelectorAll('a')].find((a) =>
+    flat(a)?.startsWith('A run by hand on main passed at '),
+  );
+  expect(passed?.getAttribute('href')).toBe(
+    'https://forge.example/octo-demo/gadgets/actions/runs/12',
+  );
+  expect(el.querySelector('.needs-you-count')?.textContent).toBe('1');
+});
+
 test('a failed scheduled run with no time or page draws neither', () => {
   const el = draw([], [], [], {
     scheduled: [scheduledRun('nightly.yml', { at: null, url: null })],

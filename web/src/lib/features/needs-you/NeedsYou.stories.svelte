@@ -306,7 +306,21 @@
   name="Failed scheduled runs"
   args={{
     alerts: [],
-    scheduled: [scheduledRun("nightly.yml"), scheduledRun("weekly.yml")],
+    scheduled: [
+      {
+        ...scheduledRun("nightly.yml"),
+        lastRunByHand: {
+          id: 12,
+          status: "success",
+          url: "https://example.com/demo-org/infra/actions/runs/12",
+          commit: "d98f3c2",
+          startedAt: new Date(Date.now() - 3_600_000).toISOString(),
+          finishedAt: new Date(Date.now() - 3_500_000).toISOString(),
+          branch: "main",
+        },
+      },
+      scheduledRun("weekly.yml"),
+    ],
   }}
 />
 

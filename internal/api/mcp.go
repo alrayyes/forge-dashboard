@@ -234,7 +234,9 @@ const mainBranchesDescription = "Fetch the CI status of every tracked repo's def
 	"two are read separately, so they can differ briefly. A row does not " +
 	"repeat those jobs as runs: call get_main_branch_checks for them. " +
 	"scheduledFailures names each scheduled workflow that failed the last time a " +
-	"finished run of it passed or failed, which status may not reflect. An " +
+	"finished run of it passed or failed, which status may not reflect. Its " +
+	"lastRunByHand is the newest run started by hand on the default branch since " +
+	"the newest failure, null when there is none; a passing one does not clear the failure. An " +
 	"entry hidden on the page is marked hidden, with any hiddenUntil. " +
 	"A GitHub row's environments lists each deployment environment: finished is the newest that " +
 	"succeeded or failed, live the newest success still active (else the newest replaced one), attempt an unfinished one (running, waiting or " +

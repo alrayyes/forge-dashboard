@@ -648,13 +648,13 @@ func (m *Multi) LastScheduledRun(ctx context.Context, owner, name, file string) 
 }
 
 // LastHandRun implements dashboard.ScheduleLister.
-func (m *Multi) LastHandRun(ctx context.Context, owner, name, file string, since time.Time) (*dashboard.ScheduleRun, error) {
+func (m *Multi) LastHandRun(ctx context.Context, owner, name, file, branch string, since time.Time) (*dashboard.ScheduleRun, error) {
 	t, err := routeTo[dashboard.ScheduleLister](m, owner, name)
 	if err != nil {
 		return nil, err
 	}
 
-	return t.LastHandRun(ctx, owner, name, file, since)
+	return t.LastHandRun(ctx, owner, name, file, branch, since)
 }
 
 // DeletePullRequestBranch implements dashboard.PullRequestBranchDeleter.

@@ -19,6 +19,7 @@ the live control and what it knows of each forge's health.
   import FilterGroup from "#lib/FilterGroup.svelte";
   import FilterPill, { type CiFilterStatus } from "#lib/FilterPill.svelte";
   import ForgeMark from "#lib/ForgeMark.svelte";
+  import { passedByHand } from "#lib/hand-run-pass.js";
   import { httpHref } from "#lib/main-branches.js";
   import { forgeLabelOf } from "#lib/forges.js";
   import ListSkeleton from "#lib/ListSkeleton.svelte";
@@ -59,6 +60,7 @@ the live control and what it knows of each forge's health.
     DEFAULT_SCHEDULE_FILTER,
     filterRuns,
     forgesOf,
+    beforeMiss,
     handRunLine,
     isOff,
     isScheduleFiltered,
@@ -522,7 +524,14 @@ the live control and what it knows of each forge's health.
                 : null,
             ])}
             {const stale = $derived(staleWhy(row))}
-            {const byHand = $derived(handRunLine(row, now))}
+            {const byHand = $derived(
+              row.runByHand ? handRunLine(row, now) : null,
+            )}
+            {const passed = $derived(
+              row.runByHand && !beforeMiss(row)
+                ? null
+                : passedByHand(row.lastRunByHand, now),
+            )}
             {const sent = $derived(isHandRunStarted(row, now))}
             {const sending = $derived(isHandRunSending(row))}
             {const busy = $derived(sent || sending)}
@@ -569,6 +578,22 @@ the live control and what it knows of each forge's health.
                 {#if notes.line}<p class="mb-meta">{notes.line}</p>{/if}
                 {#if cannot}<p class="mb-meta">{cannot}</p>{/if}
                 {#if byHand}<p class="mb-meta">{byHand}</p>{/if}
+                {#if passed}
+                  <p class="mb-meta">
+                    {#if passed.url}
+                      <a
+                        class="sched-passed"
+                        href={passed.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {passed.text}
+                      </a>
+                    {:else}
+                      {passed.text}
+                    {/if}
+                  </p>
+                {/if}
                 {#if refusal}
                   <div class="status-area" role="alert">
                     <StatusBlock
@@ -745,6 +770,21 @@ the live control and what it knows of each forge's health.
   }
   .sched-raw {
     font-family: var(--mono, ui-monospace, monospace);
+  }
+  /* A link in the row's words, the same size to hit as the one in Needs you. */
+  .sched-passed {
+    display: flex;
+    align-items: center;
+    width: fit-content;
+    min-height: 24px;
+    color: var(--accent-text);
+    text-decoration: underline;
+    overflow-wrap: anywhere;
+  }
+  @media (width <= 760px) {
+    .sched-passed {
+      min-height: 44px;
+    }
   }
   /* The pill and the button each have a column, as on a pull request row. */
   .sched-act {

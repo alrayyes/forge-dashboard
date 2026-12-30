@@ -3,6 +3,7 @@
 // so the server keeps them apart from it and drops each when a later run of its
 // workflow passes or starts, or the workflow is turned on.
 
+import type { HandRun } from './hand-run-pass';
 import { httpHref, type MainBranch } from './main-branches';
 
 export type FailedScheduledRun = {
@@ -14,6 +15,8 @@ export type FailedScheduledRun = {
   url: string | null;
   commit: string;
   rerun?: { runId: number; available: boolean; reason?: string } | null;
+  // The run by hand on the default branch made since it failed, if any.
+  lastRunByHand?: HandRun | null;
   hideId: string;
   hidden?: boolean;
   hiddenUntil?: string | null;
@@ -32,6 +35,7 @@ export function failedScheduledRuns(
       url: httpHref(r.url),
       commit: r.commit,
       rerun: r.rerun,
+      lastRunByHand: r.lastRunByHand,
       hideId: r.hideId,
       hidden: r.hidden,
       hiddenUntil: r.hiddenUntil,
