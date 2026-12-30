@@ -195,6 +195,8 @@ test('counts a missed scheduled run as a branch', async () => {
             firstDueAt: hourAgo(),
             dueCount: 1,
             url: null,
+            lastRunAt: null,
+            lastRunUrl: null,
             runByHand: { available: false },
             lastRunByHand: null,
             hideId: 'missed-1',

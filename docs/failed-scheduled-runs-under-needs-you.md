@@ -10,8 +10,7 @@ opens it on the forge.
 
 **Copy error details** puts what you need for a bug report or an AI chat on the
 clipboard: the forge, the repository, the workflow, the run's link, the commit,
-when it finished, and the output of up to five failed jobs. The line under the
-text says how it went.
+when it finished, and the output of up to five failed jobs. A line says how it went.
 
 - If some output can't be read, the copy still holds the rest, and each job
   without output says why. The token may not be allowed to read it, or the
@@ -26,8 +25,8 @@ text says how it went.
 
 **Rerun failed checks** asks the forge to run the run's failed jobs again. The
 button then reads **Rerun queued** and can't be pressed again. If the forge
-refuses, the line says why. If the rerun passes, the line goes. An
-[AI client](what-an-ai-client-can-do.md) and the API can rerun them too.
+refuses, the line says why. If the rerun passes, the line goes. [AI clients](what-an-ai-client-can-do.md)
+and the API can rerun too.
 
 There's no button for a GitHub run over 30 days old, a workflow that's turned
 off, a run on a Forgejo older than version 17, or a forge that's unreachable or
@@ -38,12 +37,13 @@ is only found when you press the button, which then goes.
 
 A workflow that was due and never started gets an amber line
 after the failed ones: a day late on GitHub, which starts runs late, two hours
-on Forgejo. The line says when it was due. On Forgejo the workflow may be
-turned off.
+on Forgejo, where it may be turned off. The line says when it was due and when
+the last scheduled run was, if ever.
 
 **Run workflow** opens the [run form](run-a-workflow-by-hand.md) on the default
 branch. It's there when the workflow has a `workflow_dispatch` trigger and
-your connection may run it. **Open workflow** opens it on the forge.
+your connection may run it. **Last run** and **Open workflow** open them on the
+forge.
 
 A run by hand doesn't clear the line: the next scheduled run does. You can
 [hide it](leaked-secrets-under-needs-you.md#hide-lines) until then. No
@@ -59,7 +59,6 @@ You can [hide the line](leaked-secrets-under-needs-you.md#hide-lines). Hiding
 covers the whole streak of failures: a nightly that keeps failing stays hidden,
 and after a pass the next failure shows.
 
-With [notifications](turn-on-notifications.md) on, the first failure of a
-streak also sends one.
+[Notifications](turn-on-notifications.md) cover a streak's first failure.
 
 A GitHub repository needs the webhook, so one without it reports none.

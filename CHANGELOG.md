@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.62.0](https://github.com/alrayyes/forge-dashboard/compare/v26.61.0...v26.62.0) (2026-12-30)
+
+
+### Features
+
+* **web:** open the last run from a missed line ([#9172](https://github.com/alrayyes/forge-dashboard/issues/9172)) ([6acbb08](https://github.com/alrayyes/forge-dashboard/commit/6acbb08116e4633c6f00210fb25d08aead21f0b4))
+
 ## [26.61.0](https://github.com/alrayyes/forge-dashboard/compare/v26.60.0...v26.61.0) (2026-12-30)
 
 

@@ -52,6 +52,10 @@ export type MissedRun = {
   firstDueAt: string;
   dueCount: number;
   url: string | null;
+  // The newest scheduled run that did start: no time means there never was
+  // one, and a run can have a time and no link.
+  lastRunAt: string | null;
+  lastRunUrl: string | null;
   runByHand: Missed['runByHand'];
   // The run by hand since the miss, which a new start is told from.
   lastRunByHand: Missed['lastRunByHand'];
@@ -72,6 +76,8 @@ export function missedScheduledRuns(branches: MainBranch[]): MissedRun[] {
       firstDueAt: r.firstDueAt,
       dueCount: r.dueCount,
       url: httpHref(r.url),
+      lastRunAt: r.lastRunAt,
+      lastRunUrl: r.lastRunUrl ? httpHref(r.lastRunUrl) : null,
       runByHand: r.runByHand,
       lastRunByHand: r.lastRunByHand,
       hideId: r.hideId,

@@ -111,6 +111,8 @@
     firstDueAt: new Date(Date.now() - 3 * 3_600_000).toISOString(),
     dueCount: 1,
     url: "https://example.com/demo-org/infra/actions?workflow=backups.yml",
+    lastRunAt: new Date(Date.now() - 27 * 3_600_000).toISOString(),
+    lastRunUrl: "https://example.com/demo-org/infra/actions/runs/7",
     // A story reads no server, so it can't be told the connection may run it.
     runByHand: { available: false },
     lastRunByHand: null,
