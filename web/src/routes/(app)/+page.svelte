@@ -2141,6 +2141,7 @@
         {:else if id === "deployments"}
           {#if DeploymentsPanel}
             <DeploymentsPanel
+              commitHash={CommitHash}
               branches={pending || loading || failure
                 ? null
                 : (data?.branches ?? null)}
