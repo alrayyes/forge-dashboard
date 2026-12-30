@@ -1,5 +1,17 @@
 # Changelog
 
+## [26.64.0](https://github.com/alrayyes/forge-dashboard/compare/v26.63.0...v26.64.0) (2026-12-30)
+
+
+### Features
+
+* **web:** split the Releases page into Waiting and Published tabs ([#9163](https://github.com/alrayyes/forge-dashboard/issues/9163)) ([64e574a](https://github.com/alrayyes/forge-dashboard/commit/64e574a0a0ba5b662a2b951ef7990599f7f64ba9))
+
+
+### Bug Fixes
+
+* keep a run started from one page off offer on the other ([#9177](https://github.com/alrayyes/forge-dashboard/issues/9177)) ([17b5c09](https://github.com/alrayyes/forge-dashboard/commit/17b5c097bbd201c670592cbfea18975df339e760))
+
 ## [26.63.0](https://github.com/alrayyes/forge-dashboard/compare/v26.62.0...v26.63.0) (2026-12-30)
 
 
