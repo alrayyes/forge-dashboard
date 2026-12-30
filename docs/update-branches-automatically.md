@@ -1,7 +1,7 @@
 # Update branches automatically
 
-A pull request that is behind its base branch can be brought up to date
-without a click. Turn this on for a repository, or for one pull request.
+A pull request behind its base branch can be updated without a click, for a
+whole repository or for one pull request.
 
 ## Turn it on for a repository
 
@@ -20,7 +20,7 @@ the repository's setting: it is updated only if you switched it on yourself.
 
 Switch on **Rebase bots** beside Auto-update to rebase only bot pull
 requests. A behind Dependabot or Renovate pull request then gets its own
-rebase, the same one its button sends, never a generic update. Human, draft and
+rebase, as its button sends, never a generic update. Human, draft and
 release-please pull requests are left alone.
 
 ## Set it for every repository
@@ -40,8 +40,8 @@ In the details pop-up, the switch **Auto-update** is the second row of the
 **Automation** card, under **Auto-merge**. It shows the value in force, and the
 line under it says whether that is the repository's setting or a choice made
 for this pull request. Where it follows the repository, **repo's setting** in
-that line links to Settings, Repositories. Changing the switch saves at once and
-applies to this pull request only.
+that line links to Settings, Repositories. Changes save at once, for this pull
+request only.
 
 On a running row where **Merge** is live, the same switch is drawn on the row,
 left of **Merge**, and saves the same per-pull-request choice. It replaces the
@@ -57,6 +57,8 @@ where the choice is its own.
 If a pull request is behind, its base branch needs an up-to-date branch, and
 auto-merge is on, the dashboard updates it even with Auto-update off. Switching
 Auto-update off for that pull request still wins.
+
+Where the row has the switch, it prints **On because auto-merge is set**.
 
 ## When an update fails
 

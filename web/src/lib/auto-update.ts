@@ -23,6 +23,9 @@ export type AutoUpdateControl = {
   note: string;
   // Show "Use the repo's setting": the pull request has a choice of its own.
   canReset: boolean;
+  // Printed on the row, under the switches: why it is on where nobody here
+  // switched it on (#9152).
+  rowReason?: string;
   // The page-wide switch that locks this one, by its label, where one does.
   keptBy?: PageSwitchLabel;
 };
@@ -58,6 +61,9 @@ export function autoUpdateControl(
     disabled: false,
     note: noteOf(state),
     canReset: own,
+    ...(state.source === 'autoMerge' && state.enabled
+      ? { rowReason: BY_AUTO_MERGE }
+      : {}),
   };
 }
 
@@ -77,6 +83,7 @@ function keptControl(state: AutoUpdate, kind?: string): AutoUpdateControl {
 
 const failed = (reason: string) => `The last update failed: ${reason}`;
 
+const BY_AUTO_MERGE = 'On because auto-merge is set';
 const HERE = 'Changing it here applies to this pull request only.';
 
 // Why the switch stands where it does, or what stopped the last update.
@@ -85,8 +92,7 @@ function noteOf(state: AutoUpdate): string {
   if (state.failure && state.enabled) return failed(state.failure.reason);
   if (state.source === 'pullRequest')
     return `Set for this pull request. ${HERE}`;
-  if (state.source === 'autoMerge')
-    return `On because auto-merge is set. ${HERE}`;
+  if (state.source === 'autoMerge') return `${BY_AUTO_MERGE}. ${HERE}`;
   return `Follows the repo's setting. ${HERE}`;
 }
 
