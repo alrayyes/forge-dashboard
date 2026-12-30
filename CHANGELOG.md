@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.68.0](https://github.com/alrayyes/forge-dashboard/compare/v26.67.1...v26.68.0) (2026-12-30)
+
+
+### Features
+
+* **web:** show the CI pill on every Needs you line with a CI status ([#9249](https://github.com/alrayyes/forge-dashboard/issues/9249)) ([44bb9fb](https://github.com/alrayyes/forge-dashboard/commit/44bb9fbe6f2c716b9a0e40c502797b40a5139d29))
+
 ## [26.67.1](https://github.com/alrayyes/forge-dashboard/compare/v26.67.0...v26.67.1) (2026-12-30)
 
 
