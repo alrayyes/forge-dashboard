@@ -107,7 +107,7 @@ export class SpecValidator {
     let cur = node as Json;
     let at = pointer;
     while (typeof cur.$ref === 'string') {
-      at = (cur.$ref as string).slice(1);
+      at = cur.$ref as string;
       cur = at
         .split('/')
         .slice(1)

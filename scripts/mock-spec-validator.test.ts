@@ -34,6 +34,15 @@ describe('SpecValidator', () => {
     }
   });
 
+  test('checks a response the spec takes from its components', () => {
+    const limited = (body: unknown) =>
+      ok('/api/v1/auth/login/begin', 429, body, 'POST');
+    expect(limited({ error: 'too many sign-in attempts' })).toEqual({
+      kind: 'ok',
+    });
+    expect(limited({}).kind).toBe('violation');
+  });
+
   test('names every problem, so a second one is not hidden behind a first', () => {
     const verdict = ok('/api/version', 200, { version: 123 });
     expect(verdict.kind).toBe('violation');
