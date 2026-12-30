@@ -13460,6 +13460,7 @@ components:
         - url
         - state
         - lastRunAt
+        - lastRunUrl
         - firstDueAt
         - dueCount
         - hideId
@@ -13494,6 +13495,12 @@ components:
           format: date-time
           description: |
             When the last scheduled run was made, null when there never was one.
+        lastRunUrl:
+          type: [string, "null"]
+          description: |
+            The forge's page for the last scheduled run that started, the
+            `lastRun.url` of GET /api/v1/scheduled-workflows. Null when there
+            never was one.
         firstDueAt:
           type: string
           format: date-time

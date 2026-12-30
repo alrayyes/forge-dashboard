@@ -9,11 +9,13 @@ type MissedScheduledRun struct {
 	Workflow string `json:"workflow"`
 	Name     string `json:"name"`
 	// URL is the workflow's page on its forge.
-	URL        string        `json:"url"`
-	State      WorkflowState `json:"state"`
-	LastRunAt  *time.Time    `json:"lastRunAt"`
-	FirstDueAt time.Time     `json:"firstDueAt"`
-	DueCount   int           `json:"dueCount"`
+	URL       string        `json:"url"`
+	State     WorkflowState `json:"state"`
+	LastRunAt *time.Time    `json:"lastRunAt"`
+	// LastRunURL is that run's page on its forge, nil when there never was one.
+	LastRunURL *string   `json:"lastRunUrl"`
+	FirstDueAt time.Time `json:"firstDueAt"`
+	DueCount   int       `json:"dueCount"`
 	// HideID names the last run that started, so a hide of it holds over later
 	// due times and ends with the next run.
 	Hiding

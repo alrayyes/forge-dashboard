@@ -66,8 +66,12 @@ func listedOfSchedules(workflows []StoredSchedule) string {
 			if missed.LastRunAt != nil {
 				last = *missed.LastRunAt
 			}
-			fmt.Fprintf(&listed, " missed %d %d %d %d %q %q %t",
-				missed.FirstDueAt.Unix(), missed.DueCount, last.Unix(), w.NewestRunID, w.URL, w.State, w.Dispatchable)
+			var lastURL string
+			if url := w.LastRunURL(); url != nil {
+				lastURL = *url
+			}
+			fmt.Fprintf(&listed, " missed %d %d %d %d %q %q %t %q",
+				missed.FirstDueAt.Unix(), missed.DueCount, last.Unix(), w.NewestRunID, w.URL, w.State, w.Dispatchable, lastURL)
 		}
 		listed.WriteByte('\n')
 	}

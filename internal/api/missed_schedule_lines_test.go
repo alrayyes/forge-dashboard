@@ -3,6 +3,7 @@ package api_test
 import (
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -20,6 +21,7 @@ type listedMissed struct {
 	Name       string     `json:"name"`
 	URL        string     `json:"url"`
 	LastRunAt  *time.Time `json:"lastRunAt"`
+	LastRunURL *string    `json:"lastRunUrl"`
 	FirstDueAt time.Time  `json:"firstDueAt"`
 	DueCount   int        `json:"dueCount"`
 	State      string     `json:"state"`
@@ -46,7 +48,10 @@ func (s *scheduledServer) lastRead(id int64, made, readAt time.Time) {
 	s.t.Helper()
 	var run *dashboard.ScheduleRun
 	if id != 0 {
-		run = &dashboard.ScheduleRun{ID: id, Status: dashboard.ScheduleRunSuccess, CreatedAt: made, StartedAt: made}
+		run = &dashboard.ScheduleRun{
+			ID: id, Status: dashboard.ScheduleRunSuccess, CreatedAt: made, StartedAt: made,
+			URL: "https://github.com/demo-lab/portal/actions/runs/" + strconv.FormatInt(id, 10),
+		}
 	}
 	require.NoError(s.t, s.store.SaveScheduledLastRun(s.t.Context(), dashboard.ForgeGitHub, "demo-lab/portal", "nightly.yml", run, readAt))
 }
@@ -101,6 +106,8 @@ func TestMainBranches_ListAMissedScheduledRun(t *testing.T) {
 	assert.Equal(t, "unknown", line.State)
 	require.NotNil(t, line.LastRunAt)
 	assert.Equal(t, day(21, 2), *line.LastRunAt)
+	require.NotNil(t, line.LastRunURL)
+	assert.Equal(t, "https://github.com/demo-lab/portal/actions/runs/41", *line.LastRunURL)
 	assert.Equal(t, day(22, 2), line.FirstDueAt)
 	assert.Equal(t, 2, line.DueCount)
 	assert.Equal(t, "nightly.yml@41", line.HideID)
@@ -118,6 +125,7 @@ func TestMainBranches_AMissedWorkflowThatCannotBeRunByHandSaysWhy(t *testing.T) 
 	got := s.missed()
 	require.Len(t, got, 1)
 	assert.Nil(t, got[0].LastRunAt)
+	assert.Nil(t, got[0].LastRunURL)
 	assert.False(t, got[0].RunByHand.Available)
 	assert.Equal(t, "no_dispatch", got[0].RunByHand.Code)
 	assert.NotEmpty(t, got[0].RunByHand.Reason)
