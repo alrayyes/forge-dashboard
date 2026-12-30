@@ -101,6 +101,23 @@ export function scheduledRerunView(
   };
 }
 
+/**
+ * What a place showing a row's last run offers: the button, or why there's
+ * none. Null facts when the failure the server holds isn't that run.
+ */
+export function scheduledRerunOffer(
+  row: ScheduledRow,
+  attempt: ScheduledRerunView,
+) {
+  const held = row.rerun?.runId === row.lastRun?.id ? row.rerun : null;
+  return {
+    offer: Boolean(
+      held && (held.available || attempt.queued) && !attempt.failure?.blocked,
+    ),
+    cannot: held && !held.available && !attempt.queued ? held.reason : null,
+  };
+}
+
 // False when the session is gone and the page is on its way to sign in.
 async function post(target: ScheduledRerunTarget): Promise<boolean> {
   const res = await fetch('/api/v1/scheduled-workflows/rerun-checks', {

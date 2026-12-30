@@ -8,7 +8,7 @@ track. It has its own address, so you can bookmark it or share it.
 
 - The repository, the workflow's name, its schedule and its file.
 - **Last run** and **Next run**. Hover or tap a time for the exact date.
-- A status pill.
+- A status pill, which [opens the run's checks](open-a-scheduled-runs-checks.md).
 - **Run workflow** on a **Missed** or **No runs yet** row you can
   [run by hand](run-a-workflow-by-hand.md), beside any rerun.
 - **Rerun failed checks** on a failed run the forge can rerun. Otherwise

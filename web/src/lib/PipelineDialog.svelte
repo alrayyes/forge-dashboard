@@ -61,9 +61,29 @@
     cancel?: { forge: string; fullName: string; allowed?: () => boolean };
     // The branch a workflow run by hand starts from.
     runRef?: string;
+    // The workflow file Run a workflow starts on, such as a scheduled run's.
+    runWorkflow?: string;
     // Offers Approve run for each run the server marks approvable.
     approve?: ApproveOffer;
   };
+  // A list the stream doesn't carry, such as a scheduled run's jobs: the target
+  // says where to read it instead of naming a subject.
+  export type SourceTarget = Omit<PipelineTarget, "subject"> & {
+    source: ChecksSource;
+    // The source's own control above the list, such as a scheduled run's rerun.
+    control?: {
+      component: Component<SourceControlProps>;
+      // The row as last read, so the control follows it while the dialog is
+      // open; undefined once it is no longer listed.
+      row: () => SourceControlProps["row"] | undefined;
+      onQueued: () => void;
+    };
+  };
+  type AnyTarget = PipelineTarget | SourceTarget;
+  const subjectOf = (row: AnyTarget | null | undefined) =>
+    row && "subject" in row ? row.subject : undefined;
+  const sourceOf = (row: AnyTarget | null | undefined) =>
+    row && "source" in row ? row.source : undefined;
 
   // Repositories whose token was refused permission to cancel, with the forge's
   // reason, kept for the page's life so the next dialog on that repository
@@ -83,10 +103,13 @@
   // the Main branches page. The page calls open() from a row's pill. The dialog
   // watches its row's job list on the dashboard stream, and the server sends a
   // new one whenever the row's CI changes.
-  import { onDestroy, tick, untrack } from "svelte";
+  import { type Component, onDestroy, tick, untrack } from "svelte";
   import {
     checkFeed,
-    type CheckFeedMessage,
+    type ChecksHeading,
+    type ChecksSource,
+    type SourceControlProps,
+    type SourceMessage,
     type RunFacts,
     type Subject,
   } from "#lib/check-feed.js";
@@ -149,7 +172,9 @@
   import { tabStorage } from "#lib/tab-storage.js";
 
   let dialog: HTMLDialogElement;
-  let target = $state.raw<PipelineTarget | null>(null);
+  let target = $state.raw<AnyTarget | null>(null);
+  // What the newest read of a source says instead of the target's own words.
+  let heading = $state.raw<Partial<ChecksHeading>>({});
   let phase = $state<"loading" | "ready" | "error">("loading");
   let checks = $state<Check[]>([]);
   // What the forge said about the runs the checks belong to, as last sent.
@@ -190,7 +215,7 @@
     unwatch = null;
   });
   // The newest list that arrived while updates were paused, drawn on resume.
-  let pending: CheckFeedMessage | null = null;
+  let pending: SourceMessage | null = null;
   // A list asked for on purpose (a retry, a cancel's re-read) is drawn even
   // while updates are paused.
   let asked = false;
@@ -390,7 +415,7 @@
     const row = target;
     runStates[run.runId] = { phase: "cancelling", run };
     try {
-      const subject = row?.subject;
+      const subject = subjectOf(row);
       await cancelRun(
         subject?.kind === "pull_request"
           ? { ...cancel, number: subject.number }
@@ -432,7 +457,7 @@
 
   // The forge takes a moment to stop a run, and the board's own snapshot may be
   // slower still, so read the checks again a few times until the run is gone.
-  function settle(row: PipelineTarget | null, left: number) {
+  function settle(row: AnyTarget | null, left: number) {
     clearTimeout(settleTimer);
     if (!row || target !== row) return;
     if (!Object.values(runStates).some((s) => s.phase === "cancelling")) return;
@@ -556,7 +581,7 @@
     lockTimer = setTimeout(() => lockTick++, left + 1);
   }
 
-  export function open(next: PipelineTarget) {
+  export function open(next: AnyTarget) {
     // Already open: showModal() would throw, and the dialog is modal, so only
     // a stray second call gets here.
     if (dialog.open) return;
@@ -565,6 +590,7 @@
       ...next.repo,
       ref: next.runRef ?? next.branch ?? "",
     });
+    heading = {};
     staleNote = "";
     partial = false;
     excerptRun++;
@@ -590,14 +616,21 @@
     // on the copy the server kept, if it has a good one, and then follows the
     // live list, which lands over it in place.
     const mine = excerptRun;
+    const subject = subjectOf(next);
+    const source = sourceOf(next);
+    if (source) {
+      unwatch = source.watch((event) => onFeed(next, event));
+      return;
+    }
+    if (!subject) return;
     const follow = () => {
       if (mine !== excerptRun) return;
-      unwatch = checkFeed.watch(next.subject, (event) => onFeed(next, event), {
+      unwatch = checkFeed.watch(subject, (event) => onFeed(next, event), {
         partial: true,
       });
     };
-    if (checkFeed.watching(next.subject)) return follow();
-    void readKeptChecks(next.subject).then((kept) => {
+    if (checkFeed.watching(subject)) return follow();
+    void readKeptChecks(subject).then((kept) => {
       if (mine !== excerptRun) return;
       if (kept?.length) void apply(next, { checks: kept });
       follow();
@@ -621,7 +654,7 @@
   }
 
   // A list, or the reason there is none, arrived for the row.
-  function onFeed(row: PipelineTarget, event: CheckFeedMessage) {
+  function onFeed(row: AnyTarget, event: SourceMessage) {
     if (target !== row) return;
     if (!asked && phase === "ready" && row.paused?.()) {
       // Drawing it would move the list under the person's hands.
@@ -636,16 +669,19 @@
 
   // Asks the server for the list again and resolves true when it came back,
   // whether or not anything changed.
-  async function reread(row: PipelineTarget): Promise<boolean> {
+  async function reread(row: AnyTarget): Promise<boolean> {
     asked = true;
     try {
-      return await checkFeed.refresh(row.subject);
+      const source = sourceOf(row);
+      if (source) return await source.refresh();
+      const subject = subjectOf(row);
+      return subject ? await checkFeed.refresh(subject) : false;
     } finally {
       asked = false;
     }
   }
 
-  function retry(row: PipelineTarget) {
+  function retry(row: AnyTarget) {
     phase = "loading";
     void reread(row).then((ok) => {
       if (!ok && target === row && phase === "loading") {
@@ -668,7 +704,7 @@
     );
   }
 
-  async function apply(row: PipelineTarget, event: CheckFeedMessage) {
+  async function apply(row: AnyTarget, event: SourceMessage) {
     const again = phase === "ready";
     const wasPartial = partial;
     if ("error" in event) {
@@ -681,6 +717,7 @@
       phase = "error";
       return;
     }
+    heading = event.heading ?? {};
     const next = event.checks;
     const nextRuns = event.runs ?? [];
     partial = event.partial === true;
@@ -886,7 +923,7 @@
   }
 
   // The forge's name for a board that doesn't name it.
-  function forgeLabel(t: PipelineTarget): string {
+  function forgeLabel(t: AnyTarget): string {
     const forge = t.repo.forge;
 
     return t.forgeName ?? forgeLabelOf(forge) ?? "the forge";
@@ -905,14 +942,20 @@
     groups.filter((g) => showSkipped || g.id !== "skipped"),
   );
   // The run's own pill, as its row draws it from these checks, for the header.
-  const headerPill = $derived(target?.pill?.(checks, runFacts) ?? null);
+  const headerPill = $derived(
+    heading.pill ?? target?.pill?.(checks, runFacts) ?? null,
+  );
   const passedOpen = $derived(passedChoice ?? !isUnfinished(checks));
   const shared = $derived(sharedNames(checks));
   // The board's own run address or the run the checks name (the failed one,
   // else the one still going, when there are several), so a pull request links
   // to a run as a branch does. None, no link.
   const runLink = $derived(
-    footerRunLink(target?.runUrl, checks, target?.failureUrl?.()),
+    footerRunLink(
+      heading.runUrl ?? target?.runUrl,
+      checks,
+      target?.failureUrl?.(),
+    ),
   );
   const runLinkLabel = $derived(
     target && runLink ? runLinkText(runLink.kind, forgeLabel(target)) : "",
@@ -1147,7 +1190,7 @@
     <p class="pipeline-dialog-subtitle">
       {#if form && offer.repo}{offer.repo.fullName}{offer.repo.ref
           ? ` · ${offer.repo.ref}`
-          : ""}{:else}{target?.subtitle ?? ""}{/if}
+          : ""}{:else}{heading.subtitle ?? target?.subtitle ?? ""}{/if}
     </p>
     {#if !form && headerPill && phase === "ready"}
       <p class="pipeline-dialog-live">
@@ -1180,6 +1223,22 @@
   </p>
   <p class="sr-only pipeline-live-status" aria-live="polite">{announcement}</p>
   <div class="pipeline-dialog-body" hidden={!!form} {@attach scrollStop}>
+    {#if target && "control" in target && target.control && phase !== "loading"}
+      {const control = $derived(target.control)}
+      {const row = $derived(control.row())}
+      {#if row}
+        <div class="pipeline-source-control">
+          <control.component
+            {row}
+            runId={heading.runId}
+            onQueued={() => {
+              control.onQueued();
+              if (target) void reread(target);
+            }}
+          />
+        </div>
+      {/if}
+    {/if}
     {#if phase === "loading"}
       <p class="pipeline-status">Loading checks…</p>
     {:else if phase === "error"}
@@ -1200,13 +1259,15 @@
             forge: target ? forgeLabel(target) : undefined,
             repository: target?.repo.fullName,
             branch: target?.branch,
-            pullRequest: target?.subject.number,
+            pullRequest: subjectOf(target)?.number,
           }}
           retry={retryButton}
         />
       </div>
     {:else if checks.length === 0}
-      <p class="pipeline-status">{target?.emptyText ?? ""}</p>
+      <p class="pipeline-status">
+        {heading.emptyText ?? target?.emptyText ?? ""}
+      </p>
     {:else}
       {#if target?.approve && ApproveRuns}
         <!-- Another row starts with no question and nothing said. -->
@@ -1352,6 +1413,7 @@
       forgeName={name}
       startRef={offer.repo.ref}
       initial={offer.workflows}
+      chosen={target.runWorkflow}
       oncancel={offer.cancel}
       onstarted={offer.reporter(name)}
     />
@@ -1361,6 +1423,16 @@
 <style>
   /* The slot the board's own control is drawn into adds no box of its own. */
   .pipeline-controls {
+    display: contents;
+  }
+  .pipeline-source-control {
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .pipeline-source-control:not(:has(button, p:not(.sr-only))) {
     display: contents;
   }
   .pipeline-run-note,

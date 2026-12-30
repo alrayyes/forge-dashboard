@@ -434,6 +434,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'understand',
   },
   {
+    slug: 'open-a-scheduled-runs-checks',
+    title: "Open a scheduled run's checks",
+    description: "A run's jobs, its failed step and the rerun button.",
+    group: 'understand',
+  },
+  {
     slug: 'read-the-deployed-line',
     title: 'Read the Deployed line',
     description: 'Where a repo is deployed, and what a failed deploy shows.',
