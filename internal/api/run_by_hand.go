@@ -34,6 +34,11 @@ func addRunByHand(ctx context.Context, deps Deps, sources map[dashboard.Forge]da
 		row.RunByHand = runByHandOn(ctx, deps, sources, stored)
 	}
 	row.LastRunByHand = stored.ShownHandRun()
+	// A row that failed before it missed still says of a run by hand since the
+	// failure.
+	if row.LastRunByHand == nil {
+		row.LastRunByHand = stored.HandRunAfter(stored.FailedSince())
+	}
 }
 
 func runByHandOn(ctx context.Context, deps Deps, sources map[dashboard.Forge]dashboard.Source, stored dashboard.StoredSchedule) *runByHand {

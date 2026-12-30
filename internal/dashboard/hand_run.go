@@ -32,6 +32,20 @@ func (s StoredSchedule) HandRunWanted() (time.Time, bool) {
 	return since, ok
 }
 
+// HandRunOfFailureLine is the run by hand a failed run's line says of, one made
+// since the run finished, or since a newer failure a read has found. Nil when
+// there is none, or the forge didn't say when the run finished.
+func (s StoredSchedule) HandRunOfFailureLine(finished time.Time) *ScheduledLastRun {
+	if finished.IsZero() {
+		return nil
+	}
+	if newer := s.FailedSince(); newer.After(finished) {
+		finished = newer
+	}
+
+	return s.HandRunAfter(finished)
+}
+
 // HandRunAfter is the run by hand on the default branch made after a failure
 // at failed, nil when there is none.
 func (s StoredSchedule) HandRunAfter(failed time.Time) *ScheduledLastRun {

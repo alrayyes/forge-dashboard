@@ -60,6 +60,7 @@ the live control and what it knows of each forge's health.
     DEFAULT_SCHEDULE_FILTER,
     filterRuns,
     forgesOf,
+    beforeMiss,
     handRunLine,
     isOff,
     isScheduleFiltered,
@@ -527,7 +528,9 @@ the live control and what it knows of each forge's health.
               row.runByHand ? handRunLine(row, now) : null,
             )}
             {const passed = $derived(
-              row.runByHand ? null : passedByHand(row.lastRunByHand, now),
+              row.runByHand && !beforeMiss(row)
+                ? null
+                : passedByHand(row.lastRunByHand, now),
             )}
             {const sent = $derived(isHandRunStarted(row, now))}
             {const sending = $derived(isHandRunSending(row))}
@@ -768,10 +771,20 @@ the live control and what it knows of each forge's health.
   .sched-raw {
     font-family: var(--mono, ui-monospace, monospace);
   }
+  /* A link in the row's words, the same size to hit as the one in Needs you. */
   .sched-passed {
+    display: flex;
+    align-items: center;
+    width: fit-content;
+    min-height: 24px;
     color: var(--accent-text);
     text-decoration: underline;
     overflow-wrap: anywhere;
+  }
+  @media (width <= 760px) {
+    .sched-passed {
+      min-height: 44px;
+    }
   }
   /* The pill and the button each have a column, as on a pull request row. */
   .sched-act {

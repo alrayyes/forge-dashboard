@@ -146,10 +146,20 @@ const HAND_WORDS: Record<string, string> = {
   skipped: 'skipped',
 };
 
+/**
+ * Whether the row's run by hand was made before the run it missed was due. The
+ * server sends such a run only for the failure before the miss.
+ */
+export function beforeMiss(row: ScheduledRow): boolean {
+  const at = row.lastRunByHand?.startedAt ?? row.lastRunByHand?.finishedAt;
+  if (!at || !row.missed) return false;
+  return Date.parse(at) < Date.parse(row.missed.firstDueAt);
+}
+
 /** What became of the run started by hand, or null when there is none. */
 export function handRunLine(row: ScheduledRow, now: number): string | null {
   const run = row.lastRunByHand;
-  if (!run) return null;
+  if (!run || beforeMiss(row)) return null;
   const at = run.finishedAt ?? run.startedAt;
   const when = at ? ` ${ago(at, now)}` : '';
   return `Run by hand${when}: ${HAND_WORDS[run.status] ?? 'finished'}`;

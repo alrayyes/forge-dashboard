@@ -23,7 +23,8 @@ workflow chosen, on the repository's default branch. The button then reads
 
 Some minutes later the row says how it went, such as "Run by hand 2 min ago:
 passed". The row stays **Missed** and offers **Run workflow** again, because
-only a scheduled run clears it. **Run workflow** is also on a missed run's line
+only a scheduled run clears it. The row only reports runs on the default
+branch. **Run workflow** is also on a missed run's line
 under [Needs you](failed-scheduled-runs-under-needs-you.md#missed-runs).
 
 A row that can't be run has **Open workflow** and says why: it has no
@@ -43,7 +44,7 @@ row on the tab say so, such as "A run by hand on main passed at 11:46 UTC",
 with a link to that run. It shows up within a few minutes. A newer run by hand
 that failed, was cancelled or is still going takes the note away, and a run on
 another branch never adds one. The workflow still counts as failed until a
-scheduled run passes.
+scheduled run, or a rerun of the failed one, passes.
 
 ## Follow the run
 

@@ -117,6 +117,56 @@ func TestScheduledWorkflows_SaysARunByHandPassedSinceAReadFailure(t *testing.T) 
 	require.NotNil(t, s.workflowByHand().LastRunByHand)
 }
 
+// failedRead keeps that the forge, asked at readAt, had run id, made at made,
+// as the newest one, and that it failed.
+func (s *scheduledServer) failedRead(id int64, made, readAt time.Time) {
+	s.t.Helper()
+	require.NoError(s.t, s.store.SaveScheduledLastRun(s.t.Context(), dashboard.ForgeGitHub, "demo-lab/portal", "nightly.yml",
+		&dashboard.ScheduleRun{
+			ID: id, Status: dashboard.ScheduleRunFailure, CreatedAt: made, StartedAt: made, FinishedAt: made.Add(30 * time.Minute),
+		}, readAt))
+}
+
+func (s *scheduledServer) seedHand(at time.Time) {
+	s.t.Helper()
+	require.NoError(s.t, s.store.SaveScheduledHandRun(s.t.Context(), dashboard.ForgeGitHub, "demo-lab/portal", "nightly.yml", handRunAt(at)))
+}
+
+// The run fails, one by hand passes the same day, and the next scheduled run
+// never starts: the row is missed by then, and still says of the pass.
+func TestScheduledWorkflows_AFailedRowThatAlsoMissedARunSaysAnEarlierPass(t *testing.T) {
+	t.Parallel()
+	s := newScheduledServer(t)
+	s.failures()
+	s.schedule(dashboard.WorkflowActive, true)
+	s.finished("41", "failure")
+	s.failedRead(41, day(26, 2), day(28, 9))
+	s.seedHand(day(26, 10))
+
+	require.Len(t, s.missed(), 1)
+	require.Len(t, s.failures(), 1)
+	require.NotNil(t, s.failedByHand()[0].LastRunByHand, "under Needs you")
+	got := s.workflowByHand().LastRunByHand
+	require.NotNil(t, got, "on the tab")
+	assert.Equal(t, "success", got.Status)
+	assert.Nil(t, s.missed()[0].LastRunByHand, "the missed line has none since the miss")
+}
+
+// The line is of the delivered failure, but a read has found a newer one.
+func TestScheduledFailure_APassOlderThanTheNewestFailureIsNotSaid(t *testing.T) {
+	t.Parallel()
+	s := newScheduledServer(t)
+	s.failures()
+	s.schedule(dashboard.WorkflowActive, true)
+	s.finished("41", "failure")
+	s.seedHand(day(26, 10))
+	s.failedRead(46, day(27, 2), day(27, 9))
+
+	require.Len(t, s.failures(), 1)
+	assert.Nil(t, s.failedByHand()[0].LastRunByHand)
+	assert.Nil(t, s.workflowByHand().LastRunByHand)
+}
+
 func TestScheduledFailure_ALaterScheduledPassStillClearsIt(t *testing.T) {
 	t.Parallel()
 	s := newScheduledServer(t)

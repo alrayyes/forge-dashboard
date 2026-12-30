@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { formatTime } from '#lib/time.svelte.js';
 import {
+  beforeMiss,
   DEFAULT_SCHEDULE_FILTER,
   failingFor,
   filterRuns,
@@ -654,6 +655,18 @@ describe('a run by hand', () => {
     expect(handRunLine(item({ lastRunByHand }), NOW)).toBe(
       `Run by hand 2 h ago: ${word}`,
     );
+  });
+
+  test('a run from before the miss is not told as one since it', () => {
+    const missed = {
+      lastRunAt: null,
+      firstDueAt: '2026-03-10T11:00:00Z',
+      dueCount: 1,
+    } as ScheduledRow['missed'];
+    const lastRunByHand = run('success', -2);
+    expect(handRunLine(item({ lastRunByHand, missed }), NOW)).toBeNull();
+    expect(beforeMiss(item({ lastRunByHand, missed }))).toBe(true);
+    expect(beforeMiss(item({ lastRunByHand }))).toBe(false);
   });
 
   test('a run with no time yet, and no run at all', () => {

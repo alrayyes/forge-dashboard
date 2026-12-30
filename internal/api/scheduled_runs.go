@@ -66,7 +66,7 @@ func addScheduledRuns(ctx context.Context, store *settings.Store, forges []dashb
 			HideID: run.HideID(), Rerun: &rerun,
 		}
 		if w, ok := workflowOfRun(workflows, run); ok {
-			failure.LastRunByHand = w.HandRunAfter(run.FinishedAt)
+			failure.LastRunByHand = w.HandRunOfFailureLine(run.FinishedAt)
 		}
 		if !run.FinishedAt.IsZero() {
 			at := run.FinishedAt

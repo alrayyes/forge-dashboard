@@ -49,8 +49,9 @@ notification is sent.
 
 ## When the line goes
 
-The line goes when a later scheduled run passes. A cancelled or skipped run
-changes nothing, and a [run by hand that passed](run-a-workflow-by-hand.md#after-a-failed-scheduled-run)
+The line goes when a later scheduled run or a rerun of the failed one passes.
+A cancelled or skipped run changes nothing, and a
+[run by hand that passed](run-a-workflow-by-hand.md#after-a-failed-scheduled-run)
 is only noted. A workflow you delete or disable after it failed keeps its
 line, so hide it.
 
