@@ -15,9 +15,9 @@ On a narrow viewport, the signed-in shell SHALL provide a bottom tab bar
 giving one-tap access to Branches, Pull requests, Bots (only with content)
 and Releases, and a More sheet holding Releases or Issues (whichever is off the
 bar), Insights, Help and Settings, so primary navigation never wraps or
-crowds the header. Releases has the bar slot while something is waiting or it is
-the current page. Otherwise Issues keeps the slot and Releases is the first row
-of the sheet. From 820px wide the header carries a help icon beside Settings
+crowds the header. Releases has the bar slot while something is waiting.
+Otherwise Issues keeps the slot, on the Releases page too, and Releases is the
+first page row of the sheet. From 820px wide the header carries a help icon beside Settings
 instead. Narrower screens have the footer link, and a phone the More sheet's
 Help row. Every page's footer links to Help beside Disclaimer and Privacy.
 
@@ -37,15 +37,15 @@ Help row. Every page's footer links to Help beside Disclaimer and Privacy.
 
 #### Scenario: Nothing is waiting
 
-- **WHEN** no release is waiting and the page is not Releases
-- **THEN** Issues keeps the bar slot, the More sheet lists Releases first, and
-  the bar never has more than five tabs
+- **WHEN** no release is waiting
+- **THEN** Issues keeps the bar slot, the More sheet lists Releases as its first
+  page row, and the bar never has more than five tabs
 
-#### Scenario: Releases stays on the bar while it is the page
+#### Scenario: Releases is the page and nothing is waiting
 
 - **WHEN** no release is waiting and the current page is Releases
-- **THEN** the bar shows Releases, the More sheet lists Issues, and the bar
-  never has more than five tabs
+- **THEN** the bar shows Issues, the Releases row of the More sheet is marked as
+  the current page, and More is shown as current
 
 ### Requirement: Releases link always shown
 

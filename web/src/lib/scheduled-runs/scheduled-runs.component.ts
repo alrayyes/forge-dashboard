@@ -173,7 +173,7 @@ test('each workflow is a row with its schedule, runs, pill and link', async () =
   expect(flat(first)).toContain('9 h ago');
   expect(flat(first)).toContain('in 15h');
   expect(flat(first)).toContain('Failing for 3 days');
-  expect(flat(first.querySelector('.ci-slot'))).toBe('Failed');
+  expect(flat(first.querySelector('.ci-word'))).toBe('Failed');
   const run = first.querySelector<HTMLAnchorElement>('.sched-act a');
   expect(flat(run)).toBe('Open run Nightly tests in acme/shop');
   expect(run?.href).toBe('https://example.test/run/2');
@@ -987,7 +987,11 @@ test.each([
     runButton()?.click();
     await expect.poll(() => posts.length).toBe(1);
     drawer()?.close();
-    await expect.poll(() => drawer()).toBe(null);
+    // `close()` drops `open` at once, but the drawer is only unmounted by the
+    // close event that follows. A real answer arrives long after that.
+    await expect
+      .poll(() => document.querySelector('.pipeline-dialog'))
+      .toBe(null);
     await expect.poll(() => flat(action())).toContain('Starting…');
     expect(action()?.getAttribute('aria-disabled')).toBe('true');
     action()?.click();
@@ -1027,3 +1031,56 @@ test.each([320, 390])(
     grid.remove();
   },
 );
+
+const pillButtons = () =>
+  rows().map((r) => r.querySelector<HTMLButtonElement>('.ci-slot button'));
+
+test('the pill of a row with a run opens that run’s checks', async () => {
+  const onchecks = vi.fn();
+  await draw({ onchecks });
+  await expect.poll(() => rows().length).toBe(3);
+
+  pillButtons()[0]?.click();
+
+  expect(onchecks).toHaveBeenCalledTimes(1);
+  const [target] = onchecks.mock.calls[0];
+  expect(target.subtitle).toContain('acme/shop · Nightly tests · ');
+  expect(target.opener).toBe(pillButtons()[0]);
+});
+
+test('a row with no run, or a run not known, has a pill that is no button', async () => {
+  serve({
+    workflows: [
+      fresh,
+      row({
+        name: 'Unread',
+        workflow: 'a.yml',
+        lastRun: null,
+        lastRunStatus: 'unknown',
+      }),
+      row({
+        name: 'Off',
+        workflow: 'b.yml',
+        state: 'disabledManually',
+        lastRun: null,
+        lastRunStatus: 'none',
+      }),
+      row({
+        name: 'Odd',
+        workflow: 'c.yml',
+        lastRun: {
+          id: 9,
+          status: 'other',
+          url: 'https://example.test/run/9',
+          commit: 'd98f3c2',
+          startedAt: null,
+          finishedAt: null,
+        },
+      }),
+    ],
+  });
+  await draw({ onchecks: () => {} });
+  await expect.poll(() => rows().length).toBe(4);
+
+  expect(pillButtons()).toEqual([null, null, null, null]);
+});

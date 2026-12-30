@@ -79,6 +79,8 @@ type boardDigest struct {
 	// scheduled is which scheduled runs the rows list as failed or missed, and
 	// which schedules as inactive.
 	scheduled string
+	// needsLines is which lines the Needs you lists have.
+	needsLines string
 
 	boardOnce sync.Once
 	boardMsg  streamEvent
@@ -95,7 +97,7 @@ func (d *boardDigest) boardMessage() streamEvent {
 }
 
 func digestOf(r dashboardResponse) *boardDigest {
-	d := &boardDigest{resp: r, scheduled: scheduledFingerprint(r.MainBranches.Branches)}
+	d := &boardDigest{resp: r, scheduled: scheduledFingerprint(r.MainBranches.Branches), needsLines: r.needsLines}
 	add := func(id, full subjectEvent, data any) {
 		raw, _ := json.Marshal(data)
 		key := fmt.Sprintf("%s|%s|%s|%s|%d", id.Kind, id.Forge, id.Repo, id.Branch, numberOf(id))

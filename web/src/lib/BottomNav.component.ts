@@ -7,7 +7,7 @@ import BottomNav from './BottomNav.svelte';
 import { AXE_TAGS, dialogAxe } from './dialog-axe';
 import type { NavCount } from './nav-counts.svelte.js';
 
-// The phone bar has Branches, PRs, Bots, Releases (Issues when there are none)
+// The phone bar has Branches, PRs, Bots, Releases (Issues when none is waiting)
 // and More. More opens a modal sheet with Issues (when Releases has the bar
 // slot), Insights, Help, Settings and Sign out, Sign out last (#6170, #7380).
 // A browser test is the lowest layer: the dialog's focus trap, Escape, focus
@@ -177,7 +177,7 @@ test("with nothing waiting, Releases is the sheet's first row and Issues keeps t
   expect(sheet().querySelector('a[href="/issues.html"]')).toBeNull();
 });
 
-test('with nothing waiting, Releases stays on the bar while it is the page, with Issues in the sheet and five tabs at most (#8066)', () => {
+test('with nothing waiting, Issues keeps the bar on /releases, and the Releases row and More are current (#9155)', () => {
   show({
     showBots: true,
     bots: count(),
@@ -185,15 +185,17 @@ test('with nothing waiting, Releases stays on the bar while it is the page, with
     releases: count({ total: 0 }),
     isCurrent: (r: string) => r === '/releases',
   });
-  expect(tabs()).toEqual(['Branches', 'PRs', 'Bots', 'Releases', 'More']);
+  expect(tabs()).toEqual(['Branches', 'PRs', 'Bots', 'Issues', 'More']);
+  expect(bar().querySelector('a[href="/releases.html"]')).toBeNull();
+  expect(more().getAttribute('aria-current')).toBe('page');
+  more().click();
+  expect(rows()[1]).toBe('Releases');
   expect(
-    bar()
+    sheet()
       .querySelector('a[href="/releases.html"]')
       ?.getAttribute('aria-current'),
   ).toBe('page');
-  more().click();
-  expect(sheet().querySelector('a[href="/releases.html"]')).toBeNull();
-  expect(sheet().querySelector('a[href="/issues.html"]')).not.toBeNull();
+  expect(sheet().querySelector('a[href="/issues.html"]')).toBeNull();
 });
 
 test('with nothing waiting, the Releases row shows busy in the sheet, and so does More (#8066)', () => {

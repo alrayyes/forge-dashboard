@@ -24,6 +24,7 @@ the live control and what it knows of each forge's health.
   import ListSkeleton from "#lib/ListSkeleton.svelte";
   import type { CausedForges } from "#lib/live-control.js";
   import InfoButton from "#lib/InfoButton.svelte";
+  import type { SourceTarget } from "#lib/PipelineDialog.svelte";
   import { pollWhileVisible } from "#lib/poll-while-visible.js";
   import ReadFailureAlert from "#lib/ReadFailureAlert.svelte";
   import SectionHeader from "#lib/SectionHeader.svelte";
@@ -48,8 +49,11 @@ the live control and what it knows of each forge's health.
     noteScheduledRuns,
     rerunScheduledRun,
     runSignature,
+    scheduledRerunOffer,
     scheduledRerunView,
   } from "./scheduled-rerun.svelte.js";
+  import ScheduledRerunControl from "./ScheduledRerunControl.svelte";
+  import { scheduledRunTarget } from "./scheduled-run-checks.js";
   import { scheduleWords } from "./schedule-words.js";
   import {
     DEFAULT_SCHEDULE_FILTER,
@@ -66,6 +70,7 @@ the live control and what it knows of each forge's health.
     repoOptions,
     rowKey,
     runLink,
+    scheduleStateOf,
     SCHEDULE_SORTS,
     SCHEDULE_STATES,
     type ScheduledRead,
@@ -88,6 +93,7 @@ the live control and what it knows of each forge's health.
     paused = false,
     refreshed = 0,
     branchOf = () => "",
+    onchecks,
   }: {
     saved: ScheduleFilter;
     onfilter: (filter: ScheduleFilter) => void;
@@ -98,7 +104,29 @@ the live control and what it knows of each forge's health.
     refreshed?: number;
     // The repository's default branch, for the run-by-hand form to start on.
     branchOf?: (forge: string, fullName: string) => string;
+    // Opens the pipeline checks dialog on a row's last run.
+    onchecks?: (target: SourceTarget) => void;
   } = $props();
+
+  // A row with no run, or with one not known, has nothing to open.
+  function checksOpener(row: ScheduledRow) {
+    const { lastRun } = row;
+    if (!onchecks || !lastRun || scheduleStateOf(row) === "unknown") return;
+    const key = rowKey(row);
+    const latest = () => read?.workflows.find((r) => rowKey(r) === key);
+    return (opener: HTMLElement) =>
+      onchecks({
+        ...scheduledRunTarget({ ...row, lastRun }),
+        opener,
+        runRef: branchOf(row.forge, row.fullName),
+        runWorkflow: row.workflow,
+        control: {
+          component: ScheduledRerunControl,
+          row: latest,
+          onQueued: load,
+        },
+      });
+  }
 
   // Follows what is saved, and takes the person's own choice until it changes.
   let filter = $derived(saved);
@@ -478,17 +506,9 @@ the live control and what it knows of each forge's health.
             {const attempt = $derived(
               scheduledRerunView(row, signatureOf(row), now),
             )}
-            {const held = $derived(
-              row.rerun?.runId === row.lastRun?.id ? row.rerun : null,
-            )}
-            {const offer = $derived(
-              held &&
-                (held.available || attempt.queued) &&
-                !attempt.failure?.blocked,
-            )}
-            {const cannot = $derived(
-              held && !held.available && !attempt.queued ? held.reason : null,
-            )}
+            {const rerunOffer = $derived(scheduledRerunOffer(row, attempt))}
+            {const offer = $derived(rerunOffer.offer)}
+            {const cannot = $derived(rerunOffer.cannot)}
             {const link = $derived(
               (cannot || attempt.failure?.blocked) && row.lastRun
                 ? { word: "Open run", href: row.lastRun.url }
@@ -616,7 +636,7 @@ the live control and what it knows of each forge's health.
                 </div>
               </dl>
               <div class="ci-slot mb-status">
-                <CiPill model={pillOf(row)} />
+                <CiPill model={pillOf(row)} onopen={checksOpener(row)} />
               </div>
               <div class="sched-act">
                 {#if row.runByHand?.available}

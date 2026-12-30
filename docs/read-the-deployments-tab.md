@@ -2,7 +2,7 @@
 
 The [Branches page](read-the-branches-page.md) has a **Deployments** tab beside
 **Scheduled runs**. It lists every environment of every repository you track,
-one row each. It has its own address.
+one row each. It has its own address to bookmark or share.
 
 Only GitHub records deployments. The tab shows when GitHub is connected, and not
 with Forgejo alone.
@@ -14,7 +14,7 @@ with Forgejo alone.
 - The version: a tag, or a short commit.
 - How many commits the default branch is ahead of what is live, or **up to
   date**. Nothing when that isn't known.
-- The address the deployment reports, when it has one. It opens in a new tab.
+- The deployment's address, if it has one. It opens in a new tab.
 - Who started it and when.
 - A status, and **Open run**, or **Open on GitHub** when there is no run.
 
@@ -23,8 +23,8 @@ with Forgejo alone.
 **Deployments to** the environment lists its recent deployments, newest first:
 the status, the tag and commit, who started it and when. The time is when the
 deployment succeeded or failed. **Live now** marks the one that's running
-there. **Open run** opens its run, and **Open on GitHub** shows when there is
-none. For older ones, follow **All deployments on GitHub** at the bottom.
+there. **Open run** opens its run, or **Open on GitHub** when there is none. For
+older ones, follow **All deployments on GitHub** at the bottom.
 
 If the history can't be read, the window says why and offers **Retry**.
 
@@ -46,8 +46,8 @@ deployments**. A running row whose last attempt failed adds that failure.
 **Sort** offers **Status**, **Newest**, **Most behind** and **Repository**.
 **Most behind** leaves out rows whose distance isn't known. Filter by
 **Status**, narrow to one environment or repository, or search by repository,
-environment or version. Press **/** to jump to the search box. Your choices are
-saved, apart from the other tabs'.
+environment or version. **/** jumps to the search box. Your choices are saved,
+apart from the other tabs'.
 
 ## Open it from a branch row
 
@@ -65,8 +65,8 @@ Board may not read deployments. For that last one, allow **Deployments** for the
 token or the App, starting from **Settings**. Rows that can't be refreshed are
 marked **stale**.
 
-A repository with more than ten environments shows the failed and waiting ones
-and those used last, and says how many it has.
+With more than ten environments, a repository shows the failed, waiting and
+last-used ones, and says how many it has.
 
 ## Next
 

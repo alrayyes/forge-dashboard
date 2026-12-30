@@ -52,9 +52,9 @@ Each header button is named. Settings, Audit log and Help are under your
 picture.
 
 On a phone (760px and below) the bar is Branches, PRs, Bots, Releases and
-**More**. With nothing waiting, Issues takes the Releases slot (unless you're on
-Releases) and Releases is the first row of **More**. **More** also holds
-Milestones.
+**More**. With nothing waiting, Issues takes the Releases slot, even on
+Releases. Releases then tops **More**, which shows as current.
+**More** also holds Milestones.
 
 ## How they stay current
 

@@ -9,8 +9,9 @@
 
   // The phone's bottom bar (#6170): Branches, PRs, Bots, Releases and More.
   // Bots is there only with content, as the header's link is. Releases is on
-  // the bar while something waits, or while it is the page; otherwise Issues
-  // keeps the slot and Releases is the first row of the sheet (#7380, #8066).
+  // the bar while something waits; otherwise Issues keeps the slot, even on
+  // /releases, and Releases is the first page row of the sheet (#7380, #8066,
+  // #9155).
   // More opens a modal sheet with the account row first (#8450), then Releases
   // or Issues (whichever is off the bar), Milestones, Insights, Help (#6852),
   // Settings and Sign out last.
@@ -56,19 +57,17 @@
   let trigger = $state<HTMLButtonElement>();
   let open = $state(false);
 
-  // Releases takes the Issues slot when something waits (or it is the page);
-  // Issues then moves into the sheet, and Releases goes there when nothing
-  // waits. The sheet's pages have no failure state of their own, so More
+  // Releases takes the Issues slot when something waits; Issues then moves into
+  // the sheet, and Releases goes there when nothing waits. The sheet's pages have no failure state of their own, so More
   // carries no dot or count: the tabs on the bar carry theirs.
-  const releasesOnBar = $derived(
-    showReleases && ((releases?.total ?? 0) > 0 || isCurrent("/releases")),
-  );
+  const releasesOnBar = $derived(showReleases && (releases?.total ?? 0) > 0);
   const releasesInSheet = $derived(showReleases && !releasesOnBar);
   const issuesOnBar = $derived(showIssues && !releasesOnBar);
   const issuesInSheet = $derived(showIssues && releasesOnBar);
   // The pages the sheet holds: More is the tab for them.
   const inSheet = $derived(
     (issuesInSheet && isCurrent("/issues")) ||
+      (releasesInSheet && isCurrent("/releases")) ||
       isCurrent("/milestones") ||
       isCurrent("/insights") ||
       isCurrent("/audit-log") ||
@@ -359,6 +358,7 @@
           class="more-row"
           href="/releases.html"
           aria-label={tabLabel("Releases", releases)}
+          aria-current={isCurrent("/releases") ? "page" : undefined}
           aria-busy={isOpening("/releases") || undefined}
           onclick={follow}
         >

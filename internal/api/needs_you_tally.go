@@ -2,8 +2,10 @@ package api
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -76,8 +78,10 @@ type needsLines struct {
 // render starts when the last one is out of date. It holds only what names a
 // line, never a title. The zero value is ready to use.
 type needsTally struct {
-	mu       sync.Mutex
-	lists    map[needsList]needsLines
+	mu    sync.Mutex
+	lists map[needsList]needsLines
+	// access names the access changes of the last good read of the store.
+	access   []string
 	revision uint64
 	repos    int
 	readAt   time.Time
@@ -246,6 +250,60 @@ func (n *needsTally) leakedSecrets() int {
 	return len(n.lists[listLeakedSecrets].items)
 }
 
+// accessRead is one read of the stored access changes.
+type accessRead struct {
+	changes []dashboard.AccessChange
+	err     error
+}
+
+// readAccess reads the stored access changes. A failed read keeps the lines of
+// the one before, so it doesn't look like every change went.
+func (n *needsTally) readAccess(ctx context.Context, deps Deps) accessRead {
+	if n == nil || deps.SettingsStore == nil {
+		return accessRead{}
+	}
+	changes, err := deps.SettingsStore.AccessChanges(ctx)
+	if err != nil {
+		slog.Warn("could not load access changes", "error", err)
+
+		return accessRead{err: err}
+	}
+	keys := make([]string, 0, len(changes))
+	for _, c := range changes {
+		keys = append(keys, lineKey(settings.HiddenAccessChange, string(c.Forge), c.Repo, c.ID))
+	}
+	n.mu.Lock()
+	n.access = keys
+	n.mu.Unlock()
+
+	return accessRead{changes: changes}
+}
+
+// lines names every line the lists and the access changes last had, hidden
+// ones included, so a hide is not news. The order a read answered in doesn't
+// count, nor does whether it failed, so reading a list again says nothing
+// unless a line came or went.
+func (n *needsTally) lines() string {
+	if n == nil {
+		return ""
+	}
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	out := slices.Clone(n.access)
+	for _, l := range n.lists {
+		for _, item := range l.items {
+			out = append(out, lineKey(item.Kind, item.Forge, item.FullName, item.ID))
+		}
+	}
+	slices.Sort(out)
+
+	return strings.Join(out, "\n")
+}
+
+func lineKey(kind settings.HiddenKind, forge, repo, id string) string {
+	return strings.Join([]string{string(kind), forge, repo, id}, "|")
+}
+
 // needsInputs is what the board already holds that the count needs.
 type needsInputs struct {
 	snap     dashboard.Snapshot
@@ -253,19 +311,21 @@ type needsInputs struct {
 	branches []dashboard.MainBranch
 	// scheduledUnread is set when the stored scheduled runs couldn't be read.
 	scheduledUnread bool
+	access          accessRead
 }
 
 // current starts a read of the kept lists where one is due, and counts what
 // is known now.
 func (n *needsTally) current(ctx context.Context, deps Deps, in needsInputs) *needsYouCount {
 	n.refresh(deps, in.snap)
+	in.access = n.readAccess(ctx, deps)
 
-	return n.count(ctx, deps, in)
+	return n.count(in)
 }
 
 // count adds up the open lines. It is nil until every list has been read
 // once, so nothing still unread looks like nothing to do.
-func (n *needsTally) count(ctx context.Context, deps Deps, in needsInputs) *needsYouCount {
+func (n *needsTally) count(in needsInputs) *needsYouCount {
 	if n == nil || starting(in.snap) {
 		return nil
 	}
@@ -275,7 +335,7 @@ func (n *needsTally) count(ctx context.Context, deps Deps, in needsInputs) *need
 	if !n.addKept(out, unread, in.board) {
 		return nil
 	}
-	addAccessChanges(ctx, deps, out, unread, in.board)
+	addAccessChanges(out, unread, in.access, in.board)
 	failed := failedRuns(in.branches)
 	out.Total += failed
 	out.Urgent += failed
@@ -294,13 +354,9 @@ func (n *needsTally) count(ctx context.Context, deps Deps, in needsInputs) *need
 }
 
 // addAccessChanges counts the stored access changes into out.
-func addAccessChanges(ctx context.Context, deps Deps, out *needsYouCount, unread map[needsList]bool, board boardSettings) {
-	if deps.SettingsStore == nil {
-		return
-	}
-	changes, err := deps.SettingsStore.AccessChanges(ctx)
-	unread[listAccessChanges] = err != nil
-	for _, c := range changes {
+func addAccessChanges(out *needsYouCount, unread map[needsList]bool, read accessRead, board boardSettings) {
+	unread[listAccessChanges] = read.err != nil
+	for _, c := range read.changes {
 		board.needsYouHides.mark(&c.Hiding, settings.HiddenAccessChange, c.Forge, c.Repo)
 		if !c.Hidden {
 			out.Total++

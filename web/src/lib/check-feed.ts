@@ -7,6 +7,8 @@
 import type { Retyped, Schema, Unchecked } from './data/api.js';
 import { goToSignIn } from './data/sign-in.js';
 import type { Check } from './pipeline-checks';
+import type { ScheduledRow } from './scheduled-runs/scheduled-runs.js';
+import type { CiPillModel } from './ui/ci-pill-model';
 
 // The dashboard stream takes this many watched subjects in one call; the server
 // answers 400 for more (api/openapi.yaml, StreamWatchRequest). The Go const
@@ -39,6 +41,34 @@ export type CheckFeedMessage =
   { checks: Check[]; runs?: RunFacts[]; partial?: true } | { error: string };
 
 type Listener = (message: CheckFeedMessage) => void;
+
+// What the dialog's header and empty list say, where they can change with each
+// read: a source's newer run has its own time, commit and outcome.
+export type ChecksHeading = {
+  subtitle: string;
+  pill: CiPillModel;
+  emptyText: string;
+  runUrl?: string;
+  // The run listed, when a source's list can move on to a newer one.
+  runId?: number;
+};
+
+// What a source's own control is drawn with, above its list.
+export type SourceControlProps = {
+  row: ScheduledRow;
+  runId?: number;
+  onQueued: () => void;
+};
+
+export type SourceMessage = CheckFeedMessage & { heading?: ChecksHeading };
+
+// Where the dialog gets a job list that the stream doesn't carry.
+export type ChecksSource = {
+  // Reads now and keeps reading until the returned function is called.
+  watch(listener: (message: SourceMessage) => void): () => void;
+  // Reads again; false when there was no list.
+  refresh(): Promise<boolean>;
+};
 
 // The part of an EventSource this needs, so a test can stand in for it.
 export type FeedSource = {
