@@ -54,7 +54,7 @@ func TestDashboard_ApprovalLines_AreCountedAndNamed(t *testing.T) {
 	t.Parallel()
 	_, url, cookie := approvalBoard(t)
 
-	waitForNeedsYou(t, url, cookie, needsYouCount{Total: 2, Urgent: 2, Unread: []string{}})
+	waitForNeedsYou(t, url, cookie, needsYouCount{Total: 2, Urgent: 0, Unread: []string{}})
 	body := fetchDashboard(t, url, cookie)
 
 	assert.Equal(t, "pr:4@abc123", approvalOf(t, body, "pullRequests")["hideId"])
@@ -64,7 +64,7 @@ func TestDashboard_ApprovalLines_AreCountedAndNamed(t *testing.T) {
 func TestDashboard_AHiddenApprovalLine_IsNotCounted(t *testing.T) {
 	t.Parallel()
 	_, url, cookie := approvalBoard(t)
-	waitForNeedsYou(t, url, cookie, needsYouCount{Total: 2, Urgent: 2, Unread: []string{}})
+	waitForNeedsYou(t, url, cookie, needsYouCount{Total: 2, Urgent: 0, Unread: []string{}})
 
 	resp := doJSON(t, http.MethodPost, url+"/api/v1/needs-you/hide",
 		`{"items":[{"kind":"approval","forge":"github","fullName":"alrayyes/a","id":"pr:4@abc123"}]}`, cookie)
@@ -82,7 +82,7 @@ func TestDashboard_AHiddenApprovalLine_IsNotCounted(t *testing.T) {
 func TestDashboard_AnApprovedRun_LeavesItsLine(t *testing.T) {
 	t.Parallel()
 	_, url, cookie := approvalBoard(t)
-	waitForNeedsYou(t, url, cookie, needsYouCount{Total: 2, Urgent: 2, Unread: []string{}})
+	waitForNeedsYou(t, url, cookie, needsYouCount{Total: 2, Urgent: 0, Unread: []string{}})
 
 	status, _ := postApproveRun(t, url, cookie, "", `{"forge":"github","fullName":"alrayyes/a","runId":90,"expectedHeadSha":"def456"}`)
 	require.Equal(t, http.StatusNoContent, status)
@@ -97,18 +97,18 @@ func TestDashboard_AnApprovedRun_LeavesItsLine(t *testing.T) {
 func TestDashboard_AHiddenApprovalLine_ComesBackAfterANewPush(t *testing.T) {
 	t.Parallel()
 	src, url, cookie := approvalBoard(t)
-	waitForNeedsYou(t, url, cookie, needsYouCount{Total: 2, Urgent: 2, Unread: []string{}})
+	waitForNeedsYou(t, url, cookie, needsYouCount{Total: 2, Urgent: 0, Unread: []string{}})
 	resp := doJSON(t, http.MethodPost, url+"/api/v1/needs-you/hide",
 		`{"items":[{"kind":"approval","forge":"github","fullName":"alrayyes/a","id":"pr:4@abc123"}]}`, cookie)
 	_ = resp.Body.Close()
 	require.Equal(t, http.StatusNoContent, resp.StatusCode)
-	waitForNeedsYou(t, url, cookie, needsYouCount{Total: 1, Urgent: 1, Unread: []string{}})
+	waitForNeedsYou(t, url, cookie, needsYouCount{Total: 1, Urgent: 0, Unread: []string{}})
 
 	src.push("fedcba", 99)
 	refresh := doJSON(t, http.MethodPost, url+"/api/v1/dashboard/refresh", "", cookie)
 	_ = refresh.Body.Close()
 
-	waitForNeedsYou(t, url, cookie, needsYouCount{Total: 2, Urgent: 2, Unread: []string{}})
+	waitForNeedsYou(t, url, cookie, needsYouCount{Total: 2, Urgent: 0, Unread: []string{}})
 }
 
 // push is a new commit on pull request 4, with a run waiting on it.

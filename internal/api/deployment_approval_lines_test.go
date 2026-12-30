@@ -42,7 +42,7 @@ func TestDashboard_ADeploymentLine_IsCountedAndNamed(t *testing.T) {
 	t.Parallel()
 	url, cookie := deploymentBoard(t, 300)
 
-	waitForNeedsYou(t, url, cookie, needsYouCount{Total: 3, Urgent: 3, Unread: []string{}})
+	waitForNeedsYou(t, url, cookie, needsYouCount{Total: 3, Urgent: 0, Unread: []string{}})
 	lines := deploymentLinesOf(t, fetchDashboard(t, url, cookie))
 
 	require.Len(t, lines, 1)
@@ -53,7 +53,7 @@ func TestDashboard_ARunAlreadyOnALine_IsListedOnce(t *testing.T) {
 	t.Parallel()
 	url, cookie := deploymentBoard(t, 77, 90)
 
-	waitForNeedsYou(t, url, cookie, needsYouCount{Total: 2, Urgent: 2, Unread: []string{}})
+	waitForNeedsYou(t, url, cookie, needsYouCount{Total: 2, Urgent: 0, Unread: []string{}})
 
 	assert.Empty(t, deploymentLinesOf(t, fetchDashboard(t, url, cookie)))
 }
@@ -61,17 +61,17 @@ func TestDashboard_ARunAlreadyOnALine_IsListedOnce(t *testing.T) {
 func TestDashboard_ADeploymentLine_CanBeHiddenAndLeavesOnApproval(t *testing.T) {
 	t.Parallel()
 	url, cookie := deploymentBoard(t, 300, 301)
-	waitForNeedsYou(t, url, cookie, needsYouCount{Total: 4, Urgent: 4, Unread: []string{}})
+	waitForNeedsYou(t, url, cookie, needsYouCount{Total: 4, Urgent: 0, Unread: []string{}})
 
 	resp := doJSON(t, http.MethodPost, url+"/api/v1/needs-you/hide",
 		`{"items":[{"kind":"approval","forge":"github","fullName":"alrayyes/a","id":"deployment:300@fedcba"}]}`, cookie)
 	_ = resp.Body.Close()
 	require.Equal(t, http.StatusNoContent, resp.StatusCode)
-	waitForNeedsYou(t, url, cookie, needsYouCount{Total: 3, Urgent: 3, Unread: []string{}})
+	waitForNeedsYou(t, url, cookie, needsYouCount{Total: 3, Urgent: 0, Unread: []string{}})
 
 	status, _ := postApproveRun(t, url, cookie, "", `{"forge":"github","fullName":"alrayyes/a","runId":301,"expectedHeadSha":"fedcba"}`)
 	require.Equal(t, http.StatusNoContent, status)
 
-	waitForNeedsYou(t, url, cookie, needsYouCount{Total: 2, Urgent: 2, Unread: []string{}})
+	waitForNeedsYou(t, url, cookie, needsYouCount{Total: 2, Urgent: 0, Unread: []string{}})
 	assert.Len(t, deploymentLinesOf(t, fetchDashboard(t, url, cookie)), 1, "the hidden one stays listed")
 }

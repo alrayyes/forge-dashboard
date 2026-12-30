@@ -98,6 +98,32 @@ func TestNeedsTally_Count(t *testing.T) {
 
 		assert.Equal(t, []int{2, 2}, []int{got.Total, got.Urgent})
 	})
+	t.Run("counts missed runs, inactive schedules and approvals, not as urgent", func(t *testing.T) {
+		t.Parallel()
+		at := now
+		rows := []dashboard.MainBranch{{
+			MissedSchedules:     []dashboard.MissedScheduledRun{{}},
+			InactiveSchedules:   []dashboard.InactiveSchedule{{}},
+			Approval:            &dashboard.Approval{},
+			DeploymentApprovals: []dashboard.Approval{{}},
+		}}
+
+		got := count(t, tallyReadAt(&at), needsInputs{branches: rows})
+
+		assert.Equal(t, []int{4, 0}, []int{got.Total, got.Urgent})
+	})
+	t.Run("a hidden failure leaves only warnings", func(t *testing.T) {
+		t.Parallel()
+		at := now
+		rows := []dashboard.MainBranch{{
+			Deployments:     []dashboard.MainBranchDeployment{{State: dashboard.DeploymentFailed, Hidden: true}},
+			MissedSchedules: []dashboard.MissedScheduledRun{{}},
+		}}
+
+		got := count(t, tallyReadAt(&at), needsInputs{branches: rows})
+
+		assert.Equal(t, []int{1, 0}, []int{got.Total, got.Urgent})
+	})
 	t.Run("names the lists of a forge that was only partly read", func(t *testing.T) {
 		t.Parallel()
 		at := now

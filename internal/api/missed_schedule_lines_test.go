@@ -141,7 +141,7 @@ func TestMainBranches_ListAMissedScheduledRun(t *testing.T) {
 	assert.Equal(t, 2, line.DueCount)
 	assert.Equal(t, "nightly.yml@41", line.HideID)
 	assert.True(t, line.RunByHand.Available)
-	waitForNeedsYou(t, s.url, s.cookie, needsYouCount{Total: 1, Urgent: 1, Unread: []string{}})
+	waitForNeedsYou(t, s.url, s.cookie, needsYouCount{Total: 1, Urgent: 0, Unread: []string{}})
 }
 
 func TestMainBranches_AMissedWorkflowThatCannotBeRunByHandSaysWhy(t *testing.T) {
