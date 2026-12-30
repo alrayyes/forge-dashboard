@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.67.1](https://github.com/alrayyes/forge-dashboard/compare/v26.67.0...v26.67.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* keep a same-named job's lost fact to its own commit ([#9254](https://github.com/alrayyes/forge-dashboard/issues/9254)) ([a69de9c](https://github.com/alrayyes/forge-dashboard/commit/a69de9cc1637a5f80f963dbbb1e953f57f401ba4))
+
 ## [26.67.0](https://github.com/alrayyes/forge-dashboard/compare/v26.66.7...v26.67.0) (2026-12-30)
 
 
