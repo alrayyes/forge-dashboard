@@ -718,6 +718,7 @@ const NEEDS_YOU_BRANCHES = {
           {
             hideId: 'demo-nightly',
             workflow: 'nightly.yml',
+            name: 'Nightly tests',
             url: `https://github.com/${GH_APP}/actions/runs/9`,
             commit: 'd98f3c2',
             finishedAt: minutes(300),
@@ -1494,7 +1495,7 @@ const PAGES: {
       await page
         .getByText('Leaked secret in example-org/api-gateway.')
         .waitFor();
-      await page.getByText('Scheduled run of nightly.yml failed').waitFor();
+      await page.getByText('Scheduled run of “Nightly tests” failed').waitFor();
       await page.getByText('release-bot').waitFor();
       await page.getByRole('link', { name: /^Needs you: 12/ }).waitFor();
       await page.getByText('Run waiting for approval on').first().waitFor();
