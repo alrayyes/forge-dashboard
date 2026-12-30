@@ -1,5 +1,18 @@
 # Changelog
 
+## [26.61.0](https://github.com/alrayyes/forge-dashboard/compare/v26.60.0...v26.61.0) (2026-12-30)
+
+
+### Features
+
+* **web:** approve a waiting deployment from its row ([#9145](https://github.com/alrayyes/forge-dashboard/issues/9145)) ([ab5786e](https://github.com/alrayyes/forge-dashboard/commit/ab5786e6dde52824250c89a83a0edad8670e76ba))
+* **web:** count scheduled runs on a branch row and open them ([#9154](https://github.com/alrayyes/forge-dashboard/issues/9154)) ([54b63d6](https://github.com/alrayyes/forge-dashboard/commit/54b63d611fbda4b030184fd2fda60ffe86f7e6f7))
+
+
+### Bug Fixes
+
+* **api:** say milestones when the milestones list changes ([#9168](https://github.com/alrayyes/forge-dashboard/issues/9168)) ([27e0078](https://github.com/alrayyes/forge-dashboard/commit/27e007848c48262e4e83632fa0eb01c5b5263ee3))
+
 ## [26.60.0](https://github.com/alrayyes/forge-dashboard/compare/v26.59.0...v26.60.0) (2026-12-30)
 
 
