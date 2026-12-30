@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.65.1](https://github.com/alrayyes/forge-dashboard/compare/v26.65.0...v26.65.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **api:** drop a merged or closed item's notice at once ([#9184](https://github.com/alrayyes/forge-dashboard/issues/9184)) ([a7f200b](https://github.com/alrayyes/forge-dashboard/commit/a7f200b6d0a785aca139b49dcc1721f404bfa69d))
+
 ## [26.65.0](https://github.com/alrayyes/forge-dashboard/compare/v26.64.0...v26.65.0) (2026-12-30)
 
 
