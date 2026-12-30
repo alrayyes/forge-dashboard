@@ -100,15 +100,15 @@ func (s CheckStatus) rank() int {
 	}
 }
 
-// newer orders two facts of one run: a later attempt wins, then a later check
-// (a rerun of one with no run), then a later job (a rerun whose attempt isn't
-// said), then a state further along, then, so that arrival order never matters,
-// the greater word.
+// newer orders two facts of one run: a later job wins (a rerun is a new job,
+// whether or not its attempt is said), then a later attempt, then a later check
+// (a rerun of one with no run), then a state further along, then, so that arrival
+// order never matters, the greater word.
 func (f CheckFact) newer(than CheckFact) bool {
 	return cmp.Or(
+		cmp.Compare(f.JobID, than.JobID),
 		cmp.Compare(f.Attempt, than.Attempt),
 		cmp.Compare(f.CheckID, than.CheckID),
-		cmp.Compare(f.JobID, than.JobID),
 		cmp.Compare(f.Status.rank(), than.Status.rank()),
 		cmp.Compare(f.Conclusion, than.Conclusion),
 		cmp.Compare(f.Status, than.Status),
@@ -242,11 +242,17 @@ func (l *checkLedger) heldSibling(f CheckFact) (CheckFact, bool) {
 }
 
 // put holds v unless a fact of its key that is as far along is held, so a
-// duplicate keeps its first arrival and whether it was counted. The caller holds
-// l.mu.
+// duplicate keeps its first arrival and whether it was counted. Two jobs of one
+// name share a key, so the one not held is lost. The caller holds l.mu.
 func (l *checkLedger) put(v storedCheckFact) {
-	if old, ok := l.held[v.key()]; !ok || v.newer(old.CheckFact) {
+	old, ok := l.held[v.key()]
+	loser := v
+	if !ok || v.newer(old.CheckFact) {
 		l.held[v.key()] = v
+		loser = old
+	}
+	if ok && old.JobID != v.JobID {
+		l.lost = latestOf(l.lost, loser.at)
 	}
 }
 
@@ -326,7 +332,7 @@ func (l *checkLedger) compare(forge Forge, repo, commit string, read []Check, be
 			if same && f.Source != CheckSourceStatus {
 				l.differ(key, forge, field)
 			}
-		case f.Source != CheckSourceStatus && says(f, c):
+		case f.Source != CheckSourceStatus && sameAttempt(f, c) && says(f, c):
 			l.agree(key, forge)
 		}
 	}

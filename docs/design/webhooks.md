@@ -584,11 +584,15 @@ and a read agree, and the row still comes from the read.
 
 A rerun is a new job under the same run, and a job's page address doesn't always
 name the attempt. Where either the delivery or the read leaves it out, two job
-ids that differ mean two attempts, so the finished job's fact is not held against
-the rerun's queued job, and the rerun's delivery replaces it. A held fact counts
-at most one difference, however many reads meet it. Differences counted before
-this could be a rerun, so GitHub's `check` comparisons start from zero with the
-release that says so (`forgeComparisonRevisions`).
+ids that differ mean two attempts, so the finished job's fact is neither counted
+against the rerun's queued job nor as agreeing with another job, and the rerun's
+delivery replaces it, since the greater job id is newer. A held fact counts at
+most one difference, however many reads meet it. Two jobs of one name, as a
+matrix can give, share one held fact. The one not kept counts as dropped, so a
+checks list read before it arrived is fetched again and not patched.
+Differences counted before this could be a rerun, so GitHub's `check`
+comparisons start from zero with the release that says so
+(`forgeComparisonRevisions`).
 
 ### Forgejo run deliveries
 

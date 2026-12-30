@@ -373,10 +373,12 @@ One Go binary serves all of it. `web/` builds to static files that
   that pull request's checks. It records each disagreement, and counts the reads
   that agreed, once per fact, and those that differed, once per fact too. A job's
   page address doesn't always name the attempt, so where either side leaves it
-  out, the same job id means the same attempt: a rerun is a new job, and the
-  greater job id is the newer fact. A `status` delivery gives one too, compared
-  only with a listed commit status and never counted towards trust. A forge's
-  check facts are trusted once twenty
+  out, the same job id means the same attempt, and only a read of that attempt
+  agrees or counts as a difference. A rerun is a new job, so the greater job id
+  is the newer fact. Two jobs of one name share that one fact, so the one not kept
+  counts as dropped, and a checks list is not patched from what is left. A
+  `status` delivery gives a fact too, compared only with a listed commit status
+  and never counted towards trust. A forge's check facts are trusted once twenty
   reads have agreed and none of the same attempt has differed. The counts
   that decide trust are the ones reported: one record per forge connection,
   saved in the database under its credential label

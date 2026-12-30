@@ -83,3 +83,39 @@ func TestCheckLedger_CountsADifferenceOncePerFact(t *testing.T) {
 
 	assert.Equal(t, 1, l.counts(dashboard.ForgeGitHub).Differed)
 }
+
+func TestCheckLedger_AReadOfAnotherJobIsNotAnAgreement(t *testing.T) {
+	t.Parallel()
+	began := t0.Add(time.Minute)
+
+	l := newLedger(t, "abc1234")
+	l.record(finishedJob(), t0)
+	l.compare("abc1234", []dashboard.Check{read(func(c *dashboard.Check) {
+		c.JobID, c.Status, c.Conclusion = 99, dashboard.CheckStatusCompleted, "failure"
+	})}, began, began)
+
+	assert.Zero(t, l.counts(dashboard.ForgeGitHub).Agreed)
+}
+
+func TestCheckLedger_ALaterJobWinsWhenOnlyOneSideNamesTheAttempt(t *testing.T) {
+	t.Parallel()
+
+	named := checkFact(func(f *dashboard.CheckFact) {
+		f.Attempt, f.JobID = 1, 100
+		f.Status, f.Conclusion = dashboard.CheckStatusCompleted, "failure"
+	})
+	rerun := checkFact(func(f *dashboard.CheckFact) { f.Attempt, f.JobID = 0, 101 })
+	for name, facts := range map[string][]dashboard.CheckFact{
+		"the rerun arrives last":  {named, rerun},
+		"the rerun arrives first": {rerun, named},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			got := newLedger(t, "abc1234").fill(facts, t0)
+
+			require.Len(t, got, 1)
+			assert.Equal(t, int64(101), got[0].JobID)
+		})
+	}
+}
