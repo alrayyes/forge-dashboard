@@ -125,6 +125,9 @@ type board struct {
 	// shownComments is the newest comment a proven delivery gave each pull
 	// request, kept for the same reason and so a repeat is not shown again.
 	shownComments map[string]pendingFact
+	// shownVerdicts is the request for changes a proven delivery put on each
+	// pull request, kept for the same reason.
+	shownVerdicts map[string]pendingFact
 	// shownReleases is the release a proven delivery put on each repository's
 	// row, kept for the same reason.
 	shownReleases map[repoKey]pendingFact
@@ -164,6 +167,7 @@ func newBoard() board {
 		queueDrops:    make(map[queueKey]queueDrop),
 		shownLabels:   make(map[labelSubject]pendingFact),
 		shownComments: make(map[string]pendingFact),
+		shownVerdicts: make(map[string]pendingFact),
 		shownReleases: make(map[repoKey]pendingFact),
 
 		statedVisibility: make(map[repoKey]statedAs),
@@ -193,6 +197,7 @@ func (b board) clone() board {
 	b.queueDrops = maps.Clone(b.queueDrops)
 	b.shownLabels = maps.Clone(b.shownLabels)
 	b.shownComments = maps.Clone(b.shownComments)
+	b.shownVerdicts = maps.Clone(b.shownVerdicts)
 	b.shownReleases = maps.Clone(b.shownReleases)
 	b.statedVisibility = maps.Clone(b.statedVisibility)
 	b.statedCounts = maps.Clone(b.statedCounts)
@@ -442,15 +447,22 @@ func apply(b board, c change, at time.Time) (board, effects) {
 	next.dropHeld(at, func(heldFact) bool { return false })
 	next.compareFacts(at, func(pendingFact) (factAnswer, bool) { return factAnswer{}, false })
 	next.settleRechecking(at)
-	maps.DeleteFunc(next.shownTitles, func(_ titleSubject, p pendingFact) bool { return at.Sub(p.at) >= pendingLife })
-	maps.DeleteFunc(next.queueSeen, func(_ queueKey, s queueSeen) bool { return at.Sub(s.at) >= pendingLife })
-	maps.DeleteFunc(next.queueDrops, func(_ queueKey, d queueDrop) bool { return at.Sub(d.at) >= pendingLife })
-	maps.DeleteFunc(next.shownLabels, func(_ labelSubject, p pendingFact) bool { return at.Sub(p.at) >= pendingLife })
-	maps.DeleteFunc(next.shownComments, func(_ string, p pendingFact) bool { return at.Sub(p.at) >= pendingLife })
-	maps.DeleteFunc(next.shownReleases, func(_ repoKey, p pendingFact) bool { return at.Sub(p.at) >= pendingLife })
+	next.pruneShown(at)
 	next.snap.Forges = withFreshness(next.snap.Forges, next.snap.Repos, next.freshest)
 
 	return next, eff
+}
+
+// pruneShown forgets what was shown, and the merge queue's memory, once it is
+// pendingLife old.
+func (b *board) pruneShown(at time.Time) {
+	maps.DeleteFunc(b.shownTitles, func(_ titleSubject, p pendingFact) bool { return at.Sub(p.at) >= pendingLife })
+	maps.DeleteFunc(b.queueSeen, func(_ queueKey, s queueSeen) bool { return at.Sub(s.at) >= pendingLife })
+	maps.DeleteFunc(b.queueDrops, func(_ queueKey, d queueDrop) bool { return at.Sub(d.at) >= pendingLife })
+	maps.DeleteFunc(b.shownLabels, func(_ labelSubject, p pendingFact) bool { return at.Sub(p.at) >= pendingLife })
+	maps.DeleteFunc(b.shownComments, func(_ string, p pendingFact) bool { return at.Sub(p.at) >= pendingLife })
+	maps.DeleteFunc(b.shownVerdicts, func(_ string, p pendingFact) bool { return at.Sub(p.at) >= pendingLife })
+	maps.DeleteFunc(b.shownReleases, func(_ repoKey, p pendingFact) bool { return at.Sub(p.at) >= pendingLife })
 }
 
 // applyOwn applies a change this server made itself, which no forge read
@@ -1007,8 +1019,8 @@ func (b *board) applyRemoval(c removal, at time.Time) effects {
 }
 
 // withoutHeld puts the shown titles and comment times on prs and issues
-// (keepShownTitles, keepShownComments), then drops from prs and issues, which it edits, every pull request and
-// issue still held off, and forgets the holds whose window has passed or that a read no longer
+// (keepShownTitles, keepShownComments) and the shown review decisions on prs, then drops from prs and issues,
+// which it edits, every pull request and issue still held off, and forgets the holds whose window has passed or that a read no longer
 // lists. seq numbers that read: one begun before the removal may have listed the
 // repository before the pull request was there, so it forgets nothing (#5266).
 // covered says whether the read behind prs and issues got the forge's own list
@@ -1023,6 +1035,7 @@ func (b *board) withoutHeld(prs []PullRequest, issues []Issue, seq uint64, cover
 	b.keepQueuePlaces(prs, seq, at)
 	b.keepShownLabels(prs, issues, seq, at)
 	b.keepShownComments(prs, issues, seq, at)
+	b.keepShownVerdicts(prs, seq, at)
 	if len(b.settled) == 0 {
 		return prs, issues
 	}

@@ -196,8 +196,8 @@ type Item struct {
 
 // proves says whether the record shows f's kind reliable enough to act on: a
 // check, a push that names its commit or a review that states a verdict makes
-// the rows it reaches doubtful, a title or a comment changes its row and a
-// visibility its repository's row. The caller holds a.mu.
+// the rows it reaches doubtful, a title, a comment or a request for changes
+// changes its row and a visibility its repository's row. The caller holds a.mu.
 func (a *Aggregator) proves(f Fact) bool {
 	switch f.Kind {
 	case FactCheck:
@@ -341,7 +341,7 @@ func (b *board) applyKnownFact(c factArrived, at time.Time) effects {
 	b.noteArchive(c, at)
 
 	var eff effects
-	eff.wrote = b.showTitle(c, at) || b.showComment(c, at) || b.showLabels(c, at) || b.showRelease(c, at)
+	eff.wrote = b.showTitle(c, at) || b.showComment(c, at) || b.showLabels(c, at) || b.showRelease(c, at) || b.showVerdict(c, at)
 	if b.releaseShown(f) {
 		// The row already has all the delivery says: there is nothing to read.
 		return eff
