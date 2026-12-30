@@ -97,6 +97,8 @@ type subjectFeed struct {
 	sawGitHub bool
 	// scheduled is the failed scheduled runs of the snapshot last written.
 	scheduled string
+	// needsLines is the Needs you lines of the snapshot last written.
+	needsLines string
 }
 
 // scheduledMoved reports whether a connection that has had its first snapshot
@@ -105,6 +107,15 @@ type subjectFeed struct {
 func (f *subjectFeed) scheduledMoved(scheduled string) bool {
 	moved := f.primed && f.scheduled != scheduled
 	f.scheduled = scheduled
+
+	return moved
+}
+
+// linesMoved reports whether a connection that has had its first snapshot
+// has other Needs you lines than it did. Like needsYou, it comes before apply.
+func (f *subjectFeed) linesMoved(lines string) bool {
+	moved := f.primed && f.needsLines != lines
+	f.needsLines = lines
 
 	return moved
 }

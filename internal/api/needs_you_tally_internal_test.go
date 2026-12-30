@@ -62,7 +62,7 @@ func TestNeedsTally_Count(t *testing.T) {
 	count := func(t *testing.T, n *needsTally, in needsInputs) *needsYouCount {
 		t.Helper()
 
-		return n.count(t.Context(), Deps{}, in)
+		return n.count(in)
 	}
 	now := time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC)
 

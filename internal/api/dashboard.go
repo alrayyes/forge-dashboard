@@ -69,6 +69,10 @@ type repoDefaults struct {
 // stream: dashboard.Snapshot's own fields, with Repos replaced by the
 // richer repoStatus shape above.
 type dashboardResponse struct {
+	// needsLines is which lines the Needs you lists have, for the stream to
+	// compare. It is on no response.
+	needsLines string
+
 	GeneratedAt time.Time               `json:"generatedAt"`
 	Forges      []dashboard.ForgeHealth `json:"forges"`
 	// ConnectedForges describes every forge the viewer is connected to, also
@@ -687,9 +691,9 @@ func buildDashboardResponse(ctx context.Context, deps Deps, snap dashboard.Snaps
 	}
 	counts.LeakedSecrets = deps.needs.leakedSecrets()
 	counts.Milestones = openMilestoneCount(ctx, deps, snap, board.ignored)
-	mainBranches := buildMainBranchesResponse(snap.GeneratedAt, snap.Forges, branches, snap.Repos)
 
 	return dashboardResponse{
+		needsLines:      deps.needs.lines(),
 		GeneratedAt:     snap.GeneratedAt,
 		Forges:          dashboard.WithActionLocks(dashboard.WithCapabilities(snap.Forges), board.now),
 		SharedFailure:   dashboard.SharedFailureOf(snap.Forges),
@@ -705,7 +709,7 @@ func buildDashboardResponse(ctx context.Context, deps Deps, snap dashboard.Snaps
 		IgnoredTitlesSet:         filter.titlesSet,
 		NavCounts:                counts.byPage(),
 		CountsByKind:             counts,
-		MainBranches:             mainBranches,
+		MainBranches:             buildMainBranchesResponse(snap.GeneratedAt, snap.Forges, branches, snap.Repos),
 		Repos:                    repos,
 		RepoDefaults:             repoDefaults{AutoUpdateBranch: board.autoUpdateBranch.Default, RebaseBots: board.rebaseBots.Default},
 		PageAutoUpdate:           pageAutoUpdateState{PullRequests: board.pages.PullRequests, Bots: board.pages.Bots},
@@ -1567,7 +1571,8 @@ func writeSnapshot(w http.ResponseWriter, flusher http.Flusher, snap dashboard.S
 	// Both are asked every time: each remembers what it last saw.
 	lists := feed.needsYou(snap.SecretAlertsRevision, hasGitHub)
 	scheduled := feed.scheduledMoved(digest.scheduled)
-	if (lists || scheduled) && !writeEvent(w, flusher, "event: needsYou\n", []byte("{}")) {
+	lines := feed.linesMoved(digest.needsLines)
+	if (lists || scheduled || lines) && !writeEvent(w, flusher, "event: needsYou\n", []byte("{}")) {
 		return false
 	}
 	for _, e := range feed.apply(digest) {

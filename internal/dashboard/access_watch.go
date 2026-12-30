@@ -267,12 +267,22 @@ func (a *Aggregator) watchRepoAccess(ctx, open context.Context, r AccessReader, 
 		return
 	}
 
+	// Publishes once the lock is free: nothing else puts a stored change on
+	// the stream.
+	changed := false
+	defer func() {
+		if changed {
+			a.Republish()
+		}
+	}()
 	a.accessWatch.gate.writing.Lock()
 	defer a.accessWatch.gate.writing.Unlock()
 	if a.accessWatch.stopped.Err() != nil || open.Err() != nil {
 		return
 	}
 	diff := DiffAccess(repo, prev, seen, access, now)
+	// Set before the writes: one that fails part way has still stored the rest.
+	changed = len(diff.New)+len(diff.Gone) > 0
 	if err := applyAccessDiff(ctx, store, diff); err != nil {
 		slog.Warn("storing an access change failed", "forge", repo.Forge, "repo", repo.FullName, "error", err)
 
