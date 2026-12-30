@@ -872,9 +872,17 @@ jobs:
   # are their own job below, so they don't wait for this build. It needs only the
   # browser, so it takes the e2e jobs' image but no Go.
   storybook:
+    name: storybook (${{ matrix.variant }})
     needs: changes
-    if: needs.changes.outputs.web == 'true'
+    # Pull requests only: on a push, storybook-screenshots runs the same scan.
+    if: needs.changes.outputs.web == 'true' && github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
+    # One job per size, since all three in one took 8.4 minutes (#9144).
+    # scripts/storybook-ci.test.ts holds the list to the script's sizes.
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [desktop, phone, dark]
     # Set from the first green run: re-size it to about 1.5x the slowest one.
     timeout-minutes: 10
     # Our own CI image, as the e2e and Lighthouse jobs use it; see their
@@ -888,7 +896,7 @@ jobs:
         run: bash scripts/check-image-bun.sh
       - run: bun install --frozen-lockfile
       - name: build the catalog and scan every story with axe
-        run: bun run storybook:screenshots --axe-only
+        run: bun run storybook:screenshots --axe-only --variant=${{ matrix.variant }}
 
   # The same build and scan, and a PNG per story and size too, kept as an
   # artifact for the design audit (docs/storybook.md). Only on a push to main:
@@ -929,7 +937,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5, 6]
     container:
       image: ghcr.io/alrayyes/ci-playwright:1.66.1@sha256:e3638759da6e23af581a7306fa17afe1055a2558eb6c98d4673b23b31368771e
       options: --ipc=host --init
@@ -940,7 +948,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: run the component tests
         working-directory: web
-        run: bun run test:components --shard=${{ matrix.shard }}/3
+        run: bun run test:components --shard=${{ matrix.shard }}/6
 
   # Biome leads for every file type it supports -- linting.md. Same command
   # the pre-push hook runs, so the two can't drift.

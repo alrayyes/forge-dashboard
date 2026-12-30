@@ -100,15 +100,16 @@ A dialog opens from a small button in the story, and a `play` function clicks it
 
 Three jobs, so a pull request doesn't wait for pictures it didn't ask for.
 
-- **`storybook`** (CI, every pull request and push): builds the catalogue and
+- **`storybook`** (CI, every pull request): builds the catalogue and
   runs `bun run storybook:screenshots --axe-only`. Every story, at all three
-  sizes, goes through the same axe rules. No PNGs.
+  sizes, goes through the same axe rules, in one job per size. No PNGs.
 - **`component-tests`** (CI, every pull request and push): `bun run test:components`
-  on its own, with no catalogue build in front of it, split into three shards that
+  on its own, with no catalogue build in front of it, split into six shards that
   run side by side. To run one the way CI does:
-  `cd web && bun run test:components --shard=1/3`.
+  `cd web && bun run test:components --shard=1/6`.
 - **`storybook-screenshots`** (CI, pushes to `main` only): the full
-  `bun run storybook:screenshots`, with the pictures.
+  `bun run storybook:screenshots`, with the pictures. It runs the same axe scan,
+  so `storybook` doesn't run on a push.
 
 ### Finding the screenshots
 
