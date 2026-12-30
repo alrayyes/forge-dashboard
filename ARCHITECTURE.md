@@ -290,7 +290,12 @@ One Go binary serves all of it. `web/` builds to static files that
 - **The aggregator** refreshes the instance's one snapshot in the
   background, so a request reads the last good snapshot and never blocks on a
   forge. A webhook from a forge refreshes one repo early, or just the rows its
-  facts reach (`targeted_fetch.go`) when all can be named.
+  facts reach (`targeted_fetch.go`) when all can be named. Between refreshes
+  the CI poll (`ci_poll.go`) reads unfinished pull requests, waiting longer
+  while they read the same. Where a forge sends no check webhook and has no
+  request limit, repositories with unfinished jobs instead take turns while the
+  dashboard is in use, up to a per-forge number of reads each tick
+  (`job_poll.go`).
   Every refresh changes the snapshot through one pure function, `apply` in
   `internal/dashboard/apply.go`, which is given what was read and the time and
   asks no forge, store or clock. News from an event or an action is meant to

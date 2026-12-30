@@ -28,6 +28,23 @@ func TestPollableBranches_FollowTheChecksViaWebhookCapability(t *testing.T) {
 	}
 }
 
+func TestReadsJobsEveryPoll_FollowsTheCapabilities(t *testing.T) {
+	// Not parallel: it edits the shared table.
+	for name, tc := range map[string]struct {
+		caps ForgeCapabilities
+		want bool
+	}{
+		"polled and unlimited":    {ForgeCapabilities{RateLimitKind: RateLimitKindUnlimited}, true},
+		"polled and limited":      {ForgeCapabilities{RateLimitKind: RateLimitKindLimited}, false},
+		"polled and unreported":   {ForgeCapabilities{}, false},
+		"webhooked and unlimited": {ForgeCapabilities{ChecksViaWebhook: true, RateLimitKind: RateLimitKindUnlimited}, false},
+	} {
+		withForge(t, Forge("jobsforge"), tc.caps)
+		assert.Equal(t, tc.want, readsJobsEveryPoll("jobsforge"), name)
+	}
+	assert.False(t, readsJobsEveryPoll("nope"))
+}
+
 type hookedSource struct{ forge Forge }
 
 func (s hookedSource) Fetch(context.Context) Result { return Result{} }

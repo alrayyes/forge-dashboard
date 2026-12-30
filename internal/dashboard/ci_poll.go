@@ -18,9 +18,11 @@ type pendingItem struct {
 	// request being polled only because its auto-merge is armed.
 	ciPending bool
 	// armed is whether GitHub is going to merge the pull request by itself.
-	armed       bool
-	headSHA     string
-	fingerprint string
+	armed bool
+	// unfinishedJobs is whether a job is queued or running.
+	unfinishedJobs bool
+	headSHA        string
+	fingerprint    string
 }
 
 func (it pendingItem) key() string {
@@ -49,7 +51,9 @@ func (it pendingItem) key() string {
 //
 // A pull request that reads the same after a poll waits longer before the next
 // one, up to pendingPollCap, and a GitHub repo whose hook subscribes to check
-// events and whose check deliveries are on time is not polled at all.
+// events and whose check deliveries are on time is not polled at all. A repo
+// with unfinished jobs on a forge that doesn't announce them is read by turns
+// instead, while somebody is using the dashboard (jobReads).
 func (a *Aggregator) PollCI(ctx context.Context) {
 	snap := a.Get()
 	now := a.now()
@@ -60,6 +64,7 @@ func (a *Aggregator) PollCI(ctx context.Context) {
 	settled := settledRows(snap)
 	a.pendingSched.keepOnly(scheduledKeys(items, branches, settled))
 
+	jobs := a.jobReads(jobRepos(items), now, base)
 	byForge := make(map[Forge][]pendingItem)
 	for _, it := range items {
 		// A forge whose budget is spent can't answer until its reset: the next
@@ -72,7 +77,7 @@ func (a *Aggregator) PollCI(ctx context.Context) {
 		if held := a.budgetHold(snap, it.ref.Forge, it.kind); held {
 			continue
 		}
-		if a.waits(it, now, base) {
+		if a.waits(it, jobs, now, base) {
 			continue
 		}
 		byForge[it.ref.Forge] = append(byForge[it.ref.Forge], it)
@@ -99,6 +104,9 @@ func scheduledKeys(items []pendingItem, branches []MainBranch, settled []PullReq
 	live := make(map[string]struct{}, len(items))
 	for _, it := range items {
 		live[it.key()] = struct{}{}
+	}
+	for r := range jobRepos(items) {
+		live[r.key()] = struct{}{}
 	}
 	for _, b := range branches {
 		live[branchPollKey(b)] = struct{}{}
@@ -172,13 +180,16 @@ func (a *Aggregator) pollBranches(ctx context.Context, snap Snapshot, branches [
 	}
 }
 
-// waits reports whether it is not due this tick: backed off, or left to its
-// webhook. GitHub merges an armed pull request without the dashboard, so the
+// waits reports whether it is not due this tick: another repo's turn (jobs),
+// backed off, or left to its webhook. GitHub merges an armed pull request without the dashboard, so the
 // board only learns of it by reading; it is read every tick, never backed off and
 // never left to the webhook.
-func (a *Aggregator) waits(it pendingItem, now time.Time, base time.Duration) bool {
+func (a *Aggregator) waits(it pendingItem, jobs map[jobRepo]bool, now time.Time, base time.Duration) bool {
 	if it.armed {
 		return false
+	}
+	if read, byTurns := jobs[repoOf(it.ref)]; byTurns {
+		return !read
 	}
 
 	return !a.pendingSched.due(it.key(), now, base) || a.checksArriveByWebhook(it, now, base)
@@ -207,12 +218,13 @@ func pendingItems(snap Snapshot) []pendingItem {
 			kind = apistats.KindCIPoll
 		}
 		items = append(items, pendingItem{
-			ref:         PullRequestRef{Forge: pr.Forge, Owner: owner, Name: name, FullName: pr.Repo, Number: pr.Number},
-			kind:        kind,
-			ciPending:   pr.CI == CIPending,
-			armed:       armedOnForge(pr),
-			headSHA:     pr.HeadSHA,
-			fingerprint: pollFingerprint(pr),
+			unfinishedJobs: hasUnfinishedJobs(pr),
+			ref:            PullRequestRef{Forge: pr.Forge, Owner: owner, Name: name, FullName: pr.Repo, Number: pr.Number},
+			kind:           kind,
+			ciPending:      pr.CI == CIPending,
+			armed:          armedOnForge(pr),
+			headSHA:        pr.HeadSHA,
+			fingerprint:    pollFingerprint(pr),
 		})
 	}
 

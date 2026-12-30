@@ -33,6 +33,26 @@ type pendingSchedule struct {
 	// heldSince is, per pull request the webhook is trusted to cover, when its
 	// polls were first held back since it was last read.
 	heldSince map[string]time.Time
+	// reads is when each repo read for its unfinished jobs was last picked.
+	reads map[string]time.Time
+}
+
+// readAt is when key was last marked read, or zero.
+func (s *pendingSchedule) readAt(key string) time.Time {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.reads[key]
+}
+
+func (s *pendingSchedule) markRead(key string, now time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if s.reads == nil {
+		s.reads = make(map[string]time.Time)
+	}
+	s.reads[key] = now
 }
 
 // holdOff reports whether key's poll may be left to the webhook at now. It may
@@ -116,6 +136,11 @@ func (s *pendingSchedule) keepOnly(live map[string]struct{}) {
 	for key := range s.heldSince {
 		if _, ok := live[key]; !ok {
 			delete(s.heldSince, key)
+		}
+	}
+	for key := range s.reads {
+		if _, ok := live[key]; !ok {
+			delete(s.reads, key)
 		}
 	}
 }
