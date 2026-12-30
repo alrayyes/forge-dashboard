@@ -40,6 +40,9 @@ type ScheduledFailure struct {
 	URL        string     `json:"url"`
 	Commit     string     `json:"commit"`
 	FinishedAt *time.Time `json:"finishedAt"`
+	// LastRunByHand is the run by hand on the default branch since the
+	// failure, nil when there is none.
+	LastRunByHand *ScheduledLastRun `json:"lastRunByHand"`
 	// HideID names the streak of failures, so a hide of it holds over later
 	// failed runs and ends with the first that passes.
 	Hiding

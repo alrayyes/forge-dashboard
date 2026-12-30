@@ -59,6 +59,7 @@ say.
     InactiveSchedule,
     MissedRun,
   } from "#lib/main-branches-scheduled.js";
+  import { passedByHand } from "#lib/hand-run-pass.js";
   import { acceptedText } from "#lib/run-workflow.js";
   import {
     handRunRefusal,
@@ -1162,6 +1163,21 @@ say.
           {flow.busy ? "Copying" : flow.status}
         </span>
         <span class="needs-you-said" role="status">{rerunWords(line.run)}</span>
+        {const passed = $derived(
+          passedByHand(line.run.lastRunByHand, tickingNow()),
+        )}
+        {#if passed?.url}
+          <a
+            class="needs-you-passed"
+            href={passed.url}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {passed.text}
+          </a>
+        {:else if passed}
+          {passed.text}
+        {/if}
       </p>
     {:else if line.kind === "inactive"}
       {const forge = $derived(forgeLabelOf(line.schedule.forge))}
@@ -1781,6 +1797,20 @@ say.
     border-color: var(--accent);
     color: var(--accent-text);
   }
+  /* A link in the line's words, not one of its buttons. */
+  .needs-you-passed {
+    display: flex;
+    justify-content: flex-start;
+    width: fit-content;
+    min-height: 24px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent-text);
+    font-weight: 400;
+    text-decoration: underline;
+    overflow-wrap: anywhere;
+  }
   .needs-you-said {
     display: block;
     color: var(--ink-2);
@@ -1807,6 +1837,9 @@ say.
     a,
     button {
       min-width: 44px;
+      min-height: 44px;
+    }
+    .needs-you-passed {
       min-height: 44px;
     }
   }

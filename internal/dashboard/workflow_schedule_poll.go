@@ -31,6 +31,8 @@ type scheduleKept struct {
 	reads     map[scheduleRepo]ScheduleRead
 	scheduled map[scheduleRepo]bool
 	heads     map[scheduleRepo]string
+	// branches are the default branches' names.
+	branches map[scheduleRepo]string
 	// ignored is keyed forge/owner/name.
 	ignored map[string]bool
 	// workflows are the ones kept before the pass.
@@ -52,8 +54,8 @@ func (a *Aggregator) republishIfListedChanged(ctx context.Context, store Schedul
 }
 
 // listedOfSchedules is all a default-branch row takes from workflows: the
-// missed or inactive line of each that has one, and the name and state its
-// failure line is drawn with.
+// missed or inactive line of each that has one, and the name, state and run by
+// hand its failure line is drawn with.
 func listedOfSchedules(workflows []StoredSchedule) string {
 	var listed strings.Builder
 	for _, w := range workflows {
@@ -61,20 +63,9 @@ func listedOfSchedules(workflows []StoredSchedule) string {
 		if w.State == WorkflowDisabledInactivity {
 			fmt.Fprintf(&listed, " inactive %q", w.URL)
 		}
-		if missed := w.Missed(); missed != nil {
-			var last time.Time
-			if missed.LastRunAt != nil {
-				last = *missed.LastRunAt
-			}
-			var lastURL string
-			if url := w.LastRunURL(); url != nil {
-				lastURL = *url
-			}
-			fmt.Fprintf(&listed, " missed %d %d %d %d %q %q %t %q",
-				missed.FirstDueAt.Unix(), missed.DueCount, last.Unix(), w.NewestRunID, w.URL, w.State, w.Dispatchable, lastURL)
-			if run := w.ShownHandRun(); run != nil {
-				fmt.Fprintf(&listed, " hand %d %q", run.ID, run.Status)
-			}
+		writeListedMissed(&listed, &w)
+		if run := w.HandRunAfter(w.FailedSince()); run != nil {
+			fmt.Fprintf(&listed, " failed hand %d %q", run.ID, run.Status)
 		}
 		listed.WriteByte('\n')
 	}
@@ -118,9 +109,31 @@ func (a *Aggregator) CollectSchedules(ctx context.Context, store ScheduleStore) 
 	}
 }
 
-// handRuns reads the newest run by hand of each workflow whose row offers one:
-// missed or never run by its schedule, and able to be run by hand. Only the
-// repositories of this pass are asked about.
+// writeListedMissed adds what the missed line of a workflow is drawn with.
+func writeListedMissed(listed *strings.Builder, w *StoredSchedule) {
+	missed := w.Missed()
+	if missed == nil {
+		return
+	}
+	var last time.Time
+	if missed.LastRunAt != nil {
+		last = *missed.LastRunAt
+	}
+	var lastURL string
+	if url := w.LastRunURL(); url != nil {
+		lastURL = *url
+	}
+	fmt.Fprintf(listed, " missed %d %d %d %d %q %q %t %q",
+		missed.FirstDueAt.Unix(), missed.DueCount, last.Unix(), w.NewestRunID, w.URL, w.State, w.Dispatchable, lastURL)
+	if run := w.ShownHandRun(); run != nil {
+		fmt.Fprintf(listed, " hand %d %q", run.ID, run.Status)
+	}
+}
+
+// handRuns reads the newest run by hand, on the default branch, of each
+// workflow that can be run by hand and is missed, never run by its schedule, or
+// failing. Only the repositories of this pass are asked about, and only those
+// whose default branch is known.
 func (p *schedulePass) handRuns(ctx context.Context) {
 	workflows, err := p.store.WorkflowSchedules(ctx)
 	if err != nil {
@@ -136,15 +149,16 @@ func (p *schedulePass) handRuns(ctx context.Context) {
 		if w.Forge != p.forge || !w.Dispatchable || !slices.Contains(repos, w.Repo) {
 			continue
 		}
-		since, wanted := w.HandRunSince()
-		if !wanted {
+		since, wanted := w.HandRunWanted()
+		branch := p.kept.branches[scheduleRepo{w.Forge, w.Repo}]
+		if !wanted || branch == "" {
 			continue
 		}
 		owner, name, ok := strings.Cut(w.Repo, "/")
 		if !ok || p.blocked(owner, name) != "" {
 			continue
 		}
-		run, err := p.lister.LastHandRun(ctx, owner, name, w.File, since)
+		run, err := p.lister.LastHandRun(ctx, owner, name, w.File, branch, since)
 		if err != nil {
 			// What was kept stays: the next pass asks again.
 			slog.Warn("schedules: could not read a run by hand", "forge", p.forge, "error", err)
@@ -157,7 +171,7 @@ func (p *schedulePass) handRuns(ctx context.Context) {
 }
 
 func keptSchedules(ctx context.Context, store ScheduleStore, snap Snapshot) (scheduleKept, error) {
-	kept := scheduleKept{reads: map[scheduleRepo]ScheduleRead{}, scheduled: map[scheduleRepo]bool{}, heads: map[scheduleRepo]string{}}
+	kept := scheduleKept{reads: map[scheduleRepo]ScheduleRead{}, scheduled: map[scheduleRepo]bool{}, heads: map[scheduleRepo]string{}, branches: map[scheduleRepo]string{}}
 	reads, err := store.ScheduleReads(ctx)
 	if err != nil {
 		return kept, err //nolint:wrapcheck // the store says what failed
@@ -178,6 +192,7 @@ func keptSchedules(ctx context.Context, store ScheduleStore, snap Snapshot) (sch
 	}
 	for _, b := range snap.MainBranches {
 		kept.heads[scheduleRepo{b.Forge, b.FullName}] = b.Tip
+		kept.branches[scheduleRepo{b.Forge, b.FullName}] = b.Branch
 	}
 
 	return kept, nil

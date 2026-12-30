@@ -139,9 +139,10 @@ func (s *Store) WorkflowSchedules(ctx context.Context) ([]dashboard.StoredSchedu
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT forge, repo_full_name, workflow, name, url, schedules, state, dispatchable, since,
 			w.run_id, run_status, run_url, run_commit, run_started_at, run_finished_at, run_read_at, run_reason,
-			run_created_at, hand_run, seen_run_id, turned_on_at, COALESCE(r.run_id, 0), COALESCE(r.finished_at, 0)
+			run_created_at, hand_run, seen_run_id, turned_on_at, COALESCE(r.run_id, 0), COALESCE(r.finished_at, 0),
+			COALESCE(r.failed, 0)
 		FROM workflow_schedules w
-		LEFT JOIN (SELECT forge, repo_full_name, workflow, run_id, finished_at FROM scheduled_runs) r
+		LEFT JOIN (SELECT forge, repo_full_name, workflow, run_id, finished_at, failed FROM scheduled_runs) r
 			USING (forge, repo_full_name, workflow)
 		ORDER BY forge, repo_full_name, workflow`)
 	if err != nil {
@@ -171,7 +172,7 @@ func scanSchedule(rows *sql.Rows) (dashboard.StoredSchedule, error) {
 	var since, turnedOnAt, started, finished, readAt, created, delivered int64
 	err := rows.Scan(&w.Forge, &w.Repo, &w.File, &w.Name, &w.URL, &lines, &w.State, &w.Dispatchable, &since,
 		&run.ID, &run.Status, &run.URL, &run.Commit, &started, &finished, &readAt, &w.RunReason, &created, &hand, &w.NewestRunID, &turnedOnAt,
-		&w.DeliveredRunID, &delivered)
+		&w.DeliveredRunID, &delivered, &w.DeliveredRunFailed)
 	if err != nil {
 		return w, fmt.Errorf("settings: scan workflow schedule: %w", err)
 	}

@@ -12,10 +12,8 @@ opens it on the forge.
 clipboard: the forge, the repository, the workflow, the run's link, the commit,
 when it finished, and the output of up to five failed jobs. A line says how it went.
 
-- If some output can't be read, the copy still holds the rest, and each job
-  without output says why. The token may not be allowed to read it, or the
-  forge may have dropped it.
-- If no output can be read, you get the run's details and the reason.
+- Where output can't be read, the copy holds the rest and says why: the token
+  may not be allowed to read it, or the forge may have dropped it.
 - A long output is cut to its last 256 KB.
 - If more than five jobs failed, the line says how many were left out.
 - If the browser refuses the clipboard, the text appears under the line,
@@ -51,8 +49,9 @@ notification is sent.
 
 ## When the line goes
 
-The line goes when a later run of that workflow passes. A cancelled or skipped
-run changes nothing. A workflow you delete or disable after it failed keeps its
+The line goes when a later scheduled run passes. A cancelled or skipped run
+changes nothing, and a [run by hand that passed](run-a-workflow-by-hand.md#after-a-failed-scheduled-run)
+is only noted. A workflow you delete or disable after it failed keeps its
 line, so hide it.
 
 You can [hide the line](leaked-secrets-under-needs-you.md#hide-lines). Hiding

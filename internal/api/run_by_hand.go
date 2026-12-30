@@ -16,9 +16,12 @@ const (
 type runByHand = dashboard.RunByHand
 
 // addRunByHand fills what a missed row, or one with no runs yet, needs to offer
-// a run by hand. sources keeps each forge's source over a reply.
+// a run by hand, and gives a failed one the run by hand made since. sources
+// keeps each forge's source over a reply.
 func addRunByHand(ctx context.Context, deps Deps, sources map[dashboard.Forge]dashboard.Source, stored dashboard.StoredSchedule, row *scheduledWorkflow) {
 	if row.Missed == nil && row.LastRunStatus != lastRunNone {
+		row.LastRunByHand = stored.HandRunAfter(stored.FailedSince())
+
 		return
 	}
 	switch {

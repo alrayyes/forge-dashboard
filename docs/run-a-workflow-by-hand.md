@@ -35,6 +35,16 @@ workflow**, and you're told why.
 A missed row whose last run failed offers the
 [rerun](read-the-scheduled-runs-tab.md) too.
 
+## After a failed scheduled run
+
+If a run by hand on the default branch passes after a scheduled run failed, the
+failed line under [Needs you](failed-scheduled-runs-under-needs-you.md) and the
+row on the tab say so, such as "A run by hand on main passed at 11:46 UTC",
+with a link to that run. It shows up within a few minutes. A newer run by hand
+that failed, was cancelled or is still going takes the note away, and a run on
+another branch never adds one. The workflow still counts as failed until a
+scheduled run passes.
+
 ## Follow the run
 
 The forge starts the run, so it isn't on the board at once. A run on a branch

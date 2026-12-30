@@ -47,7 +47,7 @@ func (s *scheduleSource) Fetch(context.Context) dashboard.Result {
 	out := dashboard.Result{Health: dashboard.ForgeHealth{Forge: s.Forge(), Reachable: true, RepoCount: len(s.repos), RateLimitREST: s.limit}}
 	for _, repo := range s.repos {
 		out.Repos = append(out.Repos, dashboard.Repo{Forge: s.Forge(), FullName: repo})
-		out.MainBranches = append(out.MainBranches, dashboard.MainBranch{Forge: s.Forge(), FullName: repo, Tip: s.tip})
+		out.MainBranches = append(out.MainBranches, dashboard.MainBranch{Forge: s.Forge(), FullName: repo, Branch: "trunk", Tip: s.tip})
 	}
 
 	return out
@@ -107,10 +107,11 @@ func (s *scheduleSource) LastScheduledRun(_ context.Context, owner, name, _ stri
 	return &dashboard.ScheduleRun{ID: 7, Status: dashboard.ScheduleRunCancelled}, nil
 }
 
-func (s *scheduleSource) LastHandRun(_ context.Context, owner, name, _ string, _ time.Time) (*dashboard.ScheduleRun, error) {
+func (s *scheduleSource) LastHandRun(_ context.Context, owner, name, _, branch string, _ time.Time) (*dashboard.ScheduleRun, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.asked["hand "+owner+"/"+name]++
+	s.asked["hand on "+branch]++
 	if s.handErr != nil {
 		return nil, s.handErr
 	}

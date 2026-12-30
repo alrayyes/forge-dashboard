@@ -2,7 +2,7 @@
 
 The [Branches page](read-the-branches-page.md) has more than one tab.
 **Scheduled runs** lists every workflow with a schedule, in every repository you
-track. It has its own address, so you can bookmark it or share it.
+track. It has its own address to bookmark.
 
 ## What a row shows
 
@@ -16,13 +16,14 @@ track. It has its own address, so you can bookmark it or share it.
   **Open workflow** when there's no run to open.
 
 The schedule reads in words, such as "Every day at 03:00 UTC". One with no
-plain wording stays as written, with its time zone. Three or more lines read as
-a count, such as "3 schedules".
+plain wording stays as written, with its time zone. Three or more read as a
+count, such as "3 schedules".
 
 ## The statuses
 
 - **Failed**: the last scheduled run failed. "Failing for 3 days" says since
-  when.
+  when. The row notes a later
+  [run by hand that passed](run-a-workflow-by-hand.md#after-a-failed-scheduled-run).
 - **Missed**: a run was due and never started, over a day ago on GitHub or
   two hours ago on Forgejo. The row says
   since when, and how many were due if more than one.
@@ -58,7 +59,7 @@ from the Branches tab's own.
 ## When a forge can't be read
 
 A banner names the forge and why: unreachable, or out of requests. Its rows stay
-as last read, marked **stale**, and it names any repository whose workflows
+as last read, marked **stale**. It names repositories whose workflows
 couldn't be listed.
 
 A row is also **stale** when its repository or runs couldn't be re-read. The ⓘ
@@ -66,4 +67,4 @@ button beside the chip says which, and how old the row is.
 
 ## Next
 
-See [Failed scheduled runs under Needs you](failed-scheduled-runs-under-needs-you.md).
+[Failed scheduled runs under Needs you](failed-scheduled-runs-under-needs-you.md).

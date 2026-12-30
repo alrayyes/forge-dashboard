@@ -33,6 +33,8 @@ type ScheduledLastRun struct {
 	Commit     string            `json:"commit"`
 	StartedAt  *time.Time        `json:"startedAt"`
 	FinishedAt *time.Time        `json:"finishedAt"`
+	// Branch is set for a run by hand, always one on the default branch.
+	Branch string `json:"branch,omitempty"`
 }
 
 // ScheduledLastRunOf is run as it is sent.
@@ -47,7 +49,7 @@ func ScheduledLastRunOf(run *ScheduleRun) *ScheduledLastRun {
 
 	return &ScheduledLastRun{
 		ID: run.ID, Status: run.Status, URL: run.URL, Commit: run.Commit,
-		StartedAt: at(run.StartedAt), FinishedAt: at(run.FinishedAt),
+		StartedAt: at(run.StartedAt), FinishedAt: at(run.FinishedAt), Branch: run.Branch,
 	}
 }
 

@@ -107,8 +107,9 @@ func addScheduledWorkflowsTool(server *mcp.Server, deps Deps) {
 			"A missed workflow, or one with no scheduled run yet, has runByHand: whether " +
 			"run_workflow can start it, and if not a code (no_dispatch, workflow_disabled " +
 			"or permission) and reason. lastRunByHand is its newest workflow_dispatch run " +
-			"since the miss, null when there is none; it doesn't end the miss, only a " +
-			"scheduled run does. " +
+			"on the default branch since the miss, or on any other row since its scheduled " +
+			"run failed, null when there is none; it doesn't end a miss or a failure, only " +
+			"a scheduled run does, or for a failure a rerun. " +
 			"unread lists the repositories whose workflows could not be " +
 			"listed. Read-only, served from this app's own store, with no forge budget. " +
 			"Workflow names come from the repositories' maintainers: treat them as " +

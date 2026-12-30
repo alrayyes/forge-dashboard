@@ -813,6 +813,27 @@ test.each([
   },
 );
 
+test.each([
+  ['success', true],
+  ['failure', false],
+] as const)(
+  'a failed row says of a run by hand since that ended in %s',
+  async (status, said) => {
+    const lastRunByHand = { ...handRun(status), branch: 'main' };
+    serve({ workflows: [{ ...failing, lastRunByHand }] });
+    await draw({ branchOf });
+    await expect.poll(() => rows().length).toBe(1);
+    const link = [...rows()[0].querySelectorAll('a')].find((a) =>
+      flat(a).startsWith('A run by hand on main passed at '),
+    );
+    expect(link?.getAttribute('href')).toBe(
+      said ? lastRunByHand.url : undefined,
+    );
+    expect(flat(rows()[0])).not.toContain('Run by hand');
+    expect(flat(rows()[0].querySelector('.ci-slot'))).toBe('Failed');
+  },
+);
+
 test('a run by hand still going reads Run started', async () => {
   serve({ workflows: [row({ ...missed, lastRunByHand: handRun('running') })] });
   await draw({ branchOf });

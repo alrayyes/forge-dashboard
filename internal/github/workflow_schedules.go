@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"path"
 	"time"
 
@@ -93,22 +94,31 @@ var errNoRunList = errors.New("github: no run list in the reply")
 
 // LastScheduledRun implements dashboard.ScheduleLister.
 func (c *Client) LastScheduledRun(ctx context.Context, owner, name, file string) (*dashboard.ScheduleRun, error) {
-	return c.newestRunOf(ctx, owner, name, file, "schedule")
+	return c.newestRunOf(ctx, owner, name, file, &ghsdk.ListWorkflowRunsOptions{Event: "schedule"})
 }
 
 // LastHandRun implements dashboard.ScheduleLister. The newest one is asked for
 // whatever since is: it is one conditional request either way.
-func (c *Client) LastHandRun(ctx context.Context, owner, name, file string, _ time.Time) (*dashboard.ScheduleRun, error) {
-	return c.newestRunOf(ctx, owner, name, file, "workflow_dispatch")
+func (c *Client) LastHandRun(ctx context.Context, owner, name, file, branch string, _ time.Time) (*dashboard.ScheduleRun, error) {
+	run, err := c.newestRunOf(ctx, owner, name, file,
+		&ghsdk.ListWorkflowRunsOptions{Event: "workflow_dispatch", Branch: branch})
+	if run != nil {
+		run.Branch = branch
+	}
+
+	return run, err
 }
 
-// newestRunOf is the workflow's newest run that event started, nil when there
-// is none.
-func (c *Client) newestRunOf(ctx context.Context, owner, name, file, event string) (*dashboard.ScheduleRun, error) {
-	apiPath := fmt.Sprintf("/repos/%s/%s/actions/workflows/%s/runs?event=%s", owner, name, file, event)
+// newestRunOf is the workflow's newest run that opts picks, nil when there is
+// none.
+func (c *Client) newestRunOf(ctx context.Context, owner, name, file string, opts *ghsdk.ListWorkflowRunsOptions) (*dashboard.ScheduleRun, error) {
+	opts.PerPage = 1
+	apiPath := fmt.Sprintf("/repos/%s/%s/actions/workflows/%s/runs?event=%s", owner, name, file, opts.Event)
+	if opts.Branch != "" {
+		apiPath += "&branch=" + url.QueryEscape(opts.Branch)
+	}
 	slog.Debug("github request", "method", http.MethodGet, "url", apiPath)
-	runs, resp, err := c.restClient.Actions.ListWorkflowRunsByFileName(ctx, owner, name, file,
-		&ghsdk.ListWorkflowRunsOptions{Event: event, PerPage: 1})
+	runs, resp, err := c.restClient.Actions.ListWorkflowRunsByFileName(ctx, owner, name, file, opts)
 	if err != nil {
 		return nil, asClientError(c.restError(ctx, http.MethodGet, apiPath, resp, err))
 	}

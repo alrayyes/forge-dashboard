@@ -66,6 +66,8 @@ type ScheduleRun struct {
 	// FinishedAt while the run isn't over.
 	StartedAt  time.Time
 	FinishedAt time.Time
+	// Branch is the branch it ran on, kept for a run by hand only.
+	Branch string
 }
 
 // ErrScheduledRunOutOfReach is a run list too long to look all the way
@@ -113,8 +115,8 @@ type StoredSchedule struct {
 	// RunReadAt is when the run was last read, zero when it never was.
 	RunReadAt time.Time
 	RunReason ScheduleReason
-	// HandRun is the newest run by hand read while the schedule started none,
-	// nil when there is none or it was never asked for.
+	// HandRun is the newest run by hand read while the schedule started none or
+	// its last run failed, nil when there is none or it was never asked for.
 	HandRun *ScheduleRun
 	// NewestRunID is the highest run id any read has kept, zero when none has.
 	// It outlasts a forge dropping the run from its history.
@@ -126,6 +128,7 @@ type StoredSchedule struct {
 	// delivery can bring before a read does. Zero when none is kept.
 	DeliveredRunID         int64
 	DeliveredRunFinishedAt time.Time
+	DeliveredRunFailed     bool
 }
 
 // ScheduleStore keeps what a ScheduleLister read.
@@ -158,7 +161,7 @@ type ScheduleLister interface {
 	// LastScheduledRun is the newest run a schedule started, nil when the
 	// forge says there is none.
 	LastScheduledRun(ctx context.Context, owner, name, file string) (*ScheduleRun, error)
-	// LastHandRun is the newest run started by hand, nil when there is none.
-	// One made before since need not be looked for.
-	LastHandRun(ctx context.Context, owner, name, file string, since time.Time) (*ScheduleRun, error)
+	// LastHandRun is the newest run started by hand on branch, nil when there
+	// is none. One made before since need not be looked for.
+	LastHandRun(ctx context.Context, owner, name, file, branch string, since time.Time) (*ScheduleRun, error)
 }
