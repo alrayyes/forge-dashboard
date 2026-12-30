@@ -73,6 +73,7 @@ func handleIssueClose(deps Deps) http.HandlerFunc {
 			},
 			func(_ context.Context, deps Deps, t actionTarget) {
 				deps.Service.MarkIssueClosed(dashboard.Forge(t.req.Forge), t.req.FullName, t.req.Number)
+				dropClosedNotice(deps, dashboard.Forge(t.req.Forge), t.req.FullName, t.req.Number)
 			})
 	}
 }

@@ -281,7 +281,8 @@ notifications; it caches nothing. To turn them on, see
   [Failing push mirrors under Needs you](docs/failing-push-mirrors-under-needs-you.md).
 - **Optional: mentions and review requests.** An unread Forgejo notification
   that mentions you, is assigned to you or asks for your review shows under
-  **Needs you** until you read it there. Turn it on from **Account**. GitHub
+  **Needs you** until you read it there, or until it is merged or closed and
+  doesn't mention you. Turn it on from **Account**. GitHub
   notifications aren't shown. A new mention or assignment can notify your
   devices too. See
   [Mentions and review requests under Needs you](docs/mentions-and-review-requests-under-needs-you.md).

@@ -5580,6 +5580,11 @@ paths:
         at the next read. A repository ignored for pull requests or for issues
         has none of that kind. GitHub notifications aren't listed.
 
+        Merging or closing an item here, or a Forgejo delivery that says it
+        was, takes it out of the kept list at once, without asking Forgejo, and
+        `needsYou` is sent on the stream. An item that mentions the account
+        stays, listed for the mention alone.
+
         `forgejo` is `off` when the linked account did not grant
         `read:notification`, and then Forgejo is not asked.
 

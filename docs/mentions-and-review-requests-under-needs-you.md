@@ -13,6 +13,10 @@ goes to it on Forgejo. Read it there, or mark it done, and the line goes the nex
 time the page reads. The dashboard never marks anything as read. It reuses what
 it read for a minute, so give it that long.
 
+Merge or close the item and its line goes at once, from the page and from the
+count. That works from the dashboard, and on Forgejo once the repository's
+webhook is set up. A line that mentions you stays until you read it.
+
 The **…** menu hides a line, as for the
 [other lines](leaked-secrets-under-needs-you.md). A later mention shows again.
 
