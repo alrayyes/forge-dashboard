@@ -63,7 +63,7 @@ func (m *memoryReleases) StartReleaseRead(_ context.Context, forge dashboard.For
 }
 
 func (m *memoryReleases) SaveReleaseRead(_ context.Context, forge dashboard.Forge, repo string, releases []dashboard.PublishedRelease, at time.Time) error {
-	m.reads[m.key(forge, repo)] = dashboard.ReleaseRead{Forge: forge, Repo: repo, ReadAt: at}
+	m.reads[m.key(forge, repo)] = dashboard.ReleaseRead{Forge: forge, Repo: repo, ReadAt: at, ListedAt: at}
 	m.saved[m.key(forge, repo)] = releases
 
 	return nil

@@ -32,7 +32,10 @@ type ReleaseRead struct {
 	Repo  string
 	// ReadAt is when the list was last known to be right; zero until read.
 	ReadAt time.Time
-	Failed bool
+	// ListedAt is when the forge last listed them. A delivery moves ReadAt
+	// and not this, since it says nothing about the other releases.
+	ListedAt time.Time
+	Failed   bool
 }
 
 // ReleaseStore keeps the releases list across restarts.
@@ -44,11 +47,11 @@ type ReleaseStore interface {
 	FailReleaseRead(ctx context.Context, forge Forge, repo string) error
 }
 
-// BackfillReleases reads the releases of every repository store holds none
-// for yet. A repository is read once; deliveries keep it up to date after
-// that. The one exception is a forge whose rows take their latest release from
-// the store, read again after each full catch-up so a missed delivery is made
-// up for. It reports how many are still unread.
+// BackfillReleases reads the releases of every repository that is due: one
+// never read, and one not listed for ListRereadAfter, so a missed delivery is
+// made up for. Deliveries keep the list up to date in between. A forge whose
+// rows take their latest release from the store is read again after each full
+// catch-up instead. It reports how many are still unread.
 func (a *Aggregator) BackfillReleases(ctx context.Context, store ReleaseStore) int {
 	reads, err := store.ReleaseReads(ctx)
 	if err != nil {
@@ -85,7 +88,8 @@ func (a *Aggregator) pendingReleaseRepos(forge Forge, state map[releaseRepo]Rele
 		key := releaseRepo{forge, repo.FullName}
 		readAfter, _ := a.releasesReadAfter.Load(key)
 		n, _ := readAfter.(uint64)
-		if repo.Forge == forge && (state[key].ReadAt.IsZero() || (rereads && n < catchUps)) {
+		old := !rereads && time.Since(state[key].ListedAt) >= ListRereadAfter
+		if repo.Forge == forge && (state[key].ReadAt.IsZero() || old || (rereads && n < catchUps)) {
 			pending = append(pending, repo.FullName)
 		}
 	}

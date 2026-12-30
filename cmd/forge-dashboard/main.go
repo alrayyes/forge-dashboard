@@ -181,12 +181,14 @@ const closedIssuesPollInterval = 15 * time.Minute
 // backstop.
 const closedPullsPollInterval = 15 * time.Minute
 
-// releaseBackfillInterval is how often a repository whose releases were never
-// read, one just connected or one that failed, is looked for.
+// releaseBackfillInterval is how often a repository whose releases are to be
+// read is looked for: one never read, one that failed, or one not listed for
+// dashboard.ListRereadAfter.
 const releaseBackfillInterval = 5 * time.Minute
 
-// milestoneBackfillInterval is how often a repository whose milestones were
-// never read, or are stale, is looked for.
+// milestoneBackfillInterval is how often a repository whose milestones are to
+// be read is looked for: one never read, stale, or not listed for
+// dashboard.ListRereadAfter, an hour on Forgejo.
 const milestoneBackfillInterval = 5 * time.Minute
 
 // scheduleCollectInterval is how often scheduled workflows and their last runs

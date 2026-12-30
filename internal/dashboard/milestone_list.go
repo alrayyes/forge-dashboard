@@ -29,7 +29,10 @@ type MilestoneRead struct {
 	Repo  string
 	// ReadAt is when the list was last known to be right; zero until read.
 	ReadAt time.Time
-	Failed bool
+	// ListedAt is when the forge last listed them. A delivery moves ReadAt
+	// and not this, since it says nothing about the other milestones.
+	ListedAt time.Time
+	Failed   bool
 	// Stale says something happened since ReadAt that the list can't have
 	// followed by itself, such as an issue closing, so it is to be read again.
 	Stale bool

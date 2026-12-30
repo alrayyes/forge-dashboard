@@ -1405,21 +1405,24 @@ and the cost are in
   `GET /api/v1/releases` (every published release and pre-release). Both
   answer from the releases the server keeps in SQLite, with no forge budget:
   each repository is read once, and release deliveries keep the list after
-  that. A Forgejo repository is also read again after each full catch-up, since
-  its Branches row takes the latest release from the same store
-  (`internal/dashboard/release_rows.go`). `list_milestones` mirrors
-  `GET /api/v1/milestones` (every milestone, open and closed) the same way. It
+  that. A delivery can be lost, so a GitHub repository is also read again once
+  the forge last listed it six hours ago (`ListRereadAfter`). A Forgejo one is
+  read again after each full catch-up instead, since its Branches row takes the
+  latest release from the same store (`internal/dashboard/release_rows.go`).
+  `list_milestones` mirrors `GET /api/v1/milestones` (every milestone, open and
+  closed) the same way. It
   filters, sorts, searches and counts them in memory when asked to
   (`internal/dashboard/milestone_query.go`), with the caller's date deciding
   what is overdue, and answers the whole list without `page` or `perPage`. The
   Milestones page asks for one page at a time.
   The server keeps the list in SQLite, reads each repository once, applies a
   GitHub `milestone` delivery with no forge read, and re-reads a repository an
-  issue event marked stale within a minute or two. Forgejo sends no milestone
-  event, so each of its repositories is also read hourly. A close or reopen made
-  here is written to the stored row once the forge accepts it
-  (`SetMilestoneState`), so neither forge needs a read to show it. A further
-  tool is
+  issue event marked stale within a minute or two. A GitHub repository is also
+  read again once the forge last listed it six hours ago, in case a delivery
+  was lost. Forgejo sends no milestone event, so each of its repositories is
+  read again hourly. A close or reopen made here is written to the stored row
+  once the forge accepts it (`SetMilestoneState`), so neither forge needs a read
+  to show it. A further tool is
   `get_pull_request_checks`, which reads a pull request's individual CI
   checks. It has no HTTP endpoint: the jobs travel on the dashboard stream.
   It spends budget too: 4 REST

@@ -97,7 +97,7 @@ func TestReleases_AFirstReadIsKeptAndRecorded(t *testing.T) {
 	assert.Equal(t, []dashboard.PublishedRelease{storedRelease(1, "v1")}, got)
 	reads, err := store.ReleaseReads(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, []dashboard.ReleaseRead{{Forge: dashboard.ForgeGitHub, Repo: "o/r", ReadAt: releaseReadAt}}, reads)
+	assert.Equal(t, []dashboard.ReleaseRead{{Forge: dashboard.ForgeGitHub, Repo: "o/r", ReadAt: releaseReadAt, ListedAt: releaseReadAt}}, reads)
 }
 
 func TestReleases_AFailedReadIsRecordedAndASuccessClearsIt(t *testing.T) {
@@ -113,7 +113,7 @@ func TestReleases_AFailedReadIsRecordedAndASuccessClearsIt(t *testing.T) {
 	require.NoError(t, store.SaveReleaseRead(t.Context(), dashboard.ForgeGitHub, "o/r", nil, releaseReadAt))
 	reads, err = store.ReleaseReads(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, []dashboard.ReleaseRead{{Forge: dashboard.ForgeGitHub, Repo: "o/r", ReadAt: releaseReadAt}}, reads)
+	assert.Equal(t, []dashboard.ReleaseRead{{Forge: dashboard.ForgeGitHub, Repo: "o/r", ReadAt: releaseReadAt, ListedAt: releaseReadAt}}, reads)
 }
 
 func TestReleases_DeliveriesChangeTheListByID(t *testing.T) {

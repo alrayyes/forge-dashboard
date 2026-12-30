@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS release_reads (
 	forge          TEXT NOT NULL,
 	repo_full_name TEXT NOT NULL,
 	read_at        TIMESTAMP,
+	listed_at      TIMESTAMP,
 	failed         INTEGER NOT NULL,
 	PRIMARY KEY (forge, repo_full_name)
 );
@@ -83,8 +84,8 @@ func (s *Store) SaveReleaseRead(ctx context.Context, forge dashboard.Forge, repo
 	defer func() { _ = tx.Rollback() }()
 
 	res, err := tx.ExecContext(ctx,
-		`UPDATE release_reads SET read_at = ?, failed = 0 WHERE forge = ? AND repo_full_name = ?`,
-		at.UTC(), string(forge), repo)
+		`UPDATE release_reads SET read_at = ?, listed_at = ?, failed = 0 WHERE forge = ? AND repo_full_name = ?`,
+		at.UTC(), at.UTC(), string(forge), repo)
 	if err != nil {
 		return fmt.Errorf("save release read: %w", err)
 	}
@@ -208,7 +209,7 @@ func (s *Store) Releases(ctx context.Context) ([]dashboard.PublishedRelease, err
 
 // ReleaseReads returns where the reading of each repository's releases stands.
 func (s *Store) ReleaseReads(ctx context.Context) ([]dashboard.ReleaseRead, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT forge, repo_full_name, read_at, failed FROM release_reads`)
+	rows, err := s.db.QueryContext(ctx, `SELECT forge, repo_full_name, read_at, listed_at, failed FROM release_reads`)
 	if err != nil {
 		return nil, fmt.Errorf("list release reads: %w", err)
 	}
@@ -217,12 +218,15 @@ func (s *Store) ReleaseReads(ctx context.Context) ([]dashboard.ReleaseRead, erro
 	var reads []dashboard.ReleaseRead
 	for rows.Next() {
 		var r dashboard.ReleaseRead
-		var readAt sql.NullTime
-		if err := rows.Scan(&r.Forge, &r.Repo, &readAt, &r.Failed); err != nil {
+		var readAt, listedAt sql.NullTime
+		if err := rows.Scan(&r.Forge, &r.Repo, &readAt, &listedAt, &r.Failed); err != nil {
 			return nil, fmt.Errorf("list release reads: %w", err)
 		}
 		if readAt.Valid {
 			r.ReadAt = readAt.Time.UTC()
+		}
+		if listedAt.Valid {
+			r.ListedAt = listedAt.Time.UTC()
 		}
 		reads = append(reads, r)
 	}
