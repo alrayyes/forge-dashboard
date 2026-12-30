@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.65.2](https://github.com/alrayyes/forge-dashboard/compare/v26.65.1...v26.65.2) (2026-12-30)
+
+
+### Bug Fixes
+
+* **web:** say when an advisory description cannot be shown ([#9188](https://github.com/alrayyes/forge-dashboard/issues/9188)) ([68a3def](https://github.com/alrayyes/forge-dashboard/commit/68a3def28c1b28c153ef5d463527e03bb1c37af4))
+
 ## [26.65.1](https://github.com/alrayyes/forge-dashboard/compare/v26.65.0...v26.65.1) (2026-12-30)
 
 
