@@ -9,8 +9,9 @@
 // pull-request-status-area.component.ts, forgejo-auto-merge.component.ts,
 // dashboard-restarting-banner.component.ts,
 // dashboard-first-refresh-poll.component.ts,
-// issue-settings-effect.component.ts and
-// dashboard-pill-titles.component.ts use, over Vitest's browser mode. The
+// issue-settings-effect.component.ts,
+// dashboard-pill-titles.component.ts and
+// dashboard-refs-pills.component.ts use, over Vitest's browser mode. The
 // tests moved here from tests/ (#5931) with their bodies as they were: only
 // what `page` means changed. The real pages are
 // mounted with the app's styles; the server is stood in for by `page.route` and
@@ -886,7 +887,8 @@ export function expect(actual: unknown, message?: string): unknown {
     });
   return vexpect(actual, message);
 }
-expect.poll = <T>(fn: () => T) => vexpect.poll(fn, { timeout: TIMEOUT });
+expect.poll = <T>(fn: () => T, options: { message?: string } = {}) =>
+  vexpect.poll(fn, { timeout: TIMEOUT, ...options });
 
 // ---------------------------------------------------------------- axe
 

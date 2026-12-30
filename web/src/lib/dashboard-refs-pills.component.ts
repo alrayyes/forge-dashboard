@@ -1,13 +1,57 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { pullRequestDetailsBody } from './details-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { test } from './server-fixture';
+import {
+  allowedActionsFixture,
+  installAllowedActionsStandIn,
+  outputFor,
+} from '../../../tests/allowed-actions-stand-in';
+import { dashboardBody } from '../../../tests/dashboard-body-helper';
+import { pullRequestDetailsBody } from '../../../tests/details-body-helper';
+import capabilities from '../../../tests/generated/forge-capabilities.json';
+import {
+  AxeBuilder,
+  expect,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
 
 // A pull request that only references a ticket (Refs #N) shows a refs pill on
 // its row, apart from the closes pill, and the pill opens that ticket's dialog
 // in place. Mocks /api/v1/dashboard and the details endpoints only.
+// Moved whole from tests/refs-pills.spec.ts (#5931): the pill only reads.
+
+// `forge-health-helper` imports Playwright, so the entry is built here.
+const forgeHealth = (forge: 'github') => ({
+  forge,
+  reachable: true,
+  repoCount: 1,
+  capabilities: { ...capabilities.forges[forge] },
+});
+
+// What tests/fixtures.ts and tests/server-fixture.ts set up for every page: the
+// stand-in for the server's `allowedActions`, the Related section open and the
+// filters left open.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    installAllowedActionsStandIn(allowedActionsFixture, outputFor);
+    localStorage.setItem('related-band-open', 'true');
+    localStorage.setItem('forge-board-filters-open', 'yes');
+    document.documentElement.setAttribute('data-filters-open', '');
+    // The live stream fails, as the aborted request did.
+    window.EventSource = class extends EventTarget {
+      readyState = 2;
+      onerror: ((e: Event) => void) | null = null;
+      constructor() {
+        super();
+        setTimeout(() => {
+          const failure = new Event('error');
+          this.dispatchEvent(failure);
+          this.onerror?.(failure);
+        });
+      }
+      close() {}
+    } as unknown as typeof EventSource;
+  });
+});
 
 const NOW = new Date();
 const ago = (minutes: number) =>
@@ -212,12 +256,13 @@ test.describe('the refs pill on a pull request row', () => {
     });
     await page.goto('/pull-requests.html');
 
+    const path = window.location.pathname;
     await refs(page, 1).focus();
     await page.keyboard.press('Enter');
 
     const dialog = page.getByRole('dialog', { name: /^Issue details/ });
     await expect(dialog).toBeVisible();
-    expect(new URL(page.url()).pathname).toBe('/pull-requests.html');
+    expect(window.location.pathname).toBe(path);
 
     await page.keyboard.press('Escape');
 
