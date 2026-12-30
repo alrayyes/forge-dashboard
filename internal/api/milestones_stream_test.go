@@ -182,6 +182,69 @@ func (s *failingMilestoneSource) ListMilestones(ctx context.Context, owner, name
 	return nil, errors.New("the forge says no")
 }
 
+// flakyMilestoneSource is a repository with no milestones, whose reads fail
+// while broken is set.
+type flakyMilestoneSource struct {
+	milestoneListSource
+
+	broken atomic.Bool
+}
+
+func (s *flakyMilestoneSource) ListMilestones(ctx context.Context, owner, name string) ([]dashboard.RepoMilestone, error) {
+	if _, err := s.milestoneListSource.ListMilestones(ctx, owner, name); err != nil {
+		return nil, err
+	}
+	if s.broken.Load() {
+		return nil, errors.New("the forge says no")
+	}
+
+	return []dashboard.RepoMilestone{}, nil
+}
+
+func TestDashboardStream_AForgeTurningReadableOrNotSaysMilestones(t *testing.T) {
+	t.Parallel()
+
+	source := &flakyMilestoneSource{}
+	source.broken.Store(true)
+	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source, readingMilestones)
+	_, got := record(t, http.MethodGet, srvURL+"/api/v1/dashboard", cookie)
+	require.Equal(t, http.StatusOK, got.status, string(got.body))
+	readable := func() bool {
+		forges := listMilestonesOver(t, srvURL, cookie, "").Forges
+
+		return len(forges) == 1 && forges[0].Readable
+	}
+	require.Eventually(t, func() bool {
+		return !listMilestonesOver(t, srvURL, cookie, "").Filling && !readable()
+	}, pollBudget, 10*time.Millisecond)
+	stream := openNeedsYouStream(t, srvURL, cookie)
+	stored, ok := testSettingsStores.Load(srvURL)
+	require.True(t, ok)
+	store, ok := stored.(*settingspkg.Store)
+	require.True(t, ok)
+	token, secret, err := store.EnsureWebhookCredentials(t.Context())
+	require.NoError(t, err)
+	// An issue delivery marks the list stale, so it is read again.
+	issueClosed := func() {
+		backdateMilestoneRead(t, srvURL, dashboard.ForgeGitHub, 2*dashboard.MilestoneStaleGap)
+		reads := source.milestoneReads.Load()
+		deliverEvent(t, srvURL, token, secret, "issues",
+			`{"action":"closed","issue":{"number":5,"title":"Demo","state":"closed","html_url":"https://x/issues/5"},`+
+				`"repository":{"name":"r","full_name":"o/r","owner":{"login":"o"}}}`)
+		require.Eventually(t, func() bool { return source.milestoneReads.Load() > reads }, pollBudget, 10*time.Millisecond)
+	}
+
+	source.broken.Store(false)
+	issueClosed()
+	assert.True(t, stream.saidNamed(milestonesEventName), "readable again, with nothing new")
+	assert.True(t, readable())
+
+	source.broken.Store(true)
+	issueClosed()
+	assert.True(t, stream.saidNamed(milestonesEventName), "no longer readable")
+	assert.False(t, readable())
+}
+
 func TestDashboardStream_AFailedFirstReadThatEndsFillingSaysMilestones(t *testing.T) {
 	t.Parallel()
 

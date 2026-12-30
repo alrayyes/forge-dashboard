@@ -1068,9 +1068,10 @@ both republish when they store or remove one.
 ### The `milestones` event
 
 The milestones list isn't in the snapshot either, so the stream says to ask
-again. Each connection compares a fingerprint of the listed milestones and of
-`filling` with what it was last told, taken from the same store read as the open
-count beside the navigation. When each repository was last read is left out, so
+again. Each connection compares a fingerprint of the listed milestones, of
+which forges can be read and of `filling` with what it was last told, taken from
+the same store read as the open count beside the navigation. When each
+repository was last read is left out, so
 a redelivery or a read that finds nothing new sends nothing, and a store or an
 ignored-repositories setting that can't be read counts as no change. Everything
 that writes the list republishes: a delivery, a close or reopen, the backfill
