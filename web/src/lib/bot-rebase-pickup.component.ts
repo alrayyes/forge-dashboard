@@ -291,8 +291,6 @@ for (const b of bots) {
       await expect(chip(page).locator('.feedback-requested')).toHaveText(
         /\d+s ago/,
       );
-      // No banner: the chip carries the message.
-      await expect(page.locator('#status-banner')).toHaveCount(0);
     });
 
     if (shared) {

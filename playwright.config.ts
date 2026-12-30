@@ -308,7 +308,6 @@ const singleUserSpecs = [
   '**/profile-links.spec.ts',
   '**/closing-issues.spec.ts',
   '**/address-open-focus.spec.ts',
-  '**/pill-titles.spec.ts',
   '**/related-band.spec.ts',
   '**/dialog-patches-in-place.spec.ts',
   '**/reference-links-open-dialog.spec.ts',

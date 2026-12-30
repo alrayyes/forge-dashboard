@@ -216,7 +216,6 @@ pick-row-click.spec.ts,21.387,8,5,A,,8.0
 pick-row-mouse.spec.ts,8.808,1,1,A,,0.0
 pill-groups-combine.spec.ts,5.815,5,2,C,,3.5
 pill-prefetch.spec.ts,7.389,9,8,A,web/src/lib/pill-prefetch.test.ts,0.8
-pill-titles.spec.ts,3.234,8,4,A,,1.6
 pills-axe.spec.ts,27.679,5,5,A,,0.0
 pipeline-check-states.spec.ts,10.888,9,5,A,,4.8
 pipeline-controls-follow-row.spec.ts,8.279,4,2,A,,4.1

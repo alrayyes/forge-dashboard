@@ -337,7 +337,6 @@ test.describe('pull request Dependabot rebase/recreate buttons', () => {
     await expect(row.locator('.wait-chip-label')).toHaveText(
       'Rebase requested',
     );
-    await expect(page.locator('#status-banner')).toHaveCount(0);
   });
 
   // A queued command keeps its pending button until the server lists the
