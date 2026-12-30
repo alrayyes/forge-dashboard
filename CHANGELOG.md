@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.66.5](https://github.com/alrayyes/forge-dashboard/compare/v26.66.4...v26.66.5) (2026-12-30)
+
+
+### Bug Fixes
+
+* **github:** report a repository whose open issues could not be read ([#9224](https://github.com/alrayyes/forge-dashboard/issues/9224)) ([38cc8bb](https://github.com/alrayyes/forge-dashboard/commit/38cc8bb0f823831ba50dee2368eef681de2fc6d1))
+
 ## [26.66.4](https://github.com/alrayyes/forge-dashboard/compare/v26.66.3...v26.66.4) (2026-12-30)
 
 
