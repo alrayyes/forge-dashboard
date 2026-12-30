@@ -48,10 +48,10 @@ func handRunRowOf(t *testing.T, srvURL string, cookie *http.Cookie) handRunRow {
 	return list.Workflows[0]
 }
 
-func seedHandRun(t *testing.T, store *settings.Store, repo string, w dashboard.WorkflowSchedule, last, hand *dashboard.ScheduleRun) {
+func seedHandRun(t *testing.T, store *settings.Store, gh dashboard.Forge, repo string, w dashboard.WorkflowSchedule, last, hand *dashboard.ScheduleRun) {
 	t.Helper()
 
-	ctx, gh := t.Context(), dashboard.ForgeGitHub
+	ctx := t.Context()
 	w.Schedules = []dashboard.CronLine{{Cron: "0 * * * *"}}
 	require.NoError(t, store.SaveWorkflowSchedules(ctx, gh, repo, "h", []dashboard.WorkflowSchedule{w}, scheduleDay(0, 0)))
 	require.NoError(t, store.SaveScheduledLastRun(ctx, gh, repo, w.File, last, scheduleDay(11, 22)))
@@ -93,7 +93,8 @@ func TestScheduledWorkflows_SaysWhetherARowCanBeRunByHand(t *testing.T) {
 			srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, scheduleListSource{}, func(d *api.Deps) { deps = d })
 			_, got := record(t, http.MethodGet, srvURL+"/api/v1/dashboard", cookie)
 			require.Equal(t, http.StatusOK, got.status, string(got.body))
-			seedHandRun(t, deps.SettingsStore, "o/r", tt.workflow, tt.last, tt.hand)
+			// Forgejo, where a run two hours late is missed.
+			seedHandRun(t, deps.SettingsStore, dashboard.ForgeForgejo, "o/r", tt.workflow, tt.last, tt.hand)
 
 			row := handRunRowOf(t, srvURL, cookie)
 
@@ -125,7 +126,7 @@ func TestScheduledWorkflows_SaysAConnectionCannotStartARun(t *testing.T) {
 	url, cookie, store := installationWorkflowBoardWithStore(t, newRefusingGitHub(t, granted))
 	_, got := record(t, http.MethodGet, url+"/api/v1/dashboard", cookie)
 	require.Equal(t, http.StatusOK, got.status, string(got.body))
-	seedHandRun(t, store, "alrayyes/a", dashboard.WorkflowSchedule{File: "a.yml", State: dashboard.WorkflowActive, Dispatchable: true}, nil, nil)
+	seedHandRun(t, store, dashboard.ForgeGitHub, "alrayyes/a", dashboard.WorkflowSchedule{File: "a.yml", State: dashboard.WorkflowActive, Dispatchable: true}, nil, nil)
 
 	row := handRunRowOf(t, url, cookie)
 

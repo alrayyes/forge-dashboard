@@ -735,7 +735,9 @@ A missed run is worked out the same way, on each request, and nothing about it
 is kept. The times due since the last scheduled run was made, and since the
 workflow was seen with these lines, are counted up to the last read of that run,
 so a run made after the read can't be reported as missing. The oldest must be
-more than two hours old at that read. The count stops at 1000. A rerun keeps
+more than a day old at that read on GitHub, which starts scheduled runs hours
+late and drops some ([GitHub's note](https://docs.github.com/en/actions/writing-workflows/choosing-when-your-workflow-runs/events-that-trigger-workflows#schedule)),
+and two hours on Forgejo. The count stops at 1000. A rerun keeps
 the run's creation time, so it doesn't count as the schedule starting again.
 
 After each collection pass, the newest run by hand is read for workflows that

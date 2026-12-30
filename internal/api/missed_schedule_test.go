@@ -88,7 +88,8 @@ type missedList struct {
 
 func seedMissed(t *testing.T, d *api.Deps, file string, c missedCase) {
 	t.Helper()
-	store, gh, ctx := d.SettingsStore, dashboard.ForgeGitHub, t.Context()
+	// Forgejo, whose two-hour allowance these cases are built around.
+	store, gh, ctx := d.SettingsStore, dashboard.ForgeForgejo, t.Context()
 	if c.crons == nil {
 		c.crons = []string{"0 * * * *"}
 	}
