@@ -216,6 +216,7 @@ test('a due pick asks the server and shows its answer', async () => {
   await userEvent.click(radio('Due', /^Overdue/));
   await expect.poll(titles).toEqual(['Overdue one']);
   expect(lastQuery().get('due')).toBe('overdue');
+  expect(rows()[0].dataset.edge).toBe('overdue');
 });
 
 test('Closed and All widen the state', async () => {
