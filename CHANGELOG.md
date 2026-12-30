@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.66.7](https://github.com/alrayyes/forge-dashboard/compare/v26.66.6...v26.66.7) (2026-12-30)
+
+
+### Bug Fixes
+
+* **github:** read "This workflow is already running" as a conflict ([#9246](https://github.com/alrayyes/forge-dashboard/issues/9246)) ([fb185c8](https://github.com/alrayyes/forge-dashboard/commit/fb185c8f9098e4ea49ed62ba1d5cfdae41999da7))
+
 ## [26.66.6](https://github.com/alrayyes/forge-dashboard/compare/v26.66.5...v26.66.6) (2026-12-30)
 
 
