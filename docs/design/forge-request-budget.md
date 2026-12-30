@@ -981,9 +981,9 @@ tried again on every pass.
 For each GitHub repository this costs, four times a day:
 
 - one REST request for each 100 releases;
-- one GraphQL request, one point or so, for each 100 milestones.
+- one GraphQL request, 2 points, for each 100 milestones.
 
-With 50 repositories of under 100 each, that is about 8 REST requests and 8
+With 50 repositories of under 100 each, that is about 8 REST requests and 17
 GraphQL points an hour. The reads are in the details class. The first pass after
 upgrading reads each list once, on either forge, because older databases hold no
 read time of this kind.
