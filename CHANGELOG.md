@@ -1,5 +1,17 @@
 # Changelog
 
+## [26.66.0](https://github.com/alrayyes/forge-dashboard/compare/v26.65.5...v26.66.0) (2026-12-30)
+
+
+### Features
+
+* say on a failed scheduled run that a run by hand passed ([#9198](https://github.com/alrayyes/forge-dashboard/issues/9198)) ([f31850e](https://github.com/alrayyes/forge-dashboard/commit/f31850e403b93c10b243ead892f121ed06eb1ef1))
+
+
+### Bug Fixes
+
+* **web:** say failed when a job failed beside a held run ([#9201](https://github.com/alrayyes/forge-dashboard/issues/9201)) ([0bcbd33](https://github.com/alrayyes/forge-dashboard/commit/0bcbd33db18625bfa031cd7908d3a7805cdc6c7c))
+
 ## [26.65.5](https://github.com/alrayyes/forge-dashboard/compare/v26.65.4...v26.65.5) (2026-12-30)
 
 
