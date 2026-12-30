@@ -558,3 +558,32 @@ func TestPatchedChecks_TwoJobsOfOneNameAreAMiss(t *testing.T) {
 		})
 	}
 }
+
+// A matrix job with a fixed name drops a fact on every delivery. That says
+// nothing about another commit's list (#9251).
+func TestPatchedChecks_TwoJobsOfOneNameElsewhereDoNotMatter(t *testing.T) {
+	t.Parallel()
+
+	for name, move := range map[string]func(*dashboard.CheckFact){
+		"another repository": func(f *dashboard.CheckFact) { f.Repo = "alrayyes/other" },
+		"another commit":     func(f *dashboard.CheckFact) { f.Commit = "def5678" },
+		"another forge":      func(f *dashboard.CheckFact) { f.Forge = dashboard.ForgeForgejo },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			agg, now := patchedFixture(t, dashboard.ForgeGitHub)
+			deliverChecks(agg, now, jobFact("build", 21, dashboard.CheckStatusCompleted, "success"))
+			for _, jobID := range []int64{31, 32} {
+				f := jobFact("matrix", jobID, dashboard.CheckStatusCompleted, "success")
+				move(&f)
+				*now = now.Add(time.Second)
+				agg.RecordCheckFacts([]dashboard.CheckFact{f})
+			}
+
+			got, ok := patchedList(agg)
+
+			require.True(t, ok)
+			assert.Equal(t, dashboard.CheckSuccess, patchedByName(got.Checks, "build").State)
+		})
+	}
+}

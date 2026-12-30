@@ -72,6 +72,13 @@ type checkFactKey struct {
 	run                                  int64
 }
 
+// lossScope is the commit whose list a fact dropped for a same-named job
+// leaves incomplete.
+type lossScope struct {
+	forge        Forge
+	repo, commit string
+}
+
 func (f CheckFact) key() checkFactKey {
 	return checkFactKey{f.Forge, f.Repo, strings.ToLower(f.Commit), f.Source, f.Name, f.Event, f.RunID}
 }
@@ -155,6 +162,9 @@ type checkLedger struct {
 	// can't be shown complete when a fact of that time or later may have been
 	// one of them.
 	lost time.Time
+	// lostSameName is the same for a fact dropped for a same-named job, which
+	// says nothing of any other commit's list (#9251).
+	lostSameName map[lossScope]time.Time
 	// log takes each comparison, and is what trust rests on. credential
 	// names the connection the reads are made with; nil names none.
 	log        *comparisonLog
@@ -243,7 +253,8 @@ func (l *checkLedger) heldSibling(f CheckFact) (CheckFact, bool) {
 
 // put holds v unless a fact of its key that is as far along is held, so a
 // duplicate keeps its first arrival and whether it was counted. Two jobs of one
-// name share a key, so the one not held is lost. The caller holds l.mu.
+// name share a key, so the one not held is lost to its commit's list. The
+// caller holds l.mu.
 func (l *checkLedger) put(v storedCheckFact) {
 	old, ok := l.held[v.key()]
 	loser := v
@@ -252,7 +263,11 @@ func (l *checkLedger) put(v storedCheckFact) {
 		loser = old
 	}
 	if ok && old.JobID != v.JobID {
-		l.lost = latestOf(l.lost, loser.at)
+		if l.lostSameName == nil {
+			l.lostSameName = map[lossScope]time.Time{}
+		}
+		scope := lossScope{v.Forge, v.Repo, strings.ToLower(v.Commit)}
+		l.lostSameName[scope] = latestOf(l.lostSameName[scope], loser.at)
 	}
 }
 
@@ -267,6 +282,12 @@ func (l *checkLedger) expire(at time.Time) {
 	for k, v := range l.starts {
 		if at.Sub(v.at) >= heldFactLife {
 			delete(l.starts, k)
+		}
+	}
+	// A list read before a loss this old is past patching anyway.
+	for k, lostAt := range l.lostSameName {
+		if at.Sub(lostAt) >= patchedChecksWindow {
+			delete(l.lostSameName, k)
 		}
 	}
 }
