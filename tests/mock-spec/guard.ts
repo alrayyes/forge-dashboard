@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { BrowserContext, Page, Request, Route } from '@playwright/test';
 import { type Fetched, mockFromFulfill } from './mock-from-fulfill';
-import { defaultSpecFile, loadSpec, SpecValidator } from './spec-validator';
+import { defaultSpecFile, loadSpec } from './spec-file';
+import { SpecValidator } from './spec-validator';
 
 // Every route.fulfill a spec makes for an /api/ path is checked against
 // api/openapi.yaml (see docs/e2e-audit.md, "Mocks match the spec"). The check

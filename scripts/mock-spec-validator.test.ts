@@ -1,10 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { mockFromFulfill } from '../tests/mock-spec/mock-from-fulfill';
-import {
-  defaultSpecFile,
-  loadSpec,
-  SpecValidator,
-} from '../tests/mock-spec/spec-validator';
+import { defaultSpecFile, loadSpec } from '../tests/mock-spec/spec-file';
+import { SpecValidator } from '../tests/mock-spec/spec-validator';
 
 const validator = new SpecValidator(loadSpec(defaultSpecFile()));
 

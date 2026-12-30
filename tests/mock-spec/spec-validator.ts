@@ -1,13 +1,15 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import Ajv2020 from 'ajv/dist/2020';
 import addFormats from 'ajv-formats';
 import { load } from 'js-yaml';
 
+// No Node imports: the component tests run this in the browser
+// (web/mock-spec-guard.ts). Reading the spec from disk is spec-file.ts.
+
 // Checks a mocked API response against api/openapi.yaml: is the route in the
 // spec, is the status documented for it, and does a JSON body match the
 // schema of that response. Pure, so unit tests can drive it without a browser;
-// tests/mock-spec/guard.ts feeds it every route.fulfill of a spec.
+// tests/mock-spec/guard.ts feeds it every route.fulfill of a spec, and
+// web/mock-spec-guard.ts every mocked fetch of a component test.
 
 type Json = Record<string, unknown>;
 
@@ -45,12 +47,8 @@ interface Operation {
 const METHODS = ['get', 'put', 'post', 'delete', 'patch', 'head'];
 const SPEC_ID = 'urn:forge-dashboard:openapi';
 
-export function loadSpec(file: string): Json {
-  return load(readFileSync(file, 'utf8')) as Json;
-}
-
-export function defaultSpecFile(): string {
-  return path.join(__dirname, '..', '..', 'api', 'openapi.yaml');
+export function parseSpec(text: string): Json {
+  return load(text) as Json;
 }
 
 function pointerPart(s: string): string {
