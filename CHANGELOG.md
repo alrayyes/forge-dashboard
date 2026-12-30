@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.58.0](https://github.com/alrayyes/forge-dashboard/compare/v26.57.0...v26.58.0) (2026-12-30)
+
+
+### Features
+
+* **web:** list schedules GitHub turned off on the Needs you page ([#9137](https://github.com/alrayyes/forge-dashboard/issues/9137)) ([ac1520c](https://github.com/alrayyes/forge-dashboard/commit/ac1520c02c08cb5e5fe826780170a3805643c0d6))
+
 ## [26.57.0](https://github.com/alrayyes/forge-dashboard/compare/v26.56.1...v26.57.0) (2026-12-30)
 
 
