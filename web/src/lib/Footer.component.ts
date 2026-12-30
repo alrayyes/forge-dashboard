@@ -53,6 +53,19 @@ async function draw() {
 const roomBelow = () =>
   Number.parseFloat(getComputedStyle(document.body).paddingBottom);
 
+test('a dev build is labelled, with no link to a release', async () => {
+  vi.spyOn(window, 'fetch').mockResolvedValue(
+    new Response(JSON.stringify({ version: 'dev' }), {
+      headers: { 'Content-Type': 'application/json' },
+    }),
+  );
+  await render(Footer, { target: host });
+
+  const slot = host.querySelector('#footer-version') as HTMLElement;
+  await expect.poll(() => slot.textContent?.trim()).toMatch(/^·\s+dev build$/);
+  expect(slot.querySelector('a')).toBeNull();
+});
+
 test('the version link is underlined', async () => {
   await draw();
 
