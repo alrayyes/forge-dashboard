@@ -82,7 +82,8 @@ each; their specs are written when the ticket starts.
 - [x] 7.1 Pull request and issue changes (#5251, after #5250). States, labels
       and titles are compared with later reads, and a proven title is shown from
       its delivery. A proven label set is shown the same way, with the colour
-      of each label from GitHub's delivery; Forgejo's wait for 3.1d. A closed,
+      of each label from GitHub's delivery; Forgejo's wait for a recorded Forgejo
+      label delivery. A closed,
       merged or reopened state needs no proof to show: the settle path takes
       the row off, or lets it back, as the delivery arrives.
 - [ ] 7.2 Reviews and comments (#5252, after #5250). Both adapters read them
