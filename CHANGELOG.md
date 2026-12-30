@@ -1,5 +1,21 @@
 # Changelog
 
+## [26.59.0](https://github.com/alrayyes/forge-dashboard/compare/v26.58.1...v26.59.0) (2026-12-30)
+
+
+### Features
+
+* **web:** keep Issues on the phone bar when no release is waiting ([#9160](https://github.com/alrayyes/forge-dashboard/issues/9160)) ([7eae960](https://github.com/alrayyes/forge-dashboard/commit/7eae960d2072fb88779ef5a6ead3fc2b84662b5b))
+* **web:** open a scheduled run's checks from its status pill ([#9129](https://github.com/alrayyes/forge-dashboard/issues/9129)) ([07b683b](https://github.com/alrayyes/forge-dashboard/commit/07b683b8b7e85fb8f5f42972f7559affb8e50295))
+* **web:** open the Deployments tab from a branch row's mark ([#9153](https://github.com/alrayyes/forge-dashboard/issues/9153)) ([9e4f7a0](https://github.com/alrayyes/forge-dashboard/commit/9e4f7a008cead353ad9119900c22486114cefb0b))
+* **web:** show one environment's deployment history ([#9143](https://github.com/alrayyes/forge-dashboard/issues/9143)) ([c58b79e](https://github.com/alrayyes/forge-dashboard/commit/c58b79e90de8df9d2967cfa0849f0a4203ddf6d1))
+
+
+### Bug Fixes
+
+* **api:** say needsYou when a Needs you list changes ([#9148](https://github.com/alrayyes/forge-dashboard/issues/9148)) ([4589c81](https://github.com/alrayyes/forge-dashboard/commit/4589c817587fbd1b3abc273f14c4468d29a5cf4a))
+* **web:** take the forge's answer after the run drawer is gone ([#9162](https://github.com/alrayyes/forge-dashboard/issues/9162)) ([2bc67e3](https://github.com/alrayyes/forge-dashboard/commit/2bc67e3c9eabda9653ecd45741a8780e796375e4))
+
 ## [26.58.1](https://github.com/alrayyes/forge-dashboard/compare/v26.58.0...v26.58.1) (2026-12-30)
 
 
