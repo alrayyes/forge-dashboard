@@ -9,6 +9,8 @@
     createSecretAlerts,
     createVulnerabilityReports,
     hideNeedsYou,
+    isWaitingForRunner,
+    noRunnerNotice,
     type HideItem,
     type LineKind,
     lineRefOf,
@@ -38,6 +40,7 @@
     type PullRequest,
   } from "#lib/main-branch-stream.js";
   import {
+    branchDialogModel,
     sortMainBranches,
     withSnapshotRuns,
     type MainBranch,
@@ -330,9 +333,23 @@
       };
       if ("branch" in of) {
         const { forge, fullName, branch, runUrl, url } = of.branch;
+        const latest = () =>
+          branches.find((b) => b.forge === forge && b.fullName === fullName) ??
+          of.branch;
+        // The same fields the Branches page gives, bar its rerun control.
         pipeline.dialog?.open({
           ...pipelineTarget({ forge, fullName, branch, runUrl }),
+          notice: () =>
+            isWaitingForRunner(latest(), offlineRunners)
+              ? noRunnerNotice
+              : undefined,
+          failureUrl: () => {
+            const row = latest();
+            return row.status === "failed" ? row.runUrl : undefined;
+          },
           approve: { forge, fullName, repoUrl: url },
+          cancel: { forge, fullName },
+          pill: (checks) => branchDialogModel(latest(), checks),
           opener,
           onClose,
         });
