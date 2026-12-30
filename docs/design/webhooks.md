@@ -580,6 +580,16 @@ agrees with any read, so it is not compared. A tag made again afterwards counts
 as a difference. The comparison only adds to the record of how often a delivery
 and a read agree, and the row still comes from the read.
 
+### GitHub check deliveries
+
+A rerun is a new job under the same run, and a job's page address doesn't always
+name the attempt. Where either the delivery or the read leaves it out, two job
+ids that differ mean two attempts, so the finished job's fact is not held against
+the rerun's queued job, and the rerun's delivery replaces it. A held fact counts
+at most one difference, however many reads meet it. Differences counted before
+this could be a rerun, so GitHub's `check` comparisons start from zero with the
+release that says so (`forgeComparisonRevisions`).
+
 ### Forgejo run deliveries
 
 Forgejo sends no event per check. It sends `action_run_success` or

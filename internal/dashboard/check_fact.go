@@ -101,11 +101,14 @@ func (s CheckStatus) rank() int {
 }
 
 // newer orders two facts of one run: a later attempt wins, then a later check
-// (a rerun of one with no run), then a state further along, then, so that arrival order never matters, the greater word.
+// (a rerun of one with no run), then a later job (a rerun whose attempt isn't
+// said), then a state further along, then, so that arrival order never matters,
+// the greater word.
 func (f CheckFact) newer(than CheckFact) bool {
 	return cmp.Or(
 		cmp.Compare(f.Attempt, than.Attempt),
 		cmp.Compare(f.CheckID, than.CheckID),
+		cmp.Compare(f.JobID, than.JobID),
 		cmp.Compare(f.Status.rank(), than.Status.rank()),
 		cmp.Compare(f.Conclusion, than.Conclusion),
 		cmp.Compare(f.Status, than.Status),
@@ -120,6 +123,8 @@ type storedCheckFact struct {
 	// is one piece of evidence and not many. A fact that moves on is stored
 	// anew and can be counted again.
 	agreed bool
+	// differed is the same for a difference.
+	differed bool
 }
 
 // CheckDisagreement is a check a read described differently from the fact held
@@ -313,13 +318,13 @@ func (l *checkLedger) compare(forge Forge, repo, commit string, read []Check, be
 		field, factSaid, readSaid := differs(f, c)
 		switch {
 		case field != "":
-			same := f.Attempt == 0 || c.RunAttempt == 0 || f.Attempt == c.RunAttempt
+			same := sameAttempt(f, c)
 			found = append(found, CheckDisagreement{
 				Kind: FactCheck, Forge: forge, Repo: repo, Commit: commit, Name: c.Name,
 				Field: field, Fact: factSaid, Read: readSaid, SameVersion: same, At: at,
 			})
 			if same && f.Source != CheckSourceStatus {
-				l.add(forge, field, true)
+				l.differ(key, forge, field)
 			}
 		case f.Source != CheckSourceStatus && says(f, c):
 			l.agree(key, forge)
@@ -333,6 +338,16 @@ func (l *checkLedger) compare(forge Forge, repo, commit string, read []Check, be
 	if over := len(l.found) - maxCheckDisagreements; over > 0 {
 		l.found = slices.Clone(l.found[over:])
 	}
+}
+
+// sameAttempt reports whether f and c are about one attempt of the run. Where
+// either leaves the attempt out, their job ids tell, since a rerun is a new job.
+func sameAttempt(f CheckFact, c Check) bool {
+	if f.Attempt != 0 && c.RunAttempt != 0 {
+		return f.Attempt == c.RunAttempt
+	}
+
+	return f.JobID == 0 || c.JobID == 0 || f.JobID == c.JobID
 }
 
 // differs names the field on which read c says otherwise than fact f, and what
@@ -428,6 +443,18 @@ func (l *checkLedger) agree(key checkFactKey, forge Forge) {
 	stored.agreed = true
 	l.held[key] = stored
 	l.add(forge, "", false)
+}
+
+// differ counts a read as differing from the fact held under key, once. The
+// caller holds l.mu.
+func (l *checkLedger) differ(key checkFactKey, forge Forge, field string) {
+	stored := l.held[key]
+	if stored.differed {
+		return
+	}
+	stored.differed = true
+	l.held[key] = stored
+	l.add(forge, field, true)
 }
 
 // matching is the fact held for the check c names that arrived before began:
