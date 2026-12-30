@@ -393,14 +393,13 @@ matches the job's `timeout-minutes`.
 
 The `@smoke` tag marks the real-stack set, the tests where the page talks to
 the real server's API. That's every test in a spec that routes nothing of its
-own, plus three journeys from specs that also mock: the redirect to the login
-page, logging out and back in with the passkey, and the board answering real
+own, plus one journey from a spec that also mocks: the board answering real
 data. (The shared fixture still answers `GET /api/v1/setup`, see
 `tests/fixtures.ts`.) CI runs them on every pull request that runs the browser
 tests, as part of the shards. Run them alone with
 `./tests/run-local.sh --grep @smoke`. `scripts/smoke-tags.test.ts` fails when a
 spec that mocks nothing has an untagged test, or a mocking spec gains a tag
-outside those three.
+outside that one.
 
 A run takes about two minutes on 16 cores. Locally it uses the default worker
 count; CI uses two workers per shard and one retry. A red run that passes

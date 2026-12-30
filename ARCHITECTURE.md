@@ -40,9 +40,11 @@ One Go binary serves all of it. `web/` builds to static files that
   the rows it reaches. A test fails when a subscribed event has no declaration,
   and an undeclared delivery is fetched as an unread one and counted. Review,
   review thread and comment deliveries are read into facts naming their row;
-  the repository is still fetched. The one thing shown from them is the time of
-  a new comment in a pull request's conversation, once that forge's comment
-  times are proven (`internal/dashboard/fact_comment_shown.go`). A submitted
+  the repository is still fetched. Two things are shown from them: the time of a
+  new comment in the conversation of a pull request or an issue, once that
+  forge's comment times are proven
+  (`internal/dashboard/fact_comment_shown.go`), and the decision of a review
+  that asks for changes (see the verdicts below). A submitted
   review's verdict and a new comment's time are stated in the fact and
   remembered (one per pull request for each of verdict, review time and
   comment time, the later time winning). They are compared with the next
@@ -50,7 +52,7 @@ One Go binary serves all of it. `web/` builds to static files that
   counted (`internal/dashboard/fact_conversation.go`). Two opposite verdicts
   with the same time can't be ordered, so that pair is not compared. Forgejo
   states no time for a review, so its reviews are compared by verdict only.
-  No review is shown, nor a comment on a diff.
+  No comment on a diff is shown.
   A comment or review delivery also names the comment itself in the fact's
   `Comment`: its id, author, body, time and kind (a comment in the conversation,
   a comment on code, or a review's text), and whether it was created, edited, or
@@ -81,7 +83,15 @@ One Go binary serves all of it. `web/` builds to static files that
   later read twenty times with no difference on this connection (a count
   of its own, apart from the review times), a submitted review that states a
   verdict also sets the `rechecking` flag of its pull request, the way a
-  trusted check fact does, and the pull request is fetched as before. A review
+  trusted check fact does, and the pull request is fetched as before. Requests
+  for changes are also counted on their own. Once twenty of those have agreed
+  with none that differed, one also sets the row's review decision from the
+  delivery (`internal/dashboard/fact_verdict_shown.go`). It is kept for a day
+  against a read begun before it, until its author approves or their review is
+  dismissed. The newest verdict of each pull request is remembered for a day, so
+  a request delivered late or again is not shown over it. A Forgejo review
+  states no time, so those are taken in the order they arrive. An approval sets
+  nothing on the row, since it doesn't state the decision. A review
   without a verdict (a comment-only review, a dismissal, an edit, a review
   thread) and a comment mark nothing. A thread opened again is compared with
   the open threads the next complete read counts, which should be at least one,
@@ -371,9 +381,14 @@ One Go binary serves all of it. `web/` builds to static files that
   name, the run and attempt and how far it got. The aggregator only keeps these
   for a day, the newest state per check, and sets them against the next read of
   that pull request's checks. It records each disagreement, and counts the reads
-  that agreed, once per fact. A `status` delivery gives one too, compared only
-  with a listed commit status and never counted towards trust. A forge's check
-  facts are trusted once twenty
+  that agreed, once per fact, and those that differed, once per fact too. A job's
+  page address doesn't always name the attempt, so where either side leaves it
+  out, the same job id means the same attempt, and only a read of that attempt
+  agrees or counts as a difference. A rerun is a new job, so the greater job id
+  is the newer fact. Two jobs of one name share that one fact, so the one not kept
+  counts as dropped, and a checks list is not patched from what is left. A
+  `status` delivery gives a fact too, compared only with a listed commit status
+  and never counted towards trust. A forge's check facts are trusted once twenty
   reads have agreed and none of the same attempt has differed. The counts
   that decide trust are the ones reported: one record per forge connection,
   saved in the database under its credential label

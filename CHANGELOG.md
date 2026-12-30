@@ -1,5 +1,24 @@
 # Changelog
 
+## [26.67.0](https://github.com/alrayyes/forge-dashboard/compare/v26.66.7...v26.67.0) (2026-12-30)
+
+
+### Features
+
+* show a proven request for changes from its delivery ([#9244](https://github.com/alrayyes/forge-dashboard/issues/9244)) ([3982265](https://github.com/alrayyes/forge-dashboard/commit/3982265e2b734d936c32b69a58b7214af9a79601))
+
+
+### Bug Fixes
+
+* don't count a rerun as a check difference ([#9247](https://github.com/alrayyes/forge-dashboard/issues/9247)) ([38870d5](https://github.com/alrayyes/forge-dashboard/commit/38870d54b2b5880682730c89cc6dd6e675a049cb))
+
+## [26.66.7](https://github.com/alrayyes/forge-dashboard/compare/v26.66.6...v26.66.7) (2026-12-30)
+
+
+### Bug Fixes
+
+* **github:** read "This workflow is already running" as a conflict ([#9246](https://github.com/alrayyes/forge-dashboard/issues/9246)) ([fb185c8](https://github.com/alrayyes/forge-dashboard/commit/fb185c8f9098e4ea49ed62ba1d5cfdae41999da7))
+
 ## [26.66.6](https://github.com/alrayyes/forge-dashboard/compare/v26.66.5...v26.66.6) (2026-12-30)
 
 
