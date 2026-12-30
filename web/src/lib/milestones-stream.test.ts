@@ -18,8 +18,10 @@ class FakeSource {
   emit(name: string) {
     this.named.get(name)?.();
   }
+  // As an EventSource does.
   close() {
     this.closed = true;
+    this.readyState = 2;
   }
   fail(readyState = 2) {
     this.readyState = readyState;
@@ -109,7 +111,7 @@ describe('followMilestones', () => {
     h.answered();
     expect(h.sources).toHaveLength(6);
     h.last().fail();
-    expect(h.pending()).toBe(true);
+    expect(h.waits.at(-1)).toBe(2000);
   });
 
   test('opens nothing more for a read while a stream is up or due', () => {
@@ -127,6 +129,14 @@ describe('followMilestones', () => {
     h.last().onopen?.();
     h.last().fail();
     expect(h.waits).toEqual([2000, 2000]);
+  });
+
+  // A read still in flight when the page is left answers after stop.
+  test('opens nothing for a read that answers after stop', () => {
+    const h = harness();
+    h.stop();
+    h.answered();
+    expect(h.sources).toHaveLength(1);
   });
 
   test('closes the stream and drops the retry when stopped', () => {

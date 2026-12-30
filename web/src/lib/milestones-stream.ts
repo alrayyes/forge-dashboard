@@ -47,8 +47,10 @@ export function followMilestones(
   let cancelRetry: (() => void) | null = null;
   let retryMs = RETRY_MIN_MS;
   let failures = 0;
+  let stopped = false;
 
   function connect() {
+    if (stopped) return;
     cancelRetry = null;
     source = open();
     source.onmessage = read;
@@ -72,9 +74,13 @@ export function followMilestones(
   return {
     answered() {
       failures = 0;
-      if (source.readyState === CLOSED && !cancelRetry) connect();
+      // A retry that is due will connect by itself.
+      if (stopped || source.readyState !== CLOSED || cancelRetry) return;
+      retryMs = RETRY_MIN_MS;
+      connect();
     },
     stop() {
+      stopped = true;
       cancelRetry?.();
       source.close();
     },
