@@ -92,13 +92,13 @@ func TestAggregator_PollCI_RereadsAFailedForgejoDefaultBranchWithJobsStillGoing(
 	assert.Equal(t, 13, agg.Get().MainBranches[0].Checks.Waiting)
 }
 
-// A row that reads the same after a poll waits longer before the next, as a
-// pending pull request does, so a long run is not hammered.
+// A row with no job to wait for that reads the same after a poll waits longer
+// before the next, as a pending pull request does.
 func TestAggregator_PollCI_BacksOffARunningForgejoDefaultBranchThatDoesNotChange(t *testing.T) {
 	t.Parallel()
 
 	now := time.Date(2026, 10, 27, 12, 0, 0, 0, time.UTC)
-	same := dashboard.MainBranch{Status: dashboard.MainBranchRunning, Checks: dashboard.CheckCounts{Running: 2}}
+	same := dashboard.MainBranch{Status: dashboard.MainBranchRunning}
 	src := newForgejoBranchSource(same, same)
 	agg := dashboard.NewAggregator([]dashboard.Source{src},
 		dashboard.WithCIPollInterval(time.Minute), dashboard.WithClock(func() time.Time { return now }))

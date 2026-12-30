@@ -14,11 +14,11 @@ Forgejo has no commit status event, so there's nothing to add to the hook.
 While the pull request's CI is pending, failed or cancelled, the dashboard looks
 for the status itself, every `CI_POLL_INTERVAL` to start with.
 
-A pending pull request with a job still waiting or running doesn't back
-off while someone's using the dashboard. With up to ten repositories like that,
-a change shows within about one interval (a minute by default). With more, they
-take turns: 20 repositories are read every second interval, 100 every tenth, and
-none less often than every 15 minutes.
+A pending pull request or a default branch with a job still waiting or running
+doesn't back off while someone's using the dashboard. With up to ten
+repositories like that, a change shows within about one interval (a minute by
+default). With more, they take turns: 20 repositories are read every second
+interval, 100 every tenth, and none less often than every 15 minutes.
 
 Otherwise it backs off while nothing changes: up to 15 minutes for pending CI,
 such as a status from outside with no job behind it, and up to 5 for failed or

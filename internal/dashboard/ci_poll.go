@@ -52,8 +52,8 @@ func (it pendingItem) key() string {
 // A pull request that reads the same after a poll waits longer before the next
 // one, up to pendingPollCap, and a GitHub repo whose hook subscribes to check
 // events and whose check deliveries are on time is not polled at all. A repo
-// with unfinished jobs on a forge that doesn't announce them is read by turns
-// instead, while somebody is using the dashboard (jobReads).
+// with unfinished jobs, on a pull request or the default branch, on a forge
+// that doesn't announce them is read by turns instead, while somebody is using the dashboard (jobReads).
 func (a *Aggregator) PollCI(ctx context.Context) {
 	snap := a.Get()
 	now := a.now()
@@ -64,7 +64,10 @@ func (a *Aggregator) PollCI(ctx context.Context) {
 	settled := settledRows(snap)
 	a.pendingSched.keepOnly(scheduledKeys(items, branches, settled))
 
-	jobs := a.jobReads(jobRepos(items), now, base)
+	jobs := a.jobReads(jobRepos(items, branches), now, base)
+	// A repo read from here on has had its default branch read too.
+	tick := a.fetchSeq.Add(1)
+	asked := make(map[jobRepo]bool)
 	byForge := make(map[Forge][]pendingItem)
 	for _, it := range items {
 		// A forge whose budget is spent can't answer until its reset: the next
@@ -81,6 +84,10 @@ func (a *Aggregator) PollCI(ctx context.Context) {
 			continue
 		}
 		byForge[it.ref.Forge] = append(byForge[it.ref.Forge], it)
+		// A batched read asks about the pull requests alone.
+		if a.pendingRefresherFor(it.ref.Forge) == nil {
+			asked[repoOf(it.ref)] = true
+		}
 	}
 
 	for forge, due := range byForge {
@@ -94,7 +101,7 @@ func (a *Aggregator) PollCI(ctx context.Context) {
 		}
 	}
 
-	a.pollBranches(ctx, snap, branches, now, base)
+	a.pollBranches(ctx, snap, branches, branchTurns{jobs: jobs, asked: asked, since: tick}, now, base)
 	a.probeSettled(ctx, settled, now, base)
 }
 
@@ -105,7 +112,7 @@ func scheduledKeys(items []pendingItem, branches []MainBranch, settled []PullReq
 	for _, it := range items {
 		live[it.key()] = struct{}{}
 	}
-	for r := range jobRepos(items) {
+	for r := range jobRepos(items, branches) {
 		live[r.key()] = struct{}{}
 	}
 	for _, b := range branches {
@@ -158,26 +165,63 @@ func branchPollKey(b MainBranch) string {
 	return "branch/" + string(b.Forge) + "/" + b.FullName
 }
 
+// branchTurns is what the pull request poll of a tick leaves to the default
+// branch poll.
+type branchTurns struct {
+	// jobs is jobReads' answer.
+	jobs map[jobRepo]bool
+	// asked is the repos the pull request poll read whole, or tried to.
+	asked map[jobRepo]bool
+	// since is the fetch sequence number from before that poll.
+	since uint64
+}
+
 // pollBranches re-reads each due running default branch through the scoped
-// refresh a webhook delivery uses, spaced like a pending pull request's poll.
-func (a *Aggregator) pollBranches(ctx context.Context, snap Snapshot, branches []MainBranch, now time.Time, base time.Duration) {
+// refresh a webhook delivery uses, spaced like a pending pull request's poll. A
+// repo with unfinished jobs is read on its turn instead, by the same read as
+// its pull requests where it has any.
+func (a *Aggregator) pollBranches(ctx context.Context, snap Snapshot, branches []MainBranch, turns branchTurns, now time.Time, base time.Duration) {
 	for _, b := range branches {
 		key := branchPollKey(b)
-		if _, spent := exhaustedHealth(snap, b.Forge, now); spent || a.budgetHold(snap, b.Forge, apistats.KindCIPoll) || !a.pendingSched.due(key, now, base) {
+		if !a.branchDue(turns, b, now, base) {
 			continue
 		}
-		owner, name, ok := strings.Cut(b.FullName, "/")
-		if !ok {
+		if _, spent := exhaustedHealth(snap, b.Forge, now); spent || a.budgetHold(snap, b.Forge, apistats.KindCIPoll) {
 			continue
 		}
-		since := a.fetchSeq.Add(1)
-		if !a.RefreshRepo(apistats.WithKind(ctx, apistats.KindCIPoll), b.Forge, owner, name, b.FullName) || !a.mergedSince(b.Forge, b.FullName, since) {
+		if !a.rereadBranch(ctx, turns, b) {
 			continue
 		}
 		after := slices.IndexFunc(a.Get().MainBranches, func(r MainBranch) bool { return r.Forge == b.Forge && r.FullName == b.FullName })
 		changed := after < 0 || a.Get().MainBranches[after].Status != b.Status || a.Get().MainBranches[after].Checks != b.Checks
 		a.pendingSched.polled(key, now, base, changed)
 	}
+}
+
+// branchDue reports whether this tick reads b: on its repo's turn, or else
+// when its own back-off has run out.
+func (a *Aggregator) branchDue(turns branchTurns, b MainBranch, now time.Time, base time.Duration) bool {
+	if read, byTurns := turns.jobs[branchRepo(b)]; byTurns {
+		return read
+	}
+
+	return a.pendingSched.due(branchPollKey(b), now, base)
+}
+
+// rereadBranch refreshes b's repo and reports whether the answer was merged. A
+// repo on its turn that the pull request poll asked about is not asked again.
+func (a *Aggregator) rereadBranch(ctx context.Context, turns branchTurns, b MainBranch) bool {
+	repo := branchRepo(b)
+	if _, byTurns := turns.jobs[repo]; byTurns && turns.asked[repo] {
+		return a.mergedSince(b.Forge, b.FullName, turns.since)
+	}
+	owner, name, ok := strings.Cut(b.FullName, "/")
+	if !ok {
+		return false
+	}
+	since := a.fetchSeq.Add(1)
+
+	return a.RefreshRepo(apistats.WithKind(ctx, apistats.KindCIPoll), b.Forge, owner, name, b.FullName) && a.mergedSince(b.Forge, b.FullName, since)
 }
 
 // waits reports whether it is not due this tick: another repo's turn (jobs),
