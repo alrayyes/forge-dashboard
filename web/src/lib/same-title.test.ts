@@ -1,6 +1,7 @@
 /// <reference types="bun" />
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 import type { PullRequestItem } from './data/wire';
+import { setLiveFolds } from './live-folds';
 import { pullCiPill } from './pull-ci-pill';
 import {
   groupSameTitle,
@@ -120,6 +121,9 @@ const open = { kind: 'open' as const, id: 'm', press: () => {} };
 const green = { ci: 'success', headSha: 'a1' };
 
 describe('mergeBlocker', () => {
+  // The registry is module state, shared by every test file in this process.
+  afterEach(() => setLiveFolds(new Map()));
+
   test('leaves out a pull request with no commit to merge at', () => {
     expect(mergeBlocker({ ci: 'success' }, open)).toBe('no commit to merge at');
   });
@@ -141,6 +145,42 @@ describe('mergeBlocker', () => {
     const item = { ci: 'pending', queuedOnly: true, headSha: 'a1' };
 
     expect(mergeBlocker(item, open)).toBe('checks queued');
+  });
+
+  test.each([
+    { snapshot: false, running: 0, waiting: 1, reason: 'checks queued' },
+    { snapshot: true, running: 1, waiting: 0, reason: 'checks running' },
+  ])('takes $reason from the live jobs over the snapshot', (live) => {
+    const item = {
+      forge: 'github',
+      repo: 'acme/api',
+      number: 1,
+      ci: 'pending',
+      queuedOnly: live.snapshot,
+      headSha: 'a1',
+    };
+    const counts = {
+      passed: 0,
+      skipped: 0,
+      running: live.running,
+      waiting: live.waiting,
+      failed: 0,
+      unknown: 0,
+      cancelled: 0,
+      held: 0,
+      notStarted: 0,
+    };
+
+    setLiveFolds(
+      new Map([
+        [
+          'github:acme/api#1',
+          { ci: 'pending', awaiting: false, reportsQueued: true, counts },
+        ],
+      ]),
+    );
+
+    expect(mergeBlocker(item, open)).toBe(live.reason);
   });
 
   test('gives a locked Merge the reason it is locked for', () => {
