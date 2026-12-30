@@ -32,6 +32,7 @@ func TestRerunScheduledRun_A403IsReadByWhatItSays(t *testing.T) {
 	t.Parallel()
 	for message, kind := range map[string]dashboard.ForgeErrorKind{
 		"This workflow run is already running":                                      dashboard.ForgeErrorConflict,
+		"This workflow is already running":                                          dashboard.ForgeErrorConflict,
 		"Unable to retry this workflow run because it was created over a month ago": dashboard.ForgeErrorConflict,
 		"Resource not accessible by integration":                                    dashboard.ForgeErrorUnauthorized,
 		"Resource not accessible by personal access token":                          dashboard.ForgeErrorUnauthorized,
