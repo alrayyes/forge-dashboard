@@ -83,10 +83,14 @@ One Go binary serves all of it. `web/` builds to static files that
   later read twenty times with no difference on this connection (a count
   of its own, apart from the review times), a submitted review that states a
   verdict also sets the `rechecking` flag of its pull request, the way a
-  trusted check fact does, and the pull request is fetched as before. A request
-  for changes also sets the row's review decision from the delivery
-  (`internal/dashboard/fact_verdict_shown.go`). It is kept for a day against a
-  read begun before it, until an approval or a dismissal. An approval sets
+  trusted check fact does, and the pull request is fetched as before. Requests
+  for changes are also counted on their own. Once twenty of those have agreed
+  with none that differed, one also sets the row's review decision from the
+  delivery (`internal/dashboard/fact_verdict_shown.go`). It is kept for a day
+  against a read begun before it, until its author approves or their review is
+  dismissed. The newest verdict of each pull request is remembered for a day, so
+  a request delivered late or again is not shown over it. A Forgejo review
+  states no time, so those are taken in the order they arrive. An approval sets
   nothing on the row, since it doesn't state the decision. A review
   without a verdict (a comment-only review, a dismissal, an edit, a review
   thread) and a comment mark nothing. A thread opened again is compared with

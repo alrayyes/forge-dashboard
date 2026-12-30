@@ -579,6 +579,11 @@ func (a *Aggregator) retractComparisons(withdrawn []Comparison) {
 // request. The time of a review says nothing of a verdict.
 const factReviewVerdict FactKind = "reviewVerdict"
 
+// factRequestedChanges counts, among those, the requests for changes, which is
+// what backs showing one. Approvals are compared by another field and say
+// nothing of it.
+const factRequestedChanges FactKind = "reviewChangesRequested"
+
 // factReviewThread counts the review threads compared with a pull request's
 // open ones, apart from FactReview.
 const factReviewThread FactKind = "reviewThread"
@@ -627,6 +632,9 @@ func comparisonKeys(c Comparison) []comparisonKey {
 	keys := []comparisonKey{{c.Fact.Forge, c.Fact.Kind}}
 	if c.Fact.byVerdict() {
 		keys = append(keys, comparisonKey{c.Fact.Forge, factReviewVerdict})
+		if c.Fact.Verdict == VerdictChangesRequested {
+			keys = append(keys, comparisonKey{c.Fact.Forge, factRequestedChanges})
+		}
 	}
 
 	return keys
@@ -653,6 +661,12 @@ func (l *comparisonLog) basesProven(forge Forge) bool {
 // reliable enough to mark a pull request.
 func (l *comparisonLog) verdictsProven(forge Forge) bool {
 	return l.proven(forge, factReviewVerdict)
+}
+
+// requestsProven says the same of its requests for changes alone, reliable
+// enough to show one.
+func (l *comparisonLog) requestsProven(forge Forge) bool {
+	return l.proven(forge, factRequestedChanges)
 }
 
 // proven is the rule all trust rests on: trustedAgreements comparisons of kind

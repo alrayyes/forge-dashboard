@@ -125,9 +125,9 @@ type board struct {
 	// shownComments is the newest comment a proven delivery gave each pull
 	// request, kept for the same reason and so a repeat is not shown again.
 	shownComments map[string]pendingFact
-	// shownVerdicts is the request for changes a proven delivery put on each
-	// pull request, kept for the same reason.
-	shownVerdicts map[string]pendingFact
+	// verdicts is what review deliveries said last of each pull request, and
+	// whether a request for changes is kept against older reads.
+	verdicts map[string]latestVerdict
 	// shownReleases is the release a proven delivery put on each repository's
 	// row, kept for the same reason.
 	shownReleases map[repoKey]pendingFact
@@ -167,7 +167,7 @@ func newBoard() board {
 		queueDrops:    make(map[queueKey]queueDrop),
 		shownLabels:   make(map[labelSubject]pendingFact),
 		shownComments: make(map[string]pendingFact),
-		shownVerdicts: make(map[string]pendingFact),
+		verdicts:      make(map[string]latestVerdict),
 		shownReleases: make(map[repoKey]pendingFact),
 
 		statedVisibility: make(map[repoKey]statedAs),
@@ -197,7 +197,7 @@ func (b board) clone() board {
 	b.queueDrops = maps.Clone(b.queueDrops)
 	b.shownLabels = maps.Clone(b.shownLabels)
 	b.shownComments = maps.Clone(b.shownComments)
-	b.shownVerdicts = maps.Clone(b.shownVerdicts)
+	b.verdicts = maps.Clone(b.verdicts)
 	b.shownReleases = maps.Clone(b.shownReleases)
 	b.statedVisibility = maps.Clone(b.statedVisibility)
 	b.statedCounts = maps.Clone(b.statedCounts)
@@ -461,7 +461,7 @@ func (b *board) pruneShown(at time.Time) {
 	maps.DeleteFunc(b.queueDrops, func(_ queueKey, d queueDrop) bool { return at.Sub(d.at) >= pendingLife })
 	maps.DeleteFunc(b.shownLabels, func(_ labelSubject, p pendingFact) bool { return at.Sub(p.at) >= pendingLife })
 	maps.DeleteFunc(b.shownComments, func(_ string, p pendingFact) bool { return at.Sub(p.at) >= pendingLife })
-	maps.DeleteFunc(b.shownVerdicts, func(_ string, p pendingFact) bool { return at.Sub(p.at) >= pendingLife })
+	maps.DeleteFunc(b.verdicts, func(_ string, p latestVerdict) bool { return at.Sub(p.at) >= pendingLife })
 	maps.DeleteFunc(b.shownReleases, func(_ repoKey, p pendingFact) bool { return at.Sub(p.at) >= pendingLife })
 }
 

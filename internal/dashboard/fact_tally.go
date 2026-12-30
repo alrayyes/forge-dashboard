@@ -121,7 +121,7 @@ func (l *comparisonLog) rule(key comparisonKey) int {
 	switch key.kind {
 	case factPushHead, factPushBase:
 		return of(key.kind) + of(FactPush)
-	case factReviewVerdict:
+	case factReviewVerdict, factRequestedChanges:
 		return of(key.kind) + of(FactReview)
 	case factIssueComment:
 		return of(key.kind) + of(FactComment)
@@ -315,7 +315,7 @@ func (l *comparisonLog) report() FactReport {
 		return cmp.Or(cmp.Compare(a.forge, b.forge), cmp.Compare(a.kind, b.kind))
 	}
 	for _, key := range slices.SortedFunc(maps.Keys(l.counts), byForgeAndKind) {
-		if key.kind == factPushHead || key.kind == factPushBase || key.kind == factReviewVerdict {
+		if key.kind == factPushHead || key.kind == factPushBase || key.kind == factReviewVerdict || key.kind == factRequestedChanges {
 			continue
 		}
 		if at := l.since[key]; !at.IsZero() && at.Before(out.Since) {
