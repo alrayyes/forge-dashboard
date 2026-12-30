@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.56.1](https://github.com/alrayyes/forge-dashboard/compare/v26.56.0...v26.56.1) (2026-12-30)
+
+
+### Performance Improvements
+
+* **web:** load the pipeline dialog later on Branches ([#9135](https://github.com/alrayyes/forge-dashboard/issues/9135)) ([2f10f40](https://github.com/alrayyes/forge-dashboard/commit/2f10f402d7375e4dff251bd770e7ae2f1a1099f1))
+
 ## [26.56.0](https://github.com/alrayyes/forge-dashboard/compare/v26.55.0...v26.56.0) (2026-12-29)
 
 
