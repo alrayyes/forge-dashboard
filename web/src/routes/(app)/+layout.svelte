@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Retyped, Schema } from "#lib/data/api.js";
-  import { onMount } from "svelte";
+  import { onDestroy, onMount } from "svelte";
+  import { browser } from "$app/env";
   import { afterNavigate, beforeNavigate } from "$app/navigation";
   import { createStallGuard } from "#lib/stalled-navigation.js";
   import { allowLeaving } from "#lib/settings-leave.js";
@@ -238,6 +239,11 @@
     if (type !== "link" || willUnload || !to) return;
     stallGuard.start(to.url.pathname, to.url.href);
   });
+  // Back closes an open dialog where the browser does not do it itself. Set up
+  // here and not on mount: a page under this one mounts first, and its own
+  // popstate listener would read the address before it is put right.
+  const stopBackClosing = browser ? backClosesDialogs(window) : () => {};
+  onDestroy(stopBackClosing);
   afterNavigate(({ type, from, to }) => {
     stallGuard.finish();
     // The first page is what onMount starts from. A move that keeps the path
@@ -252,8 +258,6 @@
     // answer. Only where a 401 sends the visitor to sign in: a public page has
     // no one to ask, so it seeds once the session has answered, below.
     if (!isPublicRoute()) seedNavCounts();
-    // Back closes an open dialog where the browser does not do it itself.
-    const stopBackClosing = backClosesDialogs(window);
     // The header no longer has its own toggle (#352 — theme is a
     // Settings-only control now); this is the "did another device
     // change it" half, reconciling the fast local cookie theme the inline script
@@ -493,7 +497,6 @@
       navAbort?.abort();
       setDashboardRereader(null);
       document.removeEventListener("visibilitychange", onVisible);
-      stopBackClosing();
     };
   });
 </script>

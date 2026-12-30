@@ -49,6 +49,13 @@ function setup() {
     // A filter picked inside a dialog rewrites the address it sits on.
     rewrite(url: string) {
       history.replaceState(history.state, '', url);
+      closer.rewritten();
+    },
+    // A link to a part of the page, followed from inside a dialog.
+    jump(url: string) {
+      history.pushState(null);
+      history.replaceState(null, '', url);
+      closer.popped();
     },
     userForward() {
       at += 1;
@@ -128,6 +135,33 @@ describe('back closes a dialog', () => {
     t.arrive();
     expect(t.depth()).toBe(0);
     expect(t.address()).toBe('/list?status=published');
+  });
+
+  test('Back out of the dialog keeps the address rewritten in it', () => {
+    const t = setup();
+    t.show(t.dialog('a'));
+    t.rewrite('/list?status=published');
+    t.userBack();
+    expect(t.open).toEqual([]);
+    expect(t.depth()).toBe(0);
+    expect(t.address()).toBe('/list?status=published');
+  });
+
+  test('a dialog that refuses to close keeps the rewritten address', () => {
+    const t = setup();
+    t.show(t.dialog('busy', true));
+    t.rewrite('/list?status=published');
+    t.userBack();
+    expect(t.depth()).toBe(1);
+    expect(t.address()).toBe('/list?status=published');
+  });
+
+  test('a move to another address is not written over', () => {
+    const t = setup();
+    t.show(t.dialog('a'));
+    t.rewrite('/list?status=published');
+    t.jump('/list#part');
+    expect(t.address()).toBe('/list#part');
   });
 
   test('Forward onto the entry left behind keeps the newer address', () => {

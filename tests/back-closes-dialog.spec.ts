@@ -130,36 +130,98 @@ test('on a phone Back closes the Filters sheet', async ({ page }) => {
   await expect(page).toHaveURL(/pull-requests/);
 });
 
-for (const control of ['a filter', 'Clear filters']) {
-  test(`closing the sheet keeps what ${control} did to the address`, async ({
+// The Releases page loaded on its own: its listeners are set up with the page,
+// which is where the order against this one matters.
+async function visitPublished(page: Page, query: string, closeWatcher = false) {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await visit(page, closeWatcher);
+  await page.route('**/api/v1/releases?*', (route) =>
+    route.fulfill({ json: releasesBody() }),
+  );
+  await page.goto(`/releases.html${query}#published`);
+}
+const sheetOf = (page: Page) => page.locator('dialog#filter-sheet');
+const filters = (page: Page) => page.getByRole('button', { name: /^Filters/ });
+const stable = (page: Page) =>
+  sheetOf(page).getByRole('radio', { name: /^Stable/ });
+// The address, the count on the button and the pill all hold the pick.
+async function kept(page: Page, address: RegExp, count: number) {
+  await expect(page).toHaveURL(address);
+  await expect(filters(page)).toHaveAccessibleName(`Filters (${count})`);
+  await filters(page).click();
+  await expect(stable(page)).toBeChecked();
+}
+
+const picks = [
+  {
+    query: '?q=a',
+    address: /\/releases\.html\?status=published&q=a#published$/,
+    count: 2,
+  },
+  {
+    query: '?status=prerelease',
+    address: /\/releases\.html\?status=published#published$/,
+    count: 1,
+  },
+];
+
+for (const closeWatcher of [false, true]) {
+  const browser = closeWatcher ? 'with' : 'without';
+  for (const { query, address, count } of picks) {
+    test(`${browser} CloseWatcher, Escape keeps a pick made from ${query}`, async ({
+      page,
+    }) => {
+      await visitPublished(page, query, closeWatcher);
+      await filters(page).click();
+      await stable(page).click();
+      await expect(page).toHaveURL(address);
+      await page.keyboard.press('Escape');
+      await expect(sheetOf(page)).toBeHidden();
+      await expect.poll(() => onEntry(page)).toBe(false);
+      await kept(page, address, count);
+    });
+  }
+
+  test(`${browser} CloseWatcher, closing the sheet keeps Clear filters`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 390, height: 800 });
-    await visit(page);
-    await page.route('**/api/v1/releases?*', (route) =>
-      route.fulfill({ json: releasesBody() }),
-    );
-    await page.goto('/releases.html?q=a#published');
-    await page.getByRole('button', { name: /^Filters/ }).click();
-    const sheet = page.locator('dialog#filter-sheet');
-    await expect.poll(() => onEntry(page)).toBe(true);
-
-    if (control === 'a filter') {
-      await sheet.getByRole('radio', { name: /^Stable/ }).click();
-    } else {
-      await sheet.getByRole('button', { name: /^Clear/ }).click();
-    }
-    const picked =
-      control === 'a filter'
-        ? /\/releases\.html\?status=published&q=a#published$/
-        : /\/releases\.html#published$/;
-    await expect(page).toHaveURL(picked);
+    await visitPublished(page, '?q=a', closeWatcher);
+    await filters(page).click();
+    await sheetOf(page)
+      .getByRole('button', { name: /^Clear/ })
+      .click();
+    const cleared = /\/releases\.html#published$/;
+    await expect(page).toHaveURL(cleared);
     // Clear filters may close the sheet by itself.
-    if (await sheet.isVisible()) await page.keyboard.press('Escape');
-    await expect(sheet).toBeHidden();
+    if (await sheetOf(page).isVisible()) await page.keyboard.press('Escape');
+    await expect(sheetOf(page)).toBeHidden();
     await expect.poll(() => onEntry(page)).toBe(false);
+    await expect(page).toHaveURL(cleared);
+    await expect(filters(page)).toHaveAccessibleName('Filters');
+    await expect(page.getByRole('searchbox')).toHaveValue('');
+  });
+}
 
-    await expect(page).toHaveURL(picked);
+// Playwright's Back is a history move, which CloseWatcher does not hear.
+for (const { query, address, count } of picks) {
+  test(`Back closes the sheet and keeps a pick made from ${query}`, async ({
+    page,
+  }) => {
+    await visitPublished(page, query);
+    await filters(page).click();
+    await stable(page).click();
+    await expect(page).toHaveURL(address);
+    const before = await entries(page);
+    await page.goBack();
+    await expect(sheetOf(page)).toBeHidden();
+    await expect.poll(() => onEntry(page)).toBe(false);
+    expect(await entries(page)).toBe(before);
+    await kept(page, address, count);
+    // Nothing was pushed: the Back after the sheet's own leaves the page.
+    await page.keyboard.press('Escape');
+    await expect.poll(() => onEntry(page)).toBe(false);
+    await page.goBack();
+    await expect(page).toHaveURL(/pull-requests/);
   });
 }
 

@@ -220,3 +220,28 @@ test.describe('the audit log (#7472)', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 });
+
+for (const leave of ['Escape', 'Back']) {
+  test(`at phone width ${leave} closes the Filters sheet and keeps the pick`, async ({
+    page,
+  }) => {
+    // What a browser without CloseWatcher runs, on a page loaded on its own.
+    await page.addInitScript(() => {
+      delete (window as { CloseWatcher?: unknown }).CloseWatcher;
+    });
+    await page.setViewportSize({ width: 390, height: 800 });
+    await serve(page);
+    await page.goto('/audit-log.html');
+    const filters = page.getByRole('button', { name: /^Filters/ });
+    const sheet = page.locator('dialog#filter-sheet');
+    await filters.click();
+    await outcome(page, 'Warnings and errors').click();
+    await expect(page).toHaveURL(/outcome=/);
+    if (leave === 'Back') await page.goBack();
+    else await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    await expect(page).toHaveURL(/outcome=/);
+    await filters.click();
+    await expect(outcome(page, 'Warnings and errors')).toBeChecked();
+  });
+}
