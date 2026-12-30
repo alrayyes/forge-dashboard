@@ -112,6 +112,10 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
+// Taken before page.clock.install() fakes the timers: the mock's delay has to
+// run in real time, or runFor would deliver the response and redraw the row.
+const realSetTimeout = window.setTimeout.bind(window);
+
 // The clock skew below replaces Date.now, which a page load would put back.
 const realNow = Date.now;
 afterEach(() => {
@@ -341,7 +345,7 @@ for (const s of scenarios) {
         hits += 1;
         if (endpointStatus === 204 || endpointStatus === 202) accepted = true;
         // Slow enough that the assertions below run while still in flight.
-        await new Promise((resolve) => setTimeout(resolve, 300));
+        await new Promise((resolve) => realSetTimeout(resolve, 300));
         if (endpointStatus === 204 || endpointStatus === 202) {
           await route.fulfill({ status: endpointStatus });
         } else {
@@ -368,7 +372,7 @@ for (const s of scenarios) {
       });
       // Installed before the reload so the page's timers run on the fake clock
       // and a test moves time with runFor instead of sleeping (#1378). The
-      // mock's own 300 ms delay is Node-side real time and isn't affected.
+      // mock's own 300 ms delay uses the real timer and isn't affected.
       if (fakeClock) await page.clock.install();
       // Bot pull requests are on the Bots page, not the main list (#1192).
       await page.goto(
