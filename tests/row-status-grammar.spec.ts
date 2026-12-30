@@ -303,7 +303,7 @@ test.describe('row status grammar (#1563)', () => {
   }
 
   // Out of date is the one chip that asks to be seen, so it is drawn in the
-  // warning colour on purpose (out-of-date-filter.spec.ts holds it to that).
+  // warning colour on purpose (out-of-date-filter.component.ts holds it to that).
   test('no other attribute chip uses a state colour', async ({ page }) => {
     await open(page, [everything()], '/bots.html');
     const read = () =>
