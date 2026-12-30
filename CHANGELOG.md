@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.65.5](https://github.com/alrayyes/forge-dashboard/compare/v26.65.4...v26.65.5) (2026-12-30)
+
+
+### Bug Fixes
+
+* warn, don't alarm, when every Needs you line is amber ([#9202](https://github.com/alrayyes/forge-dashboard/issues/9202)) ([7c10b93](https://github.com/alrayyes/forge-dashboard/commit/7c10b93eb09352f500011daceac68da2d8862617))
+
 ## [26.65.4](https://github.com/alrayyes/forge-dashboard/compare/v26.65.3...v26.65.4) (2026-12-30)
 
 
