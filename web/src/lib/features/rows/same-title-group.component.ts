@@ -1,5 +1,7 @@
 import axe from 'axe-core';
 import { afterEach, expect, test, vi } from 'vitest';
+import type { PullRequestItem } from '#lib/data/wire.js';
+import { pullCiPill } from '#lib/pull-ci-pill.js';
 import { createRowCells } from './index.js';
 import { type Part, pullRow } from './pull-row-fixture.js';
 
@@ -13,13 +15,21 @@ type Member = Group['members'][number];
 const TITLE = 'chore(deps): update dependency vite to v8.1.0';
 const all: ReturnType<typeof createRowCells>[] = [];
 
-const member = (number: number, ci = 'success'): Member => {
+const member = (
+  number: number,
+  ci = 'success',
+  over: Record<string, unknown> = {},
+): Member => {
   const row = pullRow(number, {
     title: TITLE,
     mergeAction: { kind: 'open', id: `merge-${number}`, press: () => {} },
   });
   const repo = `demo-owner/repo-${number}`;
-  Object.assign(row.row.item, { repo, ci, headSha: `sha-${number}` });
+  Object.assign(row.row.item, { repo, ci, headSha: `sha-${number}`, ...over });
+  row.row.ci = {
+    ...row.row.ci,
+    model: pullCiPill(row.row.item as unknown as PullRequestItem).model,
+  } as typeof row.row.ci;
   row.row.rowKey = `github/${repo}#${number}`;
   return { ...row, matched: true };
 };
@@ -75,6 +85,23 @@ test('the group is named by its title and says how many and how bad', () => {
   );
   expect(text(found.querySelector('.stack-head .ci-word'))).toBe('Failed');
   expect(found.querySelectorAll(':scope > ol > li > .row')).toHaveLength(3);
+});
+
+test('a group of queued rows says Queued, as they do', () => {
+  const { list, draw } = setup();
+  const queued = {
+    queuedOnly: true,
+    checks: { passed: 0, running: 0, waiting: 1, failed: 0 },
+  };
+
+  draw(group(member(1, 'pending', queued), member(2, 'pending', queued)));
+
+  const head = list.querySelector('.same-title-group .stack-head') as Element;
+  expect(text(head.querySelector('.ci-word'))).toBe('Queued');
+  expect(head.querySelector('.ci-pill')?.classList).toContain('queued');
+  expect(text(head.querySelector('.stack-facts'))).toContain(
+    'worst check state: queued',
+  );
 });
 
 test('each row keeps its own Merge, its repository and no step', () => {
