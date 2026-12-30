@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.65.4](https://github.com/alrayyes/forge-dashboard/compare/v26.65.3...v26.65.4) (2026-12-30)
+
+
+### Bug Fixes
+
+* **web:** word a same-title group's CI as its rows do ([#9195](https://github.com/alrayyes/forge-dashboard/issues/9195)) ([31ce74e](https://github.com/alrayyes/forge-dashboard/commit/31ce74efd509f8cd8007dddba94b3a56a38ab613))
+
 ## [26.65.3](https://github.com/alrayyes/forge-dashboard/compare/v26.65.2...v26.65.3) (2026-12-30)
 
 
