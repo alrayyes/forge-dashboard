@@ -1443,6 +1443,11 @@ and the cost are in
   GitHub one log download for each of the first few failed jobs. A finished run
   is kept in memory for ten minutes, so a second read costs the forge nothing,
   and a rerun from here drops it.
+  `get_deployment_run_checks` mirrors `GET /api/v1/checks/deployment-run/checks`
+  (every job of a run behind a deployment). It only reads a run that the
+  snapshot shows on one of the repository's environments, so any other costs no
+  forge call. It then reads the jobs like `get_scheduled_run_checks`, and shares
+  its cache: a run with no deployment still under way is kept for ten minutes.
   `list_queued_actions` mirrors `GET /api/v1/queued-actions` (your actions
   waiting on a rate-limited forge, and the finished ones from the last 24
   hours, under a `queuedActions` key). It costs no forge budget.

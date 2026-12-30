@@ -5229,6 +5229,102 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/v1/checks/deployment-run/checks:
+    get:
+      operationId: getDeploymentRunChecks
+      summary: List every job of the run behind a deployment, on demand
+      description: |
+        Every job of one Actions run that deployed to an environment: passed,
+        failed, running, waiting and skipped, each as a `Check`. `runId` is
+        the `runId` of a deployment on one of the repository's environments
+        in `/api/v1/main-branches`. Any other run answers 404 without asking
+        the forge.
+
+        These are the jobs of the run's newest attempt. A failed job names its
+        failed step, and the first few failed jobs carry a log excerpt. A run
+        with no jobs, a run whose jobs are gone and a run with more jobs than
+        can be read answer 200 with an empty list and a `reason`.
+
+        A finished run is kept for up to ten minutes, so opening it again asks
+        the forge nothing. Rerunning the default branch here forgets what was
+        kept.
+      tags: [dashboard]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: forge
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/Forge"
+        - name: fullName
+          in: query
+          required: true
+          schema:
+            type: string
+          description: '"owner/repo" of the repository that deployed.'
+        - name: runId
+          in: query
+          required: true
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+          description: Matching an EnvironmentDeployment.runId.
+      responses:
+        "200":
+          description: The run and its jobs, or why there are none to list.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeploymentRunChecks"
+        "400":
+          description: A missing or malformed parameter, no credentials saved for the forge, or a forge that can't list jobs.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie or token was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The forge refused to list the run's jobs.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: The repository isn't on your board, or none of its environments shows that run.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: The forge is limiting requests.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: The settings could not be read.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: The forge could not be read.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Your repositories aren't loaded yet; retry shortly.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/checks/scheduled-run/checks:
     get:
       operationId: getScheduledRunChecks
@@ -13128,6 +13224,31 @@ components:
         attempt:
           type: integer
           description: Which attempt of the run or job this is. Absent when the forge didn't say.
+    DeploymentRunChecks:
+      type: object
+      required: [checks, run]
+      properties:
+        checks:
+          type: array
+          items:
+            $ref: "#/components/schemas/Check"
+        run:
+          type: object
+          description: The run, as the deployment names it.
+          required: [id, url, commit]
+          properties:
+            id:
+              type: integer
+              format: int64
+            url:
+              type: string
+              description: The run's page on the forge.
+            commit:
+              type: string
+              description: The full sha the run deployed.
+        reason:
+          type: string
+          description: Why checks is empty. Absent when it isn't.
     ScheduledRunChecks:
       type: object
       required: [checks, run]
