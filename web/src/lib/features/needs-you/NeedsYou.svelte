@@ -12,7 +12,7 @@ say.
   import type { HeldRun } from "#lib/approve-run.js";
   import type { Schema } from "#lib/data/api.js";
   import type { PullRequestItem } from "#lib/data/wire.js";
-  import type { MainBranch } from "#lib/main-branches.js";
+  import { branchRowModel, type MainBranch } from "#lib/main-branches.js";
   import { pullCiPill } from "#lib/pull-ci-pill.js";
   import ActionsMenu from "#lib/ui/ActionsMenu.svelte";
   import CiPill from "#lib/ui/CiPill.svelte";
@@ -145,7 +145,7 @@ say.
     notifications?: ForgeNotification[];
     accessTokens?: ExpiringAccessToken[];
     // The pull requests and default branches of the board: what waits for
-    // approval on them is a line, and a line about a pull request shows its CI.
+    // approval on them is a line, and a line about one of them shows its CI.
     pulls?: PullRequest[];
     branches?: MainBranch[];
     // Opens the checks panel.
@@ -493,20 +493,51 @@ say.
   const pullsByKey = $derived(
     new Map(pulls.map((p) => [pullKey(p.forge, p.repo, p.number), p])),
   );
-  // The pull request a line is about, where the board knows its checks.
-  function ciOf(line: Line) {
-    let pull: PullRequest | undefined;
-    if (line.kind === "approval")
-      pull = "pull" in line.of ? line.of.pull : undefined;
-    else if (line.kind === "notification" && line.notification.isPullRequest) {
-      const n = line.notification;
-      pull = pullsByKey.get(pullKey(n.forge, n.fullName, n.number));
+  const repoKey = (forge: string, fullName: string) => `${forge}:${fullName}`;
+  const branchesByRepo = $derived(
+    new Map(branches.map((b) => [repoKey(b.forge, b.fullName), b])),
+  );
+  // What a line's CI is read from: the pull request it is about, or the default
+  // branch. A line about neither has no CI.
+  function subjectOf(
+    line: Line,
+  ): { pull: PullRequest } | { branch: MainBranch } | undefined {
+    const onBranch = (of: { forge: string; fullName: string }) => {
+      const branch = branchesByRepo.get(repoKey(of.forge, of.fullName));
+      return branch && { branch };
+    };
+    switch (line.kind) {
+      case "approval":
+        return line.of;
+      case "notification": {
+        const n = line.notification;
+        if (!n.isPullRequest) return undefined;
+        const pull = pullsByKey.get(pullKey(n.forge, n.fullName, n.number));
+        return pull && { pull };
+      }
+      case "deployment":
+        return onBranch(line.deployment);
+      case "scheduled":
+      case "missed":
+        return onBranch(line.run);
+      case "inactive":
+        return onBranch(line.schedule);
+      default:
+        return undefined;
     }
-    if (!pull) return undefined;
+  }
+  // The pill the subject's own row draws, where its checks are known.
+  function ciOf(line: Line) {
+    const of = subjectOf(line);
+    if (!of) return undefined;
+    if ("branch" in of) {
+      const model = branchRowModel(of.branch);
+      return model ? { of, model } : undefined;
+    }
     // The board sends the wire's pull requests; the pill reads the same rows.
-    const { status, model } = pullCiPill(pull as PullRequestItem);
+    const { status, model } = pullCiPill(of.pull as PullRequestItem);
     if (status === "none" || status === "unknown") return undefined;
-    return { pull, model };
+    return { of, model };
   }
 
   type Line =
@@ -1269,7 +1300,7 @@ say.
       {const ci = $derived(ciOf(line)!)}
       {const open = $derived(
         onchecks
-          ? (opener?: HTMLElement) => onchecks?.({ pull: ci.pull }, opener)
+          ? (opener?: HTMLElement) => onchecks?.(ci.of, opener)
           : undefined,
       )}
       <div class="needs-you-ci">

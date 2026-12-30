@@ -2428,3 +2428,112 @@ test('a run that can’t be rerun has no button and says why', () => {
   expect(el.querySelector('.needs-you-rerun')).toBeNull();
   expect(flat(el.querySelector('li'))).toContain('The workflow is turned off.');
 });
+
+// A default branch as the page holds it, with the pipeline it stands at.
+const branchAt = (
+  name: string,
+  status: MainBranch['status'],
+  over: Record<string, unknown> = {},
+) =>
+  ({
+    forge: 'github',
+    fullName: `demo-org/${name}`,
+    branch: 'main',
+    url: `https://forge.example/demo-org/${name}`,
+    status,
+    checks: {
+      passed: status === 'passed' ? 3 : 1,
+      running: status === 'running' ? 2 : 0,
+      waiting: 0,
+      failed: status === 'failed' ? 1 : 0,
+    },
+    failingJobs: [],
+    ...over,
+  }) as unknown as MainBranch;
+const failedDeploy = (name: string): FailedDeployment => ({
+  forge: 'github',
+  fullName: `demo-org/${name}`,
+  environment: 'production',
+  version: 'v1.4.0',
+  stillOn: null,
+  at: null,
+  url: null,
+});
+const pillWords = (el: Element) =>
+  [...el.querySelectorAll('li')].map(
+    (li) => flat(li.querySelector('.ci-pill .ci-word')) ?? '',
+  );
+
+test("a line about a default branch shows that branch's CI pill, and opens its checks", async () => {
+  const onchecks = vi.fn();
+  const waiting = {
+    ...waitingBranch(),
+    ...branchAt('widget-ui', 'awaiting_approval'),
+  };
+  const deploying = branchAt('going', 'running');
+  const el = draw([], [], [], {
+    branches: [
+      waiting,
+      deploying,
+      branchAt('passing', 'passed'),
+      branchAt('broken', 'failed'),
+      branchAt('stopped', 'cancelled'),
+    ],
+    deployments: ['going', 'passing', 'broken', 'stopped'].map(failedDeploy),
+    onchecks,
+  });
+
+  expect(pillWords(el)).toEqual([
+    'Running',
+    'Passed',
+    'Failed',
+    'Cancelled',
+    'Approval',
+  ]);
+
+  await userEvent.click(el.querySelectorAll('li .ci-pill')[0] as HTMLElement);
+  expect(onchecks).toHaveBeenCalledWith(
+    { branch: deploying },
+    expect.any(HTMLElement),
+  );
+});
+
+test('scheduled and turned-off schedule lines show the branch pill too', () => {
+  answerWorkflows(false);
+  const el = draw([], [], [], {
+    branches: [
+      branchAt('nightly', 'running'),
+      branchAt('backups', 'passed'),
+      branchAt('quiet', 'failed'),
+    ],
+    scheduled: [scheduledRun('nightly.yml', { fullName: 'demo-org/nightly' })],
+    missed: [missedRun({ forge: 'github', fullName: 'demo-org/backups' })],
+    inactive: [inactiveSchedule({ fullName: 'demo-org/quiet' })],
+  });
+
+  expect(pillWords(el)).toEqual(['Running', 'Passed', 'Failed']);
+});
+
+test('a line with no pipeline behind it has no CI pill', () => {
+  const el = draw([alert(1, { fullName: 'demo-org/busy' })], [], [], {
+    runners: [runner('box', { fullName: 'demo-org/busy' })],
+    branches: [branchAt('busy', 'running'), branchAt('bare', 'none')],
+    deployments: [failedDeploy('bare'), failedDeploy('unlisted')],
+  });
+
+  expect(el.querySelectorAll('li')).toHaveLength(4);
+  expect(el.querySelector('.ci-pill')).toBeNull();
+});
+
+test('a branch line with its pill fits a phone, with no axe findings', async () => {
+  await page.viewport(390, 800);
+  const el = draw([], [], [], {
+    branches: [branchAt('a-repository-with-a-long-name', 'running')],
+    deployments: [failedDeploy('a-repository-with-a-long-name')],
+    onchecks: vi.fn(),
+  });
+
+  await expect.element(button(/Running/)).toBeVisible();
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
+  expect((await axe.run(el)).violations).toEqual([]);
+});
