@@ -1659,6 +1659,29 @@ test('token lines come last, and the card is amber when only they are open', () 
   ).toBe(false);
 });
 
+const card = (el: Element) => el.querySelector('section')?.classList;
+
+test.each([
+  ['a missed run', () => draw([], [], [], { missed: [missedRun()] })],
+  [
+    'an inactive schedule',
+    () => draw([], [], [], { inactive: [inactiveSchedule()] }),
+  ],
+  ['a waiting approval', () => draw([], [], [], { pulls: [pull(128)] })],
+])('the card is amber when only %s is open', (_, render) => {
+  answerWorkflows(false);
+
+  expect(card(render())).toContain('needs-you-people');
+});
+
+test('a hidden red line leaves a card of amber lines amber', () => {
+  const el = draw([alert(1, { hidden: true })], [], [], {
+    missed: [missedRun()],
+  });
+
+  expect(card(el)).toContain('needs-you-people');
+});
+
 test('a long token name wraps on a phone', async () => {
   await page.viewport(390, 800);
   draw([], [], [], { accessTokens: [accessToken('x'.repeat(200), 3)] });

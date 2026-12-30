@@ -873,13 +873,18 @@ say.
   });
 
   const open = $derived(openRows.length);
-  // Only people asking or a token running out, nothing broken: the card warns
-  // rather than alarms.
+  // The lines that report nothing broken or exposed. Their rows are amber, and
+  // so is the card when every open line is one. The server leaves the same
+  // kinds out of the urgent count the bell turns red for.
+  const WARNINGS: ReadonlySet<Line["kind"]> = new Set([
+    "approval",
+    "inactive",
+    "missed",
+    "notification",
+    "token",
+  ]);
   const onlyWarnings = $derived(
-    everyOpen.length > 0 &&
-      everyOpen.every(
-        (r) => r.kind === "notification" || r.kind === "expiringToken",
-      ),
+    everyOpen.length > 0 && everyOpen.every((r) => WARNINGS.has(r.line.kind)),
   );
 
   let showHidden = $state(false);
@@ -1035,12 +1040,7 @@ say.
   <li
     class={{
       "needs-you-hidden": row.hidden,
-      "needs-you-warned":
-        line.kind === "notification" ||
-        line.kind === "token" ||
-        line.kind === "missed" ||
-        line.kind === "inactive" ||
-        line.kind === "approval",
+      "needs-you-warned": WARNINGS.has(line.kind),
     }}
     data-approval={line.kind === "approval" ? line.key : undefined}
     {...askable(line) ? { "data-line": askable(line), tabindex: -1 } : {}}

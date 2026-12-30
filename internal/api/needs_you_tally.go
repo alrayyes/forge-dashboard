@@ -60,11 +60,32 @@ var (
 type needsYouCount struct {
 	// Total is the open lines, hidden ones left out.
 	Total int `json:"total"`
-	// Urgent is the open lines that report something broken or exposed: not
-	// a forge notification, nor a token that is only running out.
+	// Urgent is the open lines that report something broken or exposed, the
+	// kinds warnsOnly leaves out.
 	Urgent int `json:"urgent"`
 	// Unread names the lists that could not be read in full.
 	Unread []needsList `json:"unread"`
+}
+
+// warnsOnly says a line of kind reports nothing broken or exposed. It counts in
+// the total and not as urgent, and the Needs you page draws the same kinds
+// amber.
+func warnsOnly(kind settings.HiddenKind) bool {
+	switch kind {
+	case settings.HiddenApproval, settings.HiddenInactiveSchedule, settings.HiddenMissedSchedule,
+		settings.HiddenNotification, settings.HiddenExpiringToken:
+		return true
+	default:
+		return false
+	}
+}
+
+// add counts n open lines of kind.
+func (c *needsYouCount) add(kind settings.HiddenKind, n int) {
+	c.Total += n
+	if !warnsOnly(kind) {
+		c.Urgent += n
+	}
 }
 
 type needsLines struct {
@@ -336,12 +357,8 @@ func (n *needsTally) count(in needsInputs) *needsYouCount {
 		return nil
 	}
 	addAccessChanges(out, unread, in.access, in.board)
-	failed := failedRuns(in.branches)
-	out.Total += failed
-	out.Urgent += failed
-	approvals := in.board.approvalLines(in.snap.PullRequests, in.branches)
-	out.Total += approvals
-	out.Urgent += approvals
+	addBranchRuns(out, in.branches)
+	out.add(settings.HiddenApproval, in.board.approvalLines(in.snap.PullRequests, in.branches))
 
 	markPartlyRead(unread, in.snap)
 	for _, list := range needsListOrder {
@@ -359,8 +376,7 @@ func addAccessChanges(out *needsYouCount, unread map[needsList]bool, read access
 	for _, c := range read.changes {
 		board.needsYouHides.mark(&c.Hiding, settings.HiddenAccessChange, c.Forge, c.Repo)
 		if !c.Hidden {
-			out.Total++
-			out.Urgent++
+			out.add(settings.HiddenAccessChange, 1)
 		}
 	}
 }
@@ -400,12 +416,8 @@ func (n *needsTally) addKept(out *needsYouCount, unread map[needsList]bool, boar
 	for list, lines := range n.lists {
 		unread[list] = unread[list] || lines.failed
 		for _, item := range lines.items {
-			if !board.open(item) {
-				continue
-			}
-			out.Total++
-			if item.Kind != settings.HiddenNotification && item.Kind != settings.HiddenExpiringToken {
-				out.Urgent++
+			if board.open(item) {
+				out.add(item.Kind, 1)
 			}
 		}
 	}
@@ -413,25 +425,23 @@ func (n *needsTally) addKept(out *needsYouCount, unread map[needsList]bool, boar
 	return true
 }
 
-// failedRuns is the failed deployments, the failed and missed scheduled runs,
-// and the inactive schedules rows list, hidden ones left out.
-func failedRuns(rows []dashboard.MainBranch) int {
-	failed := 0
+// addBranchRuns counts the failed deployments, the failed and missed scheduled
+// runs, and the inactive schedules rows list, hidden ones left out.
+func addBranchRuns(out *needsYouCount, rows []dashboard.MainBranch) {
 	for _, row := range rows {
 		for _, d := range row.Deployments {
 			if d.State == dashboard.DeploymentFailed && !d.Hidden {
-				failed++
+				out.add(settings.HiddenFailedDeployment, 1)
 			}
 		}
 		for _, f := range row.ScheduledFailures {
 			if !f.Hidden {
-				failed++
+				out.add(settings.HiddenScheduledFailure, 1)
 			}
 		}
-		failed += openMissedRuns(row.MissedSchedules) + openInactiveSchedules(row.InactiveSchedules)
+		out.add(settings.HiddenMissedSchedule, openMissedRuns(row.MissedSchedules))
+		out.add(settings.HiddenInactiveSchedule, openInactiveSchedules(row.InactiveSchedules))
 	}
-
-	return failed
 }
 
 func openMissedRuns(missed []dashboard.MissedScheduledRun) int {

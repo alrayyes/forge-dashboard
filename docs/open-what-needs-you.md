@@ -18,8 +18,9 @@ with one line each for:
 
 The number counts every open line you haven't hidden. It is red
 with an exclamation mark when something is broken or exposed, and amber when
-every line is a person asking for you or a token running out. With nothing open
-there is no number. Above 99 it reads 99+.
+every line is amber: a notification, an approval, a missed or turned-off
+schedule or an expiring token. With nothing open there is no number. Above 99
+it reads 99+.
 
 ## Marks on rows
 

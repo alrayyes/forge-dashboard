@@ -46,7 +46,7 @@ func TestMainBranches_ListAWorkflowTurnedOffForInactivity(t *testing.T) {
 	assert.Equal(t, "https://github.com/demo-lab/portal/actions/workflows/nightly.yml", got[0].URL)
 	assert.NotEmpty(t, got[0].HideID)
 	assert.False(t, got[0].Hidden)
-	waitForNeedsYou(t, s.url, s.cookie, needsYouCount{Total: 1, Urgent: 1, Unread: []string{}})
+	waitForNeedsYou(t, s.url, s.cookie, needsYouCount{Total: 1, Urgent: 0, Unread: []string{}})
 }
 
 func TestMainBranches_ListNoWorkflowTurnedOffByHandOrInAFork(t *testing.T) {

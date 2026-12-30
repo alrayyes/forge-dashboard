@@ -774,8 +774,8 @@ const NEEDS_YOU_DASHBOARD = {
 };
 
 // One line per entry above, the two read off the branches, and the two waiting
-// approvals. Everything but the two notifications is urgent.
-const NEEDS_YOU_COUNT = { total: 12, urgent: 9, unread: [] };
+// approvals. The notifications, the token and the approvals only warn.
+const NEEDS_YOU_COUNT = { total: 12, urgent: 7, unread: [] };
 Object.assign(DASHBOARD.countsByKind, { needsYou: NEEDS_YOU_COUNT });
 
 // Placeholder avatars: a flat coloured circle with an initial, served for
