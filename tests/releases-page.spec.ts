@@ -86,8 +86,10 @@ test.describe('Releases page (#1107)', () => {
     await expect(row).toContainText('acme/ingress');
     await expect(row).toContainText('v0.74.2');
     await expect(row.getByRole('button', { name: /Failed/ })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Releases' })).toBeVisible();
-    await expect(page).toHaveTitle(/Releases/);
+    await expect(
+      page.getByRole('heading', { name: 'Waiting to ship' }),
+    ).toBeVisible();
+    await expect(page).toHaveTitle('Waiting to ship — Forge Board');
   });
 
   test('a release that can merge offers Merge; one that only waits on CI says so in one line', async ({
@@ -195,7 +197,9 @@ test.describe('Releases page (#1107)', () => {
         },
       }),
     );
-    await page.goto('/releases.html');
+    // The tab is named in the address, so this is a link to it (#9158).
+    await page.goto('/releases.html#published');
+    await expect(page).toHaveTitle('Published releases — Forge Board');
     await expect(page.locator('.release-row')).toHaveCount(3);
     const violations = async () =>
       (await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze()).violations;

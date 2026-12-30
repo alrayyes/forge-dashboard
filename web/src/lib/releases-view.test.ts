@@ -7,9 +7,11 @@ import {
   defaultFilters,
   filtersFromAddress,
   isFiltered,
+  type ReleaseTab,
   releasesPath,
+  releaseTab,
+  tabFilters,
   waitingMatches,
-  waitingShown,
 } from './releases-view';
 
 const NOW = Date.parse('2026-05-10T12:00:00Z');
@@ -113,15 +115,6 @@ describe('the waiting rows', () => {
   };
   const f = (change = {}) => ({ ...defaultFilters(), ...change });
 
-  test('are hidden by Latest only, a publish date and a published status', () => {
-    expect(waitingShown(f())).toBe(true);
-    expect(waitingShown(f({ status: 'waiting' }))).toBe(true);
-    expect(waitingShown(f({ versions: 'latest' }))).toBe(false);
-    expect(waitingShown(f({ published: '60' }))).toBe(false);
-    expect(waitingShown(f({ status: 'published' }))).toBe(false);
-    expect(waitingShown(f({ status: 'prerelease' }))).toBe(false);
-  });
-
   test('take the repository, forge and search filters', () => {
     expect(waitingMatches(row, f())).toBe(true);
     expect(waitingMatches(row, f({ forge: 'forgejo' }))).toBe(false);
@@ -137,7 +130,65 @@ describe('the waiting rows', () => {
     // A version is typed as the row's tag chip shows it.
     expect(waitingMatches(row, f({ search: 'v2.0' }))).toBe(true);
     expect(waitingMatches(row, f({ search: 'nothing' }))).toBe(false);
-    expect(waitingMatches(row, f({ versions: 'latest' }))).toBe(false);
+  });
+});
+
+describe('which tab an address opens', () => {
+  const tabOf = (address: string) => {
+    const url = new URL(address, 'http://x');
+    return releaseTab(url.search, url.hash);
+  };
+
+  test.each<[string, ReleaseTab]>([
+    ['', 'waiting'],
+    ['#waiting', 'waiting'],
+    ['#published', 'published'],
+    ['?q=api', 'waiting'],
+    ['?forge=github&repository=github%3Aacme%2Fapi', 'waiting'],
+    ['?status=waiting', 'waiting'],
+    ['?title=api&drafts=no', 'waiting'],
+    // The addresses the single list wrote, which have no fragment.
+    ['?status=published', 'published'],
+    ['?status=prerelease', 'published'],
+    ['?versions=latest', 'published'],
+    ['?published=60', 'published'],
+    ['?sort=repository', 'published'],
+    ['?q=api&sort=repository', 'published'],
+    // The fragment says more than the parameters.
+    ['?status=published#waiting', 'waiting'],
+  ])('%s opens %s', (address, tab) => {
+    expect(tabOf(`/releases${address}`)).toBe(tab);
+  });
+});
+
+describe('the filters a tab has', () => {
+  const all = {
+    status: 'prerelease',
+    forge: 'forgejo',
+    versions: 'latest',
+    repository: 'forgejo:acme/api',
+    published: '60',
+    search: 'v2',
+    link: 'drafts=no',
+  } as const;
+
+  test('Waiting has the search, forge, repository and a link note', () => {
+    expect(tabFilters(all, 'waiting')).toEqual({
+      ...all,
+      status: 'all',
+      versions: 'all',
+      published: '',
+    });
+  });
+
+  test('Published has everything but a link note', () => {
+    expect(tabFilters(all, 'published')).toEqual({ ...all, link: '' });
+  });
+
+  test('Published takes the waiting status as no type', () => {
+    expect(
+      tabFilters({ ...defaultFilters(), status: 'waiting' }, 'published'),
+    ).toEqual(defaultFilters());
   });
 });
 

@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onMount, type Snippet, untrack } from "svelte";
+  import { onMount, type Snippet, tick, untrack } from "svelte";
+  import { afterNavigate } from "$app/navigation";
   import {
     ClearFiltersButton,
     createFilterSheet,
@@ -15,7 +16,7 @@
   import FilterGroup from "./FilterGroup.svelte";
   import FilterPill from "./FilterPill.svelte";
   import ForgeMark from "./ForgeMark.svelte";
-  import { forgeLabelOf } from "./forges";
+  import { forgeIds, forgeLabelOf } from "./forges";
   import ListSkeleton from "./ListSkeleton.svelte";
   import LoadFailureActions from "./LoadFailureActions.svelte";
   import { openRelease } from "./release-dialog";
@@ -30,22 +31,26 @@
     filtersFromAddress,
     isFiltered,
     linkNote,
-    publishedShown as showsPublished,
     PAGE_SIZES,
     type ReleaseFilters,
     type ReleaseSort,
+    type ReleaseTab,
+    releaseTab,
     splitRepository,
+    tabFilters,
     waitingMatches,
-    waitingShown,
   } from "./releases-view";
-  import SectionHeader from "./SectionHeader.svelte";
+  import SectionHeader, { sectionHeading } from "./SectionHeader.svelte";
+  import Tabs from "./Tabs.svelte";
   import { formatDateTime, tickingNow } from "./time.svelte";
   import ActivityDate from "./ui/ActivityDate.svelte";
   import { createPointerHold } from "./ui/pointer-hold.js";
 
-  // The Releases page (#8065): the open release pull requests, which the pull
-  // request board draws into `waiting`, above the releases already published,
-  // which the server filters, sorts, pages and counts.
+  // The Releases page (#8065), in two tabs (#9158): the open release pull
+  // requests, which the pull request board draws into `waiting`, and the
+  // releases already published, which the server filters, sorts, pages and
+  // counts. Each tab has its own filters, and the address holds the shown
+  // tab's. The waiting rows stay in the page while Published shows.
 
   let {
     waiting,
@@ -70,10 +75,22 @@
   // Why the choice just pressed was not applied.
   let why = $state("");
 
-  const filters = $derived(releasesState.filters);
+  const TABS: { id: ReleaseTab; label: string }[] = [
+    { id: "waiting", label: "Waiting" },
+    { id: "published", label: "Published" },
+  ];
+  const tab = $derived(releasesState.tab);
+  const published = $derived(tab === "published");
+  let publishedFilters = $state.raw<ReleaseFilters>(defaultFilters());
+  const filtersOf = (of: ReleaseTab) =>
+    of === "published" ? publishedFilters : releasesState.filters;
+  // Only Published sorts: a sort in the address opens it.
+  const addressOf = (of: ReleaseTab) =>
+    addressQuery(filtersOf(of), of === "published" ? sort : "newest");
+  const filters = $derived(filtersOf(tab));
   const list = createReleasesList({
     query: () => ({
-      filters: releasesState.filters,
+      filters: publishedFilters,
       sort,
       page,
       perPage,
@@ -81,6 +98,13 @@
     }),
     given: (given) => (page = given),
   });
+
+  // What the published list was last asked for; null until its tab is opened.
+  let askedFor: string | null = null;
+  function load() {
+    askedFor = addressOf("published");
+    void list.load();
+  }
 
   // What the page reads on its own waits, as the pull request rows do, while
   // Live updates is off or the list is in use.
@@ -96,6 +120,7 @@
       publishedList?.contains(document.activeElement),
     );
   function reread() {
+    if (askedFor === null) return;
     stale = held();
     if (!stale) void list.load({ held, dropped: () => (stale = true) });
   }
@@ -124,24 +149,88 @@
     };
   });
 
-  onMount(() => {
-    const arrived = filtersFromAddress(location.search);
-    releasesState.filters = arrived.filters;
-    sort = arrived.sort;
+  // Takes the tab the address names, and the filters it holds for that tab.
+  // An address with none leaves the tab's own filters, and is given them.
+  function readAddress() {
+    const next = releaseTab(location.search, location.hash);
+    if (location.search) take(next, filtersFromAddress(location.search));
+    releasesState.tab = next;
+    why = "";
     onfilters();
-    void list.load();
+    const bare = !location.search && addressOf(next) !== "";
+    if (bare || (next === "published" && location.hash !== "#published"))
+      writeAddress();
+    if (next !== "published") return;
+    if (askedFor !== addressOf(next)) load();
+    else settle();
+  }
+  function take(
+    of: ReleaseTab,
+    arrived: ReturnType<typeof filtersFromAddress>,
+  ) {
+    const next = tabFilters(arrived.filters, of);
+    if (of === "waiting") {
+      releasesState.filters = next;
+      return;
+    }
+    publishedFilters = next;
+    sort = arrived.sort;
+    if (askedFor !== addressOf(of)) page = 1;
+  }
+  function selectTab(id: string) {
+    const next = id as ReleaseTab;
+    if (next === tab) return;
+    history.pushState(
+      history.state,
+      "",
+      `${location.pathname}${addressOf(next)}#${next}`,
+    );
+    readAddress();
+  }
+  // The link goes with the tab it leaves, so the focus moves to the tab it opens.
+  async function showPublished(event: MouseEvent) {
+    // A new tab or window is the browser's to open.
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
+      return;
+    event.preventDefault();
+    selectTab("published");
+    await tick();
+    document
+      .querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+      ?.focus();
+  }
+
+  // The app's own links change the address without a hashchange event.
+  afterNavigate(readAddress);
+  // /releases and /releases.html are the one page.
+  const path = () => location.pathname.replace(/\.html$/, "");
+  let mounted = $state(false);
+  onMount(() => {
+    mounted = true;
+    releasesState.filters = defaultFilters();
+    readAddress();
+    // Back to another page is heard here before the board is gone, with that
+    // page's address already in place.
+    const home = path();
+    const moved = () => {
+      if (path() === home) readAddress();
+    };
     // A release that was polled, not delivered, is announced by nothing.
     const onVisible = () => {
       if (!document.hidden) reread();
     };
     const timer = setInterval(onVisible, 60_000);
     const stopRefreshed = releasesState.onRefreshed(() => {
+      if (askedFor === null) return;
       stale = false;
-      void list.load();
+      load();
     });
     const stopChanged = releasePackages.changed(reread);
     const stopSlash = focusTitleSearchOnSlash(document, searchBox ?? null);
     document.addEventListener("visibilitychange", onVisible);
+    // Back and forward between a tab's addresses can leave the hash alone.
+    window.addEventListener("hashchange", moved);
+    window.addEventListener("popstate", moved);
     return () => {
       list.stop();
       clearInterval(timer);
@@ -149,6 +238,8 @@
       stopRefreshed();
       stopSlash();
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("hashchange", moved);
+      window.removeEventListener("popstate", moved);
     };
   });
 
@@ -157,57 +248,76 @@
   const pages = $derived(
     reply ? Math.max(1, Math.ceil(reply.total / reply.perPage)) : 1,
   );
-  const publishedShown = $derived(showsPublished(filters));
 
   const matching = (change: Partial<ReleaseFilters> = {}) =>
     releasesState.waiting.filter((row) =>
-      waitingMatches(row, { ...filters, ...change }),
+      waitingMatches(row, { ...releasesState.filters, ...change }),
     ).length;
   const matched = $derived(matching());
-  // A filter that leaves no open one takes the section with it; none open at
-  // all is for the section to say.
-  const waitingHidden = $derived(
-    !waitingShown(filters) ||
-      (matched === 0 && releasesState.waiting.length > 0),
-  );
-  const total = $derived(matched + (publishedShown ? (reply?.total ?? 0) : 0));
-  const unfiltered = $derived(releasesState.waiting.length + (reply?.all ?? 0));
+  const open = $derived(releasesState.waiting.length);
+  const total = $derived(published ? (reply?.total ?? 0) : matched);
+  const unfiltered = $derived(published ? (reply?.all ?? 0) : open);
+  const counted = $derived(published ? Boolean(reply) : !waitingPending);
   const filtered = $derived(isFiltered(filters));
   const noun = $derived(
     (filtered ? unfiltered : total) === 1 ? "release" : "releases",
   );
 
-  // Open release pull requests count towards their forge, published ones too.
+  const forges = $derived<Schema<"Forge">[]>(
+    published
+      ? (reply?.forges ?? []).map((f) => f.forge)
+      : (forgeIds() as Schema<"Forge">[]),
+  );
   const forgeCount = (forge: Schema<"Forge">) =>
-    (publishedShown ? (reply?.counts[forge] ?? 0) : 0) + matching({ forge });
+    published ? (reply?.counts[forge] ?? 0) : matching({ forge });
   const unreadable = $derived((reply?.forges ?? []).filter((f) => !f.readable));
-  const repositories = $derived(reply?.counts.repositories ?? []);
+  // The waiting rows' repositories, each with how many are open.
+  function openRepositories() {
+    const found = new Map<
+      string,
+      { forge: string; repo: string; count: number }
+    >();
+    for (const { forge, repo } of releasesState.waiting) {
+      const key = `${forge}:${repo}`;
+      const count = (found.get(key)?.count ?? 0) + 1;
+      found.set(key, { forge, repo, count });
+    }
+    return [...found.values()].sort((a, b) => a.repo.localeCompare(b.repo));
+  }
+  const repositories = $derived(
+    published ? (reply?.counts.repositories ?? []) : openRepositories(),
+  );
 
   function apply(next: ReleaseFilters) {
-    releasesState.filters = next;
-    page = 1;
     why = "";
-    onfilters();
+    if (published) {
+      publishedFilters = next;
+      page = 1;
+    } else {
+      releasesState.filters = next;
+      onfilters();
+    }
     writeAddress();
   }
   function pick(change: Partial<ReleaseFilters>) {
-    apply({ ...releasesState.filters, ...change });
-    void list.load();
+    apply({ ...filters, ...change });
+    if (published) load();
   }
   // Typing is asked for once it pauses.
   function type(search: string) {
-    apply({ ...releasesState.filters, search });
+    apply({ ...filters, search });
+    if (!published) return;
+    askedFor = addressOf("published");
     list.loadAfterPause();
   }
   function writeAddress() {
-    const query = addressQuery(releasesState.filters, sort);
+    const hash = published ? "#published" : location.hash;
     history.replaceState(
       history.state,
       "",
-      `${location.pathname}${query}${location.hash}`,
+      `${location.pathname}${addressOf(tab)}${hash}`,
     );
   }
-  // A choice that would leave nothing is not applied: it says why instead.
   function choose(
     n: number,
     change: Partial<ReleaseFilters>,
@@ -227,7 +337,7 @@
   }
   function clearFilters() {
     apply(defaultFilters());
-    void list.load();
+    if (published) load();
   }
 
   const tally = (n: number, pressed: boolean) =>
@@ -240,34 +350,28 @@
     { value: "repository", label: "Sorted by Repository" },
   ] as const;
 
-  const statuses = $derived([
-    {
-      value: "waiting" as const,
-      label: "Waiting to ship",
-      what: "open release pull request",
-      n: matching({ status: "waiting" }),
-    },
+  const types = $derived([
     {
       value: "published" as const,
-      label: "Published",
-      what: "published release",
-      n: filters.link ? 0 : (reply?.counts.published ?? 0),
+      label: "Stable",
+      what: "stable release",
+      n: reply?.counts.published ?? 0,
     },
     {
       value: "prerelease" as const,
       label: "Pre-release",
       what: "pre-release",
-      n: filters.link ? 0 : (reply?.counts.prerelease ?? 0),
+      n: reply?.counts.prerelease ?? 0,
     },
   ]);
-  const latest = $derived(publishedShown ? (reply?.counts.latest ?? 0) : 0);
+  const latest = $derived(reply?.counts.latest ?? 0);
 
   const emptyView = $derived({
     text: "No release matches these filters.",
     resets: (
       [
         ["Search", "Clear search", { search: "" }, filters.search.trim()],
-        ["Status", "All statuses", { status: "all" }, filters.status !== "all"],
+        ["Type", "All types", { status: "all" }, filters.status !== "all"],
         ["Forge", "All forges", { forge: "" }, filters.forge],
         [
           "Versions",
@@ -304,7 +408,7 @@
   $effect(() => {
     sheet?.render({
       filters: activeCount(filters),
-      results: reply ? total : null,
+      results: published && !reply ? null : total,
       unfiltered: !filtered,
     });
   });
@@ -334,387 +438,418 @@
   }
 </script>
 
-<section class="board" aria-label="Releases">
-  <SectionHeader heading="Releases">
-    {#snippet controls()}
-      {#if reply}
-        <p class="result-count" id="releases-count">
-          <strong>{total}</strong>
-          {filtered ? `of ${unfiltered} ` : ""}{noun}
-        </p>
-      {/if}
-      <div class="board-sorting">
-        <SortSelect
-          id="releases-sort"
-          noun="releases"
-          options={SORTS}
-          value={sort}
-          onchange={(event) => {
-            sort = event.currentTarget.value as ReleaseSort;
-            writeAddress();
-            turnTo(1);
-          }}
-        />
-      </div>
-      {@render actions()}
-    {/snippet}
-  </SectionHeader>
-
-  <div
-    class="filter-bar folds"
-    data-own-filters
-    role="search"
-    aria-label="Filter releases"
-    tabindex="-1"
-    bind:this={filterBar}
-  >
-    <div class="filter-bar-top">
-      <span class="filter-group-label bar-label" aria-hidden="true">
-        Search
-      </span>
-      <span class="search-wrap">
-        <input
-          type="search"
-          class="col-filter filter-field"
-          id="releases-search"
-          aria-label="Search releases"
-          placeholder="Repo, version or title"
-          autocomplete="off"
-          value={filters.search}
-          bind:this={searchBox}
-          oninput={(event) => type(event.currentTarget.value)}
-        />
-        <button
-          type="button"
-          class="search-clear"
-          aria-label="Clear search"
-          onclick={() => {
-            pick({ search: "" });
-            searchBox?.focus();
-          }}
-        >
-          <svg
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            aria-hidden="true"
-          >
-            <path d="M6 6l12 12M18 6L6 18" />
-          </svg>
-        </button>
-        <kbd class="search-hint" aria-hidden="true">/</kbd>
-      </span>
-      <div class="search-actions">
-        <button
-          type="button"
-          class="filters-trigger"
-          id="filters-button"
-          aria-haspopup="dialog"
-          aria-controls="filter-sheet"
-          aria-expanded="false"
-        >
-          Filters
-        </button>
-        <ClearFiltersButton
-          id="clear-filters-button"
-          disabled={!filtered}
-          onclick={clearFilters}
-        />
-      </div>
-    </div>
-    <div class="filter-controls" id="filter-controls">
-      <FilterGroup label="Status" id="releases-status">
-        <FilterPill
-          pressed={filters.status === "all"}
-          onclick={() => pick({ status: "all" })}
-        >
-          All
-        </FilterPill>
-        {#each statuses as option (option.value)}
-          {const pressed = $derived(filters.status === option.value)}
-          <FilterPill
-            {pressed}
-            {...tally(option.n, pressed)}
-            onclick={() =>
-              choose(option.n, { status: option.value }, option.what, pressed)}
-          >
-            {option.label}
-          </FilterPill>
-        {/each}
-      </FilterGroup>
-      {#if (reply?.forges.length ?? 0) > 1}
-        <FilterGroup label="Forge" id="releases-forge">
-          <FilterPill
-            pressed={filters.forge === ""}
-            onclick={() => pick({ forge: "" })}
-          >
-            All
-          </FilterPill>
-          {#each reply?.forges ?? [] as { forge } (forge)}
-            {const n = $derived(forgeCount(forge))}
-            {const pressed = $derived(filters.forge === forge)}
-            <FilterPill
-              {forge}
-              {pressed}
-              {...tally(n, pressed)}
-              onclick={() =>
-                choose(n, { forge }, `${forgeLabelOf(forge)} release`, pressed)}
-            >
-              {forgeLabelOf(forge)}
-            </FilterPill>
-          {/each}
-        </FilterGroup>
-      {/if}
-      <FilterGroup label="Versions" id="releases-versions">
-        <FilterPill
-          pressed={filters.versions === "all"}
-          onclick={() => pick({ versions: "all" })}
-        >
-          All
-        </FilterPill>
-        <FilterPill
-          pressed={filters.versions === "latest"}
-          {...tally(latest, filters.versions === "latest")}
-          onclick={() =>
-            choose(
-              latest,
-              { versions: "latest" },
-              "latest release",
-              filters.versions === "latest",
-            )}
-        >
-          Latest only
-        </FilterPill>
-      </FilterGroup>
-      <FilterGroup label="Narrow to" id="releases-narrow" multiple>
-        <select
-          class="group-select"
-          id="releases-repository"
-          aria-label="Repository"
-          value={filters.repository}
-          onchange={(event) => pick({ repository: event.currentTarget.value })}
-        >
-          <option value="">All repos</option>
-          {#if filters.repository && !repositories.some((r) => `${r.forge}:${r.repo}` === filters.repository)}
-            <option value={filters.repository}>
-              {splitRepository(filters.repository).repo} (0)
-            </option>
-          {/if}
-          {#each repositories as r (`${r.forge}:${r.repo}`)}
-            <option value="{r.forge}:{r.repo}">
-              {r.repo} · {forgeLabelOf(r.forge)} ({r.count})
-            </option>
-          {/each}
-        </select>
-        <select
-          class="group-select"
-          id="releases-published"
-          aria-label="Published"
-          value={filters.published}
-          onchange={(event) => pick({ published: event.currentTarget.value })}
-        >
-          <option value="">Any publish date</option>
-          {#each AGES as [minutes, label] (minutes)}
-            <option value={minutes}>{label}</option>
-          {/each}
-        </select>
-      </FilterGroup>
-      <p class="filter-note" role="status">{why}</p>
-    </div>
-  </div>
-  <FilterSheet />
-
-  {#if filters.link}
-    <p class="note releases-link">
-      From your link: {linkNote(filters.link)}. Only release pull requests
-      waiting to ship match these.
-    </p>
-    <!-- With no published list, this is where an empty page says so. -->
-    <EmptyResults
-      empty={!waitingPending && !!reply && total === 0}
-      view={emptyView}
-    />
-  {/if}
-
-  <div class="releases-waiting" hidden={!waitingPending && waitingHidden}>
-    <h2>
-      Waiting to ship
-      {#if !waitingPending}<span class="section-count">{matched}</span>{/if}
-    </h2>
-    {@render waiting()}
-  </div>
-
-  {#if publishedShown}
-    <div class="releases-published" bind:this={publishedList}>
-      <h2>
-        Published
-        {#if reply}<span class="section-count">{reply.total}</span>{/if}
-      </h2>
-      {#if list.phase === "loading"}
-        <p class="note" role="status">Loading published releases…</p>
-        <ListSkeleton />
-      {:else if list.phase === "signed-out"}
-        <p class="note">
-          Sign in to read the releases.
-          <a href="/login.html?next=%2Freleases.html">Sign in</a>
-        </p>
-      {:else if list.phase === "error"}
-        <div class="releases-failed" role="alert">
-          <p>{failure}</p>
-          <LoadFailureActions failure={{ error: failure }}>
-            {#snippet retry()}
-              <button
-                type="button"
-                class="row-action row-action-outlined releases-retry"
-                onclick={() => void list.load()}
-              >
-                Retry
-              </button>
-            {/snippet}
-          </LoadFailureActions>
-        </div>
-      {:else if reply}
-        {#if list.message}
-          <p class="note error" role="alert">{failure}</p>
-        {/if}
-        {#each unreadable as f (f.forge)}
-          <p class="note releases-unreadable" role="status">
-            {forgeLabelOf(f.forge)} can't be read right now, so its releases {f.lastReadAt
-              ? `are the ones last read ${age(f.lastReadAt)}.`
-              : "may be missing."}
-          </p>
-        {/each}
-        {#if reply.filling}
-          <p class="note" role="status">
-            Still reading releases from your repositories. More may appear.
-          </p>
-        {/if}
-        {#if reply.all === 0}
-          <p class="empty-state">
-            No releases yet. When a repository you track publishes one, it shows
-            here.
-          </p>
-        {:else}
-          <EmptyResults empty={reply.total === 0} view={emptyView} />
-          {#if rows.length > 0}
-            <ul class="release-list">
-              {#each rows as r (idOf(r))}
-                <!-- The row is a pointer shortcut to its tag, which stays the
-                     one control. -->
-                <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-                <li class="release-row" onclick={openFromRow}>
-                  <span class="release-repo">
-                    <ForgeMark forge={r.forge} label={forgeLabelOf(r.forge)} />
-                    <span class="release-repo-name">{r.repo}</span>
-                  </span>
-                  <div class="release-text">
-                    <p class="release-line">
-                      <button
-                        type="button"
-                        class="release-tag"
-                        id={idOf(r)}
-                        aria-haspopup="dialog"
-                        onclick={(event) =>
-                          void openRelease({
-                            forge: r.forge,
-                            repo: r.repo,
-                            tag: r.tag,
-                            url: r.url,
-                            openerId: event.currentTarget.id,
-                          })}
-                      >
-                        <svg
-                          width="14"
-                          height="14"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          stroke-width="2"
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          aria-hidden="true"
-                        >
-                          <path
-                            d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z"
-                          />
-                          <circle cx="7" cy="7" r="1" />
-                        </svg>
-                        <span class="sr-only">{r.repo} </span>{r.tag}
-                      </button>
-                      {#if r.name && r.name !== r.tag}
-                        <span class="release-name">{r.name}</span>
-                      {/if}
-                      {#if r.prerelease}
-                        <span class="release-chip pre">Pre-release</span>
-                      {:else if r.latest}
-                        <span class="release-chip">Latest</span>
-                      {/if}
-                    </p>
-                    {#if r.summary}
-                      <p class="release-summary">{r.summary}</p>
-                    {/if}
-                  </div>
-                  <span class="release-age">
-                    <ActivityDate
-                      word="published"
-                      iso={r.publishedAt}
-                      age={age(r.publishedAt)}
-                      tip={formatDateTime(r.publishedAt)}
-                    />
-                  </span>
-                  <span class="release-go" aria-hidden="true">→</span>
-                </li>
-              {/each}
-            </ul>
-          {/if}
-          {#if reply.total > PAGE_SIZES[0]}
-            <div class="pagination">
-              <div class="pagination-pages">
-                <ListPager page={reply.page} {pages} onpage={turnTo} />
-              </div>
-              <label class="pagination-size">
-                Per page
-                <select
-                  aria-label="Releases per page"
-                  value={perPage}
+<Tabs label="Releases" tabs={TABS} selected={tab} onselect={selectTab}>
+  {#snippet panel()}
+    <div class="releases-tab">
+      <section class="board" aria-label="Releases">
+        <SectionHeader heading={sectionHeading("releases")}>
+          {#snippet controls()}
+            {#if counted}
+              <p class="result-count" id="releases-count">
+                <strong>{total}</strong>
+                {filtered ? `of ${unfiltered} ` : ""}{noun}
+              </p>
+            {/if}
+            {#if published}
+              <div class="board-sorting">
+                <SortSelect
+                  id="releases-sort"
+                  noun="releases"
+                  options={SORTS}
+                  value={sort}
                   onchange={(event) => {
-                    perPage = Number(event.currentTarget.value);
+                    sort = event.currentTarget.value as ReleaseSort;
+                    writeAddress();
+                    askedFor = addressOf("published");
                     turnTo(1);
                   }}
+                />
+              </div>
+            {/if}
+            {@render actions()}
+          {/snippet}
+        </SectionHeader>
+
+        <div
+          class="filter-bar folds"
+          data-own-filters
+          role="search"
+          aria-label="Filter releases"
+          tabindex="-1"
+          bind:this={filterBar}
+        >
+          <div class="filter-bar-top">
+            <span class="filter-group-label bar-label" aria-hidden="true">
+              Search
+            </span>
+            <span class="search-wrap">
+              <input
+                type="search"
+                class="col-filter filter-field"
+                id="releases-search"
+                aria-label="Search releases"
+                placeholder="Repo, version or title"
+                autocomplete="off"
+                value={filters.search}
+                bind:this={searchBox}
+                oninput={(event) => type(event.currentTarget.value)}
+              />
+              <button
+                type="button"
+                class="search-clear"
+                aria-label="Clear search"
+                onclick={() => {
+                  pick({ search: "" });
+                  searchBox?.focus();
+                }}
+              >
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  aria-hidden="true"
                 >
-                  {#each PAGE_SIZES as size (size)}
-                    <option value={size}>{size}</option>
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
+              <kbd class="search-hint" aria-hidden="true">/</kbd>
+            </span>
+            <div class="search-actions">
+              <button
+                type="button"
+                class="filters-trigger"
+                id="filters-button"
+                aria-haspopup="dialog"
+                aria-controls="filter-sheet"
+                aria-expanded="false"
+              >
+                Filters
+              </button>
+              <ClearFiltersButton
+                id="clear-filters-button"
+                disabled={!filtered}
+                onclick={clearFilters}
+              />
+            </div>
+          </div>
+          <div class="filter-controls" id="filter-controls">
+            {#if published}
+              <FilterGroup label="Type" id="releases-status">
+                <FilterPill
+                  pressed={filters.status === "all"}
+                  onclick={() => pick({ status: "all" })}
+                >
+                  All
+                </FilterPill>
+                {#each types as option (option.value)}
+                  {const pressed = $derived(filters.status === option.value)}
+                  <FilterPill
+                    {pressed}
+                    {...tally(option.n, pressed)}
+                    onclick={() =>
+                      choose(
+                        option.n,
+                        { status: option.value },
+                        option.what,
+                        pressed,
+                      )}
+                  >
+                    {option.label}
+                  </FilterPill>
+                {/each}
+              </FilterGroup>
+            {/if}
+            {#if forges.length > 1}
+              <FilterGroup label="Forge" id="releases-forge">
+                <FilterPill
+                  pressed={filters.forge === ""}
+                  onclick={() => pick({ forge: "" })}
+                >
+                  All
+                </FilterPill>
+                {#each forges as forge (forge)}
+                  {const n = $derived(forgeCount(forge))}
+                  {const pressed = $derived(filters.forge === forge)}
+                  <FilterPill
+                    {forge}
+                    {pressed}
+                    {...tally(n, pressed)}
+                    onclick={() =>
+                      choose(
+                        n,
+                        { forge },
+                        `${forgeLabelOf(forge)} release`,
+                        pressed,
+                      )}
+                  >
+                    {forgeLabelOf(forge)}
+                  </FilterPill>
+                {/each}
+              </FilterGroup>
+            {/if}
+            {#if published}
+              <FilterGroup label="Versions" id="releases-versions">
+                <FilterPill
+                  pressed={filters.versions === "all"}
+                  onclick={() => pick({ versions: "all" })}
+                >
+                  All
+                </FilterPill>
+                <FilterPill
+                  pressed={filters.versions === "latest"}
+                  {...tally(latest, filters.versions === "latest")}
+                  onclick={() =>
+                    choose(
+                      latest,
+                      { versions: "latest" },
+                      "latest release",
+                      filters.versions === "latest",
+                    )}
+                >
+                  Latest only
+                </FilterPill>
+              </FilterGroup>
+            {/if}
+            <FilterGroup label="Narrow to" id="releases-narrow" multiple>
+              <select
+                class="group-select"
+                id="releases-repository"
+                aria-label="Repository"
+                value={filters.repository}
+                onchange={(event) =>
+                  pick({ repository: event.currentTarget.value })}
+              >
+                <option value="">All repos</option>
+                {#if filters.repository && !repositories.some((r) => `${r.forge}:${r.repo}` === filters.repository)}
+                  <option value={filters.repository}>
+                    {splitRepository(filters.repository).repo} (0)
+                  </option>
+                {/if}
+                {#each repositories as r (`${r.forge}:${r.repo}`)}
+                  <option value="{r.forge}:{r.repo}">
+                    {r.repo} · {forgeLabelOf(r.forge)} ({r.count})
+                  </option>
+                {/each}
+              </select>
+              {#if published}
+                <select
+                  class="group-select"
+                  id="releases-published"
+                  aria-label="Published"
+                  value={filters.published}
+                  onchange={(event) =>
+                    pick({ published: event.currentTarget.value })}
+                >
+                  <option value="">Any publish date</option>
+                  {#each AGES as [minutes, label] (minutes)}
+                    <option value={minutes}>{label}</option>
                   {/each}
                 </select>
-              </label>
-            </div>
-          {/if}
+              {/if}
+            </FilterGroup>
+            <p class="filter-note" role="status">{why}</p>
+          </div>
+        </div>
+
+        {#if !published && filters.link}
+          <p class="note releases-link">
+            From your link: {linkNote(filters.link)}.
+          </p>
         {/if}
-      {/if}
+
+        <div
+          class="releases-waiting"
+          hidden={published || (!waitingPending && matched === 0 && open > 0)}
+        >
+          {@render waiting()}
+          <!-- Not prerendered: the crawler would want an element with that id. -->
+          {#if mounted && !waitingPending && open === 0}
+            <p class="note see-published">
+              <a href="#published" onclick={showPublished}>
+                See published releases
+              </a>
+            </p>
+          {/if}
+        </div>
+        {#if !published}
+          <EmptyResults
+            empty={!waitingPending && open > 0 && matched === 0}
+            view={emptyView}
+          />
+        {/if}
+
+        {#if published}
+          <div class="releases-published" bind:this={publishedList}>
+            {#if list.phase === "loading"}
+              <p class="note" role="status">Loading published releases…</p>
+              <ListSkeleton />
+            {:else if list.phase === "signed-out"}
+              <p class="note">
+                Sign in to read the releases.
+                <a href="/login.html?next=%2Freleases.html">Sign in</a>
+              </p>
+            {:else if list.phase === "error"}
+              <div class="releases-failed" role="alert">
+                <p>{failure}</p>
+                <LoadFailureActions failure={{ error: failure }}>
+                  {#snippet retry()}
+                    <button
+                      type="button"
+                      class="row-action row-action-outlined releases-retry"
+                      onclick={load}
+                    >
+                      Retry
+                    </button>
+                  {/snippet}
+                </LoadFailureActions>
+              </div>
+            {:else if reply}
+              {#if list.message}
+                <p class="note error" role="alert">{failure}</p>
+              {/if}
+              {#each unreadable as f (f.forge)}
+                <p class="note releases-unreadable" role="status">
+                  {forgeLabelOf(f.forge)} can't be read right now, so its releases
+                  {f.lastReadAt
+                    ? `are the ones last read ${age(f.lastReadAt)}.`
+                    : "may be missing."}
+                </p>
+              {/each}
+              {#if reply.filling}
+                <p class="note" role="status">
+                  Still reading releases from your repositories. More may
+                  appear.
+                </p>
+              {/if}
+              {#if reply.all === 0}
+                <p class="empty-state">
+                  No releases yet. When a repository you track publishes one, it
+                  shows here.
+                </p>
+              {:else}
+                <EmptyResults empty={reply.total === 0} view={emptyView} />
+                {#if rows.length > 0}
+                  <ul class="release-list">
+                    {#each rows as r (idOf(r))}
+                      <!-- The row is a pointer shortcut to its tag, which stays the
+                     one control. -->
+                      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+                      <li class="release-row" onclick={openFromRow}>
+                        <span class="release-repo">
+                          <ForgeMark
+                            forge={r.forge}
+                            label={forgeLabelOf(r.forge)}
+                          />
+                          <span class="release-repo-name">{r.repo}</span>
+                        </span>
+                        <div class="release-text">
+                          <p class="release-line">
+                            <button
+                              type="button"
+                              class="release-tag"
+                              id={idOf(r)}
+                              aria-haspopup="dialog"
+                              onclick={(event) =>
+                                void openRelease({
+                                  forge: r.forge,
+                                  repo: r.repo,
+                                  tag: r.tag,
+                                  url: r.url,
+                                  openerId: event.currentTarget.id,
+                                })}
+                            >
+                              <svg
+                                width="14"
+                                height="14"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                aria-hidden="true"
+                              >
+                                <path
+                                  d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z"
+                                />
+                                <circle cx="7" cy="7" r="1" />
+                              </svg>
+                              <span class="sr-only">{r.repo} </span>{r.tag}
+                            </button>
+                            {#if r.name && r.name !== r.tag}
+                              <span class="release-name">{r.name}</span>
+                            {/if}
+                            {#if r.prerelease}
+                              <span class="release-chip pre">Pre-release</span>
+                            {:else if r.latest}
+                              <span class="release-chip">Latest</span>
+                            {/if}
+                          </p>
+                          {#if r.summary}
+                            <p class="release-summary">{r.summary}</p>
+                          {/if}
+                        </div>
+                        <span class="release-age">
+                          <ActivityDate
+                            word="published"
+                            iso={r.publishedAt}
+                            age={age(r.publishedAt)}
+                            tip={formatDateTime(r.publishedAt)}
+                          />
+                        </span>
+                        <span class="release-go" aria-hidden="true">→</span>
+                      </li>
+                    {/each}
+                  </ul>
+                {/if}
+                {#if reply.total > PAGE_SIZES[0]}
+                  <div class="pagination">
+                    <div class="pagination-pages">
+                      <ListPager page={reply.page} {pages} onpage={turnTo} />
+                    </div>
+                    <label class="pagination-size">
+                      Per page
+                      <select
+                        aria-label="Releases per page"
+                        value={perPage}
+                        onchange={(event) => {
+                          perPage = Number(event.currentTarget.value);
+                          turnTo(1);
+                        }}
+                      >
+                        {#each PAGE_SIZES as size (size)}
+                          <option value={size}>{size}</option>
+                        {/each}
+                      </select>
+                    </label>
+                  </div>
+                {/if}
+              {/if}
+            {/if}
+          </div>
+        {/if}
+      </section>
     </div>
-  {/if}
-</section>
+  {/snippet}
+</Tabs>
+<FilterSheet />
 
 <style>
-  h2 {
-    margin: 0;
-    padding: 12px 18px 8px;
-    border-bottom: 1px solid var(--border);
-    color: var(--ink-2);
-    font-size: 0.75rem;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
+  .releases-tab {
+    padding-top: 16px;
   }
-  .section-count {
-    margin-inline-start: 4px;
-    font-variant-numeric: tabular-nums;
+  .see-published {
+    padding-bottom: 1.5rem;
+    text-align: center;
   }
-  .releases-published {
-    border-top: 1px solid var(--border);
+  /* Alone on its line, so it needs a target of its own. */
+  .see-published a {
+    display: inline-block;
+    padding: 4px 8px;
   }
   .note {
     margin: 0;

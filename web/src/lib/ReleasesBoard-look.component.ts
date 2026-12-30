@@ -42,7 +42,11 @@ const details = {
 const snippet = (html: string) =>
   createRawSnippet(() => ({ render: () => html }));
 
-async function open(width: number, scheme: string) {
+// The list the server answers with; a test can change it.
+let answer = () => json(body());
+
+async function show(width: number, scheme: string, tab: string) {
+  history.replaceState(history.state, '', `#${tab}`);
   document.documentElement.dataset.theme = scheme;
   await page.viewport(width, 900);
   await render(ReleasesBoard, {
@@ -52,9 +56,32 @@ async function open(width: number, scheme: string) {
     waitingPending: false,
     onfilters: () => {},
   });
+}
+
+async function open(width: number, scheme: string) {
+  await show(width, scheme, 'published');
   await expect
     .poll(() => document.querySelectorAll('.release-row').length)
     .toBe(LIST.length);
+}
+
+// What a tab's states must pass at every width.
+async function expectSound() {
+  expect(sideways()).toBeLessThanOrEqual(0);
+  const small = [
+    ...document.querySelectorAll<HTMLElement>(
+      '[role="tab"], .board button, .board select, .board input, .see-published a',
+    ),
+  ]
+    .filter((el) => el.checkVisibility())
+    .filter((el) => {
+      const box = el.getBoundingClientRect();
+      return box.width < 24 || box.height < 24;
+    })
+    .map((el) => el.outerHTML.slice(0, 80));
+  expect(small).toEqual([]);
+  const { violations } = await axe.run(document.body, { runOnly: AXE_TAGS });
+  expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
 }
 
 const sideways = () =>
@@ -70,10 +97,11 @@ beforeEach(() => {
   ] as never);
   window.fetch = (async (url: string) => {
     const path = String(url);
-    if (path.startsWith('/api/v1/releases?')) return json(body());
+    if (path.startsWith('/api/v1/releases?')) return answer();
     if (path.startsWith('/api/v1/releases/details')) return json(details);
     return new Promise<Response>(() => {});
   }) as unknown as typeof fetch;
+  answer = () => json(body());
   releasesState.filters = defaultFilters();
   releasesState.waiting = WAITING;
 });
@@ -81,6 +109,7 @@ afterEach(() => {
   resetForgeCapabilities();
   delete document.documentElement.dataset.theme;
   window.fetch = realFetch;
+  history.replaceState(history.state, '', location.pathname);
   // The release dialog is mounted once and stays on the page: only close it.
   for (const open of document.querySelectorAll('dialog[open]'))
     (open as HTMLDialogElement).close();
@@ -112,25 +141,45 @@ const CASES = ['light', 'dark'].flatMap((scheme) =>
 );
 
 test.for(CASES)(
-  '$scheme, $width px: no sideways scroll, targets big enough, axe clean',
+  '$scheme, $width px: Published has no sideways scroll, big targets, clean axe',
   async ({ scheme, width }) => {
     await open(width, scheme);
 
-    expect(sideways()).toBeLessThanOrEqual(0);
-    const small = [
-      ...document.querySelectorAll<HTMLElement>(
-        '.board button, .board select, .board input',
-      ),
-    ]
-      .filter((el) => el.checkVisibility())
-      .filter((el) => {
-        const box = el.getBoundingClientRect();
-        return box.width < 24 || box.height < 24;
-      })
-      .map((el) => el.outerHTML.slice(0, 80));
-    expect(small).toEqual([]);
-    const { violations } = await axe.run(document.body, { runOnly: AXE_TAGS });
-    expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+    await expectSound();
+  },
+);
+
+const EMPTY = 'No release pull requests are open.';
+const STATES = [
+  { state: 'Waiting', tab: 'waiting', expected: 'See published releases' },
+  { state: 'Waiting, filtered to nothing', tab: 'waiting', search: 'zzz' },
+  { state: 'Published, empty', tab: 'published', expected: 'No releases yet.' },
+  {
+    state: 'Published, failed',
+    tab: 'published',
+    expected: 'Could not load the releases',
+  },
+];
+
+test.for(CASES.flatMap((at) => STATES.map((shown) => ({ ...at, ...shown }))))(
+  '$scheme, $width px: $state is sound',
+  async ({ scheme, width, state, tab, search, expected }) => {
+    if (state === 'Waiting') releasesState.waiting = [];
+    if (state === 'Published, empty')
+      answer = () => json(body([], { total: 0, all: 0 }));
+    if (state === 'Published, failed')
+      answer = () =>
+        new Response('{"error":"the store is busy"}', { status: 500 });
+    await show(width, scheme, tab);
+    if (search) await page.getByRole('searchbox').fill(search);
+
+    await expect
+      .poll(() => document.body.textContent)
+      .toContain(expected ?? 'No release matches these filters.');
+    expect(document.body.textContent).not.toContain(
+      state === 'Waiting' ? 'Loading published' : EMPTY,
+    );
+    await expectSound();
   },
 );
 

@@ -9,7 +9,7 @@ import { test } from './server-fixture';
 const PAGES = [
   ['/', 'Main branches'],
   ['/pull-requests.html', 'Pull requests'],
-  ['/releases.html', 'Releases'],
+  ['/releases.html', 'Waiting to ship'],
   ['/bots.html', 'Bots'],
   ['/issues.html', 'Issues'],
   ['/insights.html', 'Insights'],

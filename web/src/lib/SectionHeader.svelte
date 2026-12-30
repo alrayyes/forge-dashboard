@@ -1,10 +1,15 @@
 <script lang="ts" module>
-  // The page's name, for its heading and its tab title.
+  import { releasesState } from "./releases-state.svelte.js";
+
+  // The page's name, for its heading and its tab title. Releases is named by
+  // the tab it shows (#9158).
   export function sectionHeading(view: string): string {
     return view === "issues"
       ? "Issues"
       : view === "releases"
-        ? "Releases"
+        ? releasesState.tab === "published"
+          ? "Published releases"
+          : "Waiting to ship"
         : view === "bots"
           ? "Bots"
           : "Pull requests";

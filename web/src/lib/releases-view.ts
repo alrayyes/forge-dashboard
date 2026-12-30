@@ -7,7 +7,8 @@ import {
 import { isKnownForge } from './forges';
 
 // What the Releases page does with its filters (#8065): what it asks the server
-// for, what the address keeps, and which open release pull requests stay. The
+// for, what the address keeps, which tab it opens, and which open release pull
+// requests stay. The
 // server picks, sorts, pages and counts the published releases.
 
 type ReleaseStatus = 'all' | 'waiting' | 'published' | 'prerelease';
@@ -199,15 +200,36 @@ export function filtersFromAddress(search: string): {
   };
 }
 
-/** A publish date, Latest only and the published statuses leave no open one. */
-export const waitingShown = (f: ReleaseFilters) =>
-  (f.status === 'all' || f.status === 'waiting') &&
-  f.versions === 'all' &&
-  f.published === '';
+export type ReleaseTab = 'waiting' | 'published';
 
-/** A count link's filters leave no published release either. */
-export const publishedShown = (f: ReleaseFilters) =>
-  f.status !== 'waiting' && f.link === '';
+/**
+ * The tab an address opens (#9158). Without a fragment it is an address of the
+ * single list the page once had: one that asks something only a published
+ * release can answer opens Published.
+ */
+export function releaseTab(search: string, hash: string): ReleaseTab {
+  if (hash === '#published') return 'published';
+  if (hash === '#waiting') return 'waiting';
+  const { filters, sort } = filtersFromAddress(search);
+  const published =
+    filters.status === 'published' ||
+    filters.status === 'prerelease' ||
+    filters.versions !== 'all' ||
+    filters.published !== '' ||
+    sort !== 'newest';
+  return published ? 'published' : 'waiting';
+}
+
+/** The filters a tab has a control or a note for; the rest are left unset. */
+export function tabFilters(f: ReleaseFilters, tab: ReleaseTab): ReleaseFilters {
+  if (tab === 'published')
+    return {
+      ...f,
+      status: f.status === 'waiting' ? 'all' : f.status,
+      link: '',
+    };
+  return { ...f, status: 'all', versions: 'all', published: '' };
+}
 
 export type WaitingRow = Partial<FilterRow> & {
   forge: string;
@@ -228,7 +250,7 @@ function linkMatches(row: WaitingRow, link: string): boolean {
  * picks have no say here: only this page's own filters and its link do.
  */
 export function waitingMatches(row: WaitingRow, f: ReleaseFilters): boolean {
-  if (!waitingShown(f) || (f.link && !linkMatches(row, f.link))) return false;
+  if (f.link && !linkMatches(row, f.link)) return false;
   if (f.forge && row.forge !== f.forge) return false;
   const picked = f.repository.toLowerCase();
   if (picked && `${row.forge}:${row.repo}`.toLowerCase() !== picked)

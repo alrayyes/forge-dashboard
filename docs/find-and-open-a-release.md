@@ -1,12 +1,13 @@
 # Find and open a release
 
-**Published** lists what your repositories have released: the tag, the title when
+The **Published** tab of the Releases page lists what your repositories have
+released: the tag, the title when
 it differs from the tag, **Latest** or **Pre-release**, the first line of the
 notes and how long ago it came out, or the date once that's more than 30 days
 back. Click a row, or press Enter on its tag, to
 open the release. Closing it puts you back on the row. The list shows 25 to a
 page, and you can pick 10, 25, 50 or 100. **Sort** orders it by newest or by
-repository, and leaves the waiting rows alone.
+repository.
 
 A new release appears on its own when the forge's webhook reports it. The page
 also reads the list again every minute, and when you come back to the tab, for
@@ -32,27 +33,30 @@ Notes that end with a rule and the line "Released on GitLab as […] on a date b
 
 ## Find a release
 
-The search box takes a repository, a version or a title. Press `/` to
-reach it. **Filters** holds:
+Both tabs have a search box that takes a repository, a version or a title. Press
+`/` to reach it. **Filters** holds, on **Waiting**:
 
-- **Status**: All, Waiting to ship, Published or Pre-release.
+- **Forge**, when you have more than one.
+- **Narrow to**: one repository.
+
+On **Published** it holds:
+
+- **Type**: All, Stable or Pre-release.
 - **Forge**, when you have more than one.
 - **Versions**: All, or **Latest only**.
 - **Narrow to**: one repository, and how recently it was published.
 
-Search, repository and forge apply to both parts. **Latest only**, a publish
-date, **Published** and **Pre-release** are about published releases, so they
-hide the waiting rows. A choice that would leave nothing is dimmed and says why
-when you press it.
+A choice that would leave nothing is dimmed and says why when you press it.
 
-The filters and the sort stay in the page's address, so a link or a reload brings
-them back. They aren't remembered between visits, and nothing you picked on the
-Pull requests page applies here.
+Each tab keeps its own filters while the page is open. The shown tab's filters
+and sort stay in the page's address, so a link or a reload brings them back.
+They aren't remembered between visits, and nothing you picked on the Pull
+requests page applies here.
 
 ## Follow a count from Insights
 
-A count of release pull requests on Insights opens this page with the filters it
-had. A title, repository, author, label, **From** or CI filter only applies to
-release pull requests, so **Published** is hidden and draft ones are left out,
-as they were from the count. A line under the filters says what the link asked
-for. Press **Clear filters** to see every release again.
+A count of release pull requests on Insights opens the **Waiting** tab with the
+filters it had. A title, repository, author, label, **From** or CI filter only
+applies to release pull requests, and draft ones are left out, as they were from
+the count. A line under the filters says what the link asked for. Press **Clear
+filters** to see every waiting release again.

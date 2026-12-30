@@ -85,8 +85,8 @@ The pages:
   its progress and due date. Open ones by due date, an amber edge on the overdue
   and a green one on those with everything closed. Filter by state, due date,
   forge and search. Close or reopen one from its row.
-- **Releases**. Release pull requests waiting to ship, above the releases
-  already published.
+- **Releases**. Two tabs: **Waiting**, the release pull requests waiting to
+  ship, and **Published**, the releases already out.
 - **Release details**. The release notes a release pull request publishes.
 - **Bots**. Dependabot and Renovate pull requests, with a rebase-all action.
 - **Bot details**. A bot pull request, its generated text collapsed.
@@ -150,6 +150,7 @@ the history of `main`.
 | Issues                                   | ![Screenshot of Issues in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/issues-light.png)                                          | ![Screenshot of Issues in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/issues-dark.png)                                          |
 | Milestone details                        | ![Screenshot of Milestone details in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/milestone-dialog-light.png)                     | ![Screenshot of Milestone details in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/milestone-dialog-dark.png)                     |
 | Releases                                 | ![Screenshot of Releases in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/releases-light.png)                                      | ![Screenshot of Releases in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/releases-dark.png)                                      |
+| Published releases                       | ![Screenshot of Published releases in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/releases-published-light.png)                  | ![Screenshot of Published releases in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/releases-published-dark.png)                  |
 | Release details                          | ![Screenshot of Release details in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/release-dialog-light.png)                         | ![Screenshot of Release details in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/release-dialog-dark.png)                         |
 | Bots                                     | ![Screenshot of Bots in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/bots-light.png)                                              | ![Screenshot of Bots in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/bots-dark.png)                                              |
 | Bot details                              | ![Screenshot of Bot details in light mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/bot-dialog-light.png)                                 | ![Screenshot of Bot details in dark mode](https://raw.githubusercontent.com/alrayyes/forge-dashboard/screenshots/bot-dialog-dark.png)                                 |

@@ -1517,11 +1517,12 @@ const PAGES: {
   {
     name: 'releases',
     url: '/releases.html',
-    // Both halves of the page: what waits to ship and the Published list.
-    ready: async (page) => {
-      await rows('#pr-rows .row')(page);
-      await rows('.releases-published .release-row')(page);
-    },
+    ready: rows('#pr-rows .row'),
+  },
+  {
+    name: 'releases-published',
+    url: '/releases.html#published',
+    ready: rows('.releases-published .release-row'),
   },
   { name: 'bots', url: '/bots.html', ready: rows('#pr-rows .row') },
   {

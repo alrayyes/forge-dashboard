@@ -11,6 +11,7 @@ export type ClosableDialog = { requestClose: () => void };
 type BackHistory = {
   readonly state: unknown;
   pushState: (state: unknown, unused: string) => void;
+  replaceState: (state: unknown, unused: string, url: string) => void;
   back: () => void;
 };
 
@@ -20,9 +21,15 @@ const MARK = 'backClosesDialog';
 export function createBackCloser(
   history: BackHistory,
   openDialogs: () => ClosableDialog[],
+  address: () => string,
 ) {
   // True between our own back() and the popstate that answers it.
   let retreating = false;
+  // Filters picked inside a dialog rewrite the address of its entry only, so
+  // leaving it takes that address down to the entry under it.
+  let under: string | undefined; // the address the entry was copied from
+  let shown: string | undefined; // the entry's address as last rewritten
+  let closedAt: string | undefined;
   const marked = () =>
     Boolean((history.state as Record<string, unknown> | null)?.[MARK]);
 
@@ -35,8 +42,11 @@ export function createBackCloser(
     if (retreating) return;
     const open = openDialogs().length > 0;
     if (open && !marked()) {
+      under = address();
+      shown = under;
       history.pushState({ ...(history.state as object), [MARK]: true }, '');
     } else if (!open && marked()) {
+      closedAt = address();
       retreat();
     }
   }
@@ -44,6 +54,10 @@ export function createBackCloser(
   function popped() {
     if (retreating) {
       retreating = false;
+      if (closedAt !== undefined) {
+        history.replaceState(history.state, '', closedAt);
+        closedAt = undefined;
+      }
       sync();
       return;
     }
@@ -54,11 +68,21 @@ export function createBackCloser(
       return;
     }
     if (!top) return;
+    // Back from the entry to the one under it: a move anywhere else keeps its
+    // own address.
+    if (shown !== undefined && shown !== under && address() === under) {
+      history.replaceState(history.state, '', shown);
+    }
     top.requestClose();
     sync();
   }
 
-  return { sync, popped };
+  // The page rewrote an address. There is no event for it.
+  function rewritten() {
+    if (marked()) shown = address();
+  }
+
+  return { sync, popped, rewritten };
 }
 
 // What Escape does: the dialog may refuse by cancelling `cancel`.
@@ -74,6 +98,10 @@ function asEscape(dialog: HTMLDialogElement): ClosableDialog {
 
 // Watches every modal dialog on the page, so a new one needs no wiring.
 // Returns what stops watching.
+//
+// Call it before any page is set up: popstate listeners on the window run in
+// the order they were added, and this one has to put the address right before
+// a page reads it.
 export function backClosesDialogs(win: Window & typeof globalThis): () => void {
   if ('CloseWatcher' in win) return () => {};
 
@@ -88,7 +116,7 @@ export function backClosesDialogs(win: Window & typeof globalThis): () => void {
     ];
     return open.map(asEscape);
   };
-  const closer = createBackCloser(win.history, read);
+  const closer = createBackCloser(win.history, read, () => win.location.href);
   const observer = new win.MutationObserver(closer.sync);
   observer.observe(win.document.body, {
     subtree: true,
@@ -96,10 +124,19 @@ export function backClosesDialogs(win: Window & typeof globalThis): () => void {
     attributeFilter: ['open'],
   });
   win.addEventListener('popstate', closer.popped);
-  closer.sync();
+  const { history } = win;
+  const replace = history.replaceState;
+  history.replaceState = (...args) => {
+    replace.apply(history, args);
+    closer.rewritten();
+  };
+  // Not during the page's own setup: an entry left by a reload goes back.
+  const first = win.setTimeout(closer.sync);
 
   return () => {
+    win.clearTimeout(first);
     observer.disconnect();
     win.removeEventListener('popstate', closer.popped);
+    history.replaceState = replace;
   };
 }

@@ -115,6 +115,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   localStorage.clear();
   sessionStorage.clear();
+  history.replaceState(history.state, '', location.pathname);
   releasePackages.list = [];
   resetForgeCapabilities();
 });
@@ -151,6 +152,7 @@ test('a package published while the stream was away gets its pill when it opens 
 
 test('Refresh now reads the published releases again, Live updates off too', async () => {
   await open();
+  await page.getByRole('tab', { name: 'Published' }).click();
   await expect.poll(() => releaseReads).toBe(1);
   await page.getByRole('switch', { name: 'Live updates' }).click();
 

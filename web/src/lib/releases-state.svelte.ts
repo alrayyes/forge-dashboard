@@ -1,4 +1,4 @@
-// What the Releases page's header and filters share with the board that draws
+// What the Releases page's header, title and filters share with the board that draws
 // its open release pull requests (#8065): ReleasesBoard.svelte writes the
 // filters and reads the rows, the pull request board reads the one and writes
 // the other.
@@ -6,15 +6,25 @@
 import {
   defaultFilters,
   type ReleaseFilters,
+  type ReleaseTab,
   type WaitingRow,
   waitingMatches,
 } from './releases-view';
 
 let filters = $state.raw<ReleaseFilters>(defaultFilters());
 let waiting = $state.raw<readonly WaitingRow[]>([]);
+let tab = $state<ReleaseTab>('waiting');
 const refreshed = new Set<() => void>();
 
 export const releasesState = {
+  /** The tab shown, which names the page. */
+  get tab() {
+    return tab;
+  },
+  set tab(next: ReleaseTab) {
+    tab = next;
+  },
+  /** The Waiting tab's filters. */
   get filters() {
     return filters;
   },
