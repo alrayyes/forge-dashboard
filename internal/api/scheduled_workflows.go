@@ -107,8 +107,8 @@ func addScheduledWorkflowsTool(server *mcp.Server, deps Deps) {
 			"state disabledInactivity is GitHub turning a schedule off after 60 days " +
 			"without activity in the repository, which someone has to undo on GitHub; " +
 			"disabledManually and disabledFork were turned off by hand or in a fork. " +
-			"missed is set when a run has been due for over two hours " +
-			"and none started: lastRunAt (null if never), firstDueAt and dueCount " +
+			"missed is set when a run has been due for over 24 hours on GitHub, " +
+			"which starts them late, or two on Forgejo, and none started: lastRunAt (null if never), firstDueAt and dueCount " +
 			"(at most 1000), as of lastRunReadAt. Forgejo doesn't say whether a " +
 			"workflow is turned off (state unknown), so a missed one there may be. " +
 			"A missed workflow, or one with no scheduled run yet, has runByHand: whether " +

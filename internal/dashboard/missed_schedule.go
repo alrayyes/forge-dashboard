@@ -8,8 +8,14 @@ import (
 )
 
 const (
-	// missedAfter is how late a run may be: both forges start some late.
-	missedAfter = 2 * time.Hour
+	// gitHubMissedAfter is how late a GitHub run may be. GitHub starts
+	// scheduled runs hours late and drops some (#9149): daily schedules were
+	// seen starting up to nine hours late, and quarter-hourly ones every four
+	// to nine hours.
+	gitHubMissedAfter = 24 * time.Hour
+	// forgejoMissedAfter is the same for Forgejo, whose own scheduler is
+	// punctual.
+	forgejoMissedAfter = 2 * time.Hour
 	// missedDueLimit is where the counting of due times stops.
 	missedDueLimit = 1000
 )
@@ -35,6 +41,14 @@ func CronDialect(forge Forge) cronschedule.Dialect {
 	return cronschedule.GitHub
 }
 
+func missedAfter(forge Forge) time.Duration {
+	if forge == ForgeForgejo {
+		return forgejoMissedAfter
+	}
+
+	return gitHubMissedAfter
+}
+
 // Missed says a schedule has stopped starting runs, nil when it hasn't or that
 // can't be told. Due times are counted up to the last read of the run, not up
 // to now: a run made after that read would not be known about.
@@ -58,7 +72,7 @@ func (s StoredSchedule) Missed() *MissedSchedule {
 		}
 	}
 	due, ok := s.dueBetween(from, s.RunReadAt)
-	if !ok || len(due) == 0 || s.RunReadAt.Sub(due[0]) <= missedAfter {
+	if !ok || len(due) == 0 || s.RunReadAt.Sub(due[0]) <= missedAfter(s.Forge) {
 		return nil
 	}
 	// A run newer than any read, finished since the schedule fell due, was
