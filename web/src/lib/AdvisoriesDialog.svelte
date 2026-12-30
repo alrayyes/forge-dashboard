@@ -115,6 +115,8 @@
   // The vulnerability report whose own page is open, by id.
   let openedReport = $state<string | null>(null);
   let html = $state<Record<string, string>>({});
+  // Why a description could not be drawn, by advisory.
+  let failed = $state<Record<string, string>>({});
   // The list's scroll position, put back when the way back from a detail lands.
   let scrolled = 0;
   // Only the newest request may draw.
@@ -184,6 +186,7 @@
     selected = null;
     opening++;
     html = {};
+    failed = {};
     list = null;
     older = "";
     refreshing = false;
@@ -370,16 +373,36 @@
     if (body) body.scrollTop = 0;
     // The Back button is first in the tab order; the keyboard starts there.
     dialog.querySelector<HTMLElement>(".adv-back")?.focus();
+    if (html[keyOf(item)] === undefined) await describe(item);
+  }
+
+  // A failure is kept apart from the drawn text, so the next try asks again.
+  async function describe(item: AdvisoryItem) {
+    if (!item.description) return;
     const key = keyOf(item);
-    if (item.description && html[key] === undefined) {
-      const mine = opening;
-      const text = await renderMarkdown(item.description, {
-        underHeading: true,
-      }).catch(() => "");
+    const mine = opening;
+    delete failed[key];
+    let text: string;
+    try {
+      text = await renderMarkdown(item.description, { underHeading: true });
+    } catch (error) {
       // The dialog may have closed, or opened on another repo, meanwhile.
-      if (mine !== opening) return;
-      html[key] = text;
+      if (mine === opening)
+        failed[key] = error instanceof Error ? error.message : String(error);
+      return;
     }
+    if (mine === opening) html[key] = text;
+  }
+
+  // Try again goes with the message, so focus moves to the text it brought.
+  async function retryDescription(item: AdvisoryItem) {
+    await describe(item);
+    await tick();
+    const lost =
+      document.activeElement === document.body ||
+      document.activeElement === dialog;
+    if (lost && selected === keyOf(item))
+      dialog.querySelector<HTMLElement>(".adv-description")?.focus();
   }
 
   async function showReport(item: VulnerabilityReport) {
@@ -961,11 +984,38 @@
   </dl>
   {#if item.description}
     <h3 class="adv-h3">Description</h3>
-    {#if html[keyOf(item)]}
-      <div class="markdown adv-description" {@attach fromAction(highlightCode)}>
+    {#if html[keyOf(item)] !== undefined}
+      <div
+        class="markdown adv-description"
+        tabindex="-1"
+        {@attach fromAction(highlightCode)}
+      >
         <!-- nosemgrep: svelte-at-html -- html holds only renderMarkdown() output: markdown-it with raw HTML narrowed to an allow-list and rebuilt as tokens, the image rule off and non-http(s)/mailto links turned to text, never raw forge text -->
         {@html html[keyOf(item)]}
       </div>
+    {:else if failed[keyOf(item)] !== undefined}
+      <p class="adv-status adv-error" role="alert">
+        Couldn't show the description.
+      </p>
+      {#snippet descriptionRetry()}
+        <button
+          type="button"
+          class="adv-ghost"
+          data-testid="advisory-description-retry"
+          onclick={() => retryDescription(item)}
+        >
+          Try again
+        </button>
+      {/snippet}
+      <LoadFailureActions
+        failure={{
+          error: `Couldn't show the description: ${failed[keyOf(item)]}`,
+          forge: forgeName,
+          repository: target?.fullName,
+          branch: target?.branch,
+        }}
+        retry={descriptionRetry}
+      />
     {:else}
       <p class="adv-status">Loading the description&hellip;</p>
     {/if}
@@ -1356,6 +1406,10 @@
     overflow-wrap: anywhere;
   }
   /* The sizes the written levels had before they moved down (#6184). */
+  .adv-description:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
   .adv-description :global(.md-h1) {
     font-size: 2em;
     margin: 0.67em 0;
