@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/github"
@@ -20,7 +21,7 @@ func labelledIssue(number int) map[string]any {
 	return n
 }
 
-// Deleting a label or a milestone moves no issue's updatedAt, so a full pass
+// Deleting a label or a milestone may move no issue's updatedAt, so a full pass
 // has to ask for every open issue, not only the changed ones (#9215).
 func TestFetch_FullPass_DropsADeletedLabelAndMilestone(t *testing.T) {
 	t.Parallel()
@@ -90,4 +91,89 @@ func TestFetch_FullPass_AFailedReadOfALongListKeepsItsRows(t *testing.T) {
 	result := client.Fetch(t.Context())
 
 	assert.Len(t, result.Issues, 2)
+}
+
+// A full pass whose read of a long list fails shows the rows it had, but the
+// repository stays unread: the next since-filtered read still has to report
+// an edit made to an older issue before that pass.
+func TestFetch_FullPass_AFailedReadOfALongListIsAskedAgain(t *testing.T) {
+	t.Parallel()
+
+	var failing atomic.Bool
+	var editedAt atomic.Pointer[time.Time]
+	mux := http.NewServeMux()
+	mux.HandleFunc("/graphql", func(w http.ResponseWriter, r *http.Request) {
+		body := readGraphQLRequest(t, r)
+		if _, single := body.Variables["owner"]; single {
+			if failing.Load() {
+				w.WriteHeader(http.StatusInternalServerError)
+
+				return
+			}
+			writeJSON(t, w, map[string]any{"data": map[string]any{"repository": map[string]any{
+				"pullRequests": map[string]any{"nodes": []map[string]any{}},
+				"issues":       map[string]any{"nodes": []map[string]any{issueNode(1, "newest"), issueNode(2, "older")}},
+			}}})
+
+			return
+		}
+		// Unfiltered, the page holds only the newest of the two. Filtered,
+		// it holds the older one if it changed since.
+		nodes := []map[string]any{issueNode(1, "newest")}
+		if raw, ok := body.Variables["since"].(string); ok {
+			nodes = []map[string]any{}
+			since, err := time.Parse(time.RFC3339Nano, raw)
+			assert.NoError(t, err)
+			if at := editedAt.Load(); at != nil && !at.Before(since) {
+				nodes = append(nodes, issueNode(2, "edited"))
+			}
+		}
+		writeJSON(t, w, reposPage(repoNodeWithIssues("a", 2, nodes)))
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	client := github.NewClient("test-token", srv.URL)
+	require.Len(t, client.Fetch(t.Context()).Issues, 2)
+
+	now := time.Now().UTC()
+	editedAt.Store(&now)
+	// since is sent in whole seconds, so the failed pass must start in a
+	// later one than the edit.
+	time.Sleep(1100 * time.Millisecond)
+	failing.Store(true)
+	assert.ElementsMatch(t, []string{"newest", "older"}, issueTitles(client.Fetch(t.Context()).Issues))
+	failing.Store(false)
+
+	result := client.Fetch(dashboard.WithIncremental(t.Context()))
+
+	assert.ElementsMatch(t, []string{"newest", "edited"}, issueTitles(result.Issues))
+}
+
+// With a webhook, a repository the probe says is unchanged is skipped. One
+// whose full read failed is fetched again all the same.
+func TestFetch_FullPass_AFailedReadOfALongListIsNotSkippedNextTime(t *testing.T) {
+	t.Parallel()
+
+	s := newIncrementalServer(t, "a")
+	s.longList = true
+	client := s.client()
+	client.Fetch(t.Context())
+	s.failSingle.Store(true)
+	require.Len(t, client.Fetch(t.Context()).Issues, 2)
+	s.reset()
+
+	result := client.Fetch(dashboard.WithIncremental(t.Context()))
+
+	assert.Empty(t, result.Unchanged)
+	assert.Equal(t, 1, s.listings, "every repo is to be read, so the account-wide query")
+}
+
+func issueTitles(issues []dashboard.Issue) []string {
+	titles := make([]string, 0, len(issues))
+	for _, i := range issues {
+		titles = append(titles, i.Title)
+	}
+
+	return titles
 }

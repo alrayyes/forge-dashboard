@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -45,6 +46,10 @@ type incrementalServer struct {
 	sinces     []any  // the since variable of each batch
 	onSingle   func() // runs before a read of one repo is answered
 	onListing  func() // runs before the account-wide listing is answered
+	// longList lists each repo with two open issues on a page holding one, so
+	// it is read on its own; failSingle makes that read fail.
+	longList   bool
+	failSingle atomic.Bool
 }
 
 func newIncrementalServer(t *testing.T, repos ...string) *incrementalServer {
@@ -89,6 +94,15 @@ func (s *incrementalServer) hooks(w http.ResponseWriter, r *http.Request) {
 	}})
 }
 
+// listedNode is one repo in the account-wide listing.
+func (s *incrementalServer) listedNode(name string) map[string]any {
+	if s.longList {
+		return repoNodeWithIssues(name, 2, []map[string]any{issueNode(1, "first")})
+	}
+
+	return repoNodeWithIssues(name, 0, nil)
+}
+
 func (s *incrementalServer) graphql(w http.ResponseWriter, r *http.Request) {
 	body := readGraphQLRequest(s.t, r)
 	s.mu.Lock()
@@ -111,7 +125,7 @@ func (s *incrementalServer) graphql(w http.ResponseWriter, r *http.Request) {
 		s.listings++
 		var nodes []map[string]any
 		for name := range s.pushedAt {
-			nodes = append(nodes, repoNodeWithIssues(name, 0, nil))
+			nodes = append(nodes, s.listedNode(name))
 		}
 		writeJSON(s.t, w, reposPage(nodes...))
 	default:
@@ -153,6 +167,19 @@ func (s *incrementalServer) route(w http.ResponseWriter, r *http.Request) {
 	assert.NoError(s.t, json.Unmarshal(raw, &body))
 	if s.onListing != nil && strings.Contains(body.Query, "repositories(") && !strings.Contains(body.Query, "pushedAt") {
 		s.onListing()
+	}
+	if _, one := body.Variables["owner"]; one && s.longList {
+		if s.failSingle.Load() {
+			w.WriteHeader(http.StatusInternalServerError)
+
+			return
+		}
+		writeJSON(s.t, w, map[string]any{"data": map[string]any{"repository": map[string]any{
+			"pullRequests": map[string]any{"nodes": []map[string]any{}},
+			"issues":       map[string]any{"nodes": []map[string]any{issueNode(1, "first"), issueNode(2, "second")}},
+		}}})
+
+		return
 	}
 	if _, one := body.Variables["owner"]; !one || s.onSingle == nil {
 		s.graphql(w, r)
