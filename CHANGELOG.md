@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.63.0](https://github.com/alrayyes/forge-dashboard/compare/v26.62.0...v26.63.0) (2026-12-30)
+
+
+### Features
+
+* **web:** say on the row why Auto-update is on ([#9178](https://github.com/alrayyes/forge-dashboard/issues/9178)) ([5f0ac6a](https://github.com/alrayyes/forge-dashboard/commit/5f0ac6a8dd2853c5d2fe51c79a982c32fcf08b72))
+
 ## [26.62.0](https://github.com/alrayyes/forge-dashboard/compare/v26.61.0...v26.62.0) (2026-12-30)
 
 
