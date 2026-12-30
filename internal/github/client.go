@@ -1798,6 +1798,7 @@ func refusesRunAsItIs(message string) bool {
 	message = strings.ToLower(message)
 
 	return strings.Contains(message, "workflow run is already running") ||
+		strings.Contains(message, "workflow is already running") ||
 		strings.Contains(message, "created over a month ago")
 }
 

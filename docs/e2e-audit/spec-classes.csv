@@ -263,7 +263,6 @@ refresh-interval.spec.ts,1.215,3,1,C,,0.8
 refresh-on-show.spec.ts,3.987,2,1,A,,2.0
 refresh-queue-focus.spec.ts,4.653,2,2,A,,0.0
 refs-issues-filter.spec.ts,33.95,5,1,C,,27.2
-refs-pills.spec.ts,4.308,8,6,A,,1.1
 related-band.spec.ts,20.668,22,9,C,web/src/lib/related-band.test.ts;RelatedBand.stories.svelte (proven),12.2
 release-pr-behind.spec.ts,0.979,1,1,A,,0.0
 releases-page.spec.ts,3.877,6,2,C,,2.6
