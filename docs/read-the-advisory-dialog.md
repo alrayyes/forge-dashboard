@@ -41,15 +41,15 @@ Pick a row to read its detail:
 - the description, with **Try again** if it fails, and the references.
 
 **Back to alerts** returns to the same list, scroll position and row.
-**Open on GitHub** goes to the alert. Escape or the close button closes it,
-returning focus to the pill.
+**Open on GitHub** goes to the alert. Escape or the close button closes the
+dialog, returning focus to the pill.
 
 ## How fresh it is
 
-Each list is kept for 15 minutes. The dialog opens at once on that
-list. Only an aged-out list, or **Refresh**, reads the forge again.
+Each list is kept for 15 minutes. The dialog opens at once on it. Only an
+aged-out list, or **Refresh**, reads the forge again.
 
-**Refresh** leaves the list on show while it reads. If the read fails or hits a
+**Refresh** leaves the list on show while it reads. If it fails or hits a
 rate limit, the last good list stays, and a line above it says it couldn't
 refresh and when that list was read.
 

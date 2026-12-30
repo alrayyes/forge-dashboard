@@ -117,6 +117,8 @@
   let html = $state<Record<string, string>>({});
   // Why a description could not be drawn, by advisory.
   let failed = $state<Record<string, string>>({});
+  // The text each description was last drawn from, or is being drawn from.
+  let sources: Record<string, string> = {};
   // The list's scroll position, put back when the way back from a detail lands.
   let scrolled = 0;
   // Only the newest request may draw.
@@ -187,6 +189,7 @@
     opening++;
     html = {};
     failed = {};
+    sources = {};
     list = null;
     older = "";
     refreshing = false;
@@ -346,6 +349,15 @@
     const offset = anchor ? anchor.getBoundingClientRect().top - edge : 0;
     list = next;
     await tick();
+    // The open advisory's description may be new or changed.
+    const open = next.advisories.find((i) => keyOf(i) === selected);
+    if (open && sources[keyOf(open)] !== open.description) {
+      // Focus on a link in the old text would be lost with it.
+      const held = body
+        ?.querySelector(".adv-description")
+        ?.contains(document.activeElement);
+      void (held ? describeKeepingFocus(open) : describe(open));
+    }
     if (!body || key === undefined) return;
     const same = body.querySelector<HTMLElement>(`[data-key="${key}"]`);
     if (same)
@@ -373,29 +385,38 @@
     if (body) body.scrollTop = 0;
     // The Back button is first in the tab order; the keyboard starts there.
     dialog.querySelector<HTMLElement>(".adv-back")?.focus();
-    if (html[keyOf(item)] === undefined) await describe(item);
+    await describe(item);
   }
 
-  // A failure is kept apart from the drawn text, so the next try asks again.
+  // Draws a description unless the same text is drawn or on its way already. A
+  // failure is kept apart from the drawn text, so the next try asks again.
   async function describe(item: AdvisoryItem) {
     if (!item.description) return;
     const key = keyOf(item);
+    const source = item.description;
+    if (sources[key] === source && failed[key] === undefined) return;
+    sources[key] = source;
     const mine = opening;
     delete failed[key];
+    // The dialog may have closed or opened on another repo meanwhile, or a
+    // refresh brought newer text.
+    const stale = () => mine !== opening || sources[key] !== source;
     let text: string;
     try {
-      text = await renderMarkdown(item.description, { underHeading: true });
+      text = await renderMarkdown(source, { underHeading: true });
     } catch (error) {
-      // The dialog may have closed, or opened on another repo, meanwhile.
-      if (mine === opening)
-        failed[key] = error instanceof Error ? error.message : String(error);
+      if (stale()) return;
+      // Older text must not pass for the current one.
+      delete html[key];
+      failed[key] = error instanceof Error ? error.message : String(error);
       return;
     }
-    if (mine === opening) html[key] = text;
+    if (!stale()) html[key] = text;
   }
 
-  // Try again goes with the message, so focus moves to the text it brought.
-  async function retryDescription(item: AdvisoryItem) {
+  // What held focus is replaced by the text it brings (Try again, or a link
+  // in the old text), so focus moves to the description.
+  async function describeKeepingFocus(item: AdvisoryItem) {
     await describe(item);
     await tick();
     const lost =
@@ -1002,7 +1023,7 @@
           type="button"
           class="adv-ghost"
           data-testid="advisory-description-retry"
-          onclick={() => retryDescription(item)}
+          onclick={() => describeKeepingFocus(item)}
         >
           Try again
         </button>
@@ -1405,11 +1426,11 @@
     background: var(--surface-sunken);
     overflow-wrap: anywhere;
   }
-  /* The sizes the written levels had before they moved down (#6184). */
   .adv-description:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
+  /* The sizes the written levels had before they moved down (#6184). */
   .adv-description :global(.md-h1) {
     font-size: 2em;
     margin: 0.67em 0;
