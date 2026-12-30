@@ -31,8 +31,11 @@ type closedItem[T any] interface {
 // closedLedger is what closed inside ClosedIssueWindow, issues or pull
 // requests, with where each forge's next read starts.
 type closedLedger[T closedItem[T]] struct {
-	mu      sync.Mutex
-	items   map[closedKey]T
+	mu    sync.Mutex
+	items map[closedKey]T
+	// gone is when each thing that left its repository was said to, so a read
+	// that was already running does not bring it back.
+	gone    map[closedKey]time.Time
 	cursor  map[Forge]time.Time
 	filling map[Forge]bool
 	// read is the repositories whose whole window was read, by forge.
@@ -61,6 +64,9 @@ func (c *closedLedger[T]) Record(items ...T) {
 // keep holds an item unless a later close of it is held.
 func (c *closedLedger[T]) keep(item T) bool {
 	key := item.key()
+	if _, ok := c.gone[key]; ok {
+		return false
+	}
 	if held, ok := c.items[key]; ok && held.closedTime().After(item.closedTime()) {
 		return false
 	}
@@ -116,6 +122,7 @@ func (c *closedLedger[T]) IsFilling() bool {
 func (c *closedLedger[T]) init() {
 	if c.items == nil {
 		c.items = map[closedKey]T{}
+		c.gone = map[closedKey]time.Time{}
 		c.cursor = map[Forge]time.Time{}
 		c.filling = map[Forge]bool{}
 		c.read = map[Forge]map[string]bool{}
@@ -174,6 +181,17 @@ func (c *closedLedger[T]) Reopened(forge Forge, repo string, number int) {
 	delete(c.items, closedKey{forge, repo, number})
 }
 
+// remove drops one that was deleted or transferred away at the given time, and
+// keeps it from being recorded again.
+func (c *closedLedger[T]) remove(key closedKey, at time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	c.init()
+	c.gone[key] = at
+	delete(c.items, key)
+}
+
 // Since is the time to read a forge's closes from: the latest close or fill it
 // has seen. ok is false when nothing was read for it yet, which asks for the
 // whole window. A cursor older than the window is held at the window's edge,
@@ -212,6 +230,11 @@ func (c *closedLedger[T]) prune(now time.Time) {
 	for key, item := range c.items {
 		if item.closedTime().Before(edge) {
 			delete(c.items, key)
+		}
+	}
+	for key, at := range c.gone {
+		if at.Before(edge) {
+			delete(c.gone, key)
 		}
 	}
 }

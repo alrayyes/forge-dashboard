@@ -18,6 +18,14 @@ A status from CI outside Actions has no event either. The dashboard polls it
 while CI is pending, failed or cancelled. See [Which events the webhook listens
 for](which-events-the-webhook-listens-for.md).
 
+## Deleted issues and pull requests
+
+Delete or transfer a closed issue on GitHub and it leaves the Insights page and
+the closed lists. Forgejo sends no event for a deleted issue or pull request,
+and the dashboard only reads what changed since its last read. A closed one you
+delete there stays listed until 90 days after it closed, or until the server
+restarts.
+
 ## Features Forgejo lacks
 
 | Forgejo has no                         | What you notice                                                                         | What to do                                                                                                                            |

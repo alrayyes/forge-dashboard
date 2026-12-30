@@ -26,7 +26,7 @@ const maxWebhookBodyBytes = 5 << 20 // 5 MiB
 // handleGitHubWebhook verifies a GitHub repository webhook delivery
 // against its signature header and triggers an immediate refresh when
 // webhookToken matches. The headers are read by the github adapter.
-func handleGitHubWebhook(appCtx context.Context, store *settings.Store, service *dashboard.Service, warmUp func(context.Context), installations *installationHandler, events EventRecorder, closedPulls *dashboard.ClosedPullRequests, scheduled dashboard.ScheduledRunRecorder, approvals dashboard.ApprovalRecorder, reported chan<- struct{}, ownLogin func(context.Context) string) http.HandlerFunc {
+func handleGitHubWebhook(appCtx context.Context, store *settings.Store, service *dashboard.Service, warmUp func(context.Context), installations *installationHandler, events EventRecorder, closedPulls *dashboard.ClosedPullRequests, closedIssues *dashboard.ClosedIssues, scheduled dashboard.ScheduledRunRecorder, approvals dashboard.ApprovalRecorder, reported chan<- struct{}, ownLogin func(context.Context) string) http.HandlerFunc {
 	// Who the viewer is, is only known here, past what the adapter reads.
 	read := func(h http.Header, body []byte) dashboard.Delivery {
 		d := github.ReadDelivery(h, body)
@@ -38,7 +38,8 @@ func handleGitHubWebhook(appCtx context.Context, store *settings.Store, service 
 	}
 
 	return handleWebhook(appCtx, store, service, warmUp, dashboard.ForgeGitHub,
-		github.WebhookSignature, github.WebhookDelivery, read, installations, events, closedPulls, scheduled, approvals, reported, nil)
+		github.WebhookSignature, github.WebhookDelivery, read, installations, events, closedPulls, scheduled, approvals, reported,
+		func(d dashboard.Delivery) { closedIssues.ApplyDelivery(d.Change) })
 }
 
 // quietOwnQueueExit marks a removal from the merge queue the viewer made

@@ -59,6 +59,17 @@ func (i ClosedIssue) withLabels() ClosedIssue {
 	return i
 }
 
+// ApplyDelivery drops the issue a webhook delivery says was deleted or
+// transferred away. A nil ledger or change does nothing.
+func (c *ClosedIssues) ApplyDelivery(change *RepoChange) {
+	if c == nil || change == nil {
+		return
+	}
+	if it := change.Item; it != nil && it.Gone && it.Row == ItemIssueRow {
+		c.remove(closedKey{change.Forge, change.Repo, it.Number}, time.Now())
+	}
+}
+
 // DropReopened drops each held issue that is open now and was updated after
 // it closed: the update is the reopening, or later.
 func (c *ClosedIssues) DropReopened(open []Issue) {
