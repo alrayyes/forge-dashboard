@@ -28,5 +28,12 @@ neither does anything on Forgejo.
 
 ## The CI pill
 
-A line about a pull request shows its CI pill. Press it to open the checks. A
-pull request the board has no checks for gets none.
+A line about a pull request or a default branch shows the same CI pill as its
+row on **Pull requests** or **Branches**, so a running pipeline reads "Running".
+Press it to open the checks.
+
+That covers approvals, mentions, assignments, review requests, failed
+deployments, failed and missed scheduled runs, and turned-off schedules. A
+branch line shows how the default branch stands now, which can be "Passed"
+beside an older scheduled run that failed. A line with no pipeline behind it has
+no pill, and neither do the other kinds of line.

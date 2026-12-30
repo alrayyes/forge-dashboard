@@ -4,6 +4,7 @@ import { render } from 'vitest-browser-svelte';
 import generated from '../../../tests/generated/forge-capabilities.json';
 import { mockFeed } from '../../.storybook/mock-feed';
 import Branches from '../routes/(app)/+page.svelte';
+import NeedsYou from '../routes/(app)/needs-you/+page.svelte';
 import Dashboard from './Dashboard.svelte';
 import {
   resetDashboardRead,
@@ -262,6 +263,62 @@ test('the Main branches dialog offers it too, with no allowed-actions list to as
       document.querySelector('[data-testid="main-branch-row"]') as HTMLElement,
     )
     .getByRole('button', { name: /^(Running|Queued|Pending)\b/i })
+    .first()
+    .click();
+
+  await expect
+    .element(page.getByRole('button', { name: 'Cancel run…' }))
+    .toBeVisible();
+});
+
+test('a default branch line on Needs you offers Cancel run from its pill', async () => {
+  window.fetch = ((input: RequestInfo | URL) => {
+    const path = new URL(String(input), window.location.origin).pathname;
+    if (path === '/api/v1/main-branches')
+      return Promise.resolve(
+        json({
+          generatedAt: now,
+          forges: [forge],
+          branches: [
+            {
+              forge: 'github',
+              fullName: 'acme/target',
+              url: 'https://example.com/acme/target',
+              branch: 'main',
+              status: 'running',
+              checks: { passed: 1, running: 2, waiting: 0, failed: 0 },
+              commit: {
+                sha: 'd98f3c2',
+                subject: 'fix: a change',
+                author: 'somebody',
+                committedAt: now,
+              },
+              failingJobs: [],
+              finishedAt: null,
+              durationSeconds: null,
+              runUrl: '',
+              staleSince: null,
+              scheduledFailures: [
+                {
+                  workflow: 'nightly.yml',
+                  name: 'Nightly tests',
+                  url: 'https://example.com/r/9',
+                  commit: 'd98f3c2',
+                  finishedAt: now,
+                  hideId: 'nightly-1',
+                },
+              ],
+            },
+          ],
+        }),
+      );
+    return Promise.resolve(json({ error: 'not stubbed' }, 404));
+  }) as typeof fetch;
+  await page.viewport(1280, 900);
+  await render(NeedsYou);
+  restore = mockFeed(() => ({ checks: RUNNING }));
+  await page
+    .getByRole('button', { name: /^Running/ })
     .first()
     .click();
 
