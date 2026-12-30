@@ -12,11 +12,17 @@ See [Which events the webhook listens for](which-events-the-webhook-listens-for.
 
 Forgejo has no commit status event, so there's nothing to add to the hook.
 While the pull request's CI is pending, failed or cancelled, the dashboard looks
-for the status itself. It starts every `CI_POLL_INTERVAL` and backs off while
-nothing changes: up to 15 minutes for pending CI, and up to 5 for failed or
-cancelled CI, which it only checks while someone's using the dashboard. It
-doesn't back off while an Actions job is still waiting or running, unless many
-repositories have one at once. A new
+for the status itself, every `CI_POLL_INTERVAL` to start with.
+
+A pending pull request with a job still waiting or running doesn't back
+off while someone's using the dashboard. With up to ten repositories like that,
+a change shows within about one interval (a minute by default). With more, they
+take turns: 20 repositories are read every second interval, 100 every tenth, and
+none less often than every 15 minutes.
+
+Otherwise it backs off while nothing changes: up to 15 minutes for pending CI,
+such as a status from outside with no job behind it, and up to 5 for failed or
+cancelled CI, which it only checks while someone's using the dashboard. A new
 status on a pull request that's already green waits for the next refresh.
 
 ## The forge shows the delivery failing
