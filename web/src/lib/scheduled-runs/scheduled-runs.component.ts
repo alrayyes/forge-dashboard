@@ -987,7 +987,11 @@ test.each([
     runButton()?.click();
     await expect.poll(() => posts.length).toBe(1);
     drawer()?.close();
-    await expect.poll(() => drawer()).toBe(null);
+    // `close()` drops `open` at once, but the drawer is only unmounted by the
+    // close event that follows. A real answer arrives long after that.
+    await expect
+      .poll(() => document.querySelector('.pipeline-dialog'))
+      .toBe(null);
     await expect.poll(() => flat(action())).toContain('Starting…');
     expect(action()?.getAttribute('aria-disabled')).toBe('true');
     action()?.click();
