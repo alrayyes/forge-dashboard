@@ -33,6 +33,13 @@ const sameRun = (a: DeploymentRow, b: DeploymentRow) =>
   a.deployment.fullSha === b.deployment.fullSha &&
   a.deployment.at === b.deployment.at;
 
+// Past asking about: under way, or over.
+const PAST = new Set<DeploymentRow['state']>(['running', 'deployed', 'failed']);
+
+// A refusal is about one attempt, and goes once the row is past it.
+const movedOn = (refused: DeploymentRow, row: DeploymentRow) =>
+  PAST.has(row.state) || !sameRun(refused, row);
+
 async function focusIn(row: Element | null, selector: string) {
   await tick();
   row?.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
@@ -42,6 +49,8 @@ export class RowApprovals {
   #flows = new SvelteMap<string, ApprovalFlow>();
   // The rows a send is out for, as they were when it left.
   #sending = new SvelteMap<string, DeploymentRow>();
+  // The attempt each row's last refusal was about.
+  #refused = new SvelteMap<string, DeploymentRow>();
   /** What the last approval did, for the tab's live region. */
   said = $state('');
 
@@ -56,6 +65,14 @@ export class RowApprovals {
     if (before && sameRun(before, row)) return before;
     const kept: DeploymentRow = { ...row, state: 'approval' };
     return isApproved(kept) ? kept : row;
+  }
+
+  // Whether a flow has nothing left to put on its row. A refusal stays while
+  // its attempt does, though the row can't be approved any more.
+  #spent(flow: ApprovalFlow, row: DeploymentRow, held: boolean) {
+    const refused = this.#refused.get(row.key);
+    if (flow.failure) return !refused || movedOn(refused, row);
+    return !(held || flow.question || flow.withdrawn || flow.sending);
   }
 
   flowOf(row: DeploymentRow) {
@@ -95,6 +112,7 @@ export class RowApprovals {
     for (const other of covered) this.#sending.delete(other.key);
     flow.settle(sent.failure);
     if (sent.failure) {
+      this.#refused.set(row.key, row);
       void focusIn(item, '.dep-approve');
       return;
     }
@@ -124,10 +142,8 @@ export class RowApprovals {
       const row = rows.find((r) => r.key === key);
       const held = row && !isApproved(row) ? heldRunOf(row) : null;
       flow.sync(held ? [held] : []);
-      // A refusal stays on its row, though the row can't be approved now.
-      const toSay =
-        flow.question || flow.withdrawn || flow.sending || flow.failure;
-      if (!row || (!held && !toSay)) this.#flows.delete(key);
+      if (!row || this.#spent(flow, row, held !== null))
+        this.#flows.delete(key);
     }
   }
 }

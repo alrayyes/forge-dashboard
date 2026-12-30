@@ -246,6 +246,62 @@ test('keeps a refusal on a row that can no longer be approved', async () => {
   await expect.element(page.getByRole('alert')).toBeVisible();
 });
 
+const refuse = () =>
+  Response.json(
+    { error: 'the run has moved on', code: 'head_moved' },
+    { status: 409 },
+  );
+const movedOn = () => ({
+  running: { state: 'running', canApprove: undefined },
+  deployed: { state: 'deployed', canApprove: undefined },
+  failed: { state: 'failed', canApprove: undefined },
+  'at another run': { runId: runId + 1000 },
+  'at another commit': { fullSha: 'abc1234000' },
+  'waiting since later': { at: '2026-01-02T00:00:00Z' },
+});
+
+test.each(Object.keys(movedOn()) as (keyof ReturnType<typeof movedOn>)[])(
+  'drops a refusal once the row is %s',
+  async (to) => {
+    answer = refuse;
+    const screen = await show(branches({}, ['staging']));
+    await approveStaging().click();
+    await yes();
+    await expect.element(page.getByRole('alert')).toBeVisible();
+    await screen.rerender(props(branches(movedOn()[to], ['staging'])));
+    await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+  },
+);
+
+// A cancelled run leaves no attempt, only what was live before.
+const cancelled = () =>
+  branches({}, ['staging']).map((branch) => ({
+    ...branch,
+    environments: {
+      total: 1,
+      historyComplete: true,
+      items: [{ name: 'staging', live: { sha: 'aaa1111', fullSha: SHA } }],
+    },
+  }));
+
+test.each([
+  ['failed', () => branches({ state: 'failed' }, ['staging'])],
+  ['cancelled', cancelled],
+  [
+    'waiting since later',
+    () =>
+      branches({ state: 'waiting', at: '2026-01-02T00:00:00Z' }, ['staging']),
+  ],
+])('drops the Approved mark once the run is %s', async (_, next) => {
+  const screen = await show(branches({}, ['staging']));
+  await approveStaging().click();
+  await yes();
+  await expect.element(approvedPills()).toHaveLength(1);
+  await screen.rerender(props(next()));
+  await expect.element(approvedPills()).not.toBeInTheDocument();
+  expect(document.querySelector('.dep-approved')).toBeNull();
+});
+
 test('keeps the button and says why when the forge refuses', async () => {
   answer = () =>
     Response.json(
