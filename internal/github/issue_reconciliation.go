@@ -3,6 +3,7 @@ package github
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -280,9 +281,10 @@ func mergeIssueDelta(prev, delta []dashboard.Issue, totalCount int, current []*d
 // at all), so this only ever does real work for the repos that actually
 // need it.
 //
-// unread names the repos in result whose issues are the rows already held,
-// because the refetch failed: they are shown, but must not count as read.
-func (c *Client) reconcileIssues(ctx context.Context, tracked []graphqlRepo, sincePoll bool) (result map[string][]dashboard.Issue, unread map[string]bool) {
+// unread names the repos whose refetch failed, which must not count as read.
+// Those in result show the rows already held; those in failed have nothing to
+// show, and are reported so the board keeps what it has and says so (#9222).
+func (c *Client) reconcileIssues(ctx context.Context, tracked []graphqlRepo, sincePoll bool) (result map[string][]dashboard.Issue, unread map[string]bool, failed []string) {
 	result = make(map[string][]dashboard.Issue, len(tracked))
 	unread = make(map[string]bool)
 	var mu sync.Mutex
@@ -324,19 +326,23 @@ func (c *Client) reconcileIssues(ctx context.Context, tracked []graphqlRepo, sin
 			defer func() { <-sem }()
 
 			issues, held, ok := c.refetchIssues(ctx, r, fullName, prev, delta)
-			if !ok {
-				return
-			}
 			mu.Lock()
 			defer mu.Unlock()
+			if !ok {
+				unread[fullName] = true
+				failed = append(failed, fullName)
+
+				return
+			}
 			result[fullName] = issues
 			// Only a held repo gets an entry that matters.
 			unread[fullName] = held
 		}(r, fullName, prev, delta)
 	}
 	wg.Wait()
+	slices.Sort(failed)
 
-	return result, unread
+	return result, unread, failed
 }
 
 // refetchIssues reads every open issue of r. A full pass reads a long list this
