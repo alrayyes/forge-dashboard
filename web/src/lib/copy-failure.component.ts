@@ -1,24 +1,127 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Locator, type Page, type Route } from '@playwright/test';
-import { actionError } from './action-error-helper';
-import {
-  autoMergeSwitch,
-  chooseFromMenu,
-  closeFromPill,
-  viaActionsDialog,
-} from './actions-dialog-helper';
-import { serveChecks } from './checks-feed-helper';
-import { PIPELINE } from './ci-pill-name-helper';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { test } from './server-fixture';
-import { dismissToasts } from './toast-helper';
-
 // A failed action keeps its plain sentence on the row, and a Copy button
 // beside it copies what the server really answered: the status, the body as
 // received (the raw `error` included) and the action's context, so the real
-// forge text can be pasted into a ticket or a chat.
-// https://github.com/alrayyes/forge-dashboard/issues/1323
+// forge text can be pasted into a ticket or a chat (#1323).
+// Moved whole from tests/copy-failure.spec.ts (#5931): the pages only read what
+// a stand-in server answers. The harness gives the test bodies the part of
+// Playwright's API they were written in.
+import { afterEach } from 'vitest';
+import { actionError } from '../../../tests/action-error-helper';
+import {
+  allowedActionsFixture,
+  installAllowedActionsStandIn,
+  outputFor,
+} from '../../../tests/allowed-actions-stand-in';
+import * as checksFeed from '../../../tests/checks-feed-helper';
+import { PIPELINE } from '../../../tests/ci-pill-name-helper';
+import { dashboardBody } from '../../../tests/dashboard-body-helper';
+import capabilities from '../../../tests/generated/forge-capabilities.json';
+import {
+  AxeBuilder,
+  expect,
+  type Locator,
+  onHarness,
+  openActionsDialog,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+
+const serveChecks = onHarness(checksFeed.serveChecks);
+
+// `forge-health-helper`, `toast-helper` and `actions-dialog-helper` import
+// Playwright, so what these tests use of them is here.
+const forgeHealth = (forge: 'forgejo') => ({
+  forge,
+  reachable: true,
+  repoCount: 1,
+  capabilities: { ...capabilities.forges[forge] },
+});
+
+async function dismissToasts(page: Page) {
+  const toasts = page.locator('#feedback-toasts .feedback-toast');
+  await expect(toasts.first()).toBeVisible();
+  while (toasts.all().length > 0) {
+    await toasts
+      .first()
+      .getByRole('button', { name: /^Dismiss/ })
+      .click();
+  }
+}
+
+const autoMergeSwitch = (page: Page) =>
+  page
+    .getByRole('dialog', { name: /^Pull request details/ })
+    .getByRole('switch', { name: 'Auto-merge' });
+
+async function chooseFromMenu(page: Page, name: string) {
+  await page
+    .getByRole('dialog', { name: /^Pull request details/ })
+    .getByRole('button', { name: 'More actions' })
+    .click();
+  await page.getByRole('menuitem', { name }).click();
+}
+
+async function closeFromPill(dialog: Locator) {
+  const pill = dialog.locator('#details-state-pill');
+  await pill.click();
+  await expect(pill).toHaveAttribute('aria-expanded', 'true');
+  await dialog
+    .getByRole('menuitem', { name: 'Close pull request', exact: true })
+    .click();
+}
+
+async function viaActionsDialog(
+  row: Locator,
+  act: (footer: Locator, dialog: Locator) => Promise<void>,
+) {
+  const dialog = await openActionsDialog(row);
+  await act(dialog.locator('.details-footer'), dialog);
+  // The dialog can rebuild under the click, which drops that click, so ask
+  // again until it is gone.
+  await expect(async () => {
+    if (dialog.all().length === 0) return;
+    await dialog
+      .getByRole('button', { name: 'Close details' })
+      .click({ force: true });
+    await expect(dialog).toBeHidden({ timeout: 1_000 });
+  }).toPass();
+}
+
+// What tests/fixtures.ts and tests/server-fixture.ts set up for every page: the
+// stand-in for the server's `allowedActions`, a linked forge, the Related band
+// and the filters left open, and a live stream that connects and says nothing.
+test.beforeEach(async ({ page }) => {
+  // Without the app's header and footer the page can't scroll the row clear
+  // of the toast stack in a 720px window, so the window is taller.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.route('**/api/v1/setup', (route: Route) =>
+    route.fulfill({ json: { refreshed: true } }),
+  );
+  // The open stream's note of which rows are on screen, which the server takes.
+  await page.route('**/api/v1/dashboard/stream/watch', (route: Route) =>
+    route.fulfill({ status: 204 }),
+  );
+  await page.addInitScript(() => {
+    installAllowedActionsStandIn(allowedActionsFixture, outputFor);
+    localStorage.setItem('related-band-open', 'true');
+    localStorage.setItem('forge-board-filters-open', 'yes');
+    window.EventSource = class extends EventTarget {
+      readyState = 1;
+      constructor() {
+        super();
+        queueMicrotask(() => this.dispatchEvent(new Event('open')));
+      }
+      close() {
+        this.readyState = 2;
+      }
+    } as unknown as typeof EventSource;
+  });
+});
+
+// The copy announcement's live region is added to the body on first use and
+// outlives the page's own root. A reload dropped it.
+afterEach(() => document.getElementById('copy-error-status')?.remove());
 
 const REPO = 'alrayyes/obsidian';
 const RAW =
@@ -64,7 +167,6 @@ async function open(page: Page, pr = makePR()) {
         }),
       ),
     });
-  await page.route('**/api/v1/dashboard/stream*', (r: Route) => r.abort());
   await page.route('**/api/v1/dashboard*', answer);
   await page.route('**/api/v1/dashboard/refresh*', answer);
   await page.goto('/pull-requests.html');
@@ -141,13 +243,25 @@ const ACTIONS: {
 const copyIn = (scope: Locator) =>
   scope.getByRole('button', { name: 'Copy error', exact: true });
 
+// Every test shares one browser, where each e2e test had a context of its own,
+// so the clipboard is emptied first and no test reads an earlier one's copy.
+async function emptyClipboard(context: {
+  grantPermissions: (names: string[]) => Promise<void>;
+}) {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  // A write is refused until the frame has focus.
+  window.focus();
+  await navigator.clipboard.writeText('');
+}
+
 async function readClipboard(page: Page): Promise<Record<string, unknown>> {
+  await expect.poll(() => navigator.clipboard.readText()).not.toBe('');
   return JSON.parse(await page.evaluate(() => navigator.clipboard.readText()));
 }
 
 test.describe('Copy error on a failed action (#1323)', () => {
   test.beforeEach(async ({ context }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await emptyClipboard(context);
   });
 
   for (const a of ACTIONS) {
@@ -364,9 +478,8 @@ test.describe('Copy error on a failed action (#1323)', () => {
 // Copy also carries the row's state, named field by field, so a bug report
 // shows what the dashboard knew when the action failed.
 test.describe('Copy error carries the row state', () => {
-  test.use({ viewport: { width: 390, height: 844 } });
-
   test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
     // A stubbed clipboard: the page's own writes land in window.__copied.
     await page.addInitScript(() => {
       (window as unknown as { __copied: string[] }).__copied = [];
@@ -410,7 +523,7 @@ test.describe('Copy error carries the row state', () => {
     const copy = copyIn(row.locator('.row-feedback-line'));
     await expect(copy).toHaveText('Copy error');
     await copy.click();
-    await expect(page.locator('#copy-error-status')).not.toBeEmpty();
+    await expect(page.locator('#copy-error-status')).not.toHaveText('');
 
     const [text] = await page.evaluate(
       () => (window as unknown as { __copied: string[] }).__copied,
@@ -469,7 +582,7 @@ test.describe('Copy error carries the row state', () => {
 // failure has its own line there (#1323, criterion 1).
 test.describe('Copy error on a failed Rerun failed checks (#1323)', () => {
   test.beforeEach(async ({ context }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await emptyClipboard(context);
   });
 
   async function openPanel(page: Page) {
