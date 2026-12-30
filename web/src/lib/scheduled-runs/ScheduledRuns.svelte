@@ -118,6 +118,8 @@ the live control and what it knows of each forge's health.
       onchecks({
         ...scheduledRunTarget({ ...row, lastRun }),
         opener,
+        runRef: branchOf(row.forge, row.fullName),
+        runWorkflow: row.workflow,
         control: {
           component: ScheduledRerunControl,
           row: latest,

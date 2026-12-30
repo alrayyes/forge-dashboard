@@ -61,6 +61,8 @@
     cancel?: { forge: string; fullName: string; allowed?: () => boolean };
     // The branch a workflow run by hand starts from.
     runRef?: string;
+    // The workflow file Run a workflow starts on, such as a scheduled run's.
+    runWorkflow?: string;
     // Offers Approve run for each run the server marks approvable.
     approve?: ApproveOffer;
   };
@@ -1411,6 +1413,7 @@
       forgeName={name}
       startRef={offer.repo.ref}
       initial={offer.workflows}
+      chosen={target.runWorkflow}
       oncancel={offer.cancel}
       onstarted={offer.reporter(name)}
     />

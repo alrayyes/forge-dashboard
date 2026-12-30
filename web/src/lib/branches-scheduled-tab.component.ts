@@ -22,6 +22,8 @@ let posts: unknown[] = [];
 let nightlyRun: object = {};
 let listedRun: object | null = null;
 let clock = 0;
+// The refs the runnable workflows were read from.
+let refsRead: (string | null)[] = [];
 
 const run = (name: string, conclusion: string) => ({
   forge: 'foundry',
@@ -58,6 +60,7 @@ beforeEach(async () => {
   nightlyRun = {};
   listedRun = null;
   clock = 0;
+  refsRead = [];
   const first = run('nightly', 'failure');
   const nightly = () => ({
     ...first,
@@ -80,6 +83,21 @@ beforeEach(async () => {
           run: { ...nightly().lastRun, ...listedRun },
         }),
       );
+    if (url.includes('/api/v1/workflows')) {
+      refsRead.push(new URL(url, location.href).searchParams.get('ref'));
+      const workflow = (name: string) => ({
+        file: `${name}.yml`,
+        name,
+        url: 'https://example.test/wf',
+        inputs: [],
+      });
+      return Promise.resolve(
+        Response.json({
+          workflows: [workflow('backup'), workflow('nightly')],
+          canRun: true,
+        }),
+      );
+    }
     if (url.includes('/api/v1/scheduled-workflows/rerun-checks')) {
       posts.push(JSON.parse(String(init?.body)));
       return Promise.resolve(new Response(null, { status: 204 }));
@@ -94,20 +112,7 @@ beforeEach(async () => {
       }),
     );
   }) as typeof fetch;
-  settleDashboardRead({
-    generatedAt: new Date().toISOString(),
-    forges: [],
-    repos: [],
-    pullRequests: [],
-    issues: [],
-    firstRefreshDone: true,
-    mainBranches: {
-      generatedAt: new Date().toISOString(),
-      forges: [],
-      counts: { failed: 0, running: 0, none: 0, passed: 0, total: 0 },
-      branches: [],
-    },
-  } as never);
+  settleBranches([]);
   await page.viewport(1280, 900);
 });
 
@@ -125,6 +130,23 @@ afterEach(() => {
   }
   localStorage.clear();
 });
+
+function settleBranches(branches: unknown[]) {
+  settleDashboardRead({
+    generatedAt: new Date().toISOString(),
+    forges: [],
+    repos: [],
+    pullRequests: [],
+    issues: [],
+    firstRefreshDone: true,
+    mainBranches: {
+      generatedAt: new Date().toISOString(),
+      forges: [],
+      counts: { failed: 0, running: 0, none: 0, passed: 0, total: 0 },
+      branches,
+    },
+  } as never);
+}
 
 const tab = (name: string) => page.getByRole('tab', { name });
 const selected = () =>
@@ -212,6 +234,8 @@ async function openNightlyChecks() {
     ?.click();
   await expect.poll(() => panel()?.textContent).toContain('browser tests');
 }
+
+const panelRole = page.getByRole('dialog');
 
 const panelButton = () =>
   [...(panel()?.querySelectorAll('button') ?? [])].find((b) =>
@@ -335,4 +359,40 @@ test('a run that can’t be rerun says why in the panel', async () => {
 
   await expect.poll(() => panel()?.textContent).toContain(reason);
   expect(panelButton()).toBeUndefined();
+});
+
+test('the run’s checks panel runs this workflow on the default branch', async () => {
+  settleBranches([
+    {
+      forge: 'foundry',
+      fullName: 'acme/shop',
+      url: 'https://example.test/acme/shop',
+      branch: 'trunk',
+      status: 'passed',
+      commit: {
+        sha: 'd98f3c2',
+        subject: 'fix: change',
+        author: 'sre-dev',
+        committedAt: new Date().toISOString(),
+      },
+      failingJobs: [],
+      finishedAt: new Date().toISOString(),
+      durationSeconds: 252,
+      runUrl: 'https://example.test/run/1',
+      checks: {},
+      latestRelease: null,
+      staleSince: null,
+    },
+  ]);
+  await openNightlyChecks();
+
+  await panelRole.getByRole('button', { name: 'Run a workflow' }).click();
+
+  await expect
+    .element(page.getByRole('textbox', { name: 'Branch or tag' }))
+    .toHaveValue('trunk');
+  await expect
+    .element(page.getByRole('combobox', { name: 'Workflow' }))
+    .toHaveValue('nightly.yml');
+  expect(refsRead).toEqual(['trunk']);
 });
