@@ -7,8 +7,9 @@
 // linked-pull-request-pipeline.component.ts,
 // queued-action-feedback.component.ts, out-of-date-filter.component.ts,
 // pull-request-status-area.component.ts, forgejo-auto-merge.component.ts,
-// dashboard-restarting-banner.component.ts and
-// dashboard-first-refresh-poll.component.ts use, over Vitest's browser mode. The
+// dashboard-restarting-banner.component.ts,
+// dashboard-first-refresh-poll.component.ts and
+// issue-settings-effect.component.ts use, over Vitest's browser mode. The
 // tests moved here from tests/ (#5931) with their bodies as they were: only
 // what `page` means changed. The real pages are
 // mounted with the app's styles; the server is stood in for by `page.route` and
@@ -25,6 +26,7 @@ import {
 import { cdp, commands, userEvent, page as vpage } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-svelte';
 import Branches from '../routes/(app)/+page.svelte';
+import Insights from '../routes/(app)/insights/+page.svelte';
 import Settings from '../routes/(app)/settings/+page.svelte';
 import { checkFeed } from './check-feed';
 import Dashboard from './Dashboard.svelte';
@@ -534,6 +536,10 @@ async function mount(address: string) {
       firstRefreshDone: true,
     } as never);
     await render(Settings, { target });
+  } else if (path === '/insights.html') {
+    // The layout's dashboard read, which the page only follows.
+    settleDashboardRead(await (await fetch('/api/v1/dashboard')).json());
+    await render(Insights, { target });
   } else if (path === '/issues.html') {
     await render(Dashboard, { target, props: { view: 'issues' } });
   } else {

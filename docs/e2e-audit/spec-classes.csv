@@ -135,7 +135,7 @@ issue-hide-title-regex.spec.ts,0.717,1,0,C,,0.7
 issue-milestone-chip.spec.ts,15.816,10,8,A,,3.2
 issue-rows-live.spec.ts,1.233,2,1,A,,0.6
 issue-rows-references.spec.ts,3.099,2,1,A,,1.5
-issue-settings-effect.spec.ts,10.461,16,2,C,web/src/lib/issue-settings.test.ts,9.2
+issue-settings-effect.spec.ts,6.166,6,2,C,web/src/lib/issue-settings.test.ts,4.1
 issues-dialog-close-focus.spec.ts,14.473,11,11,A,,0.0
 issues-group-milestone.spec.ts,9.33,2,1,A,,4.7
 issues-live.spec.ts,15.37,5,3,A,,6.1
