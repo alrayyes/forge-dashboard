@@ -30,6 +30,29 @@ A failed, waiting or running row says **still on** the version that is live,
 **nothing live before it**, or **no earlier success in the last 50
 deployments**. A running row whose last attempt failed adds that failure.
 
+## Approve a waiting deployment
+
+A row waiting for approval gets an **Approve** button when you're one of its
+reviewers, the dashboard may write deployments and, with a GitHub App, your
+account is linked. It asks first. One approval covers the whole run, so it
+deploys to every environment in that run that's waiting for you,
+and the question names them.
+
+After **Yes, approve run**, those rows read **Approved** at once, until GitHub
+reports what came of it.
+
+Without **Approve**, the row keeps **Open run** and says why:
+
+- **You're not one of its reviewers.** Ask one of them, or add yourself in the
+  environment's protection rules on GitHub.
+- **Your GitHub account isn't linked.** [Link it](connect-github.md#link-your-account)
+  on **Account**.
+- **The GitHub App may not write deployments.** Allow **Deployments: Read and
+  write**, starting from **Settings**.
+
+You can also approve from [Needs you](approve-from-needs-you.md) and the
+[checks panel](when-a-run-is-held-or-doesnt-start.md#a-deployment-waiting-for-review).
+
 ## Sort, filter and search
 
 **Sort** offers **Status**, **Newest**, **Most behind** and **Repository**.

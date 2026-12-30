@@ -14,6 +14,14 @@ export type DeploymentBranch = Pick<
 
 type Environment = Schema<'Environment'>;
 export type Deployment = Schema<'EnvironmentDeployment'>;
+// An attempt waiting for approval also says whether you may give it.
+type Shown = Deployment &
+  Partial<
+    Pick<
+      Schema<'DeploymentAttempt'>,
+      'canApprove' | 'cannotApprove' | 'environments'
+    >
+  >;
 
 // In the order the status sort and the filter pills follow.
 export const DEPLOY_STATES = [
@@ -50,7 +58,7 @@ export type DeploymentRow = {
   state: DeployState;
   // The deployment the row is about: the failed one, the one under way, or
   // what is live.
-  deployment: Deployment;
+  deployment: Shown;
   version: Version;
   live?: Deployment;
   // The finished attempt that failed before the one now running.
@@ -60,7 +68,7 @@ export type DeploymentRow = {
   staleSince: string | null;
 };
 
-function current(env: Environment): [DeployState, Deployment] | null {
+function current(env: Environment): [DeployState, Shown] | null {
   if (env.attempt) return [env.attempt.state, env.attempt];
   if (env.finished?.state === 'failed') return ['failed', env.finished];
   return env.live ? ['deployed', env.live] : null;
@@ -182,6 +190,13 @@ const FACES: Record<DeployState, Face> = {
   running: { cls: 'pending', glyph: 'running', word: 'Running' },
   deployed: { cls: 'success filled', glyph: 'success', word: 'Deployed' },
 };
+
+/** The pill of a row approved here, until the server says what came of it. */
+export const APPROVED_PILL = ciPillModel({
+  cls: 'none',
+  glyph: 'queued',
+  word: 'Approved',
+});
 
 /** The status pill of a row. */
 export function pillOf(state: DeployState): CiPillModel {

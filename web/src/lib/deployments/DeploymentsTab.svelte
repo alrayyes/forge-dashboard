@@ -6,7 +6,7 @@ deployed it. It draws what the page's dashboard read sends on the main branch
 rows; the page owns the filters' saved copy, the live control and the read.
 -->
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { type Snippet, untrack } from "svelte";
   import { avatarSrc, noteImageFailed } from "#lib/avatar.js";
   import { wireClearBox } from "#lib/clear-box.js";
   import ExternalLinkIcon from "#lib/ExternalLinkIcon.svelte";
@@ -32,9 +32,11 @@ rows; the page owns the filters' saved copy, the live control and the read.
   import CiPill from "#lib/ui/CiPill.svelte";
   import RefChip from "#lib/ui/RefChip.svelte";
   import StateRail from "#lib/ui/StateRail.svelte";
+  import { ApprovalAsk } from "#lib/features/needs-you/index.js";
   import { notesOf } from "./deployment-notes.js";
   import {
     addressOf,
+    APPROVED_PILL,
     behindText,
     DEFAULT_DEPLOYMENT_FILTER,
     DEPLOY_SORTS,
@@ -57,6 +59,8 @@ rows; the page owns the filters' saved copy, the live control and the read.
     versionOf,
     whenOf,
   } from "./deployments.js";
+  import { heldRunOf, refusalOf } from "./row-approval.js";
+  import { isApproved, RowApprovals } from "./row-approvals.svelte.js";
 
   let {
     branches,
@@ -97,6 +101,13 @@ rows; the page owns the filters' saved copy, the live control and the read.
 
   const now = $derived(tickingNow());
   const all = $derived(rowsOf(branches ?? []));
+  const approvals = new RowApprovals();
+  $effect(() => {
+    // Nothing read yet is not the same as nothing waiting.
+    if (!branches) return;
+    const rows = all;
+    untrack(() => approvals.sync(rows));
+  });
   const shown = $derived(sortRows(filterRows(all, filter), filter.sort));
   const counts = $derived(stateCounts(all, filter));
   const status = $derived(choiceGroup(filter.status, "all", counts));
@@ -180,6 +191,7 @@ rows; the page owns the filters' saved copy, the live control and the read.
   <p class="sr-only" role="status">
     {branches || failed ? "" : "Loading deployments"}
   </p>
+  <p class="sr-only" role="status">{approvals.said}</p>
   {#if !branches}
     <div class="mb-panel">{@render header()}</div>
     {#if failed}
@@ -363,6 +375,9 @@ rows; the page owns the filters' saved copy, the live control and the read.
           {const actor = $derived(row.deployment.actor)}
           {const picture = $derived(avatarSrc(row.forge, actor?.avatarUrl))}
           {const run = $derived(row.deployment.runUrl)}
+          {const done = $derived(isApproved(row))}
+          {const refusal = $derived(refusalOf(row))}
+          {const flow = $derived(approvals.flowOf(row))}
           <li class="mb-row">
             <div class="mb-top">
               <span class="mb-name">
@@ -439,6 +454,27 @@ rows; the page owns the filters' saved copy, the live control and the read.
                   )}
                 </p>
               {/if}
+              {#if done}
+                <p class="dep-why dep-approved" tabindex="-1">
+                  Approved. Waiting for {forgeLabelOf(row.forge)} to start it.
+                </p>
+              {:else if refusal}
+                <p class="dep-why">
+                  {refusal.text}
+                  {#if refusal.href}
+                    <a href={refusal.href}>{refusal.link}</a>
+                  {/if}
+                </p>
+              {/if}
+              {#if flow}
+                <ApprovalAsk
+                  {flow}
+                  forge={row.forge}
+                  repoUrl={row.repoUrl}
+                  onyes={(event) => approvals.approve(row, all, event)}
+                  oncancel={(event) => approvals.cancel(row, event)}
+                />
+              {/if}
             </div>
             <div class="mb-who">
               {#if actor}
@@ -480,20 +516,34 @@ rows; the page owns the filters' saved copy, the live control and the read.
               {/if}
             </div>
             <div class="ci-slot mb-status">
-              <CiPill model={pillOf(row.state)} />
+              <CiPill model={done ? APPROVED_PILL : pillOf(row.state)} />
             </div>
             <div class="dep-act">
-              <a
-                class="row-action row-action-outlined"
-                href={run ?? row.historyUrl ?? row.repoUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {run ? "Open run" : `Open on ${forgeLabelOf(row.forge)}`}
-                <span class="sr-only">
-                  {row.environment} in {row.fullName}
-                </span>
-              </a>
+              {#if !done && heldRunOf(row)}
+                <button
+                  type="button"
+                  class="row-action row-action-approve dep-approve"
+                  disabled={flow?.sending}
+                  onclick={(event) => approvals.ask(row, event)}
+                >
+                  Approve
+                  <span class="sr-only">
+                    {row.environment} in {row.fullName}
+                  </span>
+                </button>
+              {:else}
+                <a
+                  class="row-action row-action-outlined"
+                  href={run ?? row.historyUrl ?? row.repoUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {run ? "Open run" : `Open on ${forgeLabelOf(row.forge)}`}
+                  <span class="sr-only">
+                    {row.environment} in {row.fullName}
+                  </span>
+                </a>
+              {/if}
             </div>
             <StateRail />
           </li>
@@ -536,6 +586,17 @@ rows; the page owns the filters' saved copy, the live control and the read.
     font-size: 0.78125rem;
     font-weight: 600;
     color: var(--critical);
+  }
+  .dep-why {
+    margin: 4px 0 0;
+    font-size: 0.78125rem;
+    color: var(--ink-2);
+    overflow-wrap: anywhere;
+  }
+  .dep-why a {
+    display: inline-block;
+    min-height: 24px;
+    color: var(--accent-text);
   }
   .dep-actor {
     display: flex;
