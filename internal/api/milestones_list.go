@@ -121,8 +121,13 @@ type listedMilestone struct {
 	UpdatedAt   time.Time                `json:"updatedAt"`
 }
 
-// milestoneForge is shaped like a release list's forge entry.
-type milestoneForge = releaseForge
+// milestoneForge is a release list's forge entry, and whether the forge pushes
+// every milestone change.
+type milestoneForge struct {
+	releaseForge
+
+	Pushed bool `json:"pushed"`
+}
 
 // milestonesReply matches components.schemas.MilestoneList.
 type milestonesReply struct {
@@ -237,7 +242,13 @@ func milestoneForges(snapshot dashboard.Snapshot, reads []dashboard.MilestoneRea
 		generic = append(generic, forgeRead{Forge: r.Forge, Repo: r.Repo, ReadAt: r.ReadAt, Failed: r.Failed})
 	}
 
-	return readForges(snapshot, generic, shown)
+	forges := []milestoneForge{}
+	for _, f := range readForges(snapshot, generic, shown) {
+		caps, _ := dashboard.CapabilitiesOf(f.Forge)
+		forges = append(forges, milestoneForge{releaseForge: f, Pushed: caps.MilestonesViaWebhook})
+	}
+
+	return forges
 }
 
 // milestonesFilling says whether a repository may still have milestones the

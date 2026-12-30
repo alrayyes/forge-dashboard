@@ -67,6 +67,7 @@ type listedMilestones struct {
 		Forge      string     `json:"forge"`
 		Readable   bool       `json:"readable"`
 		LastReadAt *time.Time `json:"lastReadAt"`
+		Pushed     *bool      `json:"pushed"`
 	} `json:"forges"`
 }
 
@@ -285,6 +286,27 @@ func TestMilestonesList_LeavesOutARepositoryIgnoredForPullRequests(t *testing.T)
 	require.NoError(t, stored.(*settingspkg.Store).IgnoreRepo(t.Context(), "github", "o/r", true, false))
 
 	assert.Empty(t, listMilestonesOver(t, srvURL, cookie, "").Milestones)
+}
+
+// A page reads the list on a timer only for a forge that says it can't push
+// every change (#9141).
+func TestMilestonesList_SaysWhichForgePushesEveryMilestoneChange(t *testing.T) {
+	t.Parallel()
+
+	github, githubCookie, _ := milestoneListServer(t)
+	forgejo, forgejoCookie, _ := forgejoMilestoneServer(t)
+
+	for _, tc := range []struct {
+		srvURL string
+		cookie *http.Cookie
+		want   bool
+	}{{github, githubCookie, true}, {forgejo, forgejoCookie, false}} {
+		forges := listMilestonesOver(t, tc.srvURL, tc.cookie, "").Forges
+
+		require.Len(t, forges, 1)
+		require.NotNil(t, forges[0].Pushed, forges[0].Forge)
+		assert.Equal(t, tc.want, *forges[0].Pushed, forges[0].Forge)
+	}
 }
 
 func TestContract_MilestonesListMatchesTheSpec(t *testing.T) {

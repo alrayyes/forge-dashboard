@@ -52,6 +52,7 @@ func TestCapabilitiesOf_EveryForgeAnswersEveryCapability(t *testing.T) {
 			NotificationMarks:      false,
 			ActionsAllowance:       true,
 			Deployments:            true,
+			MilestonesViaWebhook:   true,
 			BotLoginSuffix:         "[bot]",
 			BotProfilePages:        map[string]string{"dependabot": "dependabot", "renovate": "apps/renovate"},
 		}},
