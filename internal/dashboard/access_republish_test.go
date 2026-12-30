@@ -2,11 +2,13 @@ package dashboard_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func published(ch <-chan dashboard.Snapshot) bool {
@@ -44,6 +46,38 @@ func TestAccessWatch_PublishesAgainOnlyWhenAReadStoresAChange(t *testing.T) {
 	src.set(dashboard.VisibilityPrivate, dashboard.RepoAccess{}, nil)
 	read()
 	assert.True(t, published(ch), "the collaborator gone")
+}
+
+// storesOne keeps the first change it is given and fails after that.
+type storesOne struct{ memAccessWatch }
+
+func (s *storesOne) RecordAccessChange(ctx context.Context, c dashboard.AccessChange) error {
+	if len(s.changes()) > 0 {
+		return errors.New("disk full")
+	}
+
+	return s.memAccessWatch.RecordAccessChange(ctx, c)
+}
+
+func TestAccessWatch_PublishesAgainWhenOnlyPartOfAReadIsStored(t *testing.T) {
+	t.Parallel()
+	src := &accessSource{forge: dashboard.ForgeForgejo, vis: dashboard.VisibilityPrivate}
+	store := &storesOne{}
+	clock := accessNow
+	agg := dashboard.NewAggregator([]dashboard.Source{src},
+		dashboard.WithAccessWatch(store), dashboard.WithClock(func() time.Time { return clock }))
+	agg.Refresh(t.Context())
+	agg.WaitAccessWatch()
+	ch, unsubscribe := agg.Subscribe()
+	defer unsubscribe()
+
+	src.set(dashboard.VisibilityPrivate, dashboard.RepoAccess{Collaborators: []string{"mallory", "trent"}}, nil)
+	clock = clock.Add(61 * time.Minute)
+	agg.ReadAccess(t.Context())
+	agg.WaitAccessWatch()
+
+	require.Len(t, store.changes(), 1)
+	assert.True(t, published(ch))
 }
 
 type prunesOne struct{ gone int }

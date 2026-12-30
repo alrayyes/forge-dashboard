@@ -693,7 +693,7 @@ func buildDashboardResponse(ctx context.Context, deps Deps, snap dashboard.Snaps
 	counts.Milestones = openMilestoneCount(ctx, deps, snap, board.ignored)
 
 	return dashboardResponse{
-		needsLines:      deps.needs.lines(ctx, deps),
+		needsLines:      deps.needs.lines(),
 		GeneratedAt:     snap.GeneratedAt,
 		Forges:          dashboard.WithActionLocks(dashboard.WithCapabilities(snap.Forges), board.now),
 		SharedFailure:   dashboard.SharedFailureOf(snap.Forges),

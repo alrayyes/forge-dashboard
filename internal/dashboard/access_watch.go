@@ -281,12 +281,13 @@ func (a *Aggregator) watchRepoAccess(ctx, open context.Context, r AccessReader, 
 		return
 	}
 	diff := DiffAccess(repo, prev, seen, access, now)
+	// Set before the writes: one that fails part way has still stored the rest.
+	changed = len(diff.New)+len(diff.Gone) > 0
 	if err := applyAccessDiff(ctx, store, diff); err != nil {
 		slog.Warn("storing an access change failed", "forge", repo.Forge, "repo", repo.FullName, "error", err)
 
 		return
 	}
-	changed = len(diff.New)+len(diff.Gone) > 0
 	if err := store.SaveAccessBaseline(ctx, repo.Forge, repo.FullName, diff.Next); err != nil {
 		slog.Warn("could not save an access baseline", "forge", repo.Forge, "repo", repo.FullName, "error", err)
 	}

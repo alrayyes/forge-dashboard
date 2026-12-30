@@ -1057,7 +1057,8 @@ The Needs you lists aren't in the snapshot, so the stream only says to ask
 again. Each connection compares which lines the lists have, as the tally last
 read them plus the stored access changes, with what it was last told. A hide,
 the order of a read and a failed read that left the lines alone don't count, so
-a page reading a list in answer to the event sets off no other one. A new list
+a page reading a list again and finding nothing new sets off no other event. A
+read that finds a new line sends one more. A new list
 behind a line has to be in the tally, or in `needsTally.lines`, to be heard of.
 The access read and the access change retention pass run beside the refresh, so
 both republish when they store or remove one.
