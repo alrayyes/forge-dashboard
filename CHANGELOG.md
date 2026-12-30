@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.66.1](https://github.com/alrayyes/forge-dashboard/compare/v26.66.0...v26.66.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **api:** read unfinished Forgejo jobs on every CI poll ([#9199](https://github.com/alrayyes/forge-dashboard/issues/9199)) ([d1f51cc](https://github.com/alrayyes/forge-dashboard/commit/d1f51ccdc7894800587cd3f51ebe66a936706bfe))
+
 ## [26.66.0](https://github.com/alrayyes/forge-dashboard/compare/v26.65.5...v26.66.0) (2026-12-30)
 
 
