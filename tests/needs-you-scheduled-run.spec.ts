@@ -74,6 +74,54 @@ const body = () =>
     branches: [failing],
   });
 
+// A missed line opens the last run that did happen (#9151). Why a browser: the
+// link has to reach the assembled page from the answer the page reads, and stay
+// in reach at phone, tablet and desktop widths.
+const lastRunUrl = `https://example.com/${REPO}/actions/runs/7`;
+const missing = {
+  ...branch,
+  missedSchedules: [
+    {
+      workflow: 'backups.yml',
+      name: 'Check the backups',
+      url: `https://example.com/${REPO}/actions/workflows/backups.yml`,
+      state: 'active',
+      lastRunAt: new Date(Date.now() - 50 * 3_600_000).toISOString(),
+      lastRunUrl,
+      firstDueAt: new Date(Date.now() - 26 * 3_600_000).toISOString(),
+      dueCount: 1,
+      hideId: 'backups.yml@7',
+      runByHand: { available: false, code: 'no_dispatch', reason: 'No.' },
+    },
+  ],
+};
+
+test('a missed line opens the last scheduled run at every width', async ({
+  page,
+}) => {
+  await installFakeStream(page);
+  await page.route('**/api/v1/main-branches', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ...body(), branches: [missing] }),
+    }),
+  );
+  await page.goto('/needs-you.html');
+
+  const card = page.getByRole('region', { name: /Needs you/ });
+  const link = card.getByRole('link', { name: /^Last run/ });
+  for (const width of [390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(link).toBeInViewport();
+    await expect(link).toHaveAttribute('href', lastRunUrl);
+    const axe = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
+    expect(axe.violations).toEqual([]);
+  }
+});
+
 test('a failed scheduled run can be hidden and goes when the server drops it', async ({
   page,
 }) => {

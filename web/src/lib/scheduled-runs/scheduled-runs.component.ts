@@ -953,6 +953,64 @@ test('a missed row that can be neither started nor rerun says both', async () =>
   expect(flat(rows()[0])).toContain(rerun.reason);
 });
 
+const lastRunLinks = () =>
+  [...rows()[0].querySelectorAll<HTMLAnchorElement>('.sched-act a')]
+    .filter((a) => a.href === 'https://example.test/run/2')
+    .map((a) => flat(a));
+
+test.each([
+  [
+    'missed, with a run by hand',
+    { missed: missed.missed, runByHand: { available: true } },
+  ],
+  ['missed, without one', { missed: missed.missed, runByHand: noStart }],
+  ['turned off', { state: 'disabledManually' as const }],
+  ['not read again', { lastRunStatus: 'unknown' as const }],
+  ['passed', {}],
+])('a row that is %s opens its last run once', async (_, over) => {
+  serve({
+    workflows: [
+      row({
+        lastRun: {
+          id: 2,
+          status: 'success',
+          url: 'https://example.test/run/2',
+          commit: 'd98f3c2',
+          startedAt: at(-60),
+          finishedAt: at(-60),
+        },
+        ...over,
+      }),
+    ],
+  });
+  await draw({ branchOf });
+  await expect.poll(() => rows().length).toBe(1);
+
+  expect(lastRunLinks()).toEqual(['Open run Nightly tests in acme/shop']);
+});
+
+test('a last run whose address is no web address is not linked', async () => {
+  serve({
+    workflows: [
+      row({
+        ...missed,
+        lastRun: {
+          id: 2,
+          status: 'success',
+          url: 'javascript:alert(1)',
+          commit: 'd98f3c2',
+          startedAt: at(-60),
+          finishedAt: at(-60),
+        },
+      }),
+    ],
+  });
+  await draw({ branchOf });
+  await expect.poll(() => rows().length).toBe(1);
+
+  expect(actions()).toEqual(['Run workflow']);
+});
+
 test.each([
   ['accepts it', () => new Response(null, { status: 204 }), 'Run started'],
   [

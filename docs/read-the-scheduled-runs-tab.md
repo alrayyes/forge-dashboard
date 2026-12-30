@@ -11,9 +11,9 @@ track. It has its own address, so you can bookmark it or share it.
 - A status pill, which [opens the run's checks](open-a-scheduled-runs-checks.md).
 - **Run workflow** on a **Missed** or **No runs yet** row you can
   [run by hand](run-a-workflow-by-hand.md), beside any rerun.
-- **Rerun failed checks** on a failed run the forge can rerun. Otherwise
-  **Open run**, or **Open workflow** when there's no run to open. An **Open run**
-  link stays under the rerun button.
+- **Rerun failed checks** on a failed run the forge can rerun.
+- **Open run** on any row with a last run, missed and turned off ones too, or
+  **Open workflow** when there's no run to open.
 
 The schedule reads in words, such as "Every day at 03:00 UTC". One with no
 plain wording stays as written, with its time zone. Three or more lines read as
@@ -66,5 +66,4 @@ button beside the chip says which, and how old the row is.
 
 ## Next
 
-[Read the Branches page](read-the-branches-page.md), or see [Failed scheduled
-runs under Needs you](failed-scheduled-runs-under-needs-you.md).
+See [Failed scheduled runs under Needs you](failed-scheduled-runs-under-needs-you.md).

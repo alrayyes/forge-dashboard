@@ -105,12 +105,38 @@ describe('missed scheduled runs', () => {
         state: 'unknown',
         firstDueAt: '2026-12-26T02:00:00Z',
         dueCount: 2,
+        lastRunAt: null,
+        lastRunUrl: null,
         runByHand: { available: true },
         hideId: 'm1',
         hidden: undefined,
         hiddenUntil: undefined,
       },
     ]);
+  });
+
+  test('carries when the last run was and where it is', () => {
+    const [r] = missedScheduledRuns(
+      rows(
+        missed({
+          lastRunAt: '2026-12-25T02:00:00Z',
+          lastRunUrl: 'https://example.com/run/7',
+        }),
+      ),
+    );
+
+    expect([r.lastRunAt, r.lastRunUrl]).toEqual([
+      '2026-12-25T02:00:00Z',
+      'https://example.com/run/7',
+    ]);
+  });
+
+  test('keeps a last run link that is an http(s) address only', () => {
+    const [r] = missedScheduledRuns(
+      rows(missed({ lastRunUrl: 'javascript:alert(1)' })),
+    );
+
+    expect(r.lastRunUrl).toBeNull();
   });
 
   test('keeps a workflow link that is an http(s) address only', () => {
