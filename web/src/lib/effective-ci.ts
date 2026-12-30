@@ -29,7 +29,8 @@ export type EffectiveCi = {
   status: string;
   // The counts the pill draws, when there are any.
   counts: CheckCounts | PullRequestFold['counts'] | undefined;
-  // A run is held for approval.
+  // A held run is the only thing wrong, so the pill says Approval. A job that
+  // failed or was cancelled beside it outranks it (#9196).
   awaiting: boolean;
   // Only queued, which the menu counts and the Running and Queued filters read.
   queuedOnly: boolean;
@@ -90,17 +91,14 @@ export function effectiveCi(
 ): EffectiveCi {
   if (fold) {
     const { failed, cancelled } = fold.counts;
+    const awaiting = fold.awaiting && failed === 0 && cancelled === 0;
 
     return {
       status: fold.ci,
       counts: fold.counts,
-      awaiting: fold.awaiting,
+      awaiting,
       queuedOnly: foldQueuedOnly(fold),
-      // A held run beside a job that failed or was cancelled is still a
-      // failure, as the server reads it.
-      failing:
-        fold.ci === 'failure' &&
-        (!fold.awaiting || failed > 0 || cancelled > 0),
+      failing: fold.ci === 'failure' && !awaiting,
       reportsQueued: fold.reportsQueued,
       live: true,
     };
@@ -112,7 +110,10 @@ export function effectiveCi(
   return {
     status: ci,
     counts: item.checks as CheckCounts | undefined,
-    awaiting: parseRunAwaitingApproval(item.runAwaitingApproval) === 'waiting',
+    // A server that predates failingCi can't say, so a held run keeps Approval.
+    awaiting:
+      item.failingCi !== true &&
+      parseRunAwaitingApproval(item.runAwaitingApproval) === 'waiting',
     queuedOnly,
     // The server's own answer where it gives one, else the raw state of a
     // server that predates it (#1946).

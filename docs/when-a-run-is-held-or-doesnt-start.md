@@ -1,13 +1,14 @@
 # When a run is held or doesn't start
 
 A workflow run can wait for approval, or end before it starts any
-job. Neither is a red check, so the board words them differently.
+job.
 
 ## A run held for approval
 
-A pull request whose runs wait for approval doesn't read **Failed**. The CI
-pill says `Waiting for workflow approval`, and the row has an **Approve**
-button that opens the pipeline panel. So does a default branch with held runs.
+A pull request whose only problem is runs waiting for approval doesn't read
+**Failed**. The CI pill says `Waiting for workflow approval`, and the row has
+an **Approve** button that opens the pipeline panel. So does a default branch
+with held runs. A failed or cancelled job wins: **Failed** or **Failing**.
 
 ## Approving a run
 
