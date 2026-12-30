@@ -31,7 +31,8 @@ success among the newest 50 deployments, so an older one is missed.
 ## Many environments
 
 The line names two environments and counts the rest, as "and 2 more". A failed
-one always shows.
+one always shows. Press the count to see every one of them on the
+[Deployments tab](read-the-deployments-tab.md).
 
 ## When nothing shows
 

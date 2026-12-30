@@ -46,7 +46,11 @@
   import { catchItemLinks, type ForgeItem } from "#lib/in-app-links.js";
   import { cachedKind, referenceTitle } from "#lib/changelog-references.js";
   import { detailsCache, detailsKey } from "#lib/details-cache.js";
-  import { branchMarkLabel, branchMarkTone } from "#lib/branch-mark.js";
+  import {
+    branchMarkTone,
+    deploymentMarkLabel,
+    restMarkLabel,
+  } from "#lib/branch-mark.js";
   import { branchSubject, createBranchRerun } from "#lib/branch-rerun.js";
   import { createRedrawGuard } from "#lib/redraw-guard.js";
   import {
@@ -1115,6 +1119,18 @@
     history.pushState(history.state, "", `#${id}`);
     readTab();
   }
+  // A row's "Deployment failed" mark and "and N more". The pressed control
+  // goes with its panel, so focus moves to the tab it opened.
+  async function openDeploymentsOf(b: MainBranch) {
+    const { narrowedDeployments } = await import("#lib/deployments-narrow.js");
+    const next = narrowedDeployments(deploymentFilter, b);
+    setDeploymentFilter(next, Object.keys(next));
+    selectTab("deployments");
+    await tick();
+    document
+      .querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+      ?.focus();
+  }
   function setStatus(status: StatusPill) {
     filter.status = status;
     save(["status"]);
@@ -1872,6 +1888,24 @@
       color: inherit;
       text-decoration: underline;
     }
+    /* "and 2 more": a button drawn as the line's link, 24px high like the run
+       link above, over the row's stretched link. */
+    .mb-deployed-more {
+      position: relative;
+      z-index: 1;
+      padding: 4px 0;
+      margin-block: -4px;
+      border: 0;
+      background: none;
+      font: inherit;
+      color: var(--accent-text);
+      text-decoration: underline;
+      cursor: pointer;
+    }
+    .mb-deployed-more:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
     /* A public repository's stars and forks, ending the repository's column. */
     .mb-counts {
       white-space: nowrap;
@@ -2577,8 +2611,14 @@
                           </a>
                         </span>
                         <NeedsYouChip
+                          tone="red"
+                          label={deploymentMarkLabel(b)}
+                          leadsTo={`show deployments of ${b.fullName}`}
+                          onpress={() => openDeploymentsOf(b)}
+                        />
+                        <NeedsYouChip
                           tone={branchMarkTone(b)}
-                          label={branchMarkLabel(b)}
+                          label={restMarkLabel(b)}
                         />
                         {#if pollingKeys.has(rowKey(b))}<span
                             class="mb-chip mb-polling"
@@ -2908,9 +2948,15 @@
               </a>{/if}
           </span>
         {/each}
-        {#if deployed.more > 0}<span class="mb-deployed-more">
-            and {deployed.more} more
-          </span>{/if}
+        {#if deployed.more > 0}<button
+            type="button"
+            class="mb-deployed-more"
+            onclick={() => openDeploymentsOf(b)}
+          >
+            and {deployed.more} more<span class="sr-only">
+              {`, show deployments of ${b.fullName}`}
+            </span>
+          </button>{/if}
       </span>
     </p>
   {/if}
