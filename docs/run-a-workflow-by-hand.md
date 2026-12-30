@@ -19,7 +19,7 @@ what the workflow asks for there. Then press **Run workflow**.
 On the [Scheduled runs tab](read-the-scheduled-runs-tab.md), a **Missed** or
 **No runs yet** row has **Run workflow**. It opens the same form with that
 workflow chosen, on the repository's default branch. The button then reads
-**Run started**.
+**Run started**, there and on the run's line under Needs you.
 
 Some minutes later the row says how it went, such as "Run by hand 2 min ago:
 passed". The row stays **Missed** and offers **Run workflow** again, because

@@ -15,6 +15,11 @@ import type {
   InactiveSchedule,
   MissedRun,
 } from '../../main-branches-scheduled.js';
+import { missedScheduledRuns } from '../../main-branches-scheduled.js';
+import {
+  DEFAULT_SCHEDULE_FILTER,
+  ScheduledRuns,
+} from '../../scheduled-runs/index.js';
 import { resetScheduledHandRuns } from '../../scheduled-runs/scheduled-hand-run.svelte.js';
 import {
   noteScheduledRuns,
@@ -1035,6 +1040,7 @@ const missedRun = (over: Partial<MissedRun> = {}): MissedRun => ({
   lastRunAt: null,
   lastRunUrl: null,
   runByHand: { available: true },
+  lastRunByHand: null,
   hideId: 'missed-backups',
   ...over,
 });
@@ -1153,6 +1159,144 @@ test('Run workflow opens the run form for that workflow', async () => {
   await expect
     .element(page.getByRole('dialog', { name: 'Run a workflow' }))
     .toBeVisible();
+});
+
+// One start by hand, seen from both pages. Each is built from what its own read
+// answers, so the line carries only what the server puts on it (#9147).
+const earlier = {
+  id: 9,
+  status: 'success' as const,
+  url: 'https://forge.example/octo-demo/web/actions/runs/9',
+  commit: 'd98f3c2',
+  startedAt: new Date(Date.now() - 3600_000).toISOString(),
+  finishedAt: new Date(Date.now() - 3600_000).toISOString(),
+};
+const schedule = {
+  forge: 'forgejo' as const,
+  fullName: 'octo-demo/web',
+  workflow: 'backups.yml',
+  name: 'Check the backups',
+};
+const overdue = new Date(Date.now() - 3 * 3600_000).toISOString();
+
+const lineOf = (lastRunByHand: typeof earlier) =>
+  missedScheduledRuns([
+    {
+      forge: schedule.forge,
+      fullName: schedule.fullName,
+      branch: 'main',
+      missedSchedules: [
+        {
+          workflow: schedule.workflow,
+          name: schedule.name,
+          url: 'https://forge.example/octo-demo/web/actions',
+          state: 'unknown',
+          lastRunAt: null,
+          lastRunUrl: null,
+          firstDueAt: overdue,
+          dueCount: 1,
+          hideId: 'missed-backups',
+          runByHand: { available: true },
+          lastRunByHand,
+        },
+      ],
+    } as unknown as MainBranch,
+  ]);
+
+function answerBothPages() {
+  const workflows = {
+    canRun: true,
+    workflows: [
+      { file: schedule.workflow, name: schedule.name, url: '', inputs: [] },
+    ],
+  };
+  const row = {
+    ...schedule,
+    url: 'https://forge.example/octo-demo/web/actions',
+    schedules: [{ cron: '0 3 * * *' }],
+    state: 'unknown',
+    dispatchable: true,
+    since: overdue,
+    nextRunAt: null,
+    lastRunStatus: 'none',
+    lastRunReadAt: overdue,
+    lastRun: null,
+    failingSince: null,
+    missed: { lastRunAt: null, firstDueAt: overdue, dueCount: 1 },
+    rerun: null,
+    runByHand: { available: true },
+    lastRunByHand: earlier,
+  };
+  vi.spyOn(window, 'fetch').mockImplementation(async (input, init) => {
+    if (init?.method === 'POST') return new Response(null, { status: 204 });
+    return Response.json(
+      String(input).includes('scheduled-workflows')
+        ? { workflows: [row], unread: [] }
+        : workflows,
+    );
+  });
+}
+
+const drawLine = (lastRunByHand = earlier) =>
+  draw([], [], [], { missed: lineOf(lastRunByHand) });
+
+function drawTab() {
+  const el = document.body.appendChild(document.createElement('main'));
+  mounted.push(
+    mount(ScheduledRuns, {
+      target: el,
+      props: {
+        saved: DEFAULT_SCHEDULE_FILTER,
+        onfilter: () => {},
+        forges: [],
+        branchOf: () => 'main',
+      },
+    }),
+  );
+}
+
+async function leave() {
+  for (const app of mounted.splice(0)) await unmount(app);
+  document.body.replaceChildren();
+}
+
+async function start() {
+  await runButton().click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Run workflow' })
+    .click();
+  await expect.element(startedButton()).toBeInTheDocument();
+}
+
+const startedButton = () => page.getByRole('button', { name: /^Run started/ });
+
+for (const [from, to, first, second] of [
+  ['its line', 'the tab', drawLine, drawTab],
+  ['the tab', 'its line', drawTab, drawLine],
+] as const) {
+  test(`a run started from ${from} shows as started on ${to}`, async () => {
+    answerBothPages();
+    first();
+    await start();
+    await leave();
+
+    second();
+
+    await expect.element(startedButton()).toBeInTheDocument();
+    expect(runButton().query()).toBeNull();
+  });
+}
+
+test('the line offers the run again once it shows the one started', async () => {
+  answerBothPages();
+  drawTab();
+  await start();
+  await leave();
+
+  drawLine({ ...earlier, id: 10 });
+
+  await expect.element(runButton()).toBeInTheDocument();
 });
 
 test('missed runs follow the failed ones, are counted and hide', async () => {

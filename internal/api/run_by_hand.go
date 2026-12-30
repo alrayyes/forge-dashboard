@@ -30,9 +30,7 @@ func addRunByHand(ctx context.Context, deps Deps, sources map[dashboard.Forge]da
 	default:
 		row.RunByHand = runByHandOn(ctx, deps, sources, stored)
 	}
-	if since, ok := stored.HandRunSince(); ok && stored.HandRun != nil && !stored.HandRun.CreatedAt.Before(since) {
-		row.LastRunByHand = scheduledRunOf(stored.HandRun)
-	}
+	row.LastRunByHand = stored.ShownHandRun()
 }
 
 func runByHandOn(ctx context.Context, deps Deps, sources map[dashboard.Forge]dashboard.Source, stored dashboard.StoredSchedule) *runByHand {

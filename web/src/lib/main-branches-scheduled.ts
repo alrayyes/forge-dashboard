@@ -57,6 +57,8 @@ export type MissedRun = {
   lastRunAt: string | null;
   lastRunUrl: string | null;
   runByHand: Missed['runByHand'];
+  // The run by hand since the miss, which a new start is told from.
+  lastRunByHand: Missed['lastRunByHand'];
   hideId: string;
   hidden?: boolean;
   hiddenUntil?: string | null;
@@ -77,6 +79,7 @@ export function missedScheduledRuns(branches: MainBranch[]): MissedRun[] {
       lastRunAt: r.lastRunAt,
       lastRunUrl: r.lastRunUrl ? httpHref(r.lastRunUrl) : null,
       runByHand: r.runByHand,
+      lastRunByHand: r.lastRunByHand,
       hideId: r.hideId,
       hidden: r.hidden,
       hiddenUntil: r.hiddenUntil,

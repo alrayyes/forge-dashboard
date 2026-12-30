@@ -115,6 +115,7 @@
     lastRunUrl: "https://example.com/demo-org/infra/actions/runs/7",
     // A story reads no server, so it can't be told the connection may run it.
     runByHand: { available: false },
+    lastRunByHand: null,
     hideId: `missed-${repo}`,
   });
 

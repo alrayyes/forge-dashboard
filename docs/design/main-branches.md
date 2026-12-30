@@ -827,10 +827,11 @@ GitHub repository without one reports none.
 A schedule can also stop starting runs. A row lists those workflows under
 `missedSchedules`: the file name, name, page and state, when a schedule last
 started it and that run's page, the first due time since, how many due times
-there have been, and whether it can be run by hand. A run is missed once it is
-a day late on GitHub, two hours on Forgejo. The server counts due times up to
-the last read of the workflow's runs, and a workflow that is turned off, or
-whose runs couldn't be read, lists none. A finished scheduled run that a
+there have been, whether it can be run by hand, and the newest run by hand since
+the miss, which a button on either page tells a new start from. A run is missed
+once it is a day late on GitHub, two hours on Forgejo. The server counts due
+times up to the last read of the workflow's runs, and a workflow that is turned
+off, or whose runs couldn't be read, lists none. A finished scheduled run that a
 delivery brings before the next read ends the line.
 
 These come from the scheduled workflows the server already collects in the

@@ -92,6 +92,7 @@ const missing = {
       dueCount: 1,
       hideId: 'backups.yml@7',
       runByHand: { available: false, code: 'no_dispatch', reason: 'No.' },
+      lastRunByHand: null,
     },
   ],
 };

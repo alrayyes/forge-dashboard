@@ -30,6 +30,10 @@ type listedMissed struct {
 		Code      string `json:"code"`
 		Reason    string `json:"reason"`
 	} `json:"runByHand"`
+	LastRunByHand *struct {
+		ID     int64  `json:"id"`
+		Status string `json:"status"`
+	} `json:"lastRunByHand"`
 }
 
 // schedule keeps nightly.yml, due at 02:00 every day since missedSince.
@@ -79,6 +83,31 @@ func demoHide(kind, id string) string {
 }
 
 func missedHide(id string) string { return demoHide("missedSchedule", id) }
+
+// The line carries the run by hand, so the page can tell a new one from it
+// (#9147). The same runs count as on the scheduled-workflows row.
+func TestMainBranches_AMissedRunCarriesItsRunByHand(t *testing.T) {
+	t.Parallel()
+	s := newScheduledServer(t)
+	s.missed()
+	s.schedule(dashboard.WorkflowActive, true)
+	s.lastRead(41, day(21, 2), day(23, 9))
+	byHand := func(at time.Time) {
+		require.NoError(t, s.store.SaveScheduledHandRun(t.Context(), dashboard.ForgeGitHub, "demo-lab/portal", "nightly.yml",
+			&dashboard.ScheduleRun{ID: 9, Status: dashboard.ScheduleRunSuccess, URL: "https://github.com/demo-lab/portal/actions/runs/9", CreatedAt: at}))
+	}
+
+	assert.Nil(t, s.missed()[0].LastRunByHand, "none read")
+
+	byHand(day(21, 3))
+	assert.Nil(t, s.missed()[0].LastRunByHand, "from before the miss")
+
+	byHand(day(22, 3))
+	got := s.missed()[0].LastRunByHand
+	require.NotNil(t, got)
+	assert.EqualValues(t, 9, got.ID)
+	assert.Equal(t, "success", got.Status)
+}
 
 // keep is a read at at that found nightly.yml in state, with cron as its line.
 func (s *scheduledServer) keep(state dashboard.WorkflowState, cron string, at time.Time) {
