@@ -1,14 +1,55 @@
-import { expect, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { pullRequestDetailsBody } from './details-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { test } from './server-fixture';
+import {
+  allowedActionsFixture,
+  installAllowedActionsStandIn,
+  outputFor,
+} from '../../../tests/allowed-actions-stand-in';
+import { dashboardBody } from '../../../tests/dashboard-body-helper';
+import { pullRequestDetailsBody } from '../../../tests/details-body-helper';
+import capabilities from '../../../tests/generated/forge-capabilities.json';
+import {
+  expect,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
 
 // Hovering or focusing a Closes, Refs, Mentions or linked pull request pill
 // shows the item's title, then what the pill does (#4326). The hover is the
 // native title attribute, as on a row's title; keyboard focus shows the same
-// text in the pill's tip. Mocks /api/v1/dashboard and the details endpoints
-// only and writes no saved state.
+// text in the pill's tip. Moved whole from tests/pill-titles.spec.ts (#5931):
+// the pages only read what a stand-in API answers.
+
+// `forge-health-helper` imports Playwright, so the entry is built here.
+const forgeHealth = (forge: 'github') => ({
+  forge,
+  reachable: true,
+  repoCount: 1,
+  capabilities: { ...capabilities.forges[forge] },
+});
+
+// What tests/fixtures.ts and tests/server-fixture.ts set up for every page: the
+// stand-in for the server's `allowedActions`, the Related section open and the
+// filters left open. The live stream fails, as the aborted request did.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    installAllowedActionsStandIn(allowedActionsFixture, outputFor);
+    localStorage.setItem('related-band-open', 'true');
+    localStorage.setItem('forge-board-filters-open', 'yes');
+    window.EventSource = class extends EventTarget {
+      readyState = 2;
+      onerror: ((e: Event) => void) | null = null;
+      constructor() {
+        super();
+        setTimeout(() => {
+          const failure = new Event('error');
+          this.dispatchEvent(failure);
+          this.onerror?.(failure);
+        });
+      }
+      close() {}
+    } as unknown as typeof EventSource;
+  });
+});
 
 const NOW = new Date();
 const ago = (minutes: number) =>
@@ -112,7 +153,6 @@ async function mockBoard(
   page: Page,
   board: { pullRequests?: unknown[]; issues?: unknown[] },
 ) {
-  await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       status: 200,
@@ -187,8 +227,8 @@ test.describe('a pill on a pull request row names what it points at', () => {
 
     const pills = prRow(page, 1).locator('.closing-issue');
     await expect(pills).toHaveCount(2);
-    for (const pill of await pills.all()) {
-      await expect(pill).not.toHaveAttribute('title', /.*/);
+    for (const i of [0, 1]) {
+      await expect(pills.nth(i)).not.toHaveAttribute('title', /.*/);
     }
     await expect(prRow(page, 1).locator('[role="tooltip"]')).toHaveCount(0);
     await expect(prRow(page, 1)).not.toContainText('undefined');
@@ -314,9 +354,8 @@ test.describe('a pill on an issue row names its pull request', () => {
 
 for (const width of [1280, 390]) {
   test.describe(`a long title at ${width}px`, () => {
-    test.use({ viewport: { width, height: 800 } });
-
     test('stays inside the viewport and wraps', async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
       await mockBoard(page, {
         pullRequests: [pullRequest(1, [link(10, 'closes', LONG)])],
       });

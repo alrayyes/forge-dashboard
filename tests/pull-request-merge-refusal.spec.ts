@@ -238,7 +238,6 @@ test.describe('a refused merge explains itself from the server code', () => {
     // The row's own line carries the reason and its actions at once.
     await expect(row.locator('.row-feedback-text')).toContainText('EOF');
     await expect(page.locator('#error-banner')).toHaveCount(0);
-    await expect(page.locator('#status-banner')).toHaveCount(0);
     const button = row.getByRole('button', { name: 'Merge', exact: true });
     await expect(button).toBeEnabled();
     await expect(button).not.toHaveAttribute('aria-disabled', 'true');

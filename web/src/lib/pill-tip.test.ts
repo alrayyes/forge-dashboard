@@ -4,7 +4,7 @@ import { hasPillTitle, pillHoverText } from './pill-tip';
 
 // What a pill says on hover and under focus (#4326): the item's title, then
 // what the pill does. `bun test` has no DOM; the pills' own tests cover the
-// wiring and pill-titles.spec.ts the page.
+// wiring and dashboard-pill-titles.component.ts the page.
 
 describe('pillHoverText', () => {
   test('leads with the title and puts the line under it', () => {
