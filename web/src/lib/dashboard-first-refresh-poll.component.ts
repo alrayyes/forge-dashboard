@@ -8,7 +8,8 @@ import { expect, type Route, test } from './pipeline-run-output-harness';
 // answer of its own read, and when it reads again.
 //
 // Moved from tests/first-refresh-first-paint.spec.ts (#5931) with the test
-// bodies as they were. What stayed there needs the app's layout or a real
+// bodies kept, except that a read count is checked right after the clock runs:
+// here a waiting check moves the fake clock on too. What stayed there needs the app's layout or a real
 // first paint: its wait before the skeleton, the nav pills and the count of
 // reads across the whole app.
 
@@ -138,8 +139,8 @@ test.describe('first refresh loading from the first paint (#1672)', () => {
     await page.clock.runFor(1500);
     expect(reads).toBe(1);
     await page.clock.runFor(700);
-    await expect(page.locator('#pr-rows .row')).toHaveCount(1);
     expect(reads).toBe(2);
+    await expect(page.locator('#pr-rows .row')).toHaveCount(1);
     await expect(page.getByTestId('list-skeleton')).toHaveCount(0);
   });
 
@@ -176,7 +177,7 @@ test.describe('first refresh loading from the first paint (#1672)', () => {
     await page.clock.runFor(1500);
     expect(reads).toBe(1);
     await page.clock.runFor(700);
-    await expect.poll(() => reads).toBe(2);
+    expect(reads).toBe(2);
   });
 
   test('a poll held by the server is not joined by more, and the next one follows its answer', async ({
@@ -208,7 +209,7 @@ test.describe('first refresh loading from the first paint (#1672)', () => {
     await expect.poll(() => reads).toBe(1);
     // The first answer is false with a 2 s advice; the poll's read is held.
     await page.clock.runFor(2500);
-    await expect.poll(() => reads).toBe(2);
+    expect(reads).toBe(2);
     await page.clock.runFor(15_000);
     expect(reads).toBe(2);
     expect(maxInFlight).toBe(1);
@@ -219,7 +220,7 @@ test.describe('first refresh loading from the first paint (#1672)', () => {
     await page.clock.runFor(1500);
     expect(reads).toBe(2);
     await page.clock.runFor(700);
-    await expect.poll(() => reads).toBe(3);
+    expect(reads).toBe(3);
     expect(maxInFlight).toBe(1);
   });
 
@@ -247,7 +248,7 @@ test.describe('first refresh loading from the first paint (#1672)', () => {
     await page.goto('/pull-requests.html');
     await expect.poll(() => reads).toBe(1);
     await page.clock.runFor(2500);
-    await expect.poll(() => reads).toBe(2);
+    expect(reads).toBe(2);
     await page.clock.runFor(35_000);
     await expect.poll(() => reads).toBeGreaterThanOrEqual(3);
     await expect(page.locator('#pr-rows .row')).toHaveCount(1);
