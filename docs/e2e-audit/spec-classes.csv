@@ -141,7 +141,7 @@ issues-group-milestone.spec.ts,9.33,2,1,A,,4.7
 issues-live.spec.ts,15.37,5,3,A,,6.1
 issues-milestone-filter.spec.ts,8.689,7,5,A,,2.5
 issues-number-filter.spec.ts,5.607,9,3,C,,3.7
-issues-page.spec.ts,15.025,8,2,C,,11.3
+issues-page.spec.ts,5.5,4,2,A,,2.8
 issues-steady.spec.ts,9.798,15,6,C,,5.9
 label-chip-one-line.spec.ts,23.969,1,1,A,,0.0
 label-chip-pill-overlap.spec.ts,9.393,2,2,A,,0.0

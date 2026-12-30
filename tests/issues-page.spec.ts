@@ -2,17 +2,13 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
-import {
-  clearPicks,
-  labelChoices,
-  offeredValues,
-  pickOnly,
-} from './label-filter-helper';
+import { pickOnly } from './label-filter-helper';
 import { countFields, navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // #827: issues have their own page, /issues.html, with a nav item and a
-// count badge. The pull request page no longer lists them.
+// count badge. What each list page draws and offers is tested below the browser
+// journey, in web/src/lib/dashboard-issues-page.component.ts (#5931).
 
 interface MockIssue {
   forge: string;
@@ -146,91 +142,6 @@ test.describe('issues page (#827)', () => {
 
     const mobile = page.getByRole('navigation', { name: 'Mobile navigation' });
     await expect(mobile.getByRole('link', { name: /Issues/ })).toBeVisible();
-  });
-
-  test('the pull request page no longer lists issues', async ({ page }) => {
-    await mockDashboard(page);
-    await page.goto('/pull-requests.html');
-
-    await expect(page.locator('#pr-rows .row')).toHaveCount(2);
-    await expect(page.locator('#issue-rows')).toHaveCount(0);
-    await expect(page.locator('section[aria-label="Open issues"]')).toHaveCount(
-      0,
-    );
-  });
-
-  test('/issues.html lists the open issues and not the pull requests', async ({
-    page,
-  }) => {
-    await mockDashboard(page);
-    await page.goto('/issues.html');
-
-    await expect(page.locator('#issue-rows > .row')).toHaveCount(12);
-    await expect(page.locator('#pr-rows')).toHaveCount(0);
-    await expect(page.locator('#result-count')).toContainText('12');
-  });
-
-  test('the issues page filters like pull requests: repo, title, author, label, forge', async ({
-    page,
-  }) => {
-    await mockDashboard(page);
-    await page.goto('/issues.html');
-    await expect(page.locator('#issue-rows > .row')).toHaveCount(12);
-
-    // Checked before the title narrows the list to one author and one label.
-    for (const id of [
-      '#shared-author-filter-button',
-      '#shared-label-filter-button',
-      '[data-col="created"]',
-      '[data-col="updated"]',
-    ]) {
-      await expect(page.locator(id)).toBeVisible();
-    }
-
-    await pickOnly(page, 'repo', 'github:alrayyes/other-repo');
-    await expect(page.locator('#issue-rows > .row')).toHaveCount(5);
-
-    await clearPicks(page, 'repo');
-    await page
-      .getByRole('combobox', { name: 'Filter by title' })
-      .fill('Needle');
-    await expect(page.locator('#issue-rows > .row')).toHaveCount(1);
-    await expect(page.locator('#issue-rows > .row')).toContainText('Needle');
-  });
-
-  test('each page offers only the repos, authors and labels it actually lists (#1071)', async ({
-    page,
-  }) => {
-    const prs = [
-      {
-        ...makePR(1),
-        repo: 'alrayyes/pr-only',
-        author: 'pr-author',
-        labels: [{ name: 'pr-label', color: 'ff0000' }],
-      },
-    ];
-    const issues = [
-      makeIssue(1, {
-        repo: 'alrayyes/issue-only',
-        author: 'issue-author',
-        labels: [{ name: 'issue-label', color: '00ff00' }],
-      }),
-    ];
-    await mockDashboard(page, issues, prs);
-
-    const values = (key: 'repo' | 'author') => offeredValues(page, key);
-
-    await page.goto('/pull-requests.html');
-    await expect(page.locator('#pr-rows > .row')).toHaveCount(1);
-    expect(await values('repo')).toEqual(['github:alrayyes/pr-only']);
-    expect(await values('author')).toEqual(['github:pr-author']);
-    expect(await labelChoices(page)).toEqual(['pr-label']);
-
-    await page.goto('/issues.html');
-    await expect(page.locator('#issue-rows > .row')).toHaveCount(1);
-    expect(await values('repo')).toEqual(['github:alrayyes/issue-only']);
-    expect(await values('author')).toEqual(['github:issue-author']);
-    expect(await labelChoices(page)).toEqual(['issue-label']);
   });
 
   test('a filter set on one page is still set on the other, and survives a reload', async ({
