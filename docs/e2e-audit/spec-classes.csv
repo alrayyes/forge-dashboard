@@ -97,7 +97,7 @@ filter-save-refused.spec.ts,3.061,2,1,A,,1.5
 filter-sheet-forced-colors.spec.ts,5.704,1,1,A,,0.0
 filter-sheet-layout.spec.ts,12.392,3,3,A,,0.0
 first-login-setup.spec.ts,7.655,11,5,C,,4.2
-first-refresh-first-paint.spec.ts,18.228,15,2,C,web/src/lib/first-refresh.test.ts,15.8
+first-refresh-first-paint.spec.ts,6.3,8,2,C,web/src/lib/first-refresh.test.ts,4.7
 first-refresh-loading.spec.ts,25.289,10,5,A,web/src/lib/first-refresh.test.ts;FirstRefreshStatus.stories.svelte (proven);NavPills.stories.svelte (proven),12.6
 fixed-action-slots.spec.ts,14.028,10,10,A,,0.0
 focus-ring-consistent.spec.ts,3.724,1,1,A,,0.0

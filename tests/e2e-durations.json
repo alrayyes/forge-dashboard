@@ -96,7 +96,7 @@
   "filter-sheet-forced-colors.spec.ts": 5.704,
   "filter-sheet-layout.spec.ts": 12.392,
   "first-login-setup.spec.ts": 7.655,
-  "first-refresh-first-paint.spec.ts": 18.228,
+  "first-refresh-first-paint.spec.ts": 6.3,
   "first-refresh-loading.spec.ts": 25.289,
   "fixed-action-slots.spec.ts": 14.028,
   "focus-ring-consistent.spec.ts": 3.724,
