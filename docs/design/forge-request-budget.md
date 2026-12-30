@@ -313,9 +313,10 @@ ones with GitHub's auto-merge armed. It asks less than it used to in three ways.
   above. This applies to a forge whose checks arrive by poll alone and which has
   no request limit. A forge with check webhooks or a limited budget keeps the
   gaps above. The extra cost is bounded per forge: ten repositories with
-  unfinished jobs are read every `CI_POLL_INTERVAL`, and more take turns, so
-  twenty are read every second interval. That is at most about ten extra repo
-  reads per interval, and past 150 repositories the gap is 15 minutes as before.
+  unfinished jobs are read every `CI_POLL_INTERVAL`, and with more each waits
+  longer, so twenty are read every second interval. That averages at most ten
+  extra repo reads per interval (they can fall due on the same tick), and past
+  150 repositories the gap is 15 minutes as before.
   A repo read is its open pull request and issue lists, about four requests for
   each open pull request, and the default branch.
 - **No poll while the webhook is working.** A pull request is left out of the poll
