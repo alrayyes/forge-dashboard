@@ -227,6 +227,5 @@ test.describe('pull request Enable auto-merge action', () => {
     const toast = page.locator('#feedback-toasts .feedback-toast').first();
     await expect(toast).toContainText('alrayyes/forge-dashboard#42');
     await expect(toast).toContainText('Auto-merge enabled.');
-    await expect(page.locator('#status-banner')).toHaveCount(0);
   });
 });

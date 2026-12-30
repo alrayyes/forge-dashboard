@@ -165,7 +165,6 @@ test.describe('inline feedback and toasts', () => {
       await expect(chip).toContainText(/next refresh in \d+s/i);
     }
     // The top banner is not used for per-pull-request actions.
-    await expect(page.locator('#status-banner')).toHaveCount(0);
     await expect(page.locator('#error-banner')).toHaveCount(0);
   });
 

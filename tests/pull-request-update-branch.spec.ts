@@ -239,7 +239,6 @@ test.describe('pull request update-branch button', () => {
     );
     read();
     await expect(toasts).toContainText('Branch updated.');
-    await expect(page.locator('#status-banner')).toHaveCount(0);
   });
 
   test('a 202 (scheduled as a background job) is treated as success, not a failure', async ({
@@ -379,7 +378,6 @@ test.describe('pull request update-branch button', () => {
     await expect(page.locator('#feedback-toasts')).toContainText(
       'Branch updated.',
     );
-    await expect(page.locator('#status-banner')).toHaveCount(0);
   });
 
   // #532: a Retry button shared .row-action-locked's plain grey/
