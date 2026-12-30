@@ -257,7 +257,8 @@ notifications; it caches nothing. To turn them on, see
   you hide it or turn the workflow on again. One turned off by hand or in a
   fork isn't. The **Scheduled runs** tab of the Branches page shows the list.
   It runs such a workflow from its row, and a row's status pill opens that
-  run's jobs. See
+  run's jobs. A repository's Branches row carries one chip for its runs that need
+  you, which [opens that tab](docs/open-scheduled-runs-from-a-branch-row.md). See
   [Read the Scheduled runs tab](docs/read-the-scheduled-runs-tab.md).
 - **Hide what you've seen.** Hide one line under **Needs you**, all of a kind or
   the lot, for good or for 7 days, and restore it later. See
@@ -435,6 +436,7 @@ checks it).
   [Milestones: how the page works](docs/design/milestones.md).
 - [Read the Branches page](docs/read-the-branches-page.md),
   [read its Scheduled runs tab](docs/read-the-scheduled-runs-tab.md),
+  [open it from a branch row](docs/open-scheduled-runs-from-a-branch-row.md),
   [read its Deployments tab](docs/read-the-deployments-tab.md),
   [filter it](docs/filter-the-branches-page.md),
   [read the advisory dialog](docs/read-the-advisory-dialog.md),

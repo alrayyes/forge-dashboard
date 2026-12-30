@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import {
-  branchMarkTone,
+  approvalMarkLabel,
   deploymentMarkLabel,
-  restMarkLabel,
+  scheduledMark,
 } from './branch-mark.js';
 import type { ForgeNotification } from './forge-notifications.js';
 import { noticeMarkLabel } from './row-marks.js';
@@ -70,7 +70,7 @@ describe('the mark for a waiting approval', () => {
     const approval = waiting(runs);
 
     expect(noticeMarkLabel([], { ...row, approval })).toBe(label);
-    expect(restMarkLabel({ approval } as never)).toBe(label);
+    expect(approvalMarkLabel({ approval } as never)).toBe(label);
   });
 
   test('joins the notification words', () => {
@@ -82,30 +82,18 @@ describe('the mark for a waiting approval', () => {
     ).toBe('Mentions you, run awaiting approval');
   });
 
-  test('is amber on a branch, red once something failed', () => {
-    const approval = waiting([true]);
-
-    expect(branchMarkTone({ approval } as never)).toBe('amber');
-    expect(
-      branchMarkTone({
-        approval,
-        scheduledFailures: [{}],
-      } as never),
-    ).toBe('red');
-  });
-
   test('a waiting deployment marks its branch row, a hidden one aside', () => {
     const approval = waiting([false]);
     const deploymentApprovals = [waiting([true]), waiting([true], true)];
 
-    expect(restMarkLabel({ deploymentApprovals } as never)).toBe(
+    expect(approvalMarkLabel({ deploymentApprovals } as never)).toBe(
       'Deployment awaiting approval',
     );
-    expect(restMarkLabel({ approval, deploymentApprovals } as never)).toBe(
+    expect(approvalMarkLabel({ approval, deploymentApprovals } as never)).toBe(
       '1 run and 1 deployment awaiting approval',
     );
     expect(
-      restMarkLabel({
+      approvalMarkLabel({
         deploymentApprovals: [waiting([true], true)],
       } as never),
     ).toBeNull();
@@ -115,80 +103,86 @@ describe('the mark for a waiting approval', () => {
     const approval = waiting([false], true);
 
     expect(noticeMarkLabel([], { ...row, approval })).toBeNull();
-    expect(restMarkLabel({ approval } as never)).toBeNull();
+    expect(approvalMarkLabel({ approval } as never)).toBeNull();
   });
 });
 
-describe('the mark on a branch row', () => {
+describe('the marks on a branch row', () => {
   const failed = { environment: 'production', state: 'failed' };
   const run = (extra = {}) => ({ workflow: 'nightly', url: '', ...extra });
   const branch = (over: object) =>
     ({ forge: 'forgejo', fullName: 'sandbox/wiki', ...over }) as never;
+  const red = (label: string) => ({ tone: 'red' as const, label });
+  const amber = (label: string) => ({ tone: 'amber' as const, label });
 
   test.each([
     [
-      'a failed deployment',
-      { deployments: [failed] },
-      'Deployment failed',
-      null,
-    ],
-    [
-      'a failed run',
+      'one failed run',
       { scheduledFailures: [run()] },
-      null,
-      'Scheduled run failed',
+      red('Scheduled run failed'),
     ],
     [
       'two failed runs',
       { scheduledFailures: [run(), run()] },
-      null,
-      '2 scheduled runs failed',
+      red('2 scheduled runs failed'),
     ],
     [
-      'both, as two marks',
-      { deployments: [failed], scheduledFailures: [run()] },
-      'Deployment failed',
-      'Scheduled run failed',
+      'one missed run',
+      { missedSchedules: [run()] },
+      amber('Scheduled run missed'),
     ],
-  ])('%s', (_, over, deployment, rest) => {
-    expect(deploymentMarkLabel(branch(over))).toBe(deployment);
-    expect(restMarkLabel(branch(over))).toBe(rest);
+    [
+      'two missed runs',
+      { missedSchedules: [run(), run()] },
+      amber('2 scheduled runs missed'),
+    ],
+    [
+      'one turned off',
+      { inactiveSchedules: [run()] },
+      amber('Scheduled run turned off'),
+    ],
+    [
+      'two turned off',
+      { inactiveSchedules: [run(), run()] },
+      amber('2 scheduled runs turned off'),
+    ],
+    [
+      'missed and turned off',
+      { missedSchedules: [run()], inactiveSchedules: [run()] },
+      amber('2 scheduled runs need you'),
+    ],
+    [
+      'failed among others',
+      {
+        scheduledFailures: [run()],
+        missedSchedules: [run()],
+        inactiveSchedules: [run()],
+      },
+      red('3 scheduled runs need you'),
+    ],
+    [
+      'hidden lines beside an open one',
+      {
+        scheduledFailures: [run({ hidden: true })],
+        missedSchedules: [run(), run({ hidden: true })],
+        inactiveSchedules: [run({ hidden: true })],
+      },
+      amber('Scheduled run missed'),
+    ],
+  ])('%s makes one scheduled mark', (_, over, mark) => {
+    expect(scheduledMark(branch(over))).toEqual(mark);
   });
 
-  const missed = (extra = {}) => ({ workflow: 'backups.yml', ...extra });
+  test('keeps the deployment and the approval marks apart', () => {
+    const row = branch({
+      deployments: [failed],
+      scheduledFailures: [run()],
+      approval: waiting([false]),
+    });
 
-  test.each([
-    [[missed()], 'Scheduled run missed'],
-    [[missed(), missed()], '2 scheduled runs missed'],
-  ])('a missed run is amber and reads %#', (missedSchedules, label) => {
-    const row = branch({ missedSchedules });
-
-    expect(restMarkLabel(row)).toBe(label);
-    expect(branchMarkTone(row)).toBe('amber');
-  });
-
-  test('a hidden missed run leaves no mark', () => {
-    const missedSchedules = [missed({ hideId: 'm', hidden: true })];
-
-    expect(restMarkLabel(branch({ missedSchedules }))).toBeNull();
-  });
-
-  const inactive = (extra = {}) => ({ workflow: 'links.yml', ...extra });
-
-  test.each([
-    [[inactive()], 'Schedule turned off'],
-    [[inactive(), inactive()], '2 schedules turned off'],
-  ])('a turned-off schedule is amber and reads %#', (list, label) => {
-    const row = branch({ inactiveSchedules: list });
-
-    expect(restMarkLabel(row)).toBe(label);
-    expect(branchMarkTone(row)).toBe('amber');
-  });
-
-  test('a hidden turned-off schedule leaves no mark', () => {
-    const inactiveSchedules = [inactive({ hideId: 'i', hidden: true })];
-
-    expect(restMarkLabel(branch({ inactiveSchedules }))).toBeNull();
+    expect(deploymentMarkLabel(row)).toBe('Deployment failed');
+    expect(scheduledMark(row)).toEqual(red('Scheduled run failed'));
+    expect(approvalMarkLabel(row)).toBe('Run awaiting approval');
   });
 
   test.each([
@@ -199,18 +193,13 @@ describe('the mark on a branch row', () => {
       {
         deployments: [{ ...failed, hideId: 'a', hidden: true }],
         scheduledFailures: [run({ hideId: 'b', hidden: true })],
+        missedSchedules: [run({ hidden: true })],
+        inactiveSchedules: [run({ hidden: true })],
       },
     ],
   ])('%s leaves no mark', (_, over) => {
     expect(deploymentMarkLabel(branch(over))).toBeNull();
-    expect(restMarkLabel(branch(over))).toBeNull();
-  });
-
-  test('is amber for a wait beside a failed deployment', () => {
-    const approval = waiting([false]);
-
-    expect(branchMarkTone({ approval, deployments: [failed] } as never)).toBe(
-      'amber',
-    );
+    expect(scheduledMark(branch(over))).toBeNull();
+    expect(approvalMarkLabel(branch(over))).toBeNull();
   });
 });

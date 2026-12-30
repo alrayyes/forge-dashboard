@@ -23,16 +23,17 @@ there is no number. Above 99 it reads 99+.
 
 ## Marks on rows
 
-A row elsewhere that waits for you carries one chip with a bell and the reason.
+A row elsewhere waiting for you has a chip with a bell and the reason.
 
 - On **Pull requests**, **Bot pull requests**, **Issues**, and **Releases**, an
   amber chip reads "Review requested", "Assigned to you", or "Mentions you", and
   names all that apply. The details pop-up shows the same chip. These marks are
   Forgejo only, and need
   [notifications](mentions-and-review-requests-under-needs-you.md#turn-it-on) on.
-- On **Branches**, a red chip says something failed, an amber one that a
-  scheduled run was missed or turned off, or something waits for your approval.
-  "Deployment failed" opens the [Deployments tab](read-the-deployments-tab.md).
+- On **Branches**, a red chip says something failed, an amber one that
+  something else needs you. "Deployment failed" opens the
+  [Deployments tab](read-the-deployments-tab.md), and the scheduled runs chip
+  opens [Scheduled runs](open-scheduled-runs-from-a-branch-row.md).
 
 A screen reader adds "(needs you)". The mark goes when its line goes or you hide
 it, and stays if a later read fails. Closed issues, closed pull requests, and
