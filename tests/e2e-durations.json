@@ -293,7 +293,7 @@
   "section-header.spec.ts": 16.201,
   "segment-single-choice.spec.ts": 27.173,
   "service-status.spec.ts": 16.647,
-  "settings-connect.spec.ts": 26.269,
+  "settings-connect.spec.ts": 3.32,
   "settings-control-border.spec.ts": 3.074,
   "settings-counts-after-save.spec.ts": 13.395,
   "settings-field-errors.spec.ts": 1.171,
