@@ -37,7 +37,9 @@ have changed:
 - a Forgejo release. The Branches row takes it from the delivery itself.
 
 A repo that's renamed, transferred, deleted or archived refreshes everything,
-since only a full refresh takes the old row off the board.
+since only a full refresh takes the old row off the board. A deleted GitHub repo
+doesn't wait for it: its pull requests, issues and rows leave as soon as the
+delivery arrives.
 
 ## Verified first
 

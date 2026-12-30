@@ -23,6 +23,9 @@ type RepoChange struct {
 	// Relisted marks a change to which repositories there are, a rename or an
 	// archive say. A scoped fetch can't take one off the board.
 	Relisted bool
+	// Deleted marks a Relisted change that says Repo no longer exists, so its
+	// rows leave before the full refresh reads the forge.
+	Deleted bool
 	// Release is the release a release delivery carries, for the details dialog
 	// to open from. Nil for any other delivery.
 	Release *ReleaseDelivery
@@ -92,6 +95,9 @@ type FactForgetter interface {
 // anything shown can have moved, and so whether the repository is worth
 // fetching. Anything it can't rule out counts as moved.
 func (a *Aggregator) Delivered(c RepoChange) bool {
+	if c.Deleted {
+		a.dropRepo(c.Forge, c.Repo)
+	}
 	a.recordDetailsDelivery(c)
 	a.holdRelease(c)
 	a.holdItem(c)

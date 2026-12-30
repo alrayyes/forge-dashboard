@@ -743,6 +743,7 @@ func relists(action string, body []byte) bool {
 func (p *webhookBody) addRepositoryChange(c *dashboard.RepoChange, body []byte) bool {
 	if relists(p.Action, body) {
 		c.Relisted = true
+		c.Deleted = p.Action == "deleted"
 		addFact(c, dashboard.FactRepository, "", "")
 		switch p.Action {
 		case "archived":

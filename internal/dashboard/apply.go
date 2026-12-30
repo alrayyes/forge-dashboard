@@ -68,6 +68,9 @@ type board struct {
 	// listing it or settleWindow passes.
 	settled      map[string]settledRemoval
 	settleWindow time.Duration
+	// deleted holds the repositories a forge said no longer exist
+	// (keepDeletedOff).
+	deleted map[repoKey]deletedRepo
 	// approved holds the runs approved from here off older reads
 	// (withoutApproved).
 	approved map[approvedRunKey]approvalHold
@@ -154,6 +157,7 @@ func newBoard() board {
 		failStreak:    make(map[Forge]int),
 		settled:       make(map[string]settledRemoval),
 		settleWindow:  defaultSettleWindow,
+		deleted:       make(map[repoKey]deletedRepo),
 		rechecking:    make(map[string]recheck),
 		shownTitles:   make(map[titleSubject]pendingFact),
 		queueSeen:     make(map[queueKey]queueSeen),
@@ -182,6 +186,7 @@ func (b board) clone() board {
 	b.failStreak = maps.Clone(b.failStreak)
 	b.settled = maps.Clone(b.settled)
 	b.approved = maps.Clone(b.approved)
+	b.deleted = maps.Clone(b.deleted)
 	b.rechecking = maps.Clone(b.rechecking)
 	b.shownTitles = maps.Clone(b.shownTitles)
 	b.queueSeen = maps.Clone(b.queueSeen)
@@ -422,7 +427,8 @@ func apply(b board, c change, at time.Time) (board, effects) {
 	default:
 		eff.wrote = next.applyOwn(c, at)
 	}
-	// Last, so it goes over the rows the change wrote.
+	// Last two, so they go over the rows the change wrote.
+	next.keepDeletedOff(c, at)
 	eff.wrote = next.showStoredReleases() || eff.wrote
 	// A snapshot is never dated before the one it replaces. A stream drops a
 	// snapshot older than the newest it has sent, and a writer takes its time
@@ -455,6 +461,8 @@ func (b *board) applyOwn(c change, at time.Time) bool {
 		b.stored = c
 	case runApproved:
 		return b.dropApproval(c, at)
+	case repoDeleted:
+		return b.applyRepoDeleted(c, at)
 	}
 
 	return false
