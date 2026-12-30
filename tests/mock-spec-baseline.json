@@ -3037,7 +3037,6 @@
     "GET /api/v1/dashboard 200 schema /pullRequests/*/status required",
     "GET /api/v1/dashboard 200 schema /pullRequests/*/unresolvedThreads required",
     "GET /api/v1/dashboard 200 schema /queuedActions required",
-    "GET /api/v1/dashboard 200 schema /readIntervalSeconds minimum",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required"
   ],
   "tests/first-refresh-loading.spec.ts": [
