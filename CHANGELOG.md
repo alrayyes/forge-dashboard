@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.60.0](https://github.com/alrayyes/forge-dashboard/compare/v26.59.0...v26.60.0) (2026-12-30)
+
+
+### Features
+
+* **api:** link a missed schedule's last scheduled run ([#9167](https://github.com/alrayyes/forge-dashboard/issues/9167)) ([590fb30](https://github.com/alrayyes/forge-dashboard/commit/590fb30429a37960d0bc64679d0573aae27c7903))
+
 ## [26.59.0](https://github.com/alrayyes/forge-dashboard/compare/v26.58.1...v26.59.0) (2026-12-30)
 
 
