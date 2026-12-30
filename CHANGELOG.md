@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.66.3](https://github.com/alrayyes/forge-dashboard/compare/v26.66.2...v26.66.3) (2026-12-30)
+
+
+### Bug Fixes
+
+* **api:** read unfinished default-branch jobs on every CI poll ([#9208](https://github.com/alrayyes/forge-dashboard/issues/9208)) ([8667526](https://github.com/alrayyes/forge-dashboard/commit/8667526796abf14199cb7167a01c23c092f1d91a))
+
 ## [26.66.2](https://github.com/alrayyes/forge-dashboard/compare/v26.66.1...v26.66.2) (2026-12-30)
 
 
