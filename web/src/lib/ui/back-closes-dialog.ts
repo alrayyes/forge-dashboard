@@ -11,6 +11,7 @@ export type ClosableDialog = { requestClose: () => void };
 type BackHistory = {
   readonly state: unknown;
   pushState: (state: unknown, unused: string) => void;
+  replaceState: (state: unknown, unused: string, url: string) => void;
   back: () => void;
 };
 
@@ -20,9 +21,13 @@ const MARK = 'backClosesDialog';
 export function createBackCloser(
   history: BackHistory,
   openDialogs: () => ClosableDialog[],
+  address: () => string,
 ) {
   // True between our own back() and the popstate that answers it.
   let retreating = false;
+  // The address when the dialog closed: filters picked inside it rewrote the
+  // entry's own, and the one under it still has the old one.
+  let closedAt: string | undefined;
   const marked = () =>
     Boolean((history.state as Record<string, unknown> | null)?.[MARK]);
 
@@ -37,6 +42,7 @@ export function createBackCloser(
     if (open && !marked()) {
       history.pushState({ ...(history.state as object), [MARK]: true }, '');
     } else if (!open && marked()) {
+      closedAt = address();
       retreat();
     }
   }
@@ -44,6 +50,10 @@ export function createBackCloser(
   function popped() {
     if (retreating) {
       retreating = false;
+      if (closedAt !== undefined) {
+        history.replaceState(history.state, '', closedAt);
+        closedAt = undefined;
+      }
       sync();
       return;
     }
@@ -88,18 +98,19 @@ export function backClosesDialogs(win: Window & typeof globalThis): () => void {
     ];
     return open.map(asEscape);
   };
-  const closer = createBackCloser(win.history, read);
+  const closer = createBackCloser(win.history, read, () => win.location.href);
   const observer = new win.MutationObserver(closer.sync);
   observer.observe(win.document.body, {
     subtree: true,
     childList: true,
     attributeFilter: ['open'],
   });
-  win.addEventListener('popstate', closer.popped);
+  // In the capture phase, so the address is put right before a page reads it.
+  win.addEventListener('popstate', closer.popped, true);
   closer.sync();
 
   return () => {
     observer.disconnect();
-    win.removeEventListener('popstate', closer.popped);
+    win.removeEventListener('popstate', closer.popped, true);
   };
 }

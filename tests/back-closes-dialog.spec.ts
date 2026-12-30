@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
+import { body as releasesBody } from '../web/src/lib/releases-fixture';
 import { pullRequestDetailsBody } from './details-body-helper';
 import { fullDashboard } from './server-fields-helper';
 import { test } from './server-fixture';
@@ -128,6 +129,39 @@ test('on a phone Back closes the Filters sheet', async ({ page }) => {
   await expect(sheet).toBeHidden();
   await expect(page).toHaveURL(/pull-requests/);
 });
+
+for (const control of ['a filter', 'Clear filters']) {
+  test(`closing the sheet keeps what ${control} did to the address`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await visit(page);
+    await page.route('**/api/v1/releases?*', (route) =>
+      route.fulfill({ json: releasesBody() }),
+    );
+    await page.goto('/releases.html?q=a#published');
+    await page.getByRole('button', { name: /^Filters/ }).click();
+    const sheet = page.locator('dialog#filter-sheet');
+    await expect.poll(() => onEntry(page)).toBe(true);
+
+    if (control === 'a filter') {
+      await sheet.getByRole('radio', { name: /^Stable/ }).click();
+    } else {
+      await sheet.getByRole('button', { name: /^Clear/ }).click();
+    }
+    const picked =
+      control === 'a filter'
+        ? /\/releases\.html\?status=published&q=a#published$/
+        : /\/releases\.html#published$/;
+    await expect(page).toHaveURL(picked);
+    // Clear filters may close the sheet by itself.
+    if (await sheet.isVisible()) await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    await expect.poll(() => onEntry(page)).toBe(false);
+
+    await expect(page).toHaveURL(picked);
+  });
+}
 
 test('with CloseWatcher the history is left alone', async ({ page }) => {
   await visit(page, true);
