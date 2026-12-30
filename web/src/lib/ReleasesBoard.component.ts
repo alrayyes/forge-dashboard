@@ -289,6 +289,51 @@ test('nothing waiting offers the published releases', async () => {
     .toBe(tab('Published').element());
 });
 
+test.each(['ctrlKey', 'metaKey', 'shiftKey'])(
+  'a click with %s on the way to Published is left to the browser',
+  async (key) => {
+    releasesState.waiting = [];
+    await open();
+    const link = page.getByRole('link', { name: 'See published releases' });
+    await expect.element(link).toBeInTheDocument();
+    let taken: boolean | undefined;
+    // Heard after the page's own handler; then stops the test page from moving.
+    const last = (event: MouseEvent) => {
+      taken = event.defaultPrevented;
+      event.preventDefault();
+    };
+    window.addEventListener('click', last);
+
+    link.element().dispatchEvent(
+      new MouseEvent('click', {
+        bubbles: true,
+        cancelable: true,
+        [key]: true,
+      }),
+    );
+    window.removeEventListener('click', last);
+
+    expect(taken).toBe(false);
+    expect(selected()).toBe('Waiting');
+  },
+);
+
+test.each(['popstate', 'hashchange'])(
+  "another page's %s leaves its address alone",
+  async (event) => {
+    await open();
+    await searchBox().fill('zzz');
+
+    // Back to another page: the address is already that page's.
+    history.replaceState(history.state, '', '/issues.html');
+    window.dispatchEvent(new Event(event));
+
+    expect(location.pathname + location.search + location.hash).toBe(
+      '/issues.html',
+    );
+  },
+);
+
 test('something waiting offers no way past it', async () => {
   await open();
 

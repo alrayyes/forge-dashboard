@@ -189,6 +189,9 @@
   }
   // The link goes with the tab it leaves, so the focus moves to the tab it opens.
   async function showPublished(event: MouseEvent) {
+    // A new tab or window is the browser's to open.
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
+      return;
     event.preventDefault();
     selectTab("published");
     await tick();
@@ -199,11 +202,19 @@
 
   // The app's own links change the address without a hashchange event.
   afterNavigate(readAddress);
+  // /releases and /releases.html are the one page.
+  const path = () => location.pathname.replace(/\.html$/, "");
   let mounted = $state(false);
   onMount(() => {
     mounted = true;
     releasesState.filters = defaultFilters();
     readAddress();
+    // Back to another page is heard here before the board is gone, with that
+    // page's address already in place.
+    const home = path();
+    const moved = () => {
+      if (path() === home) readAddress();
+    };
     // A release that was polled, not delivered, is announced by nothing.
     const onVisible = () => {
       if (!document.hidden) reread();
@@ -218,8 +229,8 @@
     const stopSlash = focusTitleSearchOnSlash(document, searchBox ?? null);
     document.addEventListener("visibilitychange", onVisible);
     // Back and forward between a tab's addresses can leave the hash alone.
-    window.addEventListener("hashchange", readAddress);
-    window.addEventListener("popstate", readAddress);
+    window.addEventListener("hashchange", moved);
+    window.addEventListener("popstate", moved);
     return () => {
       list.stop();
       clearInterval(timer);
@@ -227,8 +238,8 @@
       stopRefreshed();
       stopSlash();
       document.removeEventListener("visibilitychange", onVisible);
-      window.removeEventListener("hashchange", readAddress);
-      window.removeEventListener("popstate", readAddress);
+      window.removeEventListener("hashchange", moved);
+      window.removeEventListener("popstate", moved);
     };
   });
 
