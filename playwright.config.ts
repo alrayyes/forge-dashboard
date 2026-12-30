@@ -197,7 +197,6 @@ const singleUserSpecs = [
   '**/release-pr-behind.spec.ts',
   '**/releases-page.spec.ts',
   '**/releases-rows.spec.ts',
-  '**/review-comments-pill.spec.ts',
   '**/row-opens-dialog.spec.ts',
   '**/back-closes-dialog.spec.ts',
   '**/row-status-grammar.spec.ts',

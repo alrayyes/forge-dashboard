@@ -3,8 +3,8 @@ import { describe, expect, test } from 'bun:test';
 import { commentPillTip, whenWritten } from './review-pill-tip';
 
 // What the comment pill's tip says (#4539): the count, then when the newest
-// comment was written. `bun test` has no DOM; review-comments-pill.spec.ts
-// covers the page.
+// comment was written. `bun test` has no DOM;
+// dashboard-review-comments-pill.component.ts covers the page.
 
 const now = Date.parse('2026-11-23T12:00:00Z');
 const ago = (ms: number) => new Date(now - ms).toISOString();
