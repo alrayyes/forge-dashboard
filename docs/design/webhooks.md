@@ -750,7 +750,9 @@ tried again on a later refresh.
   cancelled, the dashboard looks for it itself. It starts every
   `CI_POLL_INTERVAL` and backs off while
   nothing changes: up to 15 minutes for pending CI, and up to 5 for failed or
-  cancelled CI, which it only checks while someone's using the dashboard. A new
+  cancelled CI, which it only checks while someone's using the dashboard. It
+  doesn't back off while an Actions job is still waiting or running, unless many
+  repositories have one at once. A new
   status on a pull request that's already green waits for the next refresh.
 - **The forge shows the delivery failing, or your dashboard never
   updates from it**: the hook's secret doesn't match the dashboard's. A

@@ -58,6 +58,8 @@ func (s *pendingSchedule) holdOff(key string, now time.Time, base time.Duration)
 }
 
 type pendingEntry struct {
+	// at is when the pull request was last polled.
+	at time.Time
 	// next is when the pull request is due again.
 	next time.Time
 	// interval is the gap the next unchanged poll will schedule.
@@ -67,6 +69,12 @@ type pendingEntry struct {
 // due reports whether key is due at now. A key the schedule has not seen is
 // due. Ticks arrive on a ticker, so one that lands a little early still counts.
 func (s *pendingSchedule) due(key string, now time.Time, base time.Duration) bool {
+	return s.dueWithin(key, now, base, pendingPollCap)
+}
+
+// dueWithin is due with a longest wait of its own, which also ends a longer gap
+// scheduled before it applied.
+func (s *pendingSchedule) dueWithin(key string, now time.Time, base, longest time.Duration) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -75,7 +83,12 @@ func (s *pendingSchedule) due(key string, now time.Time, base time.Duration) boo
 		return true
 	}
 
-	return !now.Add(base / 2).Before(e.next)
+	next := e.next
+	if latest := e.at.Add(max(longest, base)); latest.Before(next) {
+		next = latest
+	}
+
+	return !now.Add(base / 2).Before(next)
 }
 
 // polled records a poll of key at now, and whether the pull request changed
@@ -98,6 +111,7 @@ func (s *pendingSchedule) polledUpTo(key string, now time.Time, base, longest ti
 		e = &pendingEntry{interval: base}
 		s.entries[key] = e
 	}
+	e.at = now
 	e.next = now.Add(e.interval)
 	e.interval = min(e.interval*2, max(longest, base))
 }

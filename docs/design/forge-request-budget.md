@@ -307,6 +307,17 @@ ones with GitHub's auto-merge armed. It asks less than it used to in three ways.
   and backs off like any other that reads the same. A pull request with GitHub's
   auto-merge armed never backs off, because GitHub merges it without telling us
   and the board should notice within one interval.
+- **Unfinished Forgejo jobs don't back off.** Forgejo sends no webhook when a
+  job starts, so a pull request with a job still waiting or running is read on
+  every tick. A commit status that is pending with no job behind it backs off as
+  above. This applies to a forge whose checks arrive by poll alone and which has
+  no request limit. A forge with check webhooks or a limited budget keeps the
+  gaps above. The extra cost is bounded per forge: ten repositories with
+  unfinished jobs are read every `CI_POLL_INTERVAL`, and more take turns, so
+  twenty are read every second interval. That is at most about ten extra repo
+  reads per interval, and past 150 repositories the gap is 15 minutes as before.
+  A repo read is its open pull request and issue lists, about four requests for
+  each open pull request, and the default branch.
 - **No poll while the webhook is working.** A pull request is left out of the poll
   when its repo's webhook is confirmed to deliver check events (`check_run`)
   and a delivery for that pull request's own head commit arrived

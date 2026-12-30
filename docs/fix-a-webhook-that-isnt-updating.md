@@ -14,7 +14,9 @@ Forgejo has no commit status event, so there's nothing to add to the hook.
 While the pull request's CI is pending, failed or cancelled, the dashboard looks
 for the status itself. It starts every `CI_POLL_INTERVAL` and backs off while
 nothing changes: up to 15 minutes for pending CI, and up to 5 for failed or
-cancelled CI, which it only checks while someone's using the dashboard. A new
+cancelled CI, which it only checks while someone's using the dashboard. It
+doesn't back off while an Actions job is still waiting or running, unless many
+repositories have one at once. A new
 status on a pull request that's already green waits for the next refresh.
 
 ## The forge shows the delivery failing
