@@ -146,7 +146,7 @@ test('the two marks sit side by side', async () => {
     )
     .toEqual([
       'Deployment failed (needs you), show deployments of demo/widgets',
-      'Scheduled run failed (needs you)',
+      'Scheduled run failed (needs you), show scheduled runs of demo/widgets',
     ]);
   const results = await axe.run(document.body, {
     runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],

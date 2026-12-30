@@ -428,6 +428,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'understand',
   },
   {
+    slug: 'open-scheduled-runs-from-a-branch-row',
+    title: 'Open scheduled runs from a branch row',
+    description: "What a row's chip counts, and where pressing it lands.",
+    group: 'understand',
+  },
+  {
     slug: 'read-the-deployments-tab',
     title: 'Read the Deployments tab',
     description: 'What is live, failed or waiting in every environment.',

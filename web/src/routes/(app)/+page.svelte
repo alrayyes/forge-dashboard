@@ -3,6 +3,7 @@
   import { afterNavigate } from "$app/navigation";
   import {
     DEFAULT_SCHEDULE_FILTER,
+    repoKey,
     type ScheduleFilter,
     ScheduledRuns,
     scheduleFilterFrom,
@@ -47,9 +48,9 @@
   import { cachedKind, referenceTitle } from "#lib/changelog-references.js";
   import { detailsCache, detailsKey } from "#lib/details-cache.js";
   import {
-    branchMarkTone,
+    approvalMarkLabel,
     deploymentMarkLabel,
-    restMarkLabel,
+    scheduledMark,
   } from "#lib/branch-mark.js";
   import { branchSubject, createBranchRerun } from "#lib/branch-rerun.js";
   import { createRedrawGuard } from "#lib/redraw-guard.js";
@@ -1121,17 +1122,25 @@
     history.pushState(history.state, "", `#${id}`);
     readTab();
   }
-  // A row's "Deployment failed" mark and "and N more". The pressed control
-  // goes with its panel, so focus moves to the tab it opened.
-  async function openDeploymentsOf(b: MainBranch) {
-    const { narrowedDeployments } = await import("#lib/deployments-narrow.js");
-    const next = narrowedDeployments(deploymentFilter, b);
-    setDeploymentFilter(next, Object.keys(next));
-    selectTab("deployments");
+  // A row's marks that open a tab. The pressed control goes with its panel, so
+  // focus moves to the tab it opened.
+  async function showTab(id: string) {
+    selectTab(id);
     await tick();
     document
       .querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
       ?.focus();
+  }
+  function openScheduledOf(b: MainBranch) {
+    const { sort } = scheduled;
+    setScheduled({ ...DEFAULT_SCHEDULE_FILTER, sort, repo: repoKey(b) });
+    showTab("scheduled");
+  }
+  async function openDeploymentsOf(b: MainBranch) {
+    const { narrowedDeployments } = await import("#lib/deployments-narrow.js");
+    const next = narrowedDeployments(deploymentFilter, b);
+    setDeploymentFilter(next, Object.keys(next));
+    await showTab("deployments");
   }
   function setStatus(status: StatusPill) {
     filter.status = status;
@@ -2622,10 +2631,14 @@
                           leadsTo={`show deployments of ${b.fullName}`}
                           onpress={() => openDeploymentsOf(b)}
                         />
+                        {const scheduledRuns = $derived(scheduledMark(b))}
                         <NeedsYouChip
-                          tone={branchMarkTone(b)}
-                          label={restMarkLabel(b)}
+                          tone={scheduledRuns?.tone}
+                          label={scheduledRuns?.label ?? null}
+                          leadsTo={`show scheduled runs of ${b.fullName}`}
+                          onpress={() => openScheduledOf(b)}
                         />
+                        <NeedsYouChip label={approvalMarkLabel(b)} />
                         {#if pollingKeys.has(rowKey(b))}<span
                             class="mb-chip mb-polling"
                             data-testid="polling-only-chip"
