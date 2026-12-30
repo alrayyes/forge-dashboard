@@ -9,8 +9,8 @@
 // pull-request-status-area.component.ts, forgejo-auto-merge.component.ts,
 // dashboard-restarting-banner.component.ts,
 // dashboard-first-refresh-poll.component.ts,
-// dashboard-pill-titles.component.ts and
-// dashboard-refs-pills.component.ts use, over Vitest's browser mode. The
+// dashboard-pill-titles.component.ts, dashboard-refs-pills.component.ts and
+// copy-failure.component.ts use, over Vitest's browser mode. The
 // tests moved here from tests/ (#5931) with their bodies as they were: only
 // what `page` means changed. The real pages are
 // mounted with the app's styles; the server is stood in for by `page.route` and

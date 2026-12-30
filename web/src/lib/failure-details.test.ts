@@ -7,7 +7,7 @@ import {
 } from './failure-details';
 
 // What a failed action keeps of the server's answer for Copy (#1323). Reading
-// the response is exercised by the page in copy-failure.spec.ts.
+// the response is exercised by the page in copy-failure.component.ts.
 // https://github.com/alrayyes/forge-dashboard/issues/1323
 
 const context = { action: 'merge', forge: 'github', repo: 'a/b', number: 1 };
