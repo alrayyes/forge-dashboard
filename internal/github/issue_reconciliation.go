@@ -314,25 +314,39 @@ func (c *Client) reconcileIssues(ctx context.Context, tracked []graphqlRepo, sin
 		}
 
 		wg.Add(1)
-		go func(r graphqlRepo, fullName string) {
+		go func(r graphqlRepo, fullName string, prev, delta []dashboard.Issue) {
 			defer wg.Done()
 			sem <- struct{}{}
 			defer func() { <-sem }()
 
-			_, issues, err := c.FetchRepo(ctx, r.Owner.Login, r.Name, fullName)
-			if err != nil {
-				slog.Warn("issue reconciliation fallback refetch failed", "forge", dashboard.ForgeGitHub, "repo", fullName, "error", err)
-
+			issues, ok := c.refetchIssues(ctx, r, fullName, prev, delta)
+			if !ok {
 				return
 			}
 			mu.Lock()
 			result[fullName] = issues
 			mu.Unlock()
-		}(r, fullName)
+		}(r, fullName, prev, delta)
 	}
 	wg.Wait()
 
 	return result
+}
+
+// refetchIssues reads every open issue of r. A full pass reads a long list this
+// way every time, so when the read fails the rows held are kept, if the
+// repository's count still matches them with delta laid over.
+func (c *Client) refetchIssues(ctx context.Context, r graphqlRepo, fullName string, prev, delta []dashboard.Issue) ([]dashboard.Issue, bool) {
+	_, issues, err := c.FetchRepo(ctx, r.Owner.Login, r.Name, fullName)
+	if err == nil {
+		return issues, true
+	}
+	slog.Warn("issue reconciliation fallback refetch failed", "forge", dashboard.ForgeGitHub, "repo", fullName, "error", err)
+	if len(prev) == 0 {
+		return nil, false
+	}
+
+	return mergeIssueDelta(prev, delta, r.IssuesTotal.TotalCount, repoMilestones(r))
 }
 
 // repoMilestones maps the milestones a poll read for r.

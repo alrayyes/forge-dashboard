@@ -3967,6 +3967,13 @@ func (c *Client) fetchViaGraphQL(ctx context.Context) dashboard.Result {
 		since = c.issueState.sinceFor(namesOf(plan.changed))
 	}
 
+	// A full pass reads every open issue. Deleting or editing a label, or
+	// deleting a milestone, moves no issue's updatedAt, so a since-filtered
+	// read keeps the old one on the rows (#9215).
+	if !dashboard.Incremental(ctx) {
+		since = nil
+	}
+
 	repos, rateLimit, err := c.fetchPlanned(ctx, plan, since)
 	if err != nil {
 		return c.unreachableResult(err).FailedBy(requestOf(err), asClientError(err))

@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/github"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -41,7 +42,7 @@ func TestFetch_DeltaMilestone_ReachesTheUnchangedSiblings(t *testing.T) {
 	client := github.NewClient("test-token", srv.URL)
 	client.Fetch(t.Context())
 
-	result := client.Fetch(t.Context())
+	result := client.Fetch(dashboard.WithIncremental(t.Context()))
 
 	require.Len(t, result.Issues, 2)
 	for _, i := range result.Issues {
@@ -74,7 +75,7 @@ func TestFetch_PullRequestOnlyMilestoneChange_UpdatesTheIssueCounts(t *testing.T
 	client := github.NewClient("test-token", srv.URL)
 	client.Fetch(t.Context())
 
-	result := client.Fetch(t.Context())
+	result := client.Fetch(dashboard.WithIncremental(t.Context()))
 
 	require.Len(t, result.Issues, 2)
 	for _, i := range result.Issues {

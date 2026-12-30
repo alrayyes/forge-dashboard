@@ -835,6 +835,15 @@ happens; if a delivery is lost, both can lag by up to six refreshes on a
 skipped repo. A Forgejo row's latest release comes from the stored releases
 list instead, which is read again after each full pass.
 
+A full pass also asks GitHub for every open issue, not only the ones changed
+since the last read. Deleting or renaming a label, or deleting a milestone,
+moves no issue's update time, so this is what takes it off the rows when no
+webhook says so. An incremental refresh of a changed repo still asks only for
+the changed ones. The batched query costs the same, since GitHub prices it by
+the number of items it may return. The extra cost is for a repo with more than
+50 open issues: one more read of that repo, plus a request for each further page
+of issues, on every full pass.
+
 Always a full pass:
 
 - the first refresh after a start that has nothing saved to
