@@ -145,6 +145,10 @@ test('a chip opens the pipeline panel on its job, focused; "+N more" opens it pl
   await draw();
 
   chips()[2].click();
+  // The page loads the dialog on its own time, so the click can beat it.
+  await expect
+    .poll(() => document.getElementById('pipeline-dialog'), SLOW)
+    .not.toBeNull();
   const dialog = document.getElementById(
     'pipeline-dialog',
   ) as HTMLDialogElement;
