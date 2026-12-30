@@ -395,7 +395,9 @@ test('every link in the advisories dialog is handled as it should (#7205)', asyn
     await page.getByTestId('main-branch-advisories').click();
     await expect(dialog).toBeVisible();
     await page.getByTestId('advisory-row').click();
-    await expect(dialog.getByTestId('advisory-open-on-forge')).toBeVisible();
+    // The description is rendered after the detail is drawn, the first time
+    // over a lazy markdown chunk, so wait for a link of it before reading any.
+    await expect(dialog.getByRole('link', { name: 'elsewhere' })).toBeVisible();
   };
 
   await everyLink(
