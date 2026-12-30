@@ -38,8 +38,9 @@ account is linked. It asks first. One approval covers the whole run, so it
 deploys to every environment in that run that's waiting for you,
 and the question names them.
 
-After **Yes, approve run**, those rows read **Approved** at once, until GitHub
-reports what came of it.
+After **Yes, approve run**, those rows read **Approved** and stay
+where they are, under the **Waiting for approval** filter too, until the run
+gets further. Reload the page before then and they read **Waiting**.
 
 Without **Approve**, the row keeps **Open run** and says why:
 

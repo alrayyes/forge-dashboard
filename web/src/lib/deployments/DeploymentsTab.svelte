@@ -100,8 +100,10 @@ rows; the page owns the filters' saved copy, the live control and the read.
   };
 
   const now = $derived(tickingNow());
-  const all = $derived(rowsOf(branches ?? []));
   const approvals = new RowApprovals();
+  const all = $derived(
+    rowsOf(branches ?? []).map((row) => approvals.seen(row)),
+  );
   $effect(() => {
     // Nothing read yet is not the same as nothing waiting.
     if (!branches) return;

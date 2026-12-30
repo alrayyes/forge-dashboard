@@ -7,6 +7,7 @@ import DeploymentsTab from './DeploymentsTab.svelte';
 import {
   DEFAULT_DEPLOYMENT_FILTER,
   type DeploymentBranch,
+  type DeploymentFilter,
 } from './deployments.js';
 import '../../style.css';
 
@@ -65,11 +66,14 @@ const branches = (
   },
 ];
 
-const props = (given: DeploymentBranch[]) => ({
+const props = (
+  given: DeploymentBranch[],
+  saved: DeploymentFilter = DEFAULT_DEPLOYMENT_FILTER,
+) => ({
   branches: given,
   failed: false,
   onretry: () => {},
-  saved: DEFAULT_DEPLOYMENT_FILTER,
+  saved,
   onfilter: () => {},
   forges: [{ forge: 'github' }],
   forgeKinds: [{ forge: 'github', deployments: true }],
@@ -164,6 +168,82 @@ test('stays approved when the tab is drawn again', async () => {
     .element(page.getByText('Approved', { exact: true }).first())
     .toBeVisible();
   await expect.element(approveButtons()).toHaveLength(0);
+});
+
+// What the server pushes the moment it accepts, before the 204 (#9117).
+const accepted = () =>
+  branches({
+    state: 'waiting',
+    canApprove: undefined,
+    environments: undefined,
+  });
+const waitingForApproval = {
+  ...DEFAULT_DEPLOYMENT_FILTER,
+  status: 'approval' as const,
+};
+const approvedPills = () => page.getByText('Approved', { exact: true });
+
+test.each(['before', 'after'])(
+  'keeps the rows and the focus when the server lists them waiting %s it answers',
+  async (when) => {
+    let respond = () => {};
+    answer = () =>
+      new Promise<Response>((resolve) => {
+        respond = () => resolve(new Response(null, { status: 204 }));
+      }) as unknown as Response;
+    const given = branches();
+    const screen = await render(
+      DeploymentsTab,
+      props(given, waitingForApproval),
+    );
+    await approveStaging().click();
+    await yes();
+    await expect.poll(() => posted).toHaveLength(1);
+    const push = () => screen.rerender(props(accepted(), waitingForApproval));
+    if (when === 'before') await push();
+    respond();
+    await expect.element(approvedPills()).toHaveLength(2);
+    if (when === 'after') await push();
+    await expect.element(approvedPills()).toHaveLength(2);
+    expect(document.querySelectorAll('.dep-approved')).toHaveLength(2);
+    const focused = document.activeElement;
+    expect(focused?.className).toContain('dep-approved');
+    expect(focused?.closest('li')?.textContent).toContain('staging');
+  },
+);
+
+test('forgets the approval once the run is under way', async () => {
+  const screen = await show(branches({}, ['staging']));
+  await approveStaging().click();
+  await yes();
+  await expect.element(approvedPills()).toHaveLength(1);
+  await screen.rerender(
+    props(branches({ state: 'running', canApprove: undefined }, ['staging'])),
+  );
+  await expect.element(approvedPills()).not.toBeInTheDocument();
+});
+
+test('keeps a refusal on a row that can no longer be approved', async () => {
+  answer = () =>
+    Response.json(
+      { error: 'the run has moved on', code: 'head_moved' },
+      { status: 409 },
+    );
+  const screen = await show(branches({}, ['staging']));
+  await approveStaging().click();
+  await yes();
+  await expect.element(page.getByRole('alert')).toBeVisible();
+  await screen.rerender(
+    props(
+      branches({ canApprove: undefined, cannotApprove: 'not_reviewer' }, [
+        'staging',
+      ]),
+    ),
+  );
+  await expect
+    .element(page.getByText('You’re not one of its reviewers.'))
+    .toBeVisible();
+  await expect.element(page.getByRole('alert')).toBeVisible();
 });
 
 test('keeps the button and says why when the forge refuses', async () => {
