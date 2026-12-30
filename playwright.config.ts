@@ -356,7 +356,6 @@ const singleUserSpecs = [
   '**/settings-github-app-create.spec.ts',
   '**/settings-github-app-replace.spec.ts',
   '**/armed-row-large-text.spec.ts',
-  '**/restarting-banner.spec.ts',
   '**/service-status.spec.ts',
   '**/route-teardown.spec.ts',
   '**/hidden-attribute-phone.spec.ts',

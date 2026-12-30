@@ -1,19 +1,49 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
+import { dashboardBody } from '../../../tests/dashboard-body-helper';
+import * as fakeStream from '../../../tests/fake-stream-helper';
+import table from '../../../tests/generated/forge-capabilities.json';
+import { firstRefresh } from './first-refresh.svelte.js';
 import {
-  closeStream,
-  installFakeStream,
-  pushNamedStream,
-} from './fake-stream-helper';
-import { forgeHealth } from './forge-health-helper';
-import { fullPullRequest } from './server-fields-helper';
-import { test } from './server-fixture';
+  AxeBuilder,
+  expect,
+  onHarness,
+  type Page,
+  test,
+} from './pipeline-run-output-harness';
 
 // #5739 and #5740: the server tells an open stream it is restarting, just
 // before it closes it. The page says so calmly, names no forge, and clears the
 // words when the stream is back. A read of its own that fails, or a first
 // refresh still running, say the same (the pure rules are in updating.test.ts).
+//
+// Moved whole from tests/restarting-banner.spec.ts (#5931): one page over a
+// stand-in server, with no navigation. The harness gives the test bodies the
+// part of Playwright's API they were written in.
+
+const installFakeStream = onHarness(fakeStream.installFakeStream);
+const pushNamedStream = onHarness(fakeStream.pushNamedStream);
+const closeStream = onHarness(fakeStream.closeStream);
+
+// `forge-health-helper` and `server-fields-helper` import Playwright, so the
+// entries are built here.
+const forgeHealth = (
+  forge: keyof typeof table.forges,
+  over: Record<string, unknown> = {},
+) => ({
+  forge,
+  reachable: true,
+  repoCount: 1,
+  capabilities: { ...table.forges[forge] },
+  ...over,
+});
+
+// The harness does not reset what the first refresh left behind.
+function forgetFirstRefresh() {
+  firstRefresh.done = undefined;
+  firstRefresh.settled = false;
+  firstRefresh.waited = false;
+  firstRefresh.startedAt = undefined;
+}
+test.beforeEach(async () => forgetFirstRefresh());
 
 const row = {
   forge: 'github',
@@ -40,21 +70,28 @@ async function open(
   },
 ) {
   await installFakeStream(page);
-  await page.route(/\/api\/v1\/dashboard(\?.*)?$/, (route) =>
-    state.failing
-      ? route.fulfill({ status: 503, body: 'restarting' })
-      : route.fulfill({
-          json: dashboardBody({
-            readIntervalSeconds: 1,
-            generatedAt: new Date().toISOString(),
-            forges: [forgeHealth('github')],
-            pullRequests: [],
-            issues: [],
-            repos: [],
-            hiddenDrafts: 0,
-            ...state.body,
+  // The page tells the server what it watches once rows are drawn.
+  await page.route(
+    (url) => url.pathname === '/api/v1/dashboard/stream/watch',
+    (route) => route.fulfill({ status: 204 }),
+  );
+  await page.route(
+    (url) => url.pathname === '/api/v1/dashboard',
+    (route) =>
+      state.failing
+        ? route.fulfill({ status: 503, body: 'restarting' })
+        : route.fulfill({
+            json: dashboardBody({
+              readIntervalSeconds: 1,
+              generatedAt: new Date().toISOString(),
+              forges: [forgeHealth('github')],
+              pullRequests: [],
+              issues: [],
+              repos: [],
+              hiddenDrafts: 0,
+              ...state.body,
+            }),
           }),
-        }),
   );
   await page.goto('/pull-requests.html');
 }
@@ -94,12 +131,10 @@ test.describe('the restarting event (#5739)', () => {
     await open(page, state);
     await sayRestarting(page);
     state.failing = true;
-    // The poll runs every second now and fails; give it a few rounds.
-    const failed = page.waitForResponse(
-      (r) => r.status() === 503 && !r.url().includes('/stream'),
-    );
-    await failed;
-    await page.waitForTimeout(300);
+    // The poll runs every second now and fails; give it a few rounds. Only the
+    // dashboard read is routed, so a refused answer is that read.
+    await page.waitForResponse((r) => !r.ok());
+    await new Promise((resolve) => setTimeout(resolve, 300));
     await expect(banner(page)).toHaveText(/Restarting\./);
     await expect(banner(page)).not.toContainText('Could not refresh');
   });
@@ -109,7 +144,7 @@ test.describe('the restarting event (#5739)', () => {
   }) => {
     const state = {
       failing: false,
-      body: { pullRequests: [fullPullRequest(row)] },
+      body: { pullRequests: [row] },
     };
     await open(page, state);
     const merge = page.getByRole('button', { name: 'Merge', exact: true });
@@ -132,7 +167,7 @@ test.describe('the restarting event (#5739)', () => {
   }) => {
     const state = {
       failing: false,
-      body: { pullRequests: [fullPullRequest(row)] },
+      body: { pullRequests: [row] },
     };
     await open(page, state);
     const merge = page.getByRole('button', { name: 'Merge', exact: true });
