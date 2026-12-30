@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.66.2](https://github.com/alrayyes/forge-dashboard/compare/v26.66.1...v26.66.2) (2026-12-30)
+
+
+### Bug Fixes
+
+* **deps:** update brotli to 1.2.7 ([#9211](https://github.com/alrayyes/forge-dashboard/issues/9211)) ([ba508f4](https://github.com/alrayyes/forge-dashboard/commit/ba508f46ff43386e3967ed710eca303d4bbedd7e))
+
 ## [26.66.1](https://github.com/alrayyes/forge-dashboard/compare/v26.66.0...v26.66.1) (2026-12-30)
 
 
