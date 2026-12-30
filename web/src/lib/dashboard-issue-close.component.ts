@@ -6,6 +6,7 @@ import { dashboardBody } from '../../../tests/dashboard-body-helper';
 import { issueDetailsBody } from '../../../tests/details-body-helper';
 import generated from '../../../tests/generated/forge-capabilities.json';
 import Issues from '../routes/(app)/issues/+page.svelte';
+import { settled } from './animations-settled';
 import { dialogAxe } from './dialog-axe';
 import { resetForgeCapabilities } from './forges';
 import { teachShippedForges } from './forges-fixture';
@@ -507,21 +508,6 @@ test('a comment dropped after a half-done close is not reused for the next one',
     posted.filter((p) => p.path === 'comment').map((p) => p.body.body),
   ).toEqual(['First.', 'Second.']);
 });
-
-// A scan mid-transition reads blended colours, so let the finite ones finish.
-const settled = () =>
-  expect
-    .poll(
-      () =>
-        document
-          .getAnimations()
-          .filter(
-            (a) =>
-              a.playState === 'running' &&
-              a.effect?.getComputedTiming().iterations !== Infinity,
-          ).length,
-    )
-    .toBe(0);
 
 test.for(
   ['light', 'dark'].flatMap((scheme) =>
