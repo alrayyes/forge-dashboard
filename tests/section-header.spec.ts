@@ -103,7 +103,7 @@ for (const width of WIDTHS) {
     for (const [path, name] of [
       ['/pull-requests.html', 'Pull requests'],
       ['/issues.html', 'Issues'],
-      ['/releases.html', 'Releases'],
+      ['/releases.html', 'Waiting to ship'],
       ['/bots.html', 'Bots'],
     ]) {
       test(`${name}: the heading is the first thing in the panel, before the live control`, async ({

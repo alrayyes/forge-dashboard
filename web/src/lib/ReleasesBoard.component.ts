@@ -28,6 +28,15 @@ const text = (selector: string) =>
 
 const snippet = (html: string) =>
   createRawSnippet(() => ({ render: () => html }));
+const tab = (name: 'Waiting' | 'Published') =>
+  page.getByRole('tab', { name, exact: true });
+const selected = () => text('[role="tab"][aria-selected="true"]');
+const searchBox = () => page.getByRole('searchbox');
+// The heading a reader sees: the other tab's is hidden.
+const headings = () =>
+  [...document.querySelectorAll<HTMLElement>('.board h1')]
+    .filter((h) => h.checkVisibility())
+    .map((h) => h.textContent?.trim());
 
 async function open(onfilters: () => void = () => {}, paused = false) {
   await page.viewport(1280, 900);
@@ -40,6 +49,13 @@ async function open(onfilters: () => void = () => {}, paused = false) {
   });
 }
 const ready = () => expect.poll(() => rows().length).toBeGreaterThan(0);
+// Arrive on the Published tab, and wait for its rows.
+async function openPublished(onfilters: () => void = () => {}, paused = false) {
+  history.replaceState(history.state, '', '#published');
+  const view = await open(onfilters, paused);
+  await ready();
+  return view;
+}
 const pill = (group: string, name: RegExp) =>
   page.getByRole('radiogroup', { name: group }).getByRole('radio', { name });
 
@@ -76,18 +92,31 @@ afterEach(() => {
     (open as HTMLDialogElement).close();
 });
 
-test('draws what waits to ship above what is published', async () => {
+test('arrives on Waiting, with no published release shown or read', async () => {
   await open();
+
+  expect(selected()).toBe('Waiting');
+  expect(headings()).toEqual(['Waiting to ship']);
+  expect(text('#releases-count')).toBe('2 releases');
+  expect(waitingSection()?.hidden).toBe(false);
+  expect(rows()).toEqual([]);
+  expect(asked).toEqual([]);
+});
+
+test('Published shows the published releases, and Back returns to Waiting', async () => {
+  await open();
+
+  // The pull request board draws into these rows: they outlive the tab change.
+  const drawn = document.querySelector('#pr-rows');
+  await tab('Published').click();
   await ready();
 
-  expect(
-    [
-      ...document.querySelectorAll(
-        '.board h1, .releases-waiting > h2, .releases-published > h2',
-      ),
-    ].map((h) => h.textContent?.replace(/\s+/g, ' ').trim()),
-  ).toEqual(['Releases', 'Waiting to ship 2', 'Published 3']);
-  expect(text('#releases-count')).toBe('5 releases');
+  expect(document.querySelector('#pr-rows')).toBe(drawn);
+  expect(location.hash).toBe('#published');
+  expect(selected()).toBe('Published');
+  expect(headings()).toEqual(['Published releases']);
+  expect(text('#releases-count')).toBe('3 releases');
+  expect(waitingSection()?.hidden).toBe(true);
   const [first, second, third] = rows().map((row) =>
     row.textContent?.replace(/\s+/g, ' '),
   );
@@ -103,14 +132,85 @@ test('draws what waits to ship above what is published', async () => {
   expect(third).not.toContain('Latest');
   expect(lastQuery().get('sort')).toBe('newest');
   expect(lastQuery().get('perPage')).toBe('25');
+
+  history.back();
+  await expect.poll(selected).toBe('Waiting');
+  expect(rows()).toEqual([]);
 });
 
-test('a filter asks again from page 1, goes to the address and narrows the waiting list', async () => {
+test('an address with #published opens Published', async () => {
+  await openPublished();
+
+  expect(selected()).toBe('Published');
+  expect(headings()).toEqual(['Published releases']);
+});
+
+test.each([
+  ['published', /^Stable/],
+  ['prerelease', /^Pre-release/],
+])(
+  'an old link to status=%s opens Published with its Type',
+  async (status, type) => {
+    history.replaceState(history.state, '', `?status=${status}`);
+    await open();
+    await ready();
+
+    expect(selected()).toBe('Published');
+    expect(location.hash).toBe('#published');
+    expect(location.search).toBe(`?status=${status}`);
+    expect(lastQuery().get('status')).toBe(status);
+    await expect.element(pill('Type', type)).toBeChecked();
+  },
+);
+
+test('the address sets the filters on arrival', async () => {
+  history.replaceState(history.state, '', '?versions=latest&sort=repository');
+  await open();
+  await ready();
+
+  expect(selected()).toBe('Published');
+  expect(lastQuery().get('latest')).toBe('true');
+  expect(lastQuery().get('sort')).toBe('repository');
+  await expect.element(pill('Versions', /^Latest only/)).toBeChecked();
+});
+
+test('each tab has the filters that apply to it', async () => {
+  const groups = () =>
+    [...document.querySelectorAll('[role="radiogroup"]')].map(
+      (group) =>
+        document.getElementById(group.getAttribute('aria-labelledby') ?? '')
+          ?.textContent,
+    );
+  await open();
+
+  expect(groups()).toEqual(['Forge']);
+  await expect
+    .element(page.getByRole('combobox', { name: 'Publish date' }))
+    .not.toBeInTheDocument();
+
+  await tab('Published').click();
+  await ready();
+
+  expect(groups()).toEqual(['Type', 'Forge', 'Versions']);
+  await expect.element(pill('Type', /^All/)).toBeChecked();
+});
+
+test('a filter on Waiting narrows the waiting list and goes to the address', async () => {
   const onfilters = vi.fn();
+  await open(onfilters);
+
+  await pill('Forge', /^Forgejo/).click();
+
+  await expect.poll(() => location.search).toBe('?forge=forgejo');
+  expect(releasesState.filters.forge).toBe('forgejo');
+  expect(onfilters).toHaveBeenCalled();
+  expect(text('#releases-count')).toBe('1 of 2 releases');
+});
+
+test('a filter on Published asks again from page 1 and leaves Waiting alone', async () => {
   answer = (q) =>
     json(body(LIST, { total: 60, all: 60, page: Number(q.get('page')) }));
-  await open(onfilters);
-  await ready();
+  await openPublished();
   await page.getByRole('button', { name: 'Next' }).click();
   await expect.poll(() => lastQuery().get('page')).toBe('2');
 
@@ -118,43 +218,92 @@ test('a filter asks again from page 1, goes to the address and narrows the waiti
 
   await expect.poll(() => lastQuery().get('forge')).toBe('forgejo');
   expect(lastQuery().get('page')).toBe('1');
-  expect(location.search).toBe('?forge=forgejo');
-  expect(releasesState.filters.forge).toBe('forgejo');
-  expect(onfilters).toHaveBeenCalled();
+  expect(location.search + location.hash).toBe('?forge=forgejo#published');
+  expect(releasesState.filters.forge).toBe('');
 });
 
-test('the address sets the filters on arrival', async () => {
-  history.replaceState(history.state, '', '?versions=latest&sort=repository');
+test('each tab keeps its own filters while the page is open', async () => {
   await open();
+  await searchBox().fill('gadget');
+  await expect.poll(() => location.search).toBe('?q=gadget');
+
+  await tab('Published').click();
   await ready();
 
-  expect(lastQuery().get('latest')).toBe('true');
-  expect(lastQuery().get('sort')).toBe('repository');
-  // Latest only is about published releases.
-  expect(waitingSection()?.hidden).toBe(true);
-  await expect.element(pill('Versions', /^Latest only/)).toBeChecked();
+  await expect.element(searchBox()).toHaveValue('');
+  expect(location.search).toBe('');
+  expect(lastQuery().get('q')).toBeNull();
+  await searchBox().fill('widget');
+  await expect.poll(() => location.search).toBe('?q=widget');
+
+  await tab('Waiting').click();
+  await expect.element(searchBox()).toHaveValue('gadget');
+  expect(location.search).toBe('?q=gadget');
+  expect(text('#releases-count')).toBe('1 of 2 releases');
+  expect(releasesState.filters.search).toBe('gadget');
+
+  await tab('Published').click();
+  await expect.element(searchBox()).toHaveValue('widget');
+  expect(location.search).toBe('?q=widget');
 });
 
-test('Waiting to ship leaves the published list out', async () => {
+test('Back reads the address it returns to', async () => {
+  history.replaceState(history.state, '', '?q=gadget');
   await open();
+  await tab('Published').click();
   await ready();
 
-  await pill('Status', /^Waiting to ship/).click();
+  history.back();
 
-  await expect.poll(rows).toEqual([]);
-  expect(document.querySelector('.releases-published')).toBeNull();
-  expect(waitingSection()?.hidden).toBe(false);
-  expect(text('#releases-count')).toBe('2 of 5 releases');
+  await expect.poll(selected).toBe('Waiting');
+  await expect.element(searchBox()).toHaveValue('gadget');
+});
+
+test('the arrow, Home and End keys move between the tabs', async () => {
+  await open();
+  (tab('Waiting').element() as HTMLElement).focus();
+
+  for (const [key, name, hash] of [
+    ['{ArrowRight}', 'Published', '#published'],
+    ['{ArrowLeft}', 'Waiting', '#waiting'],
+    ['{End}', 'Published', '#published'],
+    ['{Home}', 'Waiting', '#waiting'],
+  ] as const) {
+    await userEvent.keyboard(key);
+    await expect.poll(selected).toBe(name);
+    expect(location.hash).toBe(hash);
+    expect(document.activeElement).toBe(tab(name).element());
+  }
+});
+
+test('nothing waiting offers the published releases', async () => {
+  releasesState.waiting = [];
+  await open();
+
+  await page.getByRole('link', { name: 'See published releases' }).click();
+
+  await ready();
+  expect(selected()).toBe('Published');
+  await expect
+    .poll(() => document.activeElement)
+    .toBe(tab('Published').element());
+});
+
+test('something waiting offers no way past it', async () => {
+  await open();
+
+  await expect
+    .element(page.getByRole('link', { name: 'See published releases' }))
+    .not.toBeInTheDocument();
 });
 
 test('a choice that would leave nothing is not applied, and says why', async () => {
   answer = () =>
     json(body(LIST, { counts: { ...body().counts, prerelease: 0 } }));
-  await open();
-  await ready();
+  await openPublished();
   const before = asked.length;
 
-  await pill('Status', /^Pre-release/).click();
+  await pill('Type', /^Pre-release/).click();
 
   await expect
     .element(page.getByText('No pre-release matches the other filters.'))
@@ -163,8 +312,7 @@ test('a choice that would leave nothing is not applied, and says why', async () 
 });
 
 test('typing is asked for once it pauses, and "/" reaches the box', async () => {
-  await open();
-  await ready();
+  await openPublished();
   const before = asked.length;
 
   await userEvent.keyboard('/');
@@ -176,7 +324,6 @@ test('typing is asked for once it pauses, and "/" reaches the box', async () => 
 
 test('nothing matching says so and undoes one filter at a time', async () => {
   history.replaceState(history.state, '', '?q=nothing&versions=latest');
-  releasesState.waiting = [];
   answer = (q) => json(q.get('q') ? body([], { total: 0, all: 3 }) : body());
   await open();
 
@@ -192,6 +339,7 @@ test('nothing matching says so and undoes one filter at a time', async () => {
 
 test('no releases at all says when they will show', async () => {
   answer = () => json(body([], { total: 0, all: 0 }));
+  history.replaceState(history.state, '', '#published');
   await open();
 
   await expect
@@ -205,6 +353,7 @@ test('no releases at all says when they will show', async () => {
 
 test('a failed read says so, and Retry reads again', async () => {
   answer = () => json({}, 502);
+  history.replaceState(history.state, '', '#published');
   await open();
 
   await expect
@@ -216,8 +365,15 @@ test('a failed read says so, and Retry reads again', async () => {
   await expect
     .element(page.getByRole('button', { name: 'Copy error details' }))
     .toBeVisible();
-  // What waits to ship is read by the board, and stays.
+  await expect.element(searchBox()).toBeEnabled();
+  await expect
+    .element(page.getByRole('button', { name: /^Filters/ }))
+    .toBeVisible();
+  // What waits to ship is read by the board: its tab says nothing of this.
+  await tab('Waiting').click();
+  expect(document.querySelector('.releases-failed')).toBeNull();
   expect(waitingSection()?.hidden).toBe(false);
+  await tab('Published').click();
 
   answer = () => json(body());
   await page.getByRole('button', { name: 'Retry' }).click();
@@ -238,8 +394,7 @@ test('a forge that cannot be read is named over the list', async () => {
         ],
       }),
     );
-  await open();
-  await ready();
+  await openPublished();
 
   expect(text('.releases-unreadable')).toBe(
     "Forgejo can't be read right now, so its releases are the ones last read 42m ago.",
@@ -252,8 +407,7 @@ test('a change on the dashboard stream reads the page shown again', async () => 
     addEventListener: (name: string, fn: unknown) =>
       listeners.set(name, fn as () => void),
   } as never);
-  await open();
-  await ready();
+  await openPublished();
   const before = asked.length;
 
   answer = () =>
@@ -265,8 +419,7 @@ test('a change on the dashboard stream reads the page shown again', async () => 
 });
 
 test('Enter on a published row opens the release, and Escape gives the focus back', async () => {
-  await open();
-  await ready();
+  await openPublished();
   const tag = rows()[0]?.querySelector(
     'button.release-tag',
   ) as HTMLButtonElement;
@@ -283,8 +436,7 @@ test('Enter on a published row opens the release, and Escape gives the focus bac
 });
 
 test('a click on a row opens the release, and Escape gives the row back', async () => {
-  await open();
-  await ready();
+  await openPublished();
   const title = () =>
     rows()[0]?.querySelector<HTMLButtonElement>('button.release-tag');
 
@@ -327,8 +479,7 @@ const oneMore = () =>
 test('with Live updates off nothing is re-read until it is on again', async () => {
   fakeClock();
   const needsYou = stream();
-  const view = await open(undefined, true);
-  await ready();
+  const view = await openPublished(undefined, true);
   const before = asked.length;
   answer = oneMore;
 
@@ -343,8 +494,7 @@ test('with Live updates off nothing is re-read until it is on again', async () =
 test('rows under the pointer stay until it leaves the list', async () => {
   fakeClock();
   const needsYou = stream();
-  await open();
-  await ready();
+  await openPublished();
   await userEvent.hover(rows()[0] as Element);
   const before = asked.length;
   answer = oneMore;
@@ -352,15 +502,14 @@ test('rows under the pointer stay until it leaves the list', async () => {
   readOnItsOwn(needsYou);
   expect(asked.length).toBe(before);
 
-  await userEvent.hover(document.querySelector('.releases-waiting') as Element);
+  await userEvent.hover(tab('Waiting'));
   await expect.poll(() => rows().length).toBe(4);
 });
 
 test('rows with the focus on them stay until it leaves the list', async () => {
   fakeClock();
   const needsYou = stream();
-  await open();
-  await ready();
+  await openPublished();
   const tag = rows()[0]?.querySelector('button') as HTMLButtonElement;
   tag.focus();
   const before = asked.length;
@@ -376,8 +525,7 @@ test('rows with the focus on them stay until it leaves the list', async () => {
 // A click leaves the focus on what it pressed, where the reader can't see it.
 test('focus left behind by a click holds nothing back', async () => {
   fakeClock();
-  await open();
-  await ready();
+  await openPublished();
   const tag = rows()[0]?.querySelector('button') as HTMLButtonElement;
   document.body.dispatchEvent(
     new PointerEvent('pointerdown', { bubbles: true }),
@@ -392,8 +540,7 @@ test('focus left behind by a click holds nothing back', async () => {
 
 test('a re-read that lands after the list came into use is not drawn', async () => {
   const needsYou = stream();
-  await open();
-  await ready();
+  await openPublished();
   let land = () => {};
   answer = () =>
     new Promise<Response>((done) => {
@@ -413,8 +560,7 @@ test('a re-read that lands after the list came into use is not drawn', async () 
 
 test('the minute timer reads nothing while the tab is hidden', async () => {
   fakeClock();
-  await open();
-  await ready();
+  await openPublished();
   const before = asked.length;
   Object.defineProperty(document, 'hidden', {
     configurable: true,
@@ -468,7 +614,6 @@ async function follow(
   history.replaceState(history.state, '', href.slice(href.indexOf('?')));
   releasesState.waiting = waiting;
   await open();
-  await expect.poll(() => asked.length).toBeGreaterThan(0);
 }
 const listed = () =>
   releasesState.waiting.filter(waitingListed).map((row) => row.number);
@@ -485,10 +630,9 @@ test.each([
   await follow(scope, counted);
 
   await expect.poll(listed).toEqual([13]);
-  await expect.poll(() => text('#releases-count')).toBe('1 of 5 releases');
-  expect(text('.releases-waiting .section-count')).toBe('1');
+  await expect.poll(() => text('#releases-count')).toBe('1 of 2 releases');
   // A published release is no release pull request: none was counted.
-  expect(document.querySelector('.releases-published')).toBeNull();
+  expect(selected()).toBe('Waiting');
 });
 
 test('a filtered count link leaves drafts out, as its count did', async () => {
@@ -501,12 +645,11 @@ test('a filtered count link leaves drafts out, as its count did', async () => {
   await expect.poll(listed).toEqual([12]);
 });
 
-test('a count link with no Insights filter shows the whole page', async () => {
+test('a count link with no Insights filter shows the whole list', async () => {
   await follow({});
-  await ready();
 
   expect(listed()).toEqual([12, 13]);
-  expect(text('#releases-count')).toBe('5 releases');
+  expect(text('#releases-count')).toBe('2 releases');
   expect(document.querySelector('.releases-link')).toBeNull();
 });
 
@@ -515,15 +658,13 @@ test('what a count link filtered is named, kept in the address and cleared', asy
 
   await expect
     .poll(() => text('.releases-link'))
-    .toBe(
-      'From your link: author bob, CI failing. Only release pull requests waiting to ship match these.',
-    );
+    .toBe('From your link: author bob, CI failing.');
   await pill('Forge', /^GitHub/).click();
   await expect.poll(() => location.search).toContain('author=github%3Abob');
 
   await page.getByRole('button', { name: 'Clear filters' }).click();
 
-  await ready();
+  await expect.poll(listed).toEqual([12, 13]);
   expect(listed()).toEqual([12, 13]);
   expect(location.search).toBe('');
 });
@@ -535,6 +676,5 @@ test('a count link that matches nothing any more says so', async () => {
     .element(page.getByText('No release matches these filters.').first())
     .toBeVisible();
   await page.getByRole('button', { name: 'Show all releases' }).click();
-  await ready();
-  expect(listed()).toEqual([12, 13]);
+  await expect.poll(listed).toEqual([12, 13]);
 });

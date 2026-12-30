@@ -3,6 +3,7 @@ import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import './../../.storybook/app-styles.ts';
+import { releasesState } from './releases-state.svelte';
 import SectionHeader, { sectionHeading } from './SectionHeader.svelte';
 
 // The one section header every overview page draws (#5896): the heading
@@ -78,5 +79,8 @@ test('axe is clean at 1280px and 390px', async () => {
 test('each page has its own heading', () => {
   expect(
     ['pulls', 'bots', 'issues', 'releases'].map((v) => sectionHeading(v)),
-  ).toEqual(['Pull requests', 'Bots', 'Issues', 'Releases']);
+  ).toEqual(['Pull requests', 'Bots', 'Issues', 'Waiting to ship']);
+  releasesState.tab = 'published';
+  expect(sectionHeading('releases')).toBe('Published releases');
+  releasesState.tab = 'waiting';
 });

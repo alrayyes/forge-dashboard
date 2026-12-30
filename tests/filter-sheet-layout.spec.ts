@@ -185,8 +185,10 @@ for (const size of sizes) {
       console.log(JSON.stringify({ path, size: size.width, m }));
 
       // The sort lives in the result bar rather than the sheet (#4288), so two
-      // is the floor.
-      expect(m.pickers.length).toBeGreaterThan(1);
+      // is the floor. The Releases page's Waiting tab has only the repository
+      // picker (#9158).
+      const floor = path === '/releases.html' ? 1 : 2;
+      expect(m.pickers.length).toBeGreaterThanOrEqual(floor);
       for (const p of m.pickers) {
         expect(p.h, p.name).toBeGreaterThanOrEqual(44);
         expect(p.paddingLeft, p.name).toBe(m.pickers[0].paddingLeft);
