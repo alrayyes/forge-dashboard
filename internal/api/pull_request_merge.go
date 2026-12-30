@@ -102,6 +102,7 @@ func handlePullRequestMerge(deps Deps) http.HandlerFunc {
 // the board and deletes its source branch when the request asked for that.
 func finishMerge(w http.ResponseWriter, r *http.Request, deps Deps, src dashboard.Source, t actionTarget, deleteBranch bool) {
 	deps.Service.MarkMerged(dashboard.Forge(t.req.Forge), t.req.FullName, t.req.Number)
+	dropClosedNotice(deps, dashboard.Forge(t.req.Forge), t.req.FullName, t.req.Number)
 	if !deleteBranch {
 		w.WriteHeader(http.StatusNoContent)
 
