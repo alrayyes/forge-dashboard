@@ -1,16 +1,5 @@
-// The part of Playwright's API that pipeline-run-output.component.ts,
-// branch-rerun-checks.component.ts,
-// dashboard-renovate-rebase-requested.component.ts,
-// pull-request-dependabot-action.component.ts,
-// settings-ignore-issues.component.ts, pr-details-dialog.component.ts,
-// profile-links.component.ts, rebase-requested-behind.component.ts,
-// linked-pull-request-pipeline.component.ts,
-// queued-action-feedback.component.ts, out-of-date-filter.component.ts,
-// pull-request-status-area.component.ts, forgejo-auto-merge.component.ts,
-// dashboard-restarting-banner.component.ts,
-// dashboard-first-refresh-poll.component.ts,
-// dashboard-pill-titles.component.ts, dashboard-refs-pills.component.ts and
-// copy-failure.component.ts use, over Vitest's browser mode. The
+// The part of Playwright's API that the component tests use, over Vitest's
+// browser mode; search for imports of this file to find them. The
 // tests moved here from tests/ (#5931) with their bodies as they were: only
 // what `page` means changed. The real pages are
 // mounted with the app's styles; the server is stood in for by `page.route` and
