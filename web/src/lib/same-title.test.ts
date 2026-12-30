@@ -1,5 +1,8 @@
 /// <reference types="bun" />
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
+import type { PullRequestItem } from './data/wire';
+import { setLiveFolds } from './live-folds';
+import { pullCiPill } from './pull-ci-pill';
 import {
   groupSameTitle,
   mergeBlocker,
@@ -118,6 +121,9 @@ const open = { kind: 'open' as const, id: 'm', press: () => {} };
 const green = { ci: 'success', headSha: 'a1' };
 
 describe('mergeBlocker', () => {
+  // The registry is module state, shared by every test file in this process.
+  afterEach(() => setLiveFolds(new Map()));
+
   test('leaves out a pull request with no commit to merge at', () => {
     expect(mergeBlocker({ ci: 'success' }, open)).toBe('no commit to merge at');
   });
@@ -133,6 +139,48 @@ describe('mergeBlocker', () => {
     ['none', 'no checks'],
   ])('leaves out %s checks, and says so', (ci, reason) => {
     expect(mergeBlocker({ ci, headSha: 'a1' }, open)).toBe(reason);
+  });
+
+  test('says queued checks are queued', () => {
+    const item = { ci: 'pending', queuedOnly: true, headSha: 'a1' };
+
+    expect(mergeBlocker(item, open)).toBe('checks queued');
+  });
+
+  test.each([
+    { snapshot: false, running: 0, waiting: 1, reason: 'checks queued' },
+    { snapshot: true, running: 1, waiting: 0, reason: 'checks running' },
+  ])('takes $reason from the live jobs over the snapshot', (live) => {
+    const item = {
+      forge: 'github',
+      repo: 'acme/api',
+      number: 1,
+      ci: 'pending',
+      queuedOnly: live.snapshot,
+      headSha: 'a1',
+    };
+    const counts = {
+      passed: 0,
+      skipped: 0,
+      running: live.running,
+      waiting: live.waiting,
+      failed: 0,
+      unknown: 0,
+      cancelled: 0,
+      held: 0,
+      notStarted: 0,
+    };
+
+    setLiveFolds(
+      new Map([
+        [
+          'github:acme/api#1',
+          { ci: 'pending', awaiting: false, reportsQueued: true, counts },
+        ],
+      ]),
+    );
+
+    expect(mergeBlocker(item, open)).toBe(live.reason);
   });
 
   test('gives a locked Merge the reason it is locked for', () => {
@@ -159,32 +207,77 @@ describe('mergeBlocker', () => {
 });
 
 describe('sameTitleSummary', () => {
-  const member = (repo: string, ci: string) => ({ item: { repo, ci } });
+  type State = { ci: string } & Partial<PullRequestItem>;
+  const QUEUED: State = {
+    ci: 'pending',
+    queuedOnly: true,
+    checks: { passed: 0, running: 0, waiting: 2, failed: 0 },
+  };
+  const RUNNING: State = {
+    ci: 'pending',
+    checks: { passed: 0, running: 1, waiting: 1, failed: 0 },
+  };
+  const FAILING: State = {
+    ci: 'failure',
+    checks: { passed: 0, running: 1, waiting: 0, failed: 1 },
+  };
+  const HELD: State = {
+    ci: 'failure',
+    failingCi: false,
+    runAwaitingApproval: 'waiting',
+  };
+
+  // Each member carries the pill its own row is drawn with.
+  const member = (repo: string, state: State) => ({
+    item: { repo },
+    row: { ci: { model: pullCiPill(state as PullRequestItem).model } },
+  });
+
+  const summaryOf = (...states: State[]) =>
+    sameTitleSummary(states.map((state, i) => member(`acme/${i}`, state)));
 
   test('counts repositories and pull requests, with the worst state', () => {
     const summary = sameTitleSummary([
-      member('acme/api', 'success'),
-      member('acme/api', 'pending'),
-      member('acme/web', 'failure'),
+      member('acme/api', { ci: 'success' }),
+      member('acme/api', { ci: 'pending' }),
+      member('acme/web', { ci: 'failure' }),
     ]);
 
-    expect(summary).toEqual({
-      text: '2 repositories · 3 open · worst check state: failed',
-      state: 'failure',
-    });
+    expect(summary.text).toBe(
+      '2 repositories · 3 open · worst check state: failed',
+    );
+    expect(summary.pill.word).toBe('Failed');
   });
 
-  test.each([
-    [['success', 'success'], 'all checks passed', 'success'],
-    [['success', 'pending'], 'worst check state: running', 'pending'],
-    [['success', 'cancelled'], 'worst check state: cancelled', 'cancelled'],
-    [['success', 'none'], 'worst check state: no checks', 'none'],
-  ])('says %j as %s', (states, words, state) => {
-    const summary = sameTitleSummary(
-      states.map((ci, i) => member(`acme/${i}`, ci)),
-    );
+  test.each<[string, State[], string, string]>([
+    ['all green', [{ ci: 'success' }], 'all checks passed', 'Passed'],
+    ['queued', [{ ci: 'success' }, QUEUED], 'queued', 'Queued'],
+    ['one running', [QUEUED, RUNNING], 'running', 'Running'],
+    ['failing', [RUNNING, FAILING], 'failing', 'Failing'],
+    ['failed beside failing', [FAILING, { ci: 'failure' }], 'failed', 'Failed'],
+    ['held', [HELD, { ci: 'success' }], 'waiting for approval', 'Approval'],
+    ['cancelled', [{ ci: 'cancelled' }], 'cancelled', 'Cancelled'],
+    [
+      'no checks',
+      [{ ci: 'none' }, { ci: 'success' }],
+      'no checks',
+      'No checks',
+    ],
+  ])('says %s as its rows do', (_, states, words, word) => {
+    const summary = summaryOf(...states);
 
     expect(summary.text.endsWith(words)).toBe(true);
-    expect(summary.state).toBe(state);
+    expect(summary.pill.word).toBe(word);
+  });
+
+  test('draws the queued pill in its colour, with no count', () => {
+    const { pill } = summaryOf(QUEUED, QUEUED);
+
+    expect(pill.classes).toBe('ci-pill pending queued');
+    expect(pill.glyph).toBe('queued');
+    expect(pill.count).toBe('');
+    expect(pill.fill).toBeUndefined();
+    expect(pill.tally).toBeUndefined();
+    expect(pill.name).toBe('Queued');
   });
 });

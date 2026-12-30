@@ -6,9 +6,11 @@ same title and on the same forge, the Bots page shows them as one group marked
 
 ## Read the group
 
-The header says how many repositories and pull requests there are, and one CI
-state: failed if any failed, else running, waiting or passed. Each row keeps its
-own **Merge**.
+The header says how many repositories and pull requests there are, and the CI
+state of its worst row, in the word that row shows. From worst: **Failed**,
+**Failing**, **Running**, **Queued**, **Approval**, **Cancelled**, **unknown**,
+**No checks**, **Passed** and **Skipped**. A group says **Queued** when a row is
+queued and none has failed or is running. Each row keeps its own **Merge**.
 
 A title that names no package or version, such as "group with 3 updates", isn't
 grouped, because the same words can stand for different changes. Grouping is

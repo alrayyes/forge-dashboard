@@ -3,8 +3,10 @@
 // requests.
 
 import { effectiveCi, type SnapshotCi } from './effective-ci';
+import { effectiveCiOf, type Keyed } from './live-folds';
 import type { MergeOffer } from './offers';
 import type { Entry } from './stacks';
+import type { CiPillModel } from './ui/ci-pill-model';
 
 export type TitledItem = {
   forge: string;
@@ -86,10 +88,10 @@ const CI_REASONS: Record<string, string> = {
  * merged: green, with a Merge the server offers. `offer` is the row's own
  * Merge, null where there is none. */
 export function mergeBlocker(
-  item: SnapshotCi & { headSha?: string },
+  item: SnapshotCi & Partial<Keyed> & { headSha?: string },
   offer: MergeOffer | null,
 ): string | null {
-  const ci = CI_REASONS[effectiveCi(item, null).status];
+  const ci = ciReason(item);
   if (ci) return ci;
   // With no commit to pin to, a merge could take a push nobody has seen.
   if (!item.headSha) return 'no commit to merge at';
@@ -100,28 +102,65 @@ export function mergeBlocker(
   return "can't be merged now";
 }
 
-// Worst first.
-const STATES = ['failure', 'pending', 'cancelled', 'none', 'success'];
-const STATE_WORDS: Record<string, string> = {
-  failure: 'failed',
-  pending: 'running',
-  cancelled: 'cancelled',
-  none: 'no checks',
-};
+function ciReason(item: SnapshotCi & Partial<Keyed>): string | undefined {
+  const { status } = effectiveCi(item, null);
+  // Queued or running is what the menu counts, live jobs included.
+  if (status === 'pending' && effectiveCiOf(item as Keyed).queuedOnly) {
+    return 'checks queued';
+  }
+  return CI_REASONS[status];
+}
 
-/** A group's count line, and the worst check state among its members. */
+// A row's pill word, worst first, and how the count line says it.
+const WORST_FIRST: [word: string, said: string][] = [
+  ['Failed', 'failed'],
+  ['Failing', 'failing'],
+  ['Running', 'running'],
+  ['Queued', 'queued'],
+  ['Approval', 'waiting for approval'],
+  ['Cancelled', 'cancelled'],
+  ['unknown', 'unknown'],
+  ['No checks', 'no checks'],
+  ['Passed', ''],
+  ['Skipped', 'skipped'],
+];
+
+function rank(pill: CiPillModel): number {
+  const at = WORST_FIRST.findIndex(([word]) => word === pill.word);
+  return at < 0 ? WORST_FIRST.length : at;
+}
+
+// The group draws a bare word: the counts are each row's own.
+function bare(pill: CiPillModel): CiPillModel {
+  return {
+    ...pill,
+    classes: pill.classes.replace(/ (filled|rechecking)\b/g, ''),
+    fill: undefined,
+    count: '',
+    detail: '',
+    rechecking: false,
+    hidden: '',
+    name: pill.word,
+    tally: undefined,
+  };
+}
+
+/** A group's count line, and the pill of the worst of its rows. It reads the
+ * pills the rows are drawn with, so it can't name a state none of them shows. */
 export function sameTitleSummary(
-  members: { item: SnapshotCi & { repo: string } }[],
-): { text: string; state: string } {
-  const found = members.map((m) => effectiveCi(m.item, null).status);
-  const state = STATES.find((s) => found.includes(s)) ?? 'none';
+  members: {
+    item: { repo: string };
+    row: { ci: { model: CiPillModel } };
+  }[],
+): { text: string; pill: CiPillModel } {
+  const worst = members
+    .map((m) => m.row.ci.model)
+    .reduce((a, b) => (rank(b) < rank(a) ? b : a));
   const repos = new Set(members.map((m) => m.item.repo)).size;
-  const checks =
-    state === 'success'
-      ? 'all checks passed'
-      : `worst check state: ${STATE_WORDS[state]}`;
+  const said = WORST_FIRST[rank(worst)]?.[1] ?? worst.word.toLowerCase();
+  const checks = said ? `worst check state: ${said}` : 'all checks passed';
   return {
     text: `${repos} repositories · ${members.length} open · ${checks}`,
-    state,
+    pill: bare(worst),
   };
 }

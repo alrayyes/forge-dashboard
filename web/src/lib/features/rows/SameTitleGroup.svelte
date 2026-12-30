@@ -1,7 +1,7 @@
 <!--
 @component
 One bot update open in several repositories, shown as one group in the list: a
-header saying what the members share, their worst CI state and one button for
+header saying what the members share, the worst of their CI pills and one button for
 the ones that can be merged, over the members' own rows (#6208). It borrows the
 stack group's look, without the steps. The button only asks: it sends
 `merge-same-title` up the page, which opens the confirmation.
@@ -9,6 +9,7 @@ stack group's look, without the steps. The button only asks: it sends
 <script lang="ts" module>
   import type { SnapshotCi } from "#lib/effective-ci.js";
   import type { MergeOffer } from "#lib/offers.js";
+  import type { CiPillDraw } from "#lib/ui/ci-pill-model.js";
 
   export type SameTitleMember = {
     item: SnapshotCi & {
@@ -17,7 +18,11 @@ stack group's look, without the steps. The button only asks: it sends
       number: number;
       title: string;
     };
-    row: { rowKey: string; mergeAction?: HTMLElement | MergeOffer | null };
+    row: {
+      rowKey: string;
+      ci: CiPillDraw;
+      mergeAction?: HTMLElement | MergeOffer | null;
+    };
   };
 </script>
 
@@ -26,20 +31,11 @@ stack group's look, without the steps. The button only asks: it sends
   import InfoButton from "#lib/InfoButton.svelte";
   import { mergeBlocker, sameTitleSummary } from "#lib/same-title.js";
   import CiPill from "#lib/ui/CiPill.svelte";
-  import { ciPillModel } from "#lib/ui/ci-pill-model.js";
-  import { CI_LABELS, CI_SLOT_GLYPHS } from "./row-values.js";
 
   let { members, row }: { members: M[]; row: Snippet<[M]> } = $props();
 
   const id = $props.id();
   const summary = $derived(sameTitleSummary(members));
-  const ci = $derived(
-    ciPillModel({
-      cls: summary.state,
-      glyph: CI_SLOT_GLYPHS[summary.state] ?? "",
-      word: CI_LABELS[summary.state] ?? summary.state,
-    }),
-  );
   const blockers = $derived(
     members.map(({ item, row: said }) => {
       const offer = said.mergeAction;
@@ -75,7 +71,7 @@ stack group's look, without the steps. The button only asks: it sends
       <b class="same-title-name">{members[0]?.item.title}</b>
       <span class="stack-facts">{summary.text}</span>
     </p>
-    <CiPill model={ci} />
+    <CiPill model={summary.pill} />
     <button
       type="button"
       class="merge-same-button"
