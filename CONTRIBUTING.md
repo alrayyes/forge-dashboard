@@ -478,6 +478,18 @@ and `bun scripts/mock-spec-baseline.ts update report.json` to shorten the list
 Importing `playwright` or `playwright-core` directly skips the check, and
 `scripts/mock-spec-baseline.test.ts` fails on it.
 
+Component tests are held to the same validator. They mock by replacing
+`window.fetch` (assigned, `vi.stubGlobal` or `vi.spyOn`), and
+`web/mock-spec-guard.ts` checks what each replacement answers for a path under
+`/api/`. Stories aren't checked, and a 404 is only held to a schema the spec
+gives it, since a catch-all's "not mocked" would otherwise depend on timing.
+What predates the check is listed per file in
+`tests/mock-spec-component-baseline.json`. A mismatch that isn't listed fails
+the test, and a listed one that a whole, passing run of the file no longer
+produces fails the file. After fixing a mock, run
+`MOCK_SPEC_RECORD=1 bunx vitest run --project component <file>` in `web/` to
+rewrite that file's entries.
+
 The nav badges work the same way. A mocked `/api/v1/dashboard` takes its
 numbers from `navCountsFor` in `tests/nav-counts-helper.ts`, which adds up
 what `tests/generated/nav-counts.json` says each pull request contributes,

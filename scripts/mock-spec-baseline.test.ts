@@ -144,23 +144,26 @@ describe('the guard', () => {
   });
 });
 
-describe('the committed baseline', () => {
-  const baseline: Baseline = JSON.parse(
-    readFileSync(path.join(root, 'tests', 'mock-spec-baseline.json'), 'utf8'),
-  );
-
-  test('lists only specs that exist, sorted and without repeats', () => {
-    expect(Object.keys(baseline)).toEqual(
-      Object.keys(baseline).sort((a, b) => a.localeCompare(b)),
+describe.each(['mock-spec-baseline.json', 'mock-spec-component-baseline.json'])(
+  'the committed %s',
+  (name) => {
+    const baseline: Baseline = JSON.parse(
+      readFileSync(path.join(root, 'tests', name), 'utf8'),
     );
-    for (const [file, keys] of Object.entries(baseline)) {
-      expect(existsSync(path.join(root, file))).toBe(true);
-      expect(keys).toEqual(
-        [...new Set(keys)].sort((a, b) => a.localeCompare(b)),
+
+    test('lists only files that exist, sorted and without repeats', () => {
+      expect(Object.keys(baseline)).toEqual(
+        Object.keys(baseline).sort((a, b) => a.localeCompare(b)),
       );
-    }
-  });
-});
+      for (const [file, keys] of Object.entries(baseline)) {
+        expect(existsSync(path.join(root, file))).toBe(true);
+        expect(keys).toEqual(
+          [...new Set(keys)].sort((a, b) => a.localeCompare(b)),
+        );
+      }
+    });
+  },
+);
 
 // from '…', require('…') and import('…'), in either kind of quote.
 const BYPASS =
