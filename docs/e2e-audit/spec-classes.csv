@@ -274,7 +274,6 @@ repo-logo.spec.ts,8.187,10,3,C,,5.7
 repo-name-hover.spec.ts,10.832,7,5,A,,3.1
 repositories-table-reflow.spec.ts,4.272,1,1,A,web/src/lib/repositories.test.ts,0.0
 rerun-all.spec.ts,2.6,1,1,A,web/src/lib/features/pipeline/rerun.test.ts;web/src/lib/rerun-all.test.ts;web/src/lib/dashboard-rerun-all.component.ts (proven),0.0
-restarting-banner.spec.ts,14.765,7,2,C,,10.5
 result-bar.spec.ts,14.81,8,4,A,web/src/lib/result-bar.test.ts,7.4
 result-count.spec.ts,7.661,9,7,A,,1.7
 review-requested-pill.spec.ts,2.436,2,1,A,,1.2
@@ -309,7 +308,6 @@ settings-github-app-replace.spec.ts,3.8,2,2,A,,0.0
 settings-github-app.spec.ts,29.389,10,8,A,,5.9
 settings-groups.spec.ts,41.229,9,7,A,web/src/lib/settings-groups.test.ts,9.2
 settings-ignore-counts.spec.ts,4.144,8,2,C,,3.1
-settings-ignore-issues.spec.ts,15.653,2,0,C,web/src/lib/settings-ignore-issues.component.ts (proven),15.7
 settings-leave.spec.ts,1.192,2,0,C,web/src/lib/settings-leave.test.ts,1.2
 settings-mcp-help.spec.ts,11.13,3,2,A,,3.7
 settings-repositories-clear-filters.spec.ts,10.776,4,4,A,,0.0

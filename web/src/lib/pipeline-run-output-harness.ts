@@ -6,7 +6,8 @@
 // profile-links.component.ts, rebase-requested-behind.component.ts,
 // linked-pull-request-pipeline.component.ts,
 // queued-action-feedback.component.ts, out-of-date-filter.component.ts,
-// pull-request-status-area.component.ts and forgejo-auto-merge.component.ts
+// pull-request-status-area.component.ts, forgejo-auto-merge.component.ts
+// and dashboard-restarting-banner.component.ts
 // use, over Vitest's browser mode. The
 // tests moved here from tests/ (#5931) with their bodies as they were: only
 // what `page` means changed. The real pages are

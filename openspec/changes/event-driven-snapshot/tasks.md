@@ -48,14 +48,14 @@ each; their specs are written when the ticket starts.
       deliveries. Real ones carry the run's id and starting event.
 - [x] 3.1c Translate GitHub `status` deliveries and compare them with later
       reads. Their comparisons don't count towards trusting check facts.
-- [ ] 3.1d Translate Forgejo deliveries, once real ones confirm what they carry.
+- [x] 3.1d Translate Forgejo deliveries, once real ones confirm what they carry.
       First half done (#8233): `action_run_success` and `action_run_failure` become run
       facts, compared with later reads of the run and counted as `check` comparisons.
       A run run again keeps its id and sends nothing as it starts, so a read
       showing a later job attempt still unfinished is not counted as a
       difference. Second half done: once `check` is proven, a run delivery marks
-      the rows of its commit as being rechecked. Still open: a recorded real
-      delivery through a rerun as a test fixture.
+      the rows of its commit as being rechecked. A recorded real run that failed
+      and passed on its rerun is the test fixture.
 
 ## 4. Show proven check facts (#5245, after #5249, #5235, #5236 and #5248)
 
@@ -82,7 +82,8 @@ each; their specs are written when the ticket starts.
 - [x] 7.1 Pull request and issue changes (#5251, after #5250). States, labels
       and titles are compared with later reads, and a proven title is shown from
       its delivery. A proven label set is shown the same way, with the colour
-      of each label from GitHub's delivery; Forgejo's wait for 3.1d. A closed,
+      of each label from GitHub's delivery; Forgejo's wait for a recorded Forgejo
+      label delivery. A closed,
       merged or reopened state needs no proof to show: the settle path takes
       the row off, or lets it back, as the delivery arrives.
 - [ ] 7.2 Reviews and comments (#5252, after #5250). Both adapters read them
