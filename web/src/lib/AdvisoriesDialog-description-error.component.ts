@@ -107,6 +107,22 @@ test('a try that fails again keeps the keyboard on Try again', async () => {
   await expect.element(retry()).toHaveFocus();
 });
 
+test('a second failed try keeps the keyboard on Try again too', async () => {
+  vi.mocked(renderMarkdown)
+    .mockImplementationOnce(chunkGone)
+    .mockImplementationOnce(chunkGone)
+    .mockImplementationOnce(chunkGone);
+  await openAdvisory('Some words.');
+
+  for (const calls of [2, 3]) {
+    await userEvent.click(retry());
+    await expect
+      .poll(() => vi.mocked(renderMarkdown).mock.calls.length)
+      .toBe(calls);
+    await expect.element(retry()).toHaveFocus();
+  }
+});
+
 test('opening the advisory again tries again', async () => {
   vi.mocked(renderMarkdown).mockImplementationOnce(chunkGone);
   await openAdvisory('Some **bold** words.');
