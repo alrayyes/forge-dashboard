@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.65.0](https://github.com/alrayyes/forge-dashboard/compare/v26.64.0...v26.65.0) (2026-12-30)
+
+
+### Features
+
+* **web:** open a deployment's run from its status pill ([#9183](https://github.com/alrayyes/forge-dashboard/issues/9183)) ([2806bfb](https://github.com/alrayyes/forge-dashboard/commit/2806bfba2e0c0e4251963ad99be290ffacba00e1))
+
 ## [26.64.0](https://github.com/alrayyes/forge-dashboard/compare/v26.63.0...v26.64.0) (2026-12-30)
 
 
