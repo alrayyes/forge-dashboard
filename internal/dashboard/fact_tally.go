@@ -75,6 +75,8 @@ var forgeComparisonRevisions = map[comparisonKey]int{
 	{ForgeForgejo, FactPush}: 2,
 	// Several newer pushes are taken back too (#8824).
 	{ForgeGitHub, FactPush}: 1,
+	// A rerun whose attempt wasn't said counted as a difference (#9242).
+	{ForgeGitHub, FactCheck}: 1,
 }
 
 type comparisonKey struct {
