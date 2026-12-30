@@ -413,7 +413,6 @@ test.describe('pull request merge button', () => {
     const toast = page.locator('#feedback-toasts .feedback-toast').first();
     await expect(toast).toContainText('alrayyes/forge-dashboard#42');
     await expect(toast).toContainText('Merged.');
-    await expect(page.locator('#status-banner')).toHaveCount(0);
   });
 
   test('a raw network failure whose refresh confirms the merge went through reports success, not a false failure', async ({

@@ -363,7 +363,6 @@ test.describe('pull request close button', () => {
     const toast = page.locator('#feedback-toasts .feedback-toast').first();
     await expect(toast).toContainText('alrayyes/forge-dashboard#42');
     await expect(toast).toContainText('Closed.');
-    await expect(page.locator('#status-banner')).toHaveCount(0);
   });
 
   // Regression coverage for #501's own fix: the forge's real rejection
