@@ -48,14 +48,14 @@ each; their specs are written when the ticket starts.
       deliveries. Real ones carry the run's id and starting event.
 - [x] 3.1c Translate GitHub `status` deliveries and compare them with later
       reads. Their comparisons don't count towards trusting check facts.
-- [ ] 3.1d Translate Forgejo deliveries, once real ones confirm what they carry.
+- [x] 3.1d Translate Forgejo deliveries, once real ones confirm what they carry.
       First half done (#8233): `action_run_success` and `action_run_failure` become run
       facts, compared with later reads of the run and counted as `check` comparisons.
       A run run again keeps its id and sends nothing as it starts, so a read
       showing a later job attempt still unfinished is not counted as a
       difference. Second half done: once `check` is proven, a run delivery marks
-      the rows of its commit as being rechecked. Still open: a recorded real
-      delivery through a rerun as a test fixture.
+      the rows of its commit as being rechecked. A recorded real run that failed
+      and passed on its rerun is the test fixture.
 
 ## 4. Show proven check facts (#5245, after #5249, #5235, #5236 and #5248)
 
