@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"math/rand/v2"
 	"net/http"
 	"net/url"
@@ -3967,6 +3968,13 @@ func (c *Client) fetchViaGraphQL(ctx context.Context) dashboard.Result {
 		since = c.issueState.sinceFor(namesOf(plan.changed))
 	}
 
+	// A full pass reads every open issue. Deleting or editing a label, or
+	// deleting a milestone, may not move any issue's updatedAt, so a
+	// since-filtered read could keep the old one on the rows (#9215).
+	if !dashboard.Incremental(ctx) {
+		since = nil
+	}
+
 	repos, rateLimit, err := c.fetchPlanned(ctx, plan, since)
 	if err != nil {
 		return c.unreachableResult(err).FailedBy(requestOf(err), asClientError(err))
@@ -3994,13 +4002,12 @@ func (c *Client) fetchViaGraphQL(ctx context.Context) dashboard.Result {
 	} else {
 		probes = c.checkWebhooks(ctx, tracked)
 	}
-	issuesByRepo := c.reconcileIssues(ctx, fetched, since != nil)
+	issuesByRepo, unread := c.reconcileIssues(ctx, fetched, since != nil)
 	// Before the issue state and stamps are saved: a repo whose pull requests
 	// could not be read in full must look unread, so the next poll fetches it
 	// again instead of skipping it as unchanged.
 	fetched, incompletePulls := c.completePullRequests(ctx, fetched, issuesByRepo)
-	overlapped := c.issueState.commit(pollStartedAt, readsBefore, namesOfRepos(fetched), issuesByRepo, namesOfRepos(tracked))
-	c.recordStamps(plan, keysOf(issuesByRepo), overlapped)
+	c.saveRead(plan, pollStartedAt, readsBefore, fetched, issuesByRepo, unread, tracked)
 
 	result := dashboard.Result{Health: dashboard.ForgeHealth{
 		Forge:            dashboard.ForgeGitHub,
@@ -4043,6 +4050,17 @@ func (c *Client) listedRepos(repos []graphqlRepo, plan *refreshPlan) []graphqlRe
 	}
 
 	return listed
+}
+
+// saveRead commits the issue state and the stamps of a refresh. A repo in
+// unread is showing the rows it already had, so it keeps its old read time and
+// gets no stamp, and the next refresh asks again.
+func (c *Client) saveRead(plan *refreshPlan, pollStartedAt time.Time, readsBefore uint64, fetched []graphqlRepo, issuesByRepo map[string][]dashboard.Issue, unread map[string]bool, tracked []graphqlRepo) {
+	isUnread := func(name string) bool { return unread[name] }
+	stamped := keysOf(issuesByRepo)
+	maps.DeleteFunc(stamped, func(name string, _ bool) bool { return isUnread(name) })
+	overlapped := c.issueState.commit(pollStartedAt, readsBefore, slices.DeleteFunc(namesOfRepos(fetched), isUnread), issuesByRepo, namesOfRepos(tracked))
+	c.recordStamps(plan, stamped, overlapped)
 }
 
 // completePullRequests gives each repo whose open pull requests are more than

@@ -279,8 +279,12 @@ func mergeIssueDelta(prev, delta []dashboard.Issue, totalCount int, current []*d
 // mismatch should be rare in ordinary use (most polls see no closures
 // at all), so this only ever does real work for the repos that actually
 // need it.
-func (c *Client) reconcileIssues(ctx context.Context, tracked []graphqlRepo, sincePoll bool) map[string][]dashboard.Issue {
-	result := make(map[string][]dashboard.Issue, len(tracked))
+//
+// unread names the repos in result whose issues are the rows already held,
+// because the refetch failed: they are shown, but must not count as read.
+func (c *Client) reconcileIssues(ctx context.Context, tracked []graphqlRepo, sincePoll bool) (result map[string][]dashboard.Issue, unread map[string]bool) {
+	result = make(map[string][]dashboard.Issue, len(tracked))
+	unread = make(map[string]bool)
 	var mu sync.Mutex
 	sem := make(chan struct{}, dashboard.DefaultMaxConcurrency)
 	var wg sync.WaitGroup
@@ -314,25 +318,44 @@ func (c *Client) reconcileIssues(ctx context.Context, tracked []graphqlRepo, sin
 		}
 
 		wg.Add(1)
-		go func(r graphqlRepo, fullName string) {
+		go func(r graphqlRepo, fullName string, prev, delta []dashboard.Issue) {
 			defer wg.Done()
 			sem <- struct{}{}
 			defer func() { <-sem }()
 
-			_, issues, err := c.FetchRepo(ctx, r.Owner.Login, r.Name, fullName)
-			if err != nil {
-				slog.Warn("issue reconciliation fallback refetch failed", "forge", dashboard.ForgeGitHub, "repo", fullName, "error", err)
-
+			issues, held, ok := c.refetchIssues(ctx, r, fullName, prev, delta)
+			if !ok {
 				return
 			}
 			mu.Lock()
+			defer mu.Unlock()
 			result[fullName] = issues
-			mu.Unlock()
-		}(r, fullName)
+			// Only a held repo gets an entry that matters.
+			unread[fullName] = held
+		}(r, fullName, prev, delta)
 	}
 	wg.Wait()
 
-	return result
+	return result, unread
+}
+
+// refetchIssues reads every open issue of r. A full pass reads a long list this
+// way every time, so when the read fails the rows held are kept, if the
+// repository's count still matches them with delta laid over; held says so.
+// FetchRepo reads the repository's pull requests too, so a failure to read
+// those counts as a failed read here.
+func (c *Client) refetchIssues(ctx context.Context, r graphqlRepo, fullName string, prev, delta []dashboard.Issue) (issues []dashboard.Issue, held, ok bool) {
+	_, issues, err := c.FetchRepo(ctx, r.Owner.Login, r.Name, fullName)
+	if err == nil {
+		return issues, false, true
+	}
+	slog.Warn("issue reconciliation fallback refetch failed", "forge", dashboard.ForgeGitHub, "repo", fullName, "error", err)
+	if len(prev) == 0 {
+		return nil, false, false
+	}
+	issues, ok = mergeIssueDelta(prev, delta, r.IssuesTotal.TotalCount, repoMilestones(r))
+
+	return issues, ok, ok
 }
 
 // repoMilestones maps the milestones a poll read for r.

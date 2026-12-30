@@ -6,6 +6,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/github"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -99,7 +100,7 @@ func TestFetch_SecondPoll_PassesSinceFromFirstPoll(t *testing.T) {
 
 	client := github.NewClient("test-token", srv.URL)
 	client.Fetch(t.Context())
-	client.Fetch(t.Context())
+	client.Fetch(dashboard.WithIncremental(t.Context()))
 
 	assert.Equal(t, 2, call)
 }
@@ -139,7 +140,7 @@ func TestFetch_ReconcileMerge_TotalCountMatches_KeepsUntouchedIssues(t *testing.
 
 	client := github.NewClient("test-token", srv.URL)
 	client.Fetch(t.Context())
-	result := client.Fetch(t.Context())
+	result := client.Fetch(dashboard.WithIncremental(t.Context()))
 
 	require.True(t, result.Health.Reachable)
 	require.Len(t, result.Issues, 2, "the untouched #2 has to survive the merge, not just the delta's own #1")
@@ -197,7 +198,7 @@ func TestFetch_ReconcileMismatch_FallsBackToFetchRepo(t *testing.T) {
 
 	client := github.NewClient("test-token", srv.URL)
 	client.Fetch(t.Context())
-	result := client.Fetch(t.Context())
+	result := client.Fetch(dashboard.WithIncremental(t.Context()))
 
 	require.True(t, result.Health.Reachable)
 	require.Len(t, result.Issues, 1, "the mismatch should have triggered a real refetch instead of trusting the stale merge")
@@ -250,7 +251,7 @@ func TestFetch_NewRepoOnASinceFilteredPoll_FullyFetchedViaFallback(t *testing.T)
 
 	client := github.NewClient("test-token", srv.URL)
 	client.Fetch(t.Context())
-	result := client.Fetch(t.Context())
+	result := client.Fetch(dashboard.WithIncremental(t.Context()))
 
 	require.True(t, result.Health.Reachable)
 	var bIssues []string
