@@ -69,6 +69,9 @@ type countsByKind struct {
 	// Milestones is how many milestones are open, left out while there is no
 	// number to give (#8441).
 	Milestones *issueCount `json:"milestones,omitempty"`
+	// milestoneList is what the milestones list says, for the stream to
+	// compare. It is on no response.
+	milestoneList string
 }
 
 // navCounts is countsByKind under the names of the web app's pages, kept while

@@ -124,7 +124,8 @@ func (a *Aggregator) backfillMilestoneForge(ctx context.Context, store Milestone
 		}
 	}
 	// What was read is what the open count in a snapshot response is built from.
-	if unread < len(pending) {
+	// A failed read counts too: a repository's first one can end filling.
+	if unread < len(pending) || failures > 0 {
 		a.Republish()
 	}
 
@@ -195,6 +196,10 @@ func (a *Aggregator) RereadMilestonesOlderThan(ctx context.Context, store Milest
 		defer stop()
 		defer close(finished)
 		batch.run(due)
+		// Others watching hear of what this visit read.
+		if batch.read > 0 {
+			a.Republish()
+		}
 	}()
 	select {
 	case <-finished:

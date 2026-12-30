@@ -690,7 +690,7 @@ func buildDashboardResponse(ctx context.Context, deps Deps, snap dashboard.Snaps
 		counts.NeedsYou = deps.needs.current(ctx, deps, needsInputs{snap: snap, board: board, branches: branches, scheduledUnread: !scheduledRead})
 	}
 	counts.LeakedSecrets = deps.needs.leakedSecrets()
-	counts.Milestones = openMilestoneCount(ctx, deps, snap, board.ignored)
+	counts.Milestones, counts.milestoneList = milestonesSeen(ctx, deps, snap, board.ignored)
 
 	return dashboardResponse{
 		needsLines:      deps.needs.lines(),
@@ -1573,6 +1573,9 @@ func writeSnapshot(w http.ResponseWriter, flusher http.Flusher, snap dashboard.S
 	scheduled := feed.scheduledMoved(digest.scheduled)
 	lines := feed.linesMoved(digest.needsLines)
 	if (lists || scheduled || lines) && !writeEvent(w, flusher, "event: needsYou\n", []byte("{}")) {
+		return false
+	}
+	if feed.milestonesMoved(digest.milestoneList) && !writeEvent(w, flusher, "event: milestones\n", []byte("{}")) {
 		return false
 	}
 	for _, e := range feed.apply(digest) {

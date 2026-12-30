@@ -84,6 +84,8 @@ func newTestServerWithMerges(t *testing.T, forge dashboard.Forge, source dashboa
 	t.Cleanup(testSrv.Close)
 	testSettingsStores.Store(testSrv.URL, settingsStore)
 	t.Cleanup(func() { testSettingsStores.Delete(testSrv.URL) })
+	testDatabases.Store(testSrv.URL, db)
+	t.Cleanup(func() { testDatabases.Delete(testSrv.URL) })
 
 	sessionCookie, _, _ = registerViaRealCeremony(t, testSrv)
 

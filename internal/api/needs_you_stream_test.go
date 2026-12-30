@@ -46,12 +46,20 @@ func openNeedsYouStream(t *testing.T, srvURL string, cookie *http.Cookie) *needs
 // said reports whether a needsYou event arrives before the stream goes quiet.
 func (s *needsYouStream) said() bool {
 	s.t.Helper()
+
+	return s.saidNamed("needsYou")
+}
+
+// saidNamed reports whether an event of this name arrives before the stream
+// goes quiet.
+func (s *needsYouStream) saidNamed(name string) bool {
+	s.t.Helper()
 	said := false
 	for {
 		select {
 		case ev, ok := <-s.events:
 			require.True(s.t, ok, "stream closed")
-			said = said || ev.name == "needsYou"
+			said = said || ev.name == name
 		case <-time.After(quietWait):
 			return said
 		}
