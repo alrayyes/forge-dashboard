@@ -65,7 +65,7 @@
   "dependabot-stale-actions-layout.spec.ts": 4.189,
   "details-kept-current.spec.ts": 6.346,
   "details-phone-sheet.spec.ts": 6.862,
-  "dialog-patches-in-place.spec.ts": 16.147,
+  "dialog-patches-in-place.spec.ts": 5.4,
   "dialog-scroll-lock.spec.ts": 4.233,
   "earlier-data-once.spec.ts": 16.877,
   "empty-filter-message.spec.ts": 13.888,

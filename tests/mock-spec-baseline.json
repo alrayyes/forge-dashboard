@@ -1925,9 +1925,7 @@
     "GET /api/v1/dashboard 200 schema /pullRequests/*/unresolvedThreads required",
     "GET /api/v1/dashboard 200 schema /queuedActions required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
-    "GET /api/v1/dashboard 200 schema /repos required",
-    "GET /api/v1/issues/details 200 schema /kind required",
-    "GET /api/v1/issues/details 200 schema /references required"
+    "GET /api/v1/dashboard 200 schema /repos required"
   ],
   "tests/earlier-data-once.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
