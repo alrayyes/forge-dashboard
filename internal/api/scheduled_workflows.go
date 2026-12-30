@@ -58,14 +58,7 @@ type scheduleLine struct {
 	Error    string `json:"error,omitempty"`
 }
 
-type scheduledLastRun struct {
-	ID         int64                       `json:"id"`
-	Status     dashboard.ScheduleRunStatus `json:"status"`
-	URL        string                      `json:"url"`
-	Commit     string                      `json:"commit"`
-	StartedAt  *time.Time                  `json:"startedAt"`
-	FinishedAt *time.Time                  `json:"finishedAt"`
-}
+type scheduledLastRun = dashboard.ScheduledLastRun
 
 type unreadScheduleRepo struct {
 	Forge    dashboard.Forge          `json:"forge"`
@@ -223,17 +216,10 @@ func scheduledWorkflowOf(stored dashboard.StoredSchedule, now time.Time) schedul
 		out.LastRunStatus = lastRunNone
 	}
 	if stored.LastRun != nil {
-		out.LastRun = scheduledRunOf(stored.LastRun)
+		out.LastRun = dashboard.ScheduledLastRunOf(stored.LastRun)
 	}
 
 	return out
-}
-
-func scheduledRunOf(run *dashboard.ScheduleRun) *scheduledLastRun {
-	return &scheduledLastRun{
-		ID: run.ID, Status: run.Status, URL: run.URL, Commit: run.Commit,
-		StartedAt: timeOrNil(run.StartedAt), FinishedAt: timeOrNil(run.FinishedAt),
-	}
 }
 
 // scheduleLines reads each cron line, and says when the earliest of them is

@@ -300,6 +300,25 @@ func TestDigestOf_AMissedRunWithAnotherLastRunIsNews(t *testing.T) {
 	assert.NotEqual(t, of(nil), of(&first))
 }
 
+func TestDigestOf_AMissedRunWithARunByHandIsNews(t *testing.T) {
+	t.Parallel()
+
+	of := func(run *dashboard.ScheduledLastRun) string {
+		var r dashboardResponse
+		r.MainBranches.Branches = []dashboard.MainBranch{{
+			Forge: dashboard.ForgeGitHub, FullName: "o/r",
+			MissedSchedules: []dashboard.MissedScheduledRun{{Workflow: "nightly.yml", LastRunByHand: run}},
+		}}
+
+		return digestOf(r).scheduled
+	}
+	queued := &dashboard.ScheduledLastRun{ID: 9, Status: dashboard.ScheduleRunQueued}
+
+	assert.NotEqual(t, of(nil), of(queued))
+	assert.NotEqual(t, of(queued), of(&dashboard.ScheduledLastRun{ID: 9, Status: dashboard.ScheduleRunSuccess}))
+	assert.NotEqual(t, of(queued), of(&dashboard.ScheduledLastRun{ID: 10, Status: dashboard.ScheduleRunQueued}))
+}
+
 func TestSubjectFeed_NeedsNothingWhenTheFirstSnapshotHasRepositories(t *testing.T) {
 	t.Parallel()
 

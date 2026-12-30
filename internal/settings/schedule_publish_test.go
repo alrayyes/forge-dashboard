@@ -69,6 +69,31 @@ func TestCollectSchedules_PublishesWhenAMissedLinesLastRunMoves(t *testing.T) {
 	require.True(t, toldAgain(updates), "the line links elsewhere")
 }
 
+func TestCollectSchedules_PublishesWhenAMissedLinesRunByHandMoves(t *testing.T) {
+	t.Parallel()
+	source := newScheduleSource()
+	source.neverRan = true
+	source.repos = []string{"o/a"}
+	agg, store := collectOf(t, source)
+	require.NoError(t, store.SaveWorkflowSchedules(t.Context(), dashboard.ForgeGitHub, "o/a", "t0",
+		[]dashboard.WorkflowSchedule{nightly("0 3 * * *")}, time.Now().Add(-72*time.Hour)))
+	agg.CollectSchedules(t.Context(), store)
+	updates, unsubscribe := agg.Subscribe()
+	defer unsubscribe()
+
+	source.hand = &dashboard.ScheduleRun{ID: 9, Status: dashboard.ScheduleRunRunning, CreatedAt: time.Now()}
+	agg.CollectSchedules(t.Context(), store)
+
+	require.True(t, toldAgain(updates), "a run by hand appeared")
+
+	ended := *source.hand
+	ended.Status = dashboard.ScheduleRunSuccess
+	source.hand = &ended
+	agg.CollectSchedules(t.Context(), store)
+
+	require.True(t, toldAgain(updates), "it finished")
+}
+
 func TestCollectSchedules_PublishesWhenAWorkflowTurnsInactiveAndBack(t *testing.T) {
 	t.Parallel()
 	source := newScheduleSource()

@@ -80,6 +80,7 @@ const missed = (over: Record<string, unknown> = {}) => ({
   dueCount: 2,
   hideId: 'm1',
   runByHand: { available: true },
+  lastRunByHand: null,
   ...over,
 });
 
@@ -106,6 +107,7 @@ describe('missed scheduled runs', () => {
         firstDueAt: '2026-12-26T02:00:00Z',
         dueCount: 2,
         runByHand: { available: true },
+        lastRunByHand: null,
         hideId: 'm1',
         hidden: undefined,
         hiddenUntil: undefined,

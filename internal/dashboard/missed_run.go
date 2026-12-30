@@ -21,6 +21,45 @@ type MissedScheduledRun struct {
 	Hiding
 	// RunByHand is whether the workflow can be run by hand, and why not.
 	RunByHand RunByHand `json:"runByHand"`
+	// LastRunByHand is the run by hand since the miss, nil when there is none.
+	LastRunByHand *ScheduledLastRun `json:"lastRunByHand"`
+}
+
+// ScheduledLastRun matches components.schemas.ScheduleRun.
+type ScheduledLastRun struct {
+	ID         int64             `json:"id"`
+	Status     ScheduleRunStatus `json:"status"`
+	URL        string            `json:"url"`
+	Commit     string            `json:"commit"`
+	StartedAt  *time.Time        `json:"startedAt"`
+	FinishedAt *time.Time        `json:"finishedAt"`
+}
+
+// ScheduledLastRunOf is run as it is sent.
+func ScheduledLastRunOf(run *ScheduleRun) *ScheduledLastRun {
+	at := func(t time.Time) *time.Time {
+		if t.IsZero() {
+			return nil
+		}
+
+		return &t
+	}
+
+	return &ScheduledLastRun{
+		ID: run.ID, Status: run.Status, URL: run.URL, Commit: run.Commit,
+		StartedAt: at(run.StartedAt), FinishedAt: at(run.FinishedAt),
+	}
+}
+
+// ShownHandRun is the run by hand a missed or never run workflow shows, one
+// made since HandRunSince, or nil.
+func (s StoredSchedule) ShownHandRun() *ScheduledLastRun {
+	since, ok := s.HandRunSince()
+	if !ok || s.HandRun == nil || s.HandRun.CreatedAt.Before(since) {
+		return nil
+	}
+
+	return ScheduledLastRunOf(s.HandRun)
 }
 
 // RunByHandNoDispatch is a workflow with no workflow_dispatch trigger.

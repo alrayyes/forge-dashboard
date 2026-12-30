@@ -13465,6 +13465,7 @@ components:
         - dueCount
         - hideId
         - runByHand
+        - lastRunByHand
       description: |
         A scheduled workflow that has stopped starting runs: the same finding as
         `missed` on GET /api/v1/scheduled-workflows. No notification is sent.
@@ -13534,6 +13535,15 @@ components:
             forge nothing, so a connection that lacks the permission to run it
             still says it is available. GET /api/v1/workflows says so, and has
             the inputs the run takes.
+        lastRunByHand:
+          description: |
+            The newest run started by hand since `firstDueAt`, the
+            `lastRunByHand` of GET /api/v1/scheduled-workflows. A run just
+            started shows up to five minutes later. Null when there is none. It
+            doesn't end the miss.
+          oneOf:
+            - $ref: "#/components/schemas/ScheduleRun"
+            - type: "null"
     InactiveSchedule:
       type: object
       required: [workflow, name, url, hideId]

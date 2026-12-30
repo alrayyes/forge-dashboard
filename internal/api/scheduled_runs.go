@@ -94,7 +94,7 @@ func addMissedSchedules(workflows []dashboard.StoredSchedule, rows []dashboard.M
 			Workflow: w.File, Name: w.Name, URL: w.URL, State: w.State,
 			LastRunAt: m.LastRunAt, LastRunURL: w.LastRunURL(), FirstDueAt: m.FirstDueAt, DueCount: m.DueCount,
 			HideID:    w.File + "@" + strconv.FormatInt(w.NewestRunID, 10),
-			RunByHand: dashboard.RunByHandOf(w.Dispatchable),
+			RunByHand: dashboard.RunByHandOf(w.Dispatchable), LastRunByHand: w.ShownHandRun(),
 		})
 	}
 	for i := range rows {
@@ -211,9 +211,14 @@ func missedFingerprint(r dashboard.MainBranch, m dashboard.MissedScheduledRun) s
 		lastRun = *m.LastRunURL
 	}
 
+	byHand := ""
+	if run := m.LastRunByHand; run != nil {
+		byHand = strconv.FormatInt(run.ID, 10) + " " + string(run.Status)
+	}
+
 	return strings.Join([]string{
 		string(r.Forge), r.FullName, m.HideID, "missed", m.FirstDueAt.Format(time.RFC3339),
-		strconv.Itoa(m.DueCount), m.RunByHand.Code, lastRun,
+		strconv.Itoa(m.DueCount), m.RunByHand.Code, lastRun, byHand,
 	}, "|")
 }
 

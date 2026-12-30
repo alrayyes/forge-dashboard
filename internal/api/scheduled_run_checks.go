@@ -46,7 +46,7 @@ func resolveScheduledRunChecks(ctx context.Context, deps Deps, forge, fullName, 
 	if serr != nil {
 		return none, serr
 	}
-	none.Run = scheduledRunOf(&run)
+	none.Run = dashboard.ScheduledLastRunOf(&run)
 
 	key := newRunChecksKey(forge, fullName, run)
 	if deps.runChecks != nil {

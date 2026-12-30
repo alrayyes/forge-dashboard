@@ -15,12 +15,13 @@ const started = new SvelteMap<
   { before: number | null; startedAt: number }
 >();
 
-// A row of the tab, or a missed line of Needs you, which knows no earlier run.
+// A row of the tab, or a missed line of Needs you. Both carry the earlier run,
+// so a start made on one page holds on the other.
 export type HandRunTarget = {
   forge: string;
   fullName: string;
   workflow: string;
-} & Partial<Pick<ScheduledRow, 'lastRunByHand'>>;
+} & Pick<ScheduledRow, 'lastRunByHand'>;
 
 const keyOf = (row: HandRunTarget) =>
   [row.forge, row.fullName, row.workflow].join(' ');
