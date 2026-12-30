@@ -1068,16 +1068,20 @@ both republish when they store or remove one.
 ### The `milestones` event
 
 The milestones list isn't in the snapshot either, so the stream says to ask
-again. Each connection compares a fingerprint of the listed milestones and of
-`filling` with what it was last told, taken from the same store read as the open
-count beside the navigation. When each repository was last read is left out, so
+again. Each connection compares a fingerprint of the listed milestones, of
+which forges can be read and of `filling` with what it was last told, taken from
+the same store read as the open count beside the navigation. When each
+repository was last read is left out, so
 a redelivery or a read that finds nothing new sends nothing, and a store or an
 ignored-repositories setting that can't be read counts as no change. Everything
 that writes the list republishes: a delivery, a close or reopen, the backfill
 and the re-reads a visit begins. The backfill republishes after a failed read
 too, since a repository's first one can end `filling`.
 The last is what tells the other tabs what one visit found on Forgejo, which
-sends no milestone event and so is still read on a timer.
+sends no milestone event and so is still read on a timer. The list's reply says
+which forges those are: each forge carries `pushed`, from the server-only
+capability `MilestonesViaWebhook`, and the Milestones page reads on its timer
+only while one of them is false.
 
 ### Notices about access changes
 

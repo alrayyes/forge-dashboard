@@ -18,9 +18,13 @@ reading. The server emits facts: a state, a due date and the open and closed
 counts. The page decides what a row says, such as overdue or done.
 
 A pick asks at once, and typing asks once it pauses for a quarter of a second.
-An older answer never replaces a newer one. The page reads the shown page again
-every minute, when the tab comes back to the front, and when the date turns
-over. A pick that can't be read says why above the list, which stays as it was.
+An older answer never replaces a newer one. A pick that can't be read says why
+above the list, which stays as it was.
+
+The page reads the shown page again when the stream sends `milestones`, after
+the first snapshot of each connection, when the tab comes back to the front,
+and when the date turns over. It reads on a minute's timer only while a forge
+in the answer isn't marked `pushed`, or the last read failed.
 
 Asking for the list reads a Forgejo repository's milestones again first when
 its last read is 90 seconds old or more, since Forgejo sends no webhook for a

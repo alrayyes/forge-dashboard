@@ -23,6 +23,13 @@ const m = (over: Record<string, unknown>) => ({
   ...over,
 });
 
+// The page follows the dashboard stream, and no server answers it here. A test
+// that speaks for the stream puts its own in over this one.
+window.EventSource = class {
+  addEventListener() {}
+  close() {}
+} as unknown as typeof EventSource;
+
 export const LIST = [
   m({ number: 1, title: 'Overdue one', dueOn: day(-8), description: 'Late.' }),
   m({
@@ -64,8 +71,8 @@ export const counts = (over: Record<string, unknown> = {}) => ({
 export const body = (rows: unknown[], extra: Record<string, unknown> = {}) => ({
   milestones: rows,
   forges: [
-    { forge: 'github', readable: true },
-    { forge: 'forgejo', readable: true },
+    { forge: 'github', readable: true, pushed: true },
+    { forge: 'forgejo', readable: true, pushed: false },
   ],
   filling: false,
   total: rows.length,

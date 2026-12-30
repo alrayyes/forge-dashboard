@@ -97,6 +97,7 @@ func TestDashboardRefresh_ReturnsTheFreshSnapshot(t *testing.T) {
 	wantHealth.Capabilities.BotLoginSuffix = ""
 	wantHealth.Capabilities.ChecksViaWebhook = false
 	wantHealth.Capabilities.DetailsViaWebhook = false
+	wantHealth.Capabilities.MilestonesViaWebhook = false
 	wantHealth.Capabilities.DependabotCommands = false
 	wantHealth.Capabilities.IssueCloseReasons = false
 	wantHealth.Capabilities.BotProfilePages = nil

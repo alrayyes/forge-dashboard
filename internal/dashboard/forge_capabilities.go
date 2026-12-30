@@ -17,6 +17,10 @@ type ForgeCapabilities struct {
 	// events arrive by webhook, so a read of a pull request's or issue's details
 	// can be called current until one names it. Server-side only.
 	DetailsViaWebhook bool `json:"-"`
+	// MilestonesViaWebhook is true when every change to a milestone arrives by
+	// webhook, so the stream's `milestones` event covers it. Server-side only:
+	// the page reads each forge's `pushed` on the milestones list instead.
+	MilestonesViaWebhook bool `json:"-"`
 	// ServesRunningLog is true when a job's log can be read while it runs.
 	// Server-side only: the page reads each check's logAvailable instead.
 	ServesRunningLog bool `json:"-"`
@@ -165,6 +169,7 @@ var capabilitiesByForge = map[Forge]ForgeCapabilities{
 		AutoMergeManager:           AutoMergeManagerForge,
 		ChecksViaWebhook:           true,
 		DetailsViaWebhook:          true,
+		MilestonesViaWebhook:       true,
 		ServesRunningLog:           false,
 		ServerLogExcerpts:          false,
 		DependabotCommands:         true,

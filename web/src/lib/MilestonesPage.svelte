@@ -14,6 +14,7 @@
   import ForgeMark from "./ForgeMark.svelte";
   import SectionHeader from "./SectionHeader.svelte";
   import { forgeLabelOf } from "./forges";
+  import { followMilestones } from "./milestones-stream";
   import {
     type DueFilter,
     type ListedMilestone,
@@ -65,12 +66,25 @@
     untrack(() => void list.load());
   });
   onMount(() => {
-    const timer = setInterval(() => void list.load(), 60_000);
+    const read = () =>
+      void list.load().then(() => {
+        const answered = !list.stale && list.phase !== "signed-out";
+        if (answered) stream.answered();
+      });
+    const stream = followMilestones(read);
+    // Forgejo sends no milestone webhook, so a change made there shows only
+    // once the list is read: the server marks such a forge as not pushed. A
+    // read that failed is tried again as well.
+    const timer = setInterval(() => {
+      const unpushed = list.shown?.read.forges.some((f) => f.pushed === false);
+      if (list.stale || unpushed) read();
+    }, 60_000);
     const onVisible = () => {
-      if (!document.hidden) void list.load();
+      if (!document.hidden) read();
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => {
+      stream.stop();
       list.stop();
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);

@@ -49,7 +49,7 @@ func milestonesSeen(ctx context.Context, deps Deps, snap dashboard.Snapshot, ign
 	}
 	filling := milestonesFilling(snap, reads, shown)
 	if ignored != nil {
-		list = milestoneFingerprint(listed, filling)
+		list = milestoneFingerprint(listed, milestoneForges(snap, reads, shown), filling)
 	}
 	if count.Total == 0 && filling {
 		return nil, list
@@ -58,11 +58,14 @@ func milestonesSeen(ctx context.Context, deps Deps, snap dashboard.Snapshot, ign
 	return &count, list
 }
 
-// milestoneFingerprint is what the list says: its milestones, and whether some
-// are still to come. When each repository was last read is left out, so a read
-// that found nothing new changes nothing.
-func milestoneFingerprint(listed []listedMilestone, filling bool) string {
-	data, _ := json.Marshal(milestonesReply{Milestones: listed, Filling: filling})
+// milestoneFingerprint is what the list says: its milestones, which forges can
+// be read, and whether some milestones are still to come. When each was last
+// read is left out, so a read that found nothing new changes nothing.
+func milestoneFingerprint(listed []listedMilestone, forges []milestoneForge, filling bool) string {
+	for i := range forges {
+		forges[i].LastReadAt = nil
+	}
+	data, _ := json.Marshal(milestonesReply{Milestones: listed, Forges: forges, Filling: filling})
 	sum := sha256.Sum256(data)
 
 	return hex.EncodeToString(sum[:])
