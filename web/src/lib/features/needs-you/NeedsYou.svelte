@@ -1808,7 +1808,7 @@ say.
     flex: none;
   }
   /* One column for the pills, however wide a line's buttons are. */
-  @media (width > 760px) {
+  @media (width >= 1024px) {
     li:has(> .needs-you-ci) .needs-you-actions {
       min-width: 15.625rem;
     }
@@ -1872,6 +1872,26 @@ say.
     }
     .needs-you-passed {
       min-height: 44px;
+    }
+  }
+  /* Short of that, a pill or a third button leaves the words no room beside
+     them, so both go under the words. */
+  @media (480px < width < 1024px) {
+    li:has(> .needs-you-ci, > .needs-you-actions > :nth-child(3)) {
+      flex-wrap: wrap;
+      & > p,
+      & > .needs-you-text {
+        flex-basis: 0;
+        flex-grow: 1;
+      }
+      & > .needs-you-ci,
+      & > .needs-you-tag {
+        flex-basis: 100%;
+        padding-inline-start: 42px;
+      }
+      & > .needs-you-actions {
+        flex-basis: 100%;
+      }
     }
   }
   @media (width <= 480px) {

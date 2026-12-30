@@ -2537,3 +2537,44 @@ test('a branch line with its pill fits a phone, with no axe findings', async () 
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
   expect((await axe.run(el)).violations).toEqual([]);
 });
+
+// The lines with the most buttons: each must leave its words room beside them.
+test.each([390, 481, 600, 735, 768, 900, 1023, 1024])(
+  'failed and missed scheduled run lines with a pill keep their words readable at %ipx',
+  async (width) => {
+    answerWorkflows(true);
+    await page.viewport(width, 900);
+    const el = draw([], [], [], {
+      branches: [
+        branchAt('nightly-reconciliation', 'running'),
+        branchAt('backups', 'passed'),
+      ],
+      scheduled: [
+        scheduledRun('nightly.yml', {
+          fullName: 'demo-org/nightly-reconciliation',
+          rerun: { runId: 9, available: true },
+          hideId: 'scheduled-nightly',
+        }),
+      ],
+      missed: [
+        missedRun({
+          forge: 'github',
+          fullName: 'demo-org/backups',
+          lastRunUrl: 'https://forge.example/demo-org/backups/actions/runs/1',
+        }),
+      ],
+      onhide: async () => true,
+      onchecks: vi.fn(),
+    });
+
+    await expect.element(runButton()).toBeVisible();
+    const lines = [...el.querySelectorAll('li')];
+    expect(lines).toHaveLength(2);
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+    for (const li of lines) {
+      const words = li.querySelector('p') as HTMLElement;
+      expect(words.getBoundingClientRect().width).toBeGreaterThanOrEqual(200);
+      expect(words.scrollWidth).toBeLessThanOrEqual(words.clientWidth);
+    }
+  },
+);
