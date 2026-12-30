@@ -60,7 +60,6 @@ const singleUserSpecs = [
   '**/insights-webhooks-read-failure.spec.ts',
   '**/insights-webhooks-pending.spec.ts',
   '**/branches-load-failure.spec.ts',
-  '**/out-of-date-filter.spec.ts',
   '**/one-line-wait.spec.ts',
   '**/long-label-card.spec.ts',
   '**/long-label-dialog.spec.ts',

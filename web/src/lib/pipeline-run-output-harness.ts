@@ -5,7 +5,8 @@
 // settings-ignore-issues.component.ts, pr-details-dialog.component.ts,
 // profile-links.component.ts, rebase-requested-behind.component.ts,
 // linked-pull-request-pipeline.component.ts,
-// pull-request-status-area.component.ts and forgejo-auto-merge.component.ts
+// pull-request-status-area.component.ts, forgejo-auto-merge.component.ts
+// and out-of-date-filter.component.ts
 // use, over Vitest's browser mode. The
 // tests moved here from tests/ (#5931) with their bodies as they were: only
 // what `page` means changed. The real pages are
