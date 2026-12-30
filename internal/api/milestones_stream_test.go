@@ -2,6 +2,8 @@ package api_test
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"net/http"
 	"sync/atomic"
 	"testing"
@@ -139,4 +141,60 @@ func TestDashboardStream_IgnoringARepositorySaysMilestones(t *testing.T) {
 	service.Republish()
 
 	assert.True(t, stream.saidNamed(milestonesEventName))
+}
+
+func TestDashboardStream_AnUnreadableIgnoredSettingSaysNoMilestones(t *testing.T) {
+	t.Parallel()
+
+	var store *settingspkg.Store
+	var service *dashboard.Service
+	source := &milestoneListSource{}
+	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source, readingMilestones,
+		func(d *api.Deps) { store, service = d.SettingsStore, d.Service })
+	_, got := record(t, http.MethodGet, srvURL+"/api/v1/dashboard", cookie)
+	require.Equal(t, http.StatusOK, got.status, string(got.body))
+	require.Eventually(t, func() bool {
+		return len(listMilestonesOver(t, srvURL, cookie, "").Milestones) == 1
+	}, pollBudget, 10*time.Millisecond)
+	// Ignored, so reading it as nothing ignored would bring it back.
+	require.NoError(t, store.IgnoreRepo(t.Context(), string(dashboard.ForgeGitHub), "o/r", true, false))
+	stream := openNeedsYouStream(t, srvURL, cookie)
+	stored, ok := testDatabases.Load(srvURL)
+	require.True(t, ok)
+	db, ok := stored.(*sql.DB)
+	require.True(t, ok)
+
+	_, err := db.ExecContext(t.Context(), `DROP TABLE ignored_repos`)
+	require.NoError(t, err)
+	service.Republish()
+
+	assert.False(t, stream.saidNamed(milestonesEventName))
+}
+
+// failingMilestoneSource holds every read until release is closed, then fails it.
+type failingMilestoneSource struct{ milestoneListSource }
+
+func (s *failingMilestoneSource) ListMilestones(ctx context.Context, owner, name string) ([]dashboard.RepoMilestone, error) {
+	if _, err := s.milestoneListSource.ListMilestones(ctx, owner, name); err != nil {
+		return nil, err
+	}
+
+	return nil, errors.New("the forge says no")
+}
+
+func TestDashboardStream_AFailedFirstReadThatEndsFillingSaysMilestones(t *testing.T) {
+	t.Parallel()
+
+	source := &failingMilestoneSource{}
+	source.release = make(chan struct{})
+	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source, readingMilestones)
+	_, got := record(t, http.MethodGet, srvURL+"/api/v1/dashboard", cookie)
+	require.Equal(t, http.StatusOK, got.status, string(got.body))
+	require.True(t, listMilestonesOver(t, srvURL, cookie, "").Filling)
+	stream := openNeedsYouStream(t, srvURL, cookie)
+
+	close(source.release)
+
+	assert.True(t, stream.saidNamed(milestonesEventName), "the list is no longer filling")
+	assert.False(t, listMilestonesOver(t, srvURL, cookie, "").Filling)
 }

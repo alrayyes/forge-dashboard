@@ -18,7 +18,9 @@ import (
 // where a zero would be a guess.
 //
 // list is a fingerprint of what the list says, for the stream to compare. It is
-// empty when the store can't be read, which says nothing about the list.
+// empty when the store can't be read, which says nothing about the list. So is a
+// nil ignored, which loadBoardSettings leaves when that setting can't be read:
+// read as nothing ignored, it would look like a change.
 func milestonesSeen(ctx context.Context, deps Deps, snap dashboard.Snapshot, ignored map[string]settings.IgnoreScope) (open *issueCount, list string) {
 	stored, err := deps.SettingsStore.Milestones(ctx)
 	if err != nil {
@@ -46,7 +48,9 @@ func milestonesSeen(ctx context.Context, deps Deps, snap dashboard.Snapshot, ign
 		}
 	}
 	filling := milestonesFilling(snap, reads, shown)
-	list = milestoneFingerprint(listed, filling)
+	if ignored != nil {
+		list = milestoneFingerprint(listed, filling)
+	}
 	if count.Total == 0 && filling {
 		return nil, list
 	}

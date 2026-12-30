@@ -343,6 +343,10 @@ var testStores sync.Map
 // the settings payload no longer carries either.
 var testSettingsStores sync.Map
 
+// testDatabases maps a test server's URL to its database, so a test can break
+// one table under a running server.
+var testDatabases sync.Map
+
 // storedWebhookCredentials returns the webhook token and secret the server at
 // srvURL holds in its store. A settings read provisions them first.
 func storedWebhookCredentials(tb testing.TB, srvURL string) (token, secret string) {
