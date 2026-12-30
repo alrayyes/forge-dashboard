@@ -4002,7 +4002,7 @@ func (c *Client) fetchViaGraphQL(ctx context.Context) dashboard.Result {
 	} else {
 		probes = c.checkWebhooks(ctx, tracked)
 	}
-	issuesByRepo, unread := c.reconcileIssues(ctx, fetched, since != nil)
+	issuesByRepo, unread, failedIssues := c.reconcileIssues(ctx, fetched, since != nil)
 	// Before the issue state and stamps are saved: a repo whose pull requests
 	// could not be read in full must look unread, so the next poll fetches it
 	// again instead of skipping it as unchanged.
@@ -4021,6 +4021,7 @@ func (c *Client) fetchViaGraphQL(ctx context.Context) dashboard.Result {
 		result.FailedRepos = plan.missingFrom(fetched)
 	}
 	result.FailedRepos = withFailedPullRequests(result.FailedRepos, append(incompletePulls, refused...))
+	result.FailedRepos = withFailedIssues(result.FailedRepos, failedIssues)
 	c.withCheckedCommits(ctx, fetched)
 	c.withNewestRuns(ctx, fetched)
 	c.withReviewWaits(ctx, fetched)
@@ -4128,6 +4129,22 @@ func withFailedPullRequests(failed []dashboard.FailedRepo, names []string) []das
 		if !named {
 			failed = append(failed, dashboard.FailedRepo{FullName: name, PullRequests: true, Issues: true, MainBranch: true})
 		}
+	}
+
+	return failed
+}
+
+// withFailedIssues flags the issues of the repos whose open issues could not be
+// read, adding each to failed unless it is named there already.
+func withFailedIssues(failed []dashboard.FailedRepo, names []string) []dashboard.FailedRepo {
+	for _, name := range names {
+		i := slices.IndexFunc(failed, func(f dashboard.FailedRepo) bool { return f.FullName == name })
+		if i < 0 {
+			failed = append(failed, dashboard.FailedRepo{FullName: name, Issues: true})
+
+			continue
+		}
+		failed[i].Issues = true
 	}
 
 	return failed
