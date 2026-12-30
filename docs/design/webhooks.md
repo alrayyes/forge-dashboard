@@ -253,7 +253,8 @@ into what changed, fetched for, or ignored with a reason. A review, a review
 thread or a comment is read into a fact that names the pull request or issue it
 is on. What is shown still comes from a fetch, until a kind of fact has proven
 it matches what a refresh reads. There are two exceptions. The first is a new
-comment in a pull request's conversation (a comment on its diff is never
+comment in the conversation of a pull
+request or an issue (a comment on its diff is never
 shown): once the dashboard has compared that forge's comment
 times with later reads twenty times, with every comparison agreeing, the row's
 last comment time moves from the delivery. The comment counts still wait for the
@@ -261,8 +262,15 @@ fetch. The second is a
 submitted review that approves or asks for changes: once the dashboard has
 compared that forge's review verdicts with later reads twenty times, with every
 comparison agreeing, it also marks the pull request as being rechecked until
-the fetch lands, and sets nothing else on the row. A review that only comments,
-a dismissed or edited review, a review thread and a comment never mark.
+the fetch lands. Requests for changes are counted on their own too. Once twenty
+of those have agreed, with none that differed, one sets the row's review
+decision from the delivery, and a read begun before the delivery can't take it
+back until its author approves or their review is dismissed. A request no newer
+than the pull request's last verdict is not shown, where the forge states the
+time. An approval sets nothing: it says there is an approval, not what the
+decision now is. A review that only comments, a dismissed or edited review, a
+review thread
+and a comment never mark.
 Forgejo's reads give no comment time, so its comments are never proven this way.
 A thread opened again (GitHub only) is compared with the next complete read: the
 pull request should have at least one open thread. It is counted on its own and

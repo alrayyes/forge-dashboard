@@ -197,7 +197,8 @@ type Item struct {
 // proves says whether the record shows f's kind reliable enough to act on: a
 // check, a push that names its commit or a review that states a verdict makes
 // the rows it reaches doubtful, a title or a comment changes its row and a
-// visibility its repository's row. The caller holds a.mu.
+// visibility its repository's row. Showing a request for changes is
+// provesRequest's to say. The caller holds a.mu.
 func (a *Aggregator) proves(f Fact) bool {
 	switch f.Kind {
 	case FactCheck:
@@ -230,10 +231,16 @@ func (a *Aggregator) provesBases(f Fact) bool {
 	return f.Kind == FactPush && f.Commit != "" && a.comparisons.basesProven(f.Forge)
 }
 
+// provesRequest says whether the record shows f, a request for changes,
+// reliable enough to show. The caller holds a.mu.
+func (a *Aggregator) provesRequest(f Fact) bool {
+	return f.Kind == FactReview && f.Verdict == VerdictChangesRequested && a.comparisons.requestsProven(f.Forge)
+}
+
 // Report takes a fact in and says what needs fetching because of it.
 func (a *Aggregator) Report(f Fact) []Item {
 	a.mu.Lock()
-	next, eff := apply(a.board, factArrived{fact: f, seq: a.currentSeq(), trusted: a.proves(f), baseTrusted: a.provesBases(f)}, time.Now())
+	next, eff := apply(a.board, factArrived{fact: f, seq: a.currentSeq(), trusted: a.proves(f), baseTrusted: a.provesBases(f), requestTrusted: a.provesRequest(f)}, time.Now())
 	a.board = next
 	a.retractComparisons(eff.withdrawn)
 	a.mu.Unlock()
@@ -266,6 +273,9 @@ type factArrived struct {
 	// baseTrusted is the same for what a push says of the pull requests that
 	// have the branch as their base, which has a record of its own.
 	baseTrusted bool
+	// requestTrusted says the record proves the forge's requests for changes,
+	// which trusted, resting on every verdict, does not.
+	requestTrusted bool
 	// noteOnly says a delivery brought the fact: it is remembered to be compared
 	// with the next read, and sets and fetches nothing.
 	noteOnly bool
@@ -341,7 +351,7 @@ func (b *board) applyKnownFact(c factArrived, at time.Time) effects {
 	b.noteArchive(c, at)
 
 	var eff effects
-	eff.wrote = b.showTitle(c, at) || b.showComment(c, at) || b.showLabels(c, at) || b.showRelease(c, at)
+	eff.wrote = b.showTitle(c, at) || b.showComment(c, at) || b.showLabels(c, at) || b.showRelease(c, at) || b.showVerdict(c, at)
 	if b.releaseShown(f) {
 		// The row already has all the delivery says: there is nothing to read.
 		return eff

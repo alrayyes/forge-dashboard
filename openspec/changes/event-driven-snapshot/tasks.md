@@ -98,8 +98,11 @@ each; their specs are written when the ticket starts.
       checks guard the rest), a kept-only read of an item opened
       after the server started is answered with the held comments, and without
       `partial` (#7908). An edit of a comment never held keeps it partial.
-      Left: show the other kinds, and mark what they don't state doubtful, once
-      the comparison record proves them reliable.
+      A request for changes sets its pull request's review decision from the
+      delivery once requests for changes, counted on their own, are proven, and
+      the row is still fetched (#8234). A proven approval shows nothing, as it doesn't state the decision. Left: show a thread
+      opened again, and mark what it doesn't state doubtful, once the comparison
+      record proves it reliable.
 - [x] 7.3 Pushes (#5253, after #5250 and #5249). Done: both forges translate a
       push into a fact with the branch's new tip, and each tip is compared with
       the next complete read and counted, against pull requests' base commits
