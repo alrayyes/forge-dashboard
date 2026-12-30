@@ -6,20 +6,20 @@ with one line each for:
 
 - [leaked secrets and vulnerability reports](leaked-secrets-under-needs-you.md)
 - [offline runners](offline-runners-under-needs-you.md)
-- failed [deployments](read-the-deployed-line.md) and
-  [scheduled runs](failed-scheduled-runs-under-needs-you.md)
+- failed [deployments](read-the-deployed-line.md), and
+  [scheduled runs](failed-scheduled-runs-under-needs-you.md) that failed or were
+  missed
+- [schedules GitHub turned off](schedules-turned-off-under-needs-you.md)
 - [new access](review-new-access.md) to a repository
 - [failing push mirrors](failing-push-mirrors-under-needs-you.md)
 - [mentions, assignments, and review requests](mentions-and-review-requests-under-needs-you.md)
 - [access tokens about to expire](expiring-access-tokens-under-needs-you.md)
 - [runs and deployments you can approve](approve-from-needs-you.md)
 
-The number counts every open line but the ones you hid. It is red
+The number counts every open line you haven't hidden. It is red
 with an exclamation mark when something is broken or exposed, and amber when
 every line is a person asking for you or a token running out. With nothing open
 there is no number. Above 99 it reads 99+.
-
-Missed scheduled runs and schedules turned off are counted, not listed yet.
 
 ## Marks on rows
 
@@ -30,16 +30,17 @@ A row elsewhere that waits for you carries one chip with a bell and the reason.
   names all that apply. The details pop-up shows the same chip. These marks are
   Forgejo only, and need
   [notifications](mentions-and-review-requests-under-needs-you.md#turn-it-on) on.
-- On **Branches**, a red chip says a deployment or a scheduled run failed, an
-  amber one that something waits for your approval.
+- On **Branches**, a red chip says something failed, an amber one that a
+  scheduled run was missed or turned off, or something waits for your approval.
+  "Deployment failed" opens the [Deployments tab](read-the-deployments-tab.md).
 
 A screen reader adds "(needs you)". The mark goes when its line goes or you hide
-it. If a later read fails, the marks from the last good one stay. Closed issues
-and pull requests have none, and neither do leaked secrets.
+it, and stays if a later read fails. Closed issues, closed pull requests, and
+leaked secrets have none.
 
 ## Only the rows that need you
 
-To drop every other row, open **Filters** and pick **Needs you** under **Show**,
+To drop other rows, open **Filters** and pick **Needs you** under **Show**,
 on **Branches**, **Pull requests**, **Bot pull requests**, or **Issues**. The
 pill counts the marked rows, and is dimmed at 0. The
 pick is [remembered](remember-your-filters.md): the pull request pages and
@@ -55,7 +56,7 @@ so. It never says that nothing needs you.
 
 ## Filter by type
 
-When your lines are of more than one type, **Type** above them narrows the list
+With lines of more than one type, **Type** above them narrows the list
 to **Pull requests**, **Issues**, **Branches**, or **Repositories**. Deployments
 and scheduled runs are under Branches. Secrets, reports, runners,
 access, mirrors, and tokens are under Repositories.

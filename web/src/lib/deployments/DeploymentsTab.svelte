@@ -7,7 +7,6 @@ rows; the page owns the filters' saved copy, the live control and the read.
 -->
 <script lang="ts">
   import { type Snippet, untrack } from "svelte";
-  import { avatarSrc, noteImageFailed } from "#lib/avatar.js";
   import { wireClearBox } from "#lib/clear-box.js";
   import ExternalLinkIcon from "#lib/ExternalLinkIcon.svelte";
   import {
@@ -33,7 +32,10 @@ rows; the page owns the filters' saved copy, the live control and the read.
   import RefChip from "#lib/ui/RefChip.svelte";
   import StateRail from "#lib/ui/StateRail.svelte";
   import { ApprovalAsk } from "#lib/features/needs-you/index.js";
+  import DeployActor from "./DeployActor.svelte";
   import { notesOf } from "./deployment-notes.js";
+  import type CommitHash from "#lib/ui/CommitHash.svelte";
+  import DeploymentHistoryDialog from "./DeploymentHistoryDialog.svelte";
   import {
     addressOf,
     APPROVED_PILL,
@@ -70,6 +72,7 @@ rows; the page owns the filters' saved copy, the live control and the read.
     onfilter,
     forges,
     forgeKinds,
+    commitHash,
     live,
   }: {
     // Null until the dashboard has been read.
@@ -81,6 +84,8 @@ rows; the page owns the filters' saved copy, the live control and the read.
     forges: CausedForges;
     // Which connected forges record deployments.
     forgeKinds: readonly { forge: string; deployments: boolean }[];
+    // The page's own, for the history window.
+    commitHash: typeof CommitHash;
     live?: Snippet;
   } = $props();
 
@@ -145,7 +150,10 @@ rows; the page owns the filters' saved copy, the live control and the read.
     change({ ...DEFAULT_DEPLOYMENT_FILTER, sort: filter.sort });
   }
 
-  let broken = $state<Record<string, boolean>>({});
+  let history = $state<ReturnType<typeof DeploymentHistoryDialog>>();
+  let root: HTMLDivElement;
+  const afterHistory = () =>
+    root.querySelector<HTMLElement>(".dep-env") ?? root;
   let sheet = $state<ReturnType<typeof createFilterSheet>>();
   const wireSheet = () => {
     const made = createFilterSheet();
@@ -189,7 +197,7 @@ rows; the page owns the filters' saved copy, the live control and the read.
   </SectionHeader>
 {/snippet}
 
-<div class="dep">
+<div class="dep" tabindex="-1" bind:this={root}>
   <p class="sr-only" role="status">
     {branches || failed ? "" : "Loading deployments"}
   </p>
@@ -375,7 +383,6 @@ rows; the page owns the filters' saved copy, the live control and the read.
           {const behind = $derived(behindText(row))}
           {const address = $derived(addressOf(row))}
           {const actor = $derived(row.deployment.actor)}
-          {const picture = $derived(avatarSrc(row.forge, actor?.avatarUrl))}
           {const run = $derived(row.deployment.runUrl)}
           {const done = $derived(isApproved(row))}
           {const refusal = $derived(refusalOf(row))}
@@ -406,19 +413,24 @@ rows; the page owns the filters' saved copy, the live control and the read.
             </div>
             <div class="mb-commit">
               <p class="mb-subject">
-                {#if row.historyUrl}
-                  <a
-                    class="dep-env"
-                    href={row.historyUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {row.environment}
-                    <span class="sr-only">(opens in a new tab)</span>
-                  </a>
-                {:else}
+                <button
+                  type="button"
+                  class="dep-env"
+                  aria-label="{row.environment} in {row.fullName}: deployments"
+                  aria-haspopup="dialog"
+                  onclick={(e) =>
+                    history?.open({
+                      forge: row.forge,
+                      fullName: row.fullName,
+                      environment: row.environment,
+                      repoUrl: row.repoUrl,
+                      historyUrl: row.historyUrl,
+                      opener: e.currentTarget,
+                      fallback: afterHistory,
+                    })}
+                >
                   {row.environment}
-                {/if}
+                </button>
               </p>
               <p class="dep-line">
                 <RefChip
@@ -480,30 +492,7 @@ rows; the page owns the filters' saved copy, the live control and the read.
             </div>
             <div class="mb-who">
               {#if actor}
-                <span class="dep-actor">
-                  <!-- The initial is always drawn, with the picture over
-                  it, so a slow or broken one is never an empty circle. Not
-                  AccountAvatar: sharing it with the shell costs every page one
-                  more script on first load. -->
-                  <span class="dep-avatar" aria-hidden="true">
-                    {actor.login.charAt(0).toUpperCase()}
-                    {#if picture && !broken[picture]}
-                      <img
-                        src={picture}
-                        alt=""
-                        width="22"
-                        height="22"
-                        loading="lazy"
-                        referrerpolicy="no-referrer"
-                        onerror={() => {
-                          noteImageFailed(picture);
-                          broken[picture] = true;
-                        }}
-                      />
-                    {/if}
-                  </span>
-                  {actor.login}
-                </span>
+                <DeployActor forge={row.forge} {actor} />
               {/if}
               {const when = $derived(whenOf(row, now))}
               {#if row.deployment.at}
@@ -558,10 +547,19 @@ rows; the page owns the filters' saved copy, the live control and the read.
   {/if}
 </div>
 
+<DeploymentHistoryDialog bind:this={history} {commitHash} />
+
 <style>
   .dep-env {
+    appearance: none;
+    padding: 0;
+    border: 0;
+    background: none;
     color: var(--ink);
+    font: inherit;
+    text-align: left;
     text-decoration: underline;
+    cursor: pointer;
   }
   .dep-address {
     color: var(--accent-text);
@@ -599,38 +597,6 @@ rows; the page owns the filters' saved copy, the live control and the read.
     display: inline-block;
     min-height: 24px;
     color: var(--accent-text);
-  }
-  .dep-actor {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-  .dep-avatar {
-    position: relative;
-    flex: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    box-sizing: border-box;
-    width: 22px;
-    height: 22px;
-    overflow: hidden;
-    border: 1px solid var(--control-border);
-    border-radius: 999px;
-    color: var(--ink);
-    font-size: 0.75rem;
-    font-weight: 500;
-    line-height: 1;
-  }
-  .dep-avatar img {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    background: var(--avatar-backing);
   }
   .dep .mb-who {
     display: flex;

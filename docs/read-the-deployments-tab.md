@@ -2,15 +2,15 @@
 
 The [Branches page](read-the-branches-page.md) has a **Deployments** tab beside
 **Scheduled runs**. It lists every environment of every repository you track,
-one row each. It has its own address, so you can bookmark it or share it.
+one row each. It has its own address.
 
 Only GitHub records deployments. The tab shows when GitHub is connected, and not
 with Forgejo alone.
 
 ## What a row shows
 
-- The repository and the environment. The environment's name opens its
-  deployments on GitHub.
+- The repository and the environment. Press the environment's name for its
+  [recent deployments](#one-environments-history).
 - The version: a tag, or a short commit.
 - How many commits the default branch is ahead of what is live, or **up to
   date**. Nothing when that isn't known.
@@ -18,10 +18,21 @@ with Forgejo alone.
 - Who started it and when.
 - A status, and **Open run**, or **Open on GitHub** when there is no run.
 
+## One environment's history
+
+**Deployments to** the environment lists its recent deployments, newest first:
+the status, the tag and commit, who started it and when. The time is when the
+deployment succeeded or failed. **Live now** marks the one that's running
+there. **Open run** opens its run, and **Open on GitHub** shows when there is
+none. For older ones, follow **All deployments on GitHub** at the bottom.
+
+If the history can't be read, the window says why and offers **Retry**.
+
 ## The statuses
 
 - **Failed**: the last deployment failed.
 - **Approval**: it waits for a reviewer.
+  [Approve it from its row](approve-from-the-deployments-tab.md).
 - **Waiting**: something else holds it, such as a wait timer.
 - **Running**: it's queued or under way.
 - **Deployed**: the last deployment succeeded.
@@ -30,30 +41,6 @@ A failed, waiting or running row says **still on** the version that is live,
 **nothing live before it**, or **no earlier success in the last 50
 deployments**. A running row whose last attempt failed adds that failure.
 
-## Approve a waiting deployment
-
-A row waiting for approval gets an **Approve** button when you're one of its
-reviewers, the dashboard may write deployments and, with a GitHub App, your
-account is linked. It asks first. One approval covers the whole run, so it
-deploys to every environment in that run that's waiting for you,
-and the question names them.
-
-After **Yes, approve run**, those rows read **Approved** and stay
-where they are, under the **Waiting for approval** filter too, until the run
-gets further. Reload the page before then and they read **Waiting**.
-
-Without **Approve**, the row keeps **Open run** and says why:
-
-- **You're not one of its reviewers.** Ask one of them, or add yourself in the
-  environment's protection rules on GitHub.
-- **Your GitHub account isn't linked.** [Link it](connect-github.md#link-your-account)
-  on **Account**.
-- **The GitHub App may not write deployments.** Allow **Deployments: Read and
-  write**, starting from **Settings**.
-
-You can also approve from [Needs you](approve-from-needs-you.md) and the
-[checks panel](when-a-run-is-held-or-doesnt-start.md#a-deployment-waiting-for-review).
-
 ## Sort, filter and search
 
 **Sort** offers **Status**, **Newest**, **Most behind** and **Repository**.
@@ -61,6 +48,15 @@ You can also approve from [Needs you](approve-from-needs-you.md) and the
 **Status**, narrow to one environment or repository, or search by repository,
 environment or version. Press **/** to jump to the search box. Your choices are
 saved, apart from the other tabs'.
+
+## Open it from a branch row
+
+On the Branches tab, press a row's **Deployment failed** mark, or the "and 2
+more" on its Deployed line. The tab opens with that repository picked in the
+repository filter, counted on **Filters**. It clears your other Deployments
+picks, so none of that repository's environments is left out. Your sort stays,
+unless it was **Most behind**. A hidden line doesn't count towards the mark,
+but the tab still lists that environment.
 
 ## When GitHub can't be read
 

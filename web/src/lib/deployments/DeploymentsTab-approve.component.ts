@@ -2,6 +2,7 @@ import axe from 'axe-core';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import CommitHash from '#lib/ui/CommitHash.svelte';
 import { CONFIRM_GUARD_MS } from '../confirm-guard.js';
 import DeploymentsTab from './DeploymentsTab.svelte';
 import {
@@ -77,6 +78,7 @@ const props = (
   onfilter: () => {},
   forges: [{ forge: 'github' }],
   forgeKinds: [{ forge: 'github', deployments: true }],
+  commitHash: CommitHash,
 });
 const show = (given: DeploymentBranch[] = branches()) =>
   render(DeploymentsTab, props(given));

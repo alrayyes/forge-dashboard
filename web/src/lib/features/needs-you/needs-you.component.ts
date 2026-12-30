@@ -10,7 +10,12 @@ import {
 import type { PullRequest } from '../../main-branch-stream.js';
 import type { MainBranch } from '../../main-branches.js';
 import type { FailedDeployment } from '../../main-branches-deployed.js';
-import type { FailedScheduledRun } from '../../main-branches-scheduled.js';
+import type {
+  FailedScheduledRun,
+  InactiveSchedule,
+  MissedRun,
+} from '../../main-branches-scheduled.js';
+import { resetScheduledHandRuns } from '../../scheduled-runs/scheduled-hand-run.svelte.js';
 import {
   noteScheduledRuns,
   resetScheduledReruns,
@@ -110,6 +115,8 @@ function draw(
     runners?: OfflineRunner[];
     deployments?: FailedDeployment[];
     scheduled?: FailedScheduledRun[];
+    missed?: MissedRun[];
+    inactive?: InactiveSchedule[];
     waitingRuns?: (runner: OfflineRunner) => number;
     mirrors?: PushMirror[];
     onSync?: (fullName: string) => Promise<PushMirrorSyncResult>;
@@ -158,6 +165,7 @@ const titles = (el: Element) =>
 
 afterEach(async () => {
   vi.restoreAllMocks();
+  resetScheduledHandRuns();
   resetForgeCapabilities();
   for (const part of mounted.splice(0)) void unmount(part);
   document.body.replaceChildren();
@@ -912,6 +920,7 @@ const scheduledRun = (
   forge: 'github',
   fullName: 'octo-demo/gadgets',
   workflow,
+  name: workflow,
   hideId: `scheduled-${workflow}`,
   at: new Date(Date.now() - 2 * 3600_000).toISOString(),
   url: 'https://forge.example/octo-demo/gadgets/actions/runs/9',
@@ -923,7 +932,7 @@ test('a failed scheduled run names the workflow and repository and links the run
   const el = draw([], [], [], { scheduled: [scheduledRun('nightly.yml')] });
 
   expect(titles(el)).toEqual([
-    'Scheduled run of nightly.yml failed for octo-demo/gadgets.',
+    'Scheduled run of “nightly.yml” failed for octo-demo/gadgets.',
   ]);
   expect(flat(el.querySelector('li'))).toContain('2h ago');
   const open = el.querySelector('a');
@@ -953,7 +962,7 @@ test('failed scheduled runs follow the deployments and come before access change
 
   expect(titles(el)).toEqual([
     'Deployment to production failed for octo-demo/gadgets.',
-    'Scheduled run of nightly.yml failed for octo-demo/gadgets.',
+    'Scheduled run of “nightly.yml” failed for octo-demo/gadgets.',
     expect.stringContaining('demo-lab/portal'),
   ]);
 });
@@ -990,6 +999,231 @@ for (const theme of ['light', 'dark']) {
     draw([], [], [], {
       scheduled: [
         scheduledRun('nightly-integration-and-mirroring.yml', {
+          fullName: 'octo-demo/a-repository-with-a-rather-long-name',
+        }),
+      ],
+    });
+
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
+    const found = await axe.run(document.body, {
+      runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
+    });
+    expect(found.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+  });
+}
+
+test('the failed line calls the workflow by its name, not its file', () => {
+  const el = draw([], [], [], {
+    scheduled: [scheduledRun('nightly.yml', { name: 'Nightly tests' })],
+  });
+
+  expect(titles(el)).toEqual([
+    'Scheduled run of “Nightly tests” failed for octo-demo/gadgets.',
+  ]);
+});
+
+const missedRun = (over: Partial<MissedRun> = {}): MissedRun => ({
+  forge: 'forgejo',
+  fullName: 'octo-demo/web',
+  branch: 'main',
+  workflow: 'backups.yml',
+  name: 'Check the backups',
+  state: 'unknown',
+  firstDueAt: new Date(Date.now() - 3 * 3600_000).toISOString(),
+  dueCount: 1,
+  url: 'https://forge.example/octo-demo/web/actions?workflow=backups.yml',
+  runByHand: { available: true },
+  hideId: 'missed-backups',
+  ...over,
+});
+
+function answerWorkflows(canRun: boolean, files = ['backups.yml']) {
+  return vi.spyOn(window, 'fetch').mockImplementation(async () =>
+    Response.json({
+      canRun,
+      workflows: files.map((file) => ({
+        file,
+        name: 'Check the backups',
+        inputs: [],
+      })),
+    }),
+  );
+}
+
+const runButton = () => page.getByRole('button', { name: /^Run workflow/ });
+const links = (el: Element) =>
+  [...el.querySelectorAll('li a')].map((a) => flat(a));
+
+test('a missed run says what was due and links the workflow', () => {
+  answerWorkflows(false);
+  const el = draw([], [], [], { missed: [missedRun()] });
+
+  expect(titles(el)).toEqual([
+    'Scheduled run of “Check the backups” missed for octo-demo/web.',
+  ]);
+  expect(flat(el.querySelector('li p'))).toMatch(
+    /It was due (today )?at .*\d\d:\d\d.*\. It may be turned off in forgejo\.$/i,
+  );
+  expect(el.querySelector('li')?.classList).toContain('needs-you-warned');
+  expect(el.querySelector('.needs-you-age')).toBeNull();
+  expect(links(el)).toEqual([
+    'Open workflow Check the backups in octo-demo/web',
+  ]);
+});
+
+test('a missed run on a forge that says the state has no turned off note', () => {
+  answerWorkflows(false);
+  const el = draw([], [], [], {
+    missed: [missedRun({ forge: 'github', state: 'active', dueCount: 3 })],
+  });
+
+  expect(flat(el.querySelector('li p'))).toContain('3 runs were due');
+  expect(flat(el.querySelector('li p'))).not.toContain('turned off');
+});
+
+test('offers to run a missed workflow where the connection may', async () => {
+  const fetched = answerWorkflows(true);
+  draw([], [], [], { missed: [missedRun()] });
+
+  await expect.element(runButton()).toBeInTheDocument();
+  expect(String(fetched.mock.calls[0]?.[0])).toBe(
+    '/api/v1/workflows?forge=forgejo&fullName=octo-demo%2Fweb&ref=main',
+  );
+});
+
+test.each([
+  ['the connection may not', false, ['backups.yml'], true],
+  ['the branch declares no such workflow', true, ['other.yml'], true],
+  ['the workflow has no run by hand', true, ['backups.yml'], false],
+] as const)('offers no run where %s', async (_, canRun, files, available) => {
+  const fetched = answerWorkflows(canRun, [...files]);
+  draw([], [], [], {
+    missed: [missedRun({ runByHand: { available } })],
+  });
+  await new Promise((done) => setTimeout(done, 50));
+
+  expect(fetched).toHaveBeenCalledTimes(available ? 1 : 0);
+  expect(runButton().query()).toBeNull();
+});
+
+test('Run workflow opens the run form for that workflow', async () => {
+  answerWorkflows(true);
+  draw([], [], [], { missed: [missedRun()] });
+
+  await runButton().click();
+
+  await expect
+    .element(page.getByRole('dialog', { name: 'Run a workflow' }))
+    .toBeVisible();
+});
+
+test('missed runs follow the failed ones, are counted and hide', async () => {
+  answerWorkflows(false);
+  const asked = recording();
+  const el = draw([], [], [access('public')], {
+    scheduled: [scheduledRun('nightly.yml')],
+    missed: [missedRun()],
+    ...asked,
+  });
+
+  expect(titles(el)[1]).toContain('missed for octo-demo/web');
+  expect(el.querySelector('.needs-you-count')?.textContent).toBe('3');
+
+  await openMenu(
+    'More actions for missed scheduled run of Check the backups in octo-demo/web',
+  );
+  await pick('Hide this');
+
+  expect(asked.hid[0]?.[0].map((i) => [i.kind, i.id])).toEqual([
+    ['missedSchedule', 'missed-backups'],
+  ]);
+});
+
+for (const theme of ['light', 'dark']) {
+  test(`a missed run fits 390px with no axe findings in ${theme}`, async () => {
+    await page.viewport(390, 800);
+    document.documentElement.setAttribute('data-theme', theme);
+    answerWorkflows(true);
+    draw([], [], [], {
+      missed: [
+        missedRun({
+          fullName: 'octo-demo/a-repository-with-a-rather-long-name',
+        }),
+      ],
+    });
+    await expect.element(runButton()).toBeInTheDocument();
+
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
+    const found = await axe.run(document.body, {
+      runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
+    });
+    expect(found.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+  });
+}
+
+const inactiveSchedule = (
+  over: Partial<InactiveSchedule> = {},
+): InactiveSchedule => ({
+  forge: 'github',
+  fullName: 'octo-demo/website',
+  workflow: 'links.yml',
+  name: 'Check for broken links',
+  url: 'https://forge.example/octo-demo/website/actions/workflows/links.yml',
+  hideId: 'inactive-links',
+  ...over,
+});
+
+test('a turned-off schedule says why and links the workflow', () => {
+  registerForgeCapabilities([
+    { forge: 'github', capabilities: { label: 'GitHub' } },
+  ]);
+  const el = draw([], [], [], { inactive: [inactiveSchedule()] });
+
+  expect(flat(el.querySelector('li p'))).toBe(
+    'Scheduled run of “Check for broken links” turned off by GitHub for octo-demo/website. No activity for 60 days. Turn it on again on GitHub.',
+  );
+  expect(el.querySelector('li')?.classList).toContain('needs-you-warned');
+  expect(links(el)).toEqual([
+    'Open workflow Check for broken links in octo-demo/website',
+  ]);
+  expect(runButton().query()).toBeNull();
+});
+
+test('turned-off schedules follow the missed ones, are counted and hide', async () => {
+  answerWorkflows(false);
+  const asked = recording();
+  const el = draw([], [], [access('public')], {
+    missed: [missedRun()],
+    inactive: [inactiveSchedule()],
+    ...asked,
+  });
+
+  expect(titles(el)[1]).toContain('turned off by github');
+  expect(el.querySelector('.needs-you-count')?.textContent).toBe('3');
+
+  await openMenu(
+    'More actions for turned-off schedule of Check for broken links in octo-demo/website',
+  );
+  await pick('Hide this');
+
+  expect(asked.hid[0]).toEqual([
+    [
+      expect.objectContaining({
+        kind: 'inactiveSchedule',
+        id: 'inactive-links',
+      }),
+    ],
+    undefined,
+  ]);
+});
+
+for (const theme of ['light', 'dark']) {
+  test(`a turned-off schedule fits 390px with no axe findings in ${theme}`, async () => {
+    await page.viewport(390, 800);
+    document.documentElement.setAttribute('data-theme', theme);
+    draw([], [], [], {
+      inactive: [
+        inactiveSchedule({
           fullName: 'octo-demo/a-repository-with-a-rather-long-name',
         }),
       ],

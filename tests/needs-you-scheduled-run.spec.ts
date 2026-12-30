@@ -89,7 +89,7 @@ test('a failed scheduled run can be hidden and goes when the server drops it', a
 
   const card = page.getByRole('region', { name: /Needs you/ });
   await expect(card).toContainText(
-    `Scheduled run of nightly.yml failed for ${REPO}.`,
+    `Scheduled run of “nightly.yml” failed for ${REPO}.`,
   );
   await expect(card.getByRole('link', { name: /^Open run/ })).toHaveAttribute(
     'href',

@@ -4,7 +4,8 @@ An attribute chip: something set on a pull request that holds until someone
 changes it. A quiet outlined chip with a small icon and its word, no fill, no
 motion and no state colour (Out of date aside), so it never reads as a CI
 state. Not a button unless the caller gives it `onpress` (a row's sub-issue and
-blocked chips open the dialog at their section, #8047). While the forge can't be
+blocked chips open the dialog at their section, #8047; a branch's
+"Deployment failed" mark opens a tab, #9068). While the forge can't be
 asked, it is marked as an earlier answer, with the reason as its tooltip and,
 after the words, as text for a screen reader.
 -->
@@ -24,11 +25,14 @@ after the words, as text for a screen reader.
     stale,
     glyph,
     onpress,
+    popup = true,
     id,
     more,
   }: AttrChipModel & {
-    /** Makes the chip a button, which opens a dialog. */
+    /** Makes the chip a button, which opens a dialog unless `popup` is false. */
     onpress?: (event: MouseEvent & { currentTarget: HTMLElement }) => void;
+    /** False for a button that leads somewhere else, so it announces no dialog. */
+    popup?: boolean;
     /** A glyph of the caller's own, drawn where the icon goes. */
     glyph?: Snippet;
   } = $props();
@@ -56,7 +60,7 @@ after the words, as text for a screen reader.
 
 {#if onpress}<button
     type="button"
-    aria-haspopup="dialog"
+    aria-haspopup={popup ? "dialog" : undefined}
     {id}
     onclick={onpress}
     class={[name ? `attr-chip ${name}` : "attr-chip", "pressable"]}

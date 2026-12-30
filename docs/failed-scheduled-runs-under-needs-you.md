@@ -34,6 +34,21 @@ off, a run on a Forgejo older than version 17, or a forge that's unreachable or
 out of requests. The line says which. A connection that isn't allowed to rerun
 is only found when you press the button, which then goes.
 
+## Missed runs
+
+A workflow that was due and never started gets an amber line
+after the failed ones: a day late on GitHub, which starts runs late, two hours
+on Forgejo. The line says when it was due. On Forgejo the workflow may be
+turned off.
+
+**Run workflow** opens the [run form](run-a-workflow-by-hand.md) on the default
+branch. It's there when the workflow has a `workflow_dispatch` trigger and
+your connection may run it. **Open workflow** opens it on the forge.
+
+A run by hand doesn't clear the line: the next scheduled run does. You can
+[hide it](leaked-secrets-under-needs-you.md#hide-lines) until then. No
+notification is sent.
+
 ## When the line goes
 
 The line goes when a later run of that workflow passes. A cancelled or skipped

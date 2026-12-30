@@ -434,6 +434,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'understand',
   },
   {
+    slug: 'approve-from-the-deployments-tab',
+    title: 'Approve from the Deployments tab',
+    description: 'Approve a waiting deployment from its row.',
+    group: 'understand',
+  },
+  {
     slug: 'read-the-deployed-line',
     title: 'Read the Deployed line',
     description: 'Where a repo is deployed, and what a failed deploy shows.',
@@ -468,6 +474,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     slug: 'failed-scheduled-runs-under-needs-you',
     title: 'Failed scheduled runs under Needs you',
     description: 'When the line shows, and when it goes.',
+    group: 'understand',
+  },
+  {
+    slug: 'schedules-turned-off-under-needs-you',
+    title: 'Schedules turned off under Needs you',
+    description: 'Why the line shows, and when it goes.',
     group: 'understand',
   },
   {

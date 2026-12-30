@@ -79,6 +79,34 @@ test('keeps a row with a waiting deployment, a hidden one aside', () => {
   expect(names(applyFilter(rows, picked))).toEqual(['sandbox/deploying']);
 });
 
+test('keeps a row with a missed scheduled run, a hidden one aside', () => {
+  const missing = (hidden: boolean) =>
+    ({
+      forge: 'github',
+      missedSchedules: [{ workflow: 'backups.yml', hideId: 'm', hidden }],
+    }) as unknown as Partial<MainBranch>;
+  const rows = [
+    row('sandbox/missing', missing(false)),
+    row('sandbox/put-away', missing(true)),
+  ];
+
+  expect(names(applyFilter(rows, picked))).toEqual(['sandbox/missing']);
+});
+
+test('keeps a row with a turned-off schedule, a hidden one aside', () => {
+  const off = (hidden: boolean) =>
+    ({
+      forge: 'github',
+      inactiveSchedules: [{ workflow: 'links.yml', hideId: 'i', hidden }],
+    }) as unknown as Partial<MainBranch>;
+  const rows = [
+    row('sandbox/off', off(false)),
+    row('sandbox/put-away', off(true)),
+  ];
+
+  expect(names(applyFilter(rows, picked))).toEqual(['sandbox/off']);
+});
+
 const picked: MainBranchFilter = { ...DEFAULT_FILTER, needs: 'you' };
 const names = (list: MainBranch[]) => list.map((b) => b.fullName);
 

@@ -47,7 +47,11 @@
   import { pipelineTarget } from "#lib/pipeline-target.js";
   import { repoUrlOf } from "#lib/repo-url.js";
   import { failedDeployments } from "#lib/main-branches-deployed.js";
-  import { failedScheduledRuns } from "#lib/main-branches-scheduled.js";
+  import {
+    failedScheduledRuns,
+    inactiveSchedules,
+    missedScheduledRuns,
+  } from "#lib/main-branches-scheduled.js";
   import { firstRefreshCallsForRead } from "#lib/first-refresh.js";
   import { firstRefresh } from "#lib/first-refresh.svelte.js";
   import { createConnection } from "#lib/connection.svelte.js";
@@ -174,7 +178,8 @@
   });
   onDestroy(unlisten);
 
-  // Failed deployments and scheduled runs are read off the default branches.
+  // Failed deployments, failed and missed scheduled runs, and schedules turned
+  // off, are read off the default branches.
   const connection = createConnection();
   let branchPage = $state.raw<MainBranches | null>(null);
   // An empty list read before the first refresh finished may only be unread.
@@ -207,6 +212,8 @@
   );
   const deployments = $derived(failedDeployments(branches));
   const scheduled = $derived(failedScheduledRuns(branches));
+  const missed = $derived(missedScheduledRuns(branches));
+  const inactive = $derived(inactiveSchedules(branches));
 
   // The pull requests of the board, drafts too: the number beside the avatar
   // counts a draft's waiting approval.
@@ -257,6 +264,8 @@
       forgeNotices.list,
       deployments,
       scheduled,
+      missed,
+      inactive,
       accessTokens,
       pulls.filter((p) => p.approval),
       branches.filter((b) => b.approval),
@@ -445,6 +454,8 @@
       runners={offlineRunners}
       {deployments}
       {scheduled}
+      {missed}
+      {inactive}
       waitingRuns={(runner) => waitingRunCount(runner, branches)}
       access={accessChanges}
       {accessTokens}

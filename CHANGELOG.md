@@ -1,5 +1,33 @@
 # Changelog
 
+## [26.58.1](https://github.com/alrayyes/forge-dashboard/compare/v26.58.0...v26.58.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* allow GitHub a day before calling a scheduled run missed ([#9157](https://github.com/alrayyes/forge-dashboard/issues/9157)) ([eccee4a](https://github.com/alrayyes/forge-dashboard/commit/eccee4a2fc4bbb75b356af9d3574317d85032979))
+
+## [26.58.0](https://github.com/alrayyes/forge-dashboard/compare/v26.57.0...v26.58.0) (2026-12-30)
+
+
+### Features
+
+* **web:** list schedules GitHub turned off on the Needs you page ([#9137](https://github.com/alrayyes/forge-dashboard/issues/9137)) ([ac1520c](https://github.com/alrayyes/forge-dashboard/commit/ac1520c02c08cb5e5fe826780170a3805643c0d6))
+
+## [26.57.0](https://github.com/alrayyes/forge-dashboard/compare/v26.56.1...v26.57.0) (2026-12-30)
+
+
+### Features
+
+* **web:** list missed scheduled runs on the Needs you page ([#9136](https://github.com/alrayyes/forge-dashboard/issues/9136)) ([5e43163](https://github.com/alrayyes/forge-dashboard/commit/5e43163c25cd21c567d20ec91cfd4b783b4a3b7f))
+
+## [26.56.1](https://github.com/alrayyes/forge-dashboard/compare/v26.56.0...v26.56.1) (2026-12-30)
+
+
+### Performance Improvements
+
+* **web:** load the pipeline dialog later on Branches ([#9135](https://github.com/alrayyes/forge-dashboard/issues/9135)) ([2f10f40](https://github.com/alrayyes/forge-dashboard/commit/2f10f402d7375e4dff251bd770e7ae2f1a1099f1))
+
 ## [26.56.0](https://github.com/alrayyes/forge-dashboard/compare/v26.55.0...v26.56.0) (2026-12-29)
 
 

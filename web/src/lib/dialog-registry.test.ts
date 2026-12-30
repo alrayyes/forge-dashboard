@@ -41,6 +41,7 @@ const shipped = [
   'lib/MilestoneDialog.svelte',
   'lib/PipelineDialog.svelte',
   'lib/PullRequestDetailsDialog.svelte',
+  'lib/deployments/DeploymentHistoryDialog.svelte',
   'lib/features/actions/MergeSameDialog.svelte',
   'lib/features/bulk-actions/ConfirmDialog.svelte',
   'lib/features/bulk-actions/UpdateAllDialog.svelte',

@@ -144,3 +144,70 @@ test('a picked type whose last line is hidden goes back to all', async () => {
 
   await expect.poll(() => titles(el)).toHaveLength(2);
 });
+
+test('counts a turned-off schedule as a branch', async () => {
+  const el = document.body.appendChild(document.createElement('main'));
+  mounted.push(
+    mount(NeedsYou, {
+      target: el,
+      props: {
+        typeBar: KindFilter,
+        alerts: [alert(1)],
+        inactive: [
+          {
+            forge: 'github',
+            fullName: 'octo-demo/web',
+            workflow: 'links.yml',
+            name: 'Check for broken links',
+            url: null,
+            hideId: 'inactive-1',
+          },
+        ],
+        ago: () => '2h ago',
+      },
+    }),
+  );
+  flushSync();
+
+  await radio(/^Branches/).click();
+
+  expect(titles(el)).toEqual([
+    'Scheduled run of “Check for broken links” turned off by github for octo-demo/web.',
+  ]);
+});
+
+test('counts a missed scheduled run as a branch', async () => {
+  const el = document.body.appendChild(document.createElement('main'));
+  mounted.push(
+    mount(NeedsYou, {
+      target: el,
+      props: {
+        typeBar: KindFilter,
+        alerts: [alert(1)],
+        missed: [
+          {
+            forge: 'forgejo',
+            fullName: 'octo-demo/web',
+            branch: 'main',
+            workflow: 'backups.yml',
+            name: 'Check the backups',
+            state: 'unknown',
+            firstDueAt: hourAgo(),
+            dueCount: 1,
+            url: null,
+            runByHand: { available: false },
+            hideId: 'missed-1',
+          },
+        ],
+        ago: () => '2h ago',
+      },
+    }),
+  );
+  flushSync();
+
+  await radio(/^Branches/).click();
+
+  expect(titles(el)).toEqual([
+    'Scheduled run of “Check the backups” missed for octo-demo/web.',
+  ]);
+});

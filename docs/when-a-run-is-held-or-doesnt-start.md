@@ -43,7 +43,7 @@ account. Otherwise, open the job on the forge.
 
 [Needs you](approve-from-needs-you.md) lists and approves each such run you can
 approve, from any branch or tag. So does the
-[Deployments tab](read-the-deployments-tab.md#approve-a-waiting-deployment).
+[Deployments tab](approve-from-the-deployments-tab.md).
 
 ## A run that ends before it starts
 

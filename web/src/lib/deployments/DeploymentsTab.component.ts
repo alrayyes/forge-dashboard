@@ -1,7 +1,8 @@
 import axe from 'axe-core';
-import { beforeEach, expect, test } from 'vitest';
+import { beforeEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import CommitHash from '../ui/CommitHash.svelte';
 import DeploymentsTab from './DeploymentsTab.svelte';
 import {
   DEFAULT_DEPLOYMENT_FILTER,
@@ -82,6 +83,7 @@ const show = (
     onfilter: props.onfilter ?? (() => {}),
     forges: [{ forge: 'github' }],
     forgeKinds: [{ forge: 'github', deployments: true }],
+    commitHash: CommitHash,
   });
 
 const rows = () =>
@@ -106,14 +108,11 @@ test('draws a row for each environment, the failed one first', async () => {
   );
 });
 
-test('links the address, the history and the run', async () => {
+test('links the address and the run', async () => {
   show();
   const address = page.getByRole('link', { name: /api\.shop\.example/ });
   await expect.element(address).toHaveAttribute('rel', 'noopener noreferrer');
   await expect.element(address).toHaveAttribute('target', '_blank');
-  await expect
-    .element(page.getByRole('link', { name: /^production/ }))
-    .toHaveAttribute('href', 'https://example.com/history');
   await expect
     .element(page.getByRole('link', { name: /^Open run/ }))
     .toHaveAttribute('href', 'https://example.com/run/7');
@@ -197,11 +196,81 @@ test('says the sort hides them, not the filters, and offers another', async () =
   await expect.element(rows()).toHaveLength(1);
 });
 
-test('says the environment link opens a new tab', async () => {
+test('an environment’s name opens its history', async () => {
+  const spy = vi
+    .spyOn(window, 'fetch')
+    .mockResolvedValue(
+      new Response(
+        JSON.stringify({ environment: 'production', more: false, items: [] }),
+      ),
+    );
   show();
+  await page
+    .getByRole('button', { name: /^production in example-org\/shop-api/ })
+    .click();
   await expect
-    .element(page.getByRole('link', { name: /^production/ }))
-    .toHaveAccessibleName('production (opens in a new tab)');
+    .element(page.getByRole('dialog', { name: 'Deployments to production' }))
+    .toBeVisible();
+  expect(spy).toHaveBeenCalledWith(
+    '/api/v1/environments/deployments?forge=github&fullName=example-org%2Fshop-api&environment=production',
+  );
+  await userEvent.keyboard('{Escape}');
+  spy.mockRestore();
+});
+
+const staging = () => [
+  {
+    ...branches[0],
+    environments: {
+      total: 1,
+      historyComplete: true,
+      items: branches[0]!.environments!.items.slice(0, 1),
+    },
+  },
+];
+
+async function openProduction() {
+  const spy = vi
+    .spyOn(window, 'fetch')
+    .mockResolvedValue(
+      new Response(
+        JSON.stringify({ environment: 'production', more: false, items: [] }),
+      ),
+    );
+  const screen = await show();
+  await page
+    .getByRole('button', { name: /^production in example-org\/shop-api/ })
+    .click();
+  const history = page.getByRole('dialog', {
+    name: 'Deployments to production',
+  });
+  await expect
+    .element(history.getByText('No deployments of production yet.'))
+    .toBeVisible();
+  return { spy, screen, history };
+}
+
+test('a server push leaves the open history alone', async () => {
+  const { spy, screen, history } = await openProduction();
+  await screen.rerender({ branches: structuredClone(branches) });
+  await expect.element(history).toBeVisible();
+  expect(spy).toHaveBeenCalledTimes(1);
+  await userEvent.keyboard('{Escape}');
+  spy.mockRestore();
+});
+
+test('closing after its row has gone keeps focus on the tab', async () => {
+  const { spy, screen, history } = await openProduction();
+  await screen.rerender({ branches: staging() });
+  await expect.element(history).toBeVisible();
+  await userEvent.keyboard('{Escape}');
+  await expect.element(history).not.toBeInTheDocument();
+  await expect
+    .element(
+      page.getByRole('button', { name: /^staging in example-org\/shop-api/ }),
+    )
+    .toHaveFocus();
+  spy.mockRestore();
 });
 
 test('shows a skeleton while loading', async () => {

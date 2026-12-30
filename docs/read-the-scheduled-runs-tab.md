@@ -23,7 +23,8 @@ a count, such as "3 schedules".
 
 - **Failed**: the last scheduled run failed. "Failing for 3 days" says since
   when.
-- **Missed**: a run was due over two hours ago and never started. The row says
+- **Missed**: a run was due and never started, over a day ago on GitHub or
+  two hours ago on Forgejo. The row says
   since when, and how many were due if more than one.
 - **Turned off**: the forge won't run it. GitHub does this by itself after 60
   days without activity in the repository, and in forks. Someone can also turn
