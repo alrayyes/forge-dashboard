@@ -1,5 +1,14 @@
 # Changelog
 
+## [26.66.6](https://github.com/alrayyes/forge-dashboard/compare/v26.66.5...v26.66.6) (2026-12-30)
+
+
+### Bug Fixes
+
+* **api:** drop a deleted or transferred issue from the closed list ([#9219](https://github.com/alrayyes/forge-dashboard/issues/9219)) ([84bdc7c](https://github.com/alrayyes/forge-dashboard/commit/84bdc7cf9c15f34c6b4ca9291415af851024c4b4))
+* **api:** drop a deleted repository's rows as soon as GitHub says so ([#9216](https://github.com/alrayyes/forge-dashboard/issues/9216)) ([9afd898](https://github.com/alrayyes/forge-dashboard/commit/9afd898ae9e7cfdb9ccfb67806650ba86c605454))
+* **api:** read old GitHub release and milestone lists again ([#9220](https://github.com/alrayyes/forge-dashboard/issues/9220)) ([088784c](https://github.com/alrayyes/forge-dashboard/commit/088784cf80636f7d312fbb25d70f6cbc0e8acba9))
+
 ## [26.66.5](https://github.com/alrayyes/forge-dashboard/compare/v26.66.4...v26.66.5) (2026-12-30)
 
 
