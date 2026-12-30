@@ -2,8 +2,10 @@ package api
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -244,6 +246,40 @@ func (n *needsTally) leakedSecrets() int {
 	defer n.mu.Unlock()
 
 	return len(n.lists[listLeakedSecrets].items)
+}
+
+// lines names every line the lists last had and every stored access change,
+// hidden ones included, so a hide is not news. The order a read answered in
+// doesn't count, nor does whether it failed, so reading a list again says
+// nothing unless a line came or went.
+func (n *needsTally) lines(ctx context.Context, deps Deps) string {
+	if n == nil {
+		return ""
+	}
+	var out []string
+	n.mu.Lock()
+	for _, l := range n.lists {
+		for _, item := range l.items {
+			out = append(out, lineKey(item.Kind, item.Forge, item.FullName, item.ID))
+		}
+	}
+	n.mu.Unlock()
+	if deps.SettingsStore != nil {
+		changes, err := deps.SettingsStore.AccessChanges(ctx)
+		if err != nil {
+			slog.Warn("could not load access changes", "error", err)
+		}
+		for _, c := range changes {
+			out = append(out, lineKey(settings.HiddenAccessChange, string(c.Forge), c.Repo, c.ID))
+		}
+	}
+	slices.Sort(out)
+
+	return strings.Join(out, "\n")
+}
+
+func lineKey(kind settings.HiddenKind, forge, repo, id string) string {
+	return strings.Join([]string{string(kind), forge, repo, id}, "|")
 }
 
 // needsInputs is what the board already holds that the count needs.

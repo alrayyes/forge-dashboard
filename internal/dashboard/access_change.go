@@ -112,6 +112,7 @@ func (a *Aggregator) pruneAccessChanges(ctx context.Context, snap Snapshot) {
 		return
 	}
 	if pruned.Gone+pruned.Aged > 0 {
+		a.Republish()
 		slog.Info("pruned access changes", "gone", pruned.Gone, "aged", pruned.Aged)
 	}
 }

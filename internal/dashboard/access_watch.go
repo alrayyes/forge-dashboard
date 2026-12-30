@@ -267,6 +267,14 @@ func (a *Aggregator) watchRepoAccess(ctx, open context.Context, r AccessReader, 
 		return
 	}
 
+	// Publishes once the lock is free: nothing else puts a stored change on
+	// the stream.
+	changed := false
+	defer func() {
+		if changed {
+			a.Republish()
+		}
+	}()
 	a.accessWatch.gate.writing.Lock()
 	defer a.accessWatch.gate.writing.Unlock()
 	if a.accessWatch.stopped.Err() != nil || open.Err() != nil {
@@ -278,6 +286,7 @@ func (a *Aggregator) watchRepoAccess(ctx, open context.Context, r AccessReader, 
 
 		return
 	}
+	changed = len(diff.New)+len(diff.Gone) > 0
 	if err := store.SaveAccessBaseline(ctx, repo.Forge, repo.FullName, diff.Next); err != nil {
 		slog.Warn("could not save an access baseline", "forge", repo.Forge, "repo", repo.FullName, "error", err)
 	}
