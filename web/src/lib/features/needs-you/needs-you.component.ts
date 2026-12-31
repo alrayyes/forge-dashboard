@@ -1192,9 +1192,10 @@ test('Run workflow opens the run form for that workflow', async () => {
 
 // One start by hand, seen from both pages. Each is built from what its own read
 // answers, so the line carries only what the server puts on it (#9147).
+// Not a passing one: the server lists no missed line once a run by hand passed.
 const earlier = {
   id: 9,
-  status: 'success' as const,
+  status: 'failure' as const,
   url: 'https://forge.example/octo-demo/web/actions/runs/9',
   commit: 'd98f3c2',
   startedAt: new Date(Date.now() - 3600_000).toISOString(),

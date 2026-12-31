@@ -43,21 +43,21 @@ branch. It's there when the workflow has a `workflow_dispatch` trigger and
 your connection may run it. **Last run** and **Open workflow** open them on the
 forge.
 
-A run by hand doesn't clear the line: the next scheduled run does. You can
-[hide it](leaked-secrets-under-needs-you.md#hide-lines) until then. No
+The line goes at the next scheduled run, or once the newest
+[run by hand](run-a-workflow-by-hand.md) on the default branch since the miss
+passes. You can [hide it](leaked-secrets-under-needs-you.md#hide-lines). No
 notification is sent.
 
-## When the line goes
+## When a failed line goes
 
-The line goes when a later scheduled run or a rerun of the failed one passes.
-A cancelled or skipped run changes nothing, and a
+It goes when a later scheduled run, or a rerun, passes. A cancelled or skipped
+run changes nothing, and a
 [run by hand that passed](run-a-workflow-by-hand.md#after-a-failed-scheduled-run)
 is only noted. A workflow you delete or disable after it failed keeps its
 line, so hide it.
 
-You can [hide the line](leaked-secrets-under-needs-you.md#hide-lines). Hiding
-covers the whole streak of failures: a nightly that keeps failing stays hidden,
-and after a pass the next failure shows.
+Hiding one covers the whole streak of failures: a nightly that keeps
+failing stays hidden until it passes.
 
 [Notifications](turn-on-notifications.md) cover a streak's first failure.
 

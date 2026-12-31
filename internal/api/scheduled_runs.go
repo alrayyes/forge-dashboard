@@ -84,12 +84,13 @@ func addScheduledRuns(ctx context.Context, store *settings.Store, forges []dashb
 }
 
 // addMissedSchedules lists on each row the workflows of its repository that
-// have stopped starting runs.
+// have stopped starting runs, and still want attention: the list is what Needs
+// you, the branch row's mark and the counts go by.
 func addMissedSchedules(workflows []dashboard.StoredSchedule, rows []dashboard.MainBranch) {
 	missed := make(map[string][]dashboard.MissedScheduledRun)
 	for _, w := range workflows {
 		m := w.Missed()
-		if m == nil {
+		if m == nil || w.MissDoneByHand() {
 			continue
 		}
 		key := settings.WebhookDeliveryKey(string(w.Forge), w.Repo)

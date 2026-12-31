@@ -25,9 +25,10 @@ count, such as "3 schedules".
   when. The row notes a later
   [run by hand that passed](run-a-workflow-by-hand.md#after-a-failed-scheduled-run).
 - **Missed**: a run was due and never started, over a day ago on GitHub or
-  two hours ago on Forgejo. The row says
-  since when, and how many were due if more than one.
-- **Turned off**: the forge won't run it. GitHub does this by itself after 60
+  two hours on Forgejo. The row says
+  since when, and how many, if more than one. Only a
+  scheduled run ends it.
+- **Turned off**: the forge won't run it. GitHub does this itself after 60
   days without activity in the repository, and in forks. Someone can also turn
   it off by hand. Forgejo doesn't say whether a workflow is off, so a missed one
   there may be.

@@ -64,6 +64,15 @@ func (s StoredSchedule) ShownHandRun() *ScheduledLastRun {
 	return ScheduledLastRunOf(s.HandRun)
 }
 
+// MissDoneByHand says a run by hand on the default branch has passed since the
+// miss, so nothing is left to do about it, though the schedule still hasn't
+// fired. One kept without a branch may not be of the default branch.
+func (s StoredSchedule) MissDoneByHand() bool {
+	run := s.ShownHandRun()
+
+	return run != nil && run.Status == ScheduleRunSuccess && run.Branch != ""
+}
+
 // RunByHandNoDispatch is a workflow with no workflow_dispatch trigger.
 const RunByHandNoDispatch = "no_dispatch"
 
