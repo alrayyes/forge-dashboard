@@ -355,6 +355,25 @@ test('on a 320px phone the switches take the next line together', async ({
   expect(autoUpdate.y).toBe(autoMerge.y);
 });
 
+// Large text makes the pair wider than the card, so the switches wrap inside it.
+for (const width of [320, 390]) {
+  test(`at ${width}px with a 32px root font both switches stay inside the card`, async ({
+    page,
+  }) => {
+    await open(page, width, merging());
+    await page.addStyleTag({ content: 'html { font-size: 32px; }' });
+    await expect(row(page).locator('.wait-chip')).toBeVisible();
+    const card = await box(row(page));
+    for (const name of ['Auto-merge', 'Auto-update']) {
+      const control = await box(switchOf(page, name));
+      expect(control.x, name).toBeGreaterThanOrEqual(card.x - 0.5);
+      expect(control.x + control.width, name).toBeLessThanOrEqual(
+        card.x + card.width + 0.5,
+      );
+    }
+  });
+}
+
 // The chip is no longer as wide as the card (#4593): the switches share its
 // 59px line on a phone (#4971).
 test('the phone card has a 59px chip from the edge of the status cell', async ({
