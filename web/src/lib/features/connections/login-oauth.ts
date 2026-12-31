@@ -1,4 +1,4 @@
-import type { Loose, Schema, Unchecked } from './data/api.js';
+import type { Loose, Schema, Unchecked } from '#lib/data/api.js';
 import { ApiError, failedRequest, waitMessage } from './login-flow.js';
 
 /** A forge the server offers a sign-in button for. */

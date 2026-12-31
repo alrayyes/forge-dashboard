@@ -2,7 +2,7 @@
 // GET /api/v1/settings and GET /api/v1/setup. The server states facts and
 // this decides the wording, as #lib/setup.ts does for the setup page.
 import type { Schema } from '#lib/data/api.js';
-import { installationName, type SetupInstallation } from '#lib/setup.js';
+import { installationName, type SetupInstallation } from './setup.js';
 
 type Settings = Schema<'SettingsResponse'>;
 

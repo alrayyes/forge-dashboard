@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { signInIconPath } from "./features/connections/index.js";
+  import { signInIconPath } from "./index.js";
   import type { SignInForge } from "./login-oauth.js";
 
   // One secondary button per forge the server offers, under an "or" divider.

@@ -1,6 +1,7 @@
 // The way back to Settings after a sign-in or an install on a forge.
-import { parseSetupQuery, setupErrorMessage } from '#lib/setup.js';
+
 import { type TabStorage, tabStorage } from '#lib/tab-storage.js';
+import { parseSetupQuery, setupErrorMessage } from './setup.js';
 
 export type SignInReturn = {
   // The card a failure belongs to.

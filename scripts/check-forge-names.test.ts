@@ -137,7 +137,7 @@ test('the exceptions are paths or patterns, each with its reason', () => {
   for (const file of [
     'web/src/lib/features/connections/x.ts',
     'web/src/routes/setup/+page.svelte',
-    'web/src/lib/setup.ts',
+    'web/src/lib/setup-gate.ts',
     'web/src/routes/(app)/privacy/+page.svelte',
     'web/src/lib/forges.test.ts',
     'web/src/lib/a.component.ts',

@@ -11,10 +11,6 @@
     type CardView,
     takeAppCreation,
     WarningNote,
-  } from "#lib/features/connections/index.js";
-  import Footer from "#lib/Footer.svelte";
-  import LoadFailureActions from "#lib/LoadFailureActions.svelte";
-  import {
     awaitsApproval,
     boardHasNothingToRead,
     continueState,
@@ -30,10 +26,12 @@
     setupInstallUrl,
     suspendedLabel,
     type SetupFacts,
-  } from "#lib/setup.js";
+    checkRegistration,
+  } from "#lib/features/connections/index.js";
+  import Footer from "#lib/Footer.svelte";
+  import LoadFailureActions from "#lib/LoadFailureActions.svelte";
   import type { Schema } from "#lib/data/api.js";
   import { goToSignIn, leaveSignIn, signOut } from "#lib/data/sign-in.js";
-  import { checkRegistration } from "#lib/login-flow.js";
 
   // Outside the (app) group: this is where a board with nothing linked lands,
   // so none of the dashboard chrome (nav, counts, polling) applies. The server

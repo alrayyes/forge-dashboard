@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick } from "svelte";
   import type { Schema } from "#lib/data/api.js";
-  import { forgejoAppsUrl } from "#lib/setup.js";
+  import { forgejoAppsUrl } from "./setup.js";
   import ForgejoAppGuide from "./ForgejoAppGuide.svelte";
   import ForgejoSignIn from "./ForgejoSignIn.svelte";
   import NotificationsBox from "./NotificationsBox.svelte";

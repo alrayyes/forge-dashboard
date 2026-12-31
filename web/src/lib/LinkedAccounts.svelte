@@ -3,7 +3,6 @@
   import { avatarSrc, noteImageFailed } from "#lib/avatar.js";
   import type { Schema } from "#lib/data/api.js";
   import ForgeMark from "#lib/ForgeMark.svelte";
-  import { setupErrorMessage } from "#lib/setup.js";
   import {
     ConnectionActions,
     ConnectionButton,
@@ -20,6 +19,7 @@
     startSignIn,
     WarningNote,
     type WayIn,
+    setupErrorMessage,
   } from "./features/connections/index.js";
 
   type Settings = Schema<"SettingsResponse">;

@@ -21,10 +21,27 @@ export { default as ForgejoAppGuide } from './ForgejoAppGuide.svelte';
 export { default as ForgejoConnection } from './ForgejoConnection.svelte';
 export { default as ForgejoNotifications } from './ForgejoNotifications.svelte';
 export { default as ForgejoSignIn } from './ForgejoSignIn.svelte';
+export { default as ForgeSignInButtons } from './ForgeSignInButtons.svelte';
 export { default as GitHubAppCard } from './GitHubAppCard.svelte';
 export { default as GitHubConnection } from './GitHubConnection.svelte';
 export { default as GitHubSignIn } from './GitHubSignIn.svelte';
 export type { CardView } from './github-app.js';
+export {
+  ApiError,
+  checkRegistration,
+  failedRequest,
+  loginFailureTracker,
+  type Registration,
+  registrationFailure,
+  setupCodeFailure,
+} from './login-flow.js';
+export {
+  beginForgeSignIn,
+  fetchSignInForges,
+  forgeSignInProblem,
+  type SignInForge,
+  signInErrorMessage,
+} from './login-oauth.js';
 export { default as NoForgeConnected } from './NoForgeConnected.svelte';
 export { default as RevokeWarning } from './RevokeWarning.svelte';
 export {
@@ -35,6 +52,25 @@ export {
   takeAppCreation,
 } from './return.js';
 export { default as SignInCheck } from './SignInCheck.svelte';
+export {
+  awaitsApproval,
+  boardHasNothingToRead,
+  continueState,
+  forgejoAppsUrl,
+  forgejoView,
+  githubView,
+  installationsFailureOver,
+  installRows,
+  listedInstallations,
+  parseSetupQuery,
+  readSetupFacts,
+  SETUP_FORGES,
+  SETUP_LABELS,
+  type SetupFacts,
+  setupErrorMessage,
+  setupInstallUrl,
+  suspendedLabel,
+} from './setup.js';
 export {
   both as signInForgesFixture,
   first as firstSignInForgeFixture,
@@ -55,3 +91,9 @@ export {
   type UnacceptedAccount,
 } from './unaccepted-permissions.js';
 export { default as WarningNote } from './WarningNote.svelte';
+export {
+  assertionCredentialToJSON,
+  creationCredentialToJSON,
+  prepareCreationOptions,
+  prepareRequestOptions,
+} from './webauthn.js';

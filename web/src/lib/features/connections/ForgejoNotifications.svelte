@@ -4,7 +4,7 @@ The two steps that turn Forgejo notifications on, on the Account page. Forgejo
 adds a permission only to a new connection, so the old access goes first (#8763).
 -->
 <script lang="ts">
-  import { forgejoAppsUrl } from "#lib/setup.js";
+  import { forgejoAppsUrl } from "./setup.js";
   import ConnectionButton from "./ConnectionButton.svelte";
   import NotificationsBox from "./NotificationsBox.svelte";
   import { turnOnForgejoNotifications } from "./notifications.js";

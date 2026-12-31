@@ -2,7 +2,7 @@
   import { allowLeaving } from "#lib/settings-leave.js";
   import { tick } from "svelte";
   import type { Schema } from "#lib/data/api.js";
-  import { suspendedLabel } from "#lib/setup.js";
+  import { suspendedLabel } from "./setup.js";
   import ConnectionButton from "./ConnectionButton.svelte";
   import GitHubAppCard from "./GitHubAppCard.svelte";
   import type { CardView } from "./github-app.js";

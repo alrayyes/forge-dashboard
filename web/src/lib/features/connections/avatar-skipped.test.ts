@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { skippedAvatarHosts, skippedAvatarLead } from './avatar-skipped';
+import { skippedAvatarHosts, skippedAvatarLead } from './avatar-skipped.js';
 
 describe('skippedAvatarHosts', () => {
   it('reads the list the server sends', () => {

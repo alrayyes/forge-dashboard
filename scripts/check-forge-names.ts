@@ -35,16 +35,11 @@ export const EXCEPTIONS: { file?: RegExp; allow?: RegExp; why: string }[] = [
     why: "connection settings on the Account page, kept out of the feature's index so the login page doesn't load their styles",
   },
   { file: /^web\/src\/routes\/setup\//, why: 'setup' },
-  { file: /^web\/src\/lib\/setup(-gate)?\.ts$/, why: 'setup' },
+  { file: /^web\/src\/lib\/setup-gate\.ts$/, why: 'setup' },
   {
     file: /^web\/src\/lib\/settings-groups\.ts$/,
     allow: /'(github|forgejo)-(token|url)'/g,
     why: 'ids of the connection fields in Settings',
-  },
-  {
-    file: /^web\/src\/lib\/avatar-skipped\.ts$/,
-    allow: /\bforgejoSkippedAvatarHosts\b/g,
-    why: 'a connection setting the API names',
   },
   {
     file: /^web\/src\/lib\/forge-notifications\.ts$/,

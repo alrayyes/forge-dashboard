@@ -5729,18 +5729,6 @@
   "web/src/lib/settings-page.component.ts": [
     "GET /api/v1/setup 200 schema /forgejo/clientId required"
   ],
-  "web/src/lib/setup-page.component.ts": [
-    "GET /api/v1/auth/session 200 schema /displayName required",
-    "GET /api/v1/auth/session 200 schema /kind required",
-    "GET /api/v1/connections/github/app 200 schema /app oneOf",
-    "GET /api/v1/connections/github/app 200 schema /app type",
-    "GET /api/v1/connections/github/app 200 schema /app/permissionsUrl required",
-    "GET /api/version 200 schema /apiVersion required",
-    "POST /api/v1/connections/github/app/manifest 200 schema /expiresAt format",
-    "PUT /api/v1/connections/github/app 200 schema /status/app oneOf",
-    "PUT /api/v1/connections/github/app 200 schema /status/app type",
-    "PUT /api/v1/connections/github/app 200 schema /status/app/permissionsUrl required"
-  ],
   "web/src/lib/time-cells.component.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
     "GET /api/v1/dashboard 200 schema /countsByKind required",
@@ -6083,5 +6071,17 @@
     "GET /api/v1/auth/registration-status 200 schema /setupCodeRequired required",
     "GET /api/version 200 schema /apiVersion required",
     "GET /api/version 200 schema /version required"
+  ],
+  "web/src/routes/setup/setup-page.component.ts": [
+    "GET /api/v1/auth/session 200 schema /displayName required",
+    "GET /api/v1/auth/session 200 schema /kind required",
+    "GET /api/v1/connections/github/app 200 schema /app oneOf",
+    "GET /api/v1/connections/github/app 200 schema /app type",
+    "GET /api/v1/connections/github/app 200 schema /app/permissionsUrl required",
+    "GET /api/version 200 schema /apiVersion required",
+    "POST /api/v1/connections/github/app/manifest 200 schema /expiresAt format",
+    "PUT /api/v1/connections/github/app 200 schema /status/app oneOf",
+    "PUT /api/v1/connections/github/app 200 schema /status/app type",
+    "PUT /api/v1/connections/github/app 200 schema /status/app/permissionsUrl required"
   ]
 }

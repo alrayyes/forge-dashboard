@@ -7,7 +7,7 @@ import {
   rememberAppCreation,
   takeAppCreation,
 } from '#lib/features/connections/index.js';
-import Setup from '../routes/setup/+page.svelte';
+import Setup from './+page.svelte';
 
 // The real one would take the test frame away.
 vi.mock('#lib/data/sign-in.js', async (original) => ({
