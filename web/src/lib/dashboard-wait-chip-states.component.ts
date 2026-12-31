@@ -60,6 +60,7 @@ function makePR(overrides: MockPR = {}): MockPR {
     updatedAt: new Date().toISOString(),
     mergeStatus: 'mergeable',
     behind: false,
+    autoUpdate: { enabled: false, source: 'repo', unavailable: null },
     ...overrides,
   };
 }
@@ -627,21 +628,13 @@ test.describe('the waiting chip on Forgejo auto-merge', () => {
   test('the action area is at most one chip taller armed than not', async ({
     page,
   }) => {
-    // Measured on a row with no Auto-update switch, as the old mock drew it. A
-    // server row always carries `autoUpdate`, and with the switch this does
-    // not hold, so the field is left out here.
-    const noSwitch = { autoUpdate: undefined };
-    await open(
-      page,
-      makePR({ ...noSwitch, forge: 'forgejo', repo: 'alrayyes/dotfiles' }),
-    );
+    await open(page, makePR({ forge: 'forgejo', repo: 'alrayyes/dotfiles' }));
     await expect(slotOf(page)).toBeVisible();
     const plain = await size(slotOf(page));
     await page.unroute('**/api/v1/dashboard*');
     await open(
       page,
       armed({
-        ...noSwitch,
         autoMerge: { state: 'waiting', code: '', message: 'Merging soon.' },
       }),
     );
