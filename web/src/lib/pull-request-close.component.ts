@@ -71,12 +71,6 @@ test.beforeEach(async ({ page }) => {
       }
     } as unknown as typeof EventSource;
   });
-  // The page saves its filters, which the harness's default answer doesn't fit.
-  await page.route('**/api/v1/settings/filter-state', (route: Route) =>
-    route.request().method() === 'PUT'
-      ? route.fulfill({ status: 204 })
-      : route.fallback(),
-  );
   await page.route('**/api/v1/pull-requests/details*', (route: Route) =>
     route.fulfill({
       status: 200,

@@ -4084,8 +4084,7 @@
     "POST /api/v1/dashboard/refresh 200 schema /queuedActions required",
     "POST /api/v1/dashboard/refresh 200 schema /readIntervalSeconds required",
     "POST /api/v1/dashboard/refresh 200 schema /recentlyStarted required",
-    "POST /api/v1/dashboard/refresh 200 schema /repos required",
-    "PUT /api/v1/settings/filter-state 200 schema /rev required"
+    "POST /api/v1/dashboard/refresh 200 schema /repos required"
   ],
   "web/src/lib/help-pages-look.component.ts": [
     "GET /api/version 200 not-json",
@@ -4130,8 +4129,7 @@
     "GET /api/v1/dashboard 200 schema /navCounts required",
     "GET /api/v1/dashboard 200 schema /queuedActions required",
     "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
-    "GET /api/v1/dashboard 200 schema /recentlyStarted required",
-    "PUT /api/v1/settings/filter-state 200 schema /rev required"
+    "GET /api/v1/dashboard 200 schema /recentlyStarted required"
   ],
   "web/src/lib/label-chips-row.component.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -5412,8 +5410,7 @@
     "GET /api/v1/pull-requests/details 200 schema /releaseNotes required",
     "GET /api/v1/pull-requests/details 200 schema /reviewCommentCount required",
     "GET /api/v1/pull-requests/details 200 schema /reviewCommentsTruncated required",
-    "GET /api/v1/pull-requests/details 200 schema /shippedIn required",
-    "PUT /api/v1/settings/filter-state 200 schema /rev required"
+    "GET /api/v1/pull-requests/details 200 schema /shippedIn required"
   ],
   "web/src/lib/releases-package-live.component.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",

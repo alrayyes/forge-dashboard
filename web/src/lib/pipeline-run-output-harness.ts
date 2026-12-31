@@ -166,6 +166,9 @@ async function stubFetch(input: RequestInfo | URL, init?: RequestInit) {
 
 function unrouted(url: string, init?: RequestInit) {
   const path = new URL(url).pathname;
+  // A stored save has no body to answer with; only the read does.
+  if (path === '/api/v1/settings/filter-state' && init?.method === 'PUT')
+    return new Response(null, { status: 204 });
   if (path in DEFAULTS) return json(DEFAULTS[path]);
   // No connection has anything to say here either.
   if (ABSENT.has(path) || path.startsWith('/api/v1/connections/'))

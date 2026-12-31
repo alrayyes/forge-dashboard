@@ -28,3 +28,13 @@ test.describe('tap', () => {
     }
   });
 });
+
+// The answers a page gets for what a test doesn't route have to fit
+// api/openapi.yaml: a save is stored with 204, and only the read has a body.
+vtest('answers an unrouted filter save as the API does', async () => {
+  const path = '/api/v1/settings/filter-state';
+  const saved = await fetch(path, { method: 'PUT', body: '{"rev":1}' });
+  expect(saved.status).toBe(204);
+  const read = await fetch(path);
+  expect(await read.json()).toEqual({});
+});
