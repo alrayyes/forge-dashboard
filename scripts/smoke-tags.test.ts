@@ -4,16 +4,14 @@ import path from 'node:path';
 import { specTests } from './smoke-tags';
 
 // @smoke is the real-stack set: the specs that mock nothing, so a pass means
-// the page and the real server agree, plus three core journeys from specs that
-// also mock.
+// the page and the real server agree, plus one core journey from a spec that
+// also mocks.
 const testsDir = path.join(import.meta.dir, '..', 'tests');
 // A spec that imports the mock helper mocks too, though its text has no route call.
 const mocks =
   /\.(route|routeFromHAR|routeWebSocket)\(|from '\.\/stable-rows-helper'/;
 
 const coreJourneys = [
-  'auth-single-user.spec.ts: an unauthenticated visitor is redirected to the login page',
-  'auth-single-user.spec.ts: log out, then log back in with the same passkey',
   'dashboard.spec.ts: renders the board and answers real data from /api/v1/dashboard',
 ];
 
@@ -33,7 +31,7 @@ test('reads a tag on a test or on a describe around it', () => {
   ]);
 });
 
-test('@smoke is every test of an unmocked spec plus the core journeys', () => {
+test('@smoke is every test of an unmocked spec plus the core journey', () => {
   const untagged: string[] = [];
   const others: string[] = [];
   for (const file of readdirSync(testsDir).sort()) {

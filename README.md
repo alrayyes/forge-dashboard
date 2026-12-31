@@ -45,7 +45,9 @@ The pages:
   picture that says how many. See
   [Open what needs you](docs/open-what-needs-you.md). A run or deployment
   waiting for your approval gets an **Approve** button there
-  ([Approve from Needs you](docs/approve-from-needs-you.md)). The rows that wait
+  ([Approve from Needs you](docs/approve-from-needs-you.md)). Lines about a pull
+  request or a default branch show its
+  [CI pill](docs/approve-from-needs-you.md#the-ci-pill). The rows that wait
   for you carry a "Needs you" [mark](docs/open-what-needs-you.md#marks-on-rows)
   on the other pages too, and **Needs you** under **Show** in their filters
   [keeps only those rows](docs/open-what-needs-you.md#only-the-rows-that-need-you).

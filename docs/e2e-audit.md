@@ -258,7 +258,8 @@ One ticket per group, each doing moves with its own mutation proof:
   three hosts, the box being reused, and the synchronous and asynchronous
   clipboard failures not reaching the box. Moving focus to the box is not
   separable, since `select()` focuses it, so the story pins the end state. The
-  CSV row for `copy-failure` is updated.
+  CSV row for `copy-failure` is updated. The journeys have since moved to
+  `web/src/lib/copy-failure.component.ts` and the spec is gone.
 - The seventh move, from `pipeline-run-output`: `CheckRunOutput` already had
   stories for its shapes, and they now hold the words too. The cut note's
   sentence and job link, the missing output's sentence and link, the refused

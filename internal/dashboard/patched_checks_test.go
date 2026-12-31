@@ -530,3 +530,60 @@ func TestPatchedChecks_FactsOfAnotherHeadAreNotApplied(t *testing.T) {
 
 	assert.False(t, ok, "a copy of one head is never moved by another head's checks")
 }
+
+// Two jobs of a matrix can share a name, and the ledger holds one of them.
+func TestPatchedChecks_TwoJobsOfOneNameAreAMiss(t *testing.T) {
+	t.Parallel()
+
+	first := jobFact("build", 21, dashboard.CheckStatusCompleted, "success")
+	second := jobFact("build", 22, dashboard.CheckStatusCompleted, "success")
+	for name, facts := range map[string][]dashboard.CheckFact{
+		"the greater job arrives last":  {first, second},
+		"the greater job arrives first": {second, first},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			agg, now := patchedFixture(t, dashboard.ForgeGitHub)
+			agg.KeepChecks(dashboard.ForgeGitHub, patchedRepo, 7, patchedReadBasis, []dashboard.Check{
+				{Name: "build", State: dashboard.CheckRunning, RunID: 11, RunAttempt: 1, JobID: 21},
+				{Name: "build", State: dashboard.CheckRunning, RunID: 11, RunAttempt: 1, JobID: 22},
+			}, *now)
+			for _, f := range facts {
+				deliverChecks(agg, now, f)
+			}
+
+			_, ok := patchedList(agg)
+
+			assert.False(t, ok, "a job's fact was dropped, so the other job may still show running")
+		})
+	}
+}
+
+// A matrix job with a fixed name drops a fact on every delivery. That says
+// nothing about another commit's list (#9251).
+func TestPatchedChecks_TwoJobsOfOneNameElsewhereDoNotMatter(t *testing.T) {
+	t.Parallel()
+
+	for name, move := range map[string]func(*dashboard.CheckFact){
+		"another repository": func(f *dashboard.CheckFact) { f.Repo = "alrayyes/other" },
+		"another commit":     func(f *dashboard.CheckFact) { f.Commit = "def5678" },
+		"another forge":      func(f *dashboard.CheckFact) { f.Forge = dashboard.ForgeForgejo },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			agg, now := patchedFixture(t, dashboard.ForgeGitHub)
+			deliverChecks(agg, now, jobFact("build", 21, dashboard.CheckStatusCompleted, "success"))
+			for _, jobID := range []int64{31, 32} {
+				f := jobFact("matrix", jobID, dashboard.CheckStatusCompleted, "success")
+				move(&f)
+				*now = now.Add(time.Second)
+				agg.RecordCheckFacts([]dashboard.CheckFact{f})
+			}
+
+			got, ok := patchedList(agg)
+
+			require.True(t, ok)
+			assert.Equal(t, dashboard.CheckSuccess, patchedByName(got.Checks, "build").State)
+		})
+	}
+}

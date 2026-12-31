@@ -20,7 +20,6 @@
     "web/src/lib/AdvisoriesDialog.component.ts (proven)"
   ],
   "ci-counts.spec.ts": ["web/src/lib/ui/ci-tally.component.ts (proven)"],
-  "copy-failure.spec.ts": ["CopyDetails.stories.svelte (proven)"],
   "error-pages.spec.ts": ["ErrorPage.stories.svelte (proven)"],
   "label-multi-select.spec.ts": [
     "web/src/lib/label-multi-select.component.ts (proven)"
