@@ -132,7 +132,7 @@
   "issue-milestone-chip.spec.ts": 15.816,
   "issue-rows-live.spec.ts": 1.233,
   "issue-rows-references.spec.ts": 3.099,
-  "issue-settings-effect.spec.ts": 10.461,
+  "issue-settings-effect.spec.ts": 6.166,
   "issues-dialog-close-focus.spec.ts": 14.473,
   "issues-group-milestone.spec.ts": 9.33,
   "issues-live.spec.ts": 15.37,
