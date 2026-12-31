@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { resultBarSentence, resultBarText } from './result-bar';
+import { resultBarSentence, resultBarText } from './result-bar.js';
 
 // The result bar's one line (#4288): the count, said the same way to the eye
 // and to the polite live region.
