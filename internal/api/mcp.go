@@ -221,7 +221,8 @@ const mainBranchesDescription = "Fetch the CI status of every tracked repo's def
 	"(newest commit first, one row per repo), the same data the web UI's " +
 	"Main branches page renders, runs you can approve under approval, waiting deployments you can " +
 	"approve from any branch or tag under deploymentApprovals, scheduled workflows whose newest run " +
-	"failed under scheduledFailures, ones that have stopped starting runs under missedSchedules and " +
+	"failed under scheduledFailures, ones that have stopped starting runs under missedSchedules " +
+	"(left out once a run by hand on the default branch has passed since the miss) and " +
 	"ones GitHub turned off for inactivity under inactiveSchedules, including each repo's open dependency advisories " +
 	"(count, highest severity and a link), and each forge's health (reachable, rate " +
 	"limits as of the last refresh) under forges. The advisories key is absent when no source " +

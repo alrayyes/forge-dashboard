@@ -832,7 +832,10 @@ the miss, which a button on either page tells a new start from. A run is missed
 once it is a day late on GitHub, two hours on Forgejo. The server counts due
 times up to the last read of the workflow's runs, and a workflow that is turned
 off, or whose runs couldn't be read, lists none. A finished scheduled run that a
-delivery brings before the next read ends the line.
+delivery brings before the next read ends the line. So does a passing newest run
+by hand on the default branch since the miss: the workflow is left off the list,
+and so off the mark, Needs you and the counts, while GET
+`/api/v1/scheduled-workflows` still says `missed`.
 
 These come from the scheduled workflows the server already collects in the
 background, so they cost no request of their own. A pass of that collection

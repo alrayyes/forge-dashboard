@@ -23,7 +23,8 @@ workflow chosen, on the repository's default branch. The button then reads
 
 Some minutes later the row says how it went, such as "Run by hand 2 min ago:
 passed". The row stays **Missed** and offers **Run workflow** again, because
-only a scheduled run clears it. The row only reports runs on the default
+the schedule still hasn't fired. Once the run passes, its line leaves
+Needs you. The row only reports runs on the default
 branch. **Run workflow** is also on a missed run's line
 under [Needs you](failed-scheduled-runs-under-needs-you.md#missed-runs).
 

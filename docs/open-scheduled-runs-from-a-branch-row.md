@@ -5,7 +5,9 @@ When a repository's scheduled runs need you, its
 "Scheduled run failed", "2 scheduled runs missed" or "Scheduled run turned off"
 says what kind, and "3 scheduled runs need you" covers a mix.
 
-It is red when one of them failed, amber otherwise. Lines you hid don't count.
+It is red when one of them failed, amber otherwise. Lines you hid don't count,
+nor does a missed run that a [run by hand](run-a-workflow-by-hand.md) has since
+passed.
 "Turned off" means GitHub turned the workflow off because the repository was
 inactive.
 

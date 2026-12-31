@@ -94,7 +94,7 @@ func TestMainBranches_AMissedRunCarriesItsRunByHand(t *testing.T) {
 	s.lastRead(41, day(21, 2), day(23, 9))
 	byHand := func(at time.Time) {
 		require.NoError(t, s.store.SaveScheduledHandRun(t.Context(), dashboard.ForgeGitHub, "demo-lab/portal", "nightly.yml",
-			&dashboard.ScheduleRun{ID: 9, Status: dashboard.ScheduleRunSuccess, URL: "https://github.com/demo-lab/portal/actions/runs/9", CreatedAt: at}))
+			&dashboard.ScheduleRun{ID: 9, Status: dashboard.ScheduleRunFailure, Branch: "main", URL: "https://github.com/demo-lab/portal/actions/runs/9", CreatedAt: at}))
 	}
 
 	assert.Nil(t, s.missed()[0].LastRunByHand, "none read")
@@ -106,7 +106,68 @@ func TestMainBranches_AMissedRunCarriesItsRunByHand(t *testing.T) {
 	got := s.missed()[0].LastRunByHand
 	require.NotNil(t, got)
 	assert.EqualValues(t, 9, got.ID)
-	assert.Equal(t, "success", got.Status)
+	assert.Equal(t, "failure", got.Status)
+}
+
+// handRun keeps the newest run by hand of nightly.yml.
+func (s *scheduledServer) handRun(status dashboard.ScheduleRunStatus, branch string, at time.Time) {
+	s.t.Helper()
+	require.NoError(s.t, s.store.SaveScheduledHandRun(s.t.Context(), dashboard.ForgeGitHub, "demo-lab/portal", "nightly.yml",
+		&dashboard.ScheduleRun{ID: 9, Status: status, Branch: branch, URL: "https://github.com/demo-lab/portal/actions/runs/9", CreatedAt: at}))
+}
+
+// Missed at day 22, with a run by hand since or before (#9268).
+func TestMainBranches_OnlyAPassingRunByHandSinceTheMissDropsTheLine(t *testing.T) {
+	t.Parallel()
+	for name, tt := range map[string]struct {
+		status dashboard.ScheduleRunStatus
+		branch string
+		at     time.Time
+		listed int
+	}{
+		"passed since the miss": {dashboard.ScheduleRunSuccess, "main", day(22, 3), 0},
+		"failed":                {dashboard.ScheduleRunFailure, "main", day(22, 3), 1},
+		"running":               {dashboard.ScheduleRunRunning, "main", day(22, 3), 1},
+		"cancelled":             {dashboard.ScheduleRunCancelled, "main", day(22, 3), 1},
+		"passed before":         {dashboard.ScheduleRunSuccess, "main", day(21, 3), 1},
+		// One kept without a branch may not be of the default branch.
+		"passed on no known branch": {dashboard.ScheduleRunSuccess, "", day(22, 3), 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s := newScheduledServer(t)
+			s.missed()
+			s.schedule(dashboard.WorkflowActive, true)
+			s.lastRead(41, day(21, 2), day(23, 9))
+			s.handRun(tt.status, tt.branch, tt.at)
+
+			assert.Len(t, s.missed(), tt.listed)
+			waitForNeedsYou(t, s.url, s.cookie, needsYouCount{Total: tt.listed, Urgent: 0, Unread: []string{}})
+		})
+	}
+}
+
+// The schedule has still not fired, so the tab goes on saying so, and a miss
+// after the next scheduled run is its own.
+func TestMainBranches_ARunByHandDoesNotEndTheMissOrCoverALaterOne(t *testing.T) {
+	t.Parallel()
+	s := newScheduledServer(t)
+	s.missed()
+	s.schedule(dashboard.WorkflowActive, true)
+	s.lastRead(41, day(21, 2), day(23, 9))
+	s.handRun(dashboard.ScheduleRunSuccess, "main", day(22, 3))
+
+	require.Empty(t, s.missed())
+	_, tab := record(t, http.MethodGet, s.url+"/api/v1/scheduled-workflows", s.cookie)
+	assert.Contains(t, string(tab.body), `"missed":{`)
+	row := s.workflowByHand()
+	require.NotNil(t, row.LastRunByHand)
+	assert.Equal(t, "success", row.LastRunByHand.Status)
+
+	s.lastRead(42, day(24, 2), day(26, 9))
+	got := s.missed()
+	require.Len(t, got, 1)
+	assert.Equal(t, day(25, 2), got[0].FirstDueAt)
 }
 
 // keep is a read at at that found nightly.yml in state, with cron as its line.
