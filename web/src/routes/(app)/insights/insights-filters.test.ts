@@ -1,8 +1,8 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import type { Schema } from './data/api.js';
-import { matchesFilters } from './filters.js';
-import { insightsIssueFilters } from './insights-filters.js';
+import type { Schema } from '#lib/data/api.js';
+import { insightsIssueFilters } from '#lib/features/insights/index.js';
+import { matchesFilters } from '#lib/filters.js';
 
 // The issue board's own rules as the Insights charts apply them (#7597). The
 // page has no control for the references pick or the title-hide rule, so a

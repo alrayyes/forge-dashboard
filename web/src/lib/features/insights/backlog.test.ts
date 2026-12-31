@@ -1,5 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, spyOn, test } from 'bun:test';
+import type { Schema } from '#lib/data/api.js';
 import {
   ageText,
   axisTop,
@@ -8,7 +9,6 @@ import {
   dayLabel,
   deltaText,
 } from './backlog';
-import type { Schema } from './data/api.js';
 
 // What the Backlog card works out from the open issues and the closed ones the
 // API gives (#7665): for each whole calendar day how many opened, how many

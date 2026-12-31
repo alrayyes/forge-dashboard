@@ -3,12 +3,12 @@
 // browser (insights.test.ts); the page only draws the answers.
 // https://github.com/alrayyes/forge-dashboard/issues/1383
 
-import type { Schema } from './data/api.js';
-import { repoKey } from './data/repo-ref.js';
-import { ciBucket } from './data/row-matching.js';
-import type { FilterableItem } from './filters';
-import { forgeLabelOf } from './forges.js';
-import { effectiveCiOf } from './live-folds.js';
+import type { Schema } from '#lib/data/api.js';
+import type { FilterableItem } from '#lib/data/filterable-item.js';
+import { repoKey } from '#lib/data/repo-ref.js';
+import { ciBucket } from '#lib/data/row-matching.js';
+import { forgeLabelOf } from '#lib/forges.js';
+import { effectiveCiOf } from '#lib/live-folds.js';
 
 // One bar per CI status the API has, and Queued beside Running for the rows the
 // server says only wait for a runner. The Record makes a new status fail the

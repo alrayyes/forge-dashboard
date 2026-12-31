@@ -1,13 +1,13 @@
 import { afterEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import Insights from '../routes/(app)/insights/+page.svelte';
 import {
   resetDashboardRead,
   settleDashboardRead,
-} from './dashboard-read.svelte.js';
-import { resetForgeCapabilities } from './forges';
-import { teachShippedForges } from './forges-fixture';
+} from '#lib/dashboard-read.svelte.js';
+import { resetForgeCapabilities } from '#lib/forges.js';
+import { teachShippedForges } from '#lib/forges-fixture.js';
+import Insights from './+page.svelte';
 
 // Insights has no From control, but a saved pick narrows its counts, so the
 // Filters count and Clear filters take it in (#9003).

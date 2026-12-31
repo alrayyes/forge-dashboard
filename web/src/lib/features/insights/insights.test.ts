@@ -1,9 +1,12 @@
 /// <reference types="bun" />
 import { afterEach, describe, expect, test } from 'bun:test';
-import { prKey } from './data/pull-key';
-import { parseAddressFilters } from './features/filters';
-import type { FilterableItem } from './filters';
-import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
+import type { FilterableItem } from '#lib/data/filterable-item.js';
+import { prKey } from '#lib/data/pull-key.js';
+import {
+  registerForgeCapabilities,
+  resetForgeCapabilities,
+} from '#lib/forges.js';
+import { setLiveFolds } from '#lib/live-folds.js';
 import {
   AGE_BUCKETS,
   bucketAges,
@@ -17,7 +20,6 @@ import {
   rankByRepo,
   splitByList,
 } from './insights';
-import { setLiveFolds } from './live-folds';
 
 // The Insights page's aggregation rules, with no browser: which age bucket an
 // item falls into, and how repos are ranked. The page only draws the answers.
@@ -293,30 +295,6 @@ describe('listHref', () => {
     expect(listHref('releases', NO_SCOPE, { ci: 'none' })).toContain(
       'ci=no-checks',
     );
-  });
-
-  test('carries the filters that scope the charts', () => {
-    const scope = {
-      ...NO_SCOPE,
-      forge: 'github',
-      repo: ['github:acme/a', 'github:acme/b'],
-      author: ['github:ann'],
-      label: ['kind/bug'],
-      title: 'a & b',
-      from: 'outside',
-    };
-    const read = parseAddressFilters(
-      query(listHref('pull-requests', scope, { ci: 'success' })),
-    );
-    expect(read?.shared).toEqual({
-      forge: 'github',
-      repo: 'github:acme/a\ngithub:acme/b',
-      author: 'github:ann',
-      label: 'kind/bug',
-      title: 'a & b',
-      from: 'outside',
-    });
-    expect(read?.pr).toEqual({ ci: 'passing' });
   });
 
   test('a repository link replaces the repository picks', () => {

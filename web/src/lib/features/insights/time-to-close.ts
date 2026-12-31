@@ -3,8 +3,8 @@
 // ranges. Pure, so it is tested without a browser (time-to-close.test.ts); the
 // card only draws the answers (#7420).
 
-import type { Retyped, Schema } from './data/api.js';
-import type { Instant } from './data/instant.js';
+import type { Retyped, Schema } from '#lib/data/api.js';
+import type { Instant } from '#lib/data/instant.js';
 import { AGE_BUCKETS, bucketForAge } from './insights.js';
 
 type ClosedIssue = Schema<'ClosedIssue'>;

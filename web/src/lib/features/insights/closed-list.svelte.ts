@@ -1,6 +1,6 @@
 import { untrack } from 'svelte';
+import type { Fetcher } from '#lib/milestone-issues.js';
 import type { ClosedOptions, ClosedRead, ClosedRow } from './closed-items.js';
-import type { Fetcher } from './milestone-issues.js';
 
 // What one closed list holds on the page: read again with each new answer of
 // the dashboard read, so a close that lands, or a first fill that finishes,

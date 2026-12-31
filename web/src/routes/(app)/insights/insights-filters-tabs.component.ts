@@ -2,14 +2,14 @@ import { flushSync } from 'svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import Insights from '../routes/(app)/insights/+page.svelte';
-import { closedKindOf, compactClosed } from './closed-compact-fixture';
+import { closedKindOf, compactClosed } from '#lib/closed-compact-fixture.js';
 import {
   resetDashboardRead,
   settleDashboardRead,
-} from './dashboard-read.svelte.js';
-import { resetForgeCapabilities } from './forges';
-import { teachShippedForges } from './forges-fixture';
+} from '#lib/dashboard-read.svelte.js';
+import { resetForgeCapabilities } from '#lib/forges.js';
+import { teachShippedForges } from '#lib/forges-fixture.js';
+import Insights from './+page.svelte';
 
 // Insights' filters answer for the tab being read (#8418): the Forge counts,
 // and what the repo, author and label dropdowns list.

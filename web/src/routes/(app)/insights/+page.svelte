@@ -1,6 +1,42 @@
 <script lang="ts">
   import type { Schema } from "#lib/data/api.js";
-  import { inOwnTask } from "#lib/own-task.js";
+  import {
+    inOwnTask,
+    ReservedSpace,
+    chartMotion,
+    CountUp,
+    ageMotionInput,
+    barSize,
+    ciMotionInput,
+    rankKey,
+    rankMotionInput,
+    TimeToCloseCard,
+    BacklogCard,
+    readClosedIssues,
+    readClosedPullRequests,
+    closedList,
+    insightsIssueFilters,
+    type ClosePeriod,
+    DEFAULT_CLOSE_PERIOD,
+    AgeChart,
+    bucketAges,
+    type ChartScope,
+    AGE_BUCKETS,
+    CI_STATES,
+    ciBarOf,
+    type Counted,
+    countByCi,
+    filteredOutNote,
+    INSIGHTS_TABS,
+    type InsightsTab,
+    insightsTabFromHash,
+    linkName,
+    type ListPage,
+    listHref,
+    rankByRepo,
+    splitByList,
+    ActionsAllowanceCard,
+  } from "#lib/features/insights/index.js";
   import { wireClearBox } from "#lib/clear-box.js";
   import { createSearchPause } from "#lib/search-pause.js";
   import { chartHover, openShareLabel, shareLabel } from "#lib/chart-hover.js";
@@ -11,7 +47,6 @@
   import ReadFailureAlert from "#lib/ReadFailureAlert.svelte";
   import FirstRefreshStatus from "#lib/FirstRefreshStatus.svelte";
   import ListSkeleton from "#lib/ListSkeleton.svelte";
-  import ReservedSpace from "#lib/ReservedSpace.svelte";
   import { firstRefresh } from "#lib/first-refresh.svelte.js";
   import {
     FIRST_REFRESH_SHOW_DELAY_MS,
@@ -32,27 +67,6 @@
   import FilterGroup from "#lib/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
   import FilterToggle from "#lib/ui/FilterToggle.svelte";
-  import { chartMotion } from "#lib/chart-motion.svelte.js";
-  import CountUp from "#lib/CountUp.svelte";
-  import {
-    ageMotionInput,
-    barSize,
-    ciMotionInput,
-    rankKey,
-    rankMotionInput,
-  } from "#lib/insights-motion.js";
-  import TimeToCloseCard from "#lib/TimeToCloseCard.svelte";
-  import BacklogCard from "#lib/BacklogCard.svelte";
-  import {
-    readClosedIssues,
-    readClosedPullRequests,
-  } from "#lib/closed-items.js";
-  import { closedList } from "#lib/closed-list.svelte.js";
-  import { insightsIssueFilters } from "#lib/insights-filters.js";
-  import {
-    type ClosePeriod,
-    DEFAULT_CLOSE_PERIOD,
-  } from "#lib/time-to-close.js";
   import ForgeBadge from "#lib/ui/ForgeBadge.svelte";
   import {
     releaseHeldPick as releaseHeldPickWiring,
@@ -62,32 +76,12 @@
   import { type PickKey, savePick, SharedPicks } from "#lib/shared-picks.js";
   import type { FilterableItem, SharedFilterState } from "#lib/filters.js";
   import type { FilterRow } from "#lib/data/filterable-item.js";
-  import AgeChart from "#lib/AgeChart.svelte";
-  import {
-    bucketAges,
-    type ChartScope,
-    AGE_BUCKETS,
-    CI_STATES,
-    ciBarOf,
-    type Counted,
-    countByCi,
-    filteredOutNote,
-    INSIGHTS_TABS,
-    type InsightsTab,
-    insightsTabFromHash,
-    linkName,
-    type ListPage,
-    listHref,
-    rankByRepo,
-    splitByList,
-  } from "#lib/insights.js";
   import {
     budgetLabel,
     budgetNamed,
     type RateLimitBudget,
   } from "#lib/rate-limit.js";
   import RateLimitGauge from "#lib/RateLimitGauge.svelte";
-  import ActionsAllowanceCard from "#lib/ActionsAllowanceCard.svelte";
   import { goToSignIn } from "#lib/data/sign-in.js";
 
   // A forge may track REST and GraphQL as two independent budgets (#361). The

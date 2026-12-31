@@ -2,7 +2,7 @@
 // GET /api/v1/actions-allowance (#8764). A figure the server didn't send is
 // said as missing, never drawn as zero.
 
-import type { Schema } from './data/api.js';
+import type { Schema } from '#lib/data/api.js';
 
 export type AllowanceAccount = Schema<'ActionsAllowanceAccount'>;
 

@@ -2,16 +2,16 @@ import axe from 'axe-core';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import generated from '../../../tests/generated/forge-capabilities.json';
-import Insights from '../routes/(app)/insights/+page.svelte';
-import Dashboard from './Dashboard.svelte';
+import Dashboard from '#lib/Dashboard.svelte';
 import {
   resetDashboardRead,
   settleDashboardRead,
-} from './dashboard-read.svelte.js';
-import { resetForgeCapabilities } from './forges';
-import { teachShippedForges } from './forges-fixture';
-import ReleasesBoard from './ReleasesBoard.svelte';
+} from '#lib/dashboard-read.svelte.js';
+import { resetForgeCapabilities } from '#lib/forges.js';
+import { teachShippedForges } from '#lib/forges-fixture.js';
+import ReleasesBoard from '#lib/ReleasesBoard.svelte';
+import generated from '../../../../../tests/generated/forge-capabilities.json';
+import Insights from './+page.svelte';
 
 // What the Insights page makes of the open pull requests and issues it is
 // answered with: the counts, the rankings, the filters and the links to the

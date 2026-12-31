@@ -1,9 +1,9 @@
 <script lang="ts">
   import { chartHover, shareLabel } from "#lib/chart-hover.js";
-  import type { chartMotion } from "#lib/chart-motion.svelte.js";
-  import CountUp from "#lib/CountUp.svelte";
-  import { AGE_BUCKETS } from "#lib/insights.js";
-  import { barSize } from "#lib/insights-motion.js";
+  import type { chartMotion } from "./chart-motion.svelte.js";
+  import CountUp from "./CountUp.svelte";
+  import { AGE_BUCKETS } from "./insights.js";
+  import { barSize } from "./insights-motion.js";
 
   // The Pull request age and Issue age charts, each with its table for screen
   // readers. The page's own age-bar rules draw the bars.

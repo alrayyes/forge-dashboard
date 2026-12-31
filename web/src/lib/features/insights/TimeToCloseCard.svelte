@@ -1,11 +1,11 @@
 <script lang="ts">
   import { chartHover } from "#lib/chart-hover.js";
-  import { chartMotion } from "#lib/chart-motion.svelte.js";
-  import CountUp from "#lib/CountUp.svelte";
+  import { chartMotion } from "./chart-motion.svelte.js";
+  import CountUp from "./CountUp.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
-  import ReservedSpace from "#lib/ReservedSpace.svelte";
+  import ReservedSpace from "./ReservedSpace.svelte";
   import { effectiveZone } from "#lib/time.svelte.js";
-  import { type ClosedKind, TIME_KINDS } from "#lib/closed-kind.js";
+  import { type ClosedKind, TIME_KINDS } from "./closed-kind.js";
   import {
     CLOSE_PERIODS,
     type ClosedItem,
@@ -13,7 +13,7 @@
     closeRowLabel,
     formatSpan,
     type TimeToClose,
-  } from "#lib/time-to-close.js";
+  } from "./time-to-close.js";
 
   // The Time to close card on Insights (#7420), and Time to merge on the Pull
   // requests tab (#8504): how long the issues closed, or the pull requests
