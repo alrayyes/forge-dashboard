@@ -30,7 +30,8 @@ beforeEach(teachShippedForges);
 afterEach(resetForgeCapabilities);
 
 // The chip's wording lives in one module, so the wording is checked here
-// without a browser. The page wiring is wait-chip.spec.ts.
+// without a browser. The page wiring is in
+// dashboard-wait-chip-states.component.ts.
 // https://github.com/alrayyes/forge-dashboard/issues/1229
 
 const kinds: WaitKind[] = [
