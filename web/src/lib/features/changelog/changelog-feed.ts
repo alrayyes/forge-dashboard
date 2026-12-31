@@ -1,8 +1,9 @@
 // Reads the release history the build wrote (scripts/changelog-json.ts). The
 // newest releases and their total are in one file and the rest in another,
 // read only when something needs them (#8706).
+
+import { goToSignIn } from '#lib/data/sign-in.js';
 import { changesBetween } from './changelog-range.js';
-import { goToSignIn } from './data/sign-in.js';
 
 // One entry per release in CHANGELOG.md.
 export type Release = {

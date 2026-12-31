@@ -34,7 +34,7 @@
   import { catchItemLinks, type ForgeItem } from "#lib/in-app-links.js";
   import PullRequestDetailsDialog from "#lib/PullRequestDetailsDialog.svelte";
   import { detailsCache, detailsKey } from "#lib/details-cache.js";
-  import { cachedKind, referenceTitle } from "#lib/changelog-references.js";
+  import { cachedKind, referenceTitle } from "#lib/features/changelog/index.js";
   import {
     followMainBranchPage,
     type PullRequest,

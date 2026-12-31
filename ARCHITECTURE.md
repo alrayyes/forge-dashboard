@@ -576,6 +576,10 @@ One Go binary serves all of it. `web/` builds to static files that
   of the details dialog is `footer.ts`: the two Hide buttons, and for a hidden
   pull request its Restore. The page hands it the count, the read that follows a
   hide, the open details dialog and how to open a pull request from the list.
+- **The changelog** is `web/src/lib/features/changelog/`: reading the release
+  files (`changelog-feed.ts`), drawing their notes and references, and
+  `WhatChanged.svelte`, the card the app frame shows when a newer release is
+  served. The page is `routes/(app)/changelog/`, with its component tests.
 - **Settings' Integrations group** is `web/src/lib/features/integrations/`:
   the API tokens card (`IntegrationsSection.svelte`), which the page only shows
   or hides.

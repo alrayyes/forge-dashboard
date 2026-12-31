@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
-import Changelog from '../routes/(app)/changelog/+page.svelte';
+import Changelog from './+page.svelte';
 
 // #6149: a plain click or tap on a number opens the dialog whether or not the
 // forge has answered yet. It used to follow the link until the lookup, started

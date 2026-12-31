@@ -44,7 +44,7 @@ async function abortRendererChunk(page: Page) {
 }
 
 // What needs the real server or build. How the notes are drawn is in
-// web/src/lib/changelog-page.component.ts (#5931).
+// web/src/routes/(app)/changelog/changelog-page.component.ts (#5931).
 test.describe('release history page', () => {
   // The newest entry is the running version, so the page and its data need a
   // session like the dashboard does (#4426).

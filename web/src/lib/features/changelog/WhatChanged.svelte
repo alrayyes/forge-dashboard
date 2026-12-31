@@ -5,9 +5,9 @@
 -->
 <script lang="ts">
   import { fromAction } from "svelte/attachments";
-  import "#lib/changelog-card.css";
-  import { changesSince } from "#lib/changelog-feed.js";
-  import { demoteHeadings } from "#lib/changelog-notes.js";
+  import "./changelog-card.css";
+  import { changesSince } from "./changelog-feed.js";
+  import { demoteHeadings } from "./changelog-notes.js";
   import { highlightCode } from "#lib/highlight-dom.js";
   import { renderMarkdown } from "#lib/markdown.js";
 
