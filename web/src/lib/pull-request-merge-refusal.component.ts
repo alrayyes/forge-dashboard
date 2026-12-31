@@ -1,9 +1,14 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { actionsFooter, openActionsDialog } from './actions-dialog-helper';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { test } from './server-fixture';
+import capabilities from '../../../tests/generated/forge-capabilities.json';
+import {
+  AxeBuilder,
+  expect,
+  type Locator,
+  openActionsDialog,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+import { dashboardBody, details } from './pull-request-merge-fixtures';
 
 // The merge endpoint answers a refused merge with a structured result
 // (components.schemas.ActionError): a `code` and a short `message`. These
@@ -20,10 +25,33 @@ import { test } from './server-fixture';
 // The conflict sentence is not repeated either: Go pins it
 // (TestPullRequestMerge_RefusedWithAConflict_AnswersConflictFromTheReRead).
 // No test here sends blocked_by_protection: Go pins its classification, and
-// the only locked row for a not-mergeable refusal in a browser (a Retry in
-// place of Merge) is asserted by the not-mergeable (409) case in
-// pull-request-merge.spec.ts, which also keeps Merge's permission lock:
-// Merge is not a driver of the shared set.
+// the only locked row for a not-mergeable refusal (a Retry in place of Merge)
+// is asserted by the not-mergeable (409) case in pull-request-merge.component.ts,
+// which also keeps Merge's permission lock: Merge is not a driver of the shared
+// set.
+// Moved whole from tests/pull-request-merge-refusal.spec.ts (#5931).
+
+// The live stream fails, as the aborted request did.
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/v1/pull-requests/details*', (route) =>
+    route.fulfill({ json: details }),
+  );
+  await page.addInitScript(() => {
+    window.EventSource = class extends EventTarget {
+      readyState = 2;
+      onerror: ((e: Event) => void) | null = null;
+      constructor() {
+        super();
+        setTimeout(() => {
+          const failure = new Event('error');
+          this.dispatchEvent(failure);
+          this.onerror?.(failure);
+        });
+      }
+      close() {}
+    } as unknown as typeof EventSource;
+  });
+});
 
 interface MockPR {
   forge: string;
@@ -42,6 +70,17 @@ interface MockPR {
 }
 
 const REPO = 'alrayyes/forge-dashboard';
+
+// `forge-health-helper` and `actions-dialog-helper` import Playwright: the parts
+// used here.
+const forgeHealth = (forge: 'github') => ({
+  forge,
+  reachable: true,
+  repoCount: 1,
+  capabilities: { ...capabilities.forges[forge] },
+});
+
+const actionsFooter = (dialog: Locator) => dialog.locator('.details-footer');
 
 function makePR(): MockPR {
   return {
@@ -109,12 +148,6 @@ async function confirmMerge(page: Page) {
 }
 
 test.describe('a refused merge explains itself from the server code', () => {
-  test.beforeEach(async ({ page }) => {
-    // The live stream isn't part of these tests: aborted, so no real snapshot
-    // is pushed over the mock.
-    await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
-  });
-
   test('already_merged: the row reads Merged, a polite toast says so, and the row is gone on the next snapshot', async ({
     page,
   }) => {
@@ -333,15 +366,14 @@ test.describe('a merge is pinned to the head the page showed', () => {
       'The branch changed since you looked at it, so nothing was merged.',
   };
 
-  test.beforeEach(async ({ page }) => {
-    await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
-  });
-
   /** Refuses every merge as moved, and keeps what each one sent. */
   async function refuseAsMoved(page: Page) {
     const sent: (string | undefined)[] = [];
     await page.route('**/api/v1/pull-requests/merge', (route) => {
-      sent.push(route.request().postDataJSON().expectedHeadSha);
+      const body = route.request().postDataJSON() as {
+        expectedHeadSha?: string;
+      };
+      sent.push(body.expectedHeadSha);
       return route.fulfill({ status: 409, json: moved });
     });
     return sent;
@@ -368,7 +400,9 @@ test.describe('a merge is pinned to the head the page showed', () => {
       const { violations } = await new AxeBuilder({ page }).analyze();
       expect(violations).toEqual([]);
 
-      await row.getByRole('button', { name: 'Retry' }).click();
+      // By keyboard: without the app's header above the board, the toast lies
+      // over the row's Retry at this width.
+      await row.getByRole('button', { name: 'Retry' }).press('Enter');
       await row.getByRole('button', { name: 'Confirm merge?' }).click();
       await expect.poll(() => sent).toEqual([SHOWN, PUSHED]);
     });
