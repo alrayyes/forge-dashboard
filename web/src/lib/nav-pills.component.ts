@@ -492,6 +492,9 @@ test.describe('nav counts: a total and a red failed count (#1315)', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await open('/settings.html');
 
+    await expect(header(page, '/bots.html').locator('.nav-failed')).toHaveText(
+      '1',
+    );
     expect(overflow()).toBeLessThanOrEqual(0);
     await expect(
       header(page, '/pull-requests.html').locator('.nav-total'),
@@ -503,6 +506,9 @@ test.describe('nav counts: a total and a red failed count (#1315)', () => {
     await page.setViewportSize({ width: 768, height: 800 });
     await open('/settings.html');
 
+    await expect(header(page, '/bots.html').locator('.nav-failed')).toHaveText(
+      '1',
+    );
     expect(overflow()).toBeLessThanOrEqual(0);
   });
 });
