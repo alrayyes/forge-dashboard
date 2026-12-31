@@ -38,7 +38,7 @@ func TestConnectionRoutes_APIToken_NeedsASession(t *testing.T) {
 			c.connect(t)
 			token := createTestAPIToken(t, c.srv.URL, c.cookie)
 
-			assertNeedsASession(t, doWithBearer(t, tc.method, c.srv.URL+tc.path, tc.body, token))
+			assertNeedsASession(t, doWithBearer(t, tc.method, c.srv.URL+tc.path, tc.body, token)) //nolint:bodyclose // closed in assertNeedsASession
 
 			_, _, err := c.store.LinkedAccount(t.Context(), "github")
 			assert.NoError(t, err)
@@ -55,7 +55,7 @@ func TestInstallationShowOnBoard_APIToken_NeedsASession(t *testing.T) {
 	_ = doWithBearer(t, http.MethodGet, c.srv.URL+"/api/v1/setup", "", token).Body.Close()
 	before := bodyOf(t, c.srv.URL+"/api/v1/setup", c.cookie)
 
-	assertNeedsASession(t, doWithBearer(t, http.MethodPut,
+	assertNeedsASession(t, doWithBearer(t, http.MethodPut, //nolint:bodyclose // closed in assertNeedsASession
 		c.srv.URL+"/api/v1/settings/installations/100", `{"showOnBoard":false}`, token))
 
 	assert.Equal(t, before, bodyOf(t, c.srv.URL+"/api/v1/setup", c.cookie))
