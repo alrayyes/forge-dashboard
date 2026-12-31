@@ -16,6 +16,7 @@ import {
 import { cdp, commands, userEvent, page as vpage } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-svelte';
 import Branches from '../routes/(app)/+page.svelte';
+import Insights from '../routes/(app)/insights/+page.svelte';
 import Settings from '../routes/(app)/settings/+page.svelte';
 import { checkFeed } from './check-feed';
 import Dashboard from './Dashboard.svelte';
@@ -525,6 +526,10 @@ async function mount(address: string) {
       firstRefreshDone: true,
     } as never);
     await render(Settings, { target });
+  } else if (path === '/insights.html') {
+    // The layout's dashboard read, which the page only follows.
+    settleDashboardRead(await (await fetch('/api/v1/dashboard')).json());
+    await render(Insights, { target });
   } else if (path === '/issues.html') {
     await render(Dashboard, { target, props: { view: 'issues' } });
   } else {

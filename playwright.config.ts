@@ -220,7 +220,6 @@ const singleUserSpecs = [
   '**/row-rerun-primary.spec.ts',
   '**/awaiting-approval.spec.ts',
   '**/bot-rebase-pickup.spec.ts',
-  '**/bots-page.spec.ts',
   '**/filter-control-border.spec.ts',
   '**/settings-control-border.spec.ts',
   '**/focus-ring-consistent.spec.ts',
