@@ -13,6 +13,8 @@ import { test } from './server-fixture';
 // settings replace and say how many are hidden. The server half is a separate
 // pull request, so /api/v1/dashboard is a stand-in shaped
 // like api/openapi.yaml. Filter state is saved on the server: the spec has its own.
+// What one page draws from one answer, for Issues and for Insights, is checked
+// in web/src/lib/issue-settings-effect.component.ts (#5931).
 // https://github.com/alrayyes/forge-dashboard/issues/1630
 
 function issue(number: number, title: string) {
@@ -82,18 +84,6 @@ const note = (page: Page) => page.locator('#issue-hidden-count');
 const rows = (page: Page) => page.locator('#issue-rows > .row');
 
 test.describe('Issues page follows the settings (#1630)', () => {
-  test('with nothing set, both fields are drawn and there is no note', async ({
-    page,
-  }) => {
-    await standIn(page);
-    await page.goto('/issues.html');
-    await expect(rows(page)).toHaveCount(2);
-    await expect(dependencyBox(page)).toBeVisible();
-    await expect(patternBox(page)).toBeVisible();
-    await expect(note(page)).toHaveText('0 hidden');
-    await expect(note(page).getByRole('link')).toHaveCount(0);
-  });
-
   test('reads the flags from the snapshot and asks /api/v1/settings for nothing', async ({
     page,
   }) => {
@@ -109,73 +99,6 @@ test.describe('Issues page follows the settings (#1630)', () => {
     await page.goto('/insights.html');
     await expect(page.locator('#issue-hide-dependency-dashboard')).toBeHidden();
     expect(asked).toEqual([]);
-  });
-
-  test('a snapshot without the flags reads as nothing set', async ({
-    page,
-  }) => {
-    await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
-      route.abort(),
-    );
-    await page.route('**/api/v1/dashboard*', (route: Route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(
-          dashboardBody({
-            generatedAt: new Date().toISOString(),
-            forges: [],
-            pullRequests: [],
-            issues: [issue(1, 'Fix the login page')],
-            repos: [],
-          }),
-        ),
-      }),
-    );
-    await page.goto('/issues.html');
-    await expect(rows(page)).toHaveCount(1);
-    await expect(dependencyBox(page)).toBeVisible();
-    await expect(patternBox(page)).toBeVisible();
-  });
-
-  test('the Dependency Dashboard setting removes that checkbox only', async ({
-    page,
-  }) => {
-    await standIn(page, { hideDependencyDashboard: true });
-    await page.goto('/issues.html');
-    await expect(rows(page)).toHaveCount(2);
-    await expect(dependencyBox(page)).toBeHidden();
-    await expect(patternBox(page)).toBeVisible();
-  });
-
-  test('a non-empty list removes the pattern box only', async ({ page }) => {
-    await standIn(page, { ignoredTitles: ['^Weekly report'] });
-    await page.goto('/issues.html');
-    await expect(rows(page)).toHaveCount(2);
-    await expect(patternBox(page)).toBeHidden();
-    await expect(dependencyBox(page)).toBeVisible();
-  });
-
-  test('says how many the settings hide and links to Settings', async ({
-    page,
-  }) => {
-    await standIn(page, {
-      hideDependencyDashboard: true,
-      ignoredTitles: ['^Weekly report'],
-      hidden: 3,
-    });
-    await page.goto('/issues.html');
-    await expect(note(page)).toHaveText('3 hidden');
-    await expect(
-      note(page).getByRole('link', { name: '3 hidden' }),
-    ).toHaveAttribute('href', /\/settings(\.html)?#issue-settings$/);
-  });
-
-  test('a count of 0 reads as plain text, not a link', async ({ page }) => {
-    await standIn(page, { hideDependencyDashboard: true, hidden: 0 });
-    await page.goto('/issues.html');
-    await expect(rows(page)).toHaveCount(2);
-    await expect(note(page)).toHaveText('0 hidden');
   });
 
   test('the page keeps its own saved values while a setting applies and gets them back', async ({
@@ -213,25 +136,6 @@ test.describe('Issues page follows the settings (#1630)', () => {
     await page.reload();
     await expect(patternBox(page)).toHaveValue('^Add');
     await expectOff(dependencyBox(page));
-  });
-
-  test('Clear filters leaves the settings alone', async ({ page }) => {
-    await standIn(page, {
-      hideDependencyDashboard: true,
-      ignoredTitles: ['^Weekly report'],
-      hidden: 2,
-    });
-    await page.goto('/issues.html');
-    await expect(note(page)).toBeVisible();
-    const title = page.locator('.col-filter[data-col="title"]').first();
-    await title.fill('login');
-    const clear = page.locator('#clear-filters-button');
-    await expect(clear).toBeEnabled();
-    await clear.click();
-    await expect(title).toHaveValue('');
-    await expect(dependencyBox(page)).toBeHidden();
-    await expect(patternBox(page)).toBeHidden();
-    await expect(note(page)).toHaveText('2 hidden');
   });
 
   // Pins how Clear filters meets both of its rules at once: it forgets a pick
@@ -369,33 +273,5 @@ test.describe('Issues page follows the settings (#1630)', () => {
         expect(results.violations).toEqual([]);
       });
     }
-  });
-});
-
-test.describe('Insights follows the settings (#1630)', () => {
-  test('draws its Dependency Dashboard checkbox with the setting off', async ({
-    page,
-  }) => {
-    await standIn(page);
-    await page.goto('/insights.html');
-    await expect(
-      page.locator('#issue-hide-dependency-dashboard'),
-    ).toBeVisible();
-  });
-
-  test('does not draw it with the setting on', async ({ page }) => {
-    await standIn(page, { hideDependencyDashboard: true, hidden: 5 });
-    await page.goto('/insights.html');
-    await expect(page.locator('#issue-hide-dependency-dashboard')).toBeHidden();
-    await page.reload();
-    await expect(page.locator('#issue-hide-dependency-dashboard')).toBeHidden();
-  });
-
-  test('a list alone leaves the checkbox', async ({ page }) => {
-    await standIn(page, { ignoredTitles: ['^Weekly report'], hidden: 1 });
-    await page.goto('/insights.html');
-    await expect(
-      page.locator('#issue-hide-dependency-dashboard'),
-    ).toBeVisible();
   });
 });

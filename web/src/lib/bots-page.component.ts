@@ -1,13 +1,83 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { countFields, navCountsFor } from './nav-counts-helper';
-import { test } from './server-fixture';
+import { createRawSnippet, mount, unmount } from 'svelte';
+import { beforeEach, vi } from 'vitest';
+import { cleanup, render } from 'vitest-browser-svelte';
+import {
+  allowedActionsFixture,
+  installAllowedActionsStandIn,
+  outputFor,
+} from '../../../tests/allowed-actions-stand-in';
+import { dashboardBody } from '../../../tests/dashboard-body-helper';
+import capabilities from '../../../tests/generated/forge-capabilities.json';
+import Layout from '../routes/(app)/+layout.svelte';
+import Bots from '../routes/(app)/bots/+page.svelte';
+import PullRequests from '../routes/(app)/pull-requests/+page.svelte';
+import { resetDashboardRead } from './dashboard-read.svelte.js';
+import { detailsCache } from './details-cache';
+import {
+  AxeBuilder,
+  expect,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+import { body as releasesBody } from './releases-fixture';
 
 // The Bots page: Dependabot and Renovate pull requests (the server's
 // `kind: dependency`) with their own overview and count, and none of them on
 // the pull request page.
+//
+// Moved whole from tests/bots-page.spec.ts (#5931): the page only reads what a
+// stand-in server answers. The real pages are mounted inside the real layout,
+// so the header and bottom bar are there for the overflow and axe checks.
+
+// As tests/fixtures.ts does for every page: the fields a mocked pull request
+// leaves out, `allowedActions` among them, come from the server's table.
+beforeEach(() =>
+  installAllowedActionsStandIn(allowedActionsFixture, outputFor),
+);
+
+const forgeHealth = (forge: keyof typeof capabilities.forges) => ({
+  forge,
+  reachable: true,
+  repoCount: 1,
+  capabilities: { ...capabilities.forges[forge] },
+});
+
+// What the layout asks for besides the pages' own reads.
+const LAYOUT_READS: Record<string, unknown> = {
+  '/api/v1/auth/session': {
+    kind: 'local',
+    displayName: 'Somebody',
+    username: 'somebody',
+  },
+  '/api/version': { version: 'dev' },
+  '/api/v1/settings/theme': {},
+  '/api/v1/settings/summary': {},
+  '/api/v1/settings/timezone': {},
+  '/api/v1/presence': { heartbeatSeconds: 60, idleAfterSeconds: 180 },
+  '/api/v1/forge-notifications': { notifications: [] },
+  '/api/v1/releases': releasesBody([]),
+};
+
+// What a page load does: the page inside the layout, drawn afresh.
+async function goto(path: string) {
+  await cleanup();
+  resetDashboardRead();
+  detailsCache.clear();
+  const View = path === '/bots.html' ? Bots : PullRequests;
+  await render(Layout, {
+    children: createRawSnippet(() => ({
+      render: () => '<div></div>',
+      setup: (target) => {
+        const app = mount(View, { target });
+        return () => {
+          void unmount(app);
+        };
+      },
+    })),
+  });
+  await document.fonts.ready;
+}
 
 function makePR(number: number, overrides: Record<string, unknown> = {}) {
   return {
@@ -54,7 +124,31 @@ const SNAPSHOT = [
   release(30),
 ];
 
+// The nav counts the server would send for these rows, which are all passing.
+// tests/nav-counts-helper.ts imports Playwright, which can't load here.
+const counts = (rows: unknown[], kind: string) => {
+  const total = (rows as { kind: string }[]).filter(
+    (r) => r.kind === kind,
+  ).length;
+  return {
+    total,
+    running: 0,
+    queued: 0,
+    failed: 0,
+    passed: total,
+    cancelled: 0,
+    noChecks: 0,
+    awaitingApproval: 0,
+    behindBase: 0,
+    inConflict: 0,
+  };
+};
+
 function mockDashboard(page: Page, pullRequests: unknown[]) {
+  const regular = counts(pullRequests, 'regular');
+  const release = counts(pullRequests, 'release');
+  const dependency = counts(pullRequests, 'dependency');
+  const issues = { total: 0 };
   return page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       status: 200,
@@ -66,7 +160,20 @@ function mockDashboard(page: Page, pullRequests: unknown[]) {
           pullRequests,
           issues: [],
           openIssueCount: 0,
-          ...countFields(navCountsFor(pullRequests, 0)),
+          navCounts: {
+            pullRequests: regular,
+            releases: release,
+            bots: dependency,
+            issues,
+          },
+          countsByKind: {
+            regular,
+            release,
+            dependency,
+            issues,
+            leakedSecrets: 0,
+            needsYou: { total: 0, urgent: 0, unread: [] },
+          },
         }),
       ),
     }),
@@ -77,9 +184,19 @@ const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
 test.describe('Bots page (#1192)', () => {
   test.beforeEach(async ({ page }) => {
-    // The live stream would push the server's own, newer snapshot over the
-    // mock, and the page drops the older one as stale.
-    await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
+    page.goto = goto;
+    // The live stream never connects.
+    vi.stubGlobal(
+      'EventSource',
+      class {
+        readyState = 0;
+        addEventListener() {}
+        removeEventListener() {}
+        close() {}
+      },
+    );
+    for (const [path, json] of Object.entries(LAYOUT_READS))
+      await page.route(`**${path}`, (route: Route) => route.fulfill({ json }));
   });
 
   test('lists only dependency pull requests, from both bots', async ({
@@ -94,7 +211,7 @@ test.describe('Bots page (#1192)', () => {
     await expect(page.locator('#pr-rows')).not.toContainText('Pull request 1');
     await expect(page.locator('#pr-rows')).not.toContainText('release 0.30');
     await expect(page.getByRole('heading', { name: 'Bots' })).toBeVisible();
-    await expect(page).toHaveTitle(/Bots/);
+    await expect.poll(() => document.title).toMatch(/Bots/);
   });
 
   test('rows keep their actions', async ({ page }) => {
@@ -201,6 +318,7 @@ test.describe('Bots page (#1192)', () => {
             els.map((el) => el.getBoundingClientRect().right <= innerWidth + 1),
           );
 
+        expect(tabs.length).toBeGreaterThan(0);
         expect(tabs.every(Boolean)).toBe(true);
       });
     }
