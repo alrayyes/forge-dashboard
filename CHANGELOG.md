@@ -1,5 +1,13 @@
 # Changelog
 
+## [26.68.1](https://github.com/alrayyes/forge-dashboard/compare/v26.68.0...v26.68.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* **web:** drop a passed miss from needs you ([#9270](https://github.com/alrayyes/forge-dashboard/issues/9270)) ([b67a57e](https://github.com/alrayyes/forge-dashboard/commit/b67a57e983c714a6be2785038a3d29ba34a232f8))
+* **web:** keep the two switches together beside the Merging chip ([#9267](https://github.com/alrayyes/forge-dashboard/issues/9267)) ([1d5460e](https://github.com/alrayyes/forge-dashboard/commit/1d5460e61ae7acf7e7672bce53b2b58e2a14940c))
+
 ## [26.68.0](https://github.com/alrayyes/forge-dashboard/compare/v26.67.1...v26.68.0) (2026-12-30)
 
 
