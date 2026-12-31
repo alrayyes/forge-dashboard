@@ -138,7 +138,7 @@
   "issues-live.spec.ts": 15.37,
   "issues-milestone-filter.spec.ts": 8.689,
   "issues-number-filter.spec.ts": 5.607,
-  "issues-page.spec.ts": 15.025,
+  "issues-page.spec.ts": 5.5,
   "issues-steady.spec.ts": 9.798,
   "label-chip-one-line.spec.ts": 23.969,
   "label-chip-pill-overlap.spec.ts": 9.393,
