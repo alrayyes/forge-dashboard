@@ -3657,6 +3657,12 @@
     "GET /api/v1/dashboard 200 schema /repoDefaults required",
     "PUT /api/v1/settings/filter-state 200 schema /rev required"
   ],
+  "web/src/lib/dashboard-wait-chip-layout.component.ts": [
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/autoUpdate required"
+  ],
+  "web/src/lib/dashboard-wait-chip-states.component.ts": [
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/autoUpdate required"
+  ],
   "web/src/lib/dashboard-wait-row.component.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
     "GET /api/v1/dashboard 200 schema /countsByKind required",
