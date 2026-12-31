@@ -8,7 +8,10 @@
     createPushMirrors,
     createSecretAlerts,
     createVulnerabilityReports,
+    failedScheduledRuns,
     hideNeedsYou,
+    inactiveSchedules,
+    missedScheduledRuns,
     isWaitingForRunner,
     noRunnerNotice,
     type HideItem,
@@ -50,11 +53,6 @@
   import { pipelineTarget } from "#lib/pipeline-target.js";
   import { repoUrlOf } from "#lib/repo-url.js";
   import { failedDeployments } from "#lib/main-branches-deployed.js";
-  import {
-    failedScheduledRuns,
-    inactiveSchedules,
-    missedScheduledRuns,
-  } from "#lib/main-branches-scheduled.js";
   import { firstRefreshCallsForRead } from "#lib/first-refresh.js";
   import { firstRefresh } from "#lib/first-refresh.svelte.js";
   import { createConnection } from "#lib/connection.svelte.js";
