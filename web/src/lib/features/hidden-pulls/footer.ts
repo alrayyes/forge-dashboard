@@ -1,7 +1,7 @@
 // What hiding puts in the details dialog's footer: the two Hide buttons of a
 // pull request on the board, and for a hidden one a line saying so with its
 // Restore (#6268). Built as elements, which is what the footer takes.
-import { comesBack } from '../../hidden-pull-requests.js';
+import { comesBack } from './hidden-pull-requests.js';
 
 function node(tag: string, className: string, text: string): HTMLElement {
   const made = document.createElement(tag);

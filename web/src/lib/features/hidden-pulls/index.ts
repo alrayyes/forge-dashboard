@@ -4,6 +4,7 @@
 export { hideActionCellsIn } from './footer.js';
 export { default as HiddenPanel } from './HiddenPanel.svelte';
 export { default as HiddenToggle } from './HiddenToggle.svelte';
+export { hiddenChip, nameOf } from './hidden-pull-requests.js';
 export {
   type HiddenPull,
   HiddenPulls,

@@ -6,7 +6,11 @@
 // is the stored one: it says what it said when it was hidden.
 import { domSafeId, prKey } from './data/pull-key.js';
 import { effectiveCi } from './effective-ci.js';
-import type { HiddenPull } from './features/hidden-pulls/index.js';
+import {
+  type HiddenPull,
+  hiddenChip,
+  nameOf,
+} from './features/hidden-pulls/index.js';
 import {
   CI_LABELS,
   CI_SLOT_GLYPHS,
@@ -16,7 +20,6 @@ import {
   rowFields,
   SEGMENTED_CI,
 } from './features/rows/index.js';
-import { hiddenChip, nameOf } from './hidden-pull-requests.js';
 import { createTitleHover } from './title-hover.js';
 import { ciPillModel } from './ui/ci-pill-model.js';
 
