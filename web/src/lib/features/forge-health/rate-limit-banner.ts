@@ -11,7 +11,7 @@ import {
   isRunningLow,
   type RateLimitBudget,
 } from '../../rate-limit';
-import { remainingBand } from '../../rate-limit-band';
+import { remainingBand } from './rate-limit-band';
 
 export type RateLimitAlert =
   | {
