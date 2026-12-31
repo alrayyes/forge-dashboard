@@ -12,6 +12,7 @@ const PAGES = [
   ['/releases.html', 'Waiting to ship'],
   ['/bots.html', 'Bots'],
   ['/issues.html', 'Issues'],
+  ['/milestones.html', 'Milestones'],
   ['/insights.html', 'Insights'],
   ['/settings.html', 'Settings'],
   ['/changelog.html', 'Release history'],
