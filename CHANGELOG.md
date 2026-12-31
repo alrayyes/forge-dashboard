@@ -1,5 +1,16 @@
 # Changelog
 
+## [27.0.0](https://github.com/alrayyes/forge-dashboard/compare/v26.68.1...v27.0.0) (2026-12-31)
+
+
+### ⚠ BREAKING CHANGES
+
+* **api:** a personal API token can no longer call POST or DELETE on /api/v1/connections/github or /api/v1/connections/forgejo, their callback and installed routes, or PUT /api/v1/settings/installations/{id}.
+
+### Features
+
+* **api:** require a signed-in session to change connections ([#9274](https://github.com/alrayyes/forge-dashboard/issues/9274)) ([4587c42](https://github.com/alrayyes/forge-dashboard/commit/4587c42437d3b9aa83f9f4e9d5546c089fa7648c))
+
 ## [26.68.1](https://github.com/alrayyes/forge-dashboard/compare/v26.68.0...v26.68.1) (2026-12-31)
 
 
