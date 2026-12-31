@@ -237,8 +237,6 @@
   "pull-milestone-chip.spec.ts": 11.727,
   "pull-request-auto-merge.spec.ts": 5.909,
   "pull-request-checks.spec.ts": 29.969,
-  "pull-request-close.spec.ts": 18.025,
-  "pull-request-confirm.spec.ts": 14.054,
   "pull-request-merge.spec.ts": 0.813,
   "pull-request-number-filter.spec.ts": 7.722,
   "pull-request-reopen.spec.ts": 8.375,

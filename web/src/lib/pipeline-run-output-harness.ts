@@ -38,6 +38,27 @@ const realExecCommand = Object.getOwnPropertyDescriptor(
 );
 const realSelect = HTMLTextAreaElement.prototype.select;
 
+// Taken before any test fakes the clock, which would stop the frames.
+const nextFrame = window.requestAnimationFrame.bind(window);
+const frame = () => new Promise<void>((done) => nextFrame(() => done()));
+
+// Resolves once `el` has kept its box for two frames, as Playwright's own wait
+// before input does. A touch sent sooner can miss.
+async function settled(el: Element) {
+  let before = '';
+  await vexpect
+    .poll(async () => {
+      await frame();
+      await frame();
+      const { x, y, width, height } = el.getBoundingClientRect();
+      const now = `${x},${y},${width},${height}`;
+      const same = now === before;
+      before = now;
+      return same;
+    })
+    .toBe(true);
+}
+
 // ---------------------------------------------------------------- network
 
 type Fulfil = {
@@ -322,6 +343,7 @@ export class Locator {
   async tap() {
     const el = await this.one();
     el.scrollIntoView({ block: 'nearest' });
+    await settled(el);
     const box = el.getBoundingClientRect();
     const point = onTopPage(box.x + box.width / 2, box.y + box.height / 2);
     await cdp().send('Input.dispatchTouchEvent', {
