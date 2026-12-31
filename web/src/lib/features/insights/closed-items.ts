@@ -1,5 +1,5 @@
-import type { Schema } from './data/api.js';
-import type { Fetcher } from './milestone-issues.js';
+import type { Schema } from '#lib/data/api.js';
+import type { Fetcher } from '#lib/milestone-issues.js';
 
 // The reads behind the Backlog, Time to close and Time to merge cards:
 // `GET /api/v1/issues/closed/compact` and the pull requests' twin. Neither

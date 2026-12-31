@@ -4,7 +4,7 @@ import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
 // The charts, counts, filters, layout and axe states are component tests in
-// web/src/lib/insights-data.component.ts (#5931). What's left needs a real
+// web/src/routes/(app)/insights/insights-data.component.ts (#5931). What's left needs a real
 // server: the address bar, a reload and Back, and the requests the page makes.
 
 const item = (kind: 'pull' | 'issues') => ({

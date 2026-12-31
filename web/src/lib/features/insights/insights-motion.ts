@@ -3,8 +3,8 @@
 // to count hands over nothing, so the empty state isn't the first draw and the
 // real numbers still count up when they arrive.
 
+import { repoKey } from '#lib/data/repo-ref.js';
 import type { Shown } from './chart-motion.js';
-import { repoKey } from './filters.js';
 import type { bucketAges, countByCi, rankByRepo } from './insights.js';
 
 const nothing = (): Shown => ({ bars: {}, texts: {} });

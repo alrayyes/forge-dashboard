@@ -3,13 +3,13 @@ import { flushSync } from 'svelte';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import Insights from '../routes/(app)/insights/+page.svelte';
-import { closedKindOf, compactClosed } from './closed-compact-fixture';
+import { closedKindOf, compactClosed } from '#lib/closed-compact-fixture.js';
 import {
   resetDashboardRead,
   settleDashboardRead,
-} from './dashboard-read.svelte.js';
-import * as Filters from './filters.js';
+} from '#lib/dashboard-read.svelte.js';
+import * as Filters from '#lib/filters.js';
+import Insights from './+page.svelte';
 
 // Backlog and Time to merge on the Pull requests tab (#8504). The cards are the
 // Issues tab's own two, so what they share with it is tested there; this is

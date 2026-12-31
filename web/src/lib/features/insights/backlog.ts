@@ -4,7 +4,7 @@
 // when it ended, plus the two figures above the chart. Pure, so it is tested
 // without a browser (backlog.test.ts); the card only draws the answers (#7665).
 
-import type { Instant } from './data/instant.js';
+import type { Instant } from '#lib/data/instant.js';
 import { type ClosedItem, windowStart, zoneClock } from './time-to-close.js';
 
 type BacklogDay = {

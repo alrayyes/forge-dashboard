@@ -1,16 +1,16 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import generated from '../../../tests/generated/forge-capabilities.json';
-import Insights from '../routes/(app)/insights/+page.svelte';
-import Dashboard from './Dashboard.svelte';
+import Dashboard from '#lib/Dashboard.svelte';
 import {
   resetDashboardRead,
   settleDashboardRead,
-} from './dashboard-read.svelte.js';
-import { forgeNotices } from './forge-notices.svelte.js';
-import { resetForgeCapabilities } from './forges';
-import { teachShippedForges } from './forges-fixture';
+} from '#lib/dashboard-read.svelte.js';
+import { forgeNotices } from '#lib/forge-notices.svelte.js';
+import { resetForgeCapabilities } from '#lib/forges.js';
+import { teachShippedForges } from '#lib/forges-fixture.js';
+import generated from '../../../../../tests/generated/forge-capabilities.json';
+import Insights from './+page.svelte';
 
 // A count on Insights and the list its link opens show the same rows with a
 // saved From or Needs you pick (#8987). The real Insights page draws the count,

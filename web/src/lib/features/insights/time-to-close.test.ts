@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, spyOn, test } from 'bun:test';
-import type { Schema } from './data/api.js';
+import type { Schema } from '#lib/data/api.js';
 import {
   CLOSE_PERIODS,
   closeHint,

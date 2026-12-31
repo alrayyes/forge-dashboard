@@ -3,16 +3,19 @@ import { flushSync } from 'svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { cdp, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import Insights from '../routes/(app)/insights/+page.svelte';
-import { closedKindOf, compactClosed } from './closed-compact-fixture';
+import { closedKindOf, compactClosed } from '#lib/closed-compact-fixture.js';
 import {
   dashboardRead,
   resetDashboardRead,
   settleDashboardRead,
-} from './dashboard-read.svelte.js';
-import { dialogAxe } from './dialog-axe';
-import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
-import { teachShippedForges } from './forges-fixture';
+} from '#lib/dashboard-read.svelte.js';
+import { dialogAxe } from '#lib/dialog-axe.js';
+import {
+  registerForgeCapabilities,
+  resetForgeCapabilities,
+} from '#lib/forges.js';
+import { teachShippedForges } from '#lib/forges-fixture.js';
+import Insights from './+page.svelte';
 
 // The Insights page, mounted with the app's styles over a stubbed API.
 

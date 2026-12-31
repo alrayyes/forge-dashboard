@@ -36,6 +36,9 @@
   "inline-feedback.spec.ts": [
     "web/src/lib/feedback-toasts.component.ts (proven)"
   ],
+  "insights.spec.ts": [
+    "web/src/routes/(app)/insights/insights-filters.test.ts"
+  ],
   "insights-webhooks-read-failure.spec.ts": [
     "ReadFailureAlert.stories.svelte (proven)"
   ],

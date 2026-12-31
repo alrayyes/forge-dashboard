@@ -2,8 +2,12 @@ import { createRawSnippet } from 'svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import {
+  type ChartScope,
+  type Counted,
+  listHref,
+} from '#lib/features/insights/index.js';
 import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
-import { type ChartScope, type Counted, listHref } from './insights';
 import ReleasesBoard from './ReleasesBoard.svelte';
 import { releasePackages } from './release-packages.svelte';
 import { body, json, LIST, release, WAITING } from './releases-fixture';

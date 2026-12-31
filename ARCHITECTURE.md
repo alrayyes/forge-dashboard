@@ -580,6 +580,10 @@ One Go binary serves all of it. `web/` builds to static files that
   files (`changelog-feed.ts`), drawing their notes and references, and
   `WhatChanged.svelte`, the card the app frame shows when a newer release is
   served. The page is `routes/(app)/changelog/`, with its component tests.
+- **The Insights feature** is `web/src/lib/features/insights/`: the cards and
+  charts, and the counts, age buckets and count links behind them
+  (`insights.ts`). The page is `routes/(app)/insights/`, with its component
+  tests and the unit tests that need another feature too.
 - **Settings' Integrations group** is `web/src/lib/features/integrations/`:
   the API tokens card (`IntegrationsSection.svelte`), which the page only shows
   or hides.

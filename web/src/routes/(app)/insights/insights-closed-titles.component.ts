@@ -3,12 +3,12 @@ import { flushSync } from 'svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import Insights from '../routes/(app)/insights/+page.svelte';
-import { closedKindOf, compactClosed } from './closed-compact-fixture';
+import { closedKindOf, compactClosed } from '#lib/closed-compact-fixture.js';
 import {
   resetDashboardRead,
   settleDashboardRead,
-} from './dashboard-read.svelte.js';
+} from '#lib/dashboard-read.svelte.js';
+import Insights from './+page.svelte';
 
 // The closed lists are read without titles until a title search needs them
 // (#8702).

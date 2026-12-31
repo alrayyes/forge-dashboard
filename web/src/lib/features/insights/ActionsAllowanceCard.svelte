@@ -5,7 +5,7 @@
     type AllowanceAccount,
     allowanceRow,
     readActionsAllowance,
-  } from "#lib/actions-allowance.js";
+  } from "./actions-allowance.js";
 
   // What is left of each GitHub account's included Actions use (#8764). No
   // account, as with no GitHub App, draws no card. Only the answer says
