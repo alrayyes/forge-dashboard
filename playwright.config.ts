@@ -186,7 +186,6 @@ const singleUserSpecs = [
   '**/pull-request-checks.spec.ts',
   '**/pull-request-close.spec.ts',
   '**/pull-request-confirm.spec.ts',
-  '**/pull-request-merge-refusal.spec.ts',
   '**/pull-request-merge.spec.ts',
   '**/pull-request-update-branch.spec.ts',
   '**/queued-action-feedback.spec.ts',
