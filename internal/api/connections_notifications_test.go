@@ -271,7 +271,7 @@ func TestConnectionsNotifications_AnAPITokenCannotTurnThemOnByStartingASignIn(t 
 	}
 
 	assert.Equal(t, http.StatusForbidden, start("true"))
-	assert.Equal(t, http.StatusOK, start("false"))
+	assert.Equal(t, http.StatusForbidden, start("false"))
 }
 
 // Anyone can begin a sign-in to the dashboard, so a refusal for one records

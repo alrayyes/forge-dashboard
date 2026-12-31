@@ -32,6 +32,8 @@ the app:
 - adding, renaming or removing a passkey
 - creating or revoking an API token
 - saving the forge settings (`PUT /api/v1/settings`)
+- connecting or disconnecting GitHub or Forgejo
+- showing or hiding a GitHub App installation on the board
 - choosing which forge accounts may sign in to the dashboard
 - reading or saving the filters of the web interface
 

@@ -951,6 +951,7 @@ paths:
         same address in another spelling (case, a default port, a trailing
         slash) keeps them, and so does a token refresh. GitHub's choices are
         never touched.
+
         A signed-in browser session only: a personal API token is refused
         with 403.
       tags: [settings]
@@ -1033,6 +1034,7 @@ paths:
   /api/v1/settings/installations/{id}:
     put:
       operationId: setInstallationShowOnBoard
+      x-sdk-excluded: "Cookie-session only: the spec refuses a personal API token with 403."
       x-mcp-excluded: Account setup belongs to the signed-in owner's browser session, as the other connection operations do.
       summary: Show a saved GitHub App installation on the board, or hide it
       description: |
@@ -1041,8 +1043,11 @@ paths:
         every installation that is shown, enabled and not suspended, and skip
         the rest. A hidden installation stays saved and listed. Lifting a
         GitHub suspension doesn't show it again.
+
+        A signed-in browser session only: a personal API token is refused
+        with 403.
       tags: [settings]
-      security: [{ bearerAuth: [] }]
+      security: [{ cookieAuth: [] }]
       parameters:
         - name: id
           in: path
@@ -1084,6 +1089,12 @@ paths:
                 $ref: "#/components/schemas/Error"
         "500":
           description: The choice couldn't be saved, or was saved but the board couldn't be rebuilt.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: A personal API token was presented. This endpoint is for a browser session.
           content:
             application/json:
               schema:
@@ -1490,8 +1501,11 @@ paths:
         omitting `clientId` reuses the stored one. It is never reused for
         another instance. `returnTo` says which page the callback sends the
         browser back to (`SignInReturnTo`).
+
+        A signed-in browser session only: a personal API token is refused
+        with 403.
       tags: [settings]
-      security: [{ bearerAuth: [] }]
+      security: [{ cookieAuth: [] }]
       requestBody:
         required: true
         content:
@@ -1517,6 +1531,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "403":
+          description: A personal API token was presented. This endpoint is for a browser session.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
     delete:
       operationId: disconnectForgejo
       x-sdk-excluded: "Browser settings screen action."
@@ -1535,13 +1555,18 @@ paths:
         Authorized OAuth2 Applications. Webhooks registered there stay too.
         Passkey sign-in is unaffected. A link allowed to sign in can't be
         disconnected while it is the only way in.
+
+        A signed-in browser session only: a personal API token is refused
+        with 403.
       tags: [settings]
-      security: [{ bearerAuth: [] }]
+      security: [{ cookieAuth: [] }]
       responses:
         "204":
           description: Disconnected, or there was nothing to disconnect.
         "403":
           description: |
+            A personal API token was presented. This endpoint is for a browser
+            session. Or:
             The session began with a forge sign-in and a passkey is registered,
             so it can't disconnect a forge. The error's `code` is
             `passkey_required`: sign in with a passkey first.
@@ -1625,7 +1650,7 @@ paths:
         (`AuthRateLimited`); past it the attempt is dropped and the redirect
         says `rate_limited`, not 429. A connection's callback isn't counted.
       tags: [settings]
-      security: [{ bearerAuth: [] }]
+      security: [{ cookieAuth: [] }]
       parameters:
         - { name: code, in: query, required: false, schema: { type: string } }
         - { name: state, in: query, required: false, schema: { type: string } }
@@ -1633,8 +1658,8 @@ paths:
       responses:
         "303":
           description: Linked, or not. Redirects to the page the sign-in started from, with an `error` query when something was not stored. With no valid session and no API token, redirects to `/login.html?expired=connect&next=<page>` instead, and nothing is stored.
-        "401":
-          description: An API token was presented without a session cookie, and it is not valid.
+        "403":
+          description: An API token was presented without a session cookie.
           content:
             application/json:
               schema:
@@ -1761,6 +1786,7 @@ paths:
   /api/v1/connections/github:
     post:
       operationId: startGitHubConnection
+      x-sdk-excluded: "Cookie-session only: the spec refuses a personal API token with 403."
       x-mcp-excluded: "A browser consent flow: the owner approves on GitHub, which an MCP token cannot do."
       summary: Start linking a GitHub account through the GitHub App
       description: |
@@ -1782,8 +1808,11 @@ paths:
         (`POST /api/v1/auth/setup-hold`) calls this without a session, with the
         App it entered or one saved before. The sign-in goes back to `setup`
         whatever `returnTo` says.
+
+        A signed-in browser session only: a personal API token is refused
+        with 403.
       tags: [settings]
-      security: [{ bearerAuth: [] }]
+      security: [{ cookieAuth: [] }]
       requestBody:
         required: false
         content:
@@ -1821,8 +1850,15 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "403":
+          description: A personal API token was presented. This endpoint is for a browser session.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
     delete:
       operationId: disconnectGitHub
+      x-sdk-excluded: "Cookie-session only: the spec refuses a personal API token with 403."
       x-mcp-excluded: "Unlinking an account is the owner's own action in the browser."
       summary: Unlink the GitHub account
       description: |
@@ -1839,8 +1875,11 @@ paths:
         installed on GitHub and webhooks registered there stay too. Passkey
         sign-in is unaffected. A link allowed to sign in can't be disconnected
         while it is the only way in.
+
+        A signed-in browser session only: a personal API token is refused
+        with 403.
       tags: [settings]
-      security: [{ bearerAuth: [] }]
+      security: [{ cookieAuth: [] }]
       responses:
         "200":
           description: Disconnected here, but GitHub did not confirm the revocation.
@@ -1862,6 +1901,8 @@ paths:
           description: Disconnected and the grant revoked, or there was nothing to disconnect.
         "403":
           description: |
+            A personal API token was presented. This endpoint is for a browser
+            session. Or:
             The session began with a forge sign-in and a passkey is registered,
             so it can't disconnect a forge. The error's `code` is
             `passkey_required`: sign in with a passkey first.
@@ -1894,6 +1935,7 @@ paths:
   /api/v1/connections/github/callback:
     get:
       operationId: finishGitHubConnection
+      x-sdk-excluded: "Cookie-session only: the spec refuses a personal API token with 403."
       x-mcp-excluded: "The forge's redirect back to the browser, never called by a client."
       summary: GitHub's redirect back after consent
       description: |
@@ -1958,7 +2000,7 @@ paths:
         (`AuthRateLimited`); past it the attempt is dropped and the redirect
         says `rate_limited`, not 429. A connection's callback isn't counted.
       tags: [settings]
-      security: [{ bearerAuth: [] }]
+      security: [{ cookieAuth: [] }]
       parameters:
         - { name: code, in: query, required: false, schema: { type: string } }
         - { name: state, in: query, required: false, schema: { type: string } }
@@ -1966,8 +2008,8 @@ paths:
       responses:
         "303":
           description: Linked, or not. Redirects to the page the sign-in started from, with an `error` query when nothing was stored. With no valid session and no API token, redirects to `/login.html?expired=connect&next=<page>` instead, and nothing is stored.
-        "401":
-          description: An API token was presented without a session cookie, and it is not valid.
+        "403":
+          description: An API token was presented without a session cookie.
           content:
             application/json:
               schema:
@@ -1975,6 +2017,7 @@ paths:
   /api/v1/connections/github/installed:
     get:
       operationId: finishGitHubInstallation
+      x-sdk-excluded: "Cookie-session only: the spec refuses a personal API token with 403."
       x-mcp-excluded: "The App's Setup URL redirect back to the browser, never called by a client."
       summary: GitHub's redirect back after the App is installed or changed
       description: |
@@ -1996,7 +2039,7 @@ paths:
         `installation_id`: that redirects to `?install=requested` on whichever
         of the two pages applies.
       tags: [settings]
-      security: [{ bearerAuth: [] }]
+      security: [{ cookieAuth: [] }]
       parameters:
         - {
             name: installation_id,
@@ -2014,8 +2057,8 @@ paths:
       responses:
         "303":
           description: Stored, or not. Redirects to Settings or the setup page, as described above. With no valid session and no API token, redirects to `/login.html?expired=connect&next=<page>` instead, and nothing is stored.
-        "401":
-          description: An API token was presented without a session cookie, and it is not valid.
+        "403":
+          description: An API token was presented without a session cookie.
           content:
             application/json:
               schema:
