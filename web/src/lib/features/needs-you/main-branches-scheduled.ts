@@ -3,8 +3,8 @@
 // so the server keeps them apart from it and drops each when a later run of its
 // workflow passes or starts, or the workflow is turned on.
 
-import type { HandRun } from './hand-run-pass';
-import { httpHref, type MainBranch } from './main-branches';
+import type { HandRun } from '#lib/hand-run-pass.js';
+import { httpHref, type MainBranch } from '#lib/main-branches.js';
 
 export type FailedScheduledRun = {
   forge: string;

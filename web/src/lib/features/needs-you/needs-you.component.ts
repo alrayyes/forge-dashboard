@@ -10,12 +10,6 @@ import {
 import type { PullRequest } from '../../main-branch-stream.js';
 import type { MainBranch } from '../../main-branches.js';
 import type { FailedDeployment } from '../../main-branches-deployed.js';
-import type {
-  FailedScheduledRun,
-  InactiveSchedule,
-  MissedRun,
-} from '../../main-branches-scheduled.js';
-import { missedScheduledRuns } from '../../main-branches-scheduled.js';
 import {
   DEFAULT_SCHEDULE_FILTER,
   ScheduledRuns,
@@ -38,6 +32,12 @@ import {
   type SecretAlert,
   type VulnerabilityReport,
 } from './index.js';
+import type {
+  FailedScheduledRun,
+  InactiveSchedule,
+  MissedRun,
+} from './main-branches-scheduled.js';
+import { missedScheduledRuns } from './main-branches-scheduled.js';
 
 // The Needs you card: every line that needs the person.
 

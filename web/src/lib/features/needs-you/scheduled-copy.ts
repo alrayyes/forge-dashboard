@@ -3,7 +3,6 @@
 // the button is pressed.
 
 import type { Query, Unchecked } from '#lib/data/api.js';
-import type { FailedScheduledRun } from '#lib/main-branches-scheduled.js';
 import {
   COPY_LOG_TIMEOUT_MS,
   type CopyOutcome,
@@ -13,6 +12,7 @@ import {
   notePlaces,
   type Prepared,
 } from '#lib/run-log.js';
+import type { FailedScheduledRun } from './main-branches-scheduled.js';
 
 // Reading more would take long and make a paste nobody reads.
 const MOST_JOBS = 5;

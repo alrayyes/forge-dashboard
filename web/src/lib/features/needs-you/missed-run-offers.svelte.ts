@@ -3,8 +3,8 @@
 // it, on the default branch, is the workflows list's to say (#9057).
 
 import { SvelteMap } from 'svelte/reactivity';
-import type { MissedRun } from '#lib/main-branches-scheduled.js';
 import { readWorkflows } from '#lib/run-workflow.js';
+import type { MissedRun } from './main-branches-scheduled.js';
 
 export function createMissedRunOffers() {
   // The files a repository lets this connection run, on one branch.

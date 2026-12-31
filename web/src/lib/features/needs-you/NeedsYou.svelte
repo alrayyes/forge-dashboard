@@ -58,7 +58,7 @@ say.
     FailedScheduledRun,
     InactiveSchedule,
     MissedRun,
-  } from "#lib/main-branches-scheduled.js";
+  } from "./main-branches-scheduled.js";
   import { passedByHand } from "#lib/hand-run-pass.js";
   import { acceptedText } from "#lib/run-workflow.js";
   import {

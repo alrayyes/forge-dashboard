@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import type { MainBranch } from './main-branches';
+import type { MainBranch } from '#lib/main-branches.js';
 import {
   failedScheduledRuns,
   inactiveSchedules,

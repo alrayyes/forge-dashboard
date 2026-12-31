@@ -23,6 +23,11 @@ export {
 export { type HideItem, hideNeedsYou, unhideNeedsYou } from './hiding.js';
 export { type LineKind, lineRefOf } from './line-ref.js';
 export {
+  failedScheduledRuns,
+  inactiveSchedules,
+  missedScheduledRuns,
+} from './main-branches-scheduled.js';
+export {
   type MissingList,
   missingSentence,
   type NeedsYouList,

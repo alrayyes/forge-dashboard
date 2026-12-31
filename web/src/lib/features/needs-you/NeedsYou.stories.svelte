@@ -13,7 +13,7 @@
     FailedScheduledRun,
     InactiveSchedule,
     MissedRun,
-  } from "#lib/main-branches-scheduled.js";
+  } from "./main-branches-scheduled.js";
   import type { VulnerabilityReport } from "./vulnerability-reports.js";
   import type { MainBranch } from "#lib/main-branches.js";
   import type { PullRequest } from "#lib/main-branch-stream.js";
