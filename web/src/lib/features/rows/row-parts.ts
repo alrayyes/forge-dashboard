@@ -1,5 +1,4 @@
 import { findAction, statusAction } from '#lib/allowed-actions.js';
-import { armedRowActions } from '#lib/armed-row-actions.js';
 import { ifMerging } from '#lib/auto-merge-adapter.js';
 import { type ClosingIssue, closingRow } from '#lib/closing-issues.js';
 import type { DashboardStore } from '#lib/data/dashboard-store.svelte.js';
@@ -27,7 +26,6 @@ import type {
   RenovateOffer,
   UpdateBranchOffer,
 } from '#lib/offers.js';
-import { rowCloseLock } from '#lib/row-close-lock.js';
 import { onPhone } from '#lib/ui/dom.js';
 import {
   armedRowChip,
@@ -37,12 +35,14 @@ import {
   type MergeWait,
   sayCarriedOver,
 } from '#lib/wait-chip.js';
+import { armedRowActions } from './armed-row-actions.js';
 import type { createRowCells } from './index.js';
 import type { IssuePart } from './issue-list.svelte.js';
 import { mergeIsSolid, solidBeside } from './one-solid.js';
 import type { PullRow } from './pull-list.svelte.js';
 import type { QueueOffer } from './QueueButton.svelte';
 import type { createRowChips } from './row-chips.js';
+import { rowCloseLock } from './row-close-lock.js';
 import {
   dedupeRetryButtons,
   isBuilt,

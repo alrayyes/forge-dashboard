@@ -11,7 +11,7 @@ import {
   type AllowedAction,
   findAction,
   primaryAction,
-} from './allowed-actions';
+} from '#lib/allowed-actions.js';
 
 export function rowCloseLock(
   item: { allowedActions?: AllowedAction[] },
