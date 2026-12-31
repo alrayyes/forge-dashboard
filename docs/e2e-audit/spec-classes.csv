@@ -188,7 +188,7 @@ nav-empty-links.spec.ts,10.873,15,4,C,web/src/lib/nav-link-shown.test.ts (proven
 nav-pill-markers.spec.ts,14.387,5,3,A,,5.8
 nav-pill-single-count.spec.ts,7.702,4,4,A,,0.0
 nav-pills-live.spec.ts,2.473,4,1,C,,1.9
-nav-pills.spec.ts,7.926,20,7,C,,5.2
+nav-pills.spec.ts,1.316,3,2,A,,0.4
 nav-public-pages.spec.ts,7.248,5,3,A,,2.9
 nav-telemetry-pills.spec.ts,8.205,12,5,C,,4.8
 nav.spec.ts,9.968,10,6,A,web/src/lib/nav-counts-hint.test.ts;web/src/lib/nav-counts-live.test.ts;web/src/lib/nav-counts-live-server.test.ts;web/src/lib/nav-counts-next.test.ts;web/src/lib/nav-labels.test.ts;web/src/lib/nav-link-shown.test.ts;web/src/lib/nav-pill-contrast.test.ts,4.0
