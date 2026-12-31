@@ -1,15 +1,40 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Locator, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { test } from './server-fixture';
+import { afterEach } from 'vitest';
+import { installFakeStream as installStream } from '../../../tests/fake-stream-helper';
+import {
+  AxeBuilder,
+  expect,
+  type Locator,
+  onHarness,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+import {
+  dropPageColumn,
+  pageColumn,
+  quietStreamWatch,
+  waitChipSnapshot as snapshot,
+} from './wait-chip-snapshot-fixture';
 
 // #4596: on a desktop the waiting chip is a compact status, not a banner. It
 // is as wide as its words and its button, 30px tall, and sits on the status
 // pill's line where it fits. A row that has one is no taller than a row that
 // has none by more than the chip's own line, and the title keeps (or gains)
 // its width. The phone card keeps its 59px slot (#4590, #4593), which the chip
-// shares with Cancel (#4971).
+// shares with Cancel (#4971). Moved from tests/wait-chip-desktop.spec.ts
+// (#5931).
+
+const installFakeStream = onHarness(installStream);
+
+test.beforeEach(async ({ page }) => {
+  await quietStreamWatch(page);
+  await installFakeStream(page);
+  await page.addInitScript(() => {
+    localStorage.setItem('related-band-open', 'true');
+  });
+});
+
+afterEach(dropPageColumn);
 
 type MockPR = Record<string, unknown>;
 
@@ -25,6 +50,11 @@ const TITLE_GAIN = { 1000: 0, 1280: 16, 1600: 16 } as const;
 const WIDTHS = [1000, 1280, 1600] as const;
 const CHIP_HEIGHT = 36;
 const ROW_GAP = 6;
+
+// These measurements were taken on a row with no Auto-update switch, as the
+// old mock drew it. A server row always carries `autoUpdate` and so has the
+// switch, and with it this does not hold, so the field is left out here.
+const NO_SWITCH = { autoUpdate: undefined };
 
 const makePR = (overrides: MockPR = {}): MockPR => ({
   forge: 'github',
@@ -79,23 +109,9 @@ const queuedItem = () => ({
   createdAt: new Date().toISOString(),
 });
 
-const snapshot = (pr: MockPR, extra: MockPR = {}) =>
-  dashboardBody({
-    generatedAt: new Date().toISOString(),
-    forges: [forgeHealth('github')],
-    pullRequests: [pr],
-    issues: [],
-    repos: [],
-    hiddenDrafts: 0,
-    ...extra,
-  });
-
 async function open(page: Page, width: number, pr: MockPR, extra: MockPR = {}) {
   await page.setViewportSize({ width, height: 900 });
   await page.unroute('**/api/v1/dashboard*').catch(() => {});
-  await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
-    route.abort(),
-  );
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       status: 200,
@@ -103,7 +119,9 @@ async function open(page: Page, width: number, pr: MockPR, extra: MockPR = {}) {
       body: JSON.stringify(snapshot(pr, extra)),
     }),
   );
+  dropPageColumn();
   await page.goto('/pull-requests.html');
+  pageColumn();
   await expect(page.locator('#pr-rows > .row')).toHaveCount(1);
 }
 
@@ -133,6 +151,7 @@ for (const width of WIDTHS) {
         page,
         width,
         makePR({
+          ...NO_SWITCH,
           reviewComments: 2,
           unresolvedThreads: 1,
           allowedActions: [
@@ -142,7 +161,7 @@ for (const width of WIDTHS) {
         }),
       );
       const plain = await measure(page);
-      await open(page, width, merging());
+      await open(page, width, merging(NO_SWITCH));
       await expect(row(page).locator('.wait-chip')).toBeVisible();
       const withChip = await measure(page);
       expect(withChip.height).toBeLessThanOrEqual(
@@ -190,8 +209,6 @@ for (const width of [1280, 1600] as const) {
 }
 
 test.describe('the other chip states', () => {
-  test.use({ viewport: { width: 1280, height: 900 } });
-
   const states: [string, () => MockPR, MockPR, string][] = [
     ['merging', () => merging(), {}, 'Merging'],
     [
@@ -214,7 +231,7 @@ test.describe('the other chip states', () => {
       const b = await box(chip);
       expect(b.height).toBe(30);
       const button = chip.getByRole('button');
-      if ((await button.count()) > 0) {
+      if (button.all().length > 0) {
         // The button sits inside the chip's 1px border, so 28px keeps the
         // chip at 30px.
         expect((await box(button)).height).toBe(28);
@@ -231,7 +248,7 @@ test.describe('the other chip states', () => {
         const chip = row(page).locator('.wait-chip');
         await expect(chip).toBeVisible();
         const detail = chip.locator('.wait-chip-detail');
-        if ((await detail.count()) > 0) {
+        if (detail.all().length > 0) {
           const fits = await detail.evaluate(
             (el) => el.scrollWidth <= el.clientWidth,
           );
@@ -275,7 +292,7 @@ test('an empty slot takes no room on a narrow list either', async ({
 test('the phone card has its 59px chip and Cancel on one full-width line', async ({
   page,
 }) => {
-  await open(page, 390, merging());
+  await open(page, 390, merging(NO_SWITCH));
   const chip = await box(row(page).locator('.wait-chip'));
   const cancel = await box(
     row(page).getByRole('switch', {
@@ -338,7 +355,7 @@ async function gaps(page: Page) {
   const icon = await box(chip.locator('.wait-chip-icon'));
   const text = await box(chip.locator('.wait-chip-text'));
   const button = chip.getByRole('button');
-  const hasButton = (await button.count()) > 0;
+  const hasButton = button.all().length > 0;
   const b = hasButton ? await box(button) : null;
   const last = b ?? text;
   return {
