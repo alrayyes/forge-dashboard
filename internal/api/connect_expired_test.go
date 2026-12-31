@@ -143,7 +143,7 @@ func TestForgeReturn_WithoutASession_ReturnsToWhereTheSignInStarted(t *testing.T
 	})
 }
 
-func TestForgeReturn_WithADeadAPITokenAndNoCookie_Is401(t *testing.T) {
+func TestForgeReturn_WithAnAPITokenAndNoCookie_Is403(t *testing.T) {
 	t.Parallel()
 
 	srv := newTestServer(t)
@@ -151,5 +151,5 @@ func TestForgeReturn_WithADeadAPITokenAndNoCookie_Is401(t *testing.T) {
 	resp := doWithBearer(t, http.MethodGet, srv.URL+"/api/v1/connections/github/callback?code=c&state=s", "", "not-a-token")
 	_ = resp.Body.Close()
 
-	assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+	assert.Equal(t, http.StatusForbidden, resp.StatusCode)
 }

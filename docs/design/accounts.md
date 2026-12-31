@@ -197,9 +197,11 @@ credential (session cookie or a live token) the same way. The exceptions take a
 session cookie only (`RequireSession`) and answer a token with 403. They are
 what belongs to the browser, and some changes to the account: the saved filters
 of the web UI (`/api/v1/settings/filter-state`), adding a passkey, renaming or
-removing one, creating or revoking a token, and saving the forge settings
-(`PUT /api/v1/settings`). The spec lists those with `cookieAuth` alone. A token
-still reads the passkeys, tokens and settings, and sets the theme and time zone.
+removing one, creating or revoking a token, saving the forge settings
+(`PUT /api/v1/settings`), connecting or disconnecting a forge, showing or hiding
+an installation on the board, and the switch that lets a forge account sign in.
+The spec lists those with `cookieAuth` alone. A token still reads the passkeys,
+tokens and settings, and sets the theme and time zone.
 Each filter save is logged with the user agent, so a filter that changed by
 itself can be traced to the client that wrote it. The raw value is shown exactly
 once, right after generating it — only its hash is stored, so losing it means
