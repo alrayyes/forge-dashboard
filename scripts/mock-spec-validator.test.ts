@@ -1,10 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { mockFromFulfill } from '../tests/mock-spec/mock-from-fulfill';
-import {
-  defaultSpecFile,
-  loadSpec,
-  SpecValidator,
-} from '../tests/mock-spec/spec-validator';
+import { defaultSpecFile, loadSpec } from '../tests/mock-spec/spec-file';
+import { SpecValidator } from '../tests/mock-spec/spec-validator';
 
 const validator = new SpecValidator(loadSpec(defaultSpecFile()));
 
@@ -35,6 +32,15 @@ describe('SpecValidator', () => {
         'GET /api/v1/auth/registration-status 200 schema /open type',
       ]);
     }
+  });
+
+  test('checks a response the spec takes from its components', () => {
+    const limited = (body: unknown) =>
+      ok('/api/v1/auth/login/begin', 429, body, 'POST');
+    expect(limited({ error: 'too many sign-in attempts' })).toEqual({
+      kind: 'ok',
+    });
+    expect(limited({}).kind).toBe('violation');
   });
 
   test('names every problem, so a second one is not hidden behind a first', () => {
