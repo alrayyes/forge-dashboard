@@ -1,9 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  defaultSpecFile,
-  loadSpec,
-  SpecValidator,
-} from '../tests/mock-spec/spec-validator';
+import { defaultSpecFile, loadSpec } from '../tests/mock-spec/spec-file';
+import { SpecValidator } from '../tests/mock-spec/spec-validator';
 import { bodies, SIZES } from './perf-board/board';
 import { judge, LIMITS, STEPS, scaled, TARGET_MS } from './perf-board/limits';
 

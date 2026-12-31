@@ -467,9 +467,9 @@ describe.for(drivers)('$name explains a refusal from the server code', (d) => {
     if (fullSet) await expectAxeClean();
   });
 
-  test.runIf(d.specific)(
-    'its own code: the server reason shows and the action locks',
-    async () => {
+  // Declared only where it applies, not skipped: see mock-spec-baseline.test.ts.
+  if (d.specific) {
+    test('its own code: the server reason shows and the action locks', async () => {
       const specific = d.specific as NonNullable<Driver['specific']>;
       refuse(409, { error: 'x', ...specific });
       await start(d);
@@ -489,8 +489,8 @@ describe.for(drivers)('$name explains a refusal from the server code', (d) => {
       } else {
         await expectLocked(d, [new RegExp(specific.message)]);
       }
-    },
-  );
+    });
+  }
 });
 
 // The Merged badge is the Passed pill's shape in its own purple (#4406): a

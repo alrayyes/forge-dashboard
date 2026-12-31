@@ -227,7 +227,7 @@
   "pr-details-restart-retry.spec.ts": 8.181,
   "pr-details-short-viewport.spec.ts": 6.512,
   "pr-details-title-code.spec.ts": 6.614,
-  "pr-dialog-actions.spec.ts": 33.224,
+  "pr-dialog-actions.spec.ts": 4.6,
   "pr-dialog-header-follows.spec.ts": 2.787,
   "pr-filter-pill.spec.ts": 19.477,
   "pr-list-columns.spec.ts": 14.375,
