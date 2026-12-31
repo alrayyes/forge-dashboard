@@ -9,7 +9,7 @@ import {
 } from './confirm-arm';
 
 // The helper is pure state plus injected timers, so these run without a
-// browser. The page wiring is covered by the pull-request-confirm journey.
+// browser. The page wiring is covered by pull-request-confirm.component.ts.
 // https://github.com/alrayyes/forge-dashboard/issues/764
 
 function harness(overrides: Partial<ConfirmArmOptions> = {}) {

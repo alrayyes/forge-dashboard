@@ -240,8 +240,6 @@ profile-links.spec.ts,0.6,1,0,C,web/src/lib/profile-links.component.ts (proven),
 pull-milestone-chip.spec.ts,11.727,2,2,A,,0.0
 pull-request-auto-merge.spec.ts,5.909,4,1,C,,4.4
 pull-request-checks.spec.ts,29.969,2,1,A,,15.0
-pull-request-close.spec.ts,18.025,18,8,C,,10.0
-pull-request-confirm.spec.ts,14.054,21,15,A,,4.0
 pull-request-merge-refusal.spec.ts,17.739,10,4,C,,10.6
 pull-request-merge.spec.ts,16.258,24,5,C,,12.9
 pull-request-number-filter.spec.ts,7.722,11,2,C,,6.3

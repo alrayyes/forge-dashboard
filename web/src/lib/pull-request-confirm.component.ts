@@ -1,10 +1,49 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Locator, type Page, type Route } from '@playwright/test';
-import { openActionsDialog } from './actions-dialog-helper';
-import { dashboardBody } from './dashboard-body-helper';
-import { flushRequests } from './flush-requests-helper';
-import { forgeHealth } from './forge-health-helper';
-import { test } from './server-fixture';
+import { userEvent } from 'vitest/browser';
+import { flushRequests as flush } from '../../../tests/flush-requests-helper';
+import {
+  AxeBuilder,
+  expect,
+  type Locator,
+  onHarness,
+  openActionsDialog,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+import { emptyDetails, fullDashboard } from './pull-dashboard-fixture';
+
+// Moved whole from tests/pull-request-confirm.spec.ts (#5931): one page over a
+// stand-in server, with no navigation. The harness gives the test bodies the
+// part of Playwright's API they were written in.
+
+const flushRequests = onHarness(flush);
+
+// The page starts with a live stream that never connects, so no pushed
+// snapshot replaces the mock. A refresh finds nothing left.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    window.EventSource = class extends EventTarget {
+      readyState = 0;
+      close() {
+        this.readyState = 2;
+      }
+    } as unknown as typeof EventSource;
+  });
+  await page.route('**/api/v1/pull-requests/details*', (route: Route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(emptyDetails()),
+    }),
+  );
+  await page.route('**/api/v1/dashboard/refresh', (route: Route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(snapshot([])),
+    }),
+  );
+});
 
 // The two-step confirm on Merge (Close in the dialog has none, #7278): an explicit way out, dismissal on
 // an outside click, Escape and a timeout, one armed at a time, and a guard
@@ -38,16 +77,9 @@ function makePR(number: number, overrides: Record<string, unknown> = {}) {
   };
 }
 
-function snapshot(prs: unknown[]) {
-  return dashboardBody({
-    generatedAt: new Date().toISOString(),
-    forges: [forgeHealth('github')],
-    pullRequests: prs,
-    issues: [],
-  });
-}
+const snapshot = (prs: ReturnType<typeof makePR>[]) => fullDashboard(prs);
 
-function mockDashboard(page: Page, prs: unknown[]) {
+function mockDashboard(page: Page, prs: ReturnType<typeof makePR>[]) {
   return page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       status: 200,
@@ -79,14 +111,6 @@ async function trackRequests(page: Page) {
 }
 
 test.describe('confirm step: leaving it', () => {
-  test.beforeEach(async ({ page }) => {
-    // The live stream isn't part of these tests. Aborted, so no real stream
-    // stays open against the server, and
-    // a real snapshot can't be pushed over the mock.
-    await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
-    // Each test installs its dashboard mock, then loads the page once.
-  });
-
   test('Cancel has a 44px hit area and returns the row to idle without a request', async ({
     page,
   }) => {
@@ -136,7 +160,7 @@ test.describe('confirm step: leaving it', () => {
     await expect(confirmMerge(rowOf(page, 0))).toBeVisible();
 
     // Not the h1: it is the brand link, and that now leaves the page (#1279).
-    await page.locator('body').click({ position: { x: 2, y: 300 } });
+    await page.mouse.click(2, 300);
 
     await expect(confirmMerge(rowOf(page, 0))).toHaveCount(0);
     await expect(mergeButton(rowOf(page, 0))).toBeVisible();
@@ -177,18 +201,10 @@ test.describe('confirm step: leaving it', () => {
 });
 
 test.describe('confirm step: timeout', () => {
-  test.beforeEach(async ({ page }) => {
-    // The live stream isn't part of these tests. Aborted, so no real stream
-    // stays open against the server, and
-    // a real snapshot can't be pushed over the mock.
-    await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
-    // Each test installs its dashboard mock, then loads the page once.
-  });
-
   test('disarms itself after 8 seconds, with a countdown line hidden from screen readers', async ({
     page,
   }) => {
-    await page.clock.install({ time: new Date() });
+    await page.clock.install();
     const calls = await trackRequests(page);
     await mockDashboard(page, [makePR(2)]);
     await page.goto('/pull-requests.html');
@@ -218,7 +234,7 @@ test.describe('confirm step: timeout', () => {
   test('keyboard focus inside the group pauses the countdown', async ({
     page,
   }) => {
-    await page.clock.install({ time: new Date() });
+    await page.clock.install();
     await mockDashboard(page, [makePR(2)]);
     await page.goto('/pull-requests.html');
 
@@ -240,7 +256,7 @@ test.describe('confirm step: timeout', () => {
   test('hover inside the group pauses the countdown, and leaving resumes it', async ({
     page,
   }) => {
-    await page.clock.install({ time: new Date() });
+    await page.clock.install();
     await mockDashboard(page, [makePR(2)]);
     await page.goto('/pull-requests.html');
 
@@ -259,7 +275,7 @@ test.describe('confirm step: timeout', () => {
   test('a timeout releases a snapshot the armed row was holding back', async ({
     page,
   }) => {
-    await page.clock.install({ time: new Date() });
+    await page.clock.install();
     let prs = [makePR(2)];
     await page.route('**/api/v1/dashboard*', (route: Route) =>
       route.fulfill({
@@ -287,35 +303,27 @@ test.describe('confirm step: timeout', () => {
 });
 
 test.describe('confirm step: one at a time and the double-click guard', () => {
-  test.beforeEach(async ({ page }) => {
-    // The live stream isn't part of these tests. Aborted, so no real stream
-    // stays open against the server, and
-    // a real snapshot can't be pushed over the mock.
-    await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
-    // Each test installs its dashboard mock, then loads the page once.
-  });
-
   test('a double-click on Merge arms but does not merge', async ({ page }) => {
     const calls = await trackRequests(page);
     await mockDashboard(page, [makePR(2)]);
     await page.goto('/pull-requests.html');
 
     const row = rowOf(page, 0);
-    await mergeButton(row).dblclick();
+    await userEvent.dblClick(await mergeButton(row).one());
 
     await expect(confirmMerge(row)).toBeVisible();
-    // A request the guard failed to stop has reached the route by now; the
-    // test also fails on the visible state when the guard is removed (#1382).
+    // A request the first press sent has reached the route by now.
     await flushRequests(page);
     expect(calls).toEqual([]);
-    // The confirm group shifts the row, and the second click lands on the CI
-    // pill beside it (#1286): it must neither disarm the row nor open the
-    // pipeline.
+    // The confirm group shifts the row, and the second click lands beside
+    // Confirm: on the group or the CI pill, by the row's width (#1286). It must
+    // neither disarm the row nor open the pipeline. dismiss-handlers.test.ts
+    // holds the guard on a click that lands outside the group.
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
   test('Confirm still merges once the guard has passed', async ({ page }) => {
-    await page.clock.install({ time: new Date() });
+    await page.clock.install();
     const calls = await trackRequests(page);
     await mockDashboard(page, [makePR(2)]);
     await page.goto('/pull-requests.html');
@@ -351,18 +359,10 @@ test.describe('confirm step: one at a time and the double-click guard', () => {
 });
 
 test.describe('confirm step: state outside the DOM', () => {
-  test.beforeEach(async ({ page }) => {
-    // The live stream isn't part of these tests. Aborted, so no real stream
-    // stays open against the server, and
-    // a real snapshot can't be pushed over the mock.
-    await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
-    // Each test installs its dashboard mock, then loads the page once.
-  });
-
   test('an armed row survives a snapshot, and the held update lands when it disarms', async ({
     page,
   }) => {
-    await page.clock.install({ time: new Date() });
+    await page.clock.install();
     let prs = [makePR(2)];
     await page.route('**/api/v1/dashboard*', (route: Route) =>
       route.fulfill({
@@ -402,8 +402,8 @@ test.describe('confirm step: state outside the DOM', () => {
 
     // A filter that still matches rebuilds every row from scratch. Keyboard
     // only, so nothing counts as an outside click.
-    await page.keyboard.press('/');
-    await page.keyboard.type('Pull request 2');
+    await userEvent.keyboard('/');
+    await userEvent.keyboard('Pull request 2');
     await expect(page.locator('#pr-rows .row')).toHaveCount(1);
     await expect(
       page.getByRole('button', { name: 'Confirm merge?' }),
@@ -422,8 +422,8 @@ test.describe('confirm step: state outside the DOM', () => {
     await expect(confirmMerge(row)).toBeVisible();
 
     // Keyboard only, so nothing counts as an outside click.
-    await page.keyboard.press('/');
-    await page.keyboard.type('Pull request 3');
+    await userEvent.keyboard('/');
+    await userEvent.keyboard('Pull request 3');
     await expect(page.locator('#pr-rows .row')).toHaveCount(1);
 
     await page.locator('input[aria-label="Filter by title"]').fill('');
@@ -435,19 +435,11 @@ test.describe('confirm step: state outside the DOM', () => {
 });
 
 test.describe('confirm step: screen readers', () => {
-  test.beforeEach(async ({ page }) => {
-    // The live stream isn't part of these tests. Aborted, so no real stream
-    // stays open against the server, and
-    // a real snapshot can't be pushed over the mock.
-    await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
-    // Each test installs its dashboard mock, then loads the page once.
-  });
-
   test('arming announces once, politely, and cancelling adds nothing', async ({
     page,
   }) => {
     // The page's clock, so the announcement's 30ms delay is run on demand.
-    await page.clock.install({ time: new Date() });
+    await page.clock.install();
     await mockDashboard(page, [makePR(342)]);
     await page.goto('/pull-requests.html');
 
@@ -587,7 +579,6 @@ for (const width of [390, 768, 1280]) {
   }) => {
     await page.setViewportSize({ width, height: 844 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
     await mockDashboard(page, [
       makePR(2, {
         mergeMethod: 'rebase-merge',

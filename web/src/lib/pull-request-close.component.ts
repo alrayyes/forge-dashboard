@@ -1,17 +1,91 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Locator, type Page, type Route } from '@playwright/test';
-import { actionError } from './action-error-helper';
+import { actionError } from '../../../tests/action-error-helper';
 import {
-  actionsFooter,
-  closeActionsDialog,
-  closeFromPill,
-  closeMenuItem,
+  allowedActionsFixture,
+  outputFor,
+} from '../../../tests/allowed-actions-stand-in';
+import { waitOutConfirmGuard as waitOutGuard } from '../../../tests/confirm-guard-helper';
+import {
+  AxeBuilder,
+  expect,
+  type Locator,
+  onHarness,
   openActionsDialog,
-} from './actions-dialog-helper';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { test } from './server-fixture';
-import { dismissToasts } from './toast-helper';
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+import { emptyDetails, fullDashboard } from './pull-dashboard-fixture';
+
+// Moved whole from tests/pull-request-close.spec.ts (#5931): one page over a
+// stand-in server, with no navigation. The harness gives the test bodies the
+// part of Playwright's API they were written in.
+
+const waitOutConfirmGuard = onHarness(waitOutGuard);
+
+// actions-dialog-helper and toast-helper import Playwright: the parts used here.
+const actionsFooter = (dialog: Locator) => dialog.locator('.details-footer');
+
+async function closeActionsDialog(dialog: Locator) {
+  await dialog.getByRole('button', { name: 'Close details' }).click();
+  await expect(dialog).toBeHidden();
+}
+
+async function openPill(dialog: Locator) {
+  const pill = dialog.locator('#details-state-pill');
+  await pill.click();
+  await expect(pill).toHaveAttribute('aria-expanded', 'true');
+}
+
+const closeItem = (dialog: Locator) =>
+  dialog.getByRole('menuitem', { name: 'Close pull request', exact: true });
+
+async function closeFromPill(dialog: Locator) {
+  await openPill(dialog);
+  await closeItem(dialog).click();
+}
+
+async function closeMenuItem(dialog: Locator) {
+  await openPill(dialog);
+  return closeItem(dialog);
+}
+
+async function dismissToasts(page: Page) {
+  const toasts = page.locator('#feedback-toasts .feedback-toast');
+  await expect(toasts.first()).toBeVisible();
+  while (toasts.all().length > 0) {
+    await toasts
+      .first()
+      .getByRole('button', { name: /^Dismiss/ })
+      .click();
+  }
+}
+
+// The page starts with a live stream that never connects. A refresh that a
+// test does not answer itself finds nothing left.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    window.EventSource = class extends EventTarget {
+      readyState = 0;
+      close() {
+        this.readyState = 2;
+      }
+    } as unknown as typeof EventSource;
+  });
+  await page.route('**/api/v1/pull-requests/details*', (route: Route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(emptyDetails()),
+    }),
+  );
+  await page.route('**/api/v1/dashboard/refresh', (route: Route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(fullDashboard([])),
+    }),
+  );
+});
 
 interface MockLabel {
   name: string;
@@ -36,7 +110,7 @@ interface MockPR {
 }
 
 function makePR(overrides: Partial<MockPR> = {}): MockPR {
-  return {
+  const pr: MockPR = {
     forge: 'github',
     repo: 'alrayyes/forge-dashboard',
     number: 42,
@@ -51,6 +125,9 @@ function makePR(overrides: Partial<MockPR> = {}): MockPR {
     mergeStatus: 'blocked',
     ...overrides,
   };
+  // What the server answers for this row (allowedActions, status, kind,
+  // outOfDate), read from the generated table. A test's own wins.
+  return { ...outputFor(allowedActionsFixture, pr), ...pr };
 }
 
 function mockDashboard(page: Page, pr?: MockPR) {
@@ -58,14 +135,7 @@ function mockDashboard(page: Page, pr?: MockPR) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(
-        dashboardBody({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: pr ? [pr] : [],
-          issues: [],
-        }),
-      ),
+      body: JSON.stringify(fullDashboard(pr ? [pr] : [])),
     }),
   );
 }
@@ -86,13 +156,6 @@ async function openCloseInDialog(row: Locator) {
 }
 
 test.describe('pull request close button', () => {
-  test.beforeEach(async ({ page }) => {
-    // The live stream isn't part of these tests. Aborted, so no real stream
-    // stays open against the server, and
-    // a real snapshot can't be pushed over the mock.
-    await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
-  });
-
   // mergeStatus: 'blocked' throughout — Close is offered regardless of
   // mergeability (a PR that can't be merged is often exactly the one that
   // needs closing), but only in the pop-up. The one row button it gets is on
@@ -155,7 +218,7 @@ test.describe('pull request close button', () => {
 
       await rowClose(row).click();
       // Past the double-click guard on the confirm button.
-      await page.waitForTimeout(600);
+      await waitOutConfirmGuard(page);
       await rowConfirm(row).click();
       await expect.poll(() => calls.length).toBe(1);
     });
@@ -265,14 +328,7 @@ test.describe('pull request close button', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(
-          dashboardBody({
-            generatedAt: new Date().toISOString(),
-            forges: [forgeHealth('github')],
-            pullRequests: [],
-            issues: [],
-          }),
-        ),
+        body: JSON.stringify(fullDashboard([])),
       }),
     );
     await page.goto('/pull-requests.html');
@@ -308,14 +364,7 @@ test.describe('pull request close button', () => {
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(
-          dashboardBody({
-            generatedAt: new Date().toISOString(),
-            forges: [forgeHealth('github')],
-            pullRequests: [],
-            issues: [],
-          }),
-        ),
+        body: JSON.stringify(fullDashboard([])),
       });
     });
     await page.goto('/pull-requests.html');
@@ -343,14 +392,7 @@ test.describe('pull request close button', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(
-          dashboardBody({
-            generatedAt: new Date().toISOString(),
-            forges: [forgeHealth('github')],
-            pullRequests: [],
-            issues: [],
-          }),
-        ),
+        body: JSON.stringify(fullDashboard([])),
       }),
     );
     await page.goto('/pull-requests.html');
@@ -421,7 +463,7 @@ test.describe('pull request close button', () => {
     await page.goto('/pull-requests.html');
 
     const row = page.locator('#pr-rows .row').first();
-    const { dialog, footer } = await openCloseInDialog(row);
+    const { dialog } = await openCloseInDialog(row);
     // Nothing locked, nothing said, before any refusal.
     await expect(row.locator('.row-lock-cue')).toHaveCount(0);
     await closeFromPill(dialog);
@@ -567,14 +609,7 @@ test.describe('pull request close button', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(
-          dashboardBody({
-            generatedAt: new Date().toISOString(),
-            forges: [forgeHealth('github')],
-            pullRequests: closed ? [] : [pr],
-            issues: [],
-          }),
-        ),
+        body: JSON.stringify(fullDashboard(closed ? [] : [pr])),
       }),
     );
     await page.route('**/api/v1/pull-requests/close', (route: Route) => {
@@ -585,14 +620,7 @@ test.describe('pull request close button', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(
-          dashboardBody({
-            generatedAt: new Date().toISOString(),
-            forges: [forgeHealth('github')],
-            pullRequests: [],
-            issues: [],
-          }),
-        ),
+        body: JSON.stringify(fullDashboard([])),
       }),
     );
     await page.goto('/pull-requests.html');

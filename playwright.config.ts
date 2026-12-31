@@ -184,8 +184,6 @@ const singleUserSpecs = [
   '**/details-phone-sheet.spec.ts',
   '**/pull-request-auto-merge.spec.ts',
   '**/pull-request-checks.spec.ts',
-  '**/pull-request-close.spec.ts',
-  '**/pull-request-confirm.spec.ts',
   '**/pull-request-merge-refusal.spec.ts',
   '**/pull-request-merge.spec.ts',
   '**/pull-request-update-branch.spec.ts',
