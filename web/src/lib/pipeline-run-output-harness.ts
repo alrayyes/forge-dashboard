@@ -24,9 +24,10 @@ import {
   resetDashboardRead,
   settleDashboardRead,
 } from './dashboard-read.svelte.js';
-import { detailsCache } from './details-cache';
+import { detailsCache, detailsPrefetcher } from './details-cache';
 import { resetForgeCapabilities } from './forges';
 import { teachShippedForges } from './forges-fixture';
+import { emptyDetails } from './pull-dashboard-fixture';
 import ReleasesBoard from './ReleasesBoard.svelte';
 
 const TIMEOUT = 5000;
@@ -110,7 +111,7 @@ const DEFAULTS: Record<string, unknown> = {
   '/api/v1/status': { phase: 'ready', version: 'dev' },
   '/api/v1/settings/filter-state': {},
   '/api/v1/packages': { packages: [], registryReleases: [] },
-  '/api/v1/pull-requests/details': {},
+  '/api/v1/pull-requests/details': emptyDetails(),
 };
 
 function responseFor(answered: Fulfil) {
@@ -166,6 +167,9 @@ async function stubFetch(input: RequestInfo | URL, init?: RequestInit) {
 
 function unrouted(url: string, init?: RequestInit) {
   const path = new URL(url).pathname;
+  // A stored save has no body to answer with; only the read does.
+  if (path === '/api/v1/settings/filter-state' && init?.method === 'PUT')
+    return new Response(null, { status: 204 });
   if (path in DEFAULTS) return json(DEFAULTS[path]);
   // No connection has anything to say here either.
   if (ABSENT.has(path) || path.startsWith('/api/v1/connections/'))
@@ -531,6 +535,8 @@ function runInitScripts() {
 async function mount(address: string) {
   const [path, hash] = address.split('#');
   await cleanup();
+  // A row dwell still counting down reads nothing after a reload.
+  detailsPrefetcher.leave();
   for (const main of document.querySelectorAll('body > main')) main.remove();
   resetDashboardRead();
   detailsCache.clear();
@@ -997,6 +1003,9 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await cleanup();
+  // Its timer outlives the page, and would read in the next test before that
+  // test has routed anything.
+  detailsPrefetcher.leave();
   for (const main of document.querySelectorAll('body > main')) main.remove();
   vi.useRealTimers();
   for (const observer of observers) observer.disconnect();

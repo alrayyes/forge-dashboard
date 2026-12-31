@@ -1,5 +1,7 @@
 import { expect, test as vtest } from 'vitest';
+import { detailsPrefetcher, PREFETCH_DWELL_MS } from './details-cache';
 import { page, test } from './pipeline-run-output-harness';
+import { fullDashboard } from './pull-dashboard-fixture';
 
 test.describe('tap', () => {
   test.use({ hasTouch: true, isMobile: true });
@@ -27,4 +29,63 @@ test.describe('tap', () => {
       button.remove();
     }
   });
+});
+
+// The answers a page gets for what a test doesn't route have to fit
+// api/openapi.yaml: a save is stored with 204, and only the read has a body.
+vtest('answers an unrouted filter save as the API does', async () => {
+  const path = '/api/v1/settings/filter-state';
+  const saved = await fetch(path, { method: 'PUT', body: '{"rev":1}' });
+  expect(saved.status).toBe(204);
+  const read = await fetch(path);
+  expect(await read.json()).toEqual({});
+});
+
+// The page's prefetcher is one for the module, so a dwell it is counting down
+// outlives the page it started on unless the harness drops it.
+const ref = {
+  forge: 'github',
+  repo: 'alrayyes/forge-dashboard',
+  subject: 'pull-request',
+  number: 1,
+} as const;
+const afterTheDwell = () =>
+  new Promise((done) => setTimeout(done, PREFETCH_DWELL_MS * 2));
+const detailsReads: string[] = [];
+const watchDetailsReads = () => {
+  detailsReads.length = 0;
+  page.on('request', (r) => {
+    if (r.url().includes('/details')) detailsReads.push(r.url());
+  });
+};
+
+test.describe('a row dwell left running', () => {
+  test.beforeEach(async () => {
+    watchDetailsReads();
+    await afterTheDwell();
+  });
+
+  vtest('starts as a test ends', async () => {
+    detailsPrefetcher.enter(ref);
+  });
+
+  vtest('reads nothing in the next test', async () => {
+    expect(detailsReads).toEqual([]);
+  });
+});
+
+vtest('a page load drops a row dwell, as a reload does', async () => {
+  await page.route('**/api/v1/dashboard*', (route) =>
+    route.fulfill({ json: fullDashboard([]) }),
+  );
+  watchDetailsReads();
+  detailsPrefetcher.enter(ref);
+  await page.goto('/pull-requests.html');
+  await afterTheDwell();
+  expect(detailsReads).toEqual([]);
+});
+
+vtest('answers unrouted pull request details as the API does', async () => {
+  const read = await fetch('/api/v1/pull-requests/details');
+  expect(await read.json()).toHaveProperty('commentCount', 0);
 });
