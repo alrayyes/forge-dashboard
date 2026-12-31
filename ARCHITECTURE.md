@@ -1620,9 +1620,9 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   confirm step (`dismissArmedConfirm`), each on a click away or Escape. They
   take the document and the page's functions, and return what removes the
   listeners.
-  `web/src/lib/confirm-pause.ts` holds the pause on an armed step's countdown
-  while the pointer is over the group or keyboard focus is in it
-  (`watchConfirmPause`). It takes the document and the page's functions, and
+  `web/src/lib/features/actions/confirm-pause.ts` holds the pause on an armed
+  step's countdown while the pointer is over the group or keyboard focus is in
+  it (`watchConfirmPause`). It takes the document and the page's functions, and
   returns `read`, which the page calls after the rows are redrawn.
   `web/src/lib/features/actions/confirm-step.ts` is the armed confirm step
   itself (`createConfirmStep`): the second click of Merge, Close and Recreate,

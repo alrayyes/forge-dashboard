@@ -5,7 +5,6 @@ import {
   readActionFailure,
 } from '#lib/action-error.js';
 import { findAction } from '#lib/allowed-actions.js';
-import { readAmbiguousOutcome } from '#lib/ambiguous-outcome.js';
 import type { Loose } from '#lib/data/api.js';
 import { prKey } from '#lib/data/pull-key.js';
 import { goToSignIn } from '#lib/data/sign-in.js';
@@ -20,6 +19,7 @@ import type { UpdateBranchOffer } from '#lib/offers.js';
 import { rowState } from '#lib/row-state.js';
 import { buttonEl, isPending, markPending } from '#lib/ui/dom.js';
 import { requestedAnnouncement } from '#lib/wait-chip.js';
+import { readAmbiguousOutcome } from './ambiguous-outcome.js';
 import {
   actionRef,
   lockOf,

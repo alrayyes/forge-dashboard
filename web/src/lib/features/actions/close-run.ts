@@ -4,7 +4,6 @@ import {
   type ActionRequestError,
   readActionFailure,
 } from '#lib/action-error.js';
-import { readAmbiguousOutcome } from '#lib/ambiguous-outcome.js';
 import type { Loose } from '#lib/data/api.js';
 import { prKey } from '#lib/data/pull-key.js';
 import { goToSignIn } from '#lib/data/sign-in.js';
@@ -15,6 +14,7 @@ import type {
 } from '#lib/data/wire.js';
 import type { FeedbackStore } from '#lib/feedback.js';
 import { markPending } from '#lib/ui/dom.js';
+import { readAmbiguousOutcome } from './ambiguous-outcome.js';
 import { actionRef } from './row-state.js';
 
 export function createCloseRun(page: {

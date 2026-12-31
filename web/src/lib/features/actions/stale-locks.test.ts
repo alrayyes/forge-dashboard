@@ -39,7 +39,7 @@ describe('clearStaleLocks', () => {
 // come from there, or its lock outlives the data that caused it.
 describe('the action state maps the page makes', () => {
   // Dashboard.svelte and the wiring modules moved out of it (#6994).
-  const source = ['./Dashboard.svelte', './features/actions/merge-close.ts']
+  const source = ['../../Dashboard.svelte', './merge-close.ts']
     .map((path) => readFileSync(new URL(path, import.meta.url), 'utf8'))
     .join('\n');
 

@@ -11,7 +11,7 @@ import { dependabotActionKey } from '#lib/dependabot-action.js';
 import type { ActionRef, BotRequest } from '#lib/feedback.js';
 import type { LockInfo } from '#lib/lock-info.js';
 import { rowClaim } from '#lib/row-claim.js';
-import { rowStateBlock } from '#lib/row-state-block.js';
+import { rowStateBlock } from './row-state-block.js';
 
 export function actionRef(item: PullRequestItem): ActionRef {
   return { key: prKey(item), repo: item.repo, number: item.number };

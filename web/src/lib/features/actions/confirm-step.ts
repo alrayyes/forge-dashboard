@@ -11,11 +11,11 @@ import {
   createConfirmArm,
   type DisarmReason,
 } from '#lib/confirm-arm.js';
-import { watchConfirmPause } from '#lib/confirm-pause.js';
 import { domSafeId, prKey } from '#lib/data/pull-key.js';
 import type { ActionState, PullRequestItem } from '#lib/data/wire.js';
 import * as dismissHandlers from '#lib/dismiss-handlers.js';
 import { buttonEl, el, isPending, modalDialogOpen } from '#lib/ui/dom.js';
+import { watchConfirmPause } from './confirm-pause.js';
 import { mergeActionName } from './merge-offer.js';
 import { type ConfirmKind, splitArmKey } from './row-state.js';
 
