@@ -240,8 +240,7 @@ profile-links.spec.ts,0.6,1,0,C,web/src/lib/profile-links.component.ts (proven),
 pull-milestone-chip.spec.ts,11.727,2,2,A,,0.0
 pull-request-auto-merge.spec.ts,5.909,4,1,C,,4.4
 pull-request-checks.spec.ts,29.969,2,1,A,,15.0
-pull-request-merge-refusal.spec.ts,17.739,10,4,C,,10.6
-pull-request-merge.spec.ts,16.258,24,5,C,,12.9
+pull-request-merge.spec.ts,0.813,1,0,C,,0.8
 pull-request-number-filter.spec.ts,7.722,11,2,C,,6.3
 pull-request-reopen.spec.ts,8.375,9,4,C,,4.7
 pull-request-rows-live.spec.ts,21.157,15,10,A,,7.1
@@ -352,6 +351,4 @@ update-all.spec.ts,11.268,22,8,C,web/src/lib/update-all.test.ts,7.2
 update-branch-on-row.spec.ts,6.481,13,4,C,web/src/lib/features/actions/update-branch.test.ts,4.5
 update-branch-one-place.spec.ts,9.327,5,3,A,web/src/lib/features/actions/update-branch.test.ts,3.7
 update-branch-request.spec.ts,5.629,10,2,C,web/src/lib/features/actions/update-branch.test.ts,4.5
-wait-chip-desktop.spec.ts,33.082,10,7,A,web/src/lib/wait-chip.test.ts,9.9
-wait-chip.spec.ts,18.459,19,6,C,web/src/lib/wait-chip.test.ts,12.6
 wide-screen-title.spec.ts,9.84,6,3,A,,4.9

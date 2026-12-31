@@ -1,20 +1,47 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Locator, type Page, type Route } from '@playwright/test';
-import { closeFromPill, openActionsDialog } from './actions-dialog-helper';
-import { dashboardBody } from './dashboard-body-helper';
-import { type Forge, forgeHealth } from './forge-health-helper';
-import { test } from './server-fixture';
+import { afterEach, vi } from 'vitest';
+import {
+  installFakeStream as installStream,
+  pushStream as sendStream,
+} from '../../../tests/fake-stream-helper';
+import {
+  AxeBuilder,
+  expect,
+  type Locator,
+  onHarness,
+  openActionsDialog,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+import {
+  dropPageColumn,
+  pageColumn,
+  quietStreamWatch,
+  waitChipSnapshot as snapshot,
+} from './wait-chip-snapshot-fixture';
 
 // #1229: every "something is happening, hold on" state on a pull request
 // row is one chip in the row's action area: an icon, a short label, a
 // lighter line naming the actor or the reason, and a button only where one
-// exists. These journeys play the server by mocking snapshots; the wording
-// itself is checked without a browser in web/src/lib/wait-chip.test.ts.
+// exists. Moved from tests/wait-chip.spec.ts (#5931): the server is stood in
+// for by mocked snapshots; the wording itself is checked in wait-chip.test.ts.
+
+const installFakeStream = onHarness(installStream);
+const pushStream = onHarness(sendStream);
 
 // The slot takes room only while a chip is in it (#4502, #4590): a phone card
 // with no chip is no taller than its content, and grows by at most the chip's
 // room (CHIP_ROOM) when the user's own tap makes one appear.
-test.use({ viewport: { width: 390, height: 844 } });
+test.beforeEach(async ({ page }) => {
+  await quietStreamWatch(page);
+  await installFakeStream(page);
+  await page.addInitScript(() => {
+    localStorage.setItem('related-band-open', 'true');
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+});
+
+afterEach(dropPageColumn);
 
 type MockPR = Record<string, unknown>;
 
@@ -40,15 +67,6 @@ function makePR(overrides: MockPR = {}): MockPR {
 const botPR = (author: string) =>
   makePR({ author, behind: true, mergeStatus: 'blocked' });
 
-function snapshot(pr: MockPR) {
-  return dashboardBody({
-    generatedAt: new Date().toISOString(),
-    forges: [forgeHealth(pr.forge as Forge)],
-    pullRequests: [pr],
-    issues: [],
-  });
-}
-
 function botRequest(phase: string, requestedAgoMs = 0) {
   const at = Date.now() - requestedAgoMs;
   return {
@@ -60,44 +78,24 @@ function botRequest(phase: string, requestedAgoMs = 0) {
   };
 }
 
-// The page needs a hand on the live stream and on Date.now: one pushes a
-// snapshot as the server would, the other makes two minutes pass at once.
-async function installHooks(page: Page) {
-  await page.addInitScript(() => {
-    const w = window as unknown as {
-      __skew: number;
-      __streams: EventSource[];
-      EventSource: typeof EventSource;
-    };
-    w.__skew = 0;
-    const real = Date.now.bind(Date);
-    Date.now = () => real() + w.__skew;
-    w.__streams = [];
-    const Real = w.EventSource;
-    w.EventSource = class extends Real {
-      constructor(url: string | URL, init?: EventSourceInit) {
-        super(url, init);
-        w.__streams.push(this);
-      }
-    };
-  });
+const push = (page: Page, pr: MockPR) => pushStream(page, snapshot(pr));
+
+// Moves the clock on without firing its timers, so two minutes pass at once.
+// The bot tests fake the timers before they load the page.
+let skewed = 0;
+function skew(ms: number) {
+  vi.setSystemTime(Date.now() + ms - skewed);
+  skewed = ms;
 }
 
-async function push(page: Page, pr: MockPR) {
-  await page.evaluate(
-    (data) => {
-      const w = window as unknown as { __streams: EventSource[] };
-      for (const stream of w.__streams)
-        stream.onmessage?.(new MessageEvent('message', { data }));
-    },
-    JSON.stringify(snapshot(pr)),
-  );
-}
-
-async function skew(page: Page, ms: number) {
-  await page.evaluate((v) => {
-    (window as unknown as { __skew: number }).__skew = v;
-  }, ms);
+// tests/actions-dialog-helper.ts, which imports Playwright.
+async function closeFromPill(dialog: Locator) {
+  const pill = dialog.locator('#details-state-pill');
+  await pill.click();
+  await expect(pill).toHaveAttribute('aria-expanded', 'true');
+  await dialog
+    .getByRole('menuitem', { name: 'Close pull request', exact: true })
+    .click();
 }
 
 const firstRow = (page: Page) => page.locator('#pr-rows .row').first();
@@ -144,8 +142,7 @@ async function noOverflow(page: Page) {
 const OLD_TEXT =
   /Awaiting the next refresh|Waiting for Dependabot|Waiting for Renovate|will pick this up shortly|Waiting for CI to restart|Requested \d+s ago/;
 
-async function bots(page: Page, pr: MockPR, current: () => MockPR) {
-  await installHooks(page);
+async function bots(page: Page, current: () => MockPR) {
   const answer = (route: Route) =>
     route.fulfill({
       status: 200,
@@ -154,7 +151,6 @@ async function bots(page: Page, pr: MockPR, current: () => MockPR) {
     });
   await page.route('**/api/v1/dashboard*', answer);
   await page.route('**/api/v1/dashboard/refresh', answer);
-  void pr;
 }
 
 test.describe('the waiting chip on a bot rebase', () => {
@@ -162,14 +158,16 @@ test.describe('the waiting chip on a bot rebase', () => {
 
   test.beforeEach(async ({ page }) => {
     current = botPR('dependabot');
-    // Before the hooks, so the skew sits on top of the fake clock's Date.now.
+    skewed = 0;
     await page.clock.install();
-    await bots(page, current, () => current);
+    await bots(page, () => current);
     await page.route('**/api/v1/pull-requests/bot-rebase', (route: Route) => {
       current = { ...current, botRequest: botRequest('queued') };
       return route.fulfill({ status: 204 });
     });
+    dropPageColumn();
     await page.goto('/bots.html');
+    pageColumn();
   });
 
   async function ask(page: Page) {
@@ -201,7 +199,7 @@ test.describe('the waiting chip on a bot rebase', () => {
     const ago = chip.locator('.feedback-requested');
     await expect(ago).toHaveAttribute('aria-hidden', 'true');
     await expect(ago).toHaveText('0s ago');
-    await skew(page, 7_000);
+    skew(7_000);
     await expect(ago).toHaveText('7s ago');
 
     // The chip takes its own room and no more: the card grows by at most
@@ -284,7 +282,7 @@ test.describe('the waiting chip on a bot rebase', () => {
       });
     });
     const before = await layout(page);
-    await skew(page, 121_000);
+    skew(121_000);
 
     const chip = chipOf(page);
     await expect(chip.locator('.wait-chip-label')).toHaveText('Still waiting');
@@ -324,7 +322,7 @@ test.describe('the waiting chip on a bot rebase', () => {
     await expect(tip).toContainText('Dependabot');
     await expect(chip).toHaveAccessibleDescription(/Dependabot/);
 
-    await page.locator('h1, header').first().click();
+    await page.mouse.click(2, 2);
     await expect(tip).toHaveCSS('opacity', '0');
     await chip.hover();
     await expect(tip).toHaveCSS('opacity', '1');
@@ -333,7 +331,9 @@ test.describe('the waiting chip on a bot rebase', () => {
   test('reduced motion makes the spinner a static icon', async ({ page }) => {
     await ask(page);
     const spinner = chipOf(page).locator('.wait-chip-spinner');
-    await expect(spinner).toHaveCSS('animation-name', /spin/);
+    const animation = () =>
+      spinner.evaluate((e) => getComputedStyle(e).animationName);
+    await expect.poll(animation).toContain('spin');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await expect(spinner).toHaveCSS('animation-name', 'none');
   });
@@ -343,7 +343,7 @@ test.describe('the waiting chip on a bot rebase', () => {
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await ask(page);
-    await skew(page, 121_000);
+    skew(121_000);
     const button = chipOf(page).getByRole('button', { name: 'Check again' });
     await expect(button).toBeVisible();
 
@@ -377,13 +377,13 @@ test.describe('the waiting chip on a bot rebase', () => {
     await ask(page);
     await test.step('waiting', scan);
 
-    await skew(page, 121_000);
+    skew(121_000);
     await expect(chipOf(page).locator('.wait-chip-label')).toHaveText(
       'Still waiting',
     );
     await test.step('still waiting', scan);
 
-    await skew(page, 0);
+    skew(0);
     current = { ...current, behind: false, botRequest: undefined };
     await push(page, current);
     await expect(chipOf(page).locator('.wait-chip-label')).toHaveText(
@@ -425,7 +425,9 @@ test.describe('the waiting chip on Update branch', () => {
         return route.fulfill({ status: 202 });
       },
     );
+    dropPageColumn();
     await page.goto('/pull-requests.html');
+    pageColumn();
 
     const before = await layout(page);
     await firstRow(page).getByRole('button', { name: 'Update branch' }).click();
@@ -492,6 +494,33 @@ test.describe('the waiting chip on a merge and a close', () => {
         });
       await page.route('**/api/v1/dashboard*', answer);
       await page.route('**/api/v1/dashboard/refresh', answer);
+      // The dialog Close is in reads the pull request's details; the
+      // harness's empty answer is not one the API can give.
+      await page.route('**/api/v1/pull-requests/details*', (route: Route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            description: {
+              text: '',
+              format: 'markdown',
+              truncated: false,
+              edited: false,
+              reactions: {
+                thumbsUp: { count: 0, logins: [] },
+                thumbsDown: { count: 0, logins: [] },
+              },
+            },
+            comments: [],
+            commentCount: 0,
+            commentsTruncated: false,
+            reviewCommentCount: 0,
+            reviewCommentsTruncated: false,
+            releaseNotes: null,
+            shippedIn: [],
+          }),
+        }),
+      );
       let release: () => void = () => {};
       const gate = new Promise<void>((resolve) => {
         release = resolve;
@@ -503,7 +532,9 @@ test.describe('the waiting chip on a merge and a close', () => {
           return route.fulfill({ status: 204 });
         },
       );
+      dropPageColumn();
       await page.goto('/pull-requests.html');
+      pageColumn();
 
       const row = firstRow(page);
       // Close is in the row's dialog, with the Hide items (#841).
@@ -569,7 +600,11 @@ test.describe('the waiting chip on Forgejo auto-merge', () => {
         body: JSON.stringify(snapshot(pr)),
       }),
     );
+    dropPageColumn();
     await page.goto('/pull-requests.html');
+    pageColumn();
+    // The rows are drawn, so a count of no chips means something.
+    await expect(firstRow(page)).toBeVisible();
   }
 
   test('an armed pull request draws no chip: the Auto-merge switch says it and its tooltip has the reason', async ({
@@ -592,13 +627,21 @@ test.describe('the waiting chip on Forgejo auto-merge', () => {
   test('the action area is at most one chip taller armed than not', async ({
     page,
   }) => {
-    await open(page, makePR({ forge: 'forgejo', repo: 'alrayyes/dotfiles' }));
+    // Measured on a row with no Auto-update switch, as the old mock drew it. A
+    // server row always carries `autoUpdate`, and with the switch this does
+    // not hold, so the field is left out here.
+    const noSwitch = { autoUpdate: undefined };
+    await open(
+      page,
+      makePR({ ...noSwitch, forge: 'forgejo', repo: 'alrayyes/dotfiles' }),
+    );
     await expect(slotOf(page)).toBeVisible();
     const plain = await size(slotOf(page));
     await page.unroute('**/api/v1/dashboard*');
     await open(
       page,
       armed({
+        ...noSwitch,
         autoMerge: { state: 'waiting', code: '', message: 'Merging soon.' },
       }),
     );
@@ -703,27 +746,34 @@ test.describe('the waiting chip on an action queued for a reset (#756)', () => {
   }) => {
     const pr = makePR({ behind: true, mergeStatus: 'blocked' });
     let queued: ReturnType<typeof queuedItem> | null = null;
-    await page.route('**/api/v1/dashboard*', (route: Route) =>
+    const answer = (route: Route) =>
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          ...snapshot({ ...pr, queued }),
-          queuedActions: queued ? [queued] : [],
-        }),
-      }),
-    );
+        body: JSON.stringify(
+          snapshot(
+            { ...pr, queued },
+            { queuedActions: queued ? [queued] : [] },
+          ),
+        ),
+      });
+    await page.route('**/api/v1/dashboard*', answer);
+    await page.route('**/api/v1/dashboard/refresh', answer);
     const deletes: string[] = [];
     await page.route('**/api/v1/queued-actions/*', (route: Route) => {
       deletes.push(route.request().url().split('/').pop() ?? '');
       return route.fulfill({ status: 204 });
     });
+    dropPageColumn();
     await page.goto('/pull-requests.html');
+    pageColumn();
     await expect(slotOf(page)).toBeVisible();
     const plain = await size(slotOf(page));
 
     queued = queuedItem(new Date(Date.now() + 8 * 60_000).toISOString());
+    dropPageColumn();
     await page.goto('/pull-requests.html');
+    pageColumn();
 
     const chip = chipOf(page);
     await expect(chip.locator('.wait-chip-label')).toHaveText(
@@ -777,7 +827,11 @@ test.describe('the waiting chip on GitHub auto-merge', () => {
         body: JSON.stringify(snapshot(pr)),
       }),
     );
+    dropPageColumn();
     await page.goto('/pull-requests.html');
+    pageColumn();
+    // The rows are drawn, so a count of no chips means something.
+    await expect(firstRow(page)).toBeVisible();
   }
 
   test('an armed GitHub pull request draws no chip, with the Auto-merge switch in the action column', async ({

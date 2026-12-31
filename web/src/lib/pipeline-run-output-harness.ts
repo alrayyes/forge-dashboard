@@ -66,6 +66,7 @@ type Fulfil = {
   contentType?: string;
   body?: string;
   json?: unknown;
+  headers?: Record<string, string>;
 };
 export type Route = {
   request: () => {
@@ -112,11 +113,15 @@ const DEFAULTS: Record<string, unknown> = {
   '/api/v1/pull-requests/details': {},
 };
 
-function responseFor({ status = 200, contentType, body, json: value }: Fulfil) {
+function responseFor(answered: Fulfil) {
+  const { status = 200, contentType, body, json: value, headers } = answered;
   if (value !== undefined) return json(value, status);
   return new Response(status === 204 ? null : (body ?? ''), {
     status,
-    headers: contentType ? { 'Content-Type': contentType } : {},
+    headers: {
+      ...(contentType && { 'Content-Type': contentType }),
+      ...headers,
+    },
   });
 }
 

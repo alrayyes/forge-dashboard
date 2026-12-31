@@ -238,8 +238,7 @@
   "pull-milestone-chip.spec.ts": 11.727,
   "pull-request-auto-merge.spec.ts": 5.909,
   "pull-request-checks.spec.ts": 29.969,
-  "pull-request-merge-refusal.spec.ts": 17.739,
-  "pull-request-merge.spec.ts": 16.258,
+  "pull-request-merge.spec.ts": 0.813,
   "pull-request-number-filter.spec.ts": 7.722,
   "pull-request-reopen.spec.ts": 8.375,
   "pull-request-rows-live.spec.ts": 21.157,
@@ -349,7 +348,5 @@
   "update-branch-on-row.spec.ts": 6.481,
   "update-branch-one-place.spec.ts": 9.327,
   "update-branch-request.spec.ts": 5.629,
-  "wait-chip-desktop.spec.ts": 33.082,
-  "wait-chip.spec.ts": 18.459,
   "wide-screen-title.spec.ts": 9.84
 }

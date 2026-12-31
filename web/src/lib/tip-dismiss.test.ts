@@ -5,7 +5,8 @@ import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
 // control (WCAG 1.4.13). One helper serves the repo controls and the wait
 // chip. `bun test` has no DOM, so hosts and the document are small fakes. The
 // CSS side (the hoverable bridge) is checked in
-// settings-repositories-one-line.spec.ts and wait-chip.spec.ts.
+// settings-repositories-one-line.spec.ts and
+// dashboard-wait-chip-states.component.ts.
 
 type Handler = (event?: unknown) => void;
 
