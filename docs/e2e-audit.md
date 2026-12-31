@@ -723,3 +723,7 @@ What the check does not see, so a green run isn't read as more than it is:
   with `chromium.launch` or `connectOverCDP` bypass the wrapper.
 - A check that throws leaves its response unchecked; the test carries a
   `mock-spec-error` annotation and the run stays green.
+
+The component tests run the same validator over what their `window.fetch`
+mocks answer (`web/mock-spec-guard.ts`), with their own baseline,
+`tests/mock-spec-component-baseline.json`.

@@ -4,6 +4,7 @@
 // that don't belong in the catalogue. `bun run test:components` runs both.
 // Pure modules stay under `bun test` (`bun run test:unit`), which doesn't pick
 // up either.
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
@@ -32,6 +33,31 @@ const resetPermissions: BrowserCommand<[]> = async ({ context }) => {
   await context.clearPermissions();
 };
 
+// For the mock check in vitest.setup.component.ts.
+const mockSpecRecording: BrowserCommand<[]> = () => {
+  if (process.env.MOCK_SPEC_RECORD && process.env.CI) {
+    throw new Error(
+      'MOCK_SPEC_RECORD turns the mock check off; it is not for CI.',
+    );
+  }
+  return Boolean(process.env.MOCK_SPEC_RECORD);
+};
+
+const recordMockSpec: BrowserCommand<[string, string[]]> = (_, file, keys) => {
+  const list = path.join(dirname, '../tests/mock-spec-component-baseline.json');
+  const entries = new Map<string, string[]>(
+    Object.entries(JSON.parse(readFileSync(list, 'utf8'))),
+  );
+  const order = (a: string, b: string) => a.localeCompare(b);
+  if (keys.length > 0) entries.set(file, keys.sort(order));
+  else entries.delete(file);
+  const sorted = [...entries].sort(([a], [b]) => order(a, b));
+  writeFileSync(
+    list,
+    `${JSON.stringify(Object.fromEntries(sorted), null, 2)}\n`,
+  );
+};
+
 // A function, because Vitest writes each project's name into its instances.
 const browser = () => ({
   enabled: true,
@@ -51,7 +77,15 @@ export default mergeConfig(
     // Found on first use, Vite would optimise these mid-run and reload the
     // test page (#6841).
     optimizeDeps: {
-      include: ['shiki/core', 'shiki/engine/javascript', 'shiki/langs'],
+      include: [
+        'shiki/core',
+        'shiki/engine/javascript',
+        'shiki/langs',
+        // The mock check's, in every component test (mock-spec-guard.ts).
+        'ajv/dist/2020',
+        'ajv-formats',
+        'js-yaml',
+      ],
     },
     test: {
       // One file at a time: a busy machine starved parallel iframes of CPU
@@ -75,7 +109,13 @@ export default mergeConfig(
             setupFiles: ['./vitest.setup.component.ts'],
             browser: {
               ...browser(),
-              commands: { parkPointer, allowClipboard, resetPermissions },
+              commands: {
+                parkPointer,
+                allowClipboard,
+                resetPermissions,
+                mockSpecRecording,
+                recordMockSpec,
+              },
             },
           },
         },
