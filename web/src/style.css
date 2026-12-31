@@ -3940,6 +3940,33 @@ select.group-select,
       > .row-action.row-action-secondary {
       margin-block: 0;
     }
+    /* #9264: the two switches alone beside a chip are one item, so they share
+       its line, or take the next one together. No gap between them: 87px of
+       "Merging", 6px and 187px of switches fill the 280px track. */
+    .row:not(.issue-row)
+      .status-cell-armed:has(> .wait-slot:not(:empty))
+      > .row-action-bar:has(
+        > .row-action-enable + .row-action-auto-update:last-child
+      ) {
+      display: flex;
+
+      > .row-action.row-action-secondary {
+        margin-block: -5px -9px;
+      }
+    }
+    /* Under check counts the chip starts 8px lower (#8929, #8954), so the
+       pair does too. */
+    .row:not(.issue-row)
+      .status-cell-armed:has(> .state-group .ci-tally):has(
+        > .wait-slot:not(:empty)
+      )
+      > .row-action-bar:has(
+        > .row-action-enable + .row-action-auto-update:last-child
+      ) {
+      /* Offset, not spaced, so the row stays as tall. */
+      position: relative;
+      top: 6px;
+    }
   }
 }
 /* #6380: a bot's longer rebase button and the toggle can wrap onto two
@@ -4644,6 +4671,34 @@ footer a.mono:focus-visible {
     }
     > .row-action-bar {
       flex-basis: min(100%, 8.5rem);
+    }
+  }
+  /* #9264: with Auto-update too, the pair keeps its words' width and stays
+     together, and the chip takes what is left. A chip whose words don't fit
+     there takes the line, and the pair the next one as one. */
+  .row:not(.issue-row)
+    .status-cell-armed:has(> .wait-slot > .wait-chip:not([hidden])):has(
+      > .row-action-bar
+        > .row-action-enable
+        + .row-action-auto-update:last-child
+    ) {
+    > .state-group {
+      flex-basis: 100%;
+    }
+    > .wait-slot {
+      flex: 1 1 auto;
+    }
+    > .row-action-bar {
+      flex: 0 0 auto;
+      /* With large text the pair is wider than the card: it wraps inside. */
+      max-width: 100%;
+      gap: 0;
+      margin-inline-start: auto;
+
+      > .row-action.row-action-secondary {
+        flex: none;
+        padding-inline: 2px;
+      }
     }
   }
   /* Beside other pills, their box fills the line instead: a CI box that grew

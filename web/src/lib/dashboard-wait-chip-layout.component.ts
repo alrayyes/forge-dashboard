@@ -48,13 +48,12 @@ const BEFORE_TITLE = { 1000: 344, 1280: 204, 1600: 424 } as const;
 // its title does not change.
 const TITLE_GAIN = { 1000: 0, 1280: 16, 1600: 16 } as const;
 const WIDTHS = [1000, 1280, 1600] as const;
+// #7406: a list where a switch has a button beside it, here the second switch,
+// gives the switches their own 192px column in place of the 8.5rem one. The
+// one-line list only.
+const SWITCH_COLUMN = { 1000: 0, 1280: 192 - 136, 1600: 192 - 136 } as const;
 const CHIP_HEIGHT = 36;
 const ROW_GAP = 6;
-
-// These measurements were taken on a row with no Auto-update switch, as the
-// old mock drew it. A server row always carries `autoUpdate` and so has the
-// switch, and with it this does not hold, so the field is left out here.
-const NO_SWITCH = { autoUpdate: undefined };
 
 const makePR = (overrides: MockPR = {}): MockPR => ({
   forge: 'github',
@@ -71,6 +70,7 @@ const makePR = (overrides: MockPR = {}): MockPR => ({
   mergeStatus: 'mergeable',
   behind: false,
   allowedActions: [{ action: 'merge' }, { action: 'close' }],
+  autoUpdate: { enabled: false, source: 'repo', unavailable: null },
   ...overrides,
 });
 
@@ -151,7 +151,6 @@ for (const width of WIDTHS) {
         page,
         width,
         makePR({
-          ...NO_SWITCH,
           reviewComments: 2,
           unresolvedThreads: 1,
           allowedActions: [
@@ -161,13 +160,13 @@ for (const width of WIDTHS) {
         }),
       );
       const plain = await measure(page);
-      await open(page, width, merging(NO_SWITCH));
+      await open(page, width, merging());
       await expect(row(page).locator('.wait-chip')).toBeVisible();
       const withChip = await measure(page);
       expect(withChip.height).toBeLessThanOrEqual(
         plain.height + CHIP_HEIGHT + ROW_GAP,
       );
-      expect(withChip.title).toBe(plain.title);
+      expect(withChip.title).toBe(plain.title - SWITCH_COLUMN[width]);
       expect(withChip.title).toBeGreaterThanOrEqual(
         BEFORE_TITLE[width] + TITLE_GAIN[width],
       );
@@ -287,32 +286,104 @@ test('an empty slot takes no room on a narrow list either', async ({
   expect(slot === null || slot.height === 0).toBe(true);
 });
 
-// The chip is no longer as wide as the card (#4593): Cancel left it for the
-// row's action column (#4971), so on a phone the two share one 59px line.
-test('the phone card has its 59px chip and Cancel on one full-width line', async ({
+const switchOf = (page: Page, name: string) =>
+  row(page).getByRole('switch', { name, exact: true });
+
+// #9264: the two switches stay together on the chip's line, on a phone card
+// and in the stacked status cell alike.
+// A real row waiting on checks draws their counts too, and an armed one says
+// under the switches why Auto-update is on.
+const COUNTS = {
+  checks: { passed: 4, running: 2, waiting: 0, failed: 0 },
+};
+const BY_AUTO_MERGE = {
+  autoUpdate: { enabled: true, source: 'autoMerge', unavailable: null },
+};
+
+for (const [width, counts] of [390, 768, 1000].flatMap(
+  (w) =>
+    [
+      [w, {}],
+      [w, COUNTS],
+      [w, BY_AUTO_MERGE],
+    ] as const,
+)) {
+  const words = Object.keys(counts)[0] ?? 'nothing else';
+  test(`at ${width}px both switches share the chip's line, with ${words}`, async ({
+    page,
+  }) => {
+    await open(page, width, merging(counts));
+    const chip = await box(row(page).locator('.wait-chip'));
+    const autoMerge = await box(switchOf(page, 'Auto-merge'));
+    const autoUpdate = await box(switchOf(page, 'Auto-update'));
+    const cell = await box(row(page).locator('.status-cell'));
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth -
+          document.documentElement.clientWidth,
+      ),
+    ).toBe(0);
+    const middle = chip.y + chip.height / 2;
+    // In a stacked cell the 44px target reaches 5px up and 9px down (#4945),
+    // so its middle is 2px under the chip's.
+    for (const control of [autoMerge, autoUpdate]) {
+      expect(
+        Math.abs(control.y + control.height / 2 - middle),
+      ).toBeLessThanOrEqual(width > 760 ? 2 : 1);
+    }
+    expect(
+      Math.abs(autoMerge.x - (chip.x + chip.width) - ROW_GAP),
+    ).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(autoUpdate.x - (autoMerge.x + autoMerge.width)),
+    ).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(autoUpdate.x + autoUpdate.width - (cell.x + cell.width)),
+    ).toBeLessThanOrEqual(1);
+  });
+}
+
+test('on a 320px phone the switches take the next line together', async ({
   page,
 }) => {
-  await open(page, 390, merging(NO_SWITCH));
+  await open(page, 320, merging());
   const chip = await box(row(page).locator('.wait-chip'));
-  const cancel = await box(
-    row(page).getByRole('switch', {
-      name: 'Auto-merge',
-      exact: true,
-      checked: true,
-    }),
-  );
+  const autoMerge = await box(switchOf(page, 'Auto-merge'));
+  const autoUpdate = await box(switchOf(page, 'Auto-update'));
+  expect(autoMerge.y).toBeGreaterThanOrEqual(chip.y + chip.height);
+  expect(autoUpdate.y).toBe(autoMerge.y);
+});
+
+// Large text makes the pair wider than the card, so the switches wrap inside it.
+for (const width of [320, 390]) {
+  test(`at ${width}px with a 32px root font both switches stay inside the card`, async ({
+    page,
+  }) => {
+    await open(page, width, merging());
+    await page.addStyleTag({ content: 'html { font-size: 32px; }' });
+    await expect(row(page).locator('.wait-chip')).toBeVisible();
+    const card = await box(row(page));
+    for (const name of ['Auto-merge', 'Auto-update']) {
+      const control = await box(switchOf(page, name));
+      expect(control.x, name).toBeGreaterThanOrEqual(card.x - 0.5);
+      expect(control.x + control.width, name).toBeLessThanOrEqual(
+        card.x + card.width + 0.5,
+      );
+    }
+  });
+}
+
+// The chip is no longer as wide as the card (#4593): the switches share its
+// 59px line on a phone (#4971).
+test('the phone card has a 59px chip from the edge of the status cell', async ({
+  page,
+}) => {
+  await open(page, 390, merging());
+  const chip = await box(row(page).locator('.wait-chip'));
   const cell = await box(row(page).locator('.status-cell'));
   expect(chip.height).toBe(59);
   expect(Math.abs(chip.x - cell.x)).toBeLessThanOrEqual(1);
-  expect(
-    Math.abs(chip.y + chip.height / 2 - (cancel.y + cancel.height / 2)),
-  ).toBeLessThanOrEqual(1);
-  expect(
-    Math.abs(cancel.x - (chip.x + chip.width) - ROW_GAP),
-  ).toBeLessThanOrEqual(1);
-  expect(
-    Math.abs(cancel.x + cancel.width - (cell.x + cell.width)),
-  ).toBeLessThanOrEqual(1);
 });
 
 // The detail gives way (an ellipsis, with the tooltip) only when the cell is
