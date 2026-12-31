@@ -56,7 +56,7 @@
   import { ErrorBanner } from "#lib/features/forge-health/index.js";
   import { service, watchServiceStatus } from "#lib/service-status.svelte.js";
   import { releasedRange, reloadMessage } from "#lib/service-status.js";
-  import WhatChanged from "#lib/WhatChanged.svelte";
+  import { WhatChanged } from "#lib/features/changelog/index.js";
   import {
     readPicture,
     session as sessionState,

@@ -2,29 +2,25 @@
   import { fromAction } from "svelte/attachments";
   import { onMount, tick } from "svelte";
   import {
+    cachedKind,
     createNoteRenderer,
     createPlainNotes,
     demoteHeadings,
     limitEntries,
     moreEntriesLabel,
     pickRendered,
-  } from "#lib/changelog-notes.js";
-  import { readableNotes, scopeChips } from "#lib/changelog-readable.js";
-  import {
+    projectReferences,
+    readableNotes,
     readReleases,
+    referenceTitle,
+    scopeChips,
     SignedOut,
     withOlder,
+    type ProjectReferences,
     type Release,
-  } from "#lib/changelog-feed.js";
-  import "#lib/changelog-card.css";
+  } from "#lib/features/changelog/index.js";
   import { highlightCode } from "#lib/highlight-dom.js";
   import { renderMarkdown } from "#lib/markdown.js";
-  import {
-    cachedKind,
-    projectReferences,
-    referenceTitle,
-    type ProjectReferences,
-  } from "#lib/changelog-references.js";
   import PullRequestDetailsDialog from "#lib/PullRequestDetailsDialog.svelte";
   import { detailsCache, detailsKey } from "#lib/details-cache.js";
   import { onReferenceClick } from "#lib/reference-links.js";

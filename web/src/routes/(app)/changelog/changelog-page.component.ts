@@ -3,7 +3,7 @@ import { tick } from 'svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { cdp, page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import Changelog from '../routes/(app)/changelog/+page.svelte';
+import Changelog from './+page.svelte';
 
 // How the release history page draws its notes (#813, #5353, #6168). The page
 // only reads /changelog.json, so a stand-in answer proves these. The session
@@ -15,7 +15,7 @@ import Changelog from '../routes/(app)/changelog/+page.svelte';
 const renderer = vi.hoisted(() => ({
   before: (): Promise<void> => Promise.resolve(),
 }));
-vi.mock(import('./markdown.js'), async (original) => {
+vi.mock(import('#lib/markdown.js'), async (original) => {
   const real = await original();
   return {
     ...real,
@@ -28,7 +28,7 @@ vi.mock(import('./markdown.js'), async (original) => {
 
 // Going to sign-in would navigate the test's own frame away.
 const signIn = vi.hoisted(() => ({ goToSignIn: vi.fn() }));
-vi.mock(import('./data/sign-in.js'), async (original) => ({
+vi.mock(import('#lib/data/sign-in.js'), async (original) => ({
   ...(await original()),
   goToSignIn: signIn.goToSignIn,
 }));

@@ -87,7 +87,7 @@ export const EXCEPTIONS: { file?: RegExp; allow?: RegExp; why: string }[] = [
     why: "this project's own docs, licence and releases, not a tracked forge",
   },
   {
-    file: /^web\/src\/lib\/changelog-references\.ts$/,
+    file: /^web\/src\/lib\/features\/changelog\/changelog-references\.ts$/,
     why: "reads this project's own release links, on a public page with no API to ask",
   },
   { file: /\.(test|spec)\.[cm]?[jt]s$/, why: 'tests use the ids as data' },

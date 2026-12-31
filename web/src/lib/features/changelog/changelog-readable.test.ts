@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
+import { renderMarkdown } from '#lib/markdown.js';
 import { readableNotes, scopeChips } from './changelog-readable';
-import { renderMarkdown } from './markdown';
 
 const commit = (sha: string) =>
   `([${sha.slice(0, 7)}](https://github.com/o/r/commit/${sha}))`;

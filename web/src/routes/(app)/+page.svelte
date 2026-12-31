@@ -45,7 +45,7 @@
   } from "#lib/reference-states.js";
   import { onReferenceClick } from "#lib/reference-links.js";
   import { catchItemLinks, type ForgeItem } from "#lib/in-app-links.js";
-  import { cachedKind, referenceTitle } from "#lib/changelog-references.js";
+  import { cachedKind, referenceTitle } from "#lib/features/changelog/index.js";
   import { detailsCache, detailsKey } from "#lib/details-cache.js";
   import {
     approvalMarkLabel,
