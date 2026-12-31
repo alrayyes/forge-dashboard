@@ -8,10 +8,10 @@ import { CONFIRM_TIMEOUT_MS } from '#lib/confirm-arm.js';
 import { domSafeId, prKey } from '#lib/data/pull-key.js';
 import type { ActionState, PullRequestItem } from '#lib/data/wire.js';
 import { isEarlierData } from '#lib/earlier-data.js';
-import { dropsFailingMerge } from '#lib/failing-merge.js';
 import type { LockInfo } from '#lib/lock-info.js';
 import type { MergeOffer } from '#lib/offers.js';
 import { joinNames, type MergeWait, mergeWaitChip } from '#lib/wait-chip.js';
+import { dropsFailingMerge } from './failing-merge.js';
 import { lockOf, readOnlyBecauseRateLimited, retryFor } from './row-state.js';
 
 export type MergeOfferPage = {
