@@ -1,9 +1,11 @@
 import axe from 'axe-core';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+import { linkedRow } from '#lib/linked-pull-requests.js';
+import { listenTipFit } from '#lib/tip-fit.js';
 import { createTitleHover } from '#lib/title-hover.js';
 import { createRowCells, type IssuePart } from './index.js';
-import { opened, pullRow } from './pull-row-fixture.js';
+import { type One, opened, pullRow } from './pull-row-fixture.js';
 
 // Pull requests, Bots and Issues rows show who it is from and one dated line in
 // one narrow Activity cell (#5868). The rows are drawn by the page's own lists,
@@ -41,12 +43,13 @@ const item = (number: number, author: string) => ({
   updatedAt: '2026-01-02T00:00:00Z',
 });
 
-const pulls = (author: string) =>
+const pulls = (author: string, pills: One['row']['pills']) =>
   [1, 2, 3].map((n) =>
     pullRow(n, {
       title: item(n, author).title,
       item: item(n, author),
       chips: [],
+      pills: n === 1 ? pills : [],
     }),
   );
 
@@ -72,7 +75,11 @@ const issue = (number: number): IssuePart<never> => ({
 const LISTS = ['Pull requests', 'Bots', 'Issues'] as const;
 type List = (typeof LISTS)[number];
 
-async function open(name: List, width: number) {
+async function open(
+  name: List,
+  width: number,
+  pills: One['row']['pills'] = [],
+) {
   await page.viewport(width, 900);
   const wrap = document.body.appendChild(document.createElement('div'));
   wrap.className = 'wrap';
@@ -92,7 +99,7 @@ async function open(name: List, width: number) {
   else
     cells
       .pullList<never>(el)
-      .draw(pulls(name === 'Bots' ? 'dependabot[bot]' : 'demo-user'), {
+      .draw(pulls(name === 'Bots' ? 'dependabot[bot]' : 'demo-user', pills), {
         oneLine: el.getBoundingClientRect().width >= 1191,
         phone: width <= 760,
       });
@@ -288,4 +295,67 @@ test('a pointer moved slowly from a date to its tip keeps the tip open', async (
   expect(host.matches(':hover')).toBe(true);
   await userEvent.keyboard('{Escape}');
   await expect.poll(() => shown(tip)).toBe(false);
+});
+
+const sideways = (tip: Element) => {
+  const r = tip.getBoundingClientRect();
+  const board = one(document.body, 'section.board').getBoundingClientRect();
+  return { pastLeft: board.left - r.left, pastRight: r.right - board.right };
+};
+
+// A number pill's tip is shown by CSS alone under a mouse (#9294).
+test('the tip of a number pill hovered at 390px ends inside the board', async () => {
+  const stop = listenTipFit();
+  try {
+    const linked = [101, 102, 103].map((number) => ({
+      forge: 'alpha',
+      repo: 'demo-owner/demo-repo',
+      number,
+      title: 'A linked item with a title long enough for the widest tip',
+      draft: false,
+      pageUrl: `/pull-requests.html?pr=alpha/demo-owner/demo-repo/${number}`,
+      ci: 'none' as const,
+      checks: { passed: 0, running: 0, waiting: 0, failed: 0 },
+      awaitingWorkflowApproval: false,
+    }));
+    const [row] = await open('Pull requests', 390, [
+      linkedRow(
+        'row',
+        'demo-owner/demo-repo',
+        linked,
+        () => null,
+        'closes',
+      ) as unknown as One['row']['pills'][number],
+    ]);
+    const hosts = [...row.querySelectorAll<HTMLElement>('.ref-host')];
+    expect(hosts).toHaveLength(3);
+    for (const host of hosts) {
+      const tip = one(host, '.pill-tip');
+      await userEvent.hover(one(host, '.linked-pr'));
+      await expect.poll(() => shown(tip)).toBe(true);
+      expect(sideways(tip).pastRight, host.textContent ?? '').toBeLessThan(0.5);
+      expect(sideways(tip).pastLeft, host.textContent ?? '').toBeLessThan(0.5);
+    }
+  } finally {
+    stop();
+  }
+});
+
+test('a date tip left open is placed again when the window widens', async () => {
+  const stop = listenTipFit();
+  try {
+    const [first] = await open('Issues', 390);
+    const host = one(first, '.when-tip-host');
+    const tip = one(host, '.when-tip');
+    one(first, '.author-link').focus();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(host);
+    await expect.poll(() => shown(tip)).toBe(true);
+
+    await page.viewport(1280, 900);
+    await expect.poll(() => sideways(tip).pastRight).toBeLessThan(0.5);
+    expect(sideways(tip).pastLeft).toBeLessThan(0.5);
+  } finally {
+    stop();
+  }
 });
