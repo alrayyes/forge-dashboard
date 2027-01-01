@@ -909,10 +909,6 @@
     "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required",
     "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required"
   ],
-  "tests/branches-load-failure.spec.ts": [
-    "GET /api/v1/main-branches 200 schema /branches/*/checks required",
-    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required"
-  ],
   "tests/bulk-actions-header.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
     "GET /api/v1/dashboard 200 schema /countsByKind required",
@@ -4642,52 +4638,6 @@
     "GET /api/v1/main-branches 200 schema /branches/*/forge enum",
     "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required",
     "GET /api/v1/main-branches 200 schema /forges/*/forge enum"
-  ],
-  "tests/main-branches-clear-filters.spec.ts": [
-    "GET /api/v1/dashboard 200 schema /autoMerged required",
-    "GET /api/v1/dashboard 200 schema /countsByKind required",
-    "GET /api/v1/dashboard 200 schema /hiddenDrafts required",
-    "GET /api/v1/dashboard 200 schema /hiddenDraftsByKind required",
-    "GET /api/v1/dashboard 200 schema /hiddenDraftsByPage required",
-    "GET /api/v1/dashboard 200 schema /hideDependencyDashboard required",
-    "GET /api/v1/dashboard 200 schema /ignoredTitlesSet required",
-    "GET /api/v1/dashboard 200 schema /mainBranches required",
-    "GET /api/v1/dashboard 200 schema /navCounts required",
-    "GET /api/v1/dashboard 200 schema /queuedActions required",
-    "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
-    "GET /api/v1/dashboard 200 schema /recentlyStarted required",
-    "GET /api/v1/dashboard 200 schema /repos/*/autoUpdateBranch required",
-    "GET /api/v1/dashboard 200 schema /repos/*/canManageWebhooks required",
-    "GET /api/v1/dashboard 200 schema /repos/*/ignored required",
-    "GET /api/v1/dashboard 200 schema /repos/*/ignoredIssues required",
-    "GET /api/v1/dashboard 200 schema /repos/*/ignoredPRs required",
-    "GET /api/v1/dashboard 200 schema /repos/*/rebaseBots required",
-    "GET /api/v1/dashboard 200 schema /repos/*/url required",
-    "GET /api/v1/main-branches 200 schema /branches/*/checks required",
-    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required"
-  ],
-  "tests/main-branches-empty-400.spec.ts": [
-    "GET /api/v1/dashboard 200 schema /autoMerged required",
-    "GET /api/v1/dashboard 200 schema /countsByKind required",
-    "GET /api/v1/dashboard 200 schema /hiddenDrafts required",
-    "GET /api/v1/dashboard 200 schema /hiddenDraftsByKind required",
-    "GET /api/v1/dashboard 200 schema /hiddenDraftsByPage required",
-    "GET /api/v1/dashboard 200 schema /hideDependencyDashboard required",
-    "GET /api/v1/dashboard 200 schema /ignoredTitlesSet required",
-    "GET /api/v1/dashboard 200 schema /mainBranches required",
-    "GET /api/v1/dashboard 200 schema /navCounts required",
-    "GET /api/v1/dashboard 200 schema /queuedActions required",
-    "GET /api/v1/dashboard 200 schema /readIntervalSeconds required",
-    "GET /api/v1/dashboard 200 schema /recentlyStarted required",
-    "GET /api/v1/dashboard 200 schema /repos/*/autoUpdateBranch required",
-    "GET /api/v1/dashboard 200 schema /repos/*/canManageWebhooks required",
-    "GET /api/v1/dashboard 200 schema /repos/*/ignored required",
-    "GET /api/v1/dashboard 200 schema /repos/*/ignoredIssues required",
-    "GET /api/v1/dashboard 200 schema /repos/*/ignoredPRs required",
-    "GET /api/v1/dashboard 200 schema /repos/*/rebaseBots required",
-    "GET /api/v1/dashboard 200 schema /repos/*/url required",
-    "GET /api/v1/main-branches 200 schema /branches/*/checks required",
-    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required"
   ],
   "tests/main-branches-header-400.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",

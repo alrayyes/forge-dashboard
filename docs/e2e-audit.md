@@ -642,6 +642,11 @@ One ticket per group, each doing moves with its own mutation proof:
   words in a message, the wrong request path, no cap on skipped repos, no trim,
   a trim that splits a character, no error style, the one-repo and all-repos
   wording, the no-reason fallback, no wrapping and no live region.
+- The move of `branches-load-failure`, `main-branches-empty-400` and
+  `main-branches-clear-filters`: the three specs are deleted whole. The failed
+  read's banner, the empty states at 400% text and the filter bar need only a
+  stand-in server, so all of their cases are in
+  `web/src/lib/branches-page.component.ts`, which mounts the real page.
 - The twenty-third move, from `advisories-dialog-close-position`: the spec is
   deleted whole.
   `web/src/lib/features/main-branches/AdvisoriesDialog-close.component.ts`
