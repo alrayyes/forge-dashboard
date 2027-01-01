@@ -303,7 +303,6 @@ const singleUserSpecs = [
   '**/reference-links-open-dialog.spec.ts',
   '**/reference-to-pull-request.spec.ts',
   '**/refs-issues-filter.spec.ts',
-  '**/segment-single-choice.spec.ts',
   '**/mentioned-tickets.spec.ts',
   '**/linked-pull-requests.spec.ts',
   '**/linked-pill-progress.spec.ts',

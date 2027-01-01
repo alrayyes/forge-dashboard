@@ -903,7 +903,7 @@ describe('matchesRefs', () => {
 // A segmented filter always draws both choices (#6171): one that nothing in
 // the pool backs is disabled and says why, unless it is the pick. The wiring is
 // in dashboard-refs-filter.component.ts, auto-merge-filter.spec.ts and
-// segment-single-choice.spec.ts.
+// segment-single-choice.component.ts.
 type FakeButton = FakeChoice;
 function fakeSegment(attr: string, names: string[]) {
   const counts: Record<string, { textContent: string }> = Object.fromEntries(

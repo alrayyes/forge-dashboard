@@ -714,6 +714,10 @@ One ticket per group, each doing moves with its own mutation proof:
   the page are in `web/src/lib/settings-ignore-issues.component.ts`, and the
   spec is deleted. A reload there mounts the page again, which reads the
   settings from the stand-in server as the reload did.
+- The move of `segment-single-choice`: all of its tests are in
+  `web/src/lib/segment-single-choice.component.ts`, which mounts the real
+  pages inside the real layout, and the spec is deleted. Nothing stays in e2e.
+  Its mocks now state every field the schema requires.
 - The move of `settings-github-app`: the spec is deleted whole, and no
   component changed. `web/src/lib/settings-github-app.component.ts` holds its
   tests on the harness of `pipeline-run-output-harness.ts`, with the Settings
