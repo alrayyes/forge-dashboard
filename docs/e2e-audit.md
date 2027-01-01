@@ -752,7 +752,7 @@ One ticket per group, each doing moves with its own mutation proof:
 - The move of `list-date-columns-root-font-size`: the spec is deleted whole.
   The tracks at a large root font need only a stand-in server, so all of its
   cases are in `web/src/lib/list-date-columns-root-font-size.component.ts`,
-  which mounts the real page with `main` capped as the app layout caps it.
+  which mounts the real page.
 - The move of `pull-request-status-area`: the spec is deleted whole, and no
   component changed. `web/src/lib/pull-request-status-area.component.ts` holds
   its tests with their bodies as they were, on the same harness, and finds a row
