@@ -797,6 +797,9 @@ One ticket per group, each doing moves with its own mutation proof:
   `pipeline-run-output-harness.ts`, with what they share in
   `settings-repositories-harness.ts`. A reload mounts the page again over the
   stand-in server. The app's header is no longer around the page.
+- The move of `revoke-button-phone`: the spec is deleted whole. It is
+  `revoke-button-phone.component.ts`, which mounts Settings and Account over
+  mocked token and passkey lists, where the spec made them on the server.
 
 ## Mocks match the spec
 
