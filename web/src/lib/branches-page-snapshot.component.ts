@@ -579,11 +579,11 @@ describe('main branches on the dashboard stream', () => {
 
   test('a stream message redraws a changed row with no read of its own', async () => {
     await open(one('fix: before', 'failed'));
-    await expect.poll(text, SLOW).toContain('fix: before');
+    await expect.element(page.getByText('fix: before'), SLOW).toBeVisible();
 
     pushStream({ mainBranches: one('fix: after', 'passed') });
 
-    await expect.poll(text, SLOW).toContain('fix: after');
+    await expect.element(page.getByText('fix: after'), SLOW).toBeVisible();
     await expect
       .poll(
         () =>
@@ -652,18 +652,20 @@ describe('main branches on the dashboard stream', () => {
 
   test('with the stream closed the page reads the rows once more', async () => {
     const { answerWith } = await open(one('fix: before', 'failed'));
-    await expect.poll(text, SLOW).toContain('fix: before');
+    await expect.element(page.getByText('fix: before'), SLOW).toBeVisible();
 
     answerWith(one('fix: from the read', 'failed'));
     closeStream();
 
-    await expect.poll(text, SLOW).toContain('fix: from the read');
+    await expect
+      .element(page.getByText('fix: from the read'), SLOW)
+      .toBeVisible();
     expect(reads).toBe(2);
   });
 
   test('a late fallback read does not overwrite a newer stream row', async () => {
     const { answerWith, hold } = await open(one('fix: before', 'failed'));
-    await expect.poll(text, SLOW).toContain('fix: before');
+    await expect.element(page.getByText('fix: before'), SLOW).toBeVisible();
 
     answerWith(one('fix: stale read', 'failed'));
     const release = hold();
@@ -675,11 +677,13 @@ describe('main branches on the dashboard stream', () => {
       .poll(() => sources.some((s) => s.readyState === 1), SLOW)
       .toBe(true);
     pushStream({ mainBranches: one('fix: from the stream', 'passed') });
-    await expect.poll(text, SLOW).toContain('fix: from the stream');
+    await expect
+      .element(page.getByText('fix: from the stream'), SLOW)
+      .toBeVisible();
     release();
     await new Promise((r) => setTimeout(r, 100));
 
-    expect(text()).toContain('fix: from the stream');
+    await expect.element(page.getByText('fix: from the stream')).toBeVisible();
     expect(text()).not.toContain('fix: stale read');
   });
 });
