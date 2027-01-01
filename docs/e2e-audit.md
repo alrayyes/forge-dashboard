@@ -760,6 +760,10 @@ One ticket per group, each doing moves with its own mutation proof:
   takes a `toBeInViewport` ratio. The logo loads as an image, so the image proxy
   is answered at the browser rather than at `window.fetch`. The app's header and
   footer are no longer around the page.
+- The move of `list-date-columns-root-font-size`: the spec is deleted whole.
+  The tracks at a large root font need only a stand-in server, so all of its
+  cases are in `web/src/lib/page/list-date-columns-root-font-size.component.ts`,
+  which mounts the real page.
 - The move of `pull-request-status-area`: the spec is deleted whole, and no
   component changed. `web/src/lib/page/pull-request-status-area.component.ts`
   holds its tests with their bodies as they were, on the same harness, and finds

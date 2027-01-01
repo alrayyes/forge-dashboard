@@ -923,7 +923,7 @@ func (b *board) applyPoll(c pollRead, at time.Time) effects {
 // of, the open pull requests by key, and each closed one's repository.
 func (b *board) pollAnswers(c pollRead) (repos map[string]struct{}, replaced map[string]PullRequest, closed map[string]string) {
 	repos, replaced, closed = make(map[string]struct{}), make(map[string]PullRequest), make(map[string]string)
-	answeredSince := func(key string) bool { return b.polled[key].seq > c.seq }
+	answeredSince := func(key string) bool { return b.polledSince(key, c.seq) }
 	for _, pr := range c.result.Pulls {
 		if key := pullRequestKey(c.forge, pr.Repo, pr.Number); !answeredSince(key) {
 			repos[pr.Repo], replaced[key] = struct{}{}, pr
@@ -937,6 +937,9 @@ func (b *board) pollAnswers(c pollRead) (repos map[string]struct{}, replaced map
 
 	return repos, replaced, closed
 }
+
+// polledSince says a poll begun after seq has answered for the pull request.
+func (b *board) polledSince(key string, seq uint64) bool { return b.polled[key].seq > seq }
 
 // notePolled records what the poll numbered seq answered for in repo: each
 // closed pull request, and each answered one among prs, the repo's rows after

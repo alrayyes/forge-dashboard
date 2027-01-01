@@ -42,7 +42,11 @@ func TestFactReport_CountsPerForgeAndKindWithTheFieldsThatDiffered(t *testing.T)
 	assert.Equal(t, []FactKindCount{
 		{Forge: ForgeForgejo, Kind: FactPush, Agreed: 1, DifferedFields: []FieldDifference{}},
 		{Forge: ForgeGitHub, Kind: factIssueComment, Agreed: 1, DifferedFields: []FieldDifference{}},
-		{Forge: ForgeGitHub, Kind: FactPush, Agreed: 1, Differed: 2, DifferedFields: []FieldDifference{{"main commit", 2}}},
+		{
+			Forge: ForgeGitHub, Kind: FactPush, Agreed: 1, Differed: 2,
+			DifferedFields:   []FieldDifference{{"main commit", 2}},
+			PullRequestHeads: &FactComparisonCount{Agreed: 1},
+		},
 		{Forge: ForgeGitHub, Kind: FactReview, Differed: 2, DifferedFields: []FieldDifference{{"lastCommentAt", 1}, {"verdict", 1}}},
 	}, a.FactReport().Comparisons)
 }

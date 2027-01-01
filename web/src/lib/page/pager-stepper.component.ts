@@ -11,6 +11,10 @@
 
 import { vi } from 'vitest';
 import { dashboardBody } from '../../../../tests/dashboard-body-helper';
+import {
+  issueDetailsBody,
+  pullRequestDetailsBody,
+} from '../../../../tests/details-body-helper';
 import { fullIssue } from '../../../../tests/full-rows-helper';
 import capabilities from '../../../../tests/generated/forge-capabilities.json';
 import { fullDashboard } from '../pull-dashboard-fixture';
@@ -87,7 +91,37 @@ const forge = {
   capabilities: { ...capabilities.forges.forgejo },
 };
 
+// A row under a resting pointer reads its details after a short dwell, so the
+// boards need an answer for them even where no test opens a dialog.
+const details = pullRequestDetailsBody({
+  description: {
+    text: 'Body.',
+    format: 'markdown',
+    truncated: false,
+    edited: false,
+    reactions: {
+      thumbsUp: { count: 0, logins: [] },
+      thumbsDown: { count: 0, logins: [] },
+    },
+  },
+  comments: [],
+  commentCount: 0,
+  commentsTruncated: false,
+  releaseNotes: null,
+});
+
 async function mock(page: Page) {
+  for (const [endpoint, body] of [
+    ['pull-requests', details],
+    ['issues', issueDetailsBody(details)],
+  ] as const)
+    await page.route(`**/api/v1/${endpoint}/details*`, (route: Route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(body),
+      }),
+    );
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       status: 200,
@@ -106,8 +140,18 @@ async function mock(page: Page) {
 }
 
 const boards = [
-  { name: 'pull requests', path: '/pull-requests.html', id: 'pr-pagination' },
-  { name: 'issues', path: '/issues.html', id: 'issue-pagination' },
+  {
+    name: 'pull requests',
+    path: '/pull-requests.html',
+    id: 'pr-pagination',
+    rows: 'pr-rows',
+  },
+  {
+    name: 'issues',
+    path: '/issues.html',
+    id: 'issue-pagination',
+    rows: 'issue-rows',
+  },
 ];
 
 for (const b of boards) {
@@ -237,6 +281,12 @@ for (const b of boards) {
         await expect(prev).toBeEnabled();
         const last = await new AxeBuilder({ page }).withTags(tags).analyze();
         expect(last.violations, `last page, ${scheme}`).toEqual([]);
+
+        // The last page is shorter, so a row can slide under the resting
+        // pointer and read its details early. Do that here on purpose.
+        const read = page.waitForResponse('**/details*');
+        await page.locator(`#${b.rows} .title`).first().hover();
+        await read;
       }
     });
 
