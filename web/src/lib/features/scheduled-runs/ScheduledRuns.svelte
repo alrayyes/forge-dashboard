@@ -35,7 +35,7 @@ the live control and what it knows of each forge's health.
   import StatusBlock from "#lib/ui/StatusBlock.svelte";
   import { acceptedText } from "#lib/run-workflow.js";
   import { forgeTroubles, unreadSentences } from "./forge-troubles.js";
-  import RunScheduledDialog from "./RunScheduledDialog.svelte";
+  import RunScheduledDialog from "#lib/RunScheduledDialog.svelte";
   import {
     handRunRefusal,
     isHandRunSending,
@@ -43,14 +43,14 @@ the live control and what it knows of each forge's health.
     markHandRunAnswered,
     markHandRunSending,
     markHandRunStarted,
-  } from "./scheduled-hand-run.svelte.js";
+  } from "#lib/scheduled-hand-run.svelte.js";
   import {
     noteScheduledRuns,
     rerunScheduledRun,
     runSignature,
     scheduledRerunOffer,
     scheduledRerunView,
-  } from "./scheduled-rerun.svelte.js";
+  } from "#lib/scheduled-rerun.svelte.js";
   import ScheduledRerunControl from "./ScheduledRerunControl.svelte";
   import { scheduledRunTarget } from "./scheduled-run-checks.js";
   import { scheduleWords } from "./schedule-words.js";

@@ -7,7 +7,7 @@ import Branches from './+page.svelte';
 // is on the way the panel shows the page's skeleton, not nothing.
 
 vi.mock(
-  '#lib/deployments/DeploymentsPanel.svelte',
+  '#lib/features/deployments/DeploymentsPanel.svelte',
   () => new Promise(() => {}),
 );
 

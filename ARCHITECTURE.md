@@ -601,6 +601,13 @@ One Go binary serves all of it. `web/` builds to static files that
   charts, and the counts, age buckets and count links behind them
   (`insights.ts`). The page is `routes/(app)/insights/`, with its component
   tests and the unit tests that need another feature too.
+- **The Branches page's Scheduled runs and Deployments tabs** are
+  `web/src/lib/features/scheduled-runs/` and `web/src/lib/features/deployments/`.
+  The page loads the Deployments panel when its tab is first shown. What "Needs
+  you" shares with them stays in `lib`: `ApprovalAsk.svelte`,
+  `RunScheduledDialog.svelte`, `scheduled-hand-run.svelte.ts` and
+  `scheduled-rerun.svelte.ts`. The test that starts a run by hand on one page
+  and reads it on the other is beside the route.
 - **Settings' Integrations group** is `web/src/lib/features/integrations/`:
   the API tokens card (`IntegrationsSection.svelte`), which the page only shows
   or hides.

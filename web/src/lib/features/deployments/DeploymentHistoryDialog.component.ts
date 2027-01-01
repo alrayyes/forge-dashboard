@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import { dialogAxe } from '../dialogs/dialog-axe';
-import CommitHash from '../ui/CommitHash.svelte';
+import { dialogAxe } from '#lib/dialogs/dialog-axe';
+import CommitHash from '#lib/ui/CommitHash.svelte';
 import DeploymentHistoryDialog from './DeploymentHistoryDialog.svelte';
 import type { DeploymentHistory } from './deployment-history.js';
-import '../../style.css';
+import '../../../style.css';
 
 const signIn = vi.hoisted(() => ({ goToSignIn: vi.fn() }));
 vi.mock('#lib/data/sign-in.js', async (original) => ({

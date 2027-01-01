@@ -8,7 +8,7 @@
     ScheduledRuns,
     scheduleFilterFrom,
     scheduleFilterTo,
-  } from "#lib/scheduled-runs/index.js";
+  } from "#lib/features/scheduled-runs/index.js";
   import Tabs from "#lib/Tabs.svelte";
   import {
     forgeLabelOf,
@@ -1113,15 +1113,15 @@
   // The Deployments tab loads when it is first shown, which keeps it out of the
   // page's first load. No {#await}: it would pull Svelte's await runtime in.
   type Deployments =
-    (typeof import("#lib/deployments/DeploymentsPanel.svelte"))["default"];
+    (typeof import("#lib/features/deployments/index.js"))["DeploymentsPanel"];
   let DeploymentsPanel = $state.raw<Deployments>();
   let deploymentsUnloaded = $state(false);
   $effect(() => {
     if (tab !== "deployments" || DeploymentsPanel) return;
     deploymentsUnloaded = false;
-    import("#lib/deployments/DeploymentsPanel.svelte").then(
+    import("#lib/features/deployments/index.js").then(
       (module) => {
-        DeploymentsPanel = module.default;
+        DeploymentsPanel = module.DeploymentsPanel;
       },
       () => {
         deploymentsUnloaded = true;

@@ -2,7 +2,7 @@
 // reports the run some minutes later, so the page holds the press until then.
 
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
-import type { ScheduledRow } from './scheduled-runs.js';
+import type { ScheduledRow } from '#lib/features/scheduled-runs/index.js';
 
 // How long a start is held when its run never shows.
 const HOLD_MS = 10 * 60 * 1000;

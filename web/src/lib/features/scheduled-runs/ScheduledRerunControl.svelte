@@ -14,7 +14,7 @@ run the server holds the failure of.
     runSignature,
     scheduledRerunOffer,
     scheduledRerunView,
-  } from "./scheduled-rerun.svelte.js";
+  } from "#lib/scheduled-rerun.svelte.js";
 
   let { row, runId, onQueued }: SourceControlProps = $props();
 
