@@ -151,7 +151,6 @@ const singleUserSpecs = [
   '**/behind-fix-button.spec.ts',
   '**/update-branch-on-row.spec.ts',
   '**/bot-row-rebase.spec.ts',
-  '**/bot-rebase-all.spec.ts',
   '**/bot-rebase-all-left-out.spec.ts',
   '**/update-all.spec.ts',
   '**/bulk-actions-header.spec.ts',
