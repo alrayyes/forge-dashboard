@@ -140,7 +140,6 @@ const singleUserSpecs = [
   '**/rerun-all.spec.ts',
   '**/unknown-check-pill.spec.ts',
   '**/main-branch-pill-layout.spec.ts',
-  '**/checking-for-conflicts.spec.ts',
   '**/conflict-not-confirmed-reason.spec.ts',
   '**/print-reason-once.spec.ts',
   '**/conflict-row-warning-only.spec.ts',
