@@ -236,6 +236,7 @@
     waitingSince,
     type OfflineRunner,
   } from "#lib/features/needs-you/index.js";
+  import { BACKGROUND_READ_HEADER } from "#lib/presence-browser.js";
   import {
     createSecretAlerts,
     leakedKeyCount,
@@ -1171,15 +1172,21 @@
   // Scheduled runs aren't in the snapshot, so the page reads them for the
   // count while that tab is shut. Open, the tab reads them and hands them
   // over. Declared after readTab's onMount, so an address naming the tab
-  // doesn't read twice.
+  // doesn't read twice. Marked as the page's own read, which also keeps the
+  // server from asking GitHub for permissions a count doesn't need.
+  const scheduledOpen = $derived(tab === "scheduled");
+  let askedFor = 0;
   $effect(() => {
-    void scheduledReads;
-    if (tab === "scheduled") return;
+    const asked = scheduledReads;
+    if (scheduledOpen) return;
     let left = false;
     const read = async () => {
       try {
         const res = await fetch("/api/v1/scheduled-workflows", {
-          headers: { Accept: "application/json" },
+          headers: {
+            Accept: "application/json",
+            ...BACKGROUND_READ_HEADER,
+          },
         });
         if (!res.ok) return;
         const { workflows } = (await res.json()) as ScheduledRead;
@@ -1188,7 +1195,9 @@
         // The counts stay; opening the tab says what went wrong.
       }
     };
-    read();
+    // A pause holds back every read but one a Refresh asks for.
+    if (asked !== askedFor || !untrack(() => paused)) read();
+    askedFor = asked;
     const stop = pollWhileVisible(() => {
       if (!paused) read();
     });

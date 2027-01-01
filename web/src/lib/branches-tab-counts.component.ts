@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import generated from '../../../tests/generated/forge-capabilities.json';
@@ -58,6 +58,12 @@ const scheduled = {
 // What GET /api/v1/main-branches answers with, once the page asks again.
 let later: unknown;
 
+// The scheduled runs the server lists, and whether each read of them said it
+// was the page's own.
+let listed: object[] = [];
+let reads: boolean[] = [];
+let clock = 0;
+
 function snapshot(status: string, deploying: string) {
   const read = {
     generatedAt: new Date().toISOString(),
@@ -115,12 +121,15 @@ function snapshot(status: string, deploying: string) {
 }
 
 beforeEach(async () => {
-  window.fetch = ((input: RequestInfo | URL) => {
+  listed = [scheduled];
+  reads = [];
+  clock = 0;
+  window.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
-    if (url.includes('/api/v1/scheduled-workflows'))
-      return Promise.resolve(
-        Response.json({ workflows: [scheduled], unread: [] }),
-      );
+    if (url.includes('/api/v1/scheduled-workflows')) {
+      reads.push(new Headers(init?.headers).has('X-Background-Read'));
+      return Promise.resolve(Response.json({ workflows: listed, unread: [] }));
+    }
     if (url.includes('/api/v1/main-branches'))
       return Promise.resolve(Response.json(later));
     return new Promise<Response>(() => {});
@@ -129,6 +138,8 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
+  history.replaceState(history.state, '', location.pathname + location.search);
   window.fetch = realFetch;
   resetDashboardRead();
   localStorage.clear();
@@ -163,4 +174,77 @@ test('the counts follow a later snapshot, and a pass leaves the name alone', asy
 
   await expect.poll(() => tabNames()[0]).toBe('Branches');
   await expect.poll(() => tabNames()[2]).toBe('Deployments 1, 1 queued');
+});
+
+// What the minute poll does.
+function aMinuteLater() {
+  vi.restoreAllMocks();
+  clock += 61_000;
+  const now = Date.now() + clock;
+  vi.spyOn(Date, 'now').mockReturnValue(now);
+  document.dispatchEvent(new Event('visibilitychange'));
+}
+
+async function opened() {
+  snapshot('passed', 'running');
+  const view = await render(Branches, { context });
+  await expect.poll(() => tabNames()[1]).toBe('Scheduled runs 1, 1 failing');
+  return view;
+}
+
+const openTab = async (name: RegExp) => {
+  await page.getByRole('tab', { name }).click();
+  await expect
+    .element(page.getByRole('tab', { name }))
+    .toHaveAttribute('aria-selected', 'true');
+};
+
+test('a minute later the shut tab counts what the server now lists', async () => {
+  await opened();
+
+  listed = [scheduled, { ...scheduled, workflow: 'weekly.yml' }];
+  aMinuteLater();
+
+  await expect.poll(() => tabNames()[1]).toBe('Scheduled runs 2, 2 failing');
+  expect(reads).toEqual([true, true]);
+});
+
+test('nothing is read for the count while paused', async () => {
+  await opened();
+  await page.getByRole('switch', { name: 'Live updates' }).click();
+
+  aMinuteLater();
+  expect(reads).toHaveLength(1);
+
+  // Nor on the way back from the tab, which has handed its rows over.
+  await openTab(/Scheduled runs/);
+  await expect.poll(() => reads.length).toBe(2);
+  await openTab(/Branches/);
+  expect(reads).toHaveLength(2);
+});
+
+test('going between Branches and Deployments reads nothing again', async () => {
+  await opened();
+
+  await openTab(/Deployments/);
+  await openTab(/Branches/);
+
+  expect(reads).toHaveLength(1);
+});
+
+test('an address naming Scheduled runs reads once, and the tab is counted', async () => {
+  history.replaceState(history.state, '', '#scheduled');
+
+  await opened();
+
+  expect(reads).toEqual([false]);
+});
+
+test('nothing is read once the page is gone', async () => {
+  const view = await opened();
+  await view.unmount();
+
+  aMinuteLater();
+
+  expect(reads).toHaveLength(1);
 });
