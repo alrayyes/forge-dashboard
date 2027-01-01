@@ -160,3 +160,38 @@ func withSecond(b board) board {
 func secondRead(seq uint64) pollRead {
 	return recheckPoll(seq, PullRequest{Forge: ForgeGitHub, Repo: "o/a", Number: 2, HeadSHA: "def5678"})
 }
+
+// A change applies to a copy, so the board it was applied to keeps its hold.
+func TestApply_EndingAHoldLeavesTheBoardBeforeItAlone(t *testing.T) {
+	t.Parallel()
+	b := delivered(threadBoard(0), reopened(true))
+	resolved := reopened(true)
+	resolved.fact.Thread = ThreadResolved
+
+	delivered(b, resolved)
+	read, _ := apply(b, threadRead(10), applyNow)
+
+	assert.Equal(t, 1, threads(read))
+}
+
+func TestApply_NoMoreThreadsAreHeldThanTheLimit(t *testing.T) {
+	t.Parallel()
+	b := threadBoard(0)
+	for i := range maxPendingFacts {
+		b.openedThreads[pullRequestKey(ForgeGitHub, "o/other", i+1)] = openedThread{at: applyNow}
+	}
+
+	b = delivered(b, reopened(true))
+
+	assert.Equal(t, 0, threads(b))
+	assert.Len(t, b.openedThreads, maxPendingFacts)
+}
+
+func TestApply_AShownThreadIsForgottenAfterItsLife(t *testing.T) {
+	t.Parallel()
+	b := delivered(threadBoard(0), reopened(true))
+
+	b.pruneShown(applyNow.Add(pendingLife))
+
+	assert.Empty(t, b.openedThreads)
+}
