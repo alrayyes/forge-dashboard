@@ -192,3 +192,78 @@ func TestAggregator_AutoRebase_ARebaseAPersonAskedForIsNotAskedForAgain(t *testi
 	assert.Equal(t, dashboard.PageTurnOn{Waiting: 1}, got)
 	assert.Empty(t, src.comments())
 }
+
+func TestAggregator_TurnOnBotsPage_APersonsPendingRequestIsWaiting(t *testing.T) {
+	t.Parallel()
+	agg, src, clock := onBotsPage(t, onPage(1, byDependabot, withHead("one")))
+	clock.advance(2 * time.Hour)
+	agg.RecordBotRequest(dashboard.ForgeGitHub, "alrayyes/a", 1, dashboard.BotDependabot, dashboard.BotRebase)
+	// Dependabot pushed, so the request is rebasing and still pending.
+	src.result.PullRequests[0].HeadSHA = "two"
+	agg.Refresh(t.Context())
+
+	got := agg.TurnOnBotsPage(t.Context())
+	agg.Refresh(t.Context())
+
+	assert.Equal(t, dashboard.PageTurnOn{Waiting: 1}, got)
+	assert.Len(t, src.comments(), 1)
+}
+
+func TestAggregator_AutoRebase_APersonsExpiredRequestCountsAsAsked(t *testing.T) {
+	t.Parallel()
+	src := newEveryWriter(onPage(1, byDependabot))
+	clock := &testClock{at: askedAt}
+	agg := dashboard.NewAggregator([]dashboard.Source{src}, dashboard.WithClock(clock.now))
+	lister := &fakeAutoUpdateBranchLister{}
+	agg.EnableAutoUpdateBranch(lister)
+	agg.Refresh(t.Context())
+	agg.RecordBotRequest(dashboard.ForgeGitHub, "alrayyes/a", 1, dashboard.BotDependabot, dashboard.BotRebase)
+	lister.page = dashboard.PageAutoUpdate{Bots: true}
+
+	// Expired after ten minutes, then dropped from the row altogether.
+	for _, wait := range []time.Duration{11 * time.Minute, 2 * time.Hour} {
+		clock.advance(wait)
+		agg.Refresh(t.Context())
+		agg.Refresh(t.Context())
+	}
+
+	assert.Empty(t, src.comments())
+	assert.Nil(t, askedTime(t, agg), "the pass asked for nothing")
+	assert.Equal(t, dashboard.PageTurnOn{Asked: 1}, agg.TurnOnBotsPage(t.Context()))
+	require.Eventually(t, func() bool { return len(src.comments()) == 1 }, time.Second, 5*time.Millisecond)
+}
+
+func TestAggregator_TurnOnBotsPage_AsksAgainAtOnceAfterAPushLeftItBehind(t *testing.T) {
+	t.Parallel()
+	agg, src, clock := onBotsPage(t, onPage(1, byDependabot, withHead("one")))
+	clock.advance(time.Minute)
+	src.result.PullRequests[0].HeadSHA = "two"
+	agg.Refresh(t.Context())
+	require.Len(t, src.comments(), 1, "a refresh never asks twice")
+
+	got := agg.TurnOnBotsPage(t.Context())
+
+	assert.Equal(t, dashboard.PageTurnOn{Asked: 1}, got)
+	require.Eventually(t, func() bool {
+		at := agg.Get().PullRequests[0].AutoRebaseRequestedAt
+
+		return at != nil && at.Equal(askedAt.Add(time.Minute))
+	}, time.Second, 5*time.Millisecond)
+	assert.Equal(t, []string{rebaseFirst, rebaseFirst}, src.comments())
+}
+
+func TestAggregator_TurnOnBotsPage_ARecreateThePassSentIsWaiting(t *testing.T) {
+	t.Parallel()
+	agg, src, _ := onBotsPage(t, onPage(1, byDependabot, withHead("one")))
+	src.result.PullRequests[0].HeadSHA = "two"
+	src.result.PullRequests[0].CI = dashboard.CIFailure
+	agg.Refresh(t.Context())
+	require.Len(t, src.comments(), 2)
+
+	got := agg.TurnOnBotsPage(t.Context())
+	agg.Refresh(t.Context())
+
+	assert.Equal(t, dashboard.PageTurnOn{Waiting: 1}, got)
+	assert.Len(t, src.comments(), 2)
+	assert.Nil(t, askedTime(t, agg), "a recreate is not a rebase request")
+}

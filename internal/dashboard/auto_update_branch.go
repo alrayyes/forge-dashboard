@@ -648,7 +648,11 @@ func (a *Aggregator) recreateDependabotPR(ctx context.Context, pr PullRequest) {
 	a.recordBotCommand(ctx, pr, "recreate", err)
 	if err != nil {
 		slog.Warn("auto-update-branch: dependabot recreate failed", "forge", pr.Forge, "repo", pr.Repo, "number", pr.Number, "error", err)
+
+		return
 	}
+	a.noteAsked(pr)
+	a.republishPullRequest(pr)
 }
 
 // recordBotCommand records a Dependabot command sent by the auto-update pass.
