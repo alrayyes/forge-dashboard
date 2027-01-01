@@ -1,12 +1,89 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { pushChecks, serveChecks } from './checks-feed-helper';
+import {
+  allowedActionsFixture,
+  outputFor,
+  type StandInPR,
+} from '../../../tests/allowed-actions-stand-in';
+import {
+  pushChecks as pushFeed,
+  serveChecks as serveFeed,
+} from '../../../tests/checks-feed-helper';
+import { dashboardBody } from '../../../tests/dashboard-body-helper';
 import {
   issueDetailsBody,
   pullRequestDetailsBody,
-} from './details-body-helper';
-import { fullDashboard, fullPullRequest } from './server-fields-helper';
-import { test } from './server-fixture';
+} from '../../../tests/details-body-helper';
+import { fullIssue, fullPullRequest } from '../../../tests/full-rows-helper';
+import generated from '../../../tests/generated/forge-capabilities.json';
+import {
+  AxeBuilder,
+  expect,
+  onHarness,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+import { fullDashboard } from './pull-dashboard-fixture';
+
+// Moved whole from tests/linked-pill-progress.spec.ts (#5931): the real page is mounted over
+// a stand-in server.
+
+const table = generated as { forges: Record<string, object> };
+const health = (forge: 'github' | 'forgejo') => ({
+  forge,
+  reachable: true,
+  repoCount: 1,
+  capabilities: { ...table.forges[forge] },
+});
+
+// What the server adds to a row, as the e2e fixtures' stand-in did on the
+// spec's mocked snapshot. What the row states wins.
+const answered = <T extends object>(row: T) => {
+  const answer = outputFor(allowedActionsFixture, row as unknown as StandInPR);
+  return fullPullRequest({
+    allowedActions: answer.allowedActions,
+    status: answer.status,
+    kind: answer.kind,
+    ...(row as T & { ci: string }),
+    outOfDate: answer.outOfDate,
+  });
+};
+
+// The stream never connects, as the spec's aborted request never did.
+class DeadSource extends EventTarget {
+  readyState = 2;
+  onerror: ((e: Event) => void) | null = null;
+  constructor() {
+    super();
+    queueMicrotask(() => {
+      const failed = new Event('error');
+      this.onerror?.(failed);
+      this.dispatchEvent(failed);
+    });
+  }
+  close() {}
+}
+
+// As tests/server-fixture.ts does (a reader who left the filters open), and
+// with the app layout's `.wrap` around the page, which sets its width.
+async function visit(page: Page, path: string) {
+  window.EventSource = DeadSource as unknown as typeof EventSource;
+  localStorage.setItem('forge-board-filters-open', 'yes');
+  // As tests/fixtures.ts does: these tests read the Related section's pills.
+  localStorage.setItem('related-band-open', 'true');
+  document.documentElement.setAttribute('data-filters-open', '');
+  await page.goto(path);
+  document.querySelector('body > main')?.classList.add('wrap');
+}
+
+// The harness picks the page from the path alone, so the query the page reads
+// is put on the address first.
+async function visitQuery(page: Page, path: string, query: string) {
+  history.replaceState(history.state, '', query);
+  await visit(page, path);
+}
+
+const serveChecks = onHarness(serveFeed);
+const pushChecks = onHarness(pushFeed);
 
 // A linked pull request's pipeline on an issue row is a glyph in its state's
 // colour with the state in hidden text, not the full pill with its count and
@@ -52,7 +129,7 @@ const issue = (number: number, linkedPullRequests: unknown[]) => ({
 });
 
 const pullRequest = (number: number, ci: string, checks?: object) =>
-  fullPullRequest({
+  answered({
     forge: 'github',
     repo: REPO,
     number,
@@ -94,14 +171,25 @@ const issueDetails = issueDetailsBody({
   commentsTruncated: false,
 });
 
+// The whole dashboard body around the rows.
+const board = (
+  prs: ReturnType<typeof pullRequest>[],
+  issues: ReturnType<typeof issue>[],
+) =>
+  dashboardBody({
+    ...fullDashboard([]),
+    forges: [health('github')],
+    pullRequests: prs,
+    issues: issues.map((i) => fullIssue(i)),
+  });
+
 async function mockBoard(page: Page) {
-  await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify(
-        fullDashboard(
+        board(
           [
             pullRequest(12, 'pending', CHECKS),
             pullRequest(13, 'none'),
@@ -139,13 +227,16 @@ for (const [width, scheme] of [390, 768, 1280].flatMap((w) =>
   (['light', 'dark'] as const).map((c) => [w, c] as const),
 )) {
   test.describe(`at ${width}px, ${scheme}`, () => {
-    test.use({ viewport: { width, height: 900 }, colorScheme: scheme });
+    test.beforeEach(async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ colorScheme: scheme });
+    });
 
     test('the issue dialog draws the pill of its pull request the same', async ({
       page,
     }) => {
       await mockBoard(page);
-      await page.goto(`/issues.html?issue=github/${REPO}/1`);
+      await visitQuery(page, '/issues.html', `?issue=github/${REPO}/1`);
       const dialog = page.getByRole('dialog', { name: /^Issue details/ });
       const pill = dialog.locator('.linked-pr .ci-pill').first();
       await expect(
@@ -165,7 +256,7 @@ for (const [width, scheme] of [390, 768, 1280].flatMap((w) =>
       page,
     }) => {
       await mockBoard(page);
-      await page.goto(`/pull-requests.html?pr=github/${REPO}/12`);
+      await visitQuery(page, '/pull-requests.html', `?pr=github/${REPO}/12`);
       const dialog = page.getByRole('dialog', {
         name: /^Pull request details/,
       });
@@ -205,7 +296,7 @@ for (const [width, scheme] of [390, 768, 1280].flatMap((w) =>
         job('d', 'queued'),
       ]);
       await mockBoard(page);
-      await page.goto('/issues.html');
+      await visit(page, '/issues.html');
       const word = issuePill(page, 1).locator('.sr-only');
       await expect(word).toHaveText('Running');
       // The snapshot says Running before the page has watched the pull
@@ -227,7 +318,7 @@ for (const [width, scheme] of [390, 768, 1280].flatMap((w) =>
       page,
     }) => {
       await mockBoard(page);
-      await page.goto('/issues.html');
+      await visit(page, '/issues.html');
       await expect(issuePill(page, 1)).toBeVisible();
       const over = await page.evaluate(
         () => document.documentElement.scrollWidth > window.innerWidth,

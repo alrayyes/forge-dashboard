@@ -294,7 +294,6 @@ const singleUserSpecs = [
   '**/refs-issues-filter.spec.ts',
   '**/mentioned-tickets.spec.ts',
   '**/linked-pull-requests.spec.ts',
-  '**/linked-pill-progress.spec.ts',
   '**/pull-request-reopen.spec.ts',
   '**/transient-failure-clears.spec.ts',
   '**/ambiguous-action-outcome.spec.ts',
