@@ -1,4 +1,4 @@
-import type { ActionName } from './allowed-actions';
+import type { ActionName } from '../../allowed-actions';
 
 // The order of the details dialog's footer (#943): the action the server
 // marked primary first, the other named actions in the order given, the row's

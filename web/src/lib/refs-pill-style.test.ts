@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 // A refs or mention pill is drawn like a closing one and says the difference
 // in words (#5073): no stylesheet rule may restyle it by relation.
 
-const sources = ['../style.css', './RelatedBand.svelte'];
+const sources = ['../style.css', './features/details/RelatedBand.svelte'];
 
 describe('refs and mention pills', () => {
   for (const source of sources) {

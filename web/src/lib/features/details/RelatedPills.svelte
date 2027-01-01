@@ -6,10 +6,14 @@
 
 <script lang="ts">
   import { flushSync, untrack } from "svelte";
-  import { focusPill } from "./pill-tip.js";
-  import { foldSplit, foldToggleName, foldToggleText } from "./related-band.js";
-  import ItemPill from "./ui/ItemPill.svelte";
-  import type { PillFold } from "./ui/pill-model.js";
+  import { focusPill } from "../../pill-tip.js";
+  import {
+    foldSplit,
+    foldToggleName,
+    foldToggleText,
+  } from "../../related-band.js";
+  import ItemPill from "../../ui/ItemPill.svelte";
+  import type { PillFold } from "../../ui/pill-model.js";
 
   // One row of the band. The band mounts it afresh for another set of pills;
   // while the set is the same, a new draw only writes the pills.

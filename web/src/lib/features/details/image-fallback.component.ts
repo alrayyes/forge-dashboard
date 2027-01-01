@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
+import { imageSourceFor } from '../../image-source';
+import { renderMarkdown } from '../../markdown';
 import { imageFallback } from './image-fallback';
-import { imageSourceFor } from './image-source';
-import { renderMarkdown } from './markdown';
 
 // Issue 5240.
 // The page asks the server for every embedded image and no longer decides

@@ -21,7 +21,6 @@ import type {
   FailureDetails,
   FeedbackStore,
 } from '#lib/feedback.js';
-import { footerOrder } from '#lib/footer-order.js';
 import { forgeLabelOf } from '#lib/forges.js';
 import type { StateMenu } from '#lib/issue-dialog-actions.js';
 import type PullRequestDetailsDialog from '#lib/PullRequestDetailsDialog.svelte';
@@ -34,6 +33,7 @@ import { buttonEl, el, markPending } from '#lib/ui/dom.js';
 import { menuFromCells } from './actions-menu.js';
 import { CLOSED_AUTO_MERGE, reopenButtonId } from './dialog-values.js';
 import { holdFooterFocus } from './footer-focus.js';
+import { footerOrder } from './footer-order.js';
 import {
   BLANK_COMMENT,
   composer,

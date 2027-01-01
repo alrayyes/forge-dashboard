@@ -47,10 +47,7 @@ import type {
   DetailsChrome,
   DetailsStatus,
 } from '#lib/PullRequestDetailsDialog.svelte';
-import { createPopupLinks, type PopupLinks } from '#lib/popup-links.js';
 import { rateLimitReasonText } from '#lib/rate-limit.js';
-import { createReferencePrefetcher } from '#lib/reference-prefetch.js';
-import { probeReference } from '#lib/reference-probe.js';
 import { relatedBandData } from '#lib/related-band.js';
 import { drawnFallback } from '#lib/ui/dom.js';
 import {
@@ -62,7 +59,10 @@ import {
   type ReadOnlyPull,
 } from './dialog-values.js';
 import { createIssueHeader } from './issue-header.js';
+import { createPopupLinks, type PopupLinks } from './popup-links.js';
 import { createPullRelated } from './pull-related.js';
+import { createReferencePrefetcher } from './reference-prefetch.js';
+import { probeReference } from './reference-probe.js';
 
 type References = Parameters<typeof outgoingRows>[0];
 

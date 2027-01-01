@@ -1,4 +1,4 @@
-import { detailsUrl } from './details-cache.js';
+import { detailsUrl } from '../../details-cache.js';
 
 // How long the forge gets to answer before the reader is sent to it instead.
 const PROBE_TIMEOUT_MS = 8000;
