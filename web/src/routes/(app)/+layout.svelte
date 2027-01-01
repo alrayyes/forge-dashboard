@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Retyped, Schema } from "#lib/data/api.js";
-  import { onDestroy, onMount } from "svelte";
+  import { onDestroy, onMount, setContext } from "svelte";
   import { browser } from "$app/env";
   import { afterNavigate, beforeNavigate } from "$app/navigation";
   import { createStallGuard } from "#lib/shell/stalled-navigation.js";
@@ -32,11 +32,15 @@
     navLinkShown,
     releasesLinkShown,
   } from "#lib/shell/nav-link-shown.js";
-  import type { ServerCounts } from "#lib/nav-counts.svelte.js";
+  import type { ServerCounts, TabCountDraw } from "#lib/nav-counts.svelte.js";
   import { keptSnapshot } from "#lib/kept-snapshot.svelte.js";
   import type { CountedPullRequest } from "#lib/nav-counts-live.js";
   import type { MainBranches } from "#lib/main-branches.js";
-  import { headerLabel, headerTitle } from "#lib/shell/nav-labels.js";
+  import {
+    headerLabel,
+    headerTitle,
+    viewTabName,
+  } from "#lib/shell/nav-labels.js";
   import { adviseReadIntervalMs } from "#lib/read-interval.js";
   import {
     BACKGROUND_READ_HEADER,
@@ -66,6 +70,11 @@
   } from "#lib/session-state.svelte.js";
 
   let { children } = $props();
+
+  // A page's tabs draw their counts as the menu does (#9375). Handed down
+  // rather than imported by Tabs, which would move the menu's code out of this
+  // chunk and add a script to every page's first load.
+  setContext<TabCountDraw>("tab-counts", { Pills: NavPills, viewTabName });
 
   let changesShown = $state(false);
   // Each poll makes a new state. Taking the two releases out as strings keeps

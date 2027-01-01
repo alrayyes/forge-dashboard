@@ -13,6 +13,8 @@ export type PillKind =
   | 'running'
   | 'queued'
   | 'awaiting'
+  | 'missed'
+  | 'turnedOff'
   | 'unknown'
   | 'none'
   | 'noChecks';
@@ -52,6 +54,13 @@ export function pillParts(
       kind: 'awaiting' as const,
       n: count.awaitingApproval ?? 0,
       words: 'waiting for approval',
+    },
+    // The two the Scheduled runs tab adds (#9375), as its rows say them.
+    { kind: 'missed' as const, n: count.missed ?? 0, words: 'missed' },
+    {
+      kind: 'turnedOff' as const,
+      n: count.turnedOff ?? 0,
+      words: 'turned off',
     },
     { kind: 'unknown' as const, n: count.unknown ?? 0, words: 'unknown' },
     {
@@ -141,6 +150,14 @@ export function headerLabel(name: string, count: Count): string {
 export function tabLabel(short: string, count: Count): string {
   if (!count || count.total === 0) return short;
   return `${drawn(count)} ${short}${states(count)}`;
+}
+
+// A tab of the Branches page (#9375): its word, then the numbers, drawn with no
+// total, then the same counts in words. The name holds what is on screen.
+export function viewTabName(name: string, count: Count): string {
+  if (!count) return name;
+  const numbers = pillParts(count).map((p) => p.n);
+  return `${name} ${numbers.join(' ')}${states(count)}`;
 }
 
 // The tooltip on a header icon: the name without the drawn numbers, then the

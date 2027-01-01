@@ -422,6 +422,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'understand',
   },
   {
+    slug: 'read-the-counts-on-the-branches-tabs',
+    title: 'Read the counts on the Branches tabs',
+    description: 'What the icons and numbers on each tab stand for.',
+    group: 'understand',
+  },
+  {
     slug: 'read-the-scheduled-runs-tab',
     title: 'Read the Scheduled runs tab',
     description: 'Every scheduled workflow, its last run and its next one.',

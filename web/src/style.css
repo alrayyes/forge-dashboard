@@ -630,13 +630,20 @@ header,
 .nav-awaiting {
   color: var(--warning);
 }
+/* Scheduled runs that missed a run or were turned off for inactivity (#9375):
+   the warning ink their rows use, each with its own glyph. */
+.nav-missed,
+.nav-turnedOff {
+  color: var(--warning);
+}
 .nav-passed {
   color: var(--good);
 }
 .nav-queued {
   color: var(--queued);
 }
-.nav-queued svg {
+.nav-queued svg,
+.nav-missed svg {
   width: 11px;
   height: 11px;
   fill: none;

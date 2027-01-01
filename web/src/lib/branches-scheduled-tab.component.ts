@@ -156,12 +156,12 @@ const rows = () =>
     s.textContent?.trim(),
   );
 
-test('Branches opens first, and Scheduled runs is read only when opened', async () => {
+test('Branches opens first, and Scheduled runs is read for its count', async () => {
   await render(Branches);
 
   await expect.poll(() => selected()?.trim()).toBe('Branches');
   await expect.poll(() => document.title).toBe('Main branches — Forge Board');
-  expect(scheduledReads).toBe(0);
+  await expect.poll(() => scheduledReads).toBe(1);
 
   await tab('Scheduled runs').click();
 
