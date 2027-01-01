@@ -42,7 +42,6 @@ export {
   type SignInForge,
   signInErrorMessage,
 } from './login-oauth.js';
-export { default as NoForgeConnected } from './NoForgeConnected.svelte';
 export { default as RevokeWarning } from './RevokeWarning.svelte';
 export {
   APP_CREATION_ERRORS,
@@ -78,17 +77,6 @@ export {
 } from './sign-in-fixture.js';
 export { startSignIn } from './start.js';
 export { FORGE_NAMES, type Forge, warnForgejoChoices } from './state.js';
-export {
-  acceptHref,
-  accountFor,
-  dialogNote,
-  dismissedNotices,
-  dismissNotice,
-  noticeKey,
-  permissionsIntro,
-  readUnaccepted,
-  type UnacceptedAccount,
-} from './unaccepted-permissions.js';
 export { default as WarningNote } from './WarningNote.svelte';
 export {
   assertionCredentialToJSON,

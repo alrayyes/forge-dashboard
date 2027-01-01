@@ -6,11 +6,11 @@
 // startDashboard (#6994).
 
 import type { ClosingIssue } from '#lib/closing-issues.js';
+import { datedBy } from '#lib/data/activity.js';
 import { detailsPrefetcher } from '#lib/details-cache.js';
 import {
   createFooterButtons,
   createRowCells,
-  datedBy,
   mergePhaseReaders,
   relativeTime,
 } from '#lib/features/rows/index.js';

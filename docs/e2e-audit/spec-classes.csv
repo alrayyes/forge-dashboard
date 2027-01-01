@@ -4,7 +4,7 @@ account-picture.spec.ts,4.803,1,1,A,web/src/lib/features/connections/account.tes
 account.spec.ts,16.533,17,4,C,web/src/lib/features/connections/account.test.ts;web/src/lib/shell/account.test.ts,12.6
 actions-dialog-helper.spec.ts,3.922,4,3,A,,1.0
 actions-menu-narrow.spec.ts,4.27,2,2,A,web/src/lib/features/details/actions-menu.test.ts,0.0
-activity-cell.spec.ts,3.339,2,1,A,web/src/lib/features/rows/activity.test.ts;web/src/lib/features/rows/activity-cell.component.ts (proven),1.7
+activity-cell.spec.ts,3.339,2,1,A,web/src/lib/data/activity.test.ts;web/src/lib/features/rows/activity-cell.component.ts (proven),1.7
 address-open-focus.spec.ts,2.206,2,2,A,,0.0
 advisories-dialog-cached-list.spec.ts,3.413,2,0,C,web/src/lib/advisories-dialog.test.ts;web/src/lib/AdvisoriesDialog.component.ts (proven),3.4
 ambiguous-action-outcome.spec.ts,10.916,7,4,A,,4.7
@@ -221,7 +221,7 @@ placeholder-contrast.spec.ts,2.778,2,2,A,web/src/lib/placeholder-contrast.test.t
 polling-only.spec.ts,11.125,14,5,C,web/src/lib/polling-only.test.ts,7.2
 popup-focus-fallback-sites.spec.ts,4.289,7,0,C,,4.3
 pr-author-avatar.spec.ts,5.956,13,7,A,,2.7
-pr-details-description-scroll.spec.ts,21.686,5,5,A,,0.0
+pr-details-description-scroll.spec.ts,21.686,4,4,A,,0.0
 pr-details-dialog.spec.ts,1.39,2,0,C,web/src/lib/pr-details-dialog.component.ts (proven),1.4
 pr-details-images.spec.ts,22.962,11,11,A,,0.0
 pr-details-restart-retry.spec.ts,8.181,1,1,A,,0.0
@@ -250,7 +250,6 @@ quiet-restart.spec.ts,3.013,4,0,C,,3.0
 rate-limit-actions.spec.ts,0.847,1,0,C,web/src/lib/rate-limit.test.ts,0.8
 rate-limit-readonly.spec.ts,11.712,12,5,C,web/src/lib/rate-limit.test.ts,6.8
 rechecking-pill.spec.ts,10.317,6,5,A,,1.7
-redundant-row-fields.spec.ts,23.908,14,9,A,,8.5
 reference-links-open-dialog.spec.ts,12.36,12,10,A,web/src/lib/reference-links.test.ts,2.1
 reference-to-pull-request.spec.ts,15.597,19,8,C,,9.0
 refresh-interval.spec.ts,1.215,3,1,C,,0.8
@@ -273,7 +272,6 @@ root-font-size.spec.ts,17.045,7,7,A,,0.0
 route-teardown.spec.ts,0.223,1,1,A,,0.0
 row-action-left-edge.spec.ts,3.839,2,2,A,,0.0
 row-auto-update-reason.spec.ts,,4,2,A,,0.0
-row-auto-update-switch.spec.ts,22.302,11,8,A,,6.1
 row-feedback-persistence.spec.ts,1.993,2,0,C,,2.0
 row-layout-fractional-width.spec.ts,3.378,3,2,A,,1.1
 row-motion.spec.ts,10.38,3,3,A,web/src/lib/features/rows/row-motion.test.ts,0.0
@@ -296,7 +294,6 @@ settings-counts-after-save.spec.ts,13.395,6,2,C,,8.9
 settings-field-errors.spec.ts,1.171,3,2,B,,0.4
 settings-github-app-create.spec.ts,5.841,3,3,A,,0.0
 settings-github-app-replace.spec.ts,3.8,2,2,A,,0.0
-settings-github-app.spec.ts,29.389,10,8,A,,5.9
 settings-groups.spec.ts,41.229,9,7,A,web/src/lib/settings-groups.test.ts,9.2
 settings-ignore-counts.spec.ts,4.144,8,2,C,,3.1
 settings-leave.spec.ts,1.192,2,0,C,web/src/lib/settings-leave.test.ts,1.2

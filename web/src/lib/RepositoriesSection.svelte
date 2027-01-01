@@ -2,14 +2,14 @@
   import { fromAction } from "svelte/attachments";
   import type { Schema } from "#lib/data/api.js";
   import { onMount, tick, untrack } from "svelte";
-  import { ClearFiltersButton } from "#lib/features/filters/index.js";
+  import ClearFiltersButton from "#lib/ui/ClearFiltersButton.svelte";
   import { dashboardRead } from "./dashboard-read.svelte.js";
   import FilterGroup from "./FilterGroup.svelte";
   import FilterPill from "./FilterPill.svelte";
   import FirstRefreshStatus from "./FirstRefreshStatus.svelte";
   import InfoButton from "./InfoButton.svelte";
   import ListSkeleton from "./ListSkeleton.svelte";
-  import { NoForgeConnected } from "#lib/features/connections/index.js";
+  import NoForgeConnected from "#lib/ui/NoForgeConnected.svelte";
   import PollingOnlyNotice from "./PollingOnlyNotice.svelte";
   import ReadFailureAlert from "./ReadFailureAlert.svelte";
   import RepoControlIcon from "./RepoControlIcon.svelte";

@@ -1,8 +1,8 @@
+import { sharedChoice } from '#lib/data/shared-choice.js';
 import type { FilterRow } from './data/filterable-item.js';
 import {
   MILESTONE_CONFIG,
   milestoneChoices,
-  sharedChoice,
 } from './features/filters/index.js';
 import {
   authorChoices,

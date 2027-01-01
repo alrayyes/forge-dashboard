@@ -1,6 +1,14 @@
 // What the phone's chips say about the filters in effect, and what pressing one
 // clears (#828). The controls are the page's, so it hands over how to clear each.
 
+import {
+  effectivePill,
+  PILL_GROUP_LABELS,
+  PILL_GROUP_NAMES,
+  type PillGroup,
+  pillLabel,
+} from '#lib/data/pill-groups.js';
+import type { SharedFilterState } from '#lib/data/shared-filter-state.js';
 import { type RefsChoice, refsChoiceLabel } from '../../data/row-matching.js';
 import {
   choiceText,
@@ -13,14 +21,6 @@ import {
 import { milestoneName } from './milestone-pick.js';
 import { needsAnswer } from './needs.js';
 import { pickGroup, refsKey } from './offers.js';
-import {
-  effectivePill,
-  PILL_GROUP_LABELS,
-  PILL_GROUP_NAMES,
-  type PillGroup,
-  pillLabel,
-} from './pill-groups.js';
-import type { SharedFilterState } from './shared-filter-state.js';
 
 export type FilterChip = {
   label: string;

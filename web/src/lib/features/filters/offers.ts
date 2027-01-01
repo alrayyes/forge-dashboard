@@ -1,6 +1,13 @@
 // What the filter bar offers: the choices each control lists, and which
 // controls are worth drawing over the rows in view (#5182).
 
+import {
+  effectiveForge,
+  type PillGroup,
+  pillGroupOf,
+} from '#lib/data/pill-groups.js';
+import { choiceGroup, sharedChoice } from '#lib/data/shared-choice.js';
+import type { SharedFilterState } from '#lib/data/shared-filter-state.js';
 import type { FilterRow } from '../../data/filterable-item.js';
 import { repoKey } from '../../data/repo-ref.js';
 import {
@@ -14,9 +21,6 @@ import { type PickChoice, parsePick } from '../../label-filter.js';
 import { setPicked } from '../../pill-radio.js';
 import { minutesAgo, optionPool } from './matching.js';
 import { needsKnowledge } from './needs.js';
-import { effectiveForge, type PillGroup, pillGroupOf } from './pill-groups.js';
-import { choiceGroup, sharedChoice } from './shared-choice.js';
-import type { SharedFilterState } from './shared-filter-state.js';
 
 // What a filter key is called on the page.
 export const FILTER_NAMES: Record<string, string> = {

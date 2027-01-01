@@ -3,7 +3,7 @@ import {
   effectiveZone,
   formatterFor,
   tickingNow,
-} from '../../time.svelte.js';
+} from '#lib/time.svelte.js';
 
 export type DueChip = { label: string; overdue: boolean };
 

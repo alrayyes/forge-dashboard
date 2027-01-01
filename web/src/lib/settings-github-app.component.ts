@@ -1,14 +1,106 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page } from '@playwright/test';
-import { test } from './server-fixture';
-
 // The GitHub App section of Settings -> Connections (#5341). What it says and
-// sends is web/src/lib/features/connections/github-app.component.ts; here it is
-// the real page around it, axe, and the phone layout. The test server has no
-// app, so the app routes are answered here.
+// sends is features/connections/github-app.component.ts; here it is the real Settings page inside
+// the real layout, with the app's styles, over a stand-in server: the page
+// around the card, axe, and the phone layout.
+//
+// Moved from tests/settings-github-app.spec.ts (#5931). The harness gives the
+// test bodies the part of Playwright's API they were written in.
+// https://github.com/alrayyes/forge-dashboard/issues/5341
 
-test.afterEach(async ({ page }) => {
-  await page.unrouteAll({ behavior: 'wait' });
+import { type Component, createRawSnippet, mount, unmount } from 'svelte';
+import { beforeEach, vi } from 'vitest';
+import { render } from 'vitest-browser-svelte';
+import { resetDashboardRead } from '#lib/dashboard-read.svelte.js';
+import { firstRefresh } from '#lib/first-refresh.svelte.js';
+import {
+  AxeBuilder,
+  expect,
+  page as harness,
+  type Page,
+  test,
+} from '#lib/pipeline-run-output-harness.js';
+import { fullDashboard } from '#lib/pull-dashboard-fixture.js';
+import { body as releasesBody } from '#lib/releases-fixture.js';
+import FIXTURE from '#lib/settings-page.fixture.json';
+import { setTimezoneSetting } from '#lib/time.svelte.js';
+import {
+  settingsBody,
+  settingsSummaryBody,
+} from '../../../tests/settings-body-helper';
+import Layout from '../routes/(app)/+layout.svelte';
+import Settings from '../routes/(app)/settings/+page.svelte';
+
+// What the layout and the page's other cards ask for, as a fresh server
+// answers it. A test's own route is newer, so it wins.
+const answers: Record<string, unknown> = {
+  ...FIXTURE.answers,
+  '/api/v1/settings': settingsBody(FIXTURE.answers['/api/v1/settings']),
+  '/api/v1/setup': {
+    ...FIXTURE.answers['/api/v1/setup'],
+    forgejo: { ...FIXTURE.answers['/api/v1/setup'].forgejo, clientId: '' },
+  },
+  '/api/v1/tokens': [],
+  '/api/version': { version: 'dev', apiVersion: 'v1' },
+  '/api/v1/settings/theme': { theme: '' },
+  '/api/v1/settings/summary': settingsSummaryBody({}),
+  '/api/v1/presence': { heartbeatSeconds: 60, idleAfterSeconds: 180 },
+  '/api/v1/forge-notifications': {
+    forgejo: 'off',
+    notifications: [],
+  },
+  '/api/v1/releases': releasesBody([]),
+};
+
+// What a page load does: Settings inside the layout, at the address's hash.
+async function load(address: string) {
+  const [, hash] = address.split('#');
+  resetDashboardRead();
+  firstRefresh.done = undefined;
+  firstRefresh.settled = false;
+  history.replaceState(history.state, '', `#${hash}`);
+  const screenPage = Settings as Component;
+  await render(Layout, {
+    children: createRawSnippet(() => ({
+      render: () => '<div></div>',
+      setup: (target) => {
+        const app = mount(screenPage, { target });
+        return () => {
+          void unmount(app);
+        };
+      },
+    })),
+  });
+  await document.fonts.ready;
+}
+
+beforeEach(async () => {
+  setTimezoneSetting('');
+  // The live stream never connects.
+  vi.stubGlobal(
+    'EventSource',
+    class {
+      readyState = 0;
+      addEventListener() {}
+      removeEventListener() {}
+      close() {}
+    },
+  );
+  await harness.route(
+    (url) => url.pathname === '/api/v1/dashboard',
+    (route) => route.fulfill({ json: fullDashboard([]) }),
+  );
+  await harness.route(
+    (url) => url.pathname in answers,
+    (route) =>
+      route.fulfill({
+        json: answers[new URL(route.request().url()).pathname],
+      }),
+  );
+});
+
+// The harness's test, whose page loads Settings inside the layout.
+test.beforeEach(async ({ page }) => {
+  page.goto = load;
 });
 
 const saved = {
@@ -213,9 +305,15 @@ for (const [width, scheme] of [
       },
     });
     const sent: unknown[] = [];
-    page.on('request', (request) => {
-      if (request.method() === 'PUT') sent.push(request.postDataJSON());
-    });
+    // Newer than answerApp's route, so it sees each request first.
+    await page.route(
+      (url) => url.pathname === '/api/v1/connections/github/app',
+      (route) => {
+        if (route.request().method() === 'PUT')
+          sent.push(route.request().postDataJSON());
+        return route.fallback();
+      },
+    );
     await page.goto('/settings.html#connections');
 
     const section = page.locator('.github-app');
@@ -323,12 +421,12 @@ for (const [width, scheme] of [
         },
       ],
     };
-    const put: string[] = [];
+    const put: unknown[] = [];
     await page.route(
       (url) => url.pathname === '/api/v1/connections/github/app',
       (route) => {
         if (route.request().method() === 'PUT') {
-          put.push(route.request().postData() ?? '');
+          put.push(route.request().postDataJSON());
           return route.fulfill({
             json: {
               status: status({ app: { ...saved, webhook: 'set' } }),
@@ -389,7 +487,7 @@ for (const [width, scheme] of [
       );
     await section.getByRole('button', { name: 'Save GitHub App' }).click();
     await expect(section.getByText(/Instant updates are on/)).toBeVisible();
-    expect(JSON.parse(put[0] ?? '{}')).toMatchObject({
+    expect(put[0]).toMatchObject({
       appId: 42,
       webhook: true,
     });

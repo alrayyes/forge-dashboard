@@ -1,16 +1,17 @@
 // What is drawn around the lists for the filters that are on: the Clear
 // button, the chips, the phone sheet's counts, the empty state and the note
 // for saved picks this page does not offer (#828, #1620).
+
+import type { SharedFilterState } from '#lib/data/shared-filter-state.js';
 import type { PickKey, SharedPicks } from '#lib/shared-picks.js';
+import { createFilterSheet } from '#lib/ui/filter-sheet.js';
 import {
   activeFilterChips,
   chipsSignature,
   type FilterChip,
 } from './active-filters.js';
 import { clearSegment, clearSelect, selectText } from './bar-dom.js';
-import { createFilterSheet } from './filter-sheet.js';
 import { type HeldPick, heldPicks } from './persistence.js';
-import type { SharedFilterState } from './shared-filter-state.js';
 
 export type FilterChromePage = {
   sharedState: SharedFilterState;

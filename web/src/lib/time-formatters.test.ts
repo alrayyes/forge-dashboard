@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
-import { dueChip } from './features/rows/index.js';
+import { dueChip } from '#lib/ui/due-date.js';
 import {
   formatClock,
   formatDate,

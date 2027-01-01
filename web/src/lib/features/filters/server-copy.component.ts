@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import type { SharedFilterState } from '#lib/data/shared-filter-state.js';
 import { leavePage, loadState } from './persistence.js';
 import { loadServerCopy, type ServerCopyPage } from './server-copy.js';
-import type { SharedFilterState } from './shared-filter-state.js';
 
 // The saved copy arriving after the page loads, against the real persistence
 // and a stubbed fetch. Moved out of Dashboard.svelte's startDashboard (#6994),

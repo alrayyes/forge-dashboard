@@ -868,7 +868,7 @@ function locatorMatchers(target: Locator, not: boolean) {
         ),
         o,
       ),
-    async toBeInViewport() {
+    async toBeInViewport({ ratio: atLeast }: { ratio?: number } = {}) {
       const el = await target.one();
       const ratio = await new Promise<number>((resolve) => {
         const observer = new IntersectionObserver(([entry]) => {
@@ -877,7 +877,8 @@ function locatorMatchers(target: Locator, not: boolean) {
         });
         observer.observe(el);
       });
-      vexpect(ratio > 0, `${target.label} in the viewport`).toBe(!not);
+      const inView = atLeast === undefined ? ratio > 0 : ratio >= atLeast;
+      vexpect(inView, `${target.label} in the viewport`).toBe(!not);
     },
   };
 }

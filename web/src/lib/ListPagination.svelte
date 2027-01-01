@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ListPager } from "#lib/features/rows/index.js";
+  import ListPager from "#lib/ui/ListPager.svelte";
   import type { ComponentProps } from "svelte";
 
   // A list's pages and page size. The board finds these by id and writes to

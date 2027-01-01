@@ -1,10 +1,8 @@
+import type { CodeScanningAlert } from '#lib/data/code-scanning-alerts.js';
+import type { SecretAlert } from '#lib/data/secret-alerts.js';
+import type { VulnerabilityReport } from '#lib/data/vulnerability-reports.js';
 import type { Query, Schema } from './data/api.js';
 import { type RetryOpts, retryRestartRead } from './features/forge-health';
-import type {
-  CodeScanningAlert,
-  SecretAlert,
-  VulnerabilityReport,
-} from './features/needs-you';
 import {
   advisoryFactsOf,
   advisorySourceLabelOf,

@@ -34,6 +34,10 @@ export const EXCEPTIONS: { file?: RegExp; allow?: RegExp; why: string }[] = [
     file: /^web\/src\/lib\/(LinkedAccounts|SignedInCard)\.svelte$/,
     why: "connection settings on the Account page, kept out of the feature's index so the login page doesn't load their styles",
   },
+  {
+    file: /^web\/src\/lib\/(data\/unaccepted-permissions\.ts|ui\/NoForgeConnected\.svelte)$/,
+    why: 'connection settings, which Settings and Main branches share',
+  },
   { file: /^web\/src\/routes\/setup\//, why: 'setup' },
   { file: /^web\/src\/lib\/setup-gate\.ts$/, why: 'setup' },
   {
