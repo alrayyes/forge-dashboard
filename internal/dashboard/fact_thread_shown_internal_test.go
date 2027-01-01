@@ -135,3 +135,28 @@ func TestAggregator_AReopenedThreadIsProvenOnItsOwnRecordAndForge(t *testing.T) 
 		})
 	}
 }
+
+// A poll begun before the delivery, of another pull request in the
+// repository, writes this one's row again after a newer poll has said the
+// thread is gone.
+func TestApply_ANewerPollsAnswerOutlivesAShownThread(t *testing.T) {
+	t.Parallel()
+	b := delivered(withSecond(threadBoard(0)), reopened(true))
+
+	newer, _ := apply(b, threadRead(11), applyNow)
+	older, _ := apply(newer, secondRead(10), applyNow)
+
+	assert.Equal(t, 0, threads(older))
+}
+
+// withSecond is b with a second pull request, o/a#2.
+func withSecond(b board) board {
+	b.snap.PullRequests = append(b.snap.PullRequests, secondRead(0).result.Pulls[0])
+
+	return b
+}
+
+// secondRead is a poll of o/a#2, numbered seq.
+func secondRead(seq uint64) pollRead {
+	return recheckPoll(seq, PullRequest{Forge: ForgeGitHub, Repo: "o/a", Number: 2, HeadSHA: "def5678"})
+}
