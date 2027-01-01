@@ -1,9 +1,68 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { type Fixture, outputFor } from './allowed-actions-stand-in';
-import allowedActions from './generated/allowed-actions.json';
-import { fullDashboard } from './server-fields-helper';
-import { test } from './server-fixture';
+import {
+  allowedActionsFixture,
+  outputFor,
+  type StandInPR,
+} from '../../../tests/allowed-actions-stand-in';
+import { dashboardBody } from '../../../tests/dashboard-body-helper';
+import { fullIssue, fullPullRequest } from '../../../tests/full-rows-helper';
+import generated from '../../../tests/generated/forge-capabilities.json';
+import {
+  AxeBuilder,
+  expect,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+import { fullDashboard } from './pull-dashboard-fixture';
+
+// Moved whole from tests/list-column-tightness.spec.ts (#5931): the real page is mounted over
+// a stand-in server.
+
+const table = generated as { forges: Record<string, object> };
+const health = (forge: 'github' | 'forgejo') => ({
+  forge,
+  reachable: true,
+  repoCount: 1,
+  capabilities: { ...table.forges[forge] },
+});
+
+// What the server adds to a row, as the e2e fixtures' stand-in did on the
+// spec's mocked snapshot. What the row states wins.
+const answered = <T extends object>(row: T) => {
+  const answer = outputFor(allowedActionsFixture, row as unknown as StandInPR);
+  return fullPullRequest({
+    allowedActions: answer.allowedActions,
+    status: answer.status,
+    kind: answer.kind,
+    ...(row as T & { ci: string }),
+    outOfDate: answer.outOfDate,
+  });
+};
+
+// The stream never connects, as the spec's aborted request never did.
+class DeadSource extends EventTarget {
+  readyState = 2;
+  onerror: ((e: Event) => void) | null = null;
+  constructor() {
+    super();
+    queueMicrotask(() => {
+      const failed = new Event('error');
+      this.onerror?.(failed);
+      this.dispatchEvent(failed);
+    });
+  }
+  close() {}
+}
+
+// As tests/server-fixture.ts does (a reader who left the filters open), and
+// with the app layout's `.wrap` around the page, which sets its width.
+async function visit(page: Page, path: string) {
+  window.EventSource = DeadSource as unknown as typeof EventSource;
+  localStorage.setItem('forge-board-filters-open', 'yes');
+  document.documentElement.setAttribute('data-filters-open', '');
+  await page.goto(path);
+  document.querySelector('body > main')?.classList.add('wrap');
+}
 
 // The list's fixed columns were each sized for their widest case, so at 1280px
 // the author, check, comment and action columns held gaps of 15 to 80px while
@@ -131,15 +190,23 @@ const PAGES: Page_[] = [
 
 async function open(page: Page, width: number, p: Page_) {
   await page.setViewportSize({ width, height: 1000 });
-  await page.route('**/api/v1/dashboard/stream*', (r: Route) => r.abort());
   await page.route('**/api/v1/dashboard*', (r: Route) =>
     r.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(fullDashboard(p.rows as never[], p.issues)),
+      body: JSON.stringify(
+        dashboardBody({
+          ...fullDashboard([]),
+          forges: [health('github')],
+          pullRequests: fullDashboard(
+            (p.rows as { ci: string }[]).map((r) => answered(r)),
+          ).pullRequests,
+          issues: (p.issues ?? []).map((i) => fullIssue(i)),
+        }),
+      ),
     }),
   );
-  await page.goto(p.path);
+  await visit(page, p.path);
   await expect(page.locator(`${p.list} > .row`)).toHaveCount(
     p.rows.length + (p.issues?.length ?? 0),
   );
@@ -271,7 +338,7 @@ test('a wait chip arriving or going moves no column and no row', async ({
   // A running row has the two switches, which is as wide as the wait chip
   // (#5886).
   const raw = row(2, { ...PLAIN, ci: 'pending', allowedActions: undefined });
-  const served = outputFor(allowedActions as Fixture, raw as never);
+  const served = outputFor(allowedActionsFixture, raw as never);
   const RUNNING = {
     ...PLAIN,
     ci: 'pending',
