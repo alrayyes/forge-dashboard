@@ -35,7 +35,7 @@
 
   // Outside the (app) group: this is where a board with nothing linked lands,
   // so none of the dashboard chrome (nav, counts, polling) applies. The server
-  // states facts; #lib/setup.ts decides what they mean.
+  // states facts; #lib/features/connections/setup.ts decides what they mean.
   let facts = $state<SetupFacts | null>(null);
   let loadFailed = $state(false);
   let checking = $state(false);

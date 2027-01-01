@@ -76,7 +76,6 @@ export {
   first as firstSignInForgeFixture,
   second as secondSignInForgeFixture,
 } from './sign-in-fixture.js';
-export { signInIconPath } from './sign-in-icons.js';
 export { startSignIn } from './start.js';
 export { FORGE_NAMES, type Forge, warnForgejoChoices } from './state.js';
 export {

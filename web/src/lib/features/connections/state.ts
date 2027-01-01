@@ -1,6 +1,6 @@
 // What Settings says about each forge's connection, read from the facts in
 // GET /api/v1/settings and GET /api/v1/setup. The server states facts and
-// this decides the wording, as #lib/setup.ts does for the setup page.
+// this decides the wording, as ./setup.ts does for the setup page.
 import type { Schema } from '#lib/data/api.js';
 import { installationName, type SetupInstallation } from './setup.js';
 
