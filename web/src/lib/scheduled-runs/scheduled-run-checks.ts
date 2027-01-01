@@ -5,9 +5,9 @@
 
 import type { ChecksSource } from '#lib/check-feed.js';
 import type { Schema } from '#lib/data/api.js';
+import type { SourceTarget } from '#lib/dialogs/index.js';
 import { forgeLabelOf } from '#lib/forges.js';
 import { httpHref } from '#lib/main-branches.js';
-import type { SourceTarget } from '#lib/PipelineDialog.svelte';
 import { NO_JOBS, runChecksSource } from '#lib/run-checks-source.js';
 import { formatTime } from '#lib/time.svelte.js';
 import { pillOf, type ScheduledRow } from './scheduled-runs.js';

@@ -19,7 +19,7 @@
   import SectionHeader from "#lib/SectionHeader.svelte";
   import InfoButton from "#lib/InfoButton.svelte";
   import { pipelineTarget } from "#lib/pipeline-target.js";
-  import { runSignature } from "#lib/pipeline-live.js";
+  import { runSignature } from "#lib/dialogs/index.js";
   import type { Check } from "#lib/pipeline-checks.js";
   import {
     healthFacts,
@@ -84,7 +84,7 @@
     readUnaccepted,
     type UnacceptedAccount,
   } from "#lib/data/unaccepted-permissions.js";
-  import type { PipelineTarget } from "#lib/PipelineDialog.svelte";
+  import type { PipelineTarget } from "#lib/dialogs/index.js";
   import { type RunTarget, runTarget } from "#lib/run-checks-source.js";
   import { lazyPipelineDialog } from "#lib/lazy-pipeline-dialog.svelte.js";
   import { BRANCH_ROW_CANDIDATES } from "#lib/address-focus.js";
@@ -125,7 +125,7 @@
   import FailedJobChips from "#lib/ui/FailedJobChips.svelte";
   import AttrIcon from "#lib/ui/AttrIcon.svelte";
   import { deployedLine } from "#lib/main-branches-deployed.js";
-  import PullRequestDetailsDialog from "#lib/PullRequestDetailsDialog.svelte";
+  import { PullRequestDetailsDialog } from "#lib/dialogs/index.js";
   import FirstRefreshStatus from "#lib/FirstRefreshStatus.svelte";
   import ListSkeleton from "#lib/ListSkeleton.svelte";
   import LiveControl from "#lib/LiveControl.svelte";

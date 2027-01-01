@@ -23,7 +23,7 @@ the live control and what it knows of each forge's health.
   import ListSkeleton from "#lib/ListSkeleton.svelte";
   import type { CausedForges } from "#lib/live-control.js";
   import InfoButton from "#lib/InfoButton.svelte";
-  import type { SourceTarget } from "#lib/PipelineDialog.svelte";
+  import type { SourceTarget } from "#lib/dialogs/index.js";
   import { pollWhileVisible } from "#lib/poll-while-visible.js";
   import ReadFailureAlert from "#lib/ReadFailureAlert.svelte";
   import SectionHeader from "#lib/SectionHeader.svelte";

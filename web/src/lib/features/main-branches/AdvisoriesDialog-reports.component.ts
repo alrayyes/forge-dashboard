@@ -3,7 +3,7 @@ import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import type { SecretAlert } from '#lib/data/secret-alerts.js';
 import type { VulnerabilityReport } from '#lib/data/vulnerability-reports.js';
-import { dialogAxe } from '../../dialog-axe';
+import { dialogAxe } from '../../dialogs/dialog-axe';
 import AdvisoriesDialog from './AdvisoriesDialog.svelte';
 
 // The repository's alerts dialog lists the vulnerabilities reported to it

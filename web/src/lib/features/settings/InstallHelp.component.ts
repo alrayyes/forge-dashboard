@@ -2,7 +2,7 @@ import axe from 'axe-core';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, test, vi } from 'vitest';
 import '../../../../.storybook/app-styles.ts';
-import { AXE_TAGS } from '../../dialog-axe';
+import { AXE_TAGS } from '../../dialogs/dialog-axe';
 import { installPrompt } from '../../install-prompt.svelte.js';
 import InstallHelp from './InstallHelp.svelte';
 

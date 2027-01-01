@@ -22,6 +22,11 @@ import type {
   PullRequestItem,
 } from '#lib/data/wire.js';
 import { detailsCache, detailsKey } from '#lib/details-cache.js';
+import type {
+  DetailsChrome,
+  DetailsStatus,
+  PullRequestDetailsDialog,
+} from '#lib/dialogs/index.js';
 import { forgeLabelOf } from '#lib/forges.js';
 import { createIssueActions } from '#lib/issue-dialog-actions.js';
 import {
@@ -42,11 +47,6 @@ import {
   withBoardState,
 } from '#lib/linked-pull-requests.js';
 import type { LockInfo } from '#lib/lock-info.js';
-import type PullRequestDetailsDialog from '#lib/PullRequestDetailsDialog.svelte';
-import type {
-  DetailsChrome,
-  DetailsStatus,
-} from '#lib/PullRequestDetailsDialog.svelte';
 import { rateLimitReasonText } from '#lib/rate-limit.js';
 import { relatedBandData } from '#lib/related-band.js';
 import { drawnFallback } from '#lib/ui/dom.js';

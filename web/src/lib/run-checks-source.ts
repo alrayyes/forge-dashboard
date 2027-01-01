@@ -4,7 +4,7 @@
 
 import type { ChecksSource, SourceMessage } from '#lib/check-feed.js';
 import type { Schema } from '#lib/data/api.js';
-import type { SourceTarget } from '#lib/PipelineDialog.svelte';
+import type { SourceTarget } from '#lib/dialogs/index.js';
 import { pollWhileVisible } from '#lib/poll-while-visible.js';
 import { send } from '#lib/run-workflow.js';
 

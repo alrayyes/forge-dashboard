@@ -21,7 +21,7 @@
   } from "#lib/features/changelog/index.js";
   import { highlightCode } from "#lib/highlight-dom.js";
   import { renderMarkdown } from "#lib/markdown.js";
-  import PullRequestDetailsDialog from "#lib/PullRequestDetailsDialog.svelte";
+  import { PullRequestDetailsDialog } from "#lib/dialogs/index.js";
   import { detailsCache, detailsKey } from "#lib/details-cache.js";
   import { onReferenceClick } from "#lib/reference-links.js";
   import { catchItemLinks } from "#lib/in-app-links.js";

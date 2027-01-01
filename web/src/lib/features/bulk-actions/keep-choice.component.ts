@@ -1,7 +1,7 @@
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
-import { dialogAxe } from '#lib/dialog-axe.js';
+import { dialogAxe } from '#lib/dialogs/dialog-axe.js';
 import RebaseAllDialog from './RebaseAllDialog.svelte';
 import UpdateAllDialog from './UpdateAllDialog.svelte';
 

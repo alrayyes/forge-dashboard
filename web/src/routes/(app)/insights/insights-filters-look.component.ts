@@ -6,7 +6,7 @@ import {
   resetDashboardRead,
   settleDashboardRead,
 } from '#lib/dashboard-read.svelte.js';
-import { AXE_TAGS } from '#lib/dialog-axe.js';
+import { AXE_TAGS } from '#lib/dialogs/dialog-axe.js';
 import { resetForgeCapabilities } from '#lib/forges.js';
 import { teachShippedForges } from '#lib/forges-fixture.js';
 import Insights from './+page.svelte';
