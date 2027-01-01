@@ -201,6 +201,7 @@ type ByOptions = {
   exact?: boolean;
   level?: number;
   checked?: boolean;
+  disabled?: boolean;
 };
 type HasText = { hasText?: Name };
 type Box = { x: number; y: number; width: number; height: number };

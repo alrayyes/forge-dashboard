@@ -1,18 +1,93 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import {
-  chooseFromMenu,
-  openMoreActions,
-  viaActionsDialog,
-} from './actions-dialog-helper';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { test } from './server-fixture';
-
 // The Bots page header asks every listed, out-of-date bot pull request to
 // rebase through the per-row actions. The plan (who counts, the labels) is
 // pinned in bot-rebase-all.test.ts; these cases pin the wiring: the header,
 // the confirm dialog, the requests made and a refusal staying on its row.
+//
+// Moved whole from tests/bot-rebase-all.spec.ts (#5931): the Bots view only
+// reads what a stand-in server answers. The real Dashboard is mounted with the
+// app's styles. The harness gives the test bodies the part of Playwright's API
+// they were written in.
+
+import { vi } from 'vitest';
+import {
+  allowedActionsFixture,
+  outputFor,
+} from '../../../../../tests/allowed-actions-stand-in';
+import capabilities from '../../../../../tests/generated/forge-capabilities.json';
+import {
+  AxeBuilder,
+  expect,
+  Locator,
+  openActionsDialog,
+  type Page,
+  type Route,
+  test,
+} from '../../pipeline-run-output-harness';
+import { fullDashboard } from '../../pull-dashboard-fixture';
+
+// `forge-health-helper` imports Playwright, so the entry is built here.
+const forgeHealth = (forge: 'github' | 'forgejo') => ({
+  forge,
+  reachable: true,
+  repoCount: 1,
+  capabilities: { ...capabilities.forges[forge] },
+});
+
+// `actions-dialog-helper` imports Playwright too: the parts used here.
+const detailsDialog = (page: Page) =>
+  page.getByRole('dialog', { name: /^Pull request details/ });
+
+const moreActions = (page: Page) =>
+  detailsDialog(page).getByRole('button', { name: 'More actions' });
+
+async function chooseFromMenu(page: Page, name: string) {
+  await moreActions(page).click();
+  await page.getByRole('menuitem', { name }).click();
+}
+
+// Opens the ⋯ menu if it is closed, so a run of checks can follow.
+async function openMoreActions(page: Page) {
+  const button = moreActions(page);
+  // No actions for it, no button: the checks that follow find nothing.
+  if (button.all().length === 0) return;
+  if ((await button.getAttribute('aria-expanded')) !== 'true')
+    await button.click();
+}
+
+async function viaActionsDialog(
+  row: Locator,
+  act: (footer: Locator, dialog: Locator) => Promise<void>,
+) {
+  const dialog = await openActionsDialog(row);
+  await act(dialog.locator('.details-footer'), dialog);
+  await dialog.getByRole('button', { name: 'Close details' }).click();
+  await expect(dialog).toBeHidden();
+}
+
+// The row whose title button starts with its number.
+const rowNumbered = (page: Page, n: number) => {
+  const button = page.getByRole('button', { name: new RegExp(`^#${n} `) });
+  return new Locator(
+    () =>
+      page
+        .locator('#pr-rows .row')
+        .all()
+        .filter((row) => button.all().some((b) => row.contains(b))),
+    `row #${n}`,
+  );
+};
+
+// The stream never connects, as when the spec aborted it.
+class QuietStream {
+  readyState = 0;
+  addEventListener() {}
+  removeEventListener() {}
+  close() {}
+}
+
+test.beforeEach(async () => {
+  vi.stubGlobal('EventSource', QuietStream);
+});
 
 function pr(number: number, overrides: Record<string, unknown> = {}) {
   return {
@@ -54,29 +129,32 @@ const renovate = (number: number) =>
     allowedActions: [{ action: 'bot_rebase' }],
   });
 
+type Row = Parameters<typeof fullDashboard>[0][number] & { forge: string };
+
+const dashboardRead = (url: URL) =>
+  /^\/api\/v1\/dashboard(\/refresh)?$/.test(url.pathname);
+
 async function open(page: Page, pullRequests: unknown[], forges?: unknown[]) {
   const posts: { url: string; body: Record<string, unknown> }[] = [];
-  await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
-    route.abort(),
-  );
-  await page.route(/\/api\/v1\/dashboard(\/refresh)?(\?.*)?$/, (route: Route) =>
+  await page.route(dashboardRead, (route: Route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(
-        dashboardBody({
-          generatedAt: new Date().toISOString(),
-          forges: forges ?? [forgeHealth('github'), forgeHealth('forgejo')],
-          pullRequests,
-          issues: [],
-          repos: [],
-          hiddenDrafts: 0,
-        }),
-      ),
+      body: JSON.stringify({
+        ...fullDashboard(
+          // Per read, as the e2e stand-in did: a row changed by the test is
+          // judged again.
+          (pullRequests as Row[]).map((row) => ({
+            ...outputFor(allowedActionsFixture, row),
+            ...row,
+          })),
+        ),
+        forges: forges ?? [forgeHealth('github'), forgeHealth('forgejo')],
+      }),
     }),
   );
   await page.route('**/api/v1/pull-requests/bot-rebase', (route: Route) => {
-    const body = route.request().postDataJSON();
+    const body = route.request().postDataJSON() as Record<string, unknown>;
     posts.push({ url: route.request().url(), body });
     if (body.number === 3) {
       return route.fulfill({
@@ -307,7 +385,10 @@ const near = (a: number, b: number) => Math.abs(a - b) < 0.5;
 const noChip = (page: Page) => page.getByText(/ready to rebase/);
 
 const chipTexts = (page: Page) =>
-  page.locator('.rebase-all-chips > li').allInnerTexts();
+  page
+    .locator('.rebase-all-chips > li')
+    // biome-ignore lint/performance/useDomNodeTextContent: the rendered text, as Playwright's allInnerTexts reads it
+    .evaluateAll((els) => els.map((el) => el.innerText));
 
 test('the strip shows two count chips beside the headline', async ({
   page,
@@ -816,16 +897,13 @@ test('a row is sent once, by the run or by hand', async ({ page }) => {
   await page.route(
     '**/api/v1/pull-requests/bot-rebase',
     async (route: Route) => {
-      const { number } = route.request().postDataJSON();
+      const { number } = route.request().postDataJSON() as { number: number };
       sent.push(number);
       if (sent.length <= 2) await held;
       await route.fulfill({ status: 204 });
     },
   );
-  const row = (n: number) =>
-    page.locator('#pr-rows .row', {
-      has: page.getByRole('button', { name: new RegExp(`^#${n} `) }),
-    });
+  const row = (n: number) => rowNumbered(page, n);
   const label = () => 'Renovate: Rebase';
   await page.getByRole('button', { name: 'Rebase all (4)' }).click();
   await page

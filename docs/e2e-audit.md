@@ -685,6 +685,12 @@ One ticket per group, each doing moves with its own mutation proof:
   three rules that drop the author cell, the scrolling body above the footer, its
   safe-area padding, the button's height, border, width and colour, and the
   `aria-labelledby` on the dialog.
+- The move of `bot-rebase-all`: the spec is deleted whole.
+  `web/src/lib/features/bulk-actions/bot-rebase-all.component.ts` mounts the
+  real Dashboard's Bots view over a stand-in server and holds all its tests.
+  Only the app's header and footer are no longer around the page, so the axe
+  and sideways-scroll checks cover the page alone.
+  `bot-rebase-all-left-out` is a separate spec and stays in Playwright.
 - The move of `row-auto-update-switch`: the spec is deleted whole, and no
   component changed.
   `web/src/lib/features/actions/row-auto-update-switch.component.ts` holds its
