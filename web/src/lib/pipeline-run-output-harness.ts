@@ -379,6 +379,10 @@ export class Locator {
     await userEvent.hover(await this.one());
   }
 
+  async selectOption(value: string) {
+    await vpage.elementLocator(await this.one()).selectOptions(value);
+  }
+
   async focus() {
     (await this.one()).focus();
   }

@@ -776,6 +776,13 @@ One ticket per group, each doing moves with its own mutation proof:
   tests on the harness of `pipeline-run-output-harness.ts`, with the Settings
   page inside the real layout at the address's hash. A request the spec watched
   with `page.on` is read by a route that falls back to the one that answers.
+- The move of the six Settings, Repositories list specs
+  (`settings-repositories*.spec.ts` bar the offered filters): 92.7 seconds
+  recorded in e2e. They only ever asked a mocked server, so they are
+  `web/src/lib/settings-repositories*.component.ts`, on the harness of
+  `pipeline-run-output-harness.ts`, with what they share in
+  `settings-repositories-harness.ts`. A reload mounts the page again over the
+  stand-in server. The app's header is no longer around the page.
 
 ## Mocks match the spec
 
