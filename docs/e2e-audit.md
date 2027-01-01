@@ -776,6 +776,10 @@ One ticket per group, each doing moves with its own mutation proof:
   `pipeline-run-output-harness.ts`, which now mounts the Issues page and reads
   `useInnerText`. Only the app's header and footer are no longer around the
   page, so the sideways-scroll and axe checks cover the page alone.
+- The move of `rate-limit-actions`: the spec is deleted whole, and no
+  component changed. `web/src/lib/rate-limit-actions.component.ts` holds its
+  test on the harness of `pipeline-run-output-harness.ts`, which mounts the
+  real page. The app's header and footer are no longer around the page.
 - The move of `redundant-row-fields`: the spec is deleted whole, and no
   scenario stayed in e2e. `features/rows/redundant-row-fields.component.ts`
   runs its tests with their bodies as they were, on the same harness, which now

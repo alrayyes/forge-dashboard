@@ -224,7 +224,6 @@ pulls-dialog-close-fallback.spec.ts,2.897,2,2,A,,0.0
 queued-action-feedback.spec.ts,1.763,1,1,A,web/src/lib/features/queue/queued.test.ts,0.0
 queued-for-reset.spec.ts,10.158,13,3,C,web/src/lib/features/queue/queued.test.ts,7.8
 quiet-restart.spec.ts,3.013,4,0,C,,3.0
-rate-limit-actions.spec.ts,0.847,1,0,C,web/src/lib/rate-limit.test.ts,0.8
 rate-limit-readonly.spec.ts,11.712,12,5,C,web/src/lib/rate-limit.test.ts,6.8
 rechecking-pill.spec.ts,10.317,6,5,A,,1.7
 reference-links-open-dialog.spec.ts,12.36,12,10,A,web/src/lib/reference-links.test.ts,2.1

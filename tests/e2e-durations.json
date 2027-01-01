@@ -223,7 +223,6 @@
   "queued-action-feedback.spec.ts": 1.763,
   "queued-for-reset.spec.ts": 10.158,
   "quiet-restart.spec.ts": 3.013,
-  "rate-limit-actions.spec.ts": 0.847,
   "rate-limit-readonly.spec.ts": 11.712,
   "rechecking-pill.spec.ts": 10.317,
   "reference-links-open-dialog.spec.ts": 12.36,
