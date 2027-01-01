@@ -128,13 +128,20 @@ test('a failed scheduled run can be hidden and goes when the server drops it', a
   page,
 }) => {
   await installFakeStream(page);
-  await page.route('**/api/v1/main-branches', (route) =>
-    route.fulfill({
+  let reads = 0;
+  let release = () => {};
+  const held = new Promise<void>((r) => {
+    release = r;
+  });
+  await page.route('**/api/v1/main-branches', async (route) => {
+    reads++;
+    if (reads > 1) await held;
+    await route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify(body()),
-    }),
-  );
+    });
+  });
   await page.goto('/needs-you.html');
 
   const card = page.getByRole('region', { name: /Needs you/ });
@@ -169,6 +176,12 @@ test('a failed scheduled run can be hidden and goes when the server drops it', a
     removed: false,
     mainBranch: branch,
   });
+  // The read asked after the hide answers only now, with what it was asked
+  // before the run went (#9287).
+  await expect.poll(() => reads).toBe(2);
+  const late = page.waitForResponse('**/api/v1/main-branches');
+  release();
+  await (await late).finished();
   await expect(card.getByRole('button', { name: '1 hidden' })).toHaveCount(0);
   await expect(card).not.toContainText('Scheduled run of');
 });
