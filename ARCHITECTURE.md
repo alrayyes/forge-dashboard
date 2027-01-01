@@ -603,8 +603,10 @@ One Go binary serves all of it. `web/` builds to static files that
   tests and the unit tests that need another feature too.
 - **The Branches page's Scheduled runs and Deployments tabs** are
   `web/src/lib/features/scheduled-runs/` and `web/src/lib/features/deployments/`.
-  The page loads the Deployments panel when its tab is first shown. What "Needs
-  you" shares with them stays in `lib`: `ApprovalAsk.svelte`,
+  The page loads the Deployments panel when its tab is first shown, through
+  `loadDeploymentsPanel` in the feature's `index.ts`: a dynamic import of the
+  index itself moved enough code between chunks to break the changelog page's
+  first-load budget. What "Needs you" shares with them stays in `lib`: `ApprovalAsk.svelte`,
   `RunScheduledDialog.svelte`, `scheduled-hand-run.svelte.ts` and
   `scheduled-rerun.svelte.ts`. The test that starts a run by hand on one page
   and reads it on the other is beside the route.
