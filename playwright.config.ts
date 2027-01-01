@@ -196,7 +196,6 @@ const singleUserSpecs = [
   '**/back-closes-dialog.spec.ts',
   '**/row-status-grammar.spec.ts',
   '**/row-slot-table.spec.ts',
-  '**/row-auto-update-switch.spec.ts',
   '**/row-auto-update-reason.spec.ts',
   '**/row-motion.spec.ts',
   '**/stable-rows.spec.ts',
