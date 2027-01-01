@@ -336,6 +336,10 @@ One ticket per group, each doing moves with its own mutation proof:
   s each. Each assertion was proven red by breaking the component or its style
   rule (see the pull request for the list). The CSV row for
   `footer-consistency` is updated.
+- The move of `title-filter-clear`: the spec is deleted whole. The clear
+  button, Escape, the tab order and its axe scans need only a stand-in server,
+  so all of its cases are in `web/src/lib/title-filter-clear.component.ts`,
+  which mounts the real page.
 - The tenth move, from `pipeline-run-output`: `PipelineDialog` already had
   stories, so no component changed. Four new ones draw what a row offers
   beside its name: "GitHub queued and running" (a queued or running GitHub job

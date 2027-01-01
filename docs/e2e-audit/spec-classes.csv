@@ -323,7 +323,6 @@ stream-subject-events.spec.ts,0.994,2,2,A,,0.0
 struck-reference-numbers.spec.ts,5.245,6,2,C,,3.5
 timezone.spec.ts,2.17,1,0,C,,2.2
 tip-in-viewport.spec.ts,15.376,5,5,A,,0.0
-title-filter-clear.spec.ts,19.637,7,6,A,,2.8
 title-hover-text.spec.ts,5.869,9,4,C,web/src/lib/title-hover.test.ts,3.3
 touch-tips.spec.ts,9.087,5,3,A,,3.6
 tracked-links-in-dialogs.spec.ts,4.858,3,3,A,,0.0
