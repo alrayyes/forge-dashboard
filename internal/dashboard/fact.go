@@ -207,7 +207,9 @@ func (a *Aggregator) proves(f Fact) bool {
 		return f.Commit != "" && a.comparisons.trusted(f.Forge)
 	case FactReview:
 		return f.Verdict != "" && a.comparisons.verdictsProven(f.Forge)
-	case FactComment, FactPullRequestTitle, FactIssueTitle, FactPullRequestLabels, FactIssueLabels:
+	case FactComment:
+		return a.provesComment(f)
+	case FactPullRequestTitle, FactIssueTitle, FactPullRequestLabels, FactIssueLabels:
 		return a.comparisons.proven(f.Forge, f.Kind)
 	case FactVisibility:
 		return a.comparisons.proven(f.Forge, FactVisibility)
@@ -223,6 +225,17 @@ func (a *Aggregator) proves(f Fact) bool {
 	default:
 		return false
 	}
+}
+
+// provesComment is proves for a comment. An issue's comments are compared apart,
+// and by another measure, so a record of pull request comments alone doesn't
+// date an issue. The caller holds a.mu.
+func (a *Aggregator) provesComment(f Fact) bool {
+	if _, issue := a.commentRow(f); issue >= 0 && !a.comparisons.proven(f.Forge, factIssueComment) {
+		return false
+	}
+
+	return a.comparisons.proven(f.Forge, FactComment)
 }
 
 // provesBases says whether the record shows f, a push, reliable enough to make
