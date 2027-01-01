@@ -113,6 +113,8 @@ const DEFAULTS: Record<string, unknown> = {
   '/api/v1/settings/filter-state': {},
   '/api/v1/packages': { packages: [], registryReleases: [] },
   '/api/v1/pull-requests/details': emptyDetails(),
+  // The Branches page counts these for its tab before the tab is opened.
+  '/api/v1/scheduled-workflows': { workflows: [], unread: [] },
 };
 
 function responseFor(answered: Fulfil) {

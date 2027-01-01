@@ -18,7 +18,7 @@ type runByHand = dashboard.RunByHand
 // addRunByHand fills what a missed row, or one with no runs yet, needs to offer
 // a run by hand, and gives a failed one the run by hand made since. sources
 // keeps each forge's source over a reply.
-func addRunByHand(ctx context.Context, deps Deps, sources map[dashboard.Forge]dashboard.Source, stored dashboard.StoredSchedule, row *scheduledWorkflow) {
+func addRunByHand(ctx context.Context, deps Deps, sources map[dashboard.Forge]dashboard.Source, stored dashboard.StoredSchedule, row *scheduledWorkflow, askForge bool) {
 	if row.Missed == nil && row.LastRunStatus != lastRunNone {
 		row.LastRunByHand = stored.HandRunAfter(stored.FailedSince())
 
@@ -30,6 +30,9 @@ func addRunByHand(ctx context.Context, deps Deps, sources map[dashboard.Forge]da
 	case !stored.Dispatchable:
 		none := dashboard.RunByHandOf(false)
 		row.RunByHand = &none
+	case !askForge:
+		// Unknown, as below: the forge refuses what it must.
+		row.RunByHand = &runByHand{Available: true}
 	default:
 		row.RunByHand = runByHandOn(ctx, deps, sources, stored)
 	}

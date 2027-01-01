@@ -16,10 +16,13 @@
     count,
     stacked = false,
     pending = false,
+    bare = false,
   }: {
     count: NavCount | null;
     stacked?: boolean;
     pending?: boolean;
+    // No total: a tab of the Branches page counts only what needs a look.
+    bare?: boolean;
   } = $props();
 
   // The counts after the total, in the order and with the zero rule the link's
@@ -38,7 +41,7 @@
   </span>
 {:else if count && count.total > 0}
   <span class={["nav-pills", { stacked }]} aria-hidden="true">
-    {#if showTotal(count)}
+    {#if !bare && showTotal(count)}
       <span class="nav-total">{count.total}</span>
     {/if}
     {#each parts as part, i (part.kind)}
@@ -89,10 +92,16 @@
             <circle cx="12" cy="12" r="10" /><path d="m9 12 2 2 4-4" />
           </svg>{part.n}
         </span>
-      {:else if part.kind === "cancelled"}
+      {:else if part.kind === "missed"}
+        <!-- A scheduled run that never started (#9375): the glyph of its row's
+             Missed pill, in the same warning ink. -->
+        <span class="nav-count nav-missed">
+          <CheckGlyphs state="not_started" />{part.n}
+        </span>
+      {:else if part.kind === "cancelled" || part.kind === "turnedOff"}
         <!-- The stop glyph the row and the pipeline panel use for a cancelled
            run, in neutral ink: nothing broke (#3958). -->
-        <span class="nav-count nav-cancelled">
+        <span class="nav-count nav-{part.kind}">
           <svg
             width="11"
             height="11"

@@ -12,7 +12,7 @@ import {
   type Page,
   type Route,
   test,
-} from './pipeline-run-output-harness';
+} from './page/pipeline-run-output-harness';
 import { fullDashboard } from './pull-dashboard-fixture';
 
 // Moved whole from tests/checking-for-conflicts.spec.ts (#5931): the real page is mounted over

@@ -744,6 +744,16 @@ const matchesAlerts = (b: MainBranch, pick: AdvisoryFilter) => {
 
 const hasLeakedSecret = (b: MainBranch) => (b.leakedSecrets ?? 0) > 0;
 
+// Where one environment stands, and the deployment that says so: the attempt
+// under way, else a failed finish, else what is live. Here so the Branches
+// page's tab count (#9375) needn't load the Deployments tab's module.
+export function environmentState(env: Schema<'Environment'>) {
+  if (env.attempt) return [env.attempt.state, env.attempt] as const;
+  if (env.finished?.state === 'failed')
+    return ['failed', env.finished] as const;
+  return env.live ? (['deployed', env.live] as const) : null;
+}
+
 // What marks a branch row "Needs you" (#8876), read by its chip and by the
 // filter. A line is hidden only when it can be named to hide.
 export const failedDeployments = (b: MainBranch) =>
