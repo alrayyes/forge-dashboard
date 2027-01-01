@@ -409,8 +409,7 @@ One ticket per group, each doing moves with its own mutation proof:
   `tabindex`.
 - The move of `list-column-tightness`: the spec is deleted whole. The column
   tracks follow the rows and the width of the page, so all of its cases are in
-  `web/src/lib/list-column-tightness.component.ts`, which mounts the real page
-  with `main` capped as the app layout caps it.
+  `web/src/lib/list-column-tightness.component.ts`, which mounts the real page.
 - The thirteenth move, from `nav-empty-links`: the navigation lives in the app
   layout, which has no stories, so the rule that decides whether a link is drawn
   moved into `navLinkShown` and a unit test holds it. A link is drawn once its
