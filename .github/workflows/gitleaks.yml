@@ -10,9 +10,12 @@ on:
 permissions:
   contents: read
 
+# As in ci.yml: a pull request's newer push replaces its older run, and runs on
+# main queue, so none of them shows as cancelled (#1128).
 concurrency:
   group: gitleaks-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  queue: ${{ github.ref == 'refs/heads/main' && 'max' || 'single' }}
 
 jobs:
   secrets:
