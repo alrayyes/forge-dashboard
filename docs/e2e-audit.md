@@ -718,6 +718,10 @@ One ticket per group, each doing moves with its own mutation proof:
   Only the app's header and footer are no longer around the page, so the axe
   and sideways-scroll checks cover the page alone.
   `bot-rebase-all-left-out` is a separate spec and stays in Playwright.
+- The move of `pr-filter-pill`: the spec is deleted whole. The pill's size,
+  labels, counts, hit area and axe scans need only a stand-in server, so all of
+  its cases are in `web/src/lib/pr-filter-pill.component.ts`, which mounts the
+  real page.
 - The move of `row-auto-update-switch`: the spec is deleted whole, and no
   component changed.
   `web/src/lib/features/actions/row-auto-update-switch.component.ts` holds its
