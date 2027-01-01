@@ -241,7 +241,6 @@ const singleUserSpecs = [
   '**/settings-groups.spec.ts',
   '**/settings-leave.spec.ts',
   '**/settings.spec.ts',
-  '**/filter-dropped-pick-notice.spec.ts',
   '**/filter-save-refused.spec.ts',
   '**/filter-cookie-trimmed.spec.ts',
   '**/main-branch-advisories.spec.ts',
