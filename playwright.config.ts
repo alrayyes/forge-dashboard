@@ -177,7 +177,6 @@ const singleUserSpecs = [
   '**/stream-subject-events.spec.ts',
   '**/title-hover-text.spec.ts',
   '**/unreachable-forge.spec.ts',
-  '**/update-branch-request.spec.ts',
   '**/tip-in-viewport.spec.ts',
   '**/touch-tips.spec.ts',
   '**/armed-wait-reason.spec.ts',

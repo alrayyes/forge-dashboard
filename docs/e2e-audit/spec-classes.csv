@@ -301,5 +301,4 @@ unreachable-forge.spec.ts,3.191,6,1,C,,2.7
 update-all.spec.ts,11.268,22,8,C,web/src/lib/update-all.test.ts,7.2
 update-branch-on-row.spec.ts,6.481,13,4,C,web/src/lib/features/actions/update-branch.test.ts,4.5
 update-branch-one-place.spec.ts,9.327,5,3,A,web/src/lib/features/actions/update-branch.test.ts,3.7
-update-branch-request.spec.ts,5.629,10,2,C,web/src/lib/features/actions/update-branch.test.ts,4.5
 wide-screen-title.spec.ts,9.84,6,3,A,,4.9

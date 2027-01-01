@@ -12,16 +12,17 @@ on:
 permissions:
   contents: read
 
-# A second push to the same branch makes the first run pointless, except on
-# main: merges arrive in bursts there, and a cancelled run's red "ci result"
-# reads as a broken main (#1128). GitHub keeps only one pending run per group
-# unless it says `queue: max`, so main's waiting runs queue, in order, and the
-# pages job deploys them oldest first. `queue` follows the ref because GitHub
-# rejects `max` alongside `cancel-in-progress: true`.
+# A second push to the same branch makes the first run pointless. Main is
+# different: merges arrive in bursts there, and a running run that's cancelled
+# leaves a red "ci result" that reads as a broken main (#1128). So a run on main
+# always finishes, and with no `queue` GitHub keeps one more waiting: a newer
+# merge replaces it before it starts a job, so it has no "ci result" at all. The
+# newest commit waits for one run at most, and it tests the whole tree, the
+# replaced commits included. Queueing every run instead fell hours behind
+# (#9390). One run at a time also means the pages job deploys oldest first.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
-  queue: ${{ github.ref == 'refs/heads/main' && 'max' || 'single' }}
 
 env:
   # No hooks in a pipeline (tooling.md): a `bun install` here would otherwise
@@ -75,8 +76,8 @@ jobs:
         run: scripts/test-vale-image.sh
       - name: check the release steps run unwrapped
         run: scripts/test-release-workflow.sh
-      - name: check runs on main queue instead of cancelling
-        run: scripts/test-main-runs-queue.sh
+      - name: check how runs on main share a concurrency group
+        run: scripts/test-main-runs-concurrency.sh
       - name: check the hadolint pins agree
         run: scripts/test-hadolint-pin.sh
       - name: check the archives and images ship the third-party notices
@@ -827,6 +828,21 @@ jobs:
         run: |
           grep -q 'viewport' site/reports/coverage/index.html
           grep -qi 'line coverage' site/reports/coverage/index.html
+      # Runs on main go one at a time, so first attempts deploy in order. A
+      # re-run isn't in that order: one of an older run would put its older
+      # pages back over newer ones (#9390), so it deploys only while its commit
+      # is still main's head. `shell: bash` for pipefail.
+      - name: is this a re-run of an older commit
+        id: age
+        shell: bash
+        run: |
+          head=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "$GITHUB_RUN_ATTEMPT" != 1 ] && [ "$head" != "$GITHUB_SHA" ]; then
+            echo 'stale=true' >> "$GITHUB_OUTPUT"
+            echo "::notice::not deploying: this re-run's commit is older than main"
+          else
+            echo 'stale=false' >> "$GITHUB_OUTPUT"
+          fi
       # The artifact is named per attempt. A "re-run failed jobs" runs this
       # upload again in the same workflow run, and the first attempt's
       # `github-pages` is still there: deploy-pages then fails on the
@@ -842,6 +858,7 @@ jobs:
       # worth an extra pin, and a failed attempt creates no deployment, so
       # trying again is safe.
       - id: deploy1
+        if: steps.age.outputs.stale != 'true'
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
         continue-on-error: true
         with:
@@ -864,6 +881,7 @@ jobs:
       # A deploy succeeds whether or not the URL serves what it should, so
       # fetch the real file. The retries cover the CDN catching up.
       - name: Live coverage.xml is served and is Cobertura
+        if: steps.age.outputs.stale != 'true'
         env:
           PAGE_URL: ${{ steps.deploy1.outputs.page_url || steps.deploy2.outputs.page_url || steps.deploy3.outputs.page_url }}
         run: |
