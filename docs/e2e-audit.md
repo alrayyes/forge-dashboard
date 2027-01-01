@@ -762,6 +762,10 @@ One ticket per group, each doing moves with its own mutation proof:
   pull requests page, and finds a row by its title itself. The board read that
   follows a save is mocked with the saved choice in it. The app's header and
   footer are no longer around the page.
+- The move of `unreachable-fresh-read`: the spec is deleted whole, and no
+  component changed. `web/src/lib/unreachable-fresh-read.component.ts` holds
+  both tests on the harness of `pipeline-run-output-harness.ts`, which mounts
+  the real page. The app's header and footer are no longer around the page.
 - The move of `linked-pull-request-pipeline`: the spec is deleted whole, and no
   component changed. `web/src/lib/linked-pull-request-pipeline.component.ts`
   holds its tests with their bodies as they were, on the harness of
