@@ -9,13 +9,13 @@ import { goToSignIn } from '../../data/sign-in.js';
 import { applyHidden, type StreamSnapshot } from '../../data/subject-events.js';
 import type { PullRequestItem } from '../../data/wire.js';
 import { hiddenLens } from '../../hidden-list-lens.js';
+import { emptyFooter, type Footer, hiddenFooter } from './footer.js';
 import {
   hideFailedMessage,
   hidMessage,
   restoredMessage,
   restoreFailedMessage,
-} from '../../hidden-pull-requests.js';
-import { emptyFooter, type Footer, hiddenFooter } from './footer.js';
+} from './hidden-pull-requests.js';
 
 // What hiding needs of a pull request is required. The hidden read is the
 // dashboard's own, so it carries the whole row as the server holds it; the
