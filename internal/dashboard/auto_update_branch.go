@@ -95,7 +95,7 @@ type autoUpdateBranchConfig struct {
 	// so a pull request still Behind means Dependabot refused (no push
 	// access on the repo) and asking again can only loop (#660). Guarded by
 	// dependabotWatchMu.
-	dependabotAttempted map[string]struct{}
+	dependabotAttempted map[string]rebaseAsk
 
 	// updateAttempts remembers the last generic UpdateBranch call per pull
 	// request (#895), so a refused one isn't repeated on every refresh. A
@@ -157,7 +157,7 @@ const (
 // enable/disable endpoints don't trigger a rebuild the way most other
 // settings changes do.
 func (a *Aggregator) EnableAutoUpdateBranch(lister AutoUpdateBranchLister) {
-	a.autoUpdate = &autoUpdateBranchConfig{lister: lister, dependabotWatch: make(map[string]string), dependabotAttempted: make(map[string]struct{}), updateAttempts: make(map[string]updateAttempt)}
+	a.autoUpdate = &autoUpdateBranchConfig{lister: lister, dependabotWatch: make(map[string]string), dependabotAttempted: make(map[string]rebaseAsk), updateAttempts: make(map[string]updateAttempt)}
 }
 
 // runAutoUpdateBranch is the post-refresh hook itself — a no-op if
@@ -347,13 +347,13 @@ func (a *Aggregator) updateBehindPR(ctx context.Context, pr PullRequest, renovat
 	a.recordWrite(ctx, AutomationWrite{By: AutomationAutoUpdateBranch, Operation: string(PullRequestActionUpdateBranch), Forge: pr.Forge, Repo: pr.Repo, Number: pr.Number, Err: err})
 	if err != nil {
 		a.failedUpdate(pr, err, workflowRefusalReason(ctx, updater, owner, name, pr.Number, err))
-		a.republishUpdateFailure(pr)
+		a.republishPullRequest(pr)
 		slog.Warn("auto-update-branch failed", "forge", pr.Forge, "repo", pr.Repo, "number", pr.Number, "error", err)
 
 		return
 	}
 	if a.clearUpdate(pr) {
-		a.republishUpdateFailure(pr)
+		a.republishPullRequest(pr)
 	}
 }
 
@@ -378,9 +378,9 @@ func workflowRefusalReason(ctx context.Context, updater BranchUpdater, owner, na
 	return refusal.Message
 }
 
-// republishUpdateFailure tells subscribers that pr's failure changed: the pass
-// runs after the snapshot it works from has already gone out.
-func (a *Aggregator) republishUpdateFailure(pr PullRequest) {
+// republishPullRequest tells subscribers that what the pass says about pr
+// changed: the pass runs after the snapshot it works from has already gone out.
+func (a *Aggregator) republishPullRequest(pr PullRequest) {
 	// A replaced aggregator's cancelled calls have nothing to tell anyone.
 	if a.retired.Load() {
 		return
@@ -516,6 +516,9 @@ func dependabotPRKey(pr PullRequest) string {
 // already is; the PR simply isn't watched, so a later refresh just retries
 // the rebase rather than jumping straight to a recreate it never earned.
 //
+// A pull request already asked is skipped, unless a person turning the Bots
+// page's setting on has marked it as due again (#9370).
+//
 // A pull request already being watched is skipped entirely — confirmed
 // live as a real incident (alrayyes/forgejo-time-sync#77): a rebase
 // Dependabot silently refuses (no push access on the repo, replying
@@ -530,16 +533,12 @@ func dependabotPRKey(pr PullRequest) string {
 // CI actually resolves, or leave it watched. Asking again here on every
 // refresh while that's still pending bypasses that decision entirely.
 func (a *Aggregator) rebaseDependabotPR(ctx context.Context, pr PullRequest) {
-	if a.isDependabotWatched(dependabotPRKey(pr)) || a.wasDependabotAttempted(dependabotPRKey(pr)) {
-		return
-	}
-
 	commenter := a.commenterFor(pr.Forge)
 	if commenter == nil {
 		return
 	}
 	owner, name, ok := strings.Cut(pr.Repo, "/")
-	if !ok {
+	if !ok || !a.claimDependabotAsk(pr) {
 		return
 	}
 	err := commenter.CommentPullRequest(ctx, owner, name, pr.Number, DependabotRebaseComment)
@@ -552,8 +551,9 @@ func (a *Aggregator) rebaseDependabotPR(ctx context.Context, pr PullRequest) {
 
 	a.autoUpdate.dependabotWatchMu.Lock()
 	a.autoUpdate.dependabotWatch[dependabotPRKey(pr)] = pr.HeadSHA
-	a.autoUpdate.dependabotAttempted[dependabotPRKey(pr)] = struct{}{}
+	a.autoUpdate.dependabotAttempted[dependabotPRKey(pr)] = rebaseAsk{at: a.now(), head: pr.HeadSHA}
 	a.autoUpdate.dependabotWatchMu.Unlock()
+	a.republishPullRequest(pr)
 }
 
 // reconcileDependabotRebaseWatch resolves every pull request rebaseDependabotPR
@@ -625,33 +625,12 @@ func (a *Aggregator) pruneDependabotAttempts(snap Snapshot) {
 	}
 }
 
-// wasDependabotAttempted reports whether a rebase was already sent for key
-// while it has stayed Behind.
-func (a *Aggregator) wasDependabotAttempted(key string) bool {
-	a.autoUpdate.dependabotWatchMu.Lock()
-	defer a.autoUpdate.dependabotWatchMu.Unlock()
-	_, ok := a.autoUpdate.dependabotAttempted[key]
-
-	return ok
-}
-
 // clearDependabotWatch stops reconcileDependabotRebaseWatch tracking the
 // pull request key identifies.
 func (a *Aggregator) clearDependabotWatch(key string) {
 	a.autoUpdate.dependabotWatchMu.Lock()
 	delete(a.autoUpdate.dependabotWatch, key)
 	a.autoUpdate.dependabotWatchMu.Unlock()
-}
-
-// isDependabotWatched reports whether key is currently being watched —
-// rebaseDependabotPR's own guard against re-posting a rebase comment for
-// a pull request reconcileDependabotRebaseWatch hasn't resolved yet.
-func (a *Aggregator) isDependabotWatched(key string) bool {
-	a.autoUpdate.dependabotWatchMu.Lock()
-	defer a.autoUpdate.dependabotWatchMu.Unlock()
-	_, ok := a.autoUpdate.dependabotWatch[key]
-
-	return ok
 }
 
 // recreateDependabotPR posts DependabotRecreateComment on pr. A failure is
@@ -669,7 +648,11 @@ func (a *Aggregator) recreateDependabotPR(ctx context.Context, pr PullRequest) {
 	a.recordBotCommand(ctx, pr, "recreate", err)
 	if err != nil {
 		slog.Warn("auto-update-branch: dependabot recreate failed", "forge", pr.Forge, "repo", pr.Repo, "number", pr.Number, "error", err)
+
+		return
 	}
+	a.noteAsked(pr)
+	a.republishPullRequest(pr)
 }
 
 // recordBotCommand records a Dependabot command sent by the auto-update pass.

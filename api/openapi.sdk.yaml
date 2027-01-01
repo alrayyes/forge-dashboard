@@ -991,7 +991,12 @@ paths:
         off leaves both as they were. Drafts, release-please pull requests,
         ignored repositories and Dependabot pull requests without commands are
         still left alone. Turning it on starts a pass at once, without waiting
-        for the next refresh. A covered pull request says `page` in
+        for the next refresh. Turning `bots` on answers with what it found
+        behind. A Dependabot pull request asked to rebase an hour or more ago
+        with nothing pushed since, or one Dependabot has pushed to that is
+        still behind, is asked once more; a refresh or a webhook never asks
+        again. One with a Dependabot request still pending is counted as
+        waiting and is not asked. A covered pull request says `page` in
         `autoUpdate.source`, and `pageAutoUpdate` on the dashboard carries both
         settings. Both start off. Idempotent.
       tags: [dashboard]
@@ -1003,8 +1008,14 @@ paths:
             schema:
               $ref: "#/components/schemas/PageAutoUpdateRequest"
       responses:
+        "200":
+          description: The `bots` setting is saved and on.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageAutoUpdateOutcome"
         "204":
-          description: The setting is saved.
+          description: The setting is saved, for any other page or when turned off.
         "400":
           description: The request body wasn't valid JSON, `page` wasn't a known page, or `enabled` was missing.
           content:
@@ -10729,6 +10740,14 @@ components:
           description: |
             The numbers of the open pull requests stacked directly on this
             one. Always a list, empty when none.
+        autoRebaseRequestedAt:
+          type: string
+          format: date-time
+          description: |
+            When the auto-update pass last asked Dependabot to rebase this pull
+            request. Present while it is still behind and nothing has been
+            pushed since. Held in memory per account: a server restart forgets
+            it.
         botRequest:
           description: |
             A Dependabot or Renovate rebase asked for through this app and not
@@ -11473,6 +11492,25 @@ components:
         message:
           type: string
           description: Only on `skipped` and `failed`. Plain words safe to show a person.
+    PageAutoUpdateOutcome:
+      type: object
+      description: |
+        What turning the `bots` page on found behind its base branch. All zero
+        when nothing is.
+      required: [asked, waiting, failed]
+      properties:
+        asked:
+          type: integer
+          minimum: 0
+          description: Pull requests asked to rebase, or updated, now.
+        waiting:
+          type: integer
+          minimum: 0
+          description: Pull requests asked already and not pushed yet.
+        failed:
+          type: integer
+          minimum: 0
+          description: Pull requests whose branch update failed and is not due to be tried again yet.
     BotRequest:
       type: object
       required: [bot, action, phase, requestedAt, expiresAt]

@@ -1145,6 +1145,16 @@ func (s *Service) WriteSoon(ctx context.Context) {
 	}
 }
 
+// TurnOnBotsPage delegates to the Aggregator — see
+// Aggregator.TurnOnBotsPage. Nothing is counted with none running.
+func (s *Service) TurnOnBotsPage(ctx context.Context) PageTurnOn {
+	if agg := s.aggregator(); agg != nil {
+		return agg.TurnOnBotsPage(ctx)
+	}
+
+	return PageTurnOn{}
+}
+
 // RefreshRepo delegates to the Aggregator — see Aggregator.RefreshRepo.
 // Reports false if none is running, the same as RefreshNow, and also false
 // wherever Aggregator.RefreshRepo itself would — a caller should fall back to

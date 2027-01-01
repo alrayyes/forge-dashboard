@@ -98,9 +98,9 @@ func (a *Aggregator) updateWouldBeTried(pr PullRequest) bool {
 	if isDependabotPR(pr) && !pr.EditedByOthers {
 		a.autoUpdate.dependabotWatchMu.Lock()
 		defer a.autoUpdate.dependabotWatchMu.Unlock()
-		_, tried := a.autoUpdate.dependabotAttempted[dependabotPRKey(pr)]
+		ask, tried := a.autoUpdate.dependabotAttempted[dependabotPRKey(pr)]
 
-		return !tried
+		return !tried || ask.again
 	}
 
 	a.autoUpdate.updateMu.Lock()
