@@ -1,8 +1,18 @@
-import { expect, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { rateLimit } from './rate-limit-mock';
-import { test } from './server-fixture';
+import { rateLimit } from '../../../../tests/rate-limit-mock';
+import { beforeOpening, board, forgeHealth } from './moved-spec-server';
+import {
+  expect,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+
+// Moved whole from tests/refresh-queue-focus.spec.ts (#5931):
+// the real Pull requests page is mounted over a stand-in server.
+
+test.beforeEach(({ page }) => beforeOpening(page));
+
+const matching = (path: RegExp) => (url: URL) => path.test(url.href);
 
 // #3289: Refresh now and Queue update for <time> kept a native `disabled`
 // while their request ran, which drops keyboard focus to BODY (#690). Each
@@ -43,8 +53,10 @@ const pr = {
 };
 
 const limited = forgeHealth('github', {
-  restBudget: rateLimit(5000, 0, RESET),
-  graphqlBudget: rateLimit(5000, 0, RESET),
+  rateLimits: [
+    { name: 'graphql', ...rateLimit(5000, 0, RESET) },
+    { name: 'rest', ...rateLimit(5000, 0, RESET) },
+  ],
 });
 
 function gate() {
@@ -57,7 +69,7 @@ function gate() {
 
 const snapshot = (queued: unknown = null) =>
   JSON.stringify(
-    dashboardBody({
+    board({
       generatedAt: new Date().toISOString(),
       forges: [limited],
       pullRequests: [{ ...pr, queued }],
@@ -74,18 +86,19 @@ test.describe('Refresh now keeps focus (#3289)', () => {
       const g = gate();
       let posts = 0;
       let replied = false;
-      await page.route('**/api/v1/dashboard/stream*', (r) => r.abort());
-      await page.route(/\/api\/v1\/dashboard(\?.*)?$/, (route: Route) =>
-        route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: snapshot(),
-        }),
+      await page.route(
+        matching(/\/api\/v1\/dashboard(\?.*)?$/),
+        (route: Route) =>
+          route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: snapshot(),
+          }),
       );
       await page.goto('/pull-requests.html');
       await expect(page.locator('#pr-rows .row').first()).toBeVisible();
       await page.route(
-        /\/api\/v1\/dashboard\/refresh(\?.*)?$/,
+        matching(/\/api\/v1\/dashboard\/refresh(\?.*)?$/),
         async (route: Route) => {
           posts++;
           await g.promise;
@@ -142,9 +155,8 @@ test.describe('Queue update keeps focus (#3289)', () => {
       let posts = 0;
       let replied = false;
       let queued: unknown = null;
-      await page.route('**/api/v1/dashboard/stream*', (r) => r.abort());
       await page.route(
-        /\/api\/v1\/dashboard(\/refresh)?(\?.*)?$/,
+        matching(/\/api\/v1\/dashboard(\/refresh)?(\?.*)?$/),
         (route: Route) =>
           route.fulfill({
             status: 200,
@@ -163,7 +175,7 @@ test.describe('Queue update keeps focus (#3289)', () => {
             contentType: 'application/json',
             body: JSON.stringify({ error: 'boom', code: 'internal' }),
           });
-        const body = route.request().postDataJSON();
+        const body = route.request().postDataJSON() as Record<string, unknown>;
         queued = {
           id: 'q1',
           action: body.action,
