@@ -1,9 +1,11 @@
 package api_test
 
 import (
+	"encoding/json"
 	"net/http"
 	"testing"
 
+	"github.com/alrayyes/forge-dashboard/internal/dashboard"
 	"github.com/alrayyes/forge-dashboard/internal/serverevent"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
@@ -70,6 +72,20 @@ func TestPageAutoUpdate_Off_ChoicesAreAsBefore(t *testing.T) {
 	assert.Equal(t, before, autoUpdateStates(t, srvURL, cookie))
 }
 
+func TestPageAutoUpdate_BotsOn_SaysWhatItFoundBehind(t *testing.T) {
+	t.Parallel()
+	srvURL, cookie := updateBranchServerWith(t, false, func(pr *dashboard.PullRequest) { pr.Author = "renovate[bot]" })
+
+	resp := doJSON(t, http.MethodPut, srvURL+pageAutoUpdatePath, `{"page":"bots","enabled":true}`, cookie)
+	defer func() { require.NoError(t, resp.Body.Close()) }()
+
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	var got map[string]any
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&got))
+	// The fixture's source takes no labels, so nothing can be asked.
+	assert.Equal(t, map[string]any{"asked": 0.0, "waiting": 0.0, "failed": 0.0}, got)
+}
+
 func TestPageAutoUpdate_BadRequests(t *testing.T) {
 	t.Parallel()
 
@@ -101,7 +117,7 @@ func TestPageAutoUpdate_RecordsWhoTurnedItOnAndOff(t *testing.T) {
 	t.Parallel()
 	url, cookie, sink, _ := appHeldServer(t)
 
-	require.Equal(t, http.StatusNoContent, putPageAutoUpdate(t, url, cookie, `{"page":"bots","enabled":true}`))
+	require.Equal(t, http.StatusOK, putPageAutoUpdate(t, url, cookie, `{"page":"bots","enabled":true}`))
 	require.Equal(t, http.StatusNoContent, putPageAutoUpdate(t, url, cookie, `{"page":"bots","enabled":false}`))
 
 	got := automationEvents(sink)
@@ -127,6 +143,9 @@ func TestMCP_SetPageAutoUpdate_ShowsInTheDashboard(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, result.IsError, "%v", result.Content)
 	assert.Equal(t, true, pageSettings(t, srvURL, cookie)["bots"])
+	structured, err := json.Marshal(result.StructuredContent)
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"page":"bots","enabled":true,"outcome":{"asked":0,"waiting":0,"failed":0}}`, string(structured))
 
 	refused, err := session.CallTool(t.Context(), &mcp.CallToolParams{
 		Name: "set_page_auto_update", Arguments: map[string]any{"page": "issues", "enabled": true},

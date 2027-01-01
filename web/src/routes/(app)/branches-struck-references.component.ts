@@ -1,18 +1,32 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { forgeHealth } from './forge-health-helper';
-import { mainBranchesBody } from './main-branches-body-helper';
-import { test } from './server-fixture';
-import { setTheme } from './theme-helper';
+// #6151: a number whose item is closed or merged is struck through on Main
+// branches rows, and its accessible name says so with the repository. One
+// request carries the numbers of a page. Release history is
+// routes/(app)/changelog/changelog-struck-references.component.ts.
+// Moved from tests/struck-reference-numbers.spec.ts (#5931).
+import table from '../../../../tests/generated/forge-capabilities.json';
+import { mainBranchesBody } from '../../../../tests/main-branches-body-helper';
+import {
+  AxeBuilder,
+  expect,
+  type Page,
+  type Route,
+  test,
+} from '../../lib/page/pipeline-run-output-harness';
 
-// #6151: a number whose item is closed or merged is struck through on Release
-// history and on Main branches rows, and its accessible name says so. An open
-// number, one the server holds nothing about and one whose request failed are
-// all drawn plain. One request carries the numbers of a page.
-// https://github.com/alrayyes/forge-dashboard/issues/6151
+// One forge's entry, as tests/forge-health-helper.ts builds it. That helper
+// imports Playwright, which a component test can't load.
+const forgeHealth = (
+  forge: keyof typeof table.forges,
+  over: Record<string, unknown> = {},
+) => ({
+  forge,
+  reachable: true,
+  repoCount: 1,
+  capabilities: { ...table.forges[forge] },
+  ...over,
+});
 
 const REPO = 'example-org/shop';
-const FORGE = `https://github.com/${REPO}`;
 
 type Ask = { forge: string; repo: string; number: number };
 
@@ -66,83 +80,8 @@ async function axe(page: Page) {
   expect(results.violations).toEqual([]);
 }
 
-test.describe('Release history', () => {
-  const NOTES = [
-    '### Bug Fixes',
-    `* **web:** fix it ([#21](${FORGE}/pull/21)), closes [#62](${FORGE}/issues/62)`,
-    `* **api:** another ([#21](${FORGE}/pull/21)) and [#71](${FORGE}/issues/71)`,
-    `* **web:** dropped ([#30](${FORGE}/pull/30))`,
-  ].join('\n');
-
-  async function open(page: Page) {
-    await page.route('**/changelog.json', (route) =>
-      route.fulfill({
-        contentType: 'application/json',
-        body: JSON.stringify({
-          releases: [
-            {
-              version: '9.9.9',
-              date: '2026-10-05',
-              url: `${FORGE}/releases/tag/v9.9.9`,
-              notes: NOTES,
-            },
-          ],
-        }),
-      }),
-    );
-    await page.goto('/changelog.html');
-    await page.waitForSelector('.release-notes a.mono');
-  }
-  const ref = (page: Page, n: number) =>
-    page.locator(`.release-notes a[data-ref-number="${n}"]`).first();
-
-  test('done numbers are struck and named, others plain, from one request', async ({
-    page,
-  }) => {
-    const bodies = await answerStates(page, {
-      21: 'merged',
-      30: 'closed',
-      62: 'open',
-    });
-    await open(page);
-    await expect(ref(page, 21)).toHaveClass(/ref-struck/);
-
-    expect(bodies).toHaveLength(1);
-    expect(bodies[0].items.map((i) => i.number).sort()).toEqual([
-      21, 30, 62, 71,
-    ]);
-    expect(bodies[0].items.every((i) => i.forge === 'github')).toBe(true);
-
-    await expect(ref(page, 21)).toHaveAccessibleName('#21, merged');
-    await expect(ref(page, 30)).toHaveAccessibleName('#30, closed');
-    expect((await lineOf(ref(page, 21))).line).toBe('underline line-through');
-    for (const n of [62, 71]) {
-      await expect(ref(page, n)).not.toHaveClass(/ref-struck/);
-      await expect(ref(page, n)).toHaveAccessibleName(`#${n}`);
-      expect((await lineOf(ref(page, n))).line).not.toContain('line-through');
-    }
-  });
-
-  test('a failed request leaves every number plain', async ({ page }) => {
-    await answerStates(page, {}, 500);
-    await open(page);
-    await expect(ref(page, 21)).toBeVisible();
-    await expect(page.locator('.release-notes .ref-struck')).toHaveCount(0);
-  });
-
-  for (const theme of ['light', 'dark']) {
-    test(`a struck number is readable and axe passes in ${theme}`, async ({
-      page,
-    }) => {
-      await answerStates(page, { 21: 'merged', 30: 'closed' });
-      await page.goto('/changelog.html');
-      await setTheme(page, theme);
-      await open(page);
-      await expect(ref(page, 21)).toHaveClass(/ref-struck/);
-      await axe(page);
-    });
-  }
-});
+const setTheme = (theme: string) =>
+  document.documentElement.setAttribute('data-theme', theme);
 
 test.describe('Main branches', () => {
   function row(fullName: string, subject: string) {
@@ -183,7 +122,9 @@ test.describe('Main branches', () => {
   ];
 
   async function open(page: Page) {
-    await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
+    await page.route('**/api/v1/forge-notifications*', (route: Route) =>
+      route.fulfill({ json: { forgejo: 'off', notifications: [] } }),
+    );
     await page.route('**/api/v1/main-branches', (route: Route) =>
       route.fulfill({
         status: 200,
@@ -251,8 +192,7 @@ test.describe('Main branches', () => {
       page,
     }) => {
       await answerStates(page, { 21: 'merged', 62: 'closed' });
-      await page.goto('/changelog.html');
-      await setTheme(page, theme);
+      setTheme(theme);
       await open(page);
       await expect(refIn(page, REPO)).toHaveClass(/ref-struck/);
       await axe(page);

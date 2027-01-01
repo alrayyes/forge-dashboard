@@ -1,8 +1,71 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { test } from './server-fixture';
+import {
+  allowedActionsFixture,
+  outputFor,
+  type StandInPR,
+} from '../../../../tests/allowed-actions-stand-in';
+import { dashboardBody } from '../../../../tests/dashboard-body-helper';
+import { fullPullRequest } from '../../../../tests/full-rows-helper';
+import generated from '../../../../tests/generated/forge-capabilities.json';
+import { fullDashboard } from '../pull-dashboard-fixture';
+import {
+  AxeBuilder,
+  expect,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+
+// Moved whole from tests/checks-incomplete-pill.spec.ts (#5931): the real page is mounted over
+// a stand-in server.
+
+const table = generated as { forges: Record<string, object> };
+const forgeHealth = (
+  forge: 'github' | 'forgejo',
+  over: Record<string, unknown> = {},
+) => ({
+  forge,
+  reachable: true,
+  repoCount: 1,
+  capabilities: { ...table.forges[forge] },
+  ...over,
+});
+
+// What the server adds to a row, as the e2e fixtures' stand-in did on the
+// spec's mocked snapshot. What the row states wins.
+const answered = <T extends object>(row: T) => {
+  const answer = outputFor(allowedActionsFixture, row as unknown as StandInPR);
+  return fullPullRequest({
+    behind: false,
+    allowedActions: answer.allowedActions,
+    status: answer.status,
+    kind: answer.kind,
+    ...(row as T & { ci: string }),
+    outOfDate: answer.outOfDate,
+  });
+};
+
+// The stream never connects, as the spec's aborted request never did.
+class DeadSource extends EventTarget {
+  readyState = 2;
+  onerror: ((e: Event) => void) | null = null;
+  constructor() {
+    super();
+    queueMicrotask(() => {
+      const failed = new Event('error');
+      this.onerror?.(failed);
+      this.dispatchEvent(failed);
+    });
+  }
+  close() {}
+}
+
+// As tests/server-fixture.ts does (a reader who left the filters open).
+async function visit(page: Page, path: string) {
+  window.EventSource = DeadSource as unknown as typeof EventSource;
+  localStorage.setItem('forge-board-filters-open', 'yes');
+  document.documentElement.setAttribute('data-filters-open', '');
+  await page.goto(path);
+}
 
 // While the server says a pull request's check list is incomplete
 // (`checksIncomplete`), the total is not final, so its pill keeps its state
@@ -30,20 +93,18 @@ function pr(number: number, title: string, checksIncomplete: boolean) {
 }
 
 async function openBoard(page: Page) {
-  await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
-    route.abort(),
-  );
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify(
         dashboardBody({
+          ...fullDashboard([]),
           generatedAt: new Date().toISOString(),
           forges: [forgeHealth('forgejo')],
           pullRequests: [
-            pr(1, 'Still counting', true),
-            pr(2, 'All listed', false),
+            answered(pr(1, 'Still counting', true)),
+            answered(pr(2, 'All listed', false)),
           ],
           issues: [],
           openIssueCount: 0,
@@ -53,7 +114,7 @@ async function openBoard(page: Page) {
       ),
     }),
   );
-  await page.goto('/pull-requests.html');
+  await visit(page, '/pull-requests.html');
   await expect(page.locator('#pr-rows > .row').first()).toBeVisible();
 }
 
@@ -65,7 +126,9 @@ for (const [name, size] of [
   ['phone', { width: 390, height: 800 }],
 ] as const) {
   test.describe(`an incomplete check list on a ${name}`, () => {
-    test.use({ viewport: size });
+    test.beforeEach(async ({ page }) => {
+      await page.setViewportSize(size);
+    });
 
     test('the word stays, no count is drawn and the name says why', async ({
       page,

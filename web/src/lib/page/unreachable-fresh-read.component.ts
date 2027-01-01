@@ -1,8 +1,50 @@
-import { expect, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { navCountsFor } from './nav-counts-helper';
-import { test } from './server-fixture';
+import { dashboardBody } from '../../../../tests/dashboard-body-helper';
+import generated from '../../../../tests/generated/forge-capabilities.json';
+import { fullDashboard } from '../pull-dashboard-fixture';
+import {
+  expect,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+
+// Moved whole from tests/unreachable-fresh-read.spec.ts (#5931): the real page is mounted over
+// a stand-in server.
+
+const table = generated as { forges: Record<string, object> };
+const forgeHealth = (
+  forge: 'github' | 'forgejo',
+  over: Record<string, unknown> = {},
+) => ({
+  forge,
+  reachable: true,
+  repoCount: 1,
+  capabilities: { ...table.forges[forge] },
+  ...over,
+});
+
+// The stream never connects, as the spec's aborted request never did.
+class DeadSource extends EventTarget {
+  readyState = 2;
+  onerror: ((e: Event) => void) | null = null;
+  constructor() {
+    super();
+    queueMicrotask(() => {
+      const failed = new Event('error');
+      this.onerror?.(failed);
+      this.dispatchEvent(failed);
+    });
+  }
+  close() {}
+}
+
+// As tests/server-fixture.ts does (a reader who left the filters open).
+async function visit(page: Page, path: string) {
+  window.EventSource = DeadSource as unknown as typeof EventSource;
+  localStorage.setItem('forge-board-filters-open', 'yes');
+  document.documentElement.setAttribute('data-filters-open', '');
+  await page.goto(path);
+}
 
 // #6823: a forge whose freshest read is just before its snapshot is not called
 // unreachable by the live region. Why a browser: the live region reads what the
@@ -20,29 +62,21 @@ async function open(page: Page, freshestReadAt: boolean) {
     ...(freshestReadAt ? { freshestReadAt: read } : {}),
   });
   const forges = [github, forgeHealth('forgejo')];
-  const counts = navCountsFor([], 0);
+  const { navCounts, countsByKind, ...rest } = fullDashboard([]);
   const branches = {
     generatedAt: generatedAt.toISOString(),
     forges,
     branches: [],
   };
-  await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
-    route.abort(),
-  );
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       json: dashboardBody({
+        ...rest,
         generatedAt: generatedAt.toISOString(),
         readIntervalSeconds: 600,
         forges,
-        navCounts: counts,
-        countsByKind: {
-          regular: counts.pullRequests,
-          dependency: counts.pullRequests,
-          release: counts.pullRequests,
-          issues: counts.issues,
-          leakedSecrets: 0,
-        },
+        navCounts,
+        countsByKind,
         mainBranches: branches,
         hiddenDraftsByPage: { pullRequests: 0, releases: 0, bots: 0 },
         hiddenDraftsByKind: { regular: 0, dependency: 0, release: 0 },
@@ -60,7 +94,7 @@ async function open(page: Page, freshestReadAt: boolean) {
       }),
     }),
   );
-  await page.goto('/pull-requests.html');
+  await visit(page, '/pull-requests.html');
 }
 
 test.describe('a read just before the snapshot (#6823)', () => {
