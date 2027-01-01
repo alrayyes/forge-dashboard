@@ -1,5 +1,12 @@
 # Changelog
 
+## [27.2.0](https://github.com/alrayyes/forge-dashboard/compare/v27.1.1...v27.2.0) (2027-01-01)
+
+
+### Features
+
+* show a proven reopened review thread ([#9356](https://github.com/alrayyes/forge-dashboard/issues/9356)) ([4c16bc8](https://github.com/alrayyes/forge-dashboard/commit/4c16bc8d7b6b177383beda5e8270103e99a17eeb))
+
 ## [27.1.1](https://github.com/alrayyes/forge-dashboard/compare/v27.1.0...v27.1.1) (2027-01-01)
 
 
