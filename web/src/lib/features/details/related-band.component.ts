@@ -12,7 +12,7 @@ import {
 import { type MentionedIssue, mentionFold } from '#lib/mentioned-issues.js';
 import { relatedBandData } from '#lib/related-band.js';
 import { ciPillModel } from '#lib/ui/ci-pill-model.js';
-import RelatedBand from './RelatedBand.svelte';
+import { RelatedBand } from './index.js';
 
 // The band is drawn again while its dialog is open. Unlike a list row, which
 // stays as drawn until the board redraws it, the band takes each new draw: the

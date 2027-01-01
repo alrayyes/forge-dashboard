@@ -1,16 +1,16 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
   import { expect, userEvent } from "storybook/test";
-  import RelatedBand from "./RelatedBand.svelte";
-  import { closingFold } from "./closing-issues.js";
+  import { RelatedBand } from "./index.js";
+  import { closingFold } from "../../closing-issues.js";
   import {
     type LinkedPullRequest,
     linkedFold,
     withBoardState,
-  } from "./linked-pull-requests.js";
-  import { mentionFold } from "./mentioned-issues.js";
-  import { relatedBandData } from "./related-band.js";
-  import { ciPillModel } from "./ui/ci-pill-model.js";
+  } from "../../linked-pull-requests.js";
+  import { mentionFold } from "../../mentioned-issues.js";
+  import { relatedBandData } from "../../related-band.js";
+  import { ciPillModel } from "../../ui/ci-pill-model.js";
 
   const { Story } = defineMeta({
     title: "RelatedBand",

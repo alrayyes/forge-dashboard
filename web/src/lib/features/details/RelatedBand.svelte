@@ -1,7 +1,7 @@
 <script lang="ts">
-  import type { RelatedBandData } from "./related-band";
+  import type { RelatedBandData } from "../../related-band";
   import RelatedPills from "./RelatedPills.svelte";
-  import type { PillFold } from "./ui/pill-model.js";
+  import type { PillFold } from "../../ui/pill-model.js";
 
   let { band }: { band: RelatedBandData } = $props();
 

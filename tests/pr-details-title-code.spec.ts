@@ -6,7 +6,7 @@ import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
 // Paired backticks in the details pop-up title show as inline code.
-// The splitting rules are unit tested in web/src/lib/title-code.test.ts; this
+// The splitting rules are unit tested in web/src/lib/features/details/title-code.test.ts; this
 // spec proves the wiring, the look and the layout once.
 // https://github.com/alrayyes/forge-dashboard/issues/3358
 // Mocks /api/v1/dashboard and /api/v1/pull-requests/details only.

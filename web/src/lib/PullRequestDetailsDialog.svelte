@@ -87,7 +87,6 @@
   // GET /api/v1/pull-requests/details or GET /api/v1/issues/details, fetched when
   // the dialog opens and never as part of the snapshot. Dashboard.svelte calls
   // open() from a row's trigger and holds nothing else of this dialog's state.
-  import RelatedBand from "#lib/RelatedBand.svelte";
   import type { DialogAutoMergeOffer } from "#lib/offers.js";
   import type { StateMenu } from "#lib/issue-dialog-actions.js";
   import type { ActionsMenu } from "#lib/ui/actions-menu-types.js";
@@ -102,8 +101,11 @@
     DetailsSubIssues,
     ImageViewer,
     imageOpener,
+    lineCommentsNote,
+    RelatedBand,
     STATE_WORDS,
     timeSpentText,
+    withoutMigrationFooter,
   } from "#lib/features/details/index.js";
   import { flushSync, onDestroy, tick } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
@@ -131,8 +133,6 @@
     type DetailsRef,
   } from "#lib/details-cache.js";
   import { repoUrlOf } from "#lib/repo-url.js";
-  import { withoutMigrationFooter } from "#lib/release-notes.js";
-  import { lineCommentsNote } from "#lib/line-comments-note.js";
   import { rateLimitResetText } from "#lib/rate-limit.js";
   import { retryRestartRead } from "#lib/features/forge-health/read-retry.js";
   import { UPDATING_MESSAGE } from "#lib/data/updating.js";

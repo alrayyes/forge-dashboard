@@ -1,24 +1,24 @@
 // Links that lead to another pop-up, moved out of Dashboard (#5182): a
 // followed reference, and the forge links nothing else handles (#7205).
 
-import { POPUP_CANDIDATES } from './address-focus.js';
-import { findAddressedIssue } from './closing-issues.js';
-import { sameAddress } from './data/pull-key.js';
-import { repoKey } from './data/repo-ref.js';
+import { POPUP_CANDIDATES } from '../../address-focus.js';
+import { findAddressedIssue } from '../../closing-issues.js';
+import { sameAddress } from '../../data/pull-key.js';
+import { repoKey } from '../../data/repo-ref.js';
 import type {
   IssueDialogItem,
   IssueItem,
   PullRequestItem,
-} from './data/wire.js';
+} from '../../data/wire.js';
 import {
   type ForgeItem,
   followInApp,
   nameLink,
   openPastPopup,
   type TrackedRepo,
-} from './in-app-links.js';
-import type { LinkedPullRequest } from './linked-pull-requests.js';
-import { drawnFallback } from './ui/dom.js';
+} from '../../in-app-links.js';
+import type { LinkedPullRequest } from '../../linked-pull-requests.js';
+import { drawnFallback } from '../../ui/dom.js';
 
 type Reference = {
   forge: string;

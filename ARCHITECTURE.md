@@ -506,6 +506,9 @@ One Go binary serves all of it. `web/` builds to static files that
   number, title, status and filer from what the dialog hands it, adopts the
   row's own status nodes (`adopt` in `header.ts`), and calls `onClose` from its
   Close button. The dialog still decides the state word and the byline.
+  `RelatedBand.svelte` and `RelatedPills.svelte` draw what an item is linked
+  to, and the modules for release notes, title code spans, patches, references
+  and broken images sit in the same folder.
   The description and the comments are the last two: `DetailsDescription.svelte`
   draws the description, or a release's notes, and `DetailsComments.svelte` the
   conversation. Both take the loaded details and the rendered HTML from the
@@ -2007,8 +2010,9 @@ can't fire a tracking pixel when the dialog opens.
 - The page holds none of these rules. `web/src/lib/image-source.ts` turns any
   absolute web address into a request and names the item; the server decides
   which hosts it fetches from and which links it signs. A refused or failed
-  image fires `error`, and `web/src/lib/image-fallback.ts` swaps in a link to
-  the original address, which Markdown rendering leaves on the image for that.
+  image fires `error`, and
+  `web/src/lib/features/details/image-fallback.ts` swaps in a link to the
+  original address, which Markdown rendering leaves on the image for that.
 - Every response carries `Content-Security-Policy: img-src 'self'`
   (`contentSecurityPolicy` in `internal/api/server.go`), so the browser itself
   refuses a direct image load from any other host. None of the hosts listed earlier
