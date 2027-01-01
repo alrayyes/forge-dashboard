@@ -1832,6 +1832,8 @@ say.
   .needs-you-ci {
     display: flex;
     flex: none;
+    /* On a narrow phone the pill goes under the name, not over its room. */
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
   }
@@ -1847,6 +1849,10 @@ say.
   @media (width >= 1024px) {
     li:has(> .needs-you-ci) .needs-you-actions {
       min-width: 15.625rem;
+    }
+    /* Here the name shares the row, so it leaves the words their room. */
+    .needs-you-ci-branch {
+      max-width: 6rem;
     }
   }
   .needs-you-approve,

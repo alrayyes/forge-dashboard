@@ -2565,6 +2565,21 @@ test('a branch line with its pill fits a phone, with no axe findings', async () 
   expect((await axe.run(el)).violations).toEqual([]);
 });
 
+test('a short branch name stays on one line on a 320px phone', async () => {
+  await page.viewport(320, 800);
+  const el = draw([], [], [], {
+    branches: [branchAt('widget-ui', 'running', { branch: 'develop' })],
+    deployments: [failedDeploy('widget-ui')],
+    onchecks: vi.fn(),
+  });
+
+  await expect.element(button(/Running/)).toBeVisible();
+  const name = el.querySelector('.needs-you-ci-branch') as HTMLElement;
+  expect(name.getClientRects()).toHaveLength(1);
+  expect(name.getBoundingClientRect().height).toBeLessThan(30);
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
+});
+
 // The lines with the most buttons: each must leave its words room beside them.
 test.each([390, 481, 600, 735, 768, 900, 1023, 1024])(
   'failed and missed scheduled run lines with a pill keep their words readable at %ipx',
@@ -2573,7 +2588,9 @@ test.each([390, 481, 600, 735, 768, 900, 1023, 1024])(
     await page.viewport(width, 900);
     const el = draw([], [], [], {
       branches: [
-        branchAt('nightly-reconciliation', 'running'),
+        branchAt('nightly-reconciliation', 'running', {
+          branch: 'release/next-major-version-long',
+        }),
         branchAt('backups', 'passed'),
       ],
       scheduled: [
