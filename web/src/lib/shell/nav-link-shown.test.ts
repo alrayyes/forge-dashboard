@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import type { NavCounts, ServerCounts } from './nav-counts.svelte';
-import { nextNavCounts } from './nav-counts-next';
+import type { NavCounts, ServerCounts } from '../nav-counts.svelte';
+import { nextNavCounts } from '../nav-counts-next';
 import { navLinkShown, releasesLinkShown } from './nav-link-shown';
 
 // A page with nothing to show leaves the navigation (#1228), a page whose count

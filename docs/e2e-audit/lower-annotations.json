@@ -7,7 +7,7 @@
     "internal/api/settings_forgejo_url_test.go (proven)"
   ],
   "help.spec.ts": [
-    "web/src/lib/help-pages-look.component.ts (proven)",
+    "web/src/routes/(app)/help/help-pages-look.component.ts (proven)",
     "internal/api/help_pages_test.go (proven)"
   ],
   "rerun-all.spec.ts": [
@@ -46,7 +46,9 @@
     "AdvisoriesNotice.stories.svelte (proven)"
   ],
   "nav-branches-pills.spec.ts": ["NavPills.stories.svelte (proven)"],
-  "nav-empty-links.spec.ts": ["web/src/lib/nav-link-shown.test.ts (proven)"],
+  "nav-empty-links.spec.ts": [
+    "web/src/lib/shell/nav-link-shown.test.ts (proven)"
+  ],
   "pr-dialog-actions.spec.ts": ["web/src/lib/footer-order.test.ts (proven)"],
   "pr-list-columns.spec.ts": [
     "web/src/lib/features/rows/list-columns.component.ts (proven)"

@@ -35,7 +35,7 @@ const parts: Record<string, string[]> = {
 const shipped = [
   'lib/AdvisoriesDialog.svelte',
   'lib/AuditEventDialog.svelte',
-  'lib/BottomNav.svelte',
+  'lib/shell/BottomNav.svelte',
   'lib/CheckRunOutput.svelte',
   'lib/LiveDetails.svelte',
   'lib/MilestoneDialog.svelte',

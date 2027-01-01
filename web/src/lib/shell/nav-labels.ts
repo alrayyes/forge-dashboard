@@ -2,7 +2,7 @@
 // pills are aria-hidden, so the link's own name carries every number, and the
 // name has to contain the words and numbers on screen (WCAG 2.5.3).
 
-import type { NavCount } from './nav-counts.svelte';
+import type { NavCount } from '../nav-counts.svelte';
 
 type Count = NavCount | null;
 

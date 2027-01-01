@@ -2,10 +2,10 @@ import axe from 'axe-core';
 import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, test, vi } from 'vitest';
 import { cdp, page, userEvent } from 'vitest/browser';
-import './../../.storybook/app-styles.ts';
+import '../../../.storybook/app-styles.ts';
+import { AXE_TAGS, dialogAxe } from '../dialog-axe';
+import type { NavCount } from '../nav-counts.svelte.js';
 import BottomNav from './BottomNav.svelte';
-import { AXE_TAGS, dialogAxe } from './dialog-axe';
-import type { NavCount } from './nav-counts.svelte.js';
 
 // The phone bar has Branches, PRs, Bots, Releases (Issues when none is waiting)
 // and More. More opens a modal sheet with Issues (when Releases has the bar

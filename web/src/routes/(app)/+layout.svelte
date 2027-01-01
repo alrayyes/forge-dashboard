@@ -3,12 +3,12 @@
   import { onDestroy, onMount } from "svelte";
   import { browser } from "$app/env";
   import { afterNavigate, beforeNavigate } from "$app/navigation";
-  import { createStallGuard } from "#lib/stalled-navigation.js";
+  import { createStallGuard } from "#lib/shell/stalled-navigation.js";
   import { allowLeaving } from "#lib/settings-leave.js";
   import { navigating, page } from "$app/state";
   import { syncThemeFromServer } from "#lib/theme.js";
   import { loadTimezone } from "#lib/time.svelte.js";
-  import Footer from "#lib/Footer.svelte";
+  import Footer from "#lib/shell/Footer.svelte";
   // Listens from the first page load, not only once Settings is open.
   import "#lib/install-prompt.svelte.js";
   import type { DashboardReadData } from "#lib/dashboard-read.svelte.js";
@@ -27,23 +27,26 @@
     seedNavCounts,
     setNavCounts,
   } from "#lib/nav-counts.svelte.js";
-  import { currentFooterLink } from "#lib/footer-links.js";
-  import { navLinkShown, releasesLinkShown } from "#lib/nav-link-shown.js";
+  import { currentFooterLink } from "#lib/shell/footer-links.js";
+  import {
+    navLinkShown,
+    releasesLinkShown,
+  } from "#lib/shell/nav-link-shown.js";
   import type { ServerCounts } from "#lib/nav-counts.svelte.js";
   import { keptSnapshot } from "#lib/kept-snapshot.svelte.js";
   import type { CountedPullRequest } from "#lib/nav-counts-live.js";
   import type { MainBranches } from "#lib/main-branches.js";
-  import { headerLabel, headerTitle } from "#lib/nav-labels.js";
+  import { headerLabel, headerTitle } from "#lib/shell/nav-labels.js";
   import { adviseReadIntervalMs } from "#lib/read-interval.js";
   import {
     BACKGROUND_READ_HEADER,
     startPresence,
   } from "#lib/presence-browser.js";
-  import NavPills from "#lib/NavPills.svelte";
-  import AccountMenu from "#lib/AccountMenu.svelte";
-  import NeedsYouLink from "#lib/NeedsYouLink.svelte";
-  import type { Identity } from "#lib/account.js";
-  import BottomNav from "#lib/BottomNav.svelte";
+  import NavPills from "#lib/shell/NavPills.svelte";
+  import AccountMenu from "#lib/shell/AccountMenu.svelte";
+  import NeedsYouLink from "#lib/shell/NeedsYouLink.svelte";
+  import type { Identity } from "#lib/shell/account.js";
+  import BottomNav from "#lib/shell/BottomNav.svelte";
   import { backClosesDialogs } from "#lib/ui/back-closes-dialog.js";
   import { firstRefreshLoading } from "#lib/first-refresh.js";
   import {

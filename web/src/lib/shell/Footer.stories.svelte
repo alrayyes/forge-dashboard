@@ -3,7 +3,7 @@
   import { defineMeta } from "@storybook/sveltekit";
   import axe from "axe-core";
   import { expect, waitFor } from "storybook/test";
-  import { mockFetch } from "../../.storybook/mock-fetch";
+  import { mockFetch } from "../../../.storybook/mock-fetch";
   import Footer from "./Footer.svelte";
 
   // Footer reads the page's path from $app/state, the one thing Storybook

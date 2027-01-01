@@ -843,9 +843,9 @@ this. In a spec, use `tests/filter-toggle-helper.ts` rather than
   migrated incrementally, one page at a time, now complete.
   `web/src/routes/(app)` is that route group's own shared layout
   (header, nav — a persistent top nav plus a mobile bottom tab bar
-  (`web/src/lib/BottomNav.svelte`, with its More sheet) at 760px and below,
+  (`web/src/lib/shell/BottomNav.svelte`, with its More sheet) at 760px and below,
   real Svelte state —
-  a shared `Footer` component (`web/src/lib/Footer.svelte`, real Svelte
+  a shared `Footer` component (`web/src/lib/shell/Footer.svelte`, real Svelte
   state, also used directly by `web/src/routes/login`), theme
   sync), and every page under it gets that chrome, including the
   dashboard
@@ -899,7 +899,7 @@ this. In a spec, use `tests/filter-toggle-helper.ts` rather than
   snapshot with the live fold of its jobs, and the row's pill, its buttons and
   the menu counts read that. Code elsewhere doesn't read `ci`, `checks`,
   `failingCi` or `queuedOnly` off a pull request item. `bun run
-  lint:effective-ci` fails on it. Its exception list,
+lint:effective-ci` fails on it. Its exception list,
   `scripts/effective-ci-allowlist.ts`, only shrinks and is empty. The rule is
   in `.claude/rules/derived-state.md`.
 - `web/src/lib/Dashboard.svelte` only gets shorter while it is split by job.

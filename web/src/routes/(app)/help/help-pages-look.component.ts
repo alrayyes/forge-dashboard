@@ -3,11 +3,11 @@ import type { ComponentProps } from 'svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { cdp, page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import Index from '../routes/(app)/help/+page.svelte';
-import { load } from '../routes/(app)/help/[slug]/+page.js';
-import Doc from '../routes/(app)/help/[slug]/+page.svelte';
-import Footer from './Footer.svelte';
-import { OLD_ADDRESSES, USER_DOCS } from './help/docs-list';
+import { OLD_ADDRESSES, USER_DOCS } from '#lib/help/docs-list.js';
+import Footer from '#lib/shell/Footer.svelte';
+import Index from './+page.svelte';
+import { load } from './[slug]/+page.js';
+import Doc from './[slug]/+page.svelte';
 
 // How Help's pages are drawn (#6852, #6855): the index's way out to the full
 // docs, reading sizes, reflow, new-tab marks, the "On this page" layout,

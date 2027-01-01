@@ -1,7 +1,7 @@
 spec,duration_s,tests,browser_only_tests,cls,lower,est_movable_s
-account-menu.spec.ts,4.789,2,2,A,web/src/lib/account.test.ts;web/src/lib/features/connections/account.test.ts,0.0
-account-picture.spec.ts,4.803,1,1,A,web/src/lib/account.test.ts;web/src/lib/features/connections/account.test.ts,0.0
-account.spec.ts,16.533,17,4,C,web/src/lib/account.test.ts;web/src/lib/features/connections/account.test.ts,12.6
+account-menu.spec.ts,4.789,2,2,A,web/src/lib/features/connections/account.test.ts;web/src/lib/shell/account.test.ts,0.0
+account-picture.spec.ts,4.803,1,1,A,web/src/lib/features/connections/account.test.ts;web/src/lib/shell/account.test.ts,0.0
+account.spec.ts,16.533,17,4,C,web/src/lib/features/connections/account.test.ts;web/src/lib/shell/account.test.ts,12.6
 actions-dialog-helper.spec.ts,3.922,4,3,A,,1.0
 actions-menu-narrow.spec.ts,4.27,2,2,A,web/src/lib/features/details/actions-menu.test.ts,0.0
 activity-cell.spec.ts,3.339,2,1,A,web/src/lib/features/rows/activity.test.ts;web/src/lib/features/rows/activity-cell.component.ts (proven),1.7
@@ -111,7 +111,7 @@ forge-health-budgets.spec.ts,8.901,7,4,A,ForgeHealth.stories.svelte (proven),3.8
 forge-mark-rows.spec.ts,3.901,5,2,C,,2.3
 forge-odd-ids.spec.ts,2.478,6,0,C,,2.5
 header-widths.spec.ts,11.872,16,4,C,,8.9
-help.spec.ts,13.229,6,4,A,web/src/lib/help-pages-look.component.ts (proven);internal/api/help_pages_test.go (proven),4.4
+help.spec.ts,13.229,6,4,A,web/src/routes/(app)/help/help-pages-look.component.ts (proven);internal/api/help_pages_test.go (proven),4.4
 hidden-attribute-phone.spec.ts,4.44,1,1,A,,0.0
 hidden-list-rows.spec.ts,20.68,5,3,A,,8.3
 hit-areas.spec.ts,32.423,21,21,A,,0.0
@@ -147,7 +147,7 @@ label-filter-chips.spec.ts,9.479,10,5,A,web/src/lib/label-filter.test.ts,4.7
 label-in-name.spec.ts,2.31,7,6,A,,0.3
 label-multi-select.spec.ts,10.224,6,4,A,web/src/lib/label-multi-select.component.ts (proven),3.4
 landscape-first-row.spec.ts,14.905,6,5,A,,2.5
-legal.spec.ts,14.9,5,2,C,web/src/lib/legal-back.test.ts,8.9
+legal.spec.ts,14.9,5,2,C,web/src/lib/shell/legal-back.test.ts,8.9
 linked-pill-progress.spec.ts,18.284,4,3,A,web/src/lib/linked-pill-model.test.ts,4.6
 linked-pull-requests.spec.ts,9.406,16,7,C,web/src/lib/linked-pull-requests.test.ts,5.3
 list-column-tightness.spec.ts,19.592,7,4,A,,8.4
@@ -184,14 +184,14 @@ nav-branches-pill-matches-page.spec.ts,0.861,2,0,C,,0.9
 nav-branches-pills.spec.ts,1.07,3,2,A,NavPills.stories.svelte (proven),0.4
 nav-count-reads.spec.ts,6.353,5,2,C,,3.8
 nav-counts-first-paint.spec.ts,7.118,7,2,C,,5.1
-nav-empty-links.spec.ts,10.873,15,4,C,web/src/lib/nav-link-shown.test.ts (proven),8.0
+nav-empty-links.spec.ts,10.873,15,4,C,web/src/lib/shell/nav-link-shown.test.ts (proven),8.0
 nav-pill-markers.spec.ts,14.387,5,3,A,,5.8
 nav-pill-single-count.spec.ts,7.702,4,4,A,,0.0
 nav-pills-live.spec.ts,2.473,4,1,C,,1.9
 nav-pills.spec.ts,1.316,3,2,A,,0.4
 nav-public-pages.spec.ts,7.248,5,3,A,,2.9
 nav-telemetry-pills.spec.ts,8.205,12,5,C,,4.8
-nav.spec.ts,9.968,10,6,A,web/src/lib/nav-counts-hint.test.ts;web/src/lib/nav-counts-live.test.ts;web/src/lib/nav-counts-live-server.test.ts;web/src/lib/nav-counts-next.test.ts;web/src/lib/nav-labels.test.ts;web/src/lib/nav-link-shown.test.ts;web/src/lib/nav-pill-contrast.test.ts,4.0
+nav.spec.ts,9.968,10,6,A,web/src/lib/nav-counts-hint.test.ts;web/src/lib/nav-counts-live.test.ts;web/src/lib/nav-counts-live-server.test.ts;web/src/lib/nav-counts-next.test.ts;web/src/lib/shell/nav-labels.test.ts;web/src/lib/shell/nav-link-shown.test.ts;web/src/lib/nav-pill-contrast.test.ts,4.0
 needs-you-forge-notifications.spec.ts,3.8,1,1,A,web/src/lib/features/filters/needs.test.ts,0.0
 needs-you-list-event.spec.ts,,1,1,A,web/src/lib/features/filters/needs.test.ts,0.0
 needs-you-scheduled-run.spec.ts,0.832,2,2,A,web/src/lib/features/filters/needs.test.ts,0.0

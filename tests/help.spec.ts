@@ -10,7 +10,7 @@ const mergeFirstPath = `/help/${mergeFirst.slug}`;
 // Help's pages are prerendered and drawn by the browser: routing without a
 // session, client-side moves, what the network is asked for, anchor scrolling
 // and a picture the server sends all need one. How the pages are drawn is in
-// web/src/lib/help-pages-look.component.ts. The index's groups, the old
+// web/src/routes/(app)/help/help-pages-look.component.ts. The index's groups, the old
 // addresses, the docs list, links and heading ids are pinned lower, in
 // web/src/lib/help/docs-list.test.ts and docs.test.ts, and the server routes in
 // internal/api/help_pages_test.go (#6852).

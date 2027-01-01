@@ -4,7 +4,7 @@
   import ExternalLinkIcon from "#lib/ExternalLinkIcon.svelte";
   import HelpSearch from "#lib/help/HelpSearch.svelte";
   import type { SearchRecord } from "#lib/help/search.js";
-  import TextPage from "#lib/TextPage.svelte";
+  import TextPage from "#lib/shell/TextPage.svelte";
 
   // A group shows only once it has a written page.
   const groups = indexGroups();

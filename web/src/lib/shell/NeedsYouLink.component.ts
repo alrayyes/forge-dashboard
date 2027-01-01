@@ -3,7 +3,7 @@ import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import NeedsYouLink from './NeedsYouLink.svelte';
-import '../style.css';
+import '../../style.css';
 
 // The bell next to the avatar (#8875). Every state has a name that says it, and
 // none that was not read looks like "nothing needs you".

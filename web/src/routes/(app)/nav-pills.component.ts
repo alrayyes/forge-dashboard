@@ -1,20 +1,20 @@
 import { createRawSnippet, mount, unmount } from 'svelte';
 import { beforeEach, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
-import capabilities from '../../../tests/generated/forge-capabilities.json';
-import { settingsSummaryBody } from '../../../tests/settings-body-helper';
-import Layout from '../routes/(app)/+layout.svelte';
-import Branches from '../routes/(app)/+page.svelte';
-import PullRequests from '../routes/(app)/pull-requests/+page.svelte';
-import { firstRefresh } from './first-refresh.svelte.js';
-import { clearNavCounts } from './nav-counts.svelte.js';
+import { firstRefresh } from '#lib/first-refresh.svelte.js';
+import { clearNavCounts } from '#lib/nav-counts.svelte.js';
 import {
   expect,
   type Page,
   type Route,
   test,
-} from './pipeline-run-output-harness';
-import { body as releasesBody } from './releases-fixture';
+} from '#lib/pipeline-run-output-harness.js';
+import { body as releasesBody } from '#lib/releases-fixture.js';
+import capabilities from '../../../../tests/generated/forge-capabilities.json';
+import { settingsSummaryBody } from '../../../../tests/settings-body-helper';
+import Layout from './+layout.svelte';
+import Branches from './+page.svelte';
+import PullRequests from './pull-requests/+page.svelte';
 
 // Every nav item shows how many items its page lists and how many of them are
 // failing: a neutral total, then a red failed count with a warning glyph,
@@ -550,7 +550,7 @@ test.describe('nav counts on a phone (#1315)', () => {
     }
 
     // The wording for each combination of counts is proved in
-    // web/src/lib/nav-labels.test.ts; this only checks each tab is wired to it.
+    // web/src/lib/shell/nav-labels.test.ts; this only checks each tab is wired to it.
     await expect(branches).toHaveAccessibleName(
       '12 3 9 Branches, 3 failing, 9 passing',
     );

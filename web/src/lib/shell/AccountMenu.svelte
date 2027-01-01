@@ -1,12 +1,12 @@
 <script lang="ts">
-  import AccountAvatar from "#lib/AccountAvatar.svelte";
-  import HelpIcon from "#lib/HelpIcon.svelte";
+  import AccountAvatar from "#lib/shell/AccountAvatar.svelte";
+  import HelpIcon from "#lib/shell/HelpIcon.svelte";
   import {
     ACCOUNT_HREF,
     type AccountPage,
     type Identity,
     signedInWith,
-  } from "#lib/account.js";
+  } from "#lib/shell/account.js";
 
   // The header's account button (#8450). A disclosure and not a menu: the
   // panel holds links and a button, reached with Tab. Settings, the audit log

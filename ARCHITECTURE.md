@@ -587,6 +587,13 @@ One Go binary serves all of it. `web/` builds to static files that
 - **Settings' Integrations group** is `web/src/lib/features/integrations/`:
   the API tokens card (`IntegrationsSection.svelte`), which the page only shows
   or hides.
+- **The app frame** is `web/src/lib/shell/`: the header's account menu and
+  nav pills, the bottom nav, the footer, the error page and the text page the
+  legal and help pages share. Shell may read a feature through its
+  `index.ts`; no feature imports shell. `lib/session-state.svelte.ts` and
+  `lib/install-prompt.svelte.ts` stay out of it, since features read the
+  first and Settings' install help, due to become a feature, reads the second.
+  Component tests that mount a route sit beside the route.
 - **The Account page** (`routes/(app)/account/`) puts three cards together:
   who is signed in and the linked accounts (`lib/SignedInCard.svelte` and
   `lib/LinkedAccounts.svelte`, built from `features/connections/`), and

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 // The root keeps focused controls clear of the fixed bottom nav on phones.
 // https://github.com/alrayyes/forge-dashboard/issues/3209
 
-const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../../style.css', import.meta.url), 'utf8');
 
 function block(source: string, header: string): string {
   const start = source.indexOf(header);

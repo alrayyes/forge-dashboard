@@ -1,7 +1,7 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
   import { expect, within } from "storybook/test";
-  import type { NavCount } from "./nav-counts.svelte.js";
+  import type { NavCount } from "../nav-counts.svelte.js";
   import NavPills from "./NavPills.svelte";
 
   const { Story } = defineMeta({

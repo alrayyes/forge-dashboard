@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import LegalBackLink from "#lib/LegalBackLink.svelte";
+  import LegalBackLink from "#lib/shell/LegalBackLink.svelte";
 
   // One layout and one set of reading tokens for the pages that are mostly
   // prose: Disclaimer, Privacy and Help. A page passes its words and

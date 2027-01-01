@@ -6,7 +6,7 @@
   import { cleanRequestId } from "#lib/request-id.js";
   import { dashboardRead } from "#lib/dashboard-read.svelte.js";
   import { errorPageFailure } from "#lib/failure-facts.js";
-  import Footer from "#lib/Footer.svelte";
+  import Footer from "#lib/shell/Footer.svelte";
   import LoadFailureActions from "#lib/LoadFailureActions.svelte";
 
   // The dashboard's own error page (#1175, rules/error-pages.md): what
