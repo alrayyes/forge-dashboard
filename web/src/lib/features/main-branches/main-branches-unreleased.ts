@@ -2,8 +2,8 @@
 // that no release holds yet. The server says how many commits and how old the
 // oldest is; what to show of that is decided here.
 
-import type { Schema } from './data/api.js';
-import { ago, httpHref, type MainBranch } from './main-branches';
+import type { Schema } from '../../data/api.js';
+import { ago, httpHref, type MainBranch } from '../../main-branches';
 
 // Past this the age of the oldest commit says nothing a reader can act on, so
 // only the count shows.

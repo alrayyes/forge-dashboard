@@ -5,8 +5,8 @@ import {
   shownInactiveSchedules,
   shownMissedSchedules,
   shownScheduledFailures,
-} from './main-branches.js';
-import { approvalWords, joined } from './row-marks.js';
+} from '../../main-branches.js';
+import { approvalWords, joined } from '../../row-marks.js';
 
 // A branch row draws a mark per place a press on it leads: the failed
 // deployment's own, one for the scheduled runs, and one for waiting approvals.

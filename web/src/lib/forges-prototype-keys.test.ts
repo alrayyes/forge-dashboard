@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { forgeWords, unreadableText } from './advisories-dialog';
+import { forgeWords, unreadableText } from './features/main-branches/index.js';
 import {
   advisoryFactsOf,
   autoMergeManagerOf,

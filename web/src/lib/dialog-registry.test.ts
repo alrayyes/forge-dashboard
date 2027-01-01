@@ -33,7 +33,7 @@ const parts: Record<string, string[]> = {
 // unnoticed, so the list is exact: a dialog added or removed is a line here.
 // The audit log left it when #8395 moved it onto the shared FilterSheet (#8398).
 const shipped = [
-  'lib/AdvisoriesDialog.svelte',
+  'lib/features/main-branches/AdvisoriesDialog.svelte',
   'lib/AuditEventDialog.svelte',
   'lib/shell/BottomNav.svelte',
   'lib/CheckRunOutput.svelte',

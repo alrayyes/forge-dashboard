@@ -5,14 +5,14 @@
 // asked for when the stream is down and again when it comes back, since a
 // change in the gap would stay unseen.
 
-import { checkFeed, type FeedSource } from './check-feed';
-import type { Retyped, Schema } from './data/api.js';
+import { checkFeed, type FeedSource } from '../../check-feed';
+import type { Retyped, Schema } from '../../data/api.js';
 import {
   applySubjectEvent,
   type StreamSnapshot,
   type SubjectEvent,
-} from './data/subject-events.js';
-import type { MainBranches } from './main-branches';
+} from '../../data/subject-events.js';
+import type { MainBranches } from '../../main-branches';
 
 // The part of an EventSource this needs, so a test can stand in for it.
 export type StreamSource = {

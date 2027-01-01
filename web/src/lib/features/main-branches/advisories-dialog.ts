@@ -1,14 +1,14 @@
 import type { CodeScanningAlert } from '#lib/data/code-scanning-alerts.js';
 import type { SecretAlert } from '#lib/data/secret-alerts.js';
 import type { VulnerabilityReport } from '#lib/data/vulnerability-reports.js';
-import type { Query, Schema } from './data/api.js';
-import { type RetryOpts, retryRestartRead } from './data/read-retry.js';
+import type { Query, Schema } from '../../data/api.js';
+import { type RetryOpts, retryRestartRead } from '../../data/read-retry.js';
 import {
   advisoryFactsOf,
   advisorySourceLabelOf,
   forgeLabelOf,
   ownOf,
-} from './forges';
+} from '../../forges';
 import {
   type Advisories,
   type AdvisoryWords,
@@ -17,7 +17,7 @@ import {
   ago,
   NEUTRAL_ADVISORY_WORDS,
   sourceNameOr,
-} from './main-branches';
+} from '../../main-branches';
 
 // Pure helpers for the advisories dialog: the shapes the endpoint returns,
 // the severity filter, and the text the list and detail views print.

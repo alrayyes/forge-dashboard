@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import { dialogAxe } from '../../dialog-axe';
 import AdvisoriesDialog, {
   type AdvisoriesTarget,
 } from './AdvisoriesDialog.svelte';
-import { dialogAxe } from './dialog-axe';
 
 // The close X stays in the top-right corner of the advisories dialog, level
 // with the title, at every width. On a phone the header used to wrap, which

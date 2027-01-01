@@ -3,7 +3,7 @@ import {
   approvalMarkLabel,
   deploymentMarkLabel,
   scheduledMark,
-} from './branch-mark.js';
+} from '#lib/features/main-branches/index.js';
 import type { ForgeNotification } from './forge-notifications.js';
 import { noticeMarkLabel } from './row-marks.js';
 

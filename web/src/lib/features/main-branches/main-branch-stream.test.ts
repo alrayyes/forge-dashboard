@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
+import type { MainBranches } from '../../main-branches';
 import { followMainBranchPage, type StreamSource } from './main-branch-stream';
-import type { MainBranches } from './main-branches';
 
 // The Main branches page takes its rows from the dashboard stream, like the
 // other pages, and reads GET /api/v1/main-branches only when the stream is down.

@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import { dialogAxe } from '../../dialog-axe';
 import AdvisoriesDialog, {
   type AdvisoriesTarget,
 } from './AdvisoriesDialog.svelte';
 import type { AdvisoryList } from './advisories-dialog.js';
-import { dialogAxe } from './dialog-axe';
 
 // The advisories dialog opens at once: the row's count and severity sit in its
 // header before any list arrives, a kept list shows without a loading line, a

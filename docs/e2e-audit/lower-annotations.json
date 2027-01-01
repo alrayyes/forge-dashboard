@@ -17,7 +17,7 @@
     "web/src/lib/features/rows/activity-cell.component.ts (proven)"
   ],
   "advisories-dialog-cached-list.spec.ts": [
-    "web/src/lib/AdvisoriesDialog.component.ts (proven)"
+    "web/src/lib/features/main-branches/AdvisoriesDialog.component.ts (proven)"
   ],
   "ci-counts.spec.ts": ["web/src/lib/ui/ci-tally.component.ts (proven)"],
   "error-pages.spec.ts": ["ErrorPage.stories.svelte (proven)"],

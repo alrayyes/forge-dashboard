@@ -2,8 +2,11 @@
 // warm what the server keeps, so a first open finds it ready; neither draws
 // anything, and a failed one is silent: the open reads again and says so.
 
-import { type AdvisoryRead, readAdvisoryList } from './advisories-dialog';
 import type { Subject } from './check-feed';
+import {
+  type AdvisoryRead,
+  readAdvisoryList,
+} from './features/main-branches/index.js';
 import type { Advisories } from './main-branches';
 import type { Check } from './pipeline-checks';
 import {
