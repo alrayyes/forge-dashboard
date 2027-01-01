@@ -1,17 +1,86 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { test } from './server-fixture';
+// Insights drew its empty-data text ("No open issues.") while the first
+// dashboard read was still pending. It now draws the Issues skeleton, aria-busy
+// and a polite status, and the empty text only after a read that answered with
+// zero records. https://github.com/alrayyes/forge-dashboard/issues/3367
+// Moved from tests/insights-webhooks-pending.spec.ts (#5931).
+import { render } from 'vitest-browser-svelte';
+import { compactBody } from '#lib/closed-compact-fixture.js';
+import {
+  settleDashboardRead,
+  settleFailedRead,
+} from '#lib/dashboard-read.svelte.js';
+import {
+  firstRefresh,
+  setFirstRefresh,
+  settleFirstRefresh,
+  startFirstRefreshWait,
+} from '#lib/first-refresh.svelte.js';
+import {
+  AxeBuilder,
+  expect,
+  type Page,
+  type Route,
+  test,
+} from '#lib/pipeline-run-output-harness.js';
+import { fullDashboard } from '#lib/pull-dashboard-fixture.js';
+import { dashboardBody } from '../../../../../tests/dashboard-body-helper';
+import table from '../../../../../tests/generated/forge-capabilities.json';
+import Insights from './+page.svelte';
+import '../../../style.css';
 
-// Insights drew its empty-data text ("No open issues.") while the first dashboard
-// read was still pending. It now draws the Pull requests/Issues skeleton,
-// aria-busy and a polite status, and the empty text only after a read that
-// answered with zero records. https://github.com/alrayyes/forge-dashboard/issues/3367
+// One forge's entry, as tests/forge-health-helper.ts builds it. That helper
+// imports Playwright, which a component test can't load.
+const forgeHealth = (
+  forge: keyof typeof table.forges,
+  over: Record<string, unknown> = {},
+) => ({
+  forge,
+  reachable: true,
+  repoCount: 1,
+  capabilities: { ...table.forges[forge] },
+  ...over,
+});
+
+// api/openapi.yaml requires fields that none of these tests reads.
+const body = (over: Record<string, unknown>) => ({
+  ...fullDashboard([]),
+  ...dashboardBody(over),
+});
+
+// The app's layout makes the dashboard read and the page only follows it. The
+// read stays pending until the test releases it.
+async function open(page: Page) {
+  // Nothing has closed, as on a server with no history.
+  await page.route(
+    (url) => url.pathname.endsWith('/closed/compact'),
+    (route: Route) =>
+      route.fulfill({ json: compactBody(route.request().url(), []) }),
+  );
+  Object.assign(firstRefresh, {
+    done: undefined,
+    settled: false,
+    waited: false,
+    startedAt: undefined,
+  });
+  startFirstRefreshWait();
+  await render(Insights, {
+    target: document.body.appendChild(document.createElement('main')),
+  });
+  void fetch('/api/v1/dashboard').then(async (res) => {
+    if (!res.ok) {
+      settleFailedRead(res);
+      settleFirstRefresh();
+      return;
+    }
+    const data = await res.json();
+    settleDashboardRead(data);
+    setFirstRefresh(data.firstRefreshDone);
+  });
+}
 
 const isRead = (url: string) => new URL(url).pathname === '/api/v1/dashboard';
 
-const EMPTY = dashboardBody({
+const EMPTY = body({
   readIntervalSeconds: 600,
   firstRefreshDone: true,
   forges: [forgeHealth('github', { repoCount: 0 })],
@@ -20,25 +89,25 @@ const EMPTY = dashboardBody({
   issues: [],
 });
 
+const repo = (name: string, hasWebhook: boolean) => ({
+  forge: 'github',
+  fullName: `acme/${name}`,
+  url: `https://example.test/acme/${name}`,
+  hasWebhook,
+  canManageWebhooks: false,
+  ignored: false,
+  ignoredPRs: false,
+  ignoredIssues: false,
+  autoUpdateBranch: false,
+  rebaseBots: false,
+  autoUpdateBranchOwn: false,
+  rebaseBotsOwn: false,
+});
+
 const FULL = {
   ...EMPTY,
   forges: [forgeHealth('github', { repoCount: 2 })],
-  repos: [
-    {
-      forge: 'github',
-      fullName: 'acme/web',
-      hasWebhook: true,
-      autoUpdateBranchOwn: false,
-      rebaseBotsOwn: false,
-    },
-    {
-      forge: 'github',
-      fullName: 'acme/api',
-      hasWebhook: false,
-      autoUpdateBranchOwn: false,
-      rebaseBotsOwn: false,
-    },
-  ],
+  repos: [repo('web', true), repo('api', false)],
 };
 
 type Answer = { status: number; body: unknown };
@@ -49,7 +118,6 @@ async function holdRead(page: Page, answer: Answer) {
   const gate = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route('**/api/v1/dashboard/stream*', (r: Route) => r.abort());
   await page.route('**/api/v1/dashboard*', async (route: Route) => {
     if (!isRead(route.request().url())) return route.fallback();
     await gate;
@@ -66,7 +134,6 @@ const PAGES = [
   {
     name: 'Insights',
     line: 'Loading your insights…',
-    url: '/insights.html',
     emptyTexts: ['No open issues.'],
     // The chart cards' own text on a failed read is #3361.
     failedHides: ['No open issues.'],
@@ -87,7 +154,7 @@ for (const p of PAGES) {
       page,
     }) => {
       const release = await holdRead(page, { status: 200, body: FULL });
-      await page.goto(p.url);
+      await open(page);
 
       await expect(page.getByTestId('list-skeleton')).toHaveCount(p.skeletons);
       await expect(busy(page)).toHaveCount(p.busyRegions);
@@ -102,9 +169,9 @@ for (const p of PAGES) {
         hasText: p.line,
       });
       await expect(live).toHaveCount(1);
-      await expect(
-        live.locator('xpath=ancestor::*[@aria-busy="true"]'),
-      ).toHaveCount(0);
+      expect(
+        await live.evaluate((el) => el.closest('[aria-busy="true"]') === null),
+      ).toBe(true);
       const box = await live.boundingBox();
       expect(box?.width).toBeLessThanOrEqual(1);
       expect(box?.height).toBeLessThanOrEqual(1);
@@ -127,7 +194,7 @@ for (const p of PAGES) {
         status: 200,
         body: { ...EMPTY, firstRefreshDone: false },
       });
-      await page.goto(p.url);
+      await open(page);
       release();
 
       await expect(page.getByTestId('list-skeleton')).toHaveCount(p.skeletons);
@@ -141,7 +208,7 @@ for (const p of PAGES) {
       page,
     }) => {
       const release = await holdRead(page, { status: 200, body: EMPTY });
-      await page.goto(p.url);
+      await open(page);
       release();
 
       await expect(page.locator('body')).toContainText(p.zeroText);
@@ -156,7 +223,7 @@ for (const p of PAGES) {
         status: 500,
         body: { error: 'boom' },
       });
-      await page.goto(p.url);
+      await open(page);
       await expect(page.getByTestId('list-skeleton')).toHaveCount(p.skeletons);
       release();
 
@@ -175,7 +242,7 @@ for (const p of PAGES) {
     }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await holdRead(page, { status: 200, body: FULL });
-      await page.goto(p.url);
+      await open(page);
       const bar = page.locator('.skeleton-bar').first();
       await expect(bar).toBeVisible();
       await expect(bar).toHaveCSS('animation-name', 'none');
@@ -193,7 +260,7 @@ for (const p of PAGES) {
 
           await holdRead(page, { status: 200, body: FULL });
 
-          await page.goto(p.url);
+          await open(page);
 
           await expect(page.getByTestId('list-skeleton').first()).toBeVisible();
 

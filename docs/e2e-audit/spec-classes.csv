@@ -114,7 +114,6 @@ in-place-dialogs.spec.ts,20.775,21,11,A,,9.9
 inline-feedback.spec.ts,14.636,12,7,A,web/src/lib/feedback-toasts.component.ts (proven),6.1
 insights-chart-read-failure.spec.ts,2.807,1,1,A,web/src/lib/features/insights/insights.test.ts,0.0
 insights-hide-title-regex.spec.ts,0.476,1,0,C,web/src/lib/features/insights/insights.test.ts,0.5
-insights-webhooks-pending.spec.ts,4.043,6,3,A,web/src/lib/features/insights/insights.test.ts,2.0
 insights-webhooks-read-failure.spec.ts,1.356,4,1,C,web/src/lib/features/insights/insights.test.ts;ReadFailureAlert.stories.svelte (proven),1.0
 insights.spec.ts,28.096,2,0,C,web/src/lib/features/insights/insights.test.ts;web/src/lib/features/insights/insights-motion.test.ts;web/src/routes/(app)/insights/insights-filters.test.ts,28.1
 install-app.spec.ts,1.605,3,1,C,,1.1
@@ -294,7 +293,6 @@ stopped-blocked-reason.spec.ts,11.468,5,2,C,,6.9
 stopped-merge-chip.spec.ts,7.814,5,3,A,,3.1
 stream-after-first-poll.spec.ts,4.314,4,0,C,,4.3
 stream-subject-events.spec.ts,0.994,2,2,A,,0.0
-struck-reference-numbers.spec.ts,5.245,6,2,C,,3.5
 timezone.spec.ts,2.17,1,0,C,,2.2
 tip-in-viewport.spec.ts,15.376,5,5,A,,0.0
 title-hover-text.spec.ts,5.869,9,4,C,web/src/lib/title-hover.test.ts,3.3
