@@ -259,3 +259,33 @@ for (const name of LISTS) {
     }
   }
 }
+
+// One move of the real pointer to a point of the page.
+const pointAt = (x: number, y: number) => {
+  const from = document.body.getBoundingClientRect();
+  return userEvent.hover(document.body, {
+    position: { x: x - from.left, y: y - from.top },
+    force: true,
+  });
+};
+
+// The tip opens above its date with a gap between them, and a pointer that is
+// moved slowly stands in the gap on its way (WCAG 1.4.13, #9293).
+test('a pointer moved slowly from a date to its tip keeps the tip open', async () => {
+  const [first] = await open('Issues', 1280);
+  const host = one(first, '.when-tip-host');
+  const tip = one(host, '.when-tip');
+  await userEvent.hover(host);
+  await expect.poll(() => shown(tip)).toBe(true);
+
+  const from = host.getBoundingClientRect();
+  const to = tip.getBoundingClientRect();
+  const x = from.left + from.width / 2;
+  for (let y = from.top + from.height / 2; y > to.bottom - 4; y -= 2) {
+    await pointAt(x, y);
+    expect(shown(tip), `at ${from.top - y}px above the date`).toBe(true);
+  }
+  expect(host.matches(':hover')).toBe(true);
+  await userEvent.keyboard('{Escape}');
+  await expect.poll(() => shown(tip)).toBe(false);
+});
