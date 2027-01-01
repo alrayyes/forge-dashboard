@@ -587,6 +587,10 @@ One Go binary serves all of it. `web/` builds to static files that
 - **Settings' Integrations group** is `web/src/lib/features/integrations/`:
   the API tokens card (`IntegrationsSection.svelte`), which the page only shows
   or hides.
+- **The settings page** draws its sections from `web/src/lib/features/settings/`
+  (navigation, Display, Issues, pull request behaviour, install help and
+  Repositories). The page is `routes/(app)/settings/`, and the component tests
+  that mount it sit beside it.
 - **The app frame** is `web/src/lib/shell/`: the header's account menu and
   nav pills, the bottom nav, the footer, the error page and the text page the
   legal and help pages share. Shell may read a feature through its

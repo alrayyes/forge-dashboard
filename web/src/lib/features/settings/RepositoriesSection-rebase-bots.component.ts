@@ -5,9 +5,9 @@ import { render } from 'vitest-browser-svelte';
 import {
   resetDashboardRead,
   settleDashboardRead,
-} from './dashboard-read.svelte.js';
-import { resetForgeCapabilities } from './forges';
-import { teachShippedForges } from './forges-fixture';
+} from '../../dashboard-read.svelte.js';
+import { resetForgeCapabilities } from '../../forges';
+import { teachShippedForges } from '../../forges-fixture';
 import RepositoriesSection from './RepositoriesSection.svelte';
 
 // The Rebase bots switch on Settings, Repositories: one row, and the lock a

@@ -2,12 +2,12 @@ import axe from 'axe-core';
 import { afterEach, expect, test } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import Settings from '../routes/(app)/settings/+page.svelte';
 import {
   resetDashboardRead,
   settleDashboardRead,
-} from './dashboard-read.svelte.js';
-import FIXTURE from './settings-page.fixture.json';
+} from '../../../lib/dashboard-read.svelte.js';
+import FIXTURE from '../../../lib/settings-page.fixture.json';
+import Settings from './+page.svelte';
 
 // Connections keeps its Save, but the bar shows only while a Connections field
 // differs from what is saved, names those fields, and offers Discard (#6206).

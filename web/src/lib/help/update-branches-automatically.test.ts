@@ -45,7 +45,9 @@ describe('the Update branches automatically page', () => {
   });
 
   test('names the repository switches', () => {
-    const section = source('web/src/lib/RepositoriesSection.svelte');
+    const section = source(
+      'web/src/lib/features/settings/RepositoriesSection.svelte',
+    );
     for (const label of ['Auto-update', 'Rebase bots']) {
       expect(section).toContain(label);
       expect(flat).toContain(`**${label}**`);

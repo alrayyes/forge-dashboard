@@ -1,7 +1,10 @@
 /// <reference types="bun" />
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
-import { teachShippedForges } from './forges-fixture';
+import {
+  registerForgeCapabilities,
+  resetForgeCapabilities,
+} from '../../forges';
+import { teachShippedForges } from '../../forges-fixture';
 import {
   autoUpdateName,
   barShown,

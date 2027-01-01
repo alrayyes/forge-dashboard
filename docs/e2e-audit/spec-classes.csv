@@ -133,7 +133,7 @@ issue-hide-title-regex.spec.ts,0.717,1,0,C,,0.7
 issue-milestone-chip.spec.ts,15.816,10,8,A,,3.2
 issue-rows-live.spec.ts,1.233,2,1,A,,0.6
 issue-rows-references.spec.ts,3.099,2,1,A,,1.5
-issue-settings-effect.spec.ts,6.166,6,2,C,web/src/lib/issue-settings.test.ts,4.1
+issue-settings-effect.spec.ts,6.166,6,2,C,web/src/lib/features/settings/issue-settings.test.ts,4.1
 issues-dialog-close-focus.spec.ts,14.473,11,11,A,,0.0
 issues-group-milestone.spec.ts,9.33,2,1,A,,4.7
 issues-live.spec.ts,15.37,5,3,A,,6.1
@@ -263,7 +263,7 @@ releases-page.spec.ts,3.877,6,2,C,,2.6
 releases-rows.spec.ts,18.635,7,4,A,,8.0
 repo-logo.spec.ts,8.187,10,3,C,,5.7
 repo-name-hover.spec.ts,10.832,7,5,A,,3.1
-repositories-table-reflow.spec.ts,4.272,1,1,A,web/src/lib/repositories.test.ts,0.0
+repositories-table-reflow.spec.ts,4.272,1,1,A,web/src/lib/features/settings/repositories.test.ts,0.0
 rerun-all.spec.ts,2.6,1,1,A,web/src/lib/features/pipeline/rerun.test.ts;web/src/lib/rerun-all.test.ts;web/src/lib/dashboard-rerun-all.component.ts (proven),0.0
 result-bar.spec.ts,14.81,8,4,A,web/src/lib/features/filters/result-bar.test.ts,7.4
 result-count.spec.ts,7.661,9,7,A,,1.7
@@ -301,12 +301,12 @@ settings-mcp-help.spec.ts,11.13,3,2,A,,3.7
 settings-repositories-clear-filters.spec.ts,10.776,4,4,A,,0.0
 settings-repositories-failing.spec.ts,8.475,4,1,C,,6.4
 settings-repositories-ignore.spec.ts,24.959,6,3,A,,12.5
-settings-repositories-offered-filters.spec.ts,3.303,3,2,A,web/src/lib/RepositoriesSection.component.ts (proven),1.1
+settings-repositories-offered-filters.spec.ts,3.303,3,2,A,web/src/lib/features/settings/RepositoriesSection.component.ts (proven),1.1
 settings-repositories-one-line.spec.ts,18.658,11,8,A,,5.1
 settings-repositories-toggle-filters.spec.ts,20.738,3,2,A,,6.9
 settings-repositories.spec.ts,9.139,16,6,C,,5.7
 settings-sign-in-opt-in.spec.ts,3.815,1,1,A,,0.0
-settings.spec.ts,23.131,8,1,C,web/src/lib/settings-groups.test.ts;web/src/lib/settings-leave.test.ts;web/src/lib/settings-journeys.component.ts (proven);internal/api/settings_forgejo_url_test.go (proven),20.2
+settings.spec.ts,23.131,8,1,C,web/src/lib/settings-groups.test.ts;web/src/lib/settings-leave.test.ts;web/src/routes/(app)/settings-journeys.component.ts (proven);internal/api/settings_forgejo_url_test.go (proven),20.2
 shared-dashboard-read.spec.ts,6.117,6,0,C,,6.1
 shipped-pill-opens-release.spec.ts,12.658,6,4,A,,4.2
 show-drafts-by-page.spec.ts,7.094,1,1,A,,0.0

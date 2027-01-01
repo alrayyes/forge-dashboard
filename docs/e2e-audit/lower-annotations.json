@@ -3,7 +3,7 @@
     "web/src/lib/pr-details-dialog.component.ts (proven)"
   ],
   "settings.spec.ts": [
-    "web/src/lib/settings-journeys.component.ts (proven)",
+    "web/src/routes/(app)/settings-journeys.component.ts (proven)",
     "internal/api/settings_forgejo_url_test.go (proven)"
   ],
   "help.spec.ts": [
@@ -55,7 +55,7 @@
   ],
   "related-band.spec.ts": ["RelatedBand.stories.svelte (proven)"],
   "settings-repositories-offered-filters.spec.ts": [
-    "web/src/lib/RepositoriesSection.component.ts (proven)"
+    "web/src/lib/features/settings/RepositoriesSection.component.ts (proven)"
   ],
   "profile-links.spec.ts": ["web/src/lib/profile-links.component.ts (proven)"],
   "audit-log.spec.ts": [

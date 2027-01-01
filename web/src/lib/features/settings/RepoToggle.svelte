@@ -1,7 +1,7 @@
 <script lang="ts">
   import { fromAction } from "svelte/attachments";
   import RepoControlIcon from "./RepoControlIcon.svelte";
-  import { tipDismiss } from "./tip-dismiss";
+  import { tipDismiss } from "../../tip-dismiss";
 
   // An icon toggle for one per-repo setting. The accessible name is fixed
   // ("Auto-update on <repo>") and `aria-pressed` carries the state, so a screen

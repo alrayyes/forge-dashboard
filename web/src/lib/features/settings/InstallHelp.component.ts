@@ -1,10 +1,10 @@
 import axe from 'axe-core';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, test, vi } from 'vitest';
-import './../../.storybook/app-styles.ts';
-import { AXE_TAGS } from './dialog-axe';
+import '../../../../.storybook/app-styles.ts';
+import { AXE_TAGS } from '../../dialog-axe';
+import { installPrompt } from '../../install-prompt.svelte.js';
 import InstallHelp from './InstallHelp.svelte';
-import { installPrompt } from './install-prompt.svelte.js';
 
 // Settings says how to install the app, which differs by browser, and says
 // nothing where there's no way to help (#6846, #8500).

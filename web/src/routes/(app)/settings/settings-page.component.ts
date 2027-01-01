@@ -2,14 +2,14 @@ import axe from 'axe-core';
 import { afterEach, expect, test } from 'vitest';
 import { cdp, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import Settings from '../routes/(app)/settings/+page.svelte';
 import {
   resetDashboardRead,
   settleDashboardRead,
-} from './dashboard-read.svelte.js';
-import { groupFromHash } from './settings-groups.js';
-import FIXTURE from './settings-page.fixture.json';
-import { setTimezoneSetting } from './time.svelte.js';
+} from '../../../lib/dashboard-read.svelte.js';
+import { groupFromHash } from '../../../lib/settings-groups.js';
+import FIXTURE from '../../../lib/settings-page.fixture.json';
+import { setTimezoneSetting } from '../../../lib/time.svelte.js';
+import Settings from './+page.svelte';
 
 // The Settings page's own layout, mounted with the app's styles over a stubbed
 // API: field buttons inside their borders (#4850, #4863), the room under Save

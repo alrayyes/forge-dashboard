@@ -4,9 +4,9 @@ import { render } from 'vitest-browser-svelte';
 import {
   resetDashboardRead,
   settleDashboardRead,
-} from './dashboard-read.svelte.js';
-import { resetForgeCapabilities } from './forges';
-import { teachShippedForges } from './forges-fixture.js';
+} from '../../dashboard-read.svelte.js';
+import { resetForgeCapabilities } from '../../forges';
+import { teachShippedForges } from '../../forges-fixture.js';
 import RepositoriesSection from './RepositoriesSection.svelte';
 
 // The Repositories status line (#repositories-status) is a polite live region.

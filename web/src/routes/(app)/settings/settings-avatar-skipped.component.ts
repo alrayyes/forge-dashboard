@@ -2,12 +2,12 @@ import axe from 'axe-core';
 import { afterEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import Settings from '../routes/(app)/settings/+page.svelte';
 import {
   resetDashboardRead,
   settleDashboardRead,
-} from './dashboard-read.svelte.js';
-import FIXTURE from './settings-page.fixture.json';
+} from '../../../lib/dashboard-read.svelte.js';
+import FIXTURE from '../../../lib/settings-page.fixture.json';
+import Settings from './+page.svelte';
 
 // An avatar on a host other than the saved Forgejo instance is refused, and
 // Settings says so inside the Forgejo card instead of leaving initials

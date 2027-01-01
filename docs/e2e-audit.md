@@ -465,7 +465,7 @@ One ticket per group, each doing moves with its own mutation proof:
   off, and a low-contrast author colour (axe).
 - The eighteenth move, from `settings-repositories-offered-filters`: the
   section already drew everything, so no component changed.
-  `web/src/lib/RepositoriesSection.component.ts` mounts `RepositoriesSection`
+  `web/src/lib/features/settings/RepositoriesSection.component.ts` mounts `RepositoriesSection`
   with the app's styles at 390px and 1280px and holds what the page tests
   read: no group is drawn that cannot change the list, the groups follow a
   toggled row and go with it, focus lands on a pressed pill, the search box or
@@ -573,16 +573,16 @@ One ticket per group, each doing moves with its own mutation proof:
 - A later move, of four specs on the Settings page:
   `settings-field-buttons-inside`, `settings-save-gap` and
   `repositories-filter-box-fit` are deleted, and `repositories-table-reflow` is
-  trimmed. `web/src/lib/settings-page.component.ts` mounts the page itself over
-  a stubbed API, so no component changed. The stubs answer as a fresh server
-  with an encryption key and no saved app does, with one passkey, and a request
-  with no stub fails the test. It keeps their widths, text sizes, themes, and
-  axe runs, but without the app chrome around the page: the header, the footer,
-  and the mobile bottom nav. The trimmed spec reads the real page with that
-  chrome for sideways scroll and axe on `#repositories` only, at 320px and
-  768px with 175% text, in both themes; the bottom nav shows at 320px of those
-  two. The chrome is no longer checked by these tests at 390px or 1280px, at
-  100% text, or on the Connections, Behaviour, and other Settings groups.
+  trimmed. `web/src/routes/(app)/settings/settings-page.component.ts` mounts the
+  page itself over a stubbed API, so no component changed. The stubs answer as a
+  fresh server with an encryption key and no saved app does, with one passkey,
+  and a request with no stub fails the test. It keeps their widths, text sizes,
+  themes, and axe runs, but without the app chrome around the page: the header,
+  the footer, and the mobile bottom nav. The trimmed spec reads the real page
+  with that chrome for sideways scroll and axe on `#repositories` only, at 320px
+  and 768px with 175% text, in both themes; the bottom nav shows at 320px of
+  those two. The chrome is no longer checked by these tests at 390px or 1280px,
+  at 100% text, or on the Connections, Behaviour, and other Settings groups.
   `settings-field-buttons-inside` mocked nothing and was in the `@smoke` set,
   which no longer reads those fields against the real server. The recorded CI
   durations of the four summed to 128.9 s. The component file took 32 to 70 s
@@ -598,22 +598,21 @@ One ticket per group, each doing moves with its own mutation proof:
   at three widths, and axe in both themes. What stays in the spec is the sort
   select dating the rows, and the last row's tip on each page's own board at
   390px: 50 runs became 4.
-  `web/src/lib/RepositoriesSection-auto-update.component.ts` mounts the section
-  in a card over a stubbed API and holds every message the deleted spec read,
-  at 390px and 1280px in both themes, with its axe runs. It has no app chrome
-  around it, so these states are no longer scanned or checked for sideways
-  scroll with the page's header, footer and bottom nav. On one worker the two
-  specs took 27.0 s over 50 runs and 28.6 s over 37 runs locally; the trimmed
-  spec takes 8.0 s, and the two component files about 11 s together.
+  `web/src/lib/features/settings/RepositoriesSection-auto-update.component.ts`
+  mounts the section in a card over a stubbed API and holds every message the
+  deleted spec read, at 390px and 1280px in both themes, with its axe runs. It
+  has no app chrome around it, so these states are no longer scanned or checked
+  for sideways scroll with the page's header, footer and bottom nav. On one
+  worker the two specs took 27.0 s over 50 runs and 28.6 s over 37 runs locally;
+  the trimmed spec takes 8.0 s, and the two component files about 11 s together.
   `tests/e2e-durations.json` refreshes the next time a green `main` run is
   recorded. Each rule was proven red by breaking the code: the cell's width, a
-  tall row, the cell hidden on a phone, the tip opening downward or closed
-  to the pointer, Escape ignored, a date out of the tab order, a time
-  missing from the tip, no bot tag, a renamed author link, faint text (axe),
-  the forge's words in a message, the wrong request path, no cap on skipped
-  repos, no trim, a trim that splits a character, no error style, the one-repo
-  and all-repos wording, the no-reason fallback, no wrapping and no live
-  region.
+  tall row, the cell hidden on a phone, the tip opening downward or closed to
+  the pointer, Escape ignored, a date out of the tab order, a time missing from
+  the tip, no bot tag, a renamed author link, faint text (axe), the forge's
+  words in a message, the wrong request path, no cap on skipped repos, no trim,
+  a trim that splits a character, no error style, the one-repo and all-repos
+  wording, the no-reason fallback, no wrapping and no live region.
 - The twenty-third move, from `advisories-dialog-close-position`: the spec is
   deleted whole. `web/src/lib/AdvisoriesDialog-close.component.ts` mounts the
   dialog under the app's styles and holds the X in the top-right corner, level

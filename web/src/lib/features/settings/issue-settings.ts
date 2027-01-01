@@ -3,7 +3,7 @@
 // issues out of the snapshot and the counts, so nothing here filters. This
 // only shapes what Settings sends and what the Issues and Insights pages read.
 
-import type { Schema, Unchecked } from './data/api.js';
+import type { Schema, Unchecked } from '../../data/api.js';
 
 export const MAX_IGNORED_TITLES = 20;
 export const MAX_PATTERN_LENGTH = 200;
