@@ -1,5 +1,5 @@
 import axe from 'axe-core';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { createTitleHover } from '#lib/title-hover.js';
 import { createRowCells, type IssuePart } from './index.js';
@@ -19,6 +19,14 @@ const cells = createRowCells({
 
 const LONG =
   'Keep the title wide: a long pull request title that has to be cut or wrapped somewhere along the row';
+
+// The tip's times carry the year once they are from an earlier one, which is its
+// widest. The clock is pinned past the rows' dates, so every run draws that tip,
+// whatever the day (#9286). Only Date is faked: the draws wait on real frames.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2027-03-01T12:00:00Z'));
+});
 
 const item = (number: number, author: string) => ({
   forge: 'alpha',
@@ -100,6 +108,7 @@ afterEach(async () => {
   await userEvent.unhover(document.body);
   opened.length = 0;
   cells.destroy();
+  vi.useRealTimers();
   document.body.replaceChildren();
   document.documentElement.removeAttribute('data-theme');
 });
@@ -224,6 +233,7 @@ for (const name of LISTS) {
             expect(document.activeElement).toBe(host);
           }
           await expect.poll(() => shown(tip)).toBe(true);
+          expect(tip.textContent).toContain('2026');
 
           const r = tip.getBoundingClientRect();
           const board = one(
