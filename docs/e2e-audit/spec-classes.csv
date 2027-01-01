@@ -124,7 +124,6 @@ install-app.spec.ts,1.605,3,1,C,,1.1
 issue-author-avatar.spec.ts,5.621,10,6,A,,2.2
 issue-close.spec.ts,25.376,3,3,A,,0.0
 issue-dialog-closing-pr.spec.ts,9.742,11,8,A,,2.7
-issue-dialog-live.spec.ts,23.7,24,12,A,,11.8
 issue-dialog-refresh-subject.spec.ts,12.972,3,3,A,,0.0
 issue-dialog.spec.ts,8.143,12,5,C,web/src/lib/issue-dialog-actions.test.ts,4.8
 issue-hide-title-regex.spec.ts,0.717,1,0,C,,0.7

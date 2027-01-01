@@ -1,9 +1,19 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Locator, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { pullRequestDetailsBody } from './details-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { test } from './server-fixture';
+import { dashboardBody } from '../../../tests/dashboard-body-helper';
+import {
+  issueDetailsBody,
+  pullRequestDetailsBody,
+} from '../../../tests/details-body-helper';
+import { fullIssue, fullPullRequest } from '../../../tests/full-rows-helper';
+import generated from '../../../tests/generated/forge-capabilities.json';
+import {
+  AxeBuilder,
+  expect,
+  type Locator,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+import { fullDashboard } from './pull-dashboard-fixture';
 
 // The issue dialog opened from the Issues overview while the forge's state
 // changes (#4328). The reader opens an issue, clicks a related pull request,
@@ -11,14 +21,29 @@ import { test } from './server-fixture';
 // each step. What changed is patched where it stands: the dialog's nodes,
 // scroll, focus and open folds stay, and a Related pill whose item changed is
 // the same element, not a replacement. A change to something the dialog
-// doesn't show touches nothing. Mocks /api/v1/dashboard, its stream and the
-// details endpoints only and writes no saved state.
+// doesn't show touches nothing. The real page is mounted over a stand-in
+// server and a stand-in live stream. Moved whole from
+// tests/issue-dialog-live.spec.ts (#5931).
 
 const REPO = 'alrayyes/forge-dashboard';
 const ago = (minutes: number) =>
   new Date(Date.now() - minutes * 60_000).toISOString();
 
-const none = { passed: 0, running: 0, waiting: 0, failed: 0 };
+const none = {
+  passed: 0,
+  running: 0,
+  waiting: 0,
+  failed: 0,
+  skipped: 0,
+  unknown: 0,
+};
+const table = generated as { forges: Record<string, object> };
+const health = () => ({
+  forge: 'github',
+  reachable: true,
+  repoCount: 1,
+  capabilities: { ...table.forges.github },
+});
 const linked = (number: number, over: Record<string, unknown> = {}) => ({
   forge: 'github',
   repo: REPO,
@@ -27,6 +52,7 @@ const linked = (number: number, over: Record<string, unknown> = {}) => ({
   pageUrl: `/pull-requests.html?pr=github/${REPO}/${number}`,
   ci: 'pending',
   checks: { ...none, running: 1 },
+  checksIncomplete: false,
   awaitingWorkflowApproval: false,
   runAwaitingApproval: 'not_waiting',
   ...over,
@@ -38,6 +64,8 @@ const ticket = (number: number) => ({
   url: `https://example.com/${REPO}/issues/${number}`,
   pageUrl: `/issues.html?issue=github/${REPO}/${number}`,
   tracked: true,
+  relation: 'closes',
+  state: 'open',
 });
 
 type World = {
@@ -148,15 +176,33 @@ const detailsOf = (text: string) =>
     state: 'open',
   });
 
-const snapshot = (world: World) =>
-  dashboardBody({
-    generatedAt: new Date().toISOString(),
-    forges: [forgeHealth('github')],
-    pullRequests: Object.values(world.pulls),
-    issues: Object.values(world.issues),
-    repos: [],
-    hiddenDrafts: 0,
+const snapshot = (world: World) => {
+  const pulls = Object.values(world.pulls) as { ci: string }[];
+  const issues = Object.values(world.issues).map(fullIssue);
+  return dashboardBody({
+    ...fullDashboard(pulls.map(fullPullRequest)),
+    forges: [health()],
+    issues,
+    openIssueCount: issues.length,
   });
+};
+
+// The live streams the page opened: a push goes down each of them.
+let streams: FakeSource[] = [];
+class FakeSource {
+  readyState = 1;
+  onopen: (() => void) | null = null;
+  onmessage: ((event: { data: string }) => void) | null = null;
+  onerror: (() => void) | null = null;
+  constructor(public url: string) {
+    streams.push(this);
+    queueMicrotask(() => this.onopen?.());
+  }
+  addEventListener() {}
+  close() {
+    streams = streams.filter((s) => s !== this);
+  }
+}
 
 async function start(
   page: Page,
@@ -166,28 +212,21 @@ async function start(
   lookUp: () => Promise<void> = async () => {},
   path = '/issues.html',
 ) {
-  await page.addInitScript(() => {
-    const w = window as unknown as {
-      __streams: EventSource[];
-      EventSource: typeof EventSource;
-    };
-    w.__streams = [];
-    const Real = w.EventSource;
-    w.EventSource = class extends Real {
-      constructor(url: string | URL, init?: EventSourceInit) {
-        super(url, init);
-        w.__streams.push(this);
-      }
-    };
-  });
-  await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
+  // The Related band open, as tests/fixtures.ts starts every spec.
+  localStorage.setItem('related-band-open', 'true');
+  streams = [];
+  window.EventSource = FakeSource as unknown as typeof EventSource;
+  // The open stream's note of which rows are on screen, which the server takes.
+  await page.route('**/api/v1/dashboard/stream/watch', (route: Route) =>
+    route.fulfill({ status: 204 }),
+  );
   await page.route('**/api/v1/dashboard*', async (route: Route) => {
     const all = route.request().url().includes('includeHidden=true');
     if (all) await lookUp();
     const board = snapshot(world);
     if (!all)
       board.pullRequests = board.pullRequests.filter(
-        (p) => !hidden.includes(p.number as number),
+        (p) => !hidden.includes((p as unknown as { number: number }).number),
       );
     return route.fulfill({ json: board });
   });
@@ -195,10 +234,10 @@ async function start(
     if (keptRead(route)) return nothingKept(route);
     const n = Number(new URL(route.request().url()).searchParams.get('number'));
     return route.fulfill({
-      json: {
+      json: issueDetailsBody({
         ...detailsOf(world.issueText[n] ?? ''),
         references: world.references[n] ?? [],
-      },
+      }),
     });
   });
   await page.route('**/api/v1/pull-requests/details*', (route: Route) => {
@@ -212,15 +251,10 @@ async function start(
 }
 
 // One snapshot pushed down the live stream: the forge's state changing.
-async function push(page: Page, world: World) {
-  await page.evaluate(
-    (data) => {
-      const w = window as unknown as { __streams: EventSource[] };
-      for (const stream of w.__streams)
-        stream.onmessage?.(new MessageEvent('message', { data }));
-    },
-    JSON.stringify(snapshot(world)),
-  );
+async function push(_: Page, world: World) {
+  await expect.poll(() => streams.at(-1)?.onmessage).toBeTruthy();
+  const data = JSON.stringify(snapshot(world));
+  for (const stream of streams) stream.onmessage?.({ data });
 }
 
 // Two frames on: the page has run every microtask, effect and focus move that
@@ -241,7 +275,7 @@ async function releaseLookup(page: Page, release: () => void) {
     r.url().includes('includeHidden=true'),
   );
   release();
-  await (await answered).finished();
+  await answered;
   await settled(page);
 }
 
@@ -827,7 +861,10 @@ test('a pull request reached through a number in the text follows the board', as
   // The issues route says what the number is.
   await page.route('**/api/v1/issues/details*number=10*', (route: Route) =>
     route.fulfill({
-      json: { ...detailsOf(world.issueText[10]), kind: 'pullRequest' },
+      json: issueDetailsBody({
+        ...detailsOf(world.issueText[10]),
+        kind: 'pullRequest',
+      }),
     }),
   );
   await page
@@ -874,11 +911,11 @@ async function startAtNumberInText(
     '**/api/v1/issues/details*number=10*',
     async (route: Route) => {
       if (keptRead(route)) return nothingKept(route);
-      const answer = {
+      const answer = issueDetailsBody({
         ...detailsOf(world.issueText[10]),
         kind: 'pullRequest',
         references: world.references[10] ?? [],
-      };
+      });
       await gate();
 
       return route.fulfill({ json: answer });

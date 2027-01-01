@@ -123,7 +123,6 @@
   "issue-author-avatar.spec.ts": 5.621,
   "issue-close.spec.ts": 25.376,
   "issue-dialog-closing-pr.spec.ts": 9.742,
-  "issue-dialog-live.spec.ts": 23.7,
   "issue-dialog-refresh-subject.spec.ts": 12.972,
   "issue-dialog.spec.ts": 8.143,
   "issue-hide-title-regex.spec.ts": 0.717,
