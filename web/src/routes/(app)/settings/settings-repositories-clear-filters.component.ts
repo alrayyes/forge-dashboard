@@ -1,11 +1,19 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Locator, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { test } from './server-fixture';
-
 // Settings, Repositories draws Clear filters as the shared bordered button, in
 // the bar beside the filter controls and not inside the search field.
-// https://github.com/alrayyes/forge-dashboard/issues/5066
+// Moved from tests/settings-repositories-clear-filters.spec.ts (#5931). Ticket #5066.
+
+import {
+  AxeBuilder,
+  expect,
+  type Locator,
+  type Page,
+  type Route,
+  test,
+} from '../../../lib/page/pipeline-run-output-harness';
+import {
+  dashboardBody,
+  openRepositories,
+} from './settings-repositories-harness';
 
 const repo = (name: string, own = false) => ({
   forge: 'github',
@@ -35,9 +43,6 @@ async function open(
 ) {
   await page.setViewportSize({ width, height: 800 });
   await page.emulateMedia({ colorScheme: scheme });
-  await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
-    route.abort(),
-  );
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       status: 200,
@@ -53,8 +58,8 @@ async function open(
       ),
     }),
   );
-  await page.goto('/settings.html#repositories');
-  await page.locator('#repositories-count').waitFor();
+  await openRepositories();
+  await expect(page.locator('#repositories-count')).toBeVisible();
 }
 
 const clearButton = (page: Page) =>

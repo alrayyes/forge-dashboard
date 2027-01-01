@@ -618,6 +618,15 @@ One ticket per group, each doing moves with its own mutation proof:
   file was refreshed from a green `main` run, which gave all of them and the
   specs added since an entry. Only specs newer than that run are missing, and
   the next refresh adds them).
+- A later move, of four specs on the Releases, Bots, Deployments and Main
+  branches pages: `releases-rows`, `behind-chip`, `deployment-run-checks` and
+  `pill-prefetch` are deleted. Each has a component test of the same name,
+  in `web/src/lib/page` bar `deployment-run-checks` in `web/src/routes/(app)`,
+  which mounts the page over a stubbed API. `releases-rows` got
+  its own file rather than joining `ReleasesBoard-look`, as these are the
+  waiting pull request rows. The tests keep their widths, themes, forced colours
+  and axe runs. `pill-prefetch` also moves the pointer away before each
+  Main branches load, since one browser page serves the whole file.
 - A later move, of four specs on the Settings page:
   `settings-field-buttons-inside`, `settings-save-gap` and
   `repositories-filter-box-fit` are deleted, and `repositories-table-reflow` is
@@ -665,7 +674,7 @@ One ticket per group, each doing moves with its own mutation proof:
   `main-branches-clear-filters`: the three specs are deleted whole. The failed
   read's banner, the empty states at 400% text and the filter bar need only a
   stand-in server, so all of their cases are in
-  `web/src/lib/branches-page.component.ts`, which mounts the real page.
+  `web/src/routes/(app)/branches-page.component.ts`, which mounts the real page.
 - The twenty-third move, from `advisories-dialog-close-position`: the spec is
   deleted whole.
   `web/src/lib/features/main-branches/AdvisoriesDialog-close.component.ts`
@@ -795,6 +804,13 @@ One ticket per group, each doing moves with its own mutation proof:
   Settings page inside the real layout at the address's hash. A request the spec
   watched with `page.on` is read by a route that falls back to the one that
   answers.
+- The move of the six Settings, Repositories list specs
+  (`settings-repositories*.spec.ts` bar the offered filters): 92.7 seconds
+  recorded in e2e. They only ever asked a mocked server, so they are
+  `web/src/routes/(app)/settings/settings-repositories*.component.ts`, on the
+  harness of `pipeline-run-output-harness.ts`, with what they share in
+  `settings-repositories-harness.ts`. A reload mounts the page again over the
+  stand-in server. The app's header is no longer around the page.
 
 ## Mocks match the spec
 

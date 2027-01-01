@@ -1,12 +1,19 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { test } from './server-fixture';
-
 // The Repositories filter box has one Setting group (All, Default, Own): does a
 // repo follow the default for all repos, or keep a setting of its own. It ANDs
 // with the other filters, and a row toggled out of the filter stays put.
-// https://github.com/alrayyes/forge-dashboard/issues/8508
+// Moved from tests/settings-repositories-toggle-filters.spec.ts (#5931). Ticket #8508.
+
+import {
+  AxeBuilder,
+  expect,
+  type Page,
+  type Route,
+  test,
+} from '../../../lib/page/pipeline-run-output-harness';
+import {
+  dashboardBody,
+  openRepositories,
+} from './settings-repositories-harness';
 
 const repo = (name: string, extra: Record<string, unknown> = {}) => ({
   forge: 'github',
@@ -32,9 +39,6 @@ async function open(
 ) {
   await page.setViewportSize({ width, height: 800 });
   await page.emulateMedia({ colorScheme: scheme });
-  await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
-    route.abort(),
-  );
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       status: 200,
@@ -50,8 +54,8 @@ async function open(
       ),
     }),
   );
-  await page.goto('/settings.html#repositories');
-  await page.locator('#repositories-rows tr').first().waitFor();
+  await openRepositories();
+  await expect(page.locator('#repositories-rows tr').first()).toBeVisible();
 }
 
 async function axe(page: Page) {

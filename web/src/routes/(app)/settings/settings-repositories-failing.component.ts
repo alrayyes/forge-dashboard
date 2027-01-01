@@ -1,11 +1,20 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { test } from './server-fixture';
-
 // A repo whose fetch keeps failing says so on its row in Settings,
 // Repositories, with the time it began, so a long outage is not silent.
-// https://github.com/alrayyes/forge-dashboard/issues/4803
+// Moved from tests/settings-repositories-failing.spec.ts (#5931). Ticket #4803.
+
+import { afterEach, beforeEach } from 'vitest';
+import { cdp } from 'vitest/browser';
+import {
+  AxeBuilder,
+  expect,
+  type Page,
+  type Route,
+  test,
+} from '../../../lib/page/pipeline-run-output-harness';
+import {
+  dashboardBody,
+  openRepositories,
+} from './settings-repositories-harness';
 
 const HOURS_AGO = (n: number) =>
   new Date(Date.now() - n * 3_600_000).toISOString();
@@ -26,9 +35,6 @@ const repo = (name: string, extra: Record<string, unknown> = {}) => ({
 });
 
 async function open(page: Page, repos: Record<string, unknown>[]) {
-  await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
-    route.abort(),
-  );
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       status: 200,
@@ -44,11 +50,19 @@ async function open(page: Page, repos: Record<string, unknown>[]) {
       ),
     }),
   );
-  await page.goto('/settings.html#repositories');
+  await openRepositories();
 }
 
 test.describe('failing repo badge in Settings, Repositories', () => {
-  test.use({ locale: 'en-GB', timezoneId: 'UTC' });
+  // What `test.use({ locale, timezoneId })` did to the browser.
+  beforeEach(async () => {
+    await cdp().send('Emulation.setLocaleOverride', { locale: 'en-GB' });
+    await cdp().send('Emulation.setTimezoneOverride', { timezoneId: 'UTC' });
+  });
+  afterEach(async () => {
+    await cdp().send('Emulation.setLocaleOverride', {});
+    await cdp().send('Emulation.setTimezoneOverride', { timezoneId: '' });
+  });
 
   test('the badge names the time of the first failure', async ({ page }) => {
     await open(page, [
@@ -114,7 +128,9 @@ test.describe('failing repo badge in Settings, Repositories', () => {
         await expect(page.locator('.failing-badge')).toHaveCount(2);
 
         // The badge wraps inside its cell instead of clipping at the edge.
-        for (const badge of await page.locator('.failing-badge').all()) {
+        const badges = page.locator('.failing-badge');
+        for (let i = 0; i < (await badges.count()); i++) {
+          const badge = badges.nth(i);
           const box = await badge.boundingBox();
           expect(box).not.toBeNull();
           expect(box!.x).toBeGreaterThanOrEqual(0);

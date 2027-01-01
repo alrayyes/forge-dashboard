@@ -1,15 +1,23 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { test } from './server-fixture';
-
 // A repo row in Settings, Repositories is one line: forge marker, repo name
 // (truncated), then the Auto-update, Rebase bots and Ignore icons. Where the
 // three icons and the name can't share a line, as on a phone, where each icon
 // has its label under it (#6211), they take one line under the name. Never
 // three lines.
-// https://github.com/alrayyes/forge-dashboard/issues/4858
+// Moved from tests/settings-repositories-one-line.spec.ts (#5931). Ticket #4858.
+
+import {
+  AxeBuilder,
+  expect,
+  Locator,
+  type Page,
+  type Route,
+  test,
+} from '../../../lib/page/pipeline-run-output-harness';
+import {
+  dashboardBody,
+  forgeHealth,
+  openRepositories,
+} from './settings-repositories-harness';
 
 const LONG = 'a-very-long-repository-name-that-keeps-going-and-going';
 
@@ -42,9 +50,6 @@ async function open(
 ) {
   await page.setViewportSize({ width, height: 800 });
   await page.emulateMedia({ colorScheme: scheme });
-  await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
-    route.abort(),
-  );
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       status: 200,
@@ -60,8 +65,8 @@ async function open(
       ),
     }),
   );
-  await page.goto('/settings.html#repositories');
-  await page.locator('#repositories-rows tr').first().waitFor();
+  await openRepositories();
+  await expect(page.locator('#repositories-rows tr').first()).toBeVisible();
 }
 
 const rowOf = (page: Page, name: string) =>
@@ -69,7 +74,10 @@ const rowOf = (page: Page, name: string) =>
 
 const mockWrites = (page: Page) =>
   page.route(
-    '**/api/v1/repos/{auto-update-branch,rebase-bots}/*',
+    (url) =>
+      /\/api\/v1\/repos\/(auto-update-branch|rebase-bots)\/[^/]+$/.test(
+        url.pathname,
+      ),
     (route: Route) => route.fulfill({ status: 204 }),
   );
 
@@ -85,6 +93,69 @@ const overlaps = (
   a.y < b.y + b.height - 0.5 &&
   b.y < a.y + a.height - 0.5;
 
+type Box = { x: number; y: number; width: number; height: number };
+
+// Every piece sits inside the row, none on another.
+function expectApartInside(tr: Box, pieces: Box[]) {
+  for (const box of pieces) {
+    expect(box.x).toBeGreaterThanOrEqual(tr.x - 0.5);
+    expect(box.x + box.width).toBeLessThanOrEqual(tr.x + tr.width + 0.5);
+  }
+  for (let i = 0; i < pieces.length; i++) {
+    for (let j = i + 1; j < pieces.length; j++) {
+      expect(overlaps(pieces[i], pieces[j])).toBe(false);
+    }
+  }
+}
+
+// One row: nothing overlaps, and the icons and the name have their room.
+async function expectRowLaidOut(
+  row: ReturnType<Page['locator']>,
+  width: number,
+) {
+  const tr = await rect(row);
+  const badge = await rect(row.locator('.forge-badge'));
+  const name = await rect(row.locator('.repo-line-name'));
+  const buttons = [
+    row.getByRole('button', { name: /^Auto-update on / }),
+    row.getByRole('button', { name: /^Rebase bots on / }),
+    row.getByRole('combobox', { name: /^Ignore / }),
+  ];
+  const boxes = [];
+  for (const b of buttons) boxes.push(await rect(b));
+  expectApartInside(tr, [badge, name, ...boxes]);
+  // The icons share one line, and the name has room for a few letters.
+  expect(new Set(boxes.map((b) => Math.round(b.y))).size).toBe(1);
+  // The name keeps at least 12 characters on a phone, in either layout.
+  const twelveCh = await row.evaluate((el) => {
+    const probe = document.createElement('i');
+    probe.style.cssText = 'display:block;width:12ch;height:1px';
+    el.querySelector('.repo-line-name')?.appendChild(probe);
+    const w = probe.getBoundingClientRect().width;
+    probe.remove();
+    return w;
+  });
+  expect(name.width).toBeGreaterThan(24);
+  if (width <= 760) expect(name.width).toBeGreaterThanOrEqual(twelveCh - 1);
+  // One line, or two when the icons drop under the name; the icons
+  // are never stacked.
+  const sameLine =
+    Math.abs(boxes[0].y + boxes[0].height / 2 - (name.y + name.height / 2)) <
+    12;
+  // Labelled icons need more room than a phone has beside the name,
+  // so there they take the line under it (#6211).
+  if (width <= 390) expect(sameLine).toBe(false);
+  if (width <= 760 && !sameLine)
+    expect(boxes[0].y).toBeGreaterThanOrEqual(name.y + name.height - 1);
+  // Tap targets: 44px on a phone.
+  if (width <= 760) {
+    for (const b of boxes) {
+      expect(b.width).toBeGreaterThanOrEqual(44);
+      expect(b.height).toBeGreaterThanOrEqual(44);
+    }
+  }
+}
+
 for (const scheme of ['light', 'dark'] as const) {
   for (const width of [320, 390, 1280]) {
     for (const zoom of [100, 175]) {
@@ -98,62 +169,8 @@ for (const scheme of ['light', 'dark'] as const) {
           });
         }
         const rows = page.locator('#repositories-rows tr');
-        for (const row of await rows.all()) {
-          const tr = await rect(row);
-          const badge = await rect(row.locator('.forge-badge'));
-          const name = await rect(row.locator('.repo-line-name'));
-          const buttons = [
-            row.getByRole('button', { name: /^Auto-update on / }),
-            row.getByRole('button', { name: /^Rebase bots on / }),
-            row.getByRole('combobox', { name: /^Ignore / }),
-          ];
-          const boxes = [];
-          for (const b of buttons) boxes.push(await rect(b));
-          // Every piece sits inside the row, none on another.
-          for (const box of [badge, name, ...boxes]) {
-            expect(box.x).toBeGreaterThanOrEqual(tr.x - 0.5);
-            expect(box.x + box.width).toBeLessThanOrEqual(
-              tr.x + tr.width + 0.5,
-            );
-          }
-          const pieces = [badge, name, ...boxes];
-          for (let i = 0; i < pieces.length; i++) {
-            for (let j = i + 1; j < pieces.length; j++) {
-              expect(overlaps(pieces[i], pieces[j])).toBe(false);
-            }
-          }
-          // The icons share one line, and the name has room for a few letters.
-          expect(new Set(boxes.map((b) => Math.round(b.y))).size).toBe(1);
-          // The name keeps at least 12 characters on a phone, in either layout.
-          const twelveCh = await row.evaluate((el) => {
-            const probe = document.createElement('i');
-            probe.style.cssText = 'display:block;width:12ch;height:1px';
-            el.querySelector('.repo-line-name')?.appendChild(probe);
-            const w = probe.getBoundingClientRect().width;
-            probe.remove();
-            return w;
-          });
-          expect(name.width).toBeGreaterThan(24);
-          if (width <= 760)
-            expect(name.width).toBeGreaterThanOrEqual(twelveCh - 1);
-          // One line, or two when the icons drop under the name; the icons
-          // are never stacked.
-          const sameLine =
-            Math.abs(
-              boxes[0].y + boxes[0].height / 2 - (name.y + name.height / 2),
-            ) < 12;
-          // Labelled icons need more room than a phone has beside the name,
-          // so there they take the line under it (#6211).
-          if (width <= 390) expect(sameLine).toBe(false);
-          if (width <= 760 && !sameLine)
-            expect(boxes[0].y).toBeGreaterThanOrEqual(name.y + name.height - 1);
-          // Tap targets: 44px on a phone.
-          if (width <= 760) {
-            for (const b of boxes) {
-              expect(b.width).toBeGreaterThanOrEqual(44);
-              expect(b.height).toBeGreaterThanOrEqual(44);
-            }
-          }
+        for (let r = 0; r < (await rows.count()); r++) {
+          await expectRowLaidOut(rows.nth(r), width);
         }
         if (width <= 760) {
           expect(
@@ -255,17 +272,16 @@ async function expectTipClearOfOthers(
   });
   expect(tip.width).toBeGreaterThan(40);
   // The tip floats above its row, so the neighbours are the row's own controls.
-  const others = await host
-    .locator('xpath=ancestor::tr')
-    .locator('.repo-control')
-    .evaluateAll(
-      (els, mine) =>
-        els
-          .map((e) => e.getBoundingClientRect())
-          .filter((r) => !(r.x === mine.x && r.y === mine.y))
-          .map((r) => ({ x: r.x, y: r.y, width: r.width, height: r.height })),
-      { x: box.x, y: box.y },
-    );
+  const row = new Locator(
+    () => host.all().map((el) => el.closest('tr') as Element),
+    'the row',
+  );
+  const others = await row.locator('.repo-control').evaluateAll((els) =>
+    els
+      .map((e) => e.getBoundingClientRect())
+      .filter((r) => !(r.x === box.x && r.y === box.y))
+      .map((r) => ({ x: r.x, y: r.y, width: r.width, height: r.height })),
+  );
   expect(others.length).toBe(2);
   for (const o of others) expect(overlaps(tip, o)).toBe(false);
 }
@@ -397,6 +413,9 @@ test('the tooltip is hoverable: the pointer can cross onto it without it closing
   const box = await rect(host);
   await toggle.hover();
   expect(await shown()).toBe(true);
+  // hover() moves the pointer without page.mouse knowing, so put it there
+  // again before stepping away from it.
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   // Up through the 6px gap and onto the tip, in small steps.
   await page.mouse.move(box.x + box.width - 3, box.y - 12, { steps: 20 });
   expect(await shown()).toBe(true);
@@ -440,16 +459,14 @@ for (const width of [1280, 390]) {
       'light',
       [repo('app'), repo('locked', { forge: 'github' })],
       [
-        {
-          forge: 'github',
-          host: 'github.com',
+        forgeHealth('github', {
           blocks: [
             {
               code: 'dependabot_unavailable',
               message: 'Dependabot ignores GitHub Apps',
             },
           ],
-        },
+        }),
       ],
     );
     for (const name of ['owner/app', 'owner/locked']) {
