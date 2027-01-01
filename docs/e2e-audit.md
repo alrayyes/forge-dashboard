@@ -188,6 +188,10 @@ One ticket per group, each doing moves with its own mutation proof:
   of story time, and removing `aria-hidden` from the pill turns the story red.
   The table above is the state before that move; the CSV row for
   `nav-branches-pills` is updated.
+- The move of `linked-pill-progress`: the spec is deleted whole. The glyph on
+  an issue row and the pill on the details of a pull request and of an issue
+  need only a stand-in server and stream, so all of its cases are in
+  `web/src/lib/linked-pill-progress.component.ts`, which mounts the real page.
 - The second move, from `first-refresh-loading`: four tests that checked the
   status line's wording and live region and the nav pills' dash and plain link
   name. They are now `play` functions on the `FirstRefreshStatus` and `NavPills`
