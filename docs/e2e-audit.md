@@ -226,6 +226,11 @@ One ticket per group, each doing moves with its own mutation proof:
   pointing elsewhere, the alert role, the Retry label, its click, the alert
   shown when empty, a page's own message, and the Retry focus outline. The CSV
   rows for both specs are updated.
+- The move of `label-chip-one-line`: the spec is deleted whole. The chip,
+  title and row sizes and the axe rules read only what a stand-in server
+  answers, so all of its cases are in
+  `web/src/lib/label-chip-one-line.component.ts`, which mounts the real
+  Dashboard.
 - The fifth move, from `main-branch-advisories`: the Branches page's two
   advisories notices (GitHub and Forgejo) were built inside the page, so they
   are now `AdvisoriesNotice.svelte` with nine stories (each cause, for each

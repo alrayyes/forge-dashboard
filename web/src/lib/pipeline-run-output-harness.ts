@@ -918,6 +918,7 @@ expect.poll = <T>(fn: () => T, options: { message?: string } = {}) =>
 export class AxeBuilder {
   private selector: string | undefined;
   private tags: string[] | undefined;
+  private rules: string[] | undefined;
 
   constructor(_: { page: Page }) {}
 
@@ -931,6 +932,11 @@ export class AxeBuilder {
     return this;
   }
 
+  withRules(rules: string[]) {
+    this.rules = rules;
+    return this;
+  }
+
   async analyze() {
     const context = this.selector
       ? document.querySelector(this.selector)
@@ -938,6 +944,7 @@ export class AxeBuilder {
     vexpect(context, `axe context ${this.selector}`).not.toBeNull();
     const results = await axe.run(context as Element, {
       ...(this.tags ? { runOnly: { type: 'tag', values: this.tags } } : {}),
+      ...(this.rules ? { runOnly: { type: 'rule', values: this.rules } } : {}),
     });
     // It looked at something, so it does not pass on nothing.
     vexpect(results.passes.length).toBeGreaterThan(0);
