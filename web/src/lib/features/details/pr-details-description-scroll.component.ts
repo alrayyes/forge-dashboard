@@ -5,8 +5,9 @@
 // page and its dialog over a stand-in server.
 //
 // Moved from tests/pr-details-description-scroll.spec.ts (#5931). The harness
-// gives the test bodies the part of Playwright's API they were written in. The
-// phone-sheet checks stay in that spec: see the note there.
+// gives the test bodies the part of Playwright's API they were written in. On
+// the phone sheet the scroll area also holds the Auto-update switch, which is
+// no way into the description (#9320).
 
 import {
   AxeBuilder,
@@ -54,6 +55,7 @@ function makePR(number = 42) {
     updatedAt: now,
     mergeStatus: 'mergeable',
     behind: false,
+    autoUpdate: { enabled: false, source: 'repo', unavailable: null },
     kind: 'regular',
   };
 }
@@ -74,7 +76,7 @@ function details(text: string) {
   });
 }
 
-async function open(page: Page, texts: Record<number, string>) {
+async function open(page: Page, texts: Record<number, string>, delayMs = 0) {
   await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
@@ -92,6 +94,7 @@ async function open(page: Page, texts: Record<number, string>) {
   );
   await page.route('**/api/v1/pull-requests/details*', async (route) => {
     const n = Number(new URL(route.request().url()).searchParams.get('number'));
+    if (delayMs) await new Promise((r) => setTimeout(r, delayMs));
     await route.fulfill({ json: details(texts[n]) });
   });
   await page.goto('/pull-requests.html');
@@ -101,8 +104,20 @@ const trigger = (page: Page, n = 42) =>
   page.getByRole('button', { name: new RegExp(`^#${n} `) });
 const dialog = (page: Page) =>
   page.getByRole('dialog', { name: /^Pull request details/ });
-// A wide window's description scrolls in the body.
-const bodyOf = (page: Page) => dialog(page).locator('.details-body');
+// The one scroll area: the body's own in a wide window, the sheet's on a phone.
+const wide = {
+  width: 1280,
+  height: 900,
+  scroller: '.details-body',
+  name: 'Description',
+};
+const phone = {
+  width: 320,
+  height: 500,
+  scroller: '.details-scroll',
+  name: 'Description and details',
+};
+const bodyOf = (page: Page, size = wide) => dialog(page).locator(size.scroller);
 
 async function axe(page: Page) {
   const results = await new AxeBuilder({ page })
@@ -126,7 +141,7 @@ async function tabOrder(page: Page) {
   return seen;
 }
 
-const sizes = [{ width: 1280, height: 900 }];
+const sizes = [wide, phone];
 
 for (const scheme of ['light', 'dark'] as const) {
   for (const size of sizes) {
@@ -139,17 +154,27 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.setViewportSize(size);
       await open(page, { 42: PLAIN });
       await trigger(page).click();
-      const body = bodyOf(page);
+      const body = bodyOf(page, size);
       await expect(body.locator('.markdown')).toBeVisible();
       expect(
         await body.evaluate((el) => el.scrollHeight > el.clientHeight),
       ).toBe(true);
       await expect(body).toHaveAttribute('tabindex', '0');
-      await expect(body).toHaveAccessibleName('Description');
+      await expect(body).toHaveAccessibleName(size.name);
+      const autoUpdate = dialog(page).getByRole('switch', {
+        name: /Auto-update/,
+      });
+      await expect(autoUpdate).toBeVisible();
 
       let reached = false;
       for (let i = 0; i < 12 && !reached; i++) {
         await page.keyboard.press('Tab');
+        // On the sheet, the scroll area comes before the switch it holds.
+        if (size === phone) {
+          expect(
+            await autoUpdate.evaluate((el) => el === document.activeElement),
+          ).toBe(false);
+        }
         reached = await body.evaluate((el) => el === document.activeElement);
       }
       expect(reached).toBe(true);
@@ -178,7 +203,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await page.setViewportSize(size);
         await open(page, { 42: text });
         await trigger(page).click();
-        const body = bodyOf(page);
+        const body = bodyOf(page, size);
         await expect(body.locator('.markdown')).toBeVisible();
         expect(
           await body.evaluate((el) => el.scrollHeight > el.clientHeight),
@@ -203,4 +228,29 @@ test('a description that fits is not a tab stop', async ({ page }) => {
   await trigger(page).click();
   await expect(bodyOf(page).locator('.markdown')).toBeVisible();
   await expect(bodyOf(page)).not.toHaveAttribute('tabindex', /.*/);
+});
+
+test('the tab stop arrives with a slow description', async ({ page }) => {
+  await page.setViewportSize(phone);
+  await open(page, { 42: PLAIN }, 400);
+  await trigger(page).click();
+  const body = bodyOf(page, phone);
+  await expect(body).not.toHaveAttribute('tabindex', /.*/);
+  await expect(body.locator('.markdown')).toBeVisible();
+  await expect(body).toHaveAttribute('tabindex', '0');
+});
+
+test('the tab stop follows the pull request the dialog is opened for', async ({
+  page,
+}) => {
+  await page.setViewportSize(phone);
+  await open(page, { 42: PLAIN, 43: LINKED });
+  const body = bodyOf(page, phone);
+  await trigger(page, 42).click();
+  await expect(body).toHaveAttribute('tabindex', '0');
+  await page.keyboard.press('Escape');
+  await expect(dialog(page)).toBeHidden();
+  await trigger(page, 43).click();
+  await expect(dialog(page).getByText('See')).toBeVisible();
+  await expect(body).not.toHaveAttribute('tabindex', /.*/);
 });

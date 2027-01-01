@@ -1210,14 +1210,19 @@
   // keyboard user's reach (#3454). The body becomes a named tab stop while it
   // overflows. The watch starts again whenever the pull request or what is
   // drawn changes, so the new children are observed and the answer is judged
-  // on the content that arrived, not the skeleton before it.
+  // on the content that arrived, not the skeleton before it. The sheet's scroll
+  // area holds far more than the body, the Auto-update switch included, so
+  // only what the description holds counts as a way in there (#9320).
   $effect(() => {
     void [target, phase, details, html];
     const el = scroller();
     if (!el) return;
     return syncScrollRegion(el, {
-      label: "Description",
+      label: sheet.current ? "Description and details" : "Description",
       skipIfFocusableDescendant: true,
+      focusableWithin: sheet.current
+        ? '.details-section[data-section="description"]'
+        : undefined,
     });
   });
 
@@ -1624,7 +1629,8 @@
   .details-scroll {
     display: contents;
   }
-  .details-body:focus-visible {
+  .details-body:focus-visible,
+  .details-scroll:focus-visible {
     outline-offset: -2px;
   }
   .details-note {
