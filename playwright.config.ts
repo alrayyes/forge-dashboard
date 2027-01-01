@@ -81,7 +81,6 @@ const singleUserSpecs = [
   '**/filter-bar-one-control.spec.ts',
   '**/refresh-on-show.spec.ts',
   '**/stacked-auto-merge-lock.spec.ts',
-  '**/rate-limit-actions.spec.ts',
   '**/review-requested-pill.spec.ts',
   '**/stacked-prs.spec.ts',
   '**/update-branch-one-place.spec.ts',
