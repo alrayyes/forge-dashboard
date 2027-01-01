@@ -1,5 +1,12 @@
 # Changelog
 
+## [27.1.0](https://github.com/alrayyes/forge-dashboard/compare/v27.0.5...v27.1.0) (2027-01-01)
+
+
+### Features
+
+* **webhooks:** apply a proven archive from its delivery ([#9316](https://github.com/alrayyes/forge-dashboard/issues/9316)) ([9795492](https://github.com/alrayyes/forge-dashboard/commit/9795492af6b10e9a8c63418c74cd0bb0723d2fe1))
+
 ## [27.0.5](https://github.com/alrayyes/forge-dashboard/compare/v27.0.4...v27.0.5) (2027-01-01)
 
 
