@@ -17,7 +17,7 @@ say.
   import ActionsMenu from "#lib/ui/ActionsMenu.svelte";
   import CiPill from "#lib/ui/CiPill.svelte";
   import CiTally from "#lib/ui/CiTally.svelte";
-  import ApprovalAsk from "./ApprovalAsk.svelte";
+  import ApprovalAsk from "#lib/ApprovalAsk.svelte";
   import {
     Approved,
     ApprovalFlow,
@@ -72,10 +72,12 @@ say.
     markHandRunAnswered,
     markHandRunSending,
     markHandRunStarted,
+  } from "#lib/scheduled-hand-run.svelte.js";
+  import {
     rerunScheduledRun,
     runSignature,
     scheduledRerunView,
-  } from "#lib/scheduled-runs/index.js";
+  } from "#lib/scheduled-rerun.svelte.js";
   import { createMissedRunOffers } from "./missed-run-offers.svelte.js";
   import type { CopyOutcome } from "#lib/run-log.js";
   import {
@@ -248,13 +250,9 @@ say.
   let running = $state.raw<MissedRun | null>(null);
   // The drawer and its form are loaded when one is first asked for.
   let RunDialog =
-    $state.raw<
-      typeof import("#lib/scheduled-runs/RunScheduledDialog.svelte").default
-    >();
+    $state.raw<typeof import("#lib/RunScheduledDialog.svelte").default>();
   async function openRun(run: MissedRun) {
-    RunDialog ??= (
-      await import("#lib/scheduled-runs/RunScheduledDialog.svelte")
-    ).default;
+    RunDialog ??= (await import("#lib/RunScheduledDialog.svelte")).default;
     running = run;
   }
   function send(run: MissedRun, workflowName: string, ref: string) {

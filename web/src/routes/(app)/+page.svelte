@@ -10,8 +10,9 @@
     ScheduledRuns,
     scheduleFilterFrom,
     scheduleFilterTo,
-  } from "#lib/scheduled-runs/index.js";
+  } from "#lib/features/scheduled-runs/index.js";
   import Tabs from "#lib/Tabs.svelte";
+  import { loadDeploymentsPanel } from "#lib/features/deployments/index.js";
   import {
     branchesTabCount,
     deploymentsTabCount,
@@ -1144,16 +1145,15 @@
   const tab = $derived(tabs.some((t) => t.id === wanted) ? wanted : "branches");
   // The Deployments tab loads when it is first shown, which keeps it out of the
   // page's first load. No {#await}: it would pull Svelte's await runtime in.
-  type Deployments =
-    (typeof import("#lib/deployments/DeploymentsPanel.svelte"))["default"];
+  type Deployments = Awaited<ReturnType<typeof loadDeploymentsPanel>>;
   let DeploymentsPanel = $state.raw<Deployments>();
   let deploymentsUnloaded = $state(false);
   $effect(() => {
     if (tab !== "deployments" || DeploymentsPanel) return;
     deploymentsUnloaded = false;
-    import("#lib/deployments/DeploymentsPanel.svelte").then(
-      (module) => {
-        DeploymentsPanel = module.default;
+    loadDeploymentsPanel().then(
+      (panel) => {
+        DeploymentsPanel = panel;
       },
       () => {
         deploymentsUnloaded = true;

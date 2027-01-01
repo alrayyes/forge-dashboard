@@ -29,7 +29,7 @@ rows; the page owns the filters' saved copy, the live control and the read.
   import CiPill from "#lib/ui/CiPill.svelte";
   import RefChip from "#lib/ui/RefChip.svelte";
   import StateRail from "#lib/ui/StateRail.svelte";
-  import { ApprovalAsk } from "#lib/features/needs-you/index.js";
+  import ApprovalAsk from "#lib/ApprovalAsk.svelte";
   import DeployActor from "./DeployActor.svelte";
   import { notesOf } from "./deployment-notes.js";
   import type CommitHash from "#lib/ui/CommitHash.svelte";

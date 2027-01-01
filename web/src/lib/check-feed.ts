@@ -4,10 +4,10 @@
 // them again on every change, so no board polls them or decides when to ask.
 // The page keeps the latest event for each run attempt and puts them together.
 
+import type { ScheduledRow } from '#lib/features/scheduled-runs/index.js';
 import type { Retyped, Schema, Unchecked } from './data/api.js';
 import { goToSignIn } from './data/sign-in.js';
 import type { Check } from './pipeline-checks';
-import type { ScheduledRow } from './scheduled-runs/scheduled-runs.js';
 import type { CiPillModel } from './ui/ci-pill-model';
 
 // The dashboard stream takes this many watched subjects in one call; the server
