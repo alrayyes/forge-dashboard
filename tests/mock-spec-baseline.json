@@ -4532,12 +4532,6 @@
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required"
   ],
-  "tests/main-branches-choices.spec.ts": [
-    "GET /api/v1/main-branches 200 schema /branches/*/checks required",
-    "GET /api/v1/main-branches 200 schema /branches/*/forge enum",
-    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required",
-    "GET /api/v1/main-branches 200 schema /forges/*/forge enum"
-  ],
   "tests/main-branches-header-400.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
     "GET /api/v1/dashboard 200 schema /countsByKind required",
