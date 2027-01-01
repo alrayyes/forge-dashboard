@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
+import {
+  registerForgeCapabilities,
+  resetForgeCapabilities,
+} from '../../forges';
 import MilestonesPage from './MilestonesPage.svelte';
 import { ready, server } from './milestones-page-fixture';
 

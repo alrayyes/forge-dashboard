@@ -1,12 +1,15 @@
-import { domSafeId, prKey } from './data/pull-key.js';
-import { type LinkedPullRequest, linkedRow } from './linked-pull-requests.js';
-import { milestoneCiPill } from './milestone-ci.js';
+import { domSafeId, prKey } from '../../data/pull-key.js';
+import {
+  type LinkedPullRequest,
+  linkedRow,
+} from '../../linked-pull-requests.js';
 import type {
   MilestoneIssue,
   MilestoneIssuesReply,
   MilestoneState,
-} from './milestone-issues.js';
-import type { LinkPillModel } from './ui/pill-model.js';
+} from '../../milestone-issues.js';
+import type { LinkPillModel } from '../../ui/pill-model.js';
+import { milestoneCiPill } from './milestone-ci.js';
 
 // What the milestone dialog's rows are drawn from: the key of a row, the
 // issues of a group, the pull requests an issue's `linked` keys point at, and

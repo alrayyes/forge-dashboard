@@ -38,7 +38,7 @@ const shipped = [
   'lib/shell/BottomNav.svelte',
   'lib/CheckRunOutput.svelte',
   'lib/LiveDetails.svelte',
-  'lib/MilestoneDialog.svelte',
+  'lib/features/milestones/MilestoneDialog.svelte',
   'lib/PipelineDialog.svelte',
   'lib/PullRequestDetailsDialog.svelte',
   'lib/deployments/DeploymentHistoryDialog.svelte',

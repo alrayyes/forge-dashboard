@@ -7,7 +7,7 @@ import {
   type MilestoneTarget,
   mergeReplies,
   readMilestonePage,
-} from './milestone-issues.js';
+} from '../../milestone-issues.js';
 
 // Reads a milestone's issues one page at a time: the Open group first, then
 // the Closed group, each with its own cursor, one call per repository. A

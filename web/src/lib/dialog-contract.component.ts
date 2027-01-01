@@ -2,6 +2,7 @@ import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import './../../.storybook/app-styles.ts';
+import { MilestoneDialog } from '#lib/features/milestones/index.js';
 import { mockFeed } from '../../.storybook/mock-feed';
 import AdvisoriesDialog from './AdvisoriesDialog.svelte';
 import AuditEventDialog from './AuditEventDialog.svelte';
@@ -9,7 +10,6 @@ import DeploymentHistoryDialog from './deployments/DeploymentHistoryDialog.svelt
 import { ImageViewer } from './features/details/index.js';
 import { createRowCells, relativeTime } from './features/rows/index.js';
 import LiveDetails from './LiveDetails.svelte';
-import MilestoneDialog from './MilestoneDialog.svelte';
 import PipelineDialog from './PipelineDialog.svelte';
 import PullRequestDetailsDialog from './PullRequestDetailsDialog.svelte';
 import RunScheduledDialog from './scheduled-runs/RunScheduledDialog.svelte';
