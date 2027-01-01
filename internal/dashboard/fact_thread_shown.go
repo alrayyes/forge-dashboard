@@ -58,15 +58,17 @@ func countOpenThread(pr *PullRequest) {
 }
 
 // keepShownThreads puts the shown open threads back, in place, on the rows of a
-// read numbered seq that began before their delivery. A later read decides.
+// read numbered seq that began before their delivery. A later read decides, and
+// a row a later poll answered for keeps what that poll said.
 func (b *board) keepShownThreads(prs []PullRequest, seq uint64, at time.Time) {
 	if len(b.openedThreads) == 0 {
 		return
 	}
 	for i := range prs {
 		pr := &prs[i]
-		p, held := b.openedThreads[pullRequestKey(pr.Forge, pr.Repo, pr.Number)]
-		if held && seq <= p.seq && at.Sub(p.at) < pendingLife {
+		key := pullRequestKey(pr.Forge, pr.Repo, pr.Number)
+		p, held := b.openedThreads[key]
+		if held && seq <= p.seq && at.Sub(p.at) < pendingLife && !b.polledSince(key, p.seq) {
 			countOpenThread(pr)
 		}
 	}

@@ -112,6 +112,17 @@ func TestApply_AReadBegunBeforeAShownVerdictKeepsIt(t *testing.T) {
 	assert.Equal(t, ReviewRequired, decision(newer), "a later read decides")
 }
 
+// An older poll of another pull request writes this one's row again.
+func TestApply_ANewerPollsAnswerOutlivesAShownRequest(t *testing.T) {
+	t.Parallel()
+	shown, _ := apply(withSecond(reviewedBoard()), asked(thenUnix, true), applyNow)
+
+	newer, _ := apply(shown, readAt(11), applyNow)
+	older, _ := apply(newer, secondRead(9), applyNow)
+
+	assert.Equal(t, ReviewRequired, decision(older))
+}
+
 func TestApply_AShownRequestIsNotKeptPastWhatItsAuthorTookBack(t *testing.T) {
 	t.Parallel()
 	for name, next := range map[string]factArrived{
