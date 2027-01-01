@@ -257,7 +257,9 @@ comment in the conversation of a pull
 request or an issue (a comment on its diff is never
 shown): once the dashboard has compared that forge's comment
 times with later reads twenty times, with every comparison agreeing, the row's
-last comment time moves from the delivery. The comment counts still wait for the
+last comment time moves from the delivery. An issue's row also needs twenty
+agreeing comparisons of comments on issues, counted apart (below), and none that
+differed. The comment counts still wait for the
 fetch. The second is a
 submitted review that approves or asks for changes: once the dashboard has
 compared that forge's review verdicts with later reads twenty times, with every
@@ -271,7 +273,6 @@ time. An approval sets nothing: it says there is an approval, not what the
 decision now is. A review that only comments, a dismissed or edited review, a
 review thread
 and a comment never mark.
-Forgejo's reads give no comment time, so its comments are never proven this way.
 A thread opened again (GitHub only) is compared with the next complete read: the
 pull request should have at least one open thread. It is counted on its own and
 shows nothing. A thread resolved before that read takes the comparison back, as
@@ -279,7 +280,8 @@ it may be the same one.
 A new comment on an issue is also compared with the next complete read of its
 repository: the issue should be listed as updated no earlier than the comment.
 That comparison is counted on its own, apart from comments on pull requests, and
-a comment delivered a second time is counted once. It shows and changes nothing.
+a comment delivered a second time is counted once. It changes nothing by itself:
+it only counts towards dating issues from deliveries.
 Both GitHub and Forgejo deliver the comment's time, so both are compared.
 A label added to or removed from a pull request or an issue is compared the
 same way: the delivery gives the labels the subject has afterwards, and the

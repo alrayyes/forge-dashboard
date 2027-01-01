@@ -9,8 +9,9 @@ import (
 // issue's update time when one is added, so a later complete read of the
 // repository should list the issue as updated no earlier than that. The comment
 // is remembered as a pull request's comment is (fact_conversation.go) and
-// compared with that read, counted apart from the pull request ones, and shown
-// nowhere. A pull request and an issue never share a number in a repository, so
+// compared with that read, counted apart from the pull request ones. That count,
+// with the pull request one, decides whether a delivery dates an issue's row
+// (fact_comment_shown.go). A pull request and an issue never share a number in a repository, so
 // the number says which row a comment belongs to; a closed issue is not listed
 // and has nothing to compare.
 //
