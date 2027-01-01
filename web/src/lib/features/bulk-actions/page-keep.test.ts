@@ -8,7 +8,7 @@ afterEach(() => {
   globalThis.fetch = realFetch;
 });
 
-function setup(status: number | 'offline') {
+function setup(status: number | 'offline', body: unknown = null) {
   const sent: { url: string; method?: string; body?: unknown }[] = [];
   globalThis.fetch = (async (url: string, init?: RequestInit) => {
     sent.push({
@@ -17,7 +17,9 @@ function setup(status: number | 'offline') {
       body: JSON.parse(String(init?.body)),
     });
     if (status === 'offline') throw new TypeError('offline');
-    return new Response(null, { status });
+    return new Response(body === null ? null : JSON.stringify(body), {
+      status,
+    });
   }) as typeof fetch;
   let snapshot: Record<string, unknown> = { generatedAt: 'now' };
   let reads = 0;
@@ -81,6 +83,14 @@ describe('keeping a page up to date', () => {
       expect(t.reads()).toBe(1);
     },
   );
+
+  test('turning the Bots page on hands back what it found (#9370)', async () => {
+    const outcome = { asked: 1, waiting: 2, failed: 0 };
+    const t = setup(200, outcome);
+
+    expect(await t.keep.save('rebase', true)).toEqual(outcome);
+    expect(t.reads()).toBe(1);
+  });
 
   test.each([400, 500, 'offline'] as const)(
     'a save answered %s changes nothing',

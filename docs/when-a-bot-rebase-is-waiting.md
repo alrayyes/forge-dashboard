@@ -27,6 +27,10 @@ You can't send a second request while one is waiting. For Dependabot that also
 holds back `Dependabot: Recreate`, because recreating would throw away a
 rebase in progress.
 
+A rebase the dashboard asked for itself, because
+[the page is kept up to date](keep-a-page-up-to-date.md), shows the same chip.
+It doesn't time out, and the dashboard doesn't send it again by itself.
+
 ## Cancel a Renovate rebase
 
 While the rebase box is ticked, the row offers `Cancel Renovate rebase`

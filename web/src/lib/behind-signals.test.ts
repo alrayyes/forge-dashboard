@@ -137,3 +137,26 @@ describe('behindChipFacts', () => {
     ).toBeUndefined();
   });
 });
+
+describe('a rebase the dashboard asked for itself (#9370)', () => {
+  const item = {
+    forge: 'github',
+    repo: 'o/n',
+    number: 1,
+    draft: false,
+    behind: true,
+    baseBranch: 'main',
+  } as PullRequestItem;
+  const quiet = { settled: false, rebaseRequested: false, queued: false };
+
+  test('drops the behind words, as any requested rebase does', () => {
+    expect(behindChipFacts(item, quiet, 'id')).toBeDefined();
+    expect(
+      behindChipFacts(
+        { ...item, autoRebaseRequestedAt: '2027-01-01T12:00:00Z' },
+        quiet,
+        'id',
+      ),
+    ).toBeUndefined();
+  });
+});

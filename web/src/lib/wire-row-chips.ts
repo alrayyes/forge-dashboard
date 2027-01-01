@@ -83,6 +83,7 @@ export function wireRowChips(page: RowChipsPage) {
     tipId: page.tipId,
     rowWaitOf: waits.rowWaitOf,
     enableOffered: (pr) => page.enableOffered(pr),
+    ago: page.ago,
   });
 
   return { ...chips, stateClaim, claimed, waits, ...waitChips };
