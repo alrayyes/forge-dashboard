@@ -4,6 +4,8 @@ export { default as DeploymentHistoryDialog } from './DeploymentHistoryDialog.sv
 export { default as DeploymentsPanel } from './DeploymentsPanel.svelte';
 export {
   DEFAULT_DEPLOYMENT_FILTER,
+  type DeploymentBranch,
+  type DeployState,
   deploymentFilterFrom,
   deploymentFilterTo,
   repoKey,

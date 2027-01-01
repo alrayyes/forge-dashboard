@@ -5,11 +5,18 @@
     DEFAULT_SCHEDULE_FILTER,
     repoKey,
     type ScheduleFilter,
+    type ScheduledRead,
+    type ScheduledRow,
     ScheduledRuns,
     scheduleFilterFrom,
     scheduleFilterTo,
   } from "#lib/features/scheduled-runs/index.js";
   import Tabs from "#lib/Tabs.svelte";
+  import {
+    branchesTabCount,
+    deploymentsTabCount,
+    scheduledTabCount,
+  } from "#lib/branch-tab-counts.js";
   import {
     forgeLabelOf,
     forgeIds,
@@ -232,6 +239,7 @@
     waitingSince,
     type OfflineRunner,
   } from "#lib/features/needs-you/index.js";
+  import { BACKGROUND_READ_HEADER } from "#lib/presence-browser.js";
   import {
     createSecretAlerts,
     leakedKeyCount,
@@ -1104,10 +1112,34 @@
       ? (data.forges ?? []).some((f) => f.capabilities?.deployments)
       : wanted === "deployments",
   );
+  // Each tab counts its own rows, unfiltered, once they are known (#9375).
+  // Branches and Deployments come from the snapshot and stream.
+  let scheduledRows = $state.raw<ScheduledRow[]>([]);
+  const snapshotRead = $derived(
+    data !== null && !firstRefreshPending(firstRefresh.done),
+  );
   const tabs = $derived([
-    { id: "branches", label: "Branches" },
-    { id: "scheduled", label: "Scheduled runs" },
-    ...(offersDeployments ? [{ id: "deployments", label: "Deployments" }] : []),
+    {
+      id: "branches",
+      label: "Branches",
+      count: snapshotRead ? branchesTabCount(branchNavCount(counts)) : null,
+    },
+    {
+      id: "scheduled",
+      label: "Scheduled runs",
+      count: scheduledTabCount(scheduledRows),
+    },
+    ...(offersDeployments
+      ? [
+          {
+            id: "deployments",
+            label: "Deployments",
+            count: snapshotRead
+              ? deploymentsTabCount(data?.branches ?? [])
+              : null,
+          },
+        ]
+      : []),
   ]);
   const tab = $derived(tabs.some((t) => t.id === wanted) ? wanted : "branches");
   // The Deployments tab loads when it is first shown, which keeps it out of the
@@ -1139,6 +1171,43 @@
     readTab();
     window.addEventListener("hashchange", readTab);
     return () => window.removeEventListener("hashchange", readTab);
+  });
+  // Scheduled runs aren't in the snapshot, so the page reads them for the
+  // count while that tab is shut. Open, the tab reads them and hands them
+  // over. Declared after readTab's onMount, so an address naming the tab
+  // doesn't read twice. Marked as the page's own read, which also keeps the
+  // server from asking GitHub for permissions a count doesn't need.
+  const scheduledOpen = $derived(tab === "scheduled");
+  let askedFor = 0;
+  $effect(() => {
+    const asked = scheduledReads;
+    if (scheduledOpen) return;
+    let left = false;
+    const read = async () => {
+      try {
+        const res = await fetch("/api/v1/scheduled-workflows", {
+          headers: {
+            Accept: "application/json",
+            ...BACKGROUND_READ_HEADER,
+          },
+        });
+        if (!res.ok) return;
+        const { workflows } = (await res.json()) as ScheduledRead;
+        if (!left && Array.isArray(workflows)) scheduledRows = workflows;
+      } catch {
+        // The counts stay; opening the tab says what went wrong.
+      }
+    };
+    // A pause holds back every read but one a Refresh asks for.
+    if (asked !== askedFor || !untrack(() => paused)) read();
+    askedFor = asked;
+    const stop = pollWhileVisible(() => {
+      if (!paused) read();
+    });
+    return () => {
+      left = true;
+      stop();
+    };
   });
   function selectTab(id: string) {
     if (id === tab) return;
@@ -2202,6 +2271,7 @@
             live={liveControl}
             {paused}
             refreshed={scheduledReads}
+            onread={(rows) => (scheduledRows = rows)}
             {branchOf}
             onchecks={(target) =>
               withPipeline(() =>

@@ -94,6 +94,7 @@ the live control and what it knows of each forge's health.
     refreshed = 0,
     branchOf = () => "",
     onchecks,
+    onread,
   }: {
     saved: ScheduleFilter;
     onfilter: (filter: ScheduleFilter) => void;
@@ -106,6 +107,8 @@ the live control and what it knows of each forge's health.
     branchOf?: (forge: string, fullName: string) => string;
     // Opens the pipeline checks dialog on a row's last run.
     onchecks?: (target: SourceTarget) => void;
+    // The rows of each read, for the count on the page's tab (#9375).
+    onread?: (rows: ScheduledRow[]) => void;
   } = $props();
 
   // A row with no run, or with one not known, has nothing to open.
@@ -159,6 +162,7 @@ the live control and what it knows of each forge's health.
       if (!res.ok) throw new Error(String(res.status));
       read = (await res.json()) as ScheduledRead;
       noteScheduledRuns(read.workflows);
+      onread?.(read.workflows);
       failed = false;
     } catch {
       // Rows already on screen stay, under a line that says they are old.

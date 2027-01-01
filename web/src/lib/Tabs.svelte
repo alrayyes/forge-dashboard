@@ -1,5 +1,6 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { getContext, type Snippet } from "svelte";
+  import type { NavCount, TabCountDraw } from "#lib/nav-counts.svelte.js";
 
   // The ARIA tabs pattern (#7472): two or more views of one subject, a
   // tablist above one panel. The selected tab is the only one in the tab
@@ -15,11 +16,17 @@
     panel,
   }: {
     label: string;
-    tabs: { id: string; label: string }[];
+    // A count draws after the tab's name, as the menu pills do (#9375).
+    tabs: { id: string; label: string; count?: NavCount | null }[];
     selected: string;
     onselect: (id: string) => void;
     panel: Snippet<[string]>;
   } = $props();
+
+  // The layout hands down how a menu pill is drawn and said (#9375).
+  const draw = getContext<TabCountDraw | undefined>("tab-counts");
+  const nameOf = (tab: (typeof tabs)[number]) =>
+    tab.count ? draw?.viewTabName(tab.label, tab.count) : undefined;
 
   const uid = $props.id();
   const tabId = (id: string) => `${uid}-tab-${id}`;
@@ -52,8 +59,11 @@
         tabindex={tab.id === selected ? 0 : -1}
         onclick={() => onselect(tab.id)}
         onkeydown={(e) => onkeydown(e, index)}
+        aria-label={nameOf(tab)}
+        title={nameOf(tab)}
       >
         {tab.label}
+        {#if tab.count && draw}<draw.Pills count={tab.count} bare />{/if}
       </button>
     {/each}
   </div>
@@ -77,6 +87,10 @@
     overflow-y: hidden;
   }
   .tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
     flex: none;
     min-height: var(--tap, 44px);
     padding: 0 14px;
@@ -103,6 +117,16 @@
     outline: 2px solid var(--accent);
     outline-offset: -2px;
     border-radius: 6px;
+  }
+  /* On a phone the counts go under the name, so the row of tabs stays
+     narrow enough to show whole. */
+  @media (max-width: 600px) {
+    .tab {
+      flex-direction: column;
+      justify-content: flex-start;
+      gap: 2px;
+      padding: 8px 8px 4px;
+    }
   }
   @media (forced-colors: active) {
     .tab[aria-selected="true"] {

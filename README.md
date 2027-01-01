@@ -264,6 +264,10 @@ notifications; it caches nothing. To turn them on, see
   run's jobs. A repository's Branches row carries one chip for its runs that need
   you, which [opens that tab](docs/open-scheduled-runs-from-a-branch-row.md). See
   [Read the Scheduled runs tab](docs/read-the-scheduled-runs-tab.md).
+- **Counts on the Branches tabs.** Branches, Scheduled runs, and Deployments each
+  show how many of theirs are failing, running or waiting, with the menu's
+  icons. See
+  [Read the counts on the Branches tabs](docs/read-the-counts-on-the-branches-tabs.md).
 - **Hide what you've seen.** Hide one line under **Needs you**, all of a kind or
   the lot, for good or for 7 days, and restore it later. See
   [Hide lines](docs/leaked-secrets-under-needs-you.md#hide-lines).

@@ -166,6 +166,7 @@ const QUIET: Record<string, () => unknown> = {
   '/api/v1/vulnerability-reports': () => ({ reports: [] }),
   '/api/v1/code-scanning-alerts': () => ({ alerts: [] }),
   '/api/v1/offline-runners': () => ({ runners: [] }),
+  '/api/v1/scheduled-workflows': () => ({ workflows: [], unread: [] }),
   '/api/v1/connections/github/app/unaccepted': () => ({ accounts: [] }),
 };
 

@@ -261,3 +261,46 @@ func TestReadRefused_ConcurrentColdReadsShareOneAsk(t *testing.T) {
 
 	assert.Equal(t, int64(1), fake.reads.Load())
 }
+
+// The Branches page reads the list once a minute for a count alone, so such a
+// read must not ask GitHub about an installation (#9375).
+func TestScheduledWorkflows_ABackgroundReadAsksNoInstallationPermissions(t *testing.T) {
+	t.Parallel()
+
+	fake := newRefusingGitHub(t, noContents)
+	var deps *api.Deps
+	srv, cookie := refusedFixture(t, fake, func(d *api.Deps) { deps = d })
+	require.NoError(t, deps.SettingsStore.SaveWorkflowSchedules(t.Context(), dashboard.ForgeGitHub, "acme/b", "h",
+		[]dashboard.WorkflowSchedule{{
+			File: "a.yml", State: dashboard.WorkflowActive, Dispatchable: true,
+			Schedules: []dashboard.CronLine{{Cron: "0 3 * * *"}},
+		}}, scheduleReadAt))
+	require.NoError(t, deps.SettingsStore.SaveScheduledLastRun(
+		t.Context(), dashboard.ForgeGitHub, "acme/b", "a.yml", nil, scheduleReadAt))
+
+	list := func(background bool) int {
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv+"/api/v1/scheduled-workflows", nil)
+		require.NoError(t, err)
+		req.AddCookie(cookie)
+		if background {
+			req.Header.Set("X-Background-Read", "true")
+		}
+		resp, err := testClient(t).Do(req)
+		require.NoError(t, err)
+		defer func() { _ = resp.Body.Close() }()
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+		var got struct {
+			Workflows []json.RawMessage `json:"workflows"`
+		}
+		require.NoError(t, json.NewDecoder(resp.Body).Decode(&got))
+
+		return len(got.Workflows)
+	}
+
+	require.Eventually(t, func() bool { return list(true) == 1 }, pollBudget, 10*time.Millisecond)
+	assert.Zero(t, fake.reads.Load())
+
+	// A read someone asked for still fills runByHand.
+	require.Equal(t, 1, list(false))
+	assert.Equal(t, int64(1), fake.reads.Load())
+}

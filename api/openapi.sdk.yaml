@@ -4721,7 +4721,9 @@ paths:
 
         The server collects this in the background, within each forge's request
         budget, so this request reads no repository from a forge. A GitHub App
-        installation's permissions may be asked for, to fill `runByHand`. A workflow that was deleted
+        installation's permissions may be asked for, to fill `runByHand`. A
+        read carrying `X-Background-Read` asks for none, and says a run by
+        hand is available without that check. A workflow that was deleted
         drops out on the next read. A repository with no scheduled workflow is
         not listed again until its default branch moves, or after an hour where
         the forge doesn't say which commit that is.
@@ -4733,6 +4735,8 @@ paths:
         runs. An older one is reported as `outOfReach`.
       tags: [dashboard]
       security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/HeaderBackgroundRead"
       responses:
         "200":
           description: The scheduled workflows, and the repositories that could not be read.
