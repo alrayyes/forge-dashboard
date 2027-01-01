@@ -477,6 +477,10 @@ are taken back now, and a read further back is counted as `earlier`. Both forges
 push counts start from zero with that change. If `head commit` turns up again,
 it is neither of those two, unless the dashboard restarted in between.
 
+The record read on 2027-01-01 showed no push difference since the push counts
+were restarted: 4182 agreed on GitHub and 793 on Forgejo. That count is of every
+push. The report leaves out the head and base counts that marking rests on.
+
 ## Pull requests and issues that change state
 
 A delivery that closes, merges or reopens a pull request is also remembered and,
