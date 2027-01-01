@@ -18,6 +18,9 @@ type rebaseAsk struct {
 	// again is set by a person turning the setting on, and cleared by the
 	// pass before it posts, so a refresh never sends a request of its own.
 	again bool
+	// unmarked is a request the pass didn't send, or a recreate: it counts as
+	// asked, and no row says the pass asked for a rebase.
+	unmarked bool
 }
 
 // answered is whether the bot has pushed since the request.
@@ -38,8 +41,9 @@ type PageTurnOn struct {
 
 // TurnOnBotsPage acts on a person turning the Bots page's setting on, which
 // must be saved already: it allows one more request for each that is an hour
-// old with no push, starts a pass and reports what that pass will find. A
-// refresh or a webhook never does the first of these.
+// old with no push, or that Dependabot has pushed to and is behind again,
+// starts a pass and reports what that pass will find. A refresh or a webhook
+// never does the first of these.
 func (a *Aggregator) TurnOnBotsPage(ctx context.Context) PageTurnOn {
 	var out PageTurnOn
 	if a.autoUpdate == nil {
@@ -101,20 +105,21 @@ func (a *Aggregator) turnOnOne(pr PullRequest, renovateAuthors []string, label s
 }
 
 // askDependabotAgain reports whether the coming pass sends pr a request: one
-// not asked yet, or one whose request is old enough, which it marks as due.
+// not asked yet, or one whose request is answered or old enough, which it marks
+// as due. Never while a person's own request is pending.
 func (a *Aggregator) askDependabotAgain(pr PullRequest) bool {
+	if botRequestPending(pr, BotDependabot) {
+		return false
+	}
 	key := dependabotPRKey(pr)
 
 	a.autoUpdate.dependabotWatchMu.Lock()
 	defer a.autoUpdate.dependabotWatchMu.Unlock()
 	ask, asked := a.autoUpdate.dependabotAttempted[key]
-	if !asked {
-		return !botRequestPending(pr, BotDependabot)
-	}
-	if ask.again {
+	if !asked || ask.again {
 		return true
 	}
-	if a.now().Sub(ask.at) < askAgainAfter {
+	if !ask.answered(pr) && a.now().Sub(ask.at) < askAgainAfter {
 		return false
 	}
 	ask.again = true
@@ -127,6 +132,9 @@ func (a *Aggregator) askDependabotAgain(pr PullRequest) bool {
 // or marked as due again. The mark is spent here, so a failed post leaves the
 // earlier request standing and no refresh retries it.
 func (a *Aggregator) claimDependabotAsk(pr PullRequest) bool {
+	if botRequestPending(pr, BotDependabot) {
+		return false
+	}
 	key := dependabotPRKey(pr)
 
 	a.autoUpdate.dependabotWatchMu.Lock()
@@ -140,7 +148,19 @@ func (a *Aggregator) claimDependabotAsk(pr PullRequest) bool {
 	}
 	_, watched := a.autoUpdate.dependabotWatch[key]
 
-	return !watched && !botRequestPending(pr, BotDependabot)
+	return !watched
+}
+
+// noteAsked counts pr as asked now, for a command the pass must not follow with
+// a rebase of its own: a person's request, which stays asked after it expires,
+// or the pass's recreate.
+func (a *Aggregator) noteAsked(pr PullRequest) {
+	if a.autoUpdate == nil {
+		return
+	}
+	a.autoUpdate.dependabotWatchMu.Lock()
+	defer a.autoUpdate.dependabotWatchMu.Unlock()
+	a.autoUpdate.dependabotAttempted[dependabotPRKey(pr)] = rebaseAsk{at: a.now(), head: pr.HeadSHA, unmarked: true}
 }
 
 // autoRebaseRequestedAtOf is when the pass asked for the rebase pr is still
@@ -152,7 +172,7 @@ func (a *Aggregator) autoRebaseRequestedAtOf(pr PullRequest) *time.Time {
 	a.autoUpdate.dependabotWatchMu.Lock()
 	defer a.autoUpdate.dependabotWatchMu.Unlock()
 	ask, asked := a.autoUpdate.dependabotAttempted[dependabotPRKey(pr)]
-	if !asked || ask.answered(pr) {
+	if !asked || ask.unmarked || ask.answered(pr) {
 		return nil
 	}
 

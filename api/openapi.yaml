@@ -3151,9 +3151,11 @@ paths:
         ignored repositories and Dependabot pull requests without commands are
         still left alone. Turning it on starts a pass at once, without waiting
         for the next refresh. Turning `bots` on answers with what it found
-        behind. A Dependabot pull request asked to rebase an hour or more ago,
-        with nothing pushed since, is asked once more; a refresh or a webhook
-        never asks again. A covered pull request says `page` in
+        behind. A Dependabot pull request asked to rebase an hour or more ago
+        with nothing pushed since, or one Dependabot has pushed to that is
+        still behind, is asked once more; a refresh or a webhook never asks
+        again. One with a Dependabot request still pending is counted as
+        waiting and is not asked. A covered pull request says `page` in
         `autoUpdate.source`, and `pageAutoUpdate` on the dashboard carries both
         settings. Both start off. Idempotent.
       tags: [dashboard]
