@@ -776,6 +776,13 @@ One ticket per group, each doing moves with its own mutation proof:
   tests are in `web/src/lib/main-branches-forge-mark.component.ts`, which now
   loads the stylesheet. The app's header and footer are no longer around the
   page, so axe and the overflow check cover the page alone.
+- The move of `main-branches-choices`: the spec is deleted and its eight tests
+  are in `web/src/lib/branches-empty-pills.component.ts`, over a stand-in server
+  that keeps the saved filters, so the reload test mounts the page again over
+  them. The count test mounts the real layout for the header's count. The
+  extra forge of the third-forge test is handed over as the held dashboard read,
+  since `api/openapi.yaml` names only the two shipped forges. The other tests
+  mount the page alone, so axe covers the page alone.
 - The move of `settings-github-app`: the spec is deleted whole, and no
   component changed. `web/src/lib/settings-github-app.component.ts` holds its
   tests on the harness of `pipeline-run-output-harness.ts`, with the Settings

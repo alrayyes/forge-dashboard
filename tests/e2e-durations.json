@@ -156,7 +156,6 @@
   "main-branch-secrets-dialog.spec.ts": 4.939,
   "main-branch-snapshot-runs.spec.ts": 4.57,
   "main-branches-advisory-filter.spec.ts": 5.208,
-  "main-branches-choices.spec.ts": 4.998,
   "main-branches-clear-filters.spec.ts": 11.13,
   "main-branches-empty-400.spec.ts": 9.426,
   "main-branches-filters-sheet.spec.ts": 15.158,

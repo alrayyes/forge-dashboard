@@ -157,7 +157,6 @@ main-branch-advisories.spec.ts,10.444,13,3,C,AdvisoriesNotice.stories.svelte (pr
 main-branch-secrets-dialog.spec.ts,4.939,3,3,A,,0.0
 main-branch-snapshot-runs.spec.ts,4.57,3,2,A,web/src/lib/main-branch-snapshot-runs.test.ts,1.5
 main-branches-advisory-filter.spec.ts,5.208,7,1,C,,4.5
-main-branches-choices.spec.ts,4.998,8,2,C,,3.7
 main-branches-clear-filters.spec.ts,11.13,9,6,A,,3.7
 main-branches-empty-400.spec.ts,9.426,3,3,A,,0.0
 main-branches-filters-sheet.spec.ts,15.158,4,4,A,,0.0
