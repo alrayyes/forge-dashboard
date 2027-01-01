@@ -1,10 +1,40 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { allowedActionsFor, statusFor } from './allowed-actions-stand-in';
-import { pullRequestDetailsBody } from './details-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { fullDashboard } from './server-fields-helper';
-import { test } from './server-fixture';
+import { afterEach, beforeEach } from 'vitest';
+import {
+  allowedActionsFixture,
+  allowedActionsFor,
+  installAllowedActionsStandIn,
+  outputFor,
+  statusFor,
+} from '../../../tests/allowed-actions-stand-in';
+import { pullRequestDetailsBody } from '../../../tests/details-body-helper';
+import capabilities from '../../../tests/generated/forge-capabilities.json';
+import '../style.css';
+import {
+  AxeBuilder,
+  expect,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+import { fullDashboard } from './pull-dashboard-fixture';
+import { releasePackages } from './release-packages.svelte.js';
+import { body as releasesBody } from './releases-fixture';
+
+// Moved from tests/releases-rows.spec.ts (#9344): the page only reads what a stand-in
+// server answers, so the harness mounts it without the built app.
+
+// As tests/fixtures.ts does for every page: the fields a mocked pull request
+// leaves out, `allowedActions` among them, come from the server's table.
+beforeEach(() =>
+  installAllowedActionsStandIn(allowedActionsFixture, outputFor),
+);
+
+const forgeHealth = (forge: keyof typeof capabilities.forges) => ({
+  forge,
+  reachable: true,
+  repoCount: 1,
+  capabilities: { ...capabilities.forges[forge] },
+});
 
 // A Releases row is drawn in the pull request row language: the forge's logo
 // before the repo, the version as the tag link Main branches draws, no
@@ -53,6 +83,9 @@ const ROWS = [
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
+let stopPackages = () => {};
+afterEach(() => stopPackages());
+
 async function open(page: Page, packages: unknown[] = []) {
   await page.route('**/api/v1/packages*', (route: Route) =>
     route.fulfill({
@@ -75,11 +108,19 @@ async function open(page: Page, packages: unknown[] = []) {
     }),
   );
   await page.goto('/releases.html');
+  // The route's own page starts this beside the dashboard the harness mounts.
+  stopPackages = releasePackages.watch();
   await expect(page.locator('#pr-rows > .row')).toHaveCount(ROWS.length);
 }
 
 const rowOf = (page: Page, repo: string) =>
   page.locator('#pr-rows > .row', { hasText: repo });
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/v1/releases?*', (route: Route) =>
+    route.fulfill({ json: releasesBody([]) }),
+  );
+});
 
 test.describe('Releases rows in the pull request row language (#5894)', () => {
   test('each row leads with its forge logo, named for a screen reader, and shows the version as a tag link', async ({

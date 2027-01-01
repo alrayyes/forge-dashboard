@@ -1,9 +1,38 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { countFields, navCountsFor, navFactsFor } from './nav-counts-helper';
-import { test } from './server-fixture';
+import { beforeEach, vi } from 'vitest';
+import {
+  allowedActionsFixture,
+  allowedActionsFor,
+  installAllowedActionsStandIn,
+  outputFor,
+  statusFor,
+} from '../../../tests/allowed-actions-stand-in';
+import capabilities from '../../../tests/generated/forge-capabilities.json';
+import navTable from '../../../tests/generated/nav-counts.json';
+import '../style.css';
+import {
+  AxeBuilder,
+  expect,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+import { fullDashboard } from './pull-dashboard-fixture';
+
+// Moved from tests/behind-chip.spec.ts (#9344): the page only reads what a stand-in
+// server answers, so the harness mounts it without the built app.
+
+// As tests/fixtures.ts does for every page: the fields a mocked pull request
+// leaves out, `allowedActions` among them, come from the server's table.
+beforeEach(() =>
+  installAllowedActionsStandIn(allowedActionsFixture, outputFor),
+);
+
+const forgeHealth = (forge: keyof typeof capabilities.forges) => ({
+  forge,
+  reachable: true,
+  repoCount: 1,
+  capabilities: { ...capabilities.forges[forge] },
+});
 
 // The "N behind the base branch" chip on the Bots page (#4624). It is not the
 // Out of date pill reworded: Out of date lists every behind pull request, any
@@ -35,36 +64,50 @@ const SNAPSHOT = [
   bump(4),
 ];
 
-// The nav-counts table keys on `behindBase`, the field the server sends.
-const withBase = (pullRequests: unknown[]) =>
-  (pullRequests as Record<string, unknown>[]).map((p) => ({
+// The server sends each pull request's own greenBehindBase, the chip's rule. The
+// generated nav-counts table is that rule here, so the mock reads the fact from
+// it instead of repeating the conditions (#4990). tests/nav-counts-helper.ts
+// imports Playwright, which can't load here.
+const factsFor = (pr: ReturnType<typeof bump>) => {
+  const row = navTable.pullRequests.find(
+    (r) =>
+      r.kind === pr.kind &&
+      r.ci === pr.ci &&
+      r.draft === Boolean(pr.draft) &&
+      !r.hidden &&
+      r.behindBase === Boolean(pr.behind) &&
+      !r.empty &&
+      !r.conflicting,
+  );
+  if (!row) throw new Error(`no nav-counts row for ${pr.number}`);
+  return {
+    greenBehindBase: row.greenBehind === 1,
+    navBehind: row.navBehind === 1,
+    navConflict: row.navConflict === 1,
+  };
+};
+
+const withFact = (pullRequests: ReturnType<typeof bump>[]) =>
+  pullRequests.map((p) => ({
     ...p,
     behindBase: p.behind,
+    ...factsFor(p),
+    // The rest the server works out for a pull request, from its own table.
+    allowedActions: allowedActionsFor(p),
+    status: statusFor(p),
+    outOfDate: outputFor(allowedActionsFixture, p).outOfDate,
   }));
 
-// The server sends each pull request's own greenBehindBase, the chip's rule. The
-// generated nav-counts table is that rule here, so the mock reads the fact from it instead of repeating the conditions (#4990).
-const withFact = (pullRequests: unknown[]) =>
-  (pullRequests as Record<string, unknown>[]).map((p) => ({
-    ...p,
-    ...navFactsFor(withBase([p])[0]),
-  }));
-
-function mockDashboard(page: Page, pullRequests: unknown[]) {
+function mockDashboard(page: Page, pullRequests: ReturnType<typeof bump>[]) {
   return page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(
-        dashboardBody({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: withFact(pullRequests),
-          issues: [],
-          openIssueCount: 0,
-          ...countFields(navCountsFor(withBase(pullRequests), 0)),
-        }),
-      ),
+      body: JSON.stringify({
+        ...fullDashboard([]),
+        forges: [forgeHealth('github')],
+        pullRequests: fullDashboard(withFact(pullRequests)).pullRequests,
+      }),
     }),
   );
 }
@@ -79,8 +122,17 @@ const rows = (page: Page) => page.locator('#pr-rows > .row');
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
 test.describe('the behind chip (#4624)', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
+  test.beforeEach(async () => {
+    // The live stream never connects.
+    vi.stubGlobal(
+      'EventSource',
+      class {
+        readyState = 0;
+        addEventListener() {}
+        removeEventListener() {}
+        close() {}
+      },
+    );
   });
 
   test('counts the green behind bot pull requests, filters to them, and clears', async ({
