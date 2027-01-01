@@ -280,13 +280,7 @@ settings-github-app-replace.spec.ts,3.8,2,2,A,,0.0
 settings-groups.spec.ts,41.229,9,7,A,web/src/lib/settings-groups.test.ts,9.2
 settings-leave.spec.ts,1.192,2,0,C,web/src/lib/settings-leave.test.ts,1.2
 settings-mcp-help.spec.ts,11.13,3,2,A,,3.7
-settings-repositories-clear-filters.spec.ts,10.776,4,4,A,,0.0
-settings-repositories-failing.spec.ts,8.475,4,1,C,,6.4
-settings-repositories-ignore.spec.ts,24.959,6,3,A,,12.5
 settings-repositories-offered-filters.spec.ts,3.303,3,2,A,web/src/lib/features/settings/RepositoriesSection.component.ts (proven),1.1
-settings-repositories-one-line.spec.ts,18.658,11,8,A,,5.1
-settings-repositories-toggle-filters.spec.ts,20.738,3,2,A,,6.9
-settings-repositories.spec.ts,9.139,16,6,C,,5.7
 settings-sign-in-opt-in.spec.ts,3.815,1,1,A,,0.0
 settings.spec.ts,23.131,8,1,C,web/src/lib/settings-groups.test.ts;web/src/lib/settings-leave.test.ts;web/src/routes/(app)/settings-journeys.component.ts (proven);internal/api/settings_forgejo_url_test.go (proven),20.2
 shared-dashboard-read.spec.ts,6.117,6,0,C,,6.1

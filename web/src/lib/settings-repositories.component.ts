@@ -1,12 +1,22 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { test } from './server-fixture';
-
 // Settings, Repositories: the per-repo controls moved here from the Webhooks
 // page (#4028). Auto-update and Rebase bots are icon toggles with a fixed name
 // and aria-pressed; Ignore stays a native select that shows its scope (#4854).
+// Moved from tests/settings-repositories.spec.ts (#5931).
+
+import { vi } from 'vitest';
+import {
+  AxeBuilder,
+  expect,
+  Locator,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+import {
+  dashboardBody,
+  forgeHealth,
+  openRepositories,
+} from './settings-repositories-harness';
 
 function repo(name: string, extra: Record<string, unknown> = {}) {
   return {
@@ -29,9 +39,6 @@ async function mockDashboard(
   repos: Record<string, unknown>[],
   forges: ReturnType<typeof forgeHealth>[] = [],
 ) {
-  await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
-    route.abort(),
-  );
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       status: 200,
@@ -56,7 +63,7 @@ async function expectNoAxeViolations(page: Page) {
   expect(results.violations).toEqual([]);
 }
 
-const open = (page: Page) => page.goto('/settings.html#repositories');
+const open = (_page: Page) => openRepositories();
 
 test.describe('settings, repositories', () => {
   test('the #repositories hash opens the sixth group, last in the nav', async ({
@@ -176,7 +183,10 @@ test.describe('settings, repositories', () => {
         ]);
         const calls: { method: string; path: string; body: unknown }[] = [];
         await page.route(
-          '**/api/v1/repos/{defaults,auto-update-branch/*}',
+          (url) =>
+            /\/api\/v1\/repos\/(defaults|auto-update-branch\/[^/]+)$/.test(
+              url.pathname,
+            ),
           (route) => {
             calls.push({
               method: route.request().method(),
@@ -188,9 +198,10 @@ test.describe('settings, repositories', () => {
         );
         const prompts: string[] = [];
         let accept = false;
-        page.on('dialog', (d) => {
-          prompts.push(d.message());
-          void (accept ? d.accept() : d.dismiss());
+        // The page asks with window.confirm.
+        vi.spyOn(window, 'confirm').mockImplementation((message) => {
+          prompts.push(String(message));
+          return accept;
         });
         await open(page);
 
@@ -419,7 +430,6 @@ test.describe('settings, repositories', () => {
   test('a locked Rebase bots toggle is disabled and its note is linked', async ({
     page,
   }) => {
-    await page.route('**/api/v1/dashboard/stream*', (r) => r.abort());
     await page.route('**/api/v1/dashboard*', (route) =>
       route.fulfill({
         status: 200,
@@ -472,7 +482,11 @@ test.describe('settings, repositories', () => {
     await page.keyboard.press('Shift+Tab');
     await expect(toggle).toBeFocused();
     await expect(toggle).toHaveCSS('outline-style', 'solid');
-    await expect(toggle.locator('xpath=..')).toHaveAttribute(
+    const wrapper = new Locator(
+      () => toggle.all().map((el) => el.parentElement as Element),
+      'toggle wrapper',
+    );
+    await expect(wrapper).toHaveAttribute(
       'data-tip',
       'Auto-update: off. Press to turn on',
     );
