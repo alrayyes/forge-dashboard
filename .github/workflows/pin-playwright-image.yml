@@ -60,7 +60,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     # Dependabot's pull_request runs get a read-only default token unless the
-    # workflow asks, as dependabot-auto-merge.yml does. Only the comment uses it.
+    # workflow asks. Only the comment uses it.
     permissions:
       contents: read
       pull-requests: write
