@@ -249,7 +249,6 @@
   "rate-limit-actions.spec.ts": 0.847,
   "rate-limit-readonly.spec.ts": 11.712,
   "rechecking-pill.spec.ts": 10.317,
-  "redundant-row-fields.spec.ts": 23.908,
   "reference-links-open-dialog.spec.ts": 12.36,
   "reference-to-pull-request.spec.ts": 15.597,
   "refresh-interval.spec.ts": 1.215,

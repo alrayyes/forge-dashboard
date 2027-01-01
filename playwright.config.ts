@@ -32,7 +32,6 @@ const singleUserSpecs = [
   '**/ci-pill-tap-opens.spec.ts',
   '**/checks-incomplete-pill.spec.ts',
   '**/rechecking-pill.spec.ts',
-  '**/redundant-row-fields.spec.ts',
   '**/pills-axe.spec.ts',
   '**/pill-groups-combine.spec.ts',
   '**/root-font-size.spec.ts',
