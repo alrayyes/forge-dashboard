@@ -199,7 +199,7 @@ One ticket per group, each doing moves with its own mutation proof:
   the dash replaced by a 0. The CSV row for `first-refresh-loading` is updated.
 - The move of `pager-stepper`: the spec is deleted whole. The phone stepper,
   the announcements and the axe scans read only what a stand-in server
-  answers, so all 15 tests are in `web/src/lib/pager-stepper.component.ts`,
+  answers, so all of its tests are in `web/src/lib/pager-stepper.component.ts`,
   which mounts the real Dashboard.
 - The third move, from `forge-health-budgets`: the toolbar's forge health was
   drawn inside `Dashboard.svelte`, so it is now its own `ForgeHealth` component
