@@ -193,7 +193,7 @@ pipeline-controls-follow-row.spec.ts,8.279,4,2,A,,4.1
 pipeline-kept-checks.spec.ts,3.718,4,1,C,web/src/lib/dialogs/pipeline-kept.test.ts,2.8
 pipeline-panel-live.spec.ts,10.733,14,7,A,,5.4
 placeholder-contrast.spec.ts,2.778,2,2,A,web/src/lib/placeholder-contrast.test.ts,0.0
-polling-only.spec.ts,11.125,14,5,C,web/src/lib/polling-only.test.ts,7.2
+polling-only.spec.ts,1.5,1,1,A,web/src/lib/polling-only.test.ts,0.0
 popup-focus-fallback-sites.spec.ts,4.289,7,0,C,,4.3
 pr-author-avatar.spec.ts,5.956,13,7,A,,2.7
 pr-details-dialog.spec.ts,1.39,2,0,C,web/src/lib/pr-details-dialog.component.ts (proven),1.4
