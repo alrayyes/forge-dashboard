@@ -52,7 +52,6 @@ conflict-not-confirmed-reason.spec.ts,4.931,4,1,C,,3.7
 conflict-row-warning-only.spec.ts,15.929,9,5,A,,7.1
 copy-while-toast-open.spec.ts,16.1,7,4,A,,6.9
 csp-img-src.spec.ts,2.52,3,1,C,,1.7
-dashboard-error-banner.spec.ts,1.158,3,1,C,,0.8
 dashboard-teardown.spec.ts,3.191,2,1,A,,1.6
 dashboard.spec.ts,10.654,12,5,C,web/src/lib/data/dashboard-feed.test.ts;web/src/lib/dashboard-read.test.ts;web/src/lib/dashboard-read-error.test.ts;web/src/lib/data/dashboard-store.test.ts,6.2
 dependabot-ack.spec.ts,7.396,6,1,C,web/src/lib/features/actions/dependabot.test.ts,6.2
