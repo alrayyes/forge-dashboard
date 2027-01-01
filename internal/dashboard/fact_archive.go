@@ -6,10 +6,14 @@ import (
 )
 
 // A delivery that archives a repository states that the forge's listing will no
-// longer have it, since archived repositories are not tracked. That is shown
-// nowhere: it is remembered and compared with the next complete read of the
-// forge that began after it. An unarchive says nothing to compare, because a
-// repository can be unlisted for other reasons; it only ends the archive.
+// longer have it, since archived repositories are not tracked. It is remembered
+// and compared with the next complete read of the forge that began after it. An
+// unarchive says nothing to compare, because a repository can be unlisted for
+// other reasons; it only ends the archive.
+//
+// Once the record proves a forge's archives, one also takes the repository off
+// the board at once, held off as a deleted one is (keepDeletedOff), so nothing
+// is read for it.
 
 // noteArchive remembers an archive, one per repository, and forgets it on an
 // unarchive. Only a repository the board lists counts: any read agrees that
@@ -29,6 +33,39 @@ func (b *board) noteArchive(c factArrived, at time.Time) {
 		}
 	default:
 	}
+}
+
+// takeArchivedOff holds the repository of c off the board, if the record proves
+// c and the board lists it, and says whether it did.
+func (b *board) takeArchivedOff(c factArrived, at time.Time) bool {
+	f := c.fact
+	if !c.trusted || !slices.ContainsFunc(b.snap.Repos, func(r Repo) bool { return r.Forge == f.Forge && r.FullName == f.Repo }) {
+		return false
+	}
+	b.deleted[repoKey{f.Forge, f.Repo}] = deletedRepo{seq: c.seq, at: at, archived: true}
+	b.snap.GeneratedAt = at.UTC()
+
+	return true
+}
+
+// endArchiveHold lets reads write the rows of an archived repository again. One
+// that was deleted stays held.
+func (b *board) endArchiveHold(key repoKey) {
+	if b.deleted[key].archived {
+		delete(b.deleted, key)
+	}
+}
+
+// heldArchived says whether c archives a repository that is held off the board,
+// which leaves nothing to read.
+func (a *Aggregator) heldArchived(c RepoChange) bool {
+	if !slices.ContainsFunc(c.Facts, func(f Fact) bool { return f.Kind == FactArchived }) {
+		return false
+	}
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+
+	return a.deleted[repoKey{c.Forge, c.Repo}].archived
 }
 
 // compareArchive sets the archive against whether a read lists the repository.

@@ -211,9 +211,11 @@ One Go binary serves all of it. `web/` builds to static files that
   still lists it (`internal/dashboard/fact_archive.go`). A scoped read never
   answers for it, nor does a read where a GitHub App installation failed and
   the repository is missing. A later `unarchived` delivery forgets it and states
-  nothing of its own. It changes no row, and the delivery still starts a full
-  refresh, so it is recorded before that read begins. The other repository
-  deliveries state nothing to compare.
+  nothing of its own. Until the record proves a forge's archives, it changes no
+  row, and the delivery still starts a full refresh, so it is recorded before
+  that read begins. Once proven, it takes the repository's rows off at once and
+  reads nothing; a later `unarchived` delivery lets reads bring them back. The
+  other repository deliveries state nothing to compare.
   An edit of a pull request's or an issue's title is remembered the same way
   (`internal/dashboard/fact_title.go`). A GitHub or Forgejo `pull_request` or
   `issues` delivery with the action `edited` whose `changes` name the title

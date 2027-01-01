@@ -509,7 +509,7 @@ for (const s of scenarios) {
       if (s.awaitsRefresh) await expect(chip(page)).toContainText(COUNTDOWN);
       else
         await expect(chip(page).locator('.feedback-countdown')).toHaveCount(0);
-      await expect(page.locator('.error-banner')).toHaveCount(0);
+      await expect(page.locator('#status-banner')).toHaveCount(0);
       await expect(page.locator('#error-banner')).toHaveCount(0);
       await expect(inline(page)).toHaveCount(0);
     });
@@ -689,7 +689,7 @@ for (const s of scenarios) {
       await expect(line).toContainText('upstream broke');
       await expect(chip(page)).toHaveCount(0);
       await expect(page.locator('#error-banner')).toHaveCount(0);
-      await expect(page.locator('.error-banner')).toHaveCount(0);
+      await expect(page.locator('#status-banner')).toHaveCount(0);
       await expect(
         row.getByRole('button', { name: s.queuedLabel ?? 'Queued…' }),
       ).toHaveCount(0);

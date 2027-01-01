@@ -265,6 +265,25 @@ be kept past the window only while such a read of its forge is still behind.
   forge that began before the removal is still behind
 - **THEN** the held removal is dropped
 
+### Requirement: A proven archive takes its repository off
+
+A fact that archives a listed repository SHALL, once the record proves archives
+reliable for its forge, take that repository's rows off the snapshot and start
+no fetch. A read begun before the delivery SHALL NOT bring them back; a later
+one that still lists the repository decides once the settle window has passed.
+An unarchive SHALL end the hold. Until proven, the fact SHALL change no row and
+the delivery SHALL fetch what it fetched before.
+
+#### Scenario: Proven archive
+
+- **WHEN** a proven archive of a listed repository arrives
+- **THEN** its rows leave the snapshot and nothing is fetched
+
+#### Scenario: Not yet proven
+
+- **WHEN** an archive arrives and its forge's archives are not proven
+- **THEN** the rows stay and a full refresh starts
+
 ### Requirement: What is held for later is bounded
 
 A fact held because it reaches no row yet SHALL be dropped once a complete read

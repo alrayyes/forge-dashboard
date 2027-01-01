@@ -112,6 +112,13 @@ func (a *Aggregator) Delivered(c RepoChange) bool {
 		a.queueExited(c.Forge, c.Repo, *c.QueueExit)
 	}
 	a.recordOpenedAlert(c)
+	if a.heldArchived(c) {
+		return false
+	}
+	// Only a read of everything lists the repositories again.
+	if c.Relisted {
+		return true
+	}
 	if a.announceSecretAlerts(c.Facts, c.Access != nil || c.AccessGone != "" || c.Package != nil || c.Release != nil) {
 		return false
 	}

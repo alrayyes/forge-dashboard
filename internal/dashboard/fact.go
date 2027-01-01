@@ -196,8 +196,8 @@ type Item struct {
 
 // proves says whether the record shows f's kind reliable enough to act on: a
 // check, a push that names its commit or a review that states a verdict makes
-// the rows it reaches doubtful, a title or a comment changes its row and a
-// visibility its repository's row. Showing a request for changes is
+// the rows it reaches doubtful, a title or a comment changes its row, a
+// visibility its repository's row and an archive takes its repository off. Showing a request for changes is
 // provesRequest's to say. The caller holds a.mu.
 func (a *Aggregator) proves(f Fact) bool {
 	switch f.Kind {
@@ -211,8 +211,8 @@ func (a *Aggregator) proves(f Fact) bool {
 		return a.provesComment(f)
 	case FactPullRequestTitle, FactIssueTitle, FactPullRequestLabels, FactIssueLabels:
 		return a.comparisons.proven(f.Forge, f.Kind)
-	case FactVisibility:
-		return a.comparisons.proven(f.Forge, FactVisibility)
+	case FactVisibility, FactArchived:
+		return a.comparisons.proven(f.Forge, f.Kind)
 	case FactRelease, FactReleaseRemoved, FactAdvisory:
 		return f.statesComparable() && a.comparisons.proven(f.Forge, f.Kind)
 	case FactBranchRule:
@@ -354,22 +354,21 @@ func (b *board) applyKnownFact(c factArrived, at time.Time) effects {
 	reached := b.reach(f)
 	matched := len(reached) > 0
 
-	b.noteConversation(c, at)
-	b.noteRelease(c, at)
-	b.noteReleaseRemoved(c, at)
-	b.noteAdvisory(c, at)
-	b.noteRule(c, at)
-	b.noteLabels(c, at)
-	b.noteTitle(c, at)
-	b.noteArchive(c, at)
+	b.noteForRead(c, at)
 
 	var eff effects
-	eff.wrote = b.showTitle(c, at) || b.showComment(c, at) || b.showLabels(c, at) || b.showRelease(c, at) || b.showVerdict(c, at)
+	eff.wrote = b.showOnRow(c, at)
 	if b.releaseShown(f) {
 		// The row already has all the delivery says: there is nothing to read.
 		return eff
 	}
 	switch f.Kind {
+	case FactArchived:
+		if b.takeArchivedOff(c, at) {
+			return effects{wrote: true}
+		}
+	case FactUnarchived:
+		b.endArchiveHold(repoKey{f.Forge, f.Repo})
 	case FactVisibility:
 		eff.wrote = b.noteVisibility(c, at)
 	case FactPullRequestMerged, FactPullRequestClosed:
@@ -397,6 +396,23 @@ func (b *board) applyKnownFact(c factArrived, at time.Time) effects {
 	eff.fetch = reached
 
 	return eff
+}
+
+// noteForRead remembers what c states, to compare with the next read.
+func (b *board) noteForRead(c factArrived, at time.Time) {
+	b.noteConversation(c, at)
+	b.noteRelease(c, at)
+	b.noteReleaseRemoved(c, at)
+	b.noteAdvisory(c, at)
+	b.noteRule(c, at)
+	b.noteLabels(c, at)
+	b.noteTitle(c, at)
+	b.noteArchive(c, at)
+}
+
+// showOnRow puts on a row what c states about it, and says whether it did.
+func (b *board) showOnRow(c factArrived, at time.Time) bool {
+	return b.showTitle(c, at) || b.showComment(c, at) || b.showLabels(c, at) || b.showRelease(c, at) || b.showVerdict(c, at)
 }
 
 // withoutGone drops from reached the row f says has left the board: there is
