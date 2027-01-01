@@ -1,3 +1,4 @@
+import type { Component } from 'svelte';
 import type { Retyped, Schema } from './data/api.js';
 import { setLiveFolds as holdLiveFolds, liveFolds } from './live-folds';
 import type { MainBranch } from './main-branches';
@@ -32,6 +33,12 @@ import type { PullRequestFold } from './pr-fold';
 // checks)
 // add up too. `behindBase` and `inConflict` are facts about the same pull
 // requests, not parts (#4656).
+/** How a page's tabs draw and say a count: the layout's menu pill. */
+export type TabCountDraw = {
+  Pills: Component<{ count: NavCount | null; bare?: boolean }>;
+  viewTabName: (name: string, count: NavCount | null) => string;
+};
+
 export type NavCount = Retyped<'NavIssueCount', { total: number }> &
   Retyped<
     'NavPullRequestCount',
@@ -60,6 +67,9 @@ export type NavCount = Retyped<'NavIssueCount', { total: number }> &
     leakedSecrets?: number;
     awaitingApproval?: number;
     unknown?: number;
+    // The Scheduled runs tab of the Branches page only (#9375).
+    missed?: number;
+    turnedOff?: number;
   };
 
 // One per nav item, so these are the web app's own names.

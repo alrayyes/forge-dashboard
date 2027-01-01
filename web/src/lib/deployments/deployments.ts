@@ -3,7 +3,7 @@
 // order, the filters and what is remembered of them.
 
 import type { Schema } from '#lib/data/api.js';
-import { httpHref } from '#lib/main-branches.js';
+import { environmentState, httpHref } from '#lib/main-branches.js';
 import { effectiveZone, elapsedShort, oldDate } from '#lib/time.svelte.js';
 import { type CiPillModel, ciPillModel } from '#lib/ui/ci-pill-model.js';
 
@@ -68,18 +68,12 @@ export type DeploymentRow = {
   staleSince: string | null;
 };
 
-function current(env: Environment): [DeployState, Shown] | null {
-  if (env.attempt) return [env.attempt.state, env.attempt];
-  if (env.finished?.state === 'failed') return ['failed', env.finished];
-  return env.live ? ['deployed', env.live] : null;
-}
-
 function rowOf(
   branch: DeploymentBranch,
   env: Environment,
   historyComplete: boolean,
 ): DeploymentRow | null {
-  const found = current(env);
+  const found: readonly [DeployState, Shown] | null = environmentState(env);
   if (!found) return null;
   const [state, deployment] = found;
   const failedBefore =

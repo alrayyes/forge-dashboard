@@ -17,6 +17,8 @@ export {
 export {
   DEFAULT_SCHEDULE_FILTER,
   repoKey,
+  type ScheduledRead,
+  type ScheduledRow,
   type ScheduleFilter,
   scheduleFilterFrom,
   scheduleFilterTo,

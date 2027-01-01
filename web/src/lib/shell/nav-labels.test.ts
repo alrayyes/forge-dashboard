@@ -7,6 +7,7 @@ import {
   pillParts,
   showTotal,
   tabLabel,
+  viewTabName,
 } from './nav-labels';
 
 // What assistive tech hears for a nav item with counts, with no browser. The
@@ -433,5 +434,26 @@ describe('the counts in words for the markers', () => {
     );
     expect(headerTitle('Bots', null)).toBe('Bots');
     expect(headerTitle('Bots', { total: 0, failed: 0 })).toBe('Bots');
+  });
+});
+
+describe('viewTabName', () => {
+  test('says the word, the numbers as drawn, then each count in words', () => {
+    expect(
+      viewTabName('Scheduled runs', {
+        total: 5,
+        failed: 1,
+        running: 1,
+        queued: 1,
+        missed: 1,
+        turnedOff: 1,
+      }),
+    ).toBe(
+      'Scheduled runs 1 1 1 1 1, 1 failing, 1 running, 1 queued, 1 missed, 1 turned off',
+    );
+  });
+
+  test('is the word alone with nothing to count', () => {
+    expect(viewTabName('Deployments', null)).toBe('Deployments');
   });
 });

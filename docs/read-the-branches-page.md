@@ -4,8 +4,9 @@
 shows the default branch's CI status for every repository you track. A repo you
 ignore for pull requests is left out.
 
-See also [Scheduled runs](read-the-scheduled-runs-tab.md) and
-[Deployments](read-the-deployments-tab.md).
+See also [Scheduled runs](read-the-scheduled-runs-tab.md),
+[Deployments](read-the-deployments-tab.md) and
+[tab counts](read-the-counts-on-the-branches-tabs.md).
 
 ## What a row shows
 
@@ -51,7 +52,7 @@ next visit.
   cancelled, unknown, passed and no pipeline.
 - **Repository** goes by name, then forge.
 
-The list shows 25 rows at a time. **Per page** offers 10, 50 or 100. Past seven
+The list shows 25 rows. **Per page** offers 10, 50 or 100. Past seven
 pages, the pager numbers the first, last, current and neighbouring ones, with …
 for the rest. The size isn't kept. Any filter, search or sort starts again at
 page 1.
