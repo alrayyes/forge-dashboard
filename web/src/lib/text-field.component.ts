@@ -1,8 +1,8 @@
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
-import RepoCombobox from '../../RepoCombobox.svelte';
-import TitleSearch from './TitleSearch.svelte';
+import { RepoCombobox } from './features/audit-log/index.js';
+import { TitleSearch } from './features/filters/index.js';
 
 // One look for a filter's text field: the title search and the Audit log's
 // Target box share height, radius, type size, fill, border, hover and focus

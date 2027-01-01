@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
+import type { components } from '../../data/api-schema';
 import { auditSubject, otherSubjectLabel } from './audit-event-label';
-import type { components } from './data/api-schema';
 
 type Subject = components['schemas']['ForgeCallSubject'];
 

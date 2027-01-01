@@ -4,13 +4,13 @@
   // close it and focus goes back to the row's button. The target is a link to
   // the item's forge page; the page's link rule (#7205) closes this dialog and
   // opens the pull request dialog in its place.
-  import type { Schema } from "./data/api";
+  import type { Schema } from "../../data/api";
   import { eventSections, type ChecksTarget } from "./audit-event-dialog";
   import { outcomeView, utcOffset } from "./audit-log-view";
   import AuditIcon from "./AuditIcon.svelte";
   import type { AuditIconName } from "./audit-event-label";
-  import ForgeBadge from "./ui/ForgeBadge.svelte";
-  import { formatClock, oldDate } from "./time.svelte";
+  import ForgeBadge from "../../ui/ForgeBadge.svelte";
+  import { formatClock, oldDate } from "../../time.svelte.ts";
 
   type ServerEvent = Schema<"ServerEvent">;
   type Target = {

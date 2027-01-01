@@ -1,11 +1,17 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import {
+  dashboardRead,
+  resetDashboardRead,
+} from '../../dashboard-read.svelte.ts';
+import {
+  registerForgeCapabilities,
+  resetForgeCapabilities,
+} from '../../forges';
+import { setTimezoneSetting } from '../../time.svelte.ts';
 import AuditLog from './AuditLog.svelte';
 import { subjectsInGroup } from './audit-event-label';
-import { dashboardRead, resetDashboardRead } from './dashboard-read.svelte';
-import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
-import { setTimezoneSetting } from './time.svelte';
 
 // The audit log page reading /api/v1/server-events and drawing it (#7072).
 

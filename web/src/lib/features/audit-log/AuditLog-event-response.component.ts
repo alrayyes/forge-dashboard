@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import { dialogAxe } from '../../dialog-axe';
+import { setTimezoneSetting } from '../../time.svelte.ts';
 import AuditLog from './AuditLog.svelte';
-import { dialogAxe } from './dialog-axe';
-import { setTimezoneSetting } from './time.svelte';
 
 // The Response card of the audit event dialog: why a request failed, as
 // labelled rows, at the three widths the app is checked at (#8220).

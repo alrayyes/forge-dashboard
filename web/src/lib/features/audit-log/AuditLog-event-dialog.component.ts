@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import { setTimezoneSetting } from '../../time.svelte.ts';
 import AuditLog from './AuditLog.svelte';
-import { setTimezoneSetting } from './time.svelte';
 
 // The audit log's event dialog and its copy buttons (#7073).
 
