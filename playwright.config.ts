@@ -314,7 +314,6 @@ const singleUserSpecs = [
   '**/main-branch-snapshot-runs.spec.ts',
   '**/settings-mcp-help.spec.ts',
   '**/csp-img-src.spec.ts',
-  '**/list-date-columns-root-font-size.spec.ts',
   '**/search-box-clear.spec.ts',
   '**/forge-filter-single-forge.spec.ts',
   '**/issue-dialog-refresh-subject.spec.ts',
