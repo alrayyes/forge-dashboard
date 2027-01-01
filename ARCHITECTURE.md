@@ -326,8 +326,7 @@ One Go binary serves all of it. `web/` builds to static files that
   as described above: a release is shown on its row and an archive takes the
   repository off, neither with a read. A privatization sets the repository
   row's visibility, which a repository made public never does. Alerts, branch
-  rules and
-  rulesets mark their rows and have them read.
+  rules and rulesets mark their rows and have them read.
   Both also translate a push into a fact that names the commit the branch now
   points at. It sets no row: the tip is remembered, and compared with the next
   complete read that began after it, with every agreement and difference
