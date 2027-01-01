@@ -1,15 +1,38 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { countFields, navCountsFor } from './nav-counts-helper';
-import { test } from './server-fixture';
-
 // #3450: on a phone the pager is Previous, "Page N of M" and Next instead of a
 // row of page numbers, and a polite live region announces the new page. The
 // shared .pagination-* markup is on the pull request and issue boards and on
 // Webhooks. Wide screens keep the row of numbers.
 // https://github.com/alrayyes/forge-dashboard/issues/3450
+//
+// Moved whole from tests/pager-stepper.spec.ts (#5931): the boards only read
+// what a stand-in server answers. The real Dashboard is mounted with the app's
+// styles. The harness gives the test bodies the part of Playwright's API they
+// were written in.
+
+import { vi } from 'vitest';
+import { dashboardBody } from '../../../tests/dashboard-body-helper';
+import { fullIssue } from '../../../tests/full-rows-helper';
+import capabilities from '../../../tests/generated/forge-capabilities.json';
+import {
+  AxeBuilder,
+  expect,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+import { fullDashboard } from './pull-dashboard-fixture';
+
+// The stream never connects, as when the spec aborted it.
+class QuietStream {
+  readyState = 0;
+  addEventListener() {}
+  removeEventListener() {}
+  close() {}
+}
+
+test.beforeEach(async () => {
+  vi.stubGlobal('EventSource', QuietStream);
+});
 
 const now = new Date().toISOString();
 
@@ -28,6 +51,7 @@ const prs = Array.from({ length: 60 }, (_, i) => ({
   mergeStatus: 'mergeable',
   behind: false,
   kind: 'regular',
+  allowedActions: [],
 }));
 
 const issues = Array.from({ length: 60 }, (_, i) => ({
@@ -40,29 +64,41 @@ const issues = Array.from({ length: 60 }, (_, i) => ({
   labels: [],
   createdAt: now,
   updatedAt: now,
-}));
+})).map(fullIssue);
 
 const repos = Array.from({ length: 60 }, (_, i) => ({
   forge: 'github',
   fullName: `alrayyes/repo-${String(i).padStart(2, '0')}`,
+  url: 'https://github.com/alrayyes',
   hasWebhook: true,
+  canManageWebhooks: true,
+  ignored: false,
+  ignoredPRs: false,
+  ignoredIssues: false,
+  autoUpdateBranch: false,
+  rebaseBots: false,
 }));
 
+// `forge-health-helper` imports Playwright, so the entry is built here.
+const forge = {
+  forge: 'forgejo',
+  reachable: true,
+  repoCount: 1,
+  capabilities: { ...capabilities.forges.forgejo },
+};
+
 async function mock(page: Page) {
-  await page.route('**/api/v1/dashboard/stream*', (r) => r.abort());
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify(
         dashboardBody({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('forgejo')],
-          pullRequests: prs,
+          ...fullDashboard(prs),
+          forges: [forge],
           issues,
           repos,
           openIssueCount: issues.length,
-          ...countFields(navCountsFor(prs, issues.length)),
         }),
       ),
     }),
@@ -99,9 +135,10 @@ for (const b of boards) {
             .filter({ hasText: 'Previous' }),
         ).toBeVisible();
 
-        for (const btn of await page.locator(`${root} .pagination-nav`).all()) {
-          const box = await btn.boundingBox();
-          expect(box?.height).toBeGreaterThanOrEqual(44);
+        const buttons = page.locator(`${root} .pagination-nav`).all();
+        expect(buttons.length).toBe(2);
+        for (const btn of buttons) {
+          expect(btn.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
         }
 
         await page
@@ -243,7 +280,7 @@ test('pull requests pager stays quiet on a filter or size change (#3569)', async
     }).observe(el, { childList: true, characterData: true, subtree: true });
   });
 
-  await page.locator('#pr-page-size').selectOption('10');
+  await page.selectOption('#pr-page-size', '10');
   await expect(status).toHaveText(/of 6$/);
   await page.locator('#title-filter').fill('Pull request 1');
   await expect(status).toHaveText(/of 2$/);

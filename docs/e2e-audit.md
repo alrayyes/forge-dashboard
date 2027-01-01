@@ -197,6 +197,10 @@ One ticket per group, each doing moves with its own mutation proof:
   red by breaking the component: the slow wording, the loading wording,
   `aria-live`, the live region dropped while idle, `aria-hidden` on the dash, and
   the dash replaced by a 0. The CSV row for `first-refresh-loading` is updated.
+- The move of `pager-stepper`: the spec is deleted whole. The phone stepper,
+  the announcements and the axe scans read only what a stand-in server
+  answers, so all of its tests are in `web/src/lib/pager-stepper.component.ts`,
+  which mounts the real Dashboard.
 - The third move, from `forge-health-budgets`: the toolbar's forge health was
   drawn inside `Dashboard.svelte`, so it is now its own `ForgeHealth` component
   and has stories. Two tests that checked the budget text's label (a single
