@@ -1,9 +1,35 @@
-import { expect, type Page } from '@playwright/test';
-import { type CheckRow, serveChecks } from './checks-feed-helper';
-import { PIPELINE } from './ci-pill-name-helper';
-import { forgeHealth } from './forge-health-helper';
-import { mainBranchesBody } from './main-branches-body-helper';
-import { test } from './server-fixture';
+import type { CheckRow } from '../../../tests/checks-feed-helper';
+import * as checksFeed from '../../../tests/checks-feed-helper';
+import { PIPELINE } from '../../../tests/ci-pill-name-helper';
+import capabilities from '../../../tests/generated/forge-capabilities.json';
+import { mainBranchesBody } from '../../../tests/main-branches-body-helper';
+import '../style.css';
+import {
+  expect,
+  onHarness,
+  type Page,
+  test,
+} from './pipeline-run-output-harness';
+
+const serveChecks = onHarness(checksFeed.serveChecks);
+
+// A stream that is never answered. The harness puts the real one back.
+class UnreachableSource {
+  readyState = 0;
+  addEventListener() {}
+  removeEventListener() {}
+  close() {}
+}
+
+// Moved from tests/pill-prefetch.spec.ts (#9344): the page only reads what a stand-in
+// server answers, so the harness mounts it without the built app.
+
+const forgeHealth = (forge: keyof typeof capabilities.forges) => ({
+  forge,
+  reachable: true,
+  repoCount: 1,
+  capabilities: { ...capabilities.forges[forge] },
+});
 
 // A hover or keyboard focus on the advisories pill starts the list read early
 // so a first open is usually ready; a page nobody hovers makes no request, and
@@ -35,7 +61,14 @@ function branch(warm: boolean) {
     finishedAt: null,
     durationSeconds: null,
     runUrl: `https://example.com/${REPO}/actions/runs/1`,
-    checks: { passed: 0, running: 0, waiting: 0, failed: 0 },
+    checks: {
+      passed: 0,
+      running: 0,
+      waiting: 0,
+      failed: 0,
+      skipped: 0,
+      unknown: 0,
+    },
     latestRelease: null,
     staleSince: null,
     advisories: {
@@ -62,7 +95,18 @@ async function load(
 ) {
   const reads: string[] = [];
   await page.clock.install();
-  await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
+  // A test here can leave the pointer where the pill mounts, and a pill under a
+  // resting pointer reads. A new page starts with none.
+  await page.mouse.move(0, 0);
+  // The live stream never connects.
+  window.EventSource = UnreachableSource as unknown as typeof EventSource;
+  await page.route('**/api/v1/forge-notifications', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ forgejo: 'off', notifications: [] }),
+    }),
+  );
   await page.route('**/api/v1/main-branches/advisories*', async (route) => {
     reads.push(route.request().url());
     const failing = answer.failing;
@@ -211,7 +255,14 @@ function pipelineRow(n: number) {
     ...branch(true),
     fullName: `acme/repo-${n}`,
     status: 'failed',
-    checks: { passed: 0, running: 0, waiting: 0, failed: 1 },
+    checks: {
+      passed: 0,
+      running: 0,
+      waiting: 0,
+      failed: 1,
+      skipped: 0,
+      unknown: 0,
+    },
     runUrl: `https://example.com/acme/repo-${n}/actions/runs/${n}`,
   };
 }

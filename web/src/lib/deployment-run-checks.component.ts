@@ -1,9 +1,27 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { installFakeStream } from './fake-stream-helper';
-import { forgeHealth } from './forge-health-helper';
-import { mainBranchesBody } from './main-branches-body-helper';
-import { test } from './server-fixture';
+import * as stream from '../../../tests/fake-stream-helper';
+import capabilities from '../../../tests/generated/forge-capabilities.json';
+import { mainBranchesBody } from '../../../tests/main-branches-body-helper';
+import '../style.css';
+import {
+  AxeBuilder,
+  expect,
+  onHarness,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+
+const installFakeStream = onHarness(stream.installFakeStream);
+
+// Moved from tests/deployment-run-checks.spec.ts (#9344): the page only reads what a stand-in
+// server answers, so the harness mounts it without the built app.
+
+const forgeHealth = (forge: keyof typeof capabilities.forges) => ({
+  forge,
+  reachable: true,
+  repoCount: 1,
+  capabilities: { ...capabilities.forges[forge] },
+});
 
 // Opening the run behind a deployment from its status pill (#9065).
 
@@ -77,6 +95,9 @@ const JOBS = {
 async function openTab(page: Page) {
   const asked: string[] = [];
   await installFakeStream(page);
+  await page.route('**/api/v1/dashboard/stream/watch', (route: Route) =>
+    route.fulfill({ status: 204 }),
+  );
   await page.route('**/api/v1/main-branches', (route: Route) =>
     route.fulfill({ json: BRANCHES }),
   );
@@ -87,7 +108,8 @@ async function openTab(page: Page) {
       return route.fulfill({ json: JOBS });
     },
   );
-  await page.goto('/#deployments');
+  history.replaceState(history.state, '', '#deployments');
+  await page.goto('/');
   return asked;
 }
 
