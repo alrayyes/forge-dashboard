@@ -2,9 +2,9 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import generated from '../../../tests/generated/forge-capabilities.json';
-import Dashboard from './Dashboard.svelte';
 import { resetForgeCapabilities } from './forges';
 import { teachShippedForges } from './forges-fixture';
+import Dashboard from './page/Dashboard.svelte';
 
 // The dated line of a pull request row and of an issue row: "updated 1h ago"
 // with both times in its tip. The real Dashboard is mounted over a stand-in

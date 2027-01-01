@@ -902,7 +902,7 @@ this. In a spec, use `tests/filter-toggle-helper.ts` rather than
 lint:effective-ci` fails on it. Its exception list,
   `scripts/effective-ci-allowlist.ts`, only shrinks and is empty. The rule is
   in `.claude/rules/derived-state.md`.
-- `web/src/lib/Dashboard.svelte` only gets shorter while it is split by job.
+- `web/src/lib/page/Dashboard.svelte` only gets shorter while it is split by job.
   `bun run lint:dashboard-size` compares its line count (`wc -l`) with the
   count at the merge base with the base branch. It is a ratchet, not a cap: the
   split has no line limit, and no number is committed. A change that leaves the

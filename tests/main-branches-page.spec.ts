@@ -9,7 +9,7 @@ import { test } from './server-fixture';
 // read from GET /api/v1/main-branches (api/openapi.yaml: MainBranches).
 //
 // Only what needs the app layout or sign-in is here. The page itself is tested
-// in web/src/lib/branches-page.component.ts (#5931).
+// in web/src/routes/(app)/branches-page.component.ts (#5931).
 
 // The nav carries no rows of its own, so an empty answer is enough.
 const noBranches = () =>

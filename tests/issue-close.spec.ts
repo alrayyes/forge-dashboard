@@ -10,7 +10,7 @@ import { settleAnimations } from './settle-animations-helper';
 // without a comment (#7278). A close asks for no confirmation: a snackbar
 // offers Undo. This keeps the one whole journey in the browser; the cases of
 // the menu, the snackbar, the refusals and the layout are in
-// web/src/lib/dashboard-issue-close.component.ts (#5931).
+// web/src/routes/(app)/issues/dashboard-issue-close.component.ts (#5931).
 // Mocks /api/v1/dashboard, the details endpoint and the three issue action
 // endpoints only, so it needs no second user.
 //

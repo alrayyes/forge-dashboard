@@ -77,6 +77,7 @@ function setup(
   const keptLines: string[] = [];
   let listed: number | undefined;
   let saveWorks = true;
+  let turnedOn: { asked: number; waiting: number; failed: number } | undefined;
   let keeper: { save: () => Promise<boolean>; done: () => void } | undefined;
   let offered: number[] = [];
   const notices: NoticeInput[] = [];
@@ -153,7 +154,7 @@ function setup(
         if (!saveWorks) return false;
         if (on) kept.add(kind);
         else kept.delete(kind);
-        return true;
+        return (on && turnedOn) || true;
       },
     },
     redraw: () => {},
@@ -219,6 +220,9 @@ function setup(
     keeper: () => keeper,
     list: (count: number) => {
       listed = count;
+    },
+    answers: (outcome: NonNullable<typeof turnedOn>) => {
+      turnedOn = outcome;
     },
     failSaves: () => {
       saveWorks = false;
@@ -375,6 +379,40 @@ describe('keeping a page up to date', () => {
     expect(t.drawn.update).toMatchObject({ show: true, kept: true });
     expect(t.keptLines.at(-1)).toBe('update true');
     expect(t.focused).toEqual(['update control']);
+  });
+
+  test.each([
+    [
+      { asked: 2, waiting: 3, failed: 0 },
+      'Asking 2 pull requests to rebase. 3 already asked and waiting.',
+    ],
+    [
+      { asked: 1, waiting: 0, failed: 2 },
+      'Asking 1 pull request to rebase. 2 branch updates failed.',
+    ],
+    [{ asked: 0, waiting: 1, failed: 0 }, '1 already asked and waiting.'],
+    [{ asked: 0, waiting: 0, failed: 1 }, '1 branch update failed.'],
+  ])('turning Auto-rebase all on says %j (#9370)', async (outcome, line) => {
+    const t = setup(['rebase']);
+    t.list(1);
+    t.bulk.setRows([row(1)]);
+    t.answers(outcome);
+    t.bulk.press('rebase');
+    await t.keeper()?.save();
+    expect(t.said).toEqual([`Auto-rebase all is on. ${line}`]);
+  });
+
+  test.each([
+    [false, 'Nothing is behind.'],
+    [true, 'None can be asked to rebase now.'],
+  ])('with none to ask it says why (behind: %p)', async (outOfDate, line) => {
+    const t = setup(['rebase']);
+    t.list(1);
+    t.bulk.setRows([row(1, { outOfDate, allowedActions: [] })]);
+    t.answers({ asked: 0, waiting: 0, failed: 0 });
+    t.bulk.press('rebase');
+    await t.keeper()?.save();
+    expect(t.said).toEqual([`Auto-rebase all is on. ${line}`]);
   });
 
   test('a refused save leaves it off', async () => {

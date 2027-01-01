@@ -1,4 +1,4 @@
-// web/src/lib/Dashboard.svelte is being split by job (#5182), which has no
+// web/src/lib/page/Dashboard.svelte is being split by job (#5182), which has no
 // line limit on purpose. So this is a ratchet, not a cap: a change may not
 // leave the file longer than it was where the change branched off its base:
 // the pull request's base branch in CI (DASHBOARD_SIZE_BASE_REF), else main. The
@@ -10,7 +10,9 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const FILE = 'web/src/lib/Dashboard.svelte';
+export const FILE = 'web/src/lib/page/Dashboard.svelte';
+// Where it was before the move into page/ (#9269), for a base older than that.
+const FORMER = 'web/src/lib/Dashboard.svelte';
 // Empty outside a pull request.
 const BRANCH = process.env.DASHBOARD_SIZE_BASE_REF || 'main';
 const BASE = `origin/${BRANCH}`;
@@ -45,12 +47,17 @@ function git(root: string, ...args: string[]): string {
   return p.stdout;
 }
 
+function textAt(root: string, commit: string): string {
+  const there = git(root, 'ls-tree', '--name-only', commit, '--', FILE) !== '';
+  return git(root, 'show', `${commit}:${there ? FILE : FORMER}`);
+}
+
 // The commit the change is measured from: where HEAD left the base. On main
 // itself that is HEAD, so the last commit is measured against its parent.
 function baseCommit(root: string, text: string): string {
   const fork = git(root, 'merge-base', 'HEAD', BASE).trim();
   const head = git(root, 'rev-parse', 'HEAD').trim();
-  if (fork === head && git(root, 'show', `HEAD:${FILE}`) === text) {
+  if (fork === head && textAt(root, 'HEAD') === text) {
     return 'HEAD^';
   }
   return fork;
@@ -62,7 +69,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     process.env.DASHBOARD_SIZE_ROOT ??
     path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
   const text = readFileSync(path.join(root, FILE), 'utf8');
-  const base = git(root, 'show', `${baseCommit(root, text)}:${FILE}`);
+  const base = textAt(root, baseCommit(root, text));
   const failure = judge(countLines(text), countLines(base));
   if (failure) {
     console.error(failure);

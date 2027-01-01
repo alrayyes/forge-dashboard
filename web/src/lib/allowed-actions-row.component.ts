@@ -10,9 +10,9 @@ import {
   statusFor,
 } from '../../../tests/allowed-actions-stand-in';
 import generated from '../../../tests/generated/forge-capabilities.json';
-import Dashboard from './Dashboard.svelte';
 import { resetForgeCapabilities } from './forges';
 import { teachShippedForges } from './forges-fixture';
+import Dashboard from './page/Dashboard.svelte';
 
 // #805: a row renders the actions the server lists, and holds no copy of the
 // rules. Each case below states `allowedActions` itself, in a way that

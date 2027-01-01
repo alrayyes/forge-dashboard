@@ -20,8 +20,10 @@ import {
   bulkRefusalLine,
   bulkRequestSummary,
   bulkRerunSummary,
+  turnedOnLine,
 } from '../../bulk-copy';
 import { createBulkRun, type Pace, runBulk } from '../../bulk-run';
+import type { Schema } from '../../data/api.js';
 import type { QueuedActionItem } from '../../data/wire';
 import type { NoticeInput } from '../../feedback';
 import { type RateLimit, rateLimitSeverity } from '../../rate-limit';
@@ -174,7 +176,12 @@ export type BulkPage<Row extends BulkRow> = {
     on: (kind: KeepKind) => boolean;
     // How many pull requests the page lists, whatever the filters show.
     listed: () => number;
-    save: (kind: KeepKind, on: boolean) => Promise<boolean>;
+    // False where the server didn't take it. Turning rebasing on also
+    // answers with what it found behind.
+    save: (
+      kind: KeepKind,
+      on: boolean,
+    ) => Promise<boolean | Schema<'PageAutoUpdateOutcome'>>;
   };
   rebase: {
     requested: (item: Row) => boolean;
@@ -277,9 +284,11 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
     kind === 'update' ? drawUpdate() : drawRebase();
 
   async function save(kind: KeepKind, on: boolean) {
-    const ok = await page.keep.save(kind, on);
+    const saved = await page.keep.save(kind, on);
     redrawKept(kind);
-    return ok;
+    if (typeof saved === 'object')
+      page.say(kind, turnedOnLine(saved, rebasePlan().behind));
+    return saved !== false;
   }
 
   const keepOffer = (kind: KeepKind): KeepOffer => ({
@@ -292,10 +301,11 @@ export function createBulkActions<Row extends BulkRow = BulkRow>(
 
   async function turnOff(kind: KeepKind) {
     if (turning[kind]) return;
-    if (refusedOff[kind]) page.say(kind, '');
+    // What turning it on said, or an earlier refusal, is over.
+    page.say(kind, '');
     turning[kind] = true;
     redrawKept(kind);
-    const ok = await page.keep.save(kind, false);
+    const ok = (await page.keep.save(kind, false)) !== false;
     turning[kind] = false;
     refusedOff[kind] = !ok;
     redrawKept(kind);

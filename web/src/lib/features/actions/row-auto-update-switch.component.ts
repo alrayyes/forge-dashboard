@@ -15,7 +15,7 @@ import {
   type Page,
   type Route,
   test,
-} from '#lib/pipeline-run-output-harness.js';
+} from '#lib/page/pipeline-run-output-harness.js';
 import { fullDashboard } from '#lib/pull-dashboard-fixture.js';
 import {
   type Fixture,

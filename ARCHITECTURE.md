@@ -540,22 +540,22 @@ One Go binary serves all of it. `web/` builds to static files that
   `web/src/lib/features/details/board-dialog.ts` (`createBoardDialog`): it
   opens it, redraws its footer as the pull request changes and offers Reopen
   after a Close. The page hands it the buttons other features draw.
-  `web/src/lib/wire-details-dialog.ts` (`wireDetailsDialog`) is where the
+  `web/src/lib/page/wire-details-dialog.ts` (`wireDetailsDialog`) is where the
   page wires it: the cells of the footer, the header, the rerun requests, the
   follower that keeps an open dialog in step with the snapshot, and
   `createFollowing`. It says which of them opens, redraws or reloads which; the
   page passes the rest as functions read when used.
-  `web/src/lib/wire-details-adapters.ts` (`createDetailsPage`) builds that
+  `web/src/lib/page/wire-details-adapters.ts` (`createDetailsPage`) builds that
   argument: which page function each cell, offer, lock and redraw reads, with
   what the page makes later passed as one function read at each call.
-  `web/src/lib/wire-rows-adapters.ts` (`createRowsBoardsPage`) does the same for
-  the rows, filters and boards wiring: values made earlier pass through, and the
-  page's own state and the filter bar made after the boards are read at each
-  call.
-  `web/src/lib/wire-filter-adapters.ts` (`createFilterSurfacePage`) does it for
-  the filter bar wiring: it takes the rows wiring's result and the values made
-  before it, reads the view at each call, and draws what it writes.
-  `web/src/lib/wire-snapshot-adapters.ts` (`createSnapshotWiring`) does the
+  `web/src/lib/page/wire-rows-adapters.ts` (`createRowsBoardsPage`) does the
+  same for the rows, filters and boards wiring: values made earlier pass
+  through, and the page's own state and the filter bar made after the boards are
+  read at each call.
+  `web/src/lib/page/wire-filter-adapters.ts` (`createFilterSurfacePage`) does it
+  for the filter bar wiring: it takes the rows wiring's result and the values
+  made before it, reads the view at each call, and draws what it writes.
+  `web/src/lib/page/wire-snapshot-adapters.ts` (`createSnapshotWiring`) does the
   same for the snapshot wiring, reading the view and the pause when a snapshot
   is applied.
 - **Mounting the page** runs `startDashboard` in `Dashboard.svelte`. It makes
@@ -638,6 +638,12 @@ One Go binary serves all of it. `web/` builds to static files that
   lazy `import()` of a modal's own file, which keeps it out of the first load
   of a page, and the `dialog-axe.ts` test helper, which the index never
   re-exports. `data` and `ui` import nothing from it.
+- **The dashboard page** is `web/src/lib/page/`: `Dashboard.svelte`, its
+  `wire-*` files and what only they use, with their tests and the
+  `pipeline-run-output-harness.ts` component tests share. Routes import its
+  files directly: it has no `index.ts`, since one would put the dashboard into
+  every page that reads any of it. Component tests that mount a route sit
+  beside the route.
 - **The Account page** (`routes/(app)/account/`) puts three cards together:
   who is signed in and the linked accounts (`lib/SignedInCard.svelte` and
   `lib/LinkedAccounts.svelte`, built from `features/connections/`), and
@@ -1660,7 +1666,7 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   [The request budget notes](docs/design/forge-request-budget.md#reading-the-stats)
   says how to read them.
 - **Modules taken out of `Dashboard.svelte`.**
-  `web/src/lib/page-subscriptions.ts` holds two: the redraw on a time zone
+  `web/src/lib/page/page-subscriptions.ts` holds two: the redraw on a time zone
   change (`redrawOnTimezoneChange`) and the once-a-second tick
   (`everySecond`). Each takes the page's functions as arguments.
   `web/src/lib/title-search-shortcut.ts` holds the "/" key that
@@ -1753,121 +1759,122 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   `web/src/lib/features/actions/server-requests.ts` follows those requests and
   Update branch against each snapshot (`createServerRequests`), and
   `queued-announcer.ts` says once how a queued action ended.
-  `web/src/lib/wire-queued-actions.ts` (`wireQueuedActions`) is where the page
-  wires the queued-action pieces that join `features/actions` and
+  `web/src/lib/page/wire-queued-actions.ts` (`wireQueuedActions`) is where the
+  page wires the queued-action pieces that join `features/actions` and
   `features/queue`: the one cancel state, the offer and its request, the wait
   chip with its Cancel and that announcer. The page passes the locks, the
   claims and the reads as functions read when used.
-  `web/src/lib/wire-row-chips.ts` (`wireRowChips`) is where the page wires what
-  a pull request's row says about itself: `createRowChips`, the claims, the waits
-  and the wait chips. The four read one another in a ring, so it makes them in that
-  order and closes the ring with functions read when used; the page passes the
-  locks, the offers and the folds the same way.
+  `web/src/lib/page/wire-row-chips.ts` (`wireRowChips`) is where the page wires
+  what a pull request's row says about itself: `createRowChips`, the claims, the
+  waits and the wait chips. The four read one another in a ring, so it makes
+  them in that order and closes the ring with functions read when used; the page
+  passes the locks, the offers and the folds the same way.
   `web/src/lib/features/rows/wire-row-parts.ts` (`wireRowParts`) is where the
   page wires what the lists draw for one item: it makes the row's action cell
   (`createRowActionCell`) and then `createRowParts` on top of it, and returns
   the pull request and issue parts and `placeAllNotes`. The page passes the
   offers and cells it makes further up, and the state it owns, as functions read
   when used.
-  `web/src/lib/wire-board-reads.ts` (`wireBoardReads`) is where the page wires
-  how the board reads: it makes `createBoardReads` with the drafts choice, what
-  a failed read does (`createReadFailed`), the stream hooks and the sign-in
+  `web/src/lib/page/wire-board-reads.ts` (`wireBoardReads`) is where the page
+  wires how the board reads: it makes `createBoardReads` with the drafts choice,
+  what a failed read does (`createReadFailed`), the stream hooks and the sign-in
   redirect. The page passes the Updating banner, the connection and the store,
   and the saved filters and the snapshot page as functions read when used.
-  `web/src/lib/wire-snapshot-page.ts` (`wireSnapshotPage`) is where the page wires
-  one snapshot: it makes the auto-merge announcer and `createSnapshotPage` over
-  the banners, locks, queued actions, choices and rows the page has made.
-  The page's own state comes as functions read when a snapshot is applied.
-  `web/src/lib/wire-boards.ts` (`wireBoards`) is where the page wires its two
-  boards: the draw of both (`createRenderBoth`), what is done around and after
-  one draw, the board each list gets and the live control's pause toggle. The
-  board's counters (rows shown, the one-line placement and the fields each list
-  leaves off) are one `createBoardState` object that the page and the boards
-  share, so a reader asks it when it needs the number. The page passes what it
-  has made, and its own state as functions read when used.
-  `web/src/lib/wire-shared-filters.ts` (`wireSharedFilters`) is where the page wires
-  the filters both boards share: it loads the shared state and the server's copy
-  of it, and makes the choices the bar offers, the quick pills and the bar. The
-  page passes the store, the rows and the board's counters, and what it makes
-  later (the render, the board reset and the control syncs) as functions read
-  when used.
-  `web/src/lib/wire-banners.ts` (`wireBanners`) is where the page wires the
+  `web/src/lib/page/wire-snapshot-page.ts` (`wireSnapshotPage`) is where the
+  page wires one snapshot: it makes the auto-merge announcer and
+  `createSnapshotPage` over the banners, locks, queued actions, choices and rows
+  the page has made. The page's own state comes as functions read when a
+  snapshot is applied.
+  `web/src/lib/page/wire-boards.ts` (`wireBoards`) is where the page wires its
+  two boards: the draw of both (`createRenderBoth`), what is done around and
+  after one draw, the board each list gets and the live control's pause toggle.
+  The board's counters (rows shown, the one-line placement and the fields each
+  list leaves off) are one `createBoardState` object that the page and the
+  boards share, so a reader asks it when it needs the number. The page passes
+  what it has made, and its own state as functions read when used.
+  `web/src/lib/page/wire-shared-filters.ts` (`wireSharedFilters`) is where the
+  page wires the filters both boards share: it loads the shared state and the
+  server's copy of it, and makes the choices the bar offers, the quick pills and
+  the bar. The page passes the store, the rows and the board's counters, and
+  what it makes later (the render, the board reset and the control syncs) as
+  functions read when used.
+  `web/src/lib/page/wire-banners.ts` (`wireBanners`) is where the page wires the
   banners above the list: it makes `createBannerDraws` and the calm Updating
   banner (`createUpdatingBanner`), and the message said when a rate limit's
   reset gives the actions back. The page passes the store and its banner slot,
   and the pull requests, lock maps, row redraw, read and notice as functions
   read when used.
-  `web/src/lib/wire-page-clock.ts` (`wirePageClock`) is where the page wires
-  what runs on its own clock and on outside news: the status resource's
+  `web/src/lib/page/wire-page-clock.ts` (`wirePageClock`) is where the page
+  wires what runs on its own clock and on outside news: the status resource's
   answers, the once-a-second redraws and a changed time zone. It returns one
   stop for each.
-  `web/src/lib/wire-teardown-steps.ts` (`stopPageInOrder`) holds the order the
-  page ends what it started: it hands `createPageTeardown`'s `teardown` the
+  `web/src/lib/page/wire-teardown-steps.ts` (`stopPageInOrder`) holds the order
+  the page ends what it started: it hands `createPageTeardown`'s `teardown` the
   steps to run before the window listeners are aborted and after, from what the
   page made. A test pins the order.
-  `web/src/lib/wire-board-rows.ts` (`wireBoardRows`) is where the page wires
-  the rows its two lists show and hold back: `createPullRows` and
+  `web/src/lib/page/wire-board-rows.ts` (`wireBoardRows`) is where the page
+  wires the rows its two lists show and hold back: `createPullRows` and
   `createIssueRows`, with what each does to draw, adopt, announce and settle
   a change. It returns the rows and their shown lists. The page passes what it
   has made, and its own state, the boards and the holds as functions read
   when used.
-  `web/src/lib/wire-action-feedback.ts` (`wireActionFeedback`) is where the
+  `web/src/lib/page/wire-action-feedback.ts` (`wireActionFeedback`) is where the
   page wires the feedback its actions leave and the locks that keep a row's
   actions off: `createActionFeedback` and `createActionLocks`, joined to the
   forge health lock and the open dialog. It returns the feedback store, its
   UI, `failAction` and the locks. The board dialog, the reruns and the row
   reveal come after it, so the page passes them as functions read when used.
-  `web/src/lib/wire-board-holds.ts` (`wireBoardHolds`) is where the page wires
-  the list status line, the unlock watch and the board holds:
+  `web/src/lib/page/wire-board-holds.ts` (`wireBoardHolds`) is where the page
+  wires the list status line, the unlock watch and the board holds:
   `createListAnnouncer` (ended with the page), `createUnlockWatch` and
   `createBoardHolds`. It returns the announcer, the watch and the holds. The
   page passes the lists, rows and dialog it has made, and its own view, row
   states, pause and title filter as functions read when used.
-  `web/src/lib/wire-pull-choices.ts` (`wirePullChoices`) is where the page
+  `web/src/lib/page/wire-pull-choices.ts` (`wirePullChoices`) is where the page
   wires the choices made on a pull request row and the redraw after them: the
   hidden pulls and `hideRow`, `createBoardRedraw`, `createAutoUpdate`,
   `createAutoMergeChoice`, the hide buttons and the rebase and fix requests.
   It returns the board redraws, the two choice stores and those readers. The
   page passes what it has made, and its dialog, shared filters and boards as
   functions read when used.
-  `web/src/lib/wire-filter-surface.ts` (`wireFilterSurface`) is where the
+  `web/src/lib/page/wire-filter-surface.ts` (`wireFilterSurface`) is where the
   page wires the hold release, the filter bar, the Show row reveal and the
   group, sort and Clear filters controls: `wireHoldRelease`, `wireFilterBar`,
   `createRevealRow` and `wireFilterControls`, in that order. It returns the
   bar and the reveal. The page passes what it has made, the boards, and the
   writers for its own held picks and chips.
-  `web/src/lib/wire-pull-actions.ts` (`wirePullActions`) is where the page
+  `web/src/lib/page/wire-pull-actions.ts` (`wirePullActions`) is where the page
   wires the actions on a pull request row: `wireMergeClose`, `createStatusFix`,
   the armed chip fit watch and `wireFixActions`, in that order. It returns
   what they made. The page passes what it has made, and the boards, rows, bulk
   buttons and choice stores as functions read when used.
-  `web/src/lib/wire-bulk-queue-checks.ts` (`wireBulkQueueChecks`) is where the
-  page wires the header bulk actions, the actions queued for a rate limit's
+  `web/src/lib/page/wire-bulk-queue-checks.ts` (`wireBulkQueueChecks`) is where
+  the page wires the header bulk actions, the actions queued for a rate limit's
   reset and the row checks: `wireBulkActions`, `wireQueuedActions`,
   `createRowFolds` and `createPullChecks`, in that order. It returns what they
   made. The page passes what it has made, and the bulk buttons, the bulk
   dialog, the pipeline dialog, the view, the pause flag and the boards as
   functions read when used.
-  `web/src/lib/wire-rows-filters-boards.ts` (`wireRowsFiltersBoards`) is where
-  the page wires what its lists draw and filter by: `wireRowParts`,
+  `web/src/lib/page/wire-rows-filters-boards.ts` (`wireRowsFiltersBoards`) is
+  where the page wires what its lists draw and filter by: `wireRowParts`,
   `wireSharedFilters` and `wireBoards`, in that order. It returns the issue
   part, the note placer, the shared filter state and controls, the bar and the
   boards. The page passes what it has made, and its view, pause flag, pagers
   and the sync functions made later as functions read when used.
-  `web/src/lib/wire-row-cells.ts` (`wireRowCells`) is where the page makes the
-  merge state, the title hover, the row cells, the footer buttons and the two
-  lists, each list only where its container is.
-  `web/src/lib/wire-dialog-handlers.ts` has `wireDialogHandlers` (what Escape
-  and closing do for the dialog that shows a pull request, reading the confirm
-  step when used) and `wireActionRefusal`. When the page is left, the second
-  ends the feedback first and then its subscription to the lock changes. It
-  returns the refusal renderer.
-  `web/src/lib/wire-dialog-hooks.ts` (`createDialogHooks`) makes the hooks the
-  dialog markup calls: Escape, closed, the state and references of an issue, and
-  a followed reference. Each is inert until `connect` points it at
+  `web/src/lib/page/wire-row-cells.ts` (`wireRowCells`) is where the page makes
+  the merge state, the title hover, the row cells, the footer buttons and the
+  two lists, each list only where its container is.
+  `web/src/lib/page/wire-dialog-handlers.ts` has `wireDialogHandlers` (what
+  Escape and closing do for the dialog that shows a pull request, reading the
+  confirm step when used) and `wireActionRefusal`. When the page is left, the
+  second ends the feedback first and then its subscription to the lock changes.
+  It returns the refusal renderer.
+  `web/src/lib/page/wire-dialog-hooks.ts` (`createDialogHooks`) makes the hooks
+  the dialog markup calls: Escape, closed, the state and references of an issue,
+  and a followed reference. Each is inert until `connect` points it at
   the board the page makes later.
-  `web/src/lib/focus-board-after-close.ts` (`focusBoardAfterClose`) is what the
-  page calls once the dialog that shows a pull request has closed: a tick
+  `web/src/lib/page/focus-board-after-close.ts` (`focusBoardAfterClose`) is what
+  the page calls once the dialog that shows a pull request has closed: a tick
   later, if focus was lost, it goes to the first row or the list.
   `web/src/lib/bulk-run.ts` holds the loop the three header bulk actions share
   (rebase all, update all and rerun all): `runBulk` asks for one row at

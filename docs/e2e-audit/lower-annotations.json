@@ -1,6 +1,6 @@
 {
   "pr-details-dialog.spec.ts": [
-    "web/src/lib/pr-details-dialog.component.ts (proven)"
+    "web/src/lib/page/pr-details-dialog.component.ts (proven)"
   ],
   "settings.spec.ts": [
     "web/src/routes/(app)/settings-journeys.component.ts (proven)",
@@ -11,7 +11,7 @@
     "internal/api/help_pages_test.go (proven)"
   ],
   "rerun-all.spec.ts": [
-    "web/src/lib/dashboard-rerun-all.component.ts (proven)"
+    "web/src/routes/(app)/dashboard-rerun-all.component.ts (proven)"
   ],
   "activity-cell.spec.ts": [
     "web/src/lib/features/rows/activity-cell.component.ts (proven)"
@@ -22,7 +22,7 @@
   "ci-counts.spec.ts": ["web/src/lib/ui/ci-tally.component.ts (proven)"],
   "error-pages.spec.ts": ["ErrorPage.stories.svelte (proven)"],
   "label-multi-select.spec.ts": [
-    "web/src/lib/label-multi-select.component.ts (proven)"
+    "web/src/lib/page/label-multi-select.component.ts (proven)"
   ],
   "filter-every-control.spec.ts": [
     "web/src/lib/filters-cookie-roundtrip.test.ts (proven)",
@@ -59,7 +59,9 @@
   "settings-repositories-offered-filters.spec.ts": [
     "web/src/lib/features/settings/RepositoriesSection.component.ts (proven)"
   ],
-  "profile-links.spec.ts": ["web/src/lib/profile-links.component.ts (proven)"],
+  "profile-links.spec.ts": [
+    "web/src/lib/page/profile-links.component.ts (proven)"
+  ],
   "audit-log.spec.ts": [
     "web/src/lib/features/audit-log/AuditLog.component.ts (proven)",
     "web/src/lib/features/audit-log/AuditLog-look.component.ts (proven)",

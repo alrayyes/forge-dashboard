@@ -141,6 +141,21 @@ function botWaitChip(input: WaitInput, bot: string): Chip {
   };
 }
 
+// A rebase the auto-update pass asked for (#9370). Nobody is waiting at the
+// page for it, so it never turns into Still waiting.
+export function autoRebaseChip(): Chip {
+  return {
+    state: 'waiting',
+    icon: 'hourglass',
+    label: 'Rebase requested',
+    detail: 'Dependabot',
+    tooltip:
+      'The dashboard asked Dependabot to rebase this. It acts on its own schedule.',
+    showAgo: true,
+    countdown: false,
+  };
+}
+
 export function waitChip(input: WaitInput): Chip {
   if (input.sinceChangeMs >= STILL_WAITING_MS) return stalled(input);
   const bot = input.bot ?? 'The bot';

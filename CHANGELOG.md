@@ -1,5 +1,12 @@
 # Changelog
 
+## [27.3.2](https://github.com/alrayyes/forge-dashboard/compare/v27.3.1...v27.3.2) (2027-01-01)
+
+
+### Bug Fixes
+
+* say what auto-rebase all did ([#9378](https://github.com/alrayyes/forge-dashboard/issues/9378)) ([22f33bf](https://github.com/alrayyes/forge-dashboard/commit/22f33bf479da337c430eca1ecd9a0075b92a2b3a))
+
 ## [27.3.1](https://github.com/alrayyes/forge-dashboard/compare/v27.3.0...v27.3.1) (2027-01-01)
 
 

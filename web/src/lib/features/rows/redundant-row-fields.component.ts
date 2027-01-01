@@ -21,7 +21,7 @@ import {
   type Page,
   type Route,
   test,
-} from '../../pipeline-run-output-harness';
+} from '../../page/pipeline-run-output-harness';
 import { fullDashboard } from '../../pull-dashboard-fixture';
 
 // `forge-health-helper` imports Playwright, so the entry is built here.

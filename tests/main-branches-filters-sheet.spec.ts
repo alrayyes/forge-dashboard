@@ -10,7 +10,7 @@ import { setTheme } from './theme-helper';
 
 // #6820: on a phone Main branches keeps its status, forge and advisory pills
 // behind the same Filters button and sheet as the list pages. Why not a lower
-// layer: the component test (web/src/lib/branches-filter-sheet.component.ts)
+// layer: the component test (web/src/routes/(app)/branches-filter-sheet.component.ts)
 // proves the sheet's move-in, move-out, focus and counts. This spec measures
 // what only the real stylesheet, the real shell and a real 390, 768 and 1280
 // layout give: the 44px target, no horizontal overflow, axe in both themes.

@@ -5,7 +5,7 @@ import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
 // The queued state after Update branch and the bot rebases (#680, #714) is
-// checked in web/src/lib/queued-action-feedback.component.ts (#5931). This
+// checked in web/src/lib/page/queued-action-feedback.component.ts (#5931). This
 // stays here for the axe scan of the whole built page: the document and its
 // landmarks, which a mounted component doesn't have.
 

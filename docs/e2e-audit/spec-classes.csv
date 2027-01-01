@@ -39,7 +39,6 @@ cancelled-only-row.spec.ts,7.04,5,1,C,,5.6
 carried-over-chip.spec.ts,14.689,2,2,A,,0.0
 changelog-reference-dialogs.spec.ts,15.406,8,7,A,,1.9
 changelog.spec.ts,23.6,8,2,C,web/src/lib/features/changelog/changelog-feed.test.ts;web/src/lib/features/changelog/changelog-notes.test.ts;web/src/lib/features/changelog/changelog-notes-render.test.ts;web/src/lib/features/changelog/changelog-range.test.ts;web/src/lib/features/changelog/changelog-readable.test.ts;web/src/lib/features/changelog/changelog-references.test.ts,17.7
-checking-for-conflicts.spec.ts,13.162,2,1,A,,6.6
 ci-counts.spec.ts,22.917,9,9,A,web/src/lib/ui/ci-tally.component.ts (proven),0.0
 ci-pill-actions.spec.ts,2.923,4,4,A,web/src/lib/ui/ci-pill-model.test.ts,0.0
 ci-pill-tap-opens.spec.ts,7.783,4,3,A,web/src/lib/ui/ci-pill-model.test.ts,1.9
@@ -134,7 +133,7 @@ issues-steady.spec.ts,9.798,15,6,C,,5.9
 label-chip-pill-overlap.spec.ts,9.393,2,2,A,,0.0
 label-filter-chips.spec.ts,9.479,10,5,A,web/src/lib/label-filter.test.ts,4.7
 label-in-name.spec.ts,2.31,7,6,A,,0.3
-label-multi-select.spec.ts,10.224,6,4,A,web/src/lib/label-multi-select.component.ts (proven),3.4
+label-multi-select.spec.ts,10.224,6,4,A,web/src/lib/page/label-multi-select.component.ts (proven),3.4
 landscape-first-row.spec.ts,14.905,6,5,A,,2.5
 legal.spec.ts,14.9,5,2,C,web/src/lib/shell/legal-back.test.ts,8.9
 linked-pull-requests.spec.ts,9.406,16,7,C,web/src/lib/linked-pull-requests.test.ts,5.3
@@ -196,7 +195,7 @@ placeholder-contrast.spec.ts,2.778,2,2,A,web/src/lib/placeholder-contrast.test.t
 polling-only.spec.ts,1.5,1,1,A,web/src/lib/polling-only.test.ts,0.0
 popup-focus-fallback-sites.spec.ts,4.289,7,0,C,,4.3
 pr-author-avatar.spec.ts,5.956,13,7,A,,2.7
-pr-details-dialog.spec.ts,1.39,2,0,C,web/src/lib/pr-details-dialog.component.ts (proven),1.4
+pr-details-dialog.spec.ts,1.39,2,0,C,web/src/lib/page/pr-details-dialog.component.ts (proven),1.4
 pr-details-images.spec.ts,22.962,11,11,A,,0.0
 pr-details-restart-retry.spec.ts,8.181,1,1,A,,0.0
 pr-details-short-viewport.spec.ts,6.512,5,5,A,,0.0
@@ -207,7 +206,7 @@ pr-list-columns.spec.ts,14.375,9,6,A,web/src/lib/features/rows/list-columns.comp
 pr-row-callout-columns.spec.ts,3.166,1,1,A,,0.0
 presence-hidden-tab.spec.ts,0.359,1,0,C,web/src/lib/presence.test.ts,0.4
 print-reason-once.spec.ts,11.716,3,3,A,,0.0
-profile-links.spec.ts,0.6,1,0,C,web/src/lib/profile-links.component.ts (proven),0.6
+profile-links.spec.ts,0.6,1,0,C,web/src/lib/page/profile-links.component.ts (proven),0.6
 pull-milestone-chip.spec.ts,11.727,2,2,A,,0.0
 pull-request-auto-merge.spec.ts,5.909,4,1,C,,4.4
 pull-request-checks.spec.ts,29.969,2,1,A,,15.0
@@ -234,7 +233,7 @@ releases-page.spec.ts,3.877,6,2,C,,2.6
 repo-logo.spec.ts,8.187,10,3,C,,5.7
 repo-name-hover.spec.ts,10.832,7,5,A,,3.1
 repositories-table-reflow.spec.ts,4.272,1,1,A,web/src/lib/features/settings/repositories.test.ts,0.0
-rerun-all.spec.ts,2.6,1,1,A,web/src/lib/features/pipeline/rerun.test.ts;web/src/lib/rerun-all.test.ts;web/src/lib/dashboard-rerun-all.component.ts (proven),0.0
+rerun-all.spec.ts,2.6,1,1,A,web/src/lib/features/pipeline/rerun.test.ts;web/src/lib/rerun-all.test.ts;web/src/routes/(app)/dashboard-rerun-all.component.ts (proven),0.0
 result-bar.spec.ts,14.81,8,4,A,web/src/lib/features/filters/result-bar.test.ts,7.4
 result-count.spec.ts,7.661,9,7,A,,1.7
 review-requested-pill.spec.ts,2.436,2,1,A,,1.2

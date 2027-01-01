@@ -10,6 +10,7 @@ import {
   armedChipOnRow,
   armedRowChip,
   autoMergeChip,
+  autoRebaseChip,
   buildWaitChip,
   type Chip,
   type MergeWait,
@@ -29,6 +30,7 @@ export type RowWaitChipsPage = {
   rowWaitOf: (pr: PullRequestItem) => MergeWait | null;
   // Whether the row draws the Enable auto-merge button.
   enableOffered: (pr: PullRequestItem) => boolean;
+  ago: (since: string) => string;
 };
 
 export function createRowWaitChips(page: RowWaitChipsPage) {
@@ -83,6 +85,22 @@ export function createRowWaitChips(page: RowWaitChipsPage) {
     });
   }
 
+  // The pass's own request leaves no bot request behind, so the row's chip
+  // comes from when it was sent (#9370).
+  function autoRebaseAskedChip(pr: PullRequestItem): HTMLElement | null {
+    const since = pr.autoRebaseRequestedAt;
+    if (!since || pr.botRequest || page.isSettled(pr)) return null;
+    const ago = document.createElement('span');
+    ago.className = 'feedback-requested';
+    ago.textContent = page.ago(since);
+    return buildWaitChip(autoRebaseChip(), {
+      source: 'auto-merge',
+      subject: subject(pr),
+      tipId: page.tipId(pr),
+      ago,
+    });
+  }
+
   function unarmedWaitChip(pr: PullRequestItem): HTMLElement | null {
     if (pr.mergeQueuePlace && isQueued(pr) && !page.isSettled(pr))
       return buildWaitChip(
@@ -93,6 +111,8 @@ export function createRowWaitChips(page: RowWaitChipsPage) {
           tipId: page.tipId(pr),
         },
       );
+    const asked = autoRebaseAskedChip(pr);
+    if (asked) return asked;
     const wait = page.rowWaitOf(pr);
     // The CI pill says a wait on CI, so it has no chip (#5886).
     if (!wait || !mergeWaitOnRow(wait)) return null;
