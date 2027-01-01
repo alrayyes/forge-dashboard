@@ -1,14 +1,103 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { test } from './server-fixture';
+import { createRawSnippet, mount, unmount } from 'svelte';
+import { vi } from 'vitest';
+import { cleanup, render } from 'vitest-browser-svelte';
+import {
+  allowedActionsFixture,
+  outputFor,
+} from '../../../tests/allowed-actions-stand-in';
+import capabilities from '../../../tests/generated/forge-capabilities.json';
+import { settingsSummaryBody } from '../../../tests/settings-body-helper';
+import Layout from '../routes/(app)/+layout.svelte';
+import Bots from '../routes/(app)/bots/+page.svelte';
+import Issues from '../routes/(app)/issues/+page.svelte';
+import PullRequests from '../routes/(app)/pull-requests/+page.svelte';
+import { resetDashboardRead } from './dashboard-read.svelte.js';
+import { detailsCache } from './details-cache';
+import {
+  AxeBuilder,
+  expect,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+import { fullDashboard } from './pull-dashboard-fixture';
+import { body as releasesBody } from './releases-fixture';
 
 // Every filter choice is drawn, and one that matches nothing is disabled unless
 // it is picked, in the bar and in the phone Filters sheet (#6171). The segment
 // rule is unit-tested in filters.test.ts; this is the wiring on every overview
 // page that has the control.
 // https://github.com/alrayyes/forge-dashboard/issues/6171
+//
+// Moved whole from tests/segment-single-choice.spec.ts (#5931): the pages only
+// read what a stand-in server answers. The real pages are mounted inside the
+// real layout.
+
+const forgeHealth = (forge: keyof typeof capabilities.forges) => ({
+  forge,
+  reachable: true,
+  repoCount: 1,
+  capabilities: { ...capabilities.forges[forge] },
+});
+
+// What the layout asks for besides the pages' own reads.
+const LAYOUT_READS: Record<string, unknown> = {
+  '/api/v1/auth/session': {
+    kind: 'passkey',
+    displayName: 'Somebody',
+    username: 'somebody',
+  },
+  '/api/version': { version: 'dev', apiVersion: 'v1' },
+  '/api/v1/settings/theme': { theme: '' },
+  '/api/v1/settings/summary': settingsSummaryBody({}),
+  '/api/v1/settings/timezone': { timezone: '' },
+  '/api/v1/presence': { heartbeatSeconds: 60, idleAfterSeconds: 180 },
+  '/api/v1/forge-notifications': { forgejo: 'off', notifications: [] },
+  '/api/v1/releases': releasesBody([]),
+};
+
+const VIEWS = {
+  '/pull-requests.html': PullRequests,
+  '/bots.html': Bots,
+  '/issues.html': Issues,
+};
+
+// What a page load does: the page inside the layout, drawn afresh. The filters
+// start open, as in the e2e fixture (vitest.setup.component.ts).
+async function goto(path: string) {
+  await cleanup();
+  resetDashboardRead();
+  detailsCache.clear();
+  const View = VIEWS[path as keyof typeof VIEWS];
+  await render(Layout, {
+    children: createRawSnippet(() => ({
+      render: () => '<div></div>',
+      setup: (target) => {
+        const app = mount(View, { target });
+        return () => {
+          void unmount(app);
+        };
+      },
+    })),
+  });
+  await document.fonts.ready;
+}
+
+test.beforeEach(async ({ page }) => {
+  page.goto = goto;
+  // The live stream never connects.
+  vi.stubGlobal(
+    'EventSource',
+    class {
+      readyState = 0;
+      addEventListener() {}
+      removeEventListener() {}
+      close() {}
+    },
+  );
+  for (const [path, json] of Object.entries(LAYOUT_READS))
+    await page.route(`**${path}`, (route: Route) => route.fulfill({ json }));
+});
 
 type Kind = 'regular' | 'dependency';
 const PAGES = [
@@ -16,12 +105,14 @@ const PAGES = [
   { name: 'Bots', path: '/bots.html', kind: 'dependency' },
 ] as const;
 
+// With what the server adds to each pull request, from its own table, as
+// tests/fixtures.ts did for the e2e spec.
 function pr(
   number: number,
   kind: Kind,
   overrides: Record<string, unknown> = {},
 ) {
-  return {
+  const row = {
     forge: 'github',
     repo: 'acme/app',
     number,
@@ -42,6 +133,7 @@ function pr(
     mentionsIssues: [],
     ...overrides,
   };
+  return { ...outputFor(allowedActionsFixture, row), ...row };
 }
 
 function issue(number: number, overrides: Record<string, unknown> = {}) {
@@ -52,6 +144,10 @@ function issue(number: number, overrides: Record<string, unknown> = {}) {
     title: `Issue ${number}`,
     url: `https://example.com/issues/${number}`,
     author: 'sam',
+    authorAvatarUrl: '',
+    authorUrl: '',
+    housekeeping: false,
+    milestone: null,
     labels: [],
     createdAt: new Date(Date.now() - number * 1000).toISOString(),
     updatedAt: new Date(Date.now() - number * 1000).toISOString(),
@@ -68,6 +164,9 @@ const refLink = {
   number: 9,
   relation: 'refs',
   tracked: true,
+  state: 'open',
+  url: 'https://example.com/issues/9',
+  pageUrl: '/issues.html?issue=github/acme/app/9',
 };
 const prLink = {
   forge: 'github',
@@ -76,7 +175,15 @@ const prLink = {
   draft: false,
   pageUrl: '/pull-requests.html?pr=github/acme/app/9',
   ci: 'success',
-  checks: { passed: 1, running: 0, waiting: 0, failed: 0 },
+  checks: {
+    passed: 1,
+    running: 0,
+    waiting: 0,
+    failed: 0,
+    skipped: 0,
+    unknown: 0,
+  },
+  checksIncomplete: false,
   awaitingWorkflowApproval: false,
   runAwaitingApproval: 'not_waiting',
 };
@@ -89,22 +196,16 @@ async function open(
 ) {
   const prs = data.prs ?? [];
   const issues = data.issues ?? [];
-  await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(
-        dashboardBody({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github'), forgeHealth('forgejo')],
-          pullRequests: prs,
-          issues,
-          openIssueCount: issues.length,
-          repos: [],
-          hiddenDrafts: 0,
-        }),
-      ),
+      body: JSON.stringify({
+        ...fullDashboard(prs as Parameters<typeof fullDashboard>[0]),
+        forges: [forgeHealth('github'), forgeHealth('forgejo')],
+        issues,
+        openIssueCount: issues.length,
+      }),
     }),
   );
   if (Object.keys(saved).length > 0)
@@ -231,7 +332,6 @@ for (const { name, path, kind } of PAGES) {
       await expect(group.locator('[data-am="on"]')).toBeEnabled();
       await expect(group.locator('[data-am="off"]')).toBeEnabled();
 
-      await page.unrouteAll({ behavior: 'ignoreErrors' });
       await open(
         page,
         path,
@@ -286,7 +386,6 @@ for (const { name, path, kind } of PAGES) {
       await expect(running).toHaveAttribute('data-no-match', 'true');
       expect((await axe(page)).violations).toEqual([]);
 
-      await page.unrouteAll({ behavior: 'ignoreErrors' });
       await open(page, path, {
         prs: [pr(1, kind, { ci: 'pending' }), pr(2, kind)],
       });
