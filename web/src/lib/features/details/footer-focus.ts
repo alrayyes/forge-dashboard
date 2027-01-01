@@ -1,7 +1,7 @@
 // Keeps focus on the same footer control across a redraw, which makes the
 // buttons new nodes (a new label, a refusal, the confirm step).
 
-import type PullRequestDetailsDialog from '#lib/PullRequestDetailsDialog.svelte';
+import type { PullRequestDetailsDialog } from '#lib/dialogs/index.js';
 
 function focusedWithin(host: HTMLElement | undefined): HTMLElement | null {
   const active = document.activeElement;

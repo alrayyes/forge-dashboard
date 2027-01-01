@@ -13,7 +13,7 @@ import {
 import { dashboardBody } from '../../../tests/dashboard-body-helper';
 import generated from '../../../tests/generated/forge-capabilities.json';
 import Dashboard from './Dashboard.svelte';
-import { AXE_TAGS, dialogAxe } from './dialog-axe';
+import { AXE_TAGS, dialogAxe } from './dialogs/dialog-axe';
 import { resetForgeCapabilities } from './forges';
 import { teachShippedForges } from './forges-fixture';
 

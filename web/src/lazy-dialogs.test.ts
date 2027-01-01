@@ -36,6 +36,11 @@ test('the bulk confirms are loaded by the pages that have them', () => {
   );
 });
 
+// A value import of the pipeline dialog, by its file or by name from the
+// dialogs index.
+const staticPipelineDialog =
+  /^\s*import (?!type )(?:[^;]*from "#lib\/dialogs\/PipelineDialog\.svelte"|\s*\{(?:[^}]*,)?\s*PipelineDialog\b[^}]*\}\s*from "#lib\/dialogs\/index\.js")/m;
+
 // Only the pages that list pull requests draw a checks pill, so only they have
 // a pipeline dialog to fetch.
 // https://github.com/alrayyes/forge-dashboard/issues/8706
@@ -50,10 +55,8 @@ test('the pipeline dialog is loaded by the pages that have it', () => {
     'utf8',
   );
 
-  expect(source).toContain("import('./PipelineDialog.svelte')");
-  expect(dashboard).not.toMatch(
-    /^\s*import (?!type )[^;]*from "#lib\/PipelineDialog\.svelte"/m,
-  );
+  expect(source).toContain("import('./dialogs/PipelineDialog.svelte')");
+  expect(dashboard).not.toMatch(staticPipelineDialog);
 });
 
 // Branches opens the same dialog from its checks pills, and it's the page the
@@ -66,9 +69,7 @@ test('the pipeline dialog is not in the first load of Branches', () => {
   );
 
   expect(source).toContain('lazyPipelineDialog(');
-  expect(source).not.toMatch(
-    /^\s*import (?!type )[^;]*from "#lib\/PipelineDialog\.svelte"/m,
-  );
+  expect(source).not.toMatch(staticPipelineDialog);
 });
 
 // The logos of every package type are the largest script on a board, and only a

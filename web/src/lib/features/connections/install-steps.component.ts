@@ -1,7 +1,7 @@
 import axe from 'axe-core';
 import { afterEach, expect, test } from 'vitest';
 import { render } from 'vitest-browser-svelte';
-import { AXE_TAGS } from '#lib/dialog-axe.js';
+import { AXE_TAGS } from '#lib/dialogs/dialog-axe.js';
 import { GitHubConnection } from './index.js';
 
 // The step list the GitHub card shows until the App is installed.

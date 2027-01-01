@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { prKey } from '#lib/data/pull-key.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
-import type PullRequestDetailsDialog from '#lib/PullRequestDetailsDialog.svelte';
+import type { PullRequestDetailsDialog } from '#lib/dialogs/index.js';
 import {
   type DetailsDialogPage,
   wireDetailsDialog,

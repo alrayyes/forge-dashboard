@@ -357,7 +357,7 @@ it, the page behind it is inert, and focus goes back to what opened it.
   have no X. They close through Cancel or Escape, and a click outside does
   nothing, so a stray click can't answer for you.
 
-`web/src/lib/dialog-contract.component.ts` opens the panels at 390px, 768px and
-1280px and checks the above. `web/src/lib/dialog-registry.test.ts` reads the
-source of every dialog, confirms and sheets included, so a new dialog that skips
-the shared close control fails it too.
+`web/src/lib/dialogs/dialog-contract.component.ts` opens the panels at 390px,
+768px and 1280px and checks the above. `web/src/lib/dialog-registry.test.ts`
+reads the source of every dialog, confirms and sheets included, so a new dialog
+that skips the shared close control fails it too.

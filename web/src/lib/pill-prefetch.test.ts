@@ -1,13 +1,13 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
 import { createCheckFeed, STREAM_SUBJECT_CAP } from './check-feed';
+import { pickExcerptJobs } from './dialogs/index.js';
 import {
   advisoriesReadInFlight,
   warmAdvisories,
   warmChecks,
 } from './pill-prefetch';
 import type { Check } from './pipeline-checks';
-import { pickExcerptJobs } from './pipeline-excerpts';
 import { createWarmer } from './prefetch';
 
 const json = (body: object) => new Response(JSON.stringify(body));

@@ -50,9 +50,9 @@
     resultsJson,
     type ChecksTarget,
   } from "./audit-event-dialog";
-  import PipelineDialog from "../../PipelineDialog.svelte";
+  import { PipelineDialog } from "../../dialogs/index.js";
   import { pipelineTarget } from "../../pipeline-target";
-  import PullRequestDetailsDialog from "../../PullRequestDetailsDialog.svelte";
+  import { PullRequestDetailsDialog } from "../../dialogs/index.js";
   import Tabs from "../../Tabs.svelte";
   import { effectiveZone, formatClock, timezone } from "../../time.svelte.ts";
   import { zonedInstant } from "./zoned-instant";

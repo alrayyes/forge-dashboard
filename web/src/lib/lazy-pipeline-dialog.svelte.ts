@@ -1,5 +1,5 @@
 import { onMount, tick } from 'svelte';
-import type PipelineDialog from './PipelineDialog.svelte';
+import type { PipelineDialog } from './dialogs/index.js';
 
 // Only the pages that list pull requests draw a checks pill, so they fetch the
 // pipeline dialog once they're up, and Issues never does (#8706). Call it while
@@ -12,7 +12,7 @@ export function lazyPipelineDialog(wanted: () => boolean) {
 
   // Resolves once the page has drawn the dialog.
   function load() {
-    loading ??= import('./PipelineDialog.svelte')
+    loading ??= import('./dialogs/PipelineDialog.svelte')
       .then(({ default: component }) => {
         view = component;
         return tick();

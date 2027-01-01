@@ -15,7 +15,12 @@ import { DIALOG_ID_SCOPE, domSafeId, prKey } from '#lib/data/pull-key.js';
 import { goToSignIn } from '#lib/data/sign-in.js';
 import type { ClosedInDialog, PullRequestItem } from '#lib/data/wire.js';
 import { detailsCache, detailsKey } from '#lib/details-cache.js';
-import { chromeIsCurrent } from '#lib/dialog-chrome.js';
+import type {
+  DetailsChrome,
+  DetailsStatus,
+  PullRequestDetailsDialog,
+} from '#lib/dialogs/index.js';
+import { chromeIsCurrent } from '#lib/dialogs/index.js';
 import type {
   ActionRef,
   FailureDetails,
@@ -23,11 +28,6 @@ import type {
 } from '#lib/feedback.js';
 import { forgeLabelOf } from '#lib/forges.js';
 import type { StateMenu } from '#lib/issue-dialog-actions.js';
-import type PullRequestDetailsDialog from '#lib/PullRequestDetailsDialog.svelte';
-import type {
-  DetailsChrome,
-  DetailsStatus,
-} from '#lib/PullRequestDetailsDialog.svelte';
 import { rateLimitReasonText } from '#lib/rate-limit.js';
 import { buttonEl, el, markPending } from '#lib/ui/dom.js';
 import { menuFromCells } from './actions-menu.js';

@@ -40,7 +40,7 @@
   import { forgeNotices } from "#lib/forge-notices.svelte.js";
   import { KindFilter } from "#lib/features/filters/index.js";
   import { catchItemLinks, type ForgeItem } from "#lib/in-app-links.js";
-  import PullRequestDetailsDialog from "#lib/PullRequestDetailsDialog.svelte";
+  import { PullRequestDetailsDialog } from "#lib/dialogs/index.js";
   import { detailsCache, detailsKey } from "#lib/details-cache.js";
   import { cachedKind, referenceTitle } from "#lib/features/changelog/index.js";
   import {

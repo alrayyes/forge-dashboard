@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import { dialogAxe } from '../../dialog-axe';
+import { dialogAxe } from '../../dialogs/dialog-axe';
 import { renderMarkdown } from '../../markdown.js';
 import AdvisoriesDialog from './AdvisoriesDialog.svelte';
 

@@ -1,5 +1,5 @@
+import type { PipelineTarget } from './dialogs/index.js';
 import { forgeLabelOf } from './forges';
-import type { PipelineTarget } from './PipelineDialog.svelte';
 
 // What both boards say when they open the pipeline dialog, so a pull request
 // and a branch give it the same fields. The board adds what only it knows

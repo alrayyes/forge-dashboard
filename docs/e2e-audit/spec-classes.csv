@@ -207,7 +207,7 @@ pill-prefetch.spec.ts,7.389,9,8,A,web/src/lib/pill-prefetch.test.ts,0.8
 pills-axe.spec.ts,27.679,5,5,A,,0.0
 pipeline-check-states.spec.ts,10.888,9,5,A,,4.8
 pipeline-controls-follow-row.spec.ts,8.279,4,2,A,,4.1
-pipeline-kept-checks.spec.ts,3.718,4,1,C,web/src/lib/pipeline-kept.test.ts,2.8
+pipeline-kept-checks.spec.ts,3.718,4,1,C,web/src/lib/dialogs/pipeline-kept.test.ts,2.8
 pipeline-panel-live.spec.ts,10.733,14,7,A,,5.4
 placeholder-contrast.spec.ts,2.778,2,2,A,web/src/lib/placeholder-contrast.test.ts,0.0
 polling-only.spec.ts,11.125,14,5,C,web/src/lib/polling-only.test.ts,7.2

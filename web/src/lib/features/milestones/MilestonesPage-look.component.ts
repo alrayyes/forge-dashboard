@@ -2,7 +2,7 @@ import axe from 'axe-core';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import { AXE_TAGS } from '../../dialog-axe';
+import { AXE_TAGS } from '../../dialogs/dialog-axe';
 import { body, LIST, ready, server } from '../../milestones-page-fixture';
 import MilestonesPage from './MilestonesPage.svelte';
 

@@ -7,7 +7,7 @@ import { issueDetailsBody } from '../../../tests/details-body-helper';
 import generated from '../../../tests/generated/forge-capabilities.json';
 import Issues from '../routes/(app)/issues/+page.svelte';
 import { settled } from './animations-settled';
-import { dialogAxe } from './dialog-axe';
+import { dialogAxe } from './dialogs/dialog-axe';
 import { resetForgeCapabilities } from './forges';
 import { teachShippedForges } from './forges-fixture';
 

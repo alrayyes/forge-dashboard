@@ -12,7 +12,7 @@ import {
 } from '../../../tests/milestone-issues-body-helper';
 import { issuesLanded } from './data/issues-landed.js';
 import { domSafeId } from './data/pull-key.js';
-import { dialogAxe } from './dialog-axe';
+import { dialogAxe } from './dialogs/dialog-axe';
 import { createRowCells, relativeTime } from './features/rows/index.js';
 import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
 import { linkedRow } from './linked-pull-requests.js';

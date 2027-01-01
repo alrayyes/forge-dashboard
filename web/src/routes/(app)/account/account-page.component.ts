@@ -2,7 +2,7 @@ import axe from 'axe-core';
 import { afterEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import { AXE_TAGS } from '#lib/dialog-axe.js';
+import { AXE_TAGS } from '#lib/dialogs/dialog-axe.js';
 import { PASSKEY_REQUIRED, session } from '#lib/session-state.svelte.js';
 import Account from './+page.svelte';
 

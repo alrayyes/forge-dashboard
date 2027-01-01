@@ -73,11 +73,11 @@ Where a new check goes:
 trust it.
 
 A component test of a modal `<dialog>` runs axe through `dialogAxe` in
-`web/src/lib/dialog-axe.ts`, never `axe.run` directly. axe skips colour contrast
-inside an open modal, so a faint label would pass. The helper's `clean` runs
-every other rule live and keeps a copy of the dialog. `contrastClean` closes the
-dialog, draws each copy non-modal and runs the contrast rule on it. It throws if
-it checked no text, so call it last in the test.
+`web/src/lib/dialogs/dialog-axe.ts`, never `axe.run` directly. axe skips colour
+contrast inside an open modal, so a faint label would pass. The helper's `clean`
+runs every other rule live and keeps a copy of the dialog. `contrastClean` closes
+the dialog, draws each copy non-modal and runs the contrast rule on it. It throws
+if it checked no text, so call it last in the test.
 
 ## What a story mocks
 
