@@ -1,5 +1,12 @@
 # Changelog
 
+## [27.4.1](https://github.com/alrayyes/forge-dashboard/compare/v27.4.0...v27.4.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **web:** name the branch on Needs you CI pills ([#9403](https://github.com/alrayyes/forge-dashboard/issues/9403)) ([97513c6](https://github.com/alrayyes/forge-dashboard/commit/97513c64dba20bca218263e6ef84c295e965b7d0))
+
 ## [27.4.0](https://github.com/alrayyes/forge-dashboard/compare/v27.3.2...v27.4.0) (2027-01-01)
 
 
