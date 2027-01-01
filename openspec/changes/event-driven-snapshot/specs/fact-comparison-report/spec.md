@@ -56,6 +56,18 @@ NOT change what is trusted.
 - **WHEN** a read agrees with a comment on an issue
 - **THEN** it is counted as an issue comment, not as a pull request's
 
+### Requirement: A push reports the records its trust rests on
+
+The push row of a forge SHALL also state how many pushes compared with a pull
+request's head, and how many compared with a pull request's base commit, agreed
+and differed. Each SHALL be left out until one such comparison was made. Neither
+SHALL be a kind of its own.
+
+#### Scenario: Pushes compared with pull requests
+
+- **WHEN** pushes have been compared with pull request heads and base commits
+- **THEN** the push row states both counts beside its own
+
 ### Requirement: A kind never compared is absent
 
 A forge and kind with no comparison SHALL be left out of the report. It SHALL

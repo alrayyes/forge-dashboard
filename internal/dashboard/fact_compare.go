@@ -498,7 +498,8 @@ func comparedOnly(kind FactKind) bool {
 // FactComparisonCount is how often a later read agreed with a fact of one kind,
 // and how often it differed.
 type FactComparisonCount struct {
-	Agreed, Differed int
+	Agreed   int `json:"agreed"`
+	Differed int `json:"differed"`
 }
 
 // factPushHead counts, apart from FactPush, only the pushes compared with a pull
