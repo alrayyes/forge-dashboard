@@ -1,5 +1,17 @@
 # Changelog
 
+## [27.3.0](https://github.com/alrayyes/forge-dashboard/compare/v27.2.0...v27.3.0) (2027-01-01)
+
+
+### Features
+
+* **api:** report push head and base counts ([#9359](https://github.com/alrayyes/forge-dashboard/issues/9359)) ([cd2eeca](https://github.com/alrayyes/forge-dashboard/commit/cd2eeca36f1ef1891db9ac0aaf426a401f2a034a))
+
+
+### Bug Fixes
+
+* keep a newer poll over a shown hold ([#9366](https://github.com/alrayyes/forge-dashboard/issues/9366)) ([fd17533](https://github.com/alrayyes/forge-dashboard/commit/fd175332fc3afdf7c6d4c3969afb11a78049a843))
+
 ## [27.2.0](https://github.com/alrayyes/forge-dashboard/compare/v27.1.1...v27.2.0) (2027-01-01)
 
 
