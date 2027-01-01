@@ -295,6 +295,12 @@ forge and kind, how many agreed, how many differed and which fields differed,
 for the connections in use. `since` is when the oldest of those counts began. A
 kind never compared has no row.
 
+The `push` row also states `pullRequestHeads` and `pullRequestBases`: the
+pushes compared with a pull request's head, and with its base commit. Marking
+pull requests on a push rests on these counts, not on the push count, each
+needing twenty agreements and no difference. Each is absent until one such
+comparison was made.
+
 ## The rechecking cue on a CI pill
 
 The row's CI pill keeps its word, count and fill while the flag is set, draws a

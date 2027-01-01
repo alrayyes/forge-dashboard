@@ -10086,6 +10086,28 @@ components:
             The fields that differed, ordered by name. Empty when none did.
           items:
             $ref: "#/components/schemas/WebhookFactFieldDifference"
+        pullRequestHeads:
+          description: >-
+            Of kind `push` only: pushes compared with a pull request's head, one per push. Trust in marking by head rests on these alone. Absent until one was compared.
+          allOf:
+            - $ref: "#/components/schemas/WebhookFactSubsetCount"
+        pullRequestBases:
+          description: >-
+            The same for pushes compared with a pull request's base commit.
+          allOf:
+            - $ref: "#/components/schemas/WebhookFactSubsetCount"
+    WebhookFactSubsetCount:
+      type: object
+      required: [agreed, differed]
+      properties:
+        agreed:
+          type: integer
+          minimum: 0
+          description: Comparisons where the read said what the fact said.
+        differed:
+          type: integer
+          minimum: 0
+          description: Comparisons where it did not.
     WebhookFactFieldDifference:
       type: object
       required: [field, differed]

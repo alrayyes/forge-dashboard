@@ -322,7 +322,9 @@ func addStoreTools(server *mcp.Server, deps Deps) {
 		Name: "get_webhook_fact_stats",
 		Description: "Report how often reads of the forges agreed and differed with what " +
 			"webhook deliveries said, for the connections in use, by forge and kind of fact, " +
-			"with the fields that differed. A kind never compared has no row. Read-only, " +
+			"with the fields that differed. The push row also counts, as pullRequestHeads and " +
+			"pullRequestBases, pushes compared with a pull request's head and base commit: " +
+			"marking pull requests on a push rests on these. A kind never compared has no row. Read-only, " +
 			"served from memory, and it costs no forge budget.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, dashboard.FactReport, error) {
 		return nil, deps.Service.FactReport(), nil
