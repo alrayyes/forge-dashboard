@@ -54,7 +54,10 @@ func TestWebhook_AProvenArchiveIsAppliedFromTheDelivery(t *testing.T) {
 		require.Eventually(t, listed(1), pollBudget, 5*time.Millisecond)
 	}
 
+	before := source.fetches.Load()
 	deliver("archived")
 
 	assert.Empty(t, service.Get().Repos)
+	assert.Never(t, func() bool { return source.fetches.Load() > before }, 500*time.Millisecond, 5*time.Millisecond,
+		"a proven archive reads nothing")
 }

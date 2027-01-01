@@ -68,6 +68,29 @@ func (a *Aggregator) heldArchived(c RepoChange) bool {
 	return a.deleted[repoKey{c.Forge, c.Repo}].archived
 }
 
+// rereadHeldArchives forgets what the sources remember of each repository held
+// off the board as archived. A read that fetched one while it was held left its
+// rows out, so the next one must not keep them as unchanged.
+func (a *Aggregator) rereadHeldArchives() {
+	a.mu.RLock()
+	var held []Fact
+	for key, d := range a.deleted {
+		if d.archived {
+			held = append(held, Fact{Kind: FactArchived, Forge: key.forge, Repo: key.repo})
+		}
+	}
+	a.mu.RUnlock()
+	for _, f := range held {
+		a.forget(f)
+	}
+}
+
+// endFullRead closes a full read, whether or not it was folded.
+func (a *Aggregator) endFullRead(seq uint64) {
+	a.openReads.end(seq, "")
+	a.rereadHeldArchives()
+}
+
 // compareArchive sets the archive against whether a read lists the repository.
 func (p pendingFact) compareArchive(listed bool) []Comparison {
 	read := "unlisted"

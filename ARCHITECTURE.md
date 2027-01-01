@@ -214,7 +214,10 @@ One Go binary serves all of it. `web/` builds to static files that
   nothing of its own. Until the record proves a forge's archives, it changes no
   row, and the delivery still starts a full refresh, so it is recorded before
   that read begins. Once proven, it takes the repository's rows off at once and
-  reads nothing; a later `unarchived` delivery lets reads bring them back. The
+  reads nothing; a later `unarchived` delivery lets reads bring them back. Both
+  deliveries make GitHub's incremental refresh forget the repository, and so
+  does each full read while it is held off. The read that brings it back
+  fetches it whole, rather than keeping rows the board no longer has. The
   other repository deliveries state nothing to compare.
   An edit of a pull request's or an issue's title is remembered the same way
   (`internal/dashboard/fact_title.go`). A GitHub or Forgejo `pull_request` or
@@ -316,8 +319,11 @@ One Go binary serves all of it. `web/` builds to static files that
   closed. The GitHub and Forgejo adapters send a fact for each pull request and
   issue delivery, which closes or restores a row and shows nothing else yet. GitHub
   also sends one for a release, an advisory alert, a branch rule, a ruleset and
-  a repository change: each names the rows it reaches and shows nothing, and the
-  refetch still happens.
+  a repository change: each names the rows it reaches. A kind the record hasn't
+  proven isn't shown, so the refetch still happens. A proven one is applied
+  as described above: a release is shown on its row and an archive takes the
+  repository off, neither with a read, and the rest mark their rows and have
+  them read.
   Both also translate a push into a fact that names the commit the branch now
   points at. It sets no row: the tip is remembered, and compared with the next
   complete read that began after it, with every agreement and difference

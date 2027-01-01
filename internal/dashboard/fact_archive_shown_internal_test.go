@@ -41,6 +41,30 @@ func TestApply_AReadBegunBeforeAProvenArchiveDoesNotBringTheRepositoryBack(t *te
 	assert.False(t, holdsA(b))
 }
 
+// Such a read may still list it however late it lands.
+func TestApply_AReadBegunBeforeAProvenArchiveIsHeldPastTheSettleWindow(t *testing.T) {
+	start := archivedA(t)
+
+	b, _ := apply(start, completeRead(4, nil), applyNow.Add(start.settleWindow+time.Second))
+
+	assert.False(t, holdsA(b))
+}
+
+func TestApply_AProvenArchiveStampsTheBoard(t *testing.T) {
+	assert.Equal(t, applyNow.UTC(), archivedA(t).snap.GeneratedAt)
+}
+
+// With nothing listed there is nothing to take off, and a hold would keep a
+// repository the board hasn't met yet from ever showing.
+func TestApply_AProvenArchiveOfAnUnlistedRepositoryHoldsNothing(t *testing.T) {
+	f := fact(FactArchived)
+	f.Repo = "o/unlisted"
+
+	b, _ := apply(factBoard(), factArrived{fact: f, seq: 5, trusted: true}, applyNow)
+
+	assert.Empty(t, b.deleted)
+}
+
 // The forge can go on listing it for a moment, so a read decides only once the
 // settle window has passed.
 func TestApply_ALaterReadThatStillListsAnArchivedRepositoryDecides(t *testing.T) {

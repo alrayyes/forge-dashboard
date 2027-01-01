@@ -14,11 +14,15 @@ import (
 )
 
 // archivingSource lists one repository until it is archived.
-type archivingSource struct{ archived atomic.Bool }
+type archivingSource struct {
+	archived atomic.Bool
+	fetches  atomic.Int32
+}
 
 func (s *archivingSource) Forge() dashboard.Forge { return dashboard.ForgeGitHub }
 
 func (s *archivingSource) Fetch(_ context.Context) dashboard.Result {
+	s.fetches.Add(1)
 	res := dashboard.Result{Health: dashboard.ForgeHealth{Forge: dashboard.ForgeGitHub, Reachable: true}}
 	if !s.archived.Load() {
 		res.Repos = []dashboard.Repo{{Forge: dashboard.ForgeGitHub, FullName: "alrayyes/tempus-fugit"}}
