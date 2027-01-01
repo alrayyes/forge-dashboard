@@ -1,6 +1,6 @@
-import { NETWORK_FAILURE, readActionFailure } from './action-error';
-import type { Schema } from './data/api';
-import { goToSignIn } from './data/sign-in';
+import { NETWORK_FAILURE, readActionFailure } from '../../action-error';
+import type { Schema } from '../../data/api';
+import { goToSignIn } from '../../data/sign-in';
 import type { ListedMilestone } from './milestones-view';
 
 // Closing and reopening a milestone (#9042): the request, and what the page

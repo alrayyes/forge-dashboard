@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'bun:test';
-import { domSafeId } from './data/pull-key.js';
-import { linkedPillId } from './linked-pull-requests.js';
+import { domSafeId } from '../../data/pull-key.js';
+import { linkedPillId } from '../../linked-pull-requests.js';
 import type {
   MilestoneIssue,
   MilestoneIssuesReply,
-} from './milestone-issues.js';
+} from '../../milestone-issues.js';
 import {
   closedByPill,
   groupOf,

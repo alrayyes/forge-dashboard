@@ -2,17 +2,26 @@ import axe from 'axe-core';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import '../style.css';
-import Branches from '../routes/(app)/+page.svelte';
-import Insights from '../routes/(app)/insights/+page.svelte';
+import '../../style.css';
+import { MilestonesPage } from '#lib/features/milestones/index.js';
 import {
   resetDashboardRead,
   settleDashboardRead,
-} from './dashboard-read.svelte.js';
-import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
-import { teachShippedForges } from './forges-fixture';
-import MilestonesPage from './MilestonesPage.svelte';
-import { body, counts, LIST, ready, server } from './milestones-page-fixture';
+} from '../../lib/dashboard-read.svelte.js';
+import {
+  body,
+  counts,
+  LIST,
+  ready,
+  server,
+} from '../../lib/features/milestones';
+import {
+  registerForgeCapabilities,
+  resetForgeCapabilities,
+} from '../../lib/forges';
+import { teachShippedForges } from '../../lib/forges-fixture';
+import Branches from './+page.svelte';
+import Insights from './insights/+page.svelte';
 
 // Only configuration hides the Forge filter (#6171): with two forges set up and
 // every result on one, that forge's pill is shown picked and the other is

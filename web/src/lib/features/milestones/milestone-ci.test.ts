@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { LinkedPullRequest } from './linked-pull-requests.js';
+import type { LinkedPullRequest } from '../../linked-pull-requests.js';
 import { milestoneCiPill } from './milestone-ci.js';
 
 const counts = { passed: 0, running: 0, waiting: 2, failed: 0, queued: 2 };

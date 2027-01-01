@@ -1,4 +1,4 @@
-import type { MilestoneTarget } from './milestone-issues.js';
+import type { MilestoneTarget } from '../../milestone-issues.js';
 
 // Tells an open milestone dialog its list is out of step with the board. The
 // snapshot's open issues say which are in the milestone and when each last

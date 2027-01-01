@@ -7,10 +7,10 @@
   // final; any other, such as one built from the board's open issues alone, is
   // replaced by a live read.
   import { onDestroy, tick, untrack } from "svelte";
-  import type { MilestoneHandlers } from "#lib/milestone-rows.js";
+  import type { MilestoneHandlers } from "#lib/features/milestones/milestone-rows.js";
   import DialogHeader from "#lib/ui/DialogHeader.svelte";
   import { latestIssues, onIssuesLanded } from "#lib/data/issues-landed.js";
-  import { createMilestoneFollow } from "#lib/milestone-follow.js";
+  import { createMilestoneFollow } from "#lib/features/milestones/milestone-follow.js";
   import { goToSignIn } from "#lib/data/sign-in.js";
   import { retryRestartRead } from "#lib/data/read-retry.js";
   import { UPDATING_MESSAGE } from "#lib/data/updating.js";
@@ -25,7 +25,7 @@
   import ForgeMark from "#lib/ForgeMark.svelte";
   import StateIcon from "#lib/ui/StateIcon.svelte";
   import ListSkeleton from "#lib/ListSkeleton.svelte";
-  import MilestoneDescription from "#lib/MilestoneDescription.svelte";
+  import MilestoneDescription from "#lib/features/milestones/MilestoneDescription.svelte";
   import {
     dateFacts,
     dueFacts,
@@ -36,14 +36,14 @@
   import {
     createMilestonePager,
     type PagerView,
-  } from "#lib/milestone-pager.js";
+  } from "#lib/features/milestones/milestone-pager.js";
   import {
     groupOf,
     inProgress,
     MILESTONE_KEY_ATTR,
     milestonePart,
     rowKeyOf,
-  } from "#lib/milestone-rows.js";
+  } from "#lib/features/milestones/milestone-rows.js";
   import { createTitleHover } from "#lib/title-hover.js";
 
   // The rows and their words for an age are handed in, so this dialog imports

@@ -612,6 +612,9 @@ One Go binary serves all of it. `web/` builds to static files that
   (navigation, Display, Issues, pull request behaviour, install help and
   Repositories). The page is `routes/(app)/settings/`, and the component tests
   that mount it sit beside it.
+- **The Milestones page and dialog** are `web/src/lib/features/milestones/`.
+  `lib/milestone-dialog.ts` stays above it: the chips and rows that open the
+  dialog load it from there, and it hands the dialog its row builders.
 - **The app frame** is `web/src/lib/shell/`: the header's account menu and
   nav pills, the bottom nav, the footer, the error page and the text page the
   legal and help pages share. Shell may read a feature through its

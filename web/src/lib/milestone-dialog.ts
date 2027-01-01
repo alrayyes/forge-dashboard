@@ -1,7 +1,7 @@
 import { flushSync } from 'svelte';
+import type { MilestoneHandlers } from '#lib/features/milestones/index.js';
 import type { createRowCells } from './features/rows/index.js';
 import type { MilestoneIssue, MilestoneTarget } from './milestone-issues.js';
-import type { MilestoneHandlers } from './milestone-rows.js';
 
 /** What the milestone chip hands the dialog to open it. */
 export type MilestoneDialogTarget = {

@@ -3907,6 +3907,12 @@
     "POST /api/v1/tokens 201 schema /expiresAt required",
     "POST /api/v1/tokens 201 schema /id required"
   ],
+  "web/src/lib/features/milestones/MilestonesPage-actions.component.ts": [
+    "POST /api/v1/milestones/close 403 schema /error required"
+  ],
+  "web/src/lib/features/milestones/MilestonesPage.component.ts": [
+    "GET /api/v1/milestones 401 schema /error required"
+  ],
   "web/src/lib/features/needs-you/needs-you.component.ts": [
     "GET /api/v1/workflows 200 schema /workflows/*/url format",
     "GET /api/v1/workflows 200 schema /workflows/*/url required",
@@ -4274,12 +4280,6 @@
   ],
   "web/src/lib/MilestoneDialog.component.ts": [
     "GET /api/v1/milestones/{forge}/{owner}/{repo}/{number}/issues 200 schema /milestone/url required"
-  ],
-  "web/src/lib/MilestonesPage-actions.component.ts": [
-    "POST /api/v1/milestones/close 403 schema /error required"
-  ],
-  "web/src/lib/MilestonesPage.component.ts": [
-    "GET /api/v1/milestones 401 schema /error required"
   ],
   "web/src/lib/needs-you-details.component.ts": [
     "GET /api/v1/forge-notifications 200 schema /notifications/*/at required",

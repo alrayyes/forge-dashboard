@@ -1,4 +1,4 @@
-import type { Schema } from './data/api';
+import type { Schema } from '../../data/api';
 import {
   type MilestoneFilters,
   type MilestoneSort,
