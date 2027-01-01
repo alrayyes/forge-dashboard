@@ -1,5 +1,5 @@
-import type { Schema } from './data/api';
-import { type ReleaseQuery, releasesPath } from './releases-view';
+import type { Schema } from '../../data/api';
+import { type ReleaseQuery, releasesPath } from '../../releases-view';
 
 export type ReleasesRead =
   | { kind: 'ready'; reply: Schema<'Releases'> }

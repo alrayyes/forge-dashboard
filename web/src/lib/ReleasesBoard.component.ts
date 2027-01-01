@@ -7,9 +7,9 @@ import {
   type Counted,
   listHref,
 } from '#lib/features/insights/index.js';
+import { ReleasesBoard } from '#lib/features/releases/index.js';
 import { relativeTime } from './features/rows/index.js';
 import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
-import ReleasesBoard from './ReleasesBoard.svelte';
 import { releasePackages } from './release-packages.svelte';
 import { body, json, LIST, release, WAITING } from './releases-fixture';
 import { releasesState, waitingListed } from './releases-state.svelte';

@@ -600,6 +600,9 @@ One Go binary serves all of it. `web/` builds to static files that
 - **Parts two features need** sit below both: the empty state in `lib/ui`, the
   restart retry and the age choices in `lib/data`. A feature that draws rows is
   handed them by the page that mounts it.
+- **The Releases board** is `web/src/lib/features/releases/`: the board and its
+  published list. `releases-view.ts` and `releases-state.svelte.ts` stay in
+  `lib`, since the rows and the board wiring read them too.
 - **The app frame** is `web/src/lib/shell/`: the header's account menu and
   nav pills, the bottom nav, the footer, the error page and the text page the
   legal and help pages share. Shell may read a feature through its

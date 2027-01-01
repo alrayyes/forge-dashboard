@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import { createReleasesList } from './releases-list.svelte';
+import { defaultFilters, type ReleaseQuery } from '../../releases-view';
+import { createReleasesList } from './releases-list.svelte.ts';
 import type { ReleasesRead } from './releases-read';
-import { defaultFilters, type ReleaseQuery } from './releases-view';
 
 type Waiting = (read: ReleasesRead) => void;
 

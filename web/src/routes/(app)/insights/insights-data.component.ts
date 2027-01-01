@@ -7,9 +7,9 @@ import {
   resetDashboardRead,
   settleDashboardRead,
 } from '#lib/dashboard-read.svelte.js';
+import { ReleasesBoard } from '#lib/features/releases/index.js';
 import { resetForgeCapabilities } from '#lib/forges.js';
 import { teachShippedForges } from '#lib/forges-fixture.js';
-import ReleasesBoard from '#lib/ReleasesBoard.svelte';
 import generated from '../../../../../tests/generated/forge-capabilities.json';
 import Insights from './+page.svelte';
 

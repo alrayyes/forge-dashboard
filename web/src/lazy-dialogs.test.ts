@@ -96,9 +96,9 @@ test('the releases board is loaded by the Releases page alone', () => {
     readFileSync(join(import.meta.dir, path), 'utf8');
 
   expect(read('lib/Dashboard.svelte')).not.toMatch(
-    /^\s*import (?!type )[^;]*ReleasesBoard\.svelte/m,
+    /^\s*import (?!type )[^;]*features\/releases\//m,
   );
   expect(read('routes/(app)/releases/+page.svelte')).toContain(
-    'ReleasesBoard.svelte',
+    'features/releases/index.js',
   );
 });

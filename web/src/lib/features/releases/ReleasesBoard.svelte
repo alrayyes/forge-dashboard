@@ -8,19 +8,19 @@
   import SortSelect from "#lib/ui/SortSelect.svelte";
   import ListPager from "#lib/ui/ListPager.svelte";
   import { focusTitleSearchOnSlash } from "#lib/title-search-shortcut.js";
-  import type { Schema } from "./data/api.js";
-  import { domSafeId } from "./data/pull-key";
-  import { modalDialogOpen } from "./ui/dom.js";
-  import FilterGroup from "./FilterGroup.svelte";
-  import FilterPill from "./FilterPill.svelte";
-  import ForgeMark from "./ForgeMark.svelte";
-  import { forgeIds, forgeLabelOf } from "./forges";
-  import ListSkeleton from "./ListSkeleton.svelte";
-  import LoadFailureActions from "./LoadFailureActions.svelte";
-  import { openRelease } from "./release-dialog";
-  import { releasePackages } from "./release-packages.svelte";
-  import { createReleasesList } from "./releases-list.svelte";
-  import { releasesState } from "./releases-state.svelte";
+  import type { Schema } from "../../data/api.js";
+  import { domSafeId } from "../../data/pull-key";
+  import { modalDialogOpen } from "../../ui/dom.js";
+  import FilterGroup from "../../FilterGroup.svelte";
+  import FilterPill from "../../FilterPill.svelte";
+  import ForgeMark from "../../ForgeMark.svelte";
+  import { forgeIds, forgeLabelOf } from "../../forges";
+  import ListSkeleton from "../../ListSkeleton.svelte";
+  import LoadFailureActions from "../../LoadFailureActions.svelte";
+  import { openRelease } from "../../release-dialog";
+  import { releasePackages } from "../../release-packages.svelte.ts";
+  import { createReleasesList } from "./releases-list.svelte.ts";
+  import { releasesState } from "../../releases-state.svelte.ts";
   import {
     activeCount,
     addressQuery,
@@ -37,12 +37,12 @@
     splitRepository,
     tabFilters,
     waitingMatches,
-  } from "./releases-view";
-  import SectionHeader, { sectionHeading } from "./SectionHeader.svelte";
-  import Tabs from "./Tabs.svelte";
-  import { formatDateTime, tickingNow } from "./time.svelte";
-  import ActivityDate from "./ui/ActivityDate.svelte";
-  import { createPointerHold } from "./ui/pointer-hold.js";
+  } from "../../releases-view";
+  import SectionHeader, { sectionHeading } from "../../SectionHeader.svelte";
+  import Tabs from "../../Tabs.svelte";
+  import { formatDateTime, tickingNow } from "../../time.svelte.ts";
+  import ActivityDate from "../../ui/ActivityDate.svelte";
+  import { createPointerHold } from "../../ui/pointer-hold.js";
 
   // The Releases page (#8065), in two tabs (#9158): the open release pull
   // requests, which the pull request board draws into `waiting`, and the
