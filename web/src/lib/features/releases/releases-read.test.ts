@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
+import { defaultFilters, type ReleaseQuery } from '../../releases-view';
 import { readReleases } from './releases-read';
-import { defaultFilters, type ReleaseQuery } from './releases-view';
 
 const query: ReleaseQuery = {
   filters: defaultFilters(),

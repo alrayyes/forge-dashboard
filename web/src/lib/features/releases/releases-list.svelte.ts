@@ -1,6 +1,6 @@
-import { DURATION } from './motion';
+import { DURATION } from '../../motion';
+import { type ReleaseQuery, releasesPath } from '../../releases-view';
 import { type ReleasesRead, readReleases } from './releases-read';
-import { type ReleaseQuery, releasesPath } from './releases-view';
 
 type Reply = Extract<ReleasesRead, { kind: 'ready' }>['reply'];
 

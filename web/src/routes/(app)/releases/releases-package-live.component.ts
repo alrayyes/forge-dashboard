@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import generated from '../../../tests/generated/forge-capabilities.json';
-import Releases from '../routes/(app)/releases/+page.svelte';
-import { resetForgeCapabilities } from './forges';
-import { teachShippedForges } from './forges-fixture';
-import { releasePackages } from './release-packages.svelte';
-import { body as releasesBody } from './releases-fixture';
+import generated from '../../../../../tests/generated/forge-capabilities.json';
+import { resetForgeCapabilities } from '../../../lib/forges';
+import { teachShippedForges } from '../../../lib/forges-fixture';
+import { releasePackages } from '../../../lib/release-packages.svelte.ts';
+import { body as releasesBody } from '../../../lib/releases-fixture';
+import Releases from './+page.svelte';
 
 // A package published while the Releases page is open shows its pill without a
 // refresh (#8051). The server says so with a `needsYou` notice on the
