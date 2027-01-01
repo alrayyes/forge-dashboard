@@ -10,6 +10,7 @@ visible words stay the whole accessible name (WCAG 2.5.3). The tip has no
 look for a row's tooltip mean the pills' own.
 -->
 <script lang="ts">
+  import { keepTipInside } from "../tip-shift.js";
   import { touchTip } from "../touch-tip.js";
 
   interface Props {
@@ -39,6 +40,15 @@ look for a row's tooltip mean the pills' own.
   // A tap is followed by emulated mouse events that no mouseleave undoes, so a
   // hover only counts when the last pointer was not a finger.
   let finger = false;
+  let tipBox = $state<HTMLElement>();
+
+  // The year makes the times of an older item wider, and the board clips what
+  // spills past it (#9286), so each showing is measured.
+  $effect(() => {
+    // Read so that new words are measured again.
+    void tip;
+    if (shown && tipBox) keepTipInside(tipBox);
+  });
 
   function leave() {
     // A new visit asks for the tip again.
@@ -100,7 +110,7 @@ look for a row's tooltip mean the pills' own.
 >
   <span class="when-word">{word}</span>{" "}<time datetime={iso}>
     {age}
-  </time>{after}<span class="pill-tip when-tip" id={tipId}>
+  </time>{after}<span class="pill-tip when-tip" id={tipId} bind:this={tipBox}>
     {tip}
   </span>
 </span>

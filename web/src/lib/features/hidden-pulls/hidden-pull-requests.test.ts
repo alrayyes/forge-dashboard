@@ -8,7 +8,7 @@ import {
   nameOf,
   restoredMessage,
   restoreFailedMessage,
-} from './hidden-pull-requests';
+} from './hidden-pull-requests.js';
 
 // The wording around hiding a pull request lives in one module, so it is
 // checked here without a browser. The page wiring is

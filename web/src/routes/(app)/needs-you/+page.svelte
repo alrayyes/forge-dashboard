@@ -6,6 +6,7 @@
     createAccessTokens,
     createOfflineRunners,
     createPushMirrors,
+    createReadOrder,
     createSecretAlerts,
     createVulnerabilityReports,
     failedScheduledRuns,
@@ -185,7 +186,11 @@
   let branchPage = $state.raw<MainBranches | null>(null);
   // An empty list read before the first refresh finished may only be unread.
   let emptyReadBeforeDone = false;
+  // The stream's word stands over a read asked before it.
+  const branchOrder = createReadOrder();
+  const pullOrder = createReadOrder();
   const readBranches = async () => {
+    const current = branchOrder.asked();
     const askedBeforeDone = firstRefresh.done !== true;
     const stillFilling = firstRefresh.done === false;
     try {
@@ -194,13 +199,17 @@
       });
       if (!res.ok) return;
       const list = (await res.json()) as MainBranches;
-      branchPage = list;
-      emptyReadBeforeDone = askedBeforeDone && list.branches.length === 0;
+      if (current()) {
+        branchPage = list;
+        emptyReadBeforeDone = askedBeforeDone && list.branches.length === 0;
+      }
+      // The stream's rows, where they came after this read was asked.
+      const rows = branchPage?.branches ?? [];
       // Rows can still be coming to a read asked while the first refresh runs.
-      if (!stillFilling && firstRefresh.done !== false && list.branches.length)
+      if (!stillFilling && firstRefresh.done !== false && rows.length)
         giveUp(
           "deployment",
-          failedDeployments(list.branches).map((d) =>
+          failedDeployments(rows).map((d) =>
             lineRefOf("deployment", d, d.environment),
           ),
         );
@@ -220,6 +229,7 @@
   // counts a draft's waiting approval.
   let pulls = $state.raw<PullRequest[]>([]);
   const readPulls = async () => {
+    const current = pullOrder.asked();
     try {
       const res = await reading("waiting-approvals")(
         "/api/v1/dashboard?includeDrafts=true",
@@ -227,7 +237,7 @@
       );
       if (!res.ok) return;
       const board = (await res.json()) as { pullRequests?: PullRequest[] };
-      pulls = board.pullRequests ?? [];
+      if (current()) pulls = board.pullRequests ?? [];
     } catch {
       // Recorded by the read.
     }
@@ -437,8 +447,14 @@
       void readLists();
     };
     const unfollow = followMainBranchPage({
-      onPage: (next) => (branchPage = next),
-      onPulls: (next) => (pulls = next),
+      onPage: (next) => {
+        branchOrder.streamed();
+        branchPage = next;
+      },
+      onPulls: (next) => {
+        pullOrder.streamed();
+        pulls = next;
+      },
       onDown: catchUp,
       onUp: catchUp,
       onNeedsYou: () => void readLists(),
