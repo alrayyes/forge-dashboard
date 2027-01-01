@@ -341,6 +341,67 @@ test('the tip of a number pill hovered at 390px ends inside the board', async ()
   }
 });
 
+// Escape closes it under the mouse too (WCAG 1.4.13, dismissible, #9298).
+test('Escape closes a number tip opened by hover, until the pointer comes back', async () => {
+  const stop = listenTipFit();
+  try {
+    const linked = [101].map((number) => ({
+      forge: 'alpha',
+      repo: 'demo-owner/demo-repo',
+      number,
+      title: 'A linked item',
+      draft: false,
+      pageUrl: `/pull-requests.html?pr=alpha/demo-owner/demo-repo/${number}`,
+      ci: 'none' as const,
+      checks: { passed: 0, running: 0, waiting: 0, failed: 0 },
+      awaitingWorkflowApproval: false,
+    }));
+    const [row] = await open('Pull requests', 1280, [
+      linkedRow(
+        'row',
+        'demo-owner/demo-repo',
+        linked,
+        () => null,
+        'closes',
+      ) as unknown as One['row']['pills'][number],
+    ]);
+    const host = one(row, '.ref-host');
+    const pill = one(host, '.linked-pr');
+    const tip = one(host, '.pill-tip');
+
+    // With no tip open, the press is left for whoever else wants it.
+    const idle = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      cancelable: true,
+    });
+    document.body.dispatchEvent(idle);
+    expect(idle.defaultPrevented).toBe(false);
+
+    await userEvent.hover(pill);
+    await expect.poll(() => shown(tip)).toBe(true);
+    const pressed: boolean[] = [];
+    const heard = (e: KeyboardEvent) => pressed.push(e.defaultPrevented);
+    document.addEventListener('keydown', heard);
+    try {
+      await userEvent.keyboard('{Escape}');
+      await expect.poll(() => shown(tip)).toBe(false);
+      expect(host.matches(':hover')).toBe(true);
+      // The first press only closes the tip; the next goes on as usual.
+      await userEvent.keyboard('{Escape}');
+    } finally {
+      document.removeEventListener('keydown', heard);
+    }
+    expect(pressed).toEqual([false]);
+
+    await userEvent.unhover(pill);
+    await userEvent.hover(pill);
+    await expect.poll(() => shown(tip)).toBe(true);
+  } finally {
+    stop();
+  }
+});
+
 test('a date tip left open is placed again when the window widens', async () => {
   const stop = listenTipFit();
   try {

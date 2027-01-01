@@ -70,18 +70,44 @@ function resized(): void {
   });
 }
 
+// A number's tip under a mouse is opened by CSS alone, so no handler of the
+// pill's hears Escape when focus is elsewhere. It closes without the pointer
+// moving, and opens again once the pointer has left (WCAG 1.4.13, #9298).
+function escaped(event: KeyboardEvent): void {
+  if (event.key !== 'Escape') return;
+  const host = document.querySelector(
+    '.ref-host:hover:not([data-tip-dismissed])',
+  );
+  // With no tip on screen the press belongs to someone else.
+  if (!host?.querySelector(TIPS)?.getBoundingClientRect().width) return;
+  host.setAttribute('data-tip-dismissed', '');
+  host.removeAttribute('data-tip-shown');
+  host.addEventListener(
+    'pointerleave',
+    () => host.removeAttribute('data-tip-dismissed'),
+    { once: true },
+  );
+  // Escape also closes a dialog the pill may sit in; this press closes the tip.
+  event.preventDefault();
+  event.stopPropagation();
+}
+
 /**
  * Places each tip as the pointer or focus reaches its control, and again when
- * the window changes size. Listeners on the document, so rows that are redrawn
- * need no wiring. Returns what undoes it.
+ * the window changes size, and closes a hovered number's tip on Escape.
+ * Listeners on the document, so rows that are redrawn need no wiring. Returns
+ * what undoes it.
  */
 export function listenTipFit(): () => void {
   document.addEventListener('pointerover', reached);
   document.addEventListener('focusin', reached);
   window.addEventListener('resize', resized);
+  // Captured, so a dialog or pill handler never sees a press that was spent here.
+  document.addEventListener('keydown', escaped, true);
   return () => {
     document.removeEventListener('pointerover', reached);
     document.removeEventListener('focusin', reached);
     window.removeEventListener('resize', resized);
+    document.removeEventListener('keydown', escaped, true);
   };
 }

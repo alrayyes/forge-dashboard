@@ -3025,7 +3025,7 @@ select.group-select,
 /* The tip of a number answers the pointer as well as the keyboard, and stays
    while the pointer is over it (WCAG 1.4.13): a bridge covers the gap. */
 @media (hover: hover) {
-  .pill-tip-host.ref-host:hover > .pill-tip {
+  .pill-tip-host.ref-host:not([data-tip-dismissed]):hover > .pill-tip {
     display: block;
     pointer-events: auto;
   }
