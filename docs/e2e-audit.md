@@ -707,6 +707,11 @@ One ticket per group, each doing moves with its own mutation proof:
   the page are in `web/src/lib/settings-ignore-issues.component.ts`, and the
   spec is deleted. A reload there mounts the page again, which reads the
   settings from the stand-in server as the reload did.
+- The move of `settings-github-app`: the spec is deleted whole, and no
+  component changed. `web/src/lib/settings-github-app.component.ts` holds its
+  tests on the harness of `pipeline-run-output-harness.ts`, with the Settings
+  page inside the real layout at the address's hash. A request the spec watched
+  with `page.on` is read by a route that falls back to the one that answers.
 
 ## Mocks match the spec
 
