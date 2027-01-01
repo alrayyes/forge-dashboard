@@ -611,6 +611,14 @@ One ticket per group, each doing moves with its own mutation proof:
   file was refreshed from a green `main` run, which gave all of them and the
   specs added since an entry. Only specs newer than that run are missing, and
   the next refresh adds them).
+- A later move, of four specs on the Releases, Bots, Deployments and Main
+  branches pages: `releases-rows`, `behind-chip`, `deployment-run-checks` and
+  `pill-prefetch` are deleted. Each has a component test of the same name in
+  `web/src/lib`, which mounts the page over a stubbed API. `releases-rows` got
+  its own file rather than joining `ReleasesBoard-look`, as these are the
+  waiting pull request rows. The tests keep their widths, themes, forced colours
+  and axe runs. `pill-prefetch` also moves the pointer away before each
+  Main branches load, since one browser page serves the whole file.
 - A later move, of four specs on the Settings page:
   `settings-field-buttons-inside`, `settings-save-gap` and
   `repositories-filter-box-fit` are deleted, and `repositories-table-reflow` is

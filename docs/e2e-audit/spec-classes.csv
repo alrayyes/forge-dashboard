@@ -22,7 +22,6 @@ auto-merge-switch-steady.spec.ts,11.26,3,3,A,,0.0
 avatar-sizes.spec.ts,5.925,4,3,A,web/src/lib/avatar.test.ts,1.5
 awaiting-approval.spec.ts,4.992,6,4,A,,1.7
 back-closes-dialog.spec.ts,5.202,7,6,A,web/src/lib/ui/back-closes-dialog.test.ts,0.7
-behind-chip.spec.ts,12.317,9,3,C,,8.2
 behind-fix-button.spec.ts,7.998,8,4,A,,4.0
 board-title-width.spec.ts,8.001,5,5,A,,0.0
 bot-rebase-all-left-out.spec.ts,11.501,5,2,C,web/src/lib/bot-rebase-all.test.ts,6.9
@@ -60,7 +59,6 @@ dashboard.spec.ts,10.654,12,5,C,web/src/lib/data/dashboard-feed.test.ts;web/src/
 dependabot-ack.spec.ts,7.396,6,1,C,web/src/lib/features/actions/dependabot.test.ts,6.2
 dependabot-recreate-menu.spec.ts,7.83,11,5,C,web/src/lib/features/actions/dependabot.test.ts,4.3
 dependabot-stale-actions-layout.spec.ts,4.189,1,1,A,web/src/lib/features/actions/dependabot.test.ts,0.0
-deployment-run-checks.spec.ts,,2,1,A,web/src/lib/deployments/deployment-run-checks.test.ts,0.0
 details-kept-current.spec.ts,6.346,2,2,A,,0.0
 details-phone-sheet.spec.ts,6.862,2,2,A,,0.0
 dialog-patches-in-place.spec.ts,5.4,1,1,A,,0.0
@@ -202,7 +200,6 @@ phone-row-gap.spec.ts,2.16,3,3,A,,0.0
 phone-row-status-gap.spec.ts,17.392,11,11,A,,0.0
 pick-row-mouse.spec.ts,8.808,1,1,A,,0.0
 pill-groups-combine.spec.ts,5.815,5,2,C,,3.5
-pill-prefetch.spec.ts,7.389,9,8,A,web/src/lib/pill-prefetch.test.ts,0.8
 pills-axe.spec.ts,27.679,5,5,A,,0.0
 pipeline-check-states.spec.ts,10.888,9,5,A,,4.8
 pipeline-controls-follow-row.spec.ts,8.279,4,2,A,,4.1
@@ -248,7 +245,6 @@ refs-issues-filter.spec.ts,33.95,5,1,C,,27.2
 related-band.spec.ts,20.668,22,9,C,web/src/lib/related-band.test.ts;RelatedBand.stories.svelte (proven),12.2
 release-pr-behind.spec.ts,0.979,1,1,A,,0.0
 releases-page.spec.ts,3.877,6,2,C,,2.6
-releases-rows.spec.ts,18.635,7,4,A,,8.0
 repo-logo.spec.ts,8.187,10,3,C,,5.7
 repo-name-hover.spec.ts,10.832,7,5,A,,3.1
 repositories-table-reflow.spec.ts,4.272,1,1,A,web/src/lib/features/settings/repositories.test.ts,0.0
