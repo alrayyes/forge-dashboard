@@ -10,8 +10,9 @@ import (
 // submitted review its verdict, and a comment, or a comment on a diff, when it
 // was written. Like a push, that is remembered and compared with the next
 // complete read that began after it. Only a proven comment
-// (fact_comment_shown.go) and a proven request for changes
-// (fact_verdict_shown.go) are also shown. Edits and deletions
+// (fact_comment_shown.go), a proven request for changes
+// (fact_verdict_shown.go) and a proven reopened thread (fact_thread_shown.go)
+// are also shown. Edits and deletions
 // state nothing a row holds, so nothing is remembered for them. A comment on an
 // issue is remembered the same way (fact_issue_comment.go).
 //

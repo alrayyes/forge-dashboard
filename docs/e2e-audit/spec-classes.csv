@@ -146,7 +146,6 @@ landscape-first-row.spec.ts,14.905,6,5,A,,2.5
 legal.spec.ts,14.9,5,2,C,web/src/lib/shell/legal-back.test.ts,8.9
 linked-pill-progress.spec.ts,18.284,4,3,A,web/src/lib/linked-pill-model.test.ts,4.6
 linked-pull-requests.spec.ts,9.406,16,7,C,web/src/lib/linked-pull-requests.test.ts,5.3
-list-column-tightness.spec.ts,19.592,7,4,A,,8.4
 load-failure-copy.spec.ts,8.577,5,5,A,,0.0
 locked-note-align.spec.ts,13.1,6,5,A,,2.2
 login-forge-signin.spec.ts,2.417,2,2,A,,0.0

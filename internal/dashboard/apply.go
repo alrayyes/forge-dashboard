@@ -128,6 +128,9 @@ type board struct {
 	// verdicts is what review deliveries said last of each pull request, and
 	// whether a request for changes is kept against older reads.
 	verdicts map[string]latestVerdict
+	// openedThreads is the reopened review threads shown on a row, keyed as
+	// verdicts is.
+	openedThreads map[string]openedThread
 	// shownReleases is the release a proven delivery put on each repository's
 	// row, kept for the same reason.
 	shownReleases map[repoKey]pendingFact
@@ -168,6 +171,7 @@ func newBoard() board {
 		shownLabels:   make(map[labelSubject]pendingFact),
 		shownComments: make(map[string]pendingFact),
 		verdicts:      make(map[string]latestVerdict),
+		openedThreads: make(map[string]openedThread),
 		shownReleases: make(map[repoKey]pendingFact),
 
 		statedVisibility: make(map[repoKey]statedAs),
@@ -198,6 +202,7 @@ func (b board) clone() board {
 	b.shownLabels = maps.Clone(b.shownLabels)
 	b.shownComments = maps.Clone(b.shownComments)
 	b.verdicts = maps.Clone(b.verdicts)
+	b.openedThreads = maps.Clone(b.openedThreads)
 	b.shownReleases = maps.Clone(b.shownReleases)
 	b.statedVisibility = maps.Clone(b.statedVisibility)
 	b.statedCounts = maps.Clone(b.statedCounts)
@@ -462,6 +467,7 @@ func (b *board) pruneShown(at time.Time) {
 	maps.DeleteFunc(b.shownLabels, func(_ labelSubject, p pendingFact) bool { return at.Sub(p.at) >= pendingLife })
 	maps.DeleteFunc(b.shownComments, func(_ string, p pendingFact) bool { return at.Sub(p.at) >= pendingLife })
 	maps.DeleteFunc(b.verdicts, func(_ string, p latestVerdict) bool { return at.Sub(p.at) >= pendingLife })
+	maps.DeleteFunc(b.openedThreads, func(_ string, p openedThread) bool { return at.Sub(p.at) >= pendingLife })
 	maps.DeleteFunc(b.shownReleases, func(_ repoKey, p pendingFact) bool { return at.Sub(p.at) >= pendingLife })
 }
 
@@ -1019,7 +1025,8 @@ func (b *board) applyRemoval(c removal, at time.Time) effects {
 }
 
 // withoutHeld puts the shown titles and comment times on prs and issues
-// (keepShownTitles, keepShownComments) and the shown review decisions on prs, then drops from prs and issues,
+// (keepShownTitles, keepShownComments) and the shown review decisions and open
+// threads on prs, then drops from prs and issues,
 // which it edits, every pull request and issue still held off, and forgets the holds whose window has passed or that a read no longer
 // lists. seq numbers that read: one begun before the removal may have listed the
 // repository before the pull request was there, so it forgets nothing (#5266).
@@ -1036,6 +1043,7 @@ func (b *board) withoutHeld(prs []PullRequest, issues []Issue, seq uint64, cover
 	b.keepShownLabels(prs, issues, seq, at)
 	b.keepShownComments(prs, issues, seq, at)
 	b.keepShownVerdicts(prs, seq, at)
+	b.keepShownThreads(prs, seq, at)
 	if len(b.settled) == 0 {
 		return prs, issues
 	}

@@ -195,8 +195,8 @@ type Item struct {
 }
 
 // proves says whether the record shows f's kind reliable enough to act on: a
-// check, a push that names its commit or a review that states a verdict makes
-// the rows it reaches doubtful, a title or a comment changes its row, a
+// check, a push that names its commit, a review that states a verdict or a
+// thread opened again makes the rows it reaches doubtful, a title or a comment changes its row, a
 // visibility its repository's row and an archive takes its repository off. Showing a request for changes is
 // provesRequest's to say. The caller holds a.mu.
 func (a *Aggregator) proves(f Fact) bool {
@@ -206,7 +206,7 @@ func (a *Aggregator) proves(f Fact) bool {
 	case FactPush:
 		return f.Commit != "" && a.comparisons.trusted(f.Forge)
 	case FactReview:
-		return f.Verdict != "" && a.comparisons.verdictsProven(f.Forge)
+		return a.provesReview(f)
 	case FactComment:
 		return a.provesComment(f)
 	case FactPullRequestTitle, FactIssueTitle, FactPullRequestLabels, FactIssueLabels:
@@ -225,6 +225,17 @@ func (a *Aggregator) proves(f Fact) bool {
 	default:
 		return false
 	}
+}
+
+// provesReview is proves for a review or a thread. Only a thread opened again
+// states something of a row, and it is proven by its own record. The caller
+// holds a.mu.
+func (a *Aggregator) provesReview(f Fact) bool {
+	if f.Thread != "" {
+		return f.Thread == ThreadUnresolved && a.comparisons.proven(f.Forge, factReviewThread)
+	}
+
+	return f.Verdict != "" && a.comparisons.verdictsProven(f.Forge)
 }
 
 // provesComment is proves for a comment. An issue's comments are compared apart,
@@ -295,8 +306,9 @@ type factArrived struct {
 }
 
 // marks says whether c, a fact the record proves reliable, makes the rows it
-// reaches doubtful: a check, a review that states a verdict, or a release,
-// advisory or branch rule that states what the record compared.
+// reaches doubtful: a check, a review that states a verdict, a thread opened
+// again, or a release, advisory or branch rule that states what the record
+// compared.
 func (c factArrived) marks() bool {
 	if !c.trusted {
 		return false
@@ -307,7 +319,7 @@ func (c factArrived) marks() bool {
 	case FactRelease, FactReleaseRemoved, FactAdvisory, FactBranchRule:
 		return c.fact.statesComparable()
 	case FactReview:
-		return c.fact.Verdict != ""
+		return c.fact.Verdict != "" || c.fact.Thread == ThreadUnresolved
 	default:
 		return false
 	}
@@ -412,7 +424,7 @@ func (b *board) noteForRead(c factArrived, at time.Time) {
 
 // showOnRow puts on a row what c states about it, and says whether it did.
 func (b *board) showOnRow(c factArrived, at time.Time) bool {
-	return b.showTitle(c, at) || b.showComment(c, at) || b.showLabels(c, at) || b.showRelease(c, at) || b.showVerdict(c, at)
+	return b.showTitle(c, at) || b.showComment(c, at) || b.showLabels(c, at) || b.showRelease(c, at) || b.showVerdict(c, at) || b.showThread(c, at)
 }
 
 // withoutGone drops from reached the row f says has left the board: there is

@@ -86,7 +86,7 @@ each; their specs are written when the ticket starts.
       label delivery. A closed,
       merged or reopened state needs no proof to show: the settle path takes
       the row off, or lets it back, as the delivery arrives.
-- [ ] 7.2 Reviews and comments (#5252, after #5250). Both adapters read them
+- [x] 7.2 Reviews and comments (#5252, after #5250). Both adapters read them
       into facts and apply reaches the rows. A submitted review's verdict and a
       new comment's time are compared with later reads and recorded, and so is
       a thread opened again. A proven pull request comment dates its row from the
@@ -100,9 +100,11 @@ each; their specs are written when the ticket starts.
       `partial` (#7908). An edit of a comment never held keeps it partial.
       A request for changes sets its pull request's review decision from the
       delivery once requests for changes, counted on their own, are proven, and
-      the row is still fetched (#8234). A proven approval shows nothing, as it doesn't state the decision. Left: show a thread
-      opened again, and mark what it doesn't state doubtful, once the comparison
-      record proves it reliable.
+      the row is still fetched (#8234). A proven approval shows nothing, as it
+      doesn't state the decision. Done (#8234): once reopened threads are proven,
+      one marks its pull request as rechecking, and a row that counts no open
+      thread counts one from the delivery. Only a person reopening a thread sends
+      one, so on 2027-01-01 none had been compared and the gate is shut.
 - [x] 7.3 Pushes (#5253, after #5250 and #5249). Done: both forges translate a
       push into a fact with the branch's new tip, and each tip is compared with
       the next complete read and counted, against pull requests' base commits
