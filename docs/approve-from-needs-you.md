@@ -34,6 +34,7 @@ Press it to open the checks.
 
 That covers approvals, mentions, assignments, review requests, failed
 deployments, failed and missed scheduled runs, and turned-off schedules. A
-branch line shows how the default branch stands now, which can be "Passed"
-beside an older scheduled run that failed. A line with no pipeline behind it has
-no pill, and neither do the other kinds of line.
+branch line shows how the default branch stands now, with the branch's name
+beside the pill, for example "main". That can be "Passed" beside an older
+scheduled run that failed. A line with no pipeline behind it has no pill, and
+neither do the other kinds of line.
