@@ -1,5 +1,12 @@
 # Changelog
 
+## [27.0.1](https://github.com/alrayyes/forge-dashboard/compare/v27.0.0...v27.0.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **web:** keep an older item's date tip inside the board ([#9290](https://github.com/alrayyes/forge-dashboard/issues/9290)) ([dbcba5c](https://github.com/alrayyes/forge-dashboard/commit/dbcba5cbce3cba0c043cdd7cc97c392e23dbf836))
+
 ## [27.0.0](https://github.com/alrayyes/forge-dashboard/compare/v26.68.1...v27.0.0) (2026-12-31)
 
 
