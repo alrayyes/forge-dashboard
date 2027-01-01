@@ -772,6 +772,10 @@ One ticket per group, each doing moves with its own mutation proof:
   draws the row with no counts it names, where the spec looked for a row its
   list didn't hold. The app's header and footer are no longer around the page,
   so the overflow check covers the page alone.
+- The move of `main-branches-forge-mark`: the spec is deleted and its four
+  tests are in `web/src/lib/main-branches-forge-mark.component.ts`, which now
+  loads the stylesheet. The app's header and footer are no longer around the
+  page, so axe and the overflow check cover the page alone.
 - The move of `settings-github-app`: the spec is deleted whole, and no
   component changed. `web/src/lib/settings-github-app.component.ts` holds its
   tests on the harness of `pipeline-run-output-harness.ts`, with the Settings
