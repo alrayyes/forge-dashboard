@@ -46,7 +46,7 @@ const shipped = [
   'lib/features/bulk-actions/ConfirmDialog.svelte',
   'lib/features/bulk-actions/UpdateAllDialog.svelte',
   'lib/features/details/ImageViewer.svelte',
-  'lib/features/filters/FilterSheet.svelte',
+  'lib/ui/FilterSheet.svelte',
   'lib/scheduled-runs/RunScheduledDialog.svelte',
 ];
 

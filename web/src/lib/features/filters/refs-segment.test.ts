@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
+import type { SharedFilterState } from '#lib/data/shared-filter-state.js';
 import { createRefsSegment } from './refs-segment.js';
-import type { SharedFilterState } from './shared-filter-state.js';
 
 function setup(pulls: boolean) {
   const state = { pr: {}, issue: {} } as unknown as SharedFilterState;

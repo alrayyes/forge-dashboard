@@ -2,7 +2,7 @@
 // GET /api/v1/connections/github/app/unaccepted, and the words for it on the
 // Branches page and in its alerts dialog (#8044).
 
-import type { Schema } from '#lib/data/api.js';
+import type { Schema } from './api.js';
 
 export type UnacceptedAccount = Schema<'GitHubAppUnacceptedAccount'>;
 

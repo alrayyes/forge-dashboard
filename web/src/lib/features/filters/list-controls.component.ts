@@ -2,11 +2,11 @@ import axe from 'axe-core';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { cdp, page } from 'vitest/browser';
+import SortSelect from '#lib/ui/SortSelect.svelte';
 import DateFilters from './DateFilters.svelte';
 import GroupSelect from './GroupSelect.svelte';
 import { drawListControls } from './list-controls.js';
 import SearchRow from './SearchRow.svelte';
-import SortSelect from './SortSelect.svelte';
 
 // The sort and grouping selects and the Created and Updated filters, drawn
 // over the rows in view: the selects whatever the count, each option enabled

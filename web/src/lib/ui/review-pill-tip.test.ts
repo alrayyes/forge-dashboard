@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { commentPillTip, whenWritten } from './review-pill-tip';
+import { commentPillTip, whenWritten } from './review-pill-tip.js';
 
 // What the comment pill's tip says (#4539): the count, then when the newest
 // comment was written. `bun test` has no DOM;

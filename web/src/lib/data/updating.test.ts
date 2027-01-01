@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 import { expect, test } from 'bun:test';
-import { BackendStatusError } from '../../dashboard-read-error';
-import { isReadOnlyLock } from '../../lock-info';
+import { BackendStatusError } from '#lib/dashboard-read-error.js';
+import { isReadOnlyLock } from '#lib/lock-info.js';
 import {
   afterFailedRead,
   isUpdating,
@@ -16,7 +16,7 @@ import {
   UPDATING_MAX_MS,
   UPDATING_MESSAGE,
   updatingMessage,
-} from './updating';
+} from './updating.js';
 
 // When the page says "Updating. Back in a moment." (#5739): the dashboard is
 // restarting or still on its first refresh, and no forge is to blame.

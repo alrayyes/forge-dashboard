@@ -1,9 +1,10 @@
 // The bar's toggle buttons: the quick filter pills (#678, #3734) and the
 // segmented filters (#1455).
+
+import type { PillGroup } from '#lib/data/pill-groups.js';
 import { isPicked, setPicked } from '#lib/pill-radio.js';
 import { isLocked, showChoiceReason } from './choice-reason.js';
 import { shownPick } from './offers.js';
-import type { PillGroup } from './pill-groups.js';
 
 export type TogglesPage = {
   // What each pill group has picked on this page.

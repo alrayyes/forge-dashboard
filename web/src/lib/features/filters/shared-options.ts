@@ -1,5 +1,8 @@
 // Repopulating the shared bar's choices and pills from what is on screen
 // (#6977).
+
+import { effectiveForge } from '#lib/data/pill-groups.js';
+import type { SharedFilterState } from '#lib/data/shared-filter-state.js';
 import { type PickKey, savePick } from '#lib/shared-picks.js';
 import { canMarkRows } from '../../forges.js';
 import { keptRows } from '../../kept-snapshot.js';
@@ -26,8 +29,6 @@ import {
   waitsForRows,
   watchRows,
 } from './persistence.js';
-import { effectiveForge } from './pill-groups.js';
-import type { SharedFilterState } from './shared-filter-state.js';
 
 export type OptionsPage = ReturnType<typeof createOptionPools> & {
   sharedState: SharedFilterState;

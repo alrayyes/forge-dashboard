@@ -4,7 +4,7 @@ account-picture.spec.ts,4.803,1,1,A,web/src/lib/features/connections/account.tes
 account.spec.ts,16.533,17,4,C,web/src/lib/features/connections/account.test.ts;web/src/lib/shell/account.test.ts,12.6
 actions-dialog-helper.spec.ts,3.922,4,3,A,,1.0
 actions-menu-narrow.spec.ts,4.27,2,2,A,web/src/lib/features/details/actions-menu.test.ts,0.0
-activity-cell.spec.ts,3.339,2,1,A,web/src/lib/features/rows/activity.test.ts;web/src/lib/features/rows/activity-cell.component.ts (proven),1.7
+activity-cell.spec.ts,3.339,2,1,A,web/src/lib/data/activity.test.ts;web/src/lib/features/rows/activity-cell.component.ts (proven),1.7
 address-open-focus.spec.ts,2.206,2,2,A,,0.0
 advisories-dialog-cached-list.spec.ts,3.413,2,0,C,web/src/lib/advisories-dialog.test.ts;web/src/lib/AdvisoriesDialog.component.ts (proven),3.4
 ambiguous-action-outcome.spec.ts,10.916,7,4,A,,4.7

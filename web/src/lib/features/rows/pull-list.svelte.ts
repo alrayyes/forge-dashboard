@@ -3,9 +3,9 @@
 // element, so the last draw's work on it is undone first.
 
 import { type ComponentProps, mount } from 'svelte';
+import type { Dated } from '#lib/data/activity.js';
 import { listenCiPill } from '#lib/ui/ci-pill-listen.js';
 import type AuthorAndTimes from './AuthorAndTimes.svelte';
-import type { Dated } from './activity.js';
 import { type HeadingProps, headingLine } from './heading-line.js';
 import { keepingFocus } from './keep-focus.js';
 import { createKeyedList } from './keyed-list.svelte.js';

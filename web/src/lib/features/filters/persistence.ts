@@ -4,6 +4,13 @@
 // share state (the known revision, the page counter, the held picks), so they
 // are one module and the state has one instance.
 
+import {
+  activePill,
+  effectiveForge,
+  pillGroupOf,
+  QUICK_FILTERS,
+} from '#lib/data/pill-groups.js';
+import type { SharedFilterState } from '#lib/data/shared-filter-state.js';
 import type { paths } from '../../data/api-schema.js';
 import {
   joinLabels,
@@ -17,13 +24,6 @@ import { requestIdOf } from '../../request-id.js';
 import { parseAddressFilters } from './address.js';
 import { milestoneName, milestoneText } from './milestone-pick.js';
 import { AGE_RANGES, FILTER_NAMES, pickGroup, refsKey } from './offers.js';
-import {
-  activePill,
-  effectiveForge,
-  pillGroupOf,
-  QUICK_FILTERS,
-} from './pill-groups.js';
-import type { SharedFilterState } from './shared-filter-state.js';
 
 const FILTERS_COOKIE = 'forge-board-filters';
 

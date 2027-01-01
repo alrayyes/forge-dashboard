@@ -15,7 +15,7 @@
   import DialogHeader from "#lib/ui/DialogHeader.svelte";
   import { type Check, checkState } from "#lib/pipeline-checks.js";
   import { CopyFlow, selectCopy } from "#lib/copy-flow.svelte.js";
-  import { UPDATING_MESSAGE } from "#lib/features/forge-health/index.js";
+  import { UPDATING_MESSAGE } from "#lib/data/updating.js";
   import {
     checkLinkLabel,
     copyLinesLabel,

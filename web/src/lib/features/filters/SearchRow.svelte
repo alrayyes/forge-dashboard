@@ -1,7 +1,7 @@
 <script lang="ts">
   import GroupSelect from "./GroupSelect.svelte";
-  import SearchActions from "./SearchActions.svelte";
-  import SortSelect from "./SortSelect.svelte";
+  import SearchActions from "#lib/ui/SearchActions.svelte";
+  import SortSelect from "#lib/ui/SortSelect.svelte";
   import TitleSearch from "./TitleSearch.svelte";
 
   // A list's search row: the title search, Sort and Group, then the two filter

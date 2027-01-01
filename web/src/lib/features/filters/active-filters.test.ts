@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
+import type { SharedFilterState } from '#lib/data/shared-filter-state.js';
 import { activeFilterChips, chipsSignature } from './active-filters.js';
-import type { SharedFilterState } from './shared-filter-state.js';
 
 // What the phone's chips say and what each clears (#828).
 

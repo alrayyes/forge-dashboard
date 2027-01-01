@@ -2,6 +2,7 @@
 // kept apart from Dashboard.svelte (#5182): whether each list is empty, what
 // is set, and the props EmptyResults draws from them.
 
+import type { PillGroup } from '#lib/data/pill-groups.js';
 import { isOn } from '#lib/ui/toggle-state.js';
 import { ISSUE_SETTINGS_HREF } from '../../settings-links.js';
 import type { FilterChip } from './active-filters.js';
@@ -12,7 +13,6 @@ import {
   emptyView,
 } from './empty-results.js';
 import { failingFilters } from './matching.js';
-import type { PillGroup } from './pill-groups.js';
 
 type View = 'pulls' | 'bots' | 'releases' | 'issues';
 type Kind = 'pr' | 'issue';

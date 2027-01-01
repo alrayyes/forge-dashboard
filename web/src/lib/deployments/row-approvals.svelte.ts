@@ -3,12 +3,12 @@
 
 import { tick } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
+import { approvedSentence } from '#lib/data/approvals.js';
 import {
   ApprovalFlow,
   Approved,
-  approvedSentence,
   sendApprovals,
-} from '#lib/features/needs-you/index.js';
+} from '#lib/data/approving.svelte.js';
 import { forgeLabelOf } from '#lib/forges.js';
 import type { DeploymentRow } from './deployments.js';
 import { heldRunOf, rowsDeployedBy } from './row-approval.js';

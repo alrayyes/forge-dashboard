@@ -2,11 +2,9 @@
   import { onMount } from "svelte";
   import type { Schema } from "./data/api";
   import AuditIcon from "./AuditIcon.svelte";
-  import {
-    ClearFiltersButton,
-    createFilterSheet,
-    FilterSheet,
-  } from "#lib/features/filters/index.js";
+  import ClearFiltersButton from "#lib/ui/ClearFiltersButton.svelte";
+  import { createFilterSheet } from "#lib/ui/filter-sheet.js";
+  import FilterSheet from "#lib/ui/FilterSheet.svelte";
   import {
     auditGroups,
     auditSubject,

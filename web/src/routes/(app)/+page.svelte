@@ -15,7 +15,7 @@
     forgeIds,
     registerForgeCapabilities,
   } from "#lib/forges.js";
-  import { NoForgeConnected } from "#lib/features/connections/index.js";
+  import NoForgeConnected from "#lib/ui/NoForgeConnected.svelte";
   import SectionHeader from "#lib/SectionHeader.svelte";
   import InfoButton from "#lib/InfoButton.svelte";
   import { pipelineTarget } from "#lib/pipeline-target.js";
@@ -81,7 +81,7 @@
     noticeKey,
     readUnaccepted,
     type UnacceptedAccount,
-  } from "#lib/features/connections/index.js";
+  } from "#lib/data/unaccepted-permissions.js";
   import type { PipelineTarget } from "#lib/PipelineDialog.svelte";
   import { type RunTarget, runTarget } from "#lib/run-checks-source.js";
   import { lazyPipelineDialog } from "#lib/lazy-pipeline-dialog.svelte.js";
@@ -89,17 +89,17 @@
   import { drawnFallback } from "#lib/ui/dom.js";
   import FilterGroup from "#lib/FilterGroup.svelte";
   import {
-    SearchActions,
-    createFilterSheet,
     DateFilters,
     EmptyResults,
     emptyView,
-    FilterSheet,
-    SortSelect,
     StatusPills,
     resultBarSentence,
     resultBarText,
   } from "#lib/features/filters/index.js";
+  import SearchActions from "#lib/ui/SearchActions.svelte";
+  import { createFilterSheet } from "#lib/ui/filter-sheet.js";
+  import FilterSheet from "#lib/ui/FilterSheet.svelte";
+  import SortSelect from "#lib/ui/SortSelect.svelte";
   import {
     AUTHOR_CONFIG,
     joinLabels,
@@ -129,11 +129,8 @@
   import ListSkeleton from "#lib/ListSkeleton.svelte";
   import LiveControl from "#lib/LiveControl.svelte";
   import { goToSignIn } from "#lib/data/sign-in.js";
-  import {
-    AuthorAndTimes,
-    ListPager,
-    relativeTime,
-  } from "#lib/features/rows/index.js";
+  import { AuthorAndTimes, relativeTime } from "#lib/features/rows/index.js";
+  import ListPager from "#lib/ui/ListPager.svelte";
   import { createTitleHover } from "#lib/title-hover.js";
   import { createConnection } from "#lib/connection.svelte.js";
   import ReadFailureAlert from "#lib/ReadFailureAlert.svelte";
@@ -223,15 +220,7 @@
   import { sliceMarks } from "#lib/search-marks.js";
   import {
     createOfflineRunners,
-    createSecretAlerts,
-    leakedKeyCount,
     alertPillText,
-    codeAlertsOf,
-    createCodeScanningAlerts,
-    type CodeScanningAlert,
-    reportsOf,
-    secretsOf,
-    createVulnerabilityReports,
     isWaitingForRunner,
     noRunnerNotice,
     pollWhileVisible,
@@ -239,9 +228,23 @@
     waitedFor,
     waitingSince,
     type OfflineRunner,
-    type SecretAlert,
-    type VulnerabilityReport,
   } from "#lib/features/needs-you/index.js";
+  import {
+    createSecretAlerts,
+    leakedKeyCount,
+    secretsOf,
+    type SecretAlert,
+  } from "#lib/data/secret-alerts.js";
+  import {
+    codeAlertsOf,
+    createCodeScanningAlerts,
+    type CodeScanningAlert,
+  } from "#lib/data/code-scanning-alerts.js";
+  import {
+    reportsOf,
+    createVulnerabilityReports,
+    type VulnerabilityReport,
+  } from "#lib/data/vulnerability-reports.js";
   import NeedsYouChip from "#lib/NeedsYouChip.svelte";
   import { forgeNotices } from "#lib/forge-notices.svelte.js";
   import { checkFeed } from "#lib/check-feed.js";

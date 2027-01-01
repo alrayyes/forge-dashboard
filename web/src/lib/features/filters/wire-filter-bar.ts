@@ -5,6 +5,7 @@
 // passes in the boards' effects, so this holds the order and none of the
 // page's state.
 import { wireClearBox } from '#lib/clear-box.js';
+import type { SharedFilterState } from '#lib/data/shared-filter-state.js';
 import { setSegment, setSharedControl } from '#lib/filter-wiring.js';
 import type { PickKey, SharedPicks } from '#lib/shared-picks.js';
 import { focusTitleSearchOnSlash } from '#lib/title-search-shortcut.js';
@@ -12,7 +13,6 @@ import { wireColumnFilters } from './column-filters.js';
 import { createFilterChrome, type FilterChromePage } from './filter-chrome.js';
 import { saveState } from './persistence.js';
 import { createRefsSegment } from './refs-segment.js';
-import type { SharedFilterState } from './shared-filter-state.js';
 import type { createToggles } from './toggles.js';
 
 export type FilterBarPage = {

@@ -1,13 +1,13 @@
 // What the shared bar's choices and quick pills are worked out from (#6977).
 import type { FilterableItem } from '#lib/data/filterable-item.js';
-import { optionPool, type PoolKey } from './matching.js';
-import { forgeScope } from './offers.js';
 import {
   effectivePill,
   PILL_GROUP_NAMES,
   type PillGroup,
-} from './pill-groups.js';
-import type { SharedFilterState } from './shared-filter-state.js';
+} from '#lib/data/pill-groups.js';
+import type { SharedFilterState } from '#lib/data/shared-filter-state.js';
+import { optionPool, type PoolKey } from './matching.js';
+import { forgeScope } from './offers.js';
 
 export type PoolPage = {
   sharedState: SharedFilterState;

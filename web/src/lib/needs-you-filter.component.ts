@@ -1,11 +1,11 @@
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
+import type { SecretAlert } from '#lib/data/secret-alerts.js';
 import { KindFilter } from './features/filters/index.js';
 import {
   type ForgeNotification,
   NeedsYou,
-  type SecretAlert,
 } from './features/needs-you/index.js';
 
 // The Needs you list with the type filter the page gives it. It lives here,

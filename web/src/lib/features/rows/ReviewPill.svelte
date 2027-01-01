@@ -20,7 +20,7 @@ the chips (#8473).
     commentCount,
     commentPillTip,
     type CommentFacts,
-  } from "./review-pill-tip.js";
+  } from "#lib/ui/review-pill-tip.js";
 
   interface Props {
     item: CommentFacts;

@@ -1,5 +1,5 @@
 <script module lang="ts">
-  import { UPDATING_MESSAGE } from "#lib/features/forge-health/index.js";
+  import { UPDATING_MESSAGE } from "#lib/data/updating.js";
   import { goToSignIn } from "#lib/data/sign-in.js";
 
   // What the Branches page hands the dialog to open it.
@@ -41,7 +41,7 @@
     accountFor,
     dialogNote,
     type UnacceptedAccount,
-  } from "#lib/features/connections/index.js";
+  } from "#lib/data/unaccepted-permissions.js";
   import FilterGroup from "#lib/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
   import ForgeMark from "#lib/ForgeMark.svelte";
@@ -49,16 +49,16 @@
   import {
     type CodeScanningAlert,
     codeAlertsOf,
-  } from "#lib/features/needs-you/code-scanning-alerts.js";
+  } from "#lib/data/code-scanning-alerts.js";
   import {
     type SecretAlert,
     SECRET_WORKS,
     secretsOf,
-  } from "#lib/features/needs-you/secret-alerts.js";
+  } from "#lib/data/secret-alerts.js";
   import {
     reportsOf,
     type VulnerabilityReport,
-  } from "#lib/features/needs-you/vulnerability-reports.js";
+  } from "#lib/data/vulnerability-reports.js";
   import LoadFailureActions from "#lib/LoadFailureActions.svelte";
   import { highlightCode } from "#lib/highlight-dom.js";
   import { renderMarkdown } from "#lib/markdown.js";

@@ -1,9 +1,9 @@
 // What a waiting approval's line says and offers on Needs you (#9037). No DOM
 // here: ApprovalLine draws it and posts the approvals.
 
-import { type HeldRun, nameApart } from '../../approve-run.js';
-import type { Schema } from '../../data/api.js';
-import { waitingWhat } from '../../row-marks.js';
+import { type HeldRun, nameApart } from '#lib/approve-run.js';
+import { waitingWhat } from '#lib/row-marks.js';
+import type { Schema } from './api.js';
 
 export type Approval = Schema<'Approval'>;
 type Deploying = {

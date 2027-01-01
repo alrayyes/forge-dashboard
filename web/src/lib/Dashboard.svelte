@@ -78,7 +78,6 @@
     ActiveFilters,
     createEmptyBoard,
     EmptyResults,
-    FilterSheet,
     AutoMergeSegment,
     ListSegments,
     NeedsSegment,
@@ -89,6 +88,7 @@
     forgePillList,
     CI_PILL_STATUS,
   } from "#lib/features/filters/index.js";
+  import FilterSheet from "#lib/ui/FilterSheet.svelte";
   import FilterGroup from "#lib/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
 
@@ -116,12 +116,12 @@
   import { findAction, primaryAction } from "#lib/allowed-actions.js";
 
   import {
-    ListPager,
     relativeTime,
     onePage,
     dedupeRetryButtons,
     createKeepPlace,
   } from "#lib/features/rows/index.js";
+  import ListPager from "#lib/ui/ListPager.svelte";
   import type { HeldPick } from "#lib/filters.js";
   import {
     HiddenPanel,

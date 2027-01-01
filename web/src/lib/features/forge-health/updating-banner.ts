@@ -2,15 +2,15 @@
 // facts that put it up, the words it says, and when it goes. The page lends the
 // banner slot and says how to draw.
 
-import type { ServicePhase } from '../../service-status.js';
-import type { BannerError } from './error-banner.js';
 import {
   afterFailedRead,
   isUpdating,
   NO_FAILED_READS,
   nextReadRun,
   updatingMessage,
-} from './updating.js';
+} from '#lib/data/updating.js';
+import type { ServicePhase } from '../../service-status.js';
+import type { BannerError } from './error-banner.js';
 
 export function createUpdatingBanner(page: {
   firstRefreshDone: () => boolean | undefined;
