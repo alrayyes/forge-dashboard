@@ -1,5 +1,19 @@
 # Changelog
 
+## [27.0.5](https://github.com/alrayyes/forge-dashboard/compare/v27.0.4...v27.0.5) (2027-01-01)
+
+
+### Bug Fixes
+
+* **dashboard:** date an issue from a comment only once issue comments are proven ([#9304](https://github.com/alrayyes/forge-dashboard/issues/9304)) ([a7d12d1](https://github.com/alrayyes/forge-dashboard/commit/a7d12d1017ca2a5e3086ee840612a5383d34a920))
+
+## [27.0.4](https://github.com/alrayyes/forge-dashboard/compare/v27.0.3...v27.0.4) (2027-01-01)
+
+
+### Bug Fixes
+
+* **web:** close a hovered number tip on Escape ([#9303](https://github.com/alrayyes/forge-dashboard/issues/9303)) ([487e34f](https://github.com/alrayyes/forge-dashboard/commit/487e34fbb8d56610bd22411268d6b0e97c0a1cfb))
+
 ## [27.0.3](https://github.com/alrayyes/forge-dashboard/compare/v27.0.2...v27.0.3) (2027-01-01)
 
 

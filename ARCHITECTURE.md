@@ -42,7 +42,7 @@ One Go binary serves all of it. `web/` builds to static files that
   review thread and comment deliveries are read into facts naming their row;
   the repository is still fetched. Two things are shown from them: the time of a
   new comment in the conversation of a pull request or an issue, once that
-  forge's comment times are proven
+  forge's comment times are proven, and for an issue its issue comments too
   (`internal/dashboard/fact_comment_shown.go`), and the decision of a review
   that asks for changes (see the verdicts below). A submitted
   review's verdict and a new comment's time are stated in the fact and
