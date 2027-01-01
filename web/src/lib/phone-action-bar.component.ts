@@ -1,22 +1,46 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { test } from './server-fixture';
+import {
+  allowedActionsFixture,
+  allowedActionsFor,
+  outputFor,
+  type StandInPR,
+} from '../../../tests/allowed-actions-stand-in';
+import { dashboardBody } from '../../../tests/dashboard-body-helper';
+import { fullPullRequest } from '../../../tests/full-rows-helper';
+import generated from '../../../tests/generated/forge-capabilities.json';
+import {
+  AxeBuilder,
+  expect,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+import { fullDashboard } from './pull-dashboard-fixture';
 
 // #4099: on a phone a locked Merge took the whole line and pushed Update
 // branch under it, so a row with both spent 107px on its action bar where 55px
 // was enough. The locked Merge takes its content width like the plain one, and
 // the pair share a line at every phone width, 320px included. The 52px wait
 // slot above the bar stays (#1229); only the bar's own height is pinned here.
+// The real page is mounted over a stand-in server. Moved whole from
+// tests/phone-action-bar.spec.ts (#5931).
 const TAP = 44;
 // 330 and 333 fit only because of the narrow rule; 340 and 341 sit either side
 // of its breakpoint.
 const WIDTHS = [320, 330, 333, 340, 341, 360, 390, 412];
 const BREAKPOINT = 340;
 
+const table = generated as { forges: Record<string, object> };
+const health = () => ({
+  forge: 'github',
+  reachable: true,
+  repoCount: 1,
+  capabilities: { ...table.forges.github },
+});
+
+// What a pull request's raw fields leave out, the server works out: the same
+// generated table tests/fixtures.ts fills a mock from.
 function pr(overrides: Record<string, unknown> = {}) {
-  return {
+  const raw = {
     forge: 'github',
     repo: 'alrayyes/app',
     number: 7,
@@ -32,6 +56,42 @@ function pr(overrides: Record<string, unknown> = {}) {
     behind: false,
     ...overrides,
   };
+  const answer = outputFor(allowedActionsFixture, raw as StandInPR);
+  return fullPullRequest({
+    allowedActions: allowedActionsFor(raw as StandInPR),
+    ...('allowedActions' in overrides && {
+      allowedActions: overrides.allowedActions,
+    }),
+    ...raw,
+    status: answer.status,
+    kind: answer.kind,
+    outOfDate: answer.outOfDate,
+  });
+}
+
+const snapshot = (pullRequest: ReturnType<typeof pr>) =>
+  dashboardBody({
+    ...fullDashboard([pullRequest]),
+    generatedAt: new Date().toISOString(),
+    forges: [health()],
+    issues: [],
+    repos: [],
+    hiddenDrafts: 0,
+  });
+
+// The stream never connects, as the spec's aborted request never did.
+class DeadSource extends EventTarget {
+  readyState = 2;
+  onerror: ((e: Event) => void) | null = null;
+  constructor() {
+    super();
+    queueMicrotask(() => {
+      const failed = new Event('error');
+      this.onerror?.(failed);
+      this.dispatchEvent(failed);
+    });
+  }
+  close() {}
 }
 
 // A reason a person can act on, so Merge stays drawn locked. A plain wait for
@@ -68,25 +128,15 @@ const shapes = {
   },
 } as const;
 
-async function open(page: Page, pullRequest: unknown) {
-  await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
-    route.abort(),
-  );
+async function open(page: Page, pullRequest: ReturnType<typeof pr>) {
+  window.EventSource = DeadSource as unknown as typeof EventSource;
+  // As tests/server-fixture.ts does: a reader who left the filters open.
+  await page.addInitScript(() => {
+    localStorage.setItem('forge-board-filters-open', 'yes');
+    document.documentElement.setAttribute('data-filters-open', '');
+  });
   await page.route('**/api/v1/dashboard*', (route: Route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify(
-        dashboardBody({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [pullRequest],
-          issues: [],
-          repos: [],
-          hiddenDrafts: 0,
-        }),
-      ),
-    }),
+    route.fulfill({ json: snapshot(pullRequest) }),
   );
   await page.goto('/pull-requests.html');
   const row = page.locator('#pr-rows > .row').first();
@@ -167,29 +217,15 @@ test('a locked Merge keeps its height and moves to the right-hand slot when Upda
   await expect.poll(async () => (await measure(page)).buttons.length).toBe(2);
   const both = (await measure(page)).buttons.find((b) => b.label === 'Merge')!;
   await page.unroute('**/api/v1/dashboard*');
+  const onlyMerge = pr({
+    ci: 'pending',
+    mergeStatus: 'blocked',
+    allowedActions: [{ action: 'merge', blocked: LOCKED_MERGE }],
+  });
   await page.route('**/api/v1/dashboard*', (route: Route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify(
-        dashboardBody({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [
-            pr({
-              ci: 'pending',
-              mergeStatus: 'blocked',
-              allowedActions: [{ action: 'merge', blocked: LOCKED_MERGE }],
-            }),
-          ],
-          issues: [],
-          repos: [],
-          hiddenDrafts: 0,
-        }),
-      ),
-    }),
+    route.fulfill({ json: snapshot(onlyMerge) }),
   );
-  await page.reload();
+  await page.goto('/pull-requests.html');
   await expect(page.locator('#pr-rows > .row').first()).toBeVisible();
   await expect.poll(async () => (await measure(page)).buttons.length).toBe(1);
   const alone = (await measure(page)).buttons[0];

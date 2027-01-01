@@ -278,6 +278,10 @@ One ticket per group, each doing moves with its own mutation proof:
   new stories take about 0.1 s. Each assertion was proven red by breaking
   the component, `run-log.ts` or the style sheet (see the pull request for the
   list). The CSV row for `pipeline-run-output` is updated.
+- The move of `phone-action-bar`: the spec is deleted whole. The height, line
+  and width of a row's action bar need only a stand-in server, so all of its
+  cases are in `web/src/lib/phone-action-bar.component.ts`, which mounts the
+  real page.
 - The eighth move, from `live-control`: the control itself had no story, so
   `LiveControl.stories.svelte` has seven. They check the group's name and role,
   the status word and its decorative dot, the updated time (and its absence
