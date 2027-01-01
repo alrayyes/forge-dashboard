@@ -41,6 +41,7 @@ async function mockDashboard(
   repos: Record<string, unknown>[],
   extra: Record<string, unknown> = {},
 ) {
+  await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
   await page.route(
     '**/api/v1/dashboard*',
     json(

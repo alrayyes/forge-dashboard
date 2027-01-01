@@ -197,7 +197,7 @@ test.describe('settings, repositories: polling only', () => {
   });
 
   test('a deep link scrolls the pill into view', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 500 });
+    await page.setViewportSize({ width: 1280, height: 300 });
     const many = Array.from({ length: 20 }, (_, i) => repo('github', `r${i}`));
     await mockDashboard(page, [
       ...many,
