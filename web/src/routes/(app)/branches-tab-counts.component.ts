@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import generated from '../../../tests/generated/forge-capabilities.json';
-import Branches from '../routes/(app)/+page.svelte';
 import {
   resetDashboardRead,
   settleDashboardRead,
-} from './dashboard-read.svelte.js';
-import NavPills from './shell/NavPills.svelte';
-import { viewTabName } from './shell/nav-labels.js';
+} from '#lib/dashboard-read.svelte.js';
+import NavPills from '#lib/shell/NavPills.svelte';
+import { viewTabName } from '#lib/shell/nav-labels.js';
+import generated from '../../../../tests/generated/forge-capabilities.json';
+import Branches from './+page.svelte';
 
 // The counts on the Branches page's tabs, before any tab but the first has
 // been opened (#9375).
