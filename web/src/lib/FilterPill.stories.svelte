@@ -2,7 +2,7 @@
   import { defineMeta } from "@storybook/sveltekit";
   import axe from "axe-core";
   import { expect, fn } from "storybook/test";
-  import FilterGroup from "./FilterGroup.svelte";
+  import FilterGroup from "./ui/FilterGroup.svelte";
   import FilterPill from "./FilterPill.svelte";
   import { registerForgeCapabilities } from "./forges.js";
 

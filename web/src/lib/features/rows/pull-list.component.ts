@@ -1,6 +1,6 @@
 import { flushSync } from 'svelte';
 import { afterEach, expect, test, vi } from 'vitest';
-import { createTitleHover } from '#lib/title-hover.js';
+import { createTitleHover } from '#lib/ui/title-hover.js';
 import { createRowCells } from './index.js';
 import {
   type One,

@@ -1,6 +1,6 @@
 import axe from 'axe-core';
 import { afterEach, expect, test } from 'vitest';
-import { createTitleHover } from '#lib/title-hover.js';
+import { createTitleHover } from '#lib/ui/title-hover.js';
 import { createRowCells, type IssuePart } from './index.js';
 import { pullRow } from './pull-row-fixture.js';
 import { createRowMotion } from './row-motion.js';

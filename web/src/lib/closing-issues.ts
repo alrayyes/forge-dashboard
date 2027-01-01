@@ -1,17 +1,17 @@
 import type { Schema } from './data/api.js';
 import { domSafeId } from './data/pull-key.js';
 import { isKnownForge } from './forges';
-import { onPlainClick } from './in-app-links.js';
 import { closedCue, stateClause } from './issue-state.js';
-import { hasPillTitle, pillHoverText } from './pill-tip.js';
 import { refContent } from './related-band.js';
 import { numberMarks, type Range } from './search-marks.js';
+import { onPlainClick } from './ui/in-app-links.js';
 import type {
   LinkPillModel,
   PillFold,
   PillModel,
   PillRow,
 } from './ui/pill-model.js';
+import { hasPillTitle, pillHoverText } from './ui/pill-tip.js';
 
 // The pills on a pull request that link to the issues it will close, and the
 // address that opens one of them on the Issues page. The server decides which

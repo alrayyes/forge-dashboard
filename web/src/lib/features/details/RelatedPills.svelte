@@ -6,7 +6,7 @@
 
 <script lang="ts">
   import { flushSync, untrack } from "svelte";
-  import { focusPill } from "../../pill-tip.js";
+  import { focusPill } from "../../ui/pill-tip.js";
   import {
     foldSplit,
     foldToggleName,

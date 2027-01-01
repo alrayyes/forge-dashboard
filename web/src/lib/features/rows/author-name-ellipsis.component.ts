@@ -1,7 +1,7 @@
 import { mount, unmount } from 'svelte';
 import { afterEach, describe, expect, test } from 'vitest';
 import { avatarSrc, noteImageFailed } from '#lib/avatar.js';
-import { createTitleHover } from '#lib/title-hover.js';
+import { createTitleHover } from '#lib/ui/title-hover.js';
 import AuthorAndTimes from './AuthorAndTimes.svelte';
 
 // A long author name ends in an ellipsis with or without an avatar, and

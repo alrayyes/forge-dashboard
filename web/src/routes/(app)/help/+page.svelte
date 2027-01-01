@@ -1,7 +1,7 @@
 <script lang="ts">
   import DocList from "#lib/help/DocList.svelte";
   import { indexGroups } from "#lib/help/docs-list.js";
-  import ExternalLinkIcon from "#lib/ExternalLinkIcon.svelte";
+  import ExternalLinkIcon from "#lib/ui/ExternalLinkIcon.svelte";
   import HelpSearch from "#lib/help/HelpSearch.svelte";
   import type { SearchRecord } from "#lib/help/search.js";
   import TextPage from "#lib/shell/TextPage.svelte";

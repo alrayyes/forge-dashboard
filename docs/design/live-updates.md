@@ -58,7 +58,7 @@ fading over 1.2 seconds. A row whose only change is CI gets the pill ring and
 no bar. The cue comes from the per-field change set of `diffItems`, never from
 the row's text, shows only when a change lands (a held change shows none), and
 under `prefers-reduced-motion` appears and clears at once (`steps(1)`).
-Lengths and easing live in `web/src/lib/motion.ts`. It announces nothing.
+Lengths and easing live in `web/src/lib/ui/motion.ts`. It announces nothing.
 
 One live control leads the right-hand controls in the header of every
 list card (Pull requests, Bots, Issues, Releases and Main branches): a

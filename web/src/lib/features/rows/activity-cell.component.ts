@@ -2,8 +2,8 @@ import axe from 'axe-core';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { linkedRow } from '#lib/linked-pull-requests.js';
-import { listenTipFit } from '#lib/tip-fit.js';
-import { createTitleHover } from '#lib/title-hover.js';
+import { listenTipFit } from '#lib/ui/tip-fit.js';
+import { createTitleHover } from '#lib/ui/title-hover.js';
 import { createRowCells, type IssuePart } from './index.js';
 import { type One, opened, pullRow } from './pull-row-fixture.js';
 

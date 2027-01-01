@@ -13,7 +13,7 @@ import { test } from './server-fixture';
 // after the last touch, and closes at once on a tap outside it, a scroll or
 // Escape (#8308). Touch browsers keep :hover after a tap, so only the browser
 // shows whether a stuck :hover keeps a tip open. The timer and the registry are
-// in web/src/lib/touch-tip.test.ts; what needs a page is that every family of
+// in web/src/lib/ui/touch-tip.test.ts; what needs a page is that every family of
 // tip is wired to them and its CSS follows. The clock is the page's own, so
 // four seconds cost no wait.
 // https://github.com/alrayyes/forge-dashboard/issues/8308

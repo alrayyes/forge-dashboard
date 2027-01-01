@@ -1,5 +1,5 @@
 <script lang="ts">
-  import FilterGroup from "#lib/FilterGroup.svelte";
+  import FilterGroup from "#lib/ui/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
 
   // The Show choice on Pull requests, Bot pull requests and Issues: everything,

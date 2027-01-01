@@ -1,10 +1,10 @@
 <script lang="ts">
   import { fromAction } from "svelte/attachments";
   import { onMount } from "svelte";
-  import LoadingRows from "#lib/LoadingRows.svelte";
+  import LoadingRows from "#lib/ui/LoadingRows.svelte";
   import type { Schema } from "../../data/api.js";
   import { goToSignIn } from "../../data/sign-in.js";
-  import { reserveButtons } from "../../reserve-buttons.js";
+  import { reserveButtons } from "../../ui/reserve-buttons.js";
   import { formatDate } from "../../time.svelte.js";
   import { endOfDay, expiryDateRange } from "./token-expiry.js";
 

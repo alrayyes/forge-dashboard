@@ -4,16 +4,16 @@
   import { onMount, tick, untrack } from "svelte";
   import ClearFiltersButton from "#lib/ui/ClearFiltersButton.svelte";
   import { dashboardRead } from "../../dashboard-read.svelte.js";
-  import FilterGroup from "../../FilterGroup.svelte";
+  import FilterGroup from "../../ui/FilterGroup.svelte";
   import FilterPill from "../../FilterPill.svelte";
   import FirstRefreshStatus from "../../FirstRefreshStatus.svelte";
-  import InfoButton from "../../InfoButton.svelte";
-  import ListSkeleton from "../../ListSkeleton.svelte";
+  import InfoButton from "../../ui/InfoButton.svelte";
+  import ListSkeleton from "../../ui/ListSkeleton.svelte";
   import NoForgeConnected from "#lib/ui/NoForgeConnected.svelte";
   import PollingOnlyNotice from "../../PollingOnlyNotice.svelte";
   import ReadFailureAlert from "../../ReadFailureAlert.svelte";
   import RepoControlIcon from "./RepoControlIcon.svelte";
-  import { tipDismiss } from "../../tip-dismiss";
+  import { tipDismiss } from "../../ui/tip-dismiss";
   import RepoLogo from "./RepoLogo.svelte";
   import RepoToggle from "./RepoToggle.svelte";
   import Switch from "#lib/ui/Switch.svelte";
@@ -27,12 +27,12 @@
   } from "../../forge-lock.js";
   import ForgeBadge from "#lib/ui/ForgeBadge.svelte";
   import Marked from "#lib/ui/Marked.svelte";
-  import { createMarkFlash } from "#lib/mark-flash.js";
+  import { createMarkFlash } from "#lib/ui/mark-flash.js";
   import { textMarks } from "#lib/search-marks.js";
   import { forgeLabelOf } from "../../forges.js";
   import { formatTime } from "../../time.svelte.js";
   import { planHold, type Room } from "./hold-in-place.js";
-  import { keepTipThroughScroll } from "../../touch-tip.js";
+  import { keepTipThroughScroll } from "../../ui/touch-tip.js";
   import {
     pollingFilterHolds,
     pollingOnlyCount,

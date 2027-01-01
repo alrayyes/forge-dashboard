@@ -9,7 +9,7 @@ import {
 } from '#lib/linked-pull-requests.js';
 import { openMilestone } from '#lib/milestone-dialog.js';
 import { setTimezoneSetting } from '#lib/time.svelte.js';
-import { createTitleHover } from '#lib/title-hover.js';
+import { createTitleHover } from '#lib/ui/title-hover.js';
 import { createRowCells, type IssuePart } from './index.js';
 
 vi.mock('svelte', async (original) => {

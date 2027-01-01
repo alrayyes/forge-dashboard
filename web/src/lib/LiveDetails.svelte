@@ -4,7 +4,7 @@
   // and Copy error details where trying again or reporting can help. A bottom
   // sheet on a phone and a centred modal on desktop. It is a native modal <dialog>, so the browser traps focus, closes on Escape and the
   // close button, and focus goes back to the control that opened it.
-  import { chartHover } from "#lib/chart-hover.js";
+  import { chartHover } from "#lib/ui/chart-hover.js";
   import ForgeMark from "#lib/ForgeMark.svelte";
   import { forgeLabelOf } from "#lib/forges.js";
   import { type CausedForges } from "#lib/live-control.js";

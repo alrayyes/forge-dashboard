@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { leftShareLabel } from "#lib/chart-hover.js";
+  import { leftShareLabel } from "#lib/ui/chart-hover.js";
   import {
     budgetLeftText,
     budgetResetText,

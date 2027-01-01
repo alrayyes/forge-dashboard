@@ -42,7 +42,7 @@
     dialogNote,
     type UnacceptedAccount,
   } from "#lib/data/unaccepted-permissions.js";
-  import FilterGroup from "#lib/FilterGroup.svelte";
+  import FilterGroup from "#lib/ui/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
   import ForgeMark from "#lib/ForgeMark.svelte";
   import { forgeLabelOf } from "#lib/forges.js";

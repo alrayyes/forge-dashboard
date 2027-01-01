@@ -7,28 +7,28 @@ the live control and what it knows of each forge's health.
 -->
 <script lang="ts">
   import { onMount, type Snippet, untrack } from "svelte";
-  import { wireClearBox } from "#lib/clear-box.js";
+  import { wireClearBox } from "#lib/ui/clear-box.js";
   import { goToSignIn } from "#lib/data/sign-in.js";
   import EmptyResults from "#lib/ui/EmptyResults.svelte";
   import { createFilterSheet } from "#lib/ui/filter-sheet.js";
   import FilterSheet from "#lib/ui/FilterSheet.svelte";
   import SearchActions from "#lib/ui/SearchActions.svelte";
   import SortSelect from "#lib/ui/SortSelect.svelte";
-  import FilterGroup from "#lib/FilterGroup.svelte";
+  import FilterGroup from "#lib/ui/FilterGroup.svelte";
   import FilterPill, { type CiFilterStatus } from "#lib/FilterPill.svelte";
   import ForgeMark from "#lib/ForgeMark.svelte";
   import { passedByHand } from "#lib/hand-run-pass.js";
   import { httpHref } from "#lib/main-branches.js";
   import { forgeLabelOf } from "#lib/forges.js";
-  import ListSkeleton from "#lib/ListSkeleton.svelte";
+  import ListSkeleton from "#lib/ui/ListSkeleton.svelte";
   import type { CausedForges } from "#lib/live-control.js";
-  import InfoButton from "#lib/InfoButton.svelte";
+  import InfoButton from "#lib/ui/InfoButton.svelte";
   import type { SourceTarget } from "#lib/dialogs/index.js";
   import { pollWhileVisible } from "#lib/poll-while-visible.js";
   import ReadFailureAlert from "#lib/ReadFailureAlert.svelte";
   import SectionHeader from "#lib/SectionHeader.svelte";
   import { ago, formatDateTime, tickingNow } from "#lib/time.svelte.js";
-  import { focusTitleSearchOnSlash } from "#lib/title-search-shortcut.js";
+  import { focusTitleSearchOnSlash } from "#lib/ui/title-search-shortcut.js";
   import ActivityDate from "#lib/ui/ActivityDate.svelte";
   import CiPill from "#lib/ui/CiPill.svelte";
   import StateRail from "#lib/ui/StateRail.svelte";

@@ -23,8 +23,8 @@
   import { renderMarkdown } from "#lib/markdown.js";
   import { PullRequestDetailsDialog } from "#lib/dialogs/index.js";
   import { detailsCache, detailsKey } from "#lib/details-cache.js";
-  import { onReferenceClick } from "#lib/reference-links.js";
-  import { catchItemLinks } from "#lib/in-app-links.js";
+  import { onReferenceClick } from "#lib/ui/reference-links.js";
+  import { catchItemLinks } from "#lib/ui/in-app-links.js";
   import {
     askedBy,
     createAskLedger,

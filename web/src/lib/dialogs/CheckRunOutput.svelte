@@ -10,7 +10,7 @@
   // its main action instead, which reads the log first. Every view of a log
   // opens at its first error, or at its end with none (#6160).
   import { onDestroy, tick, type Snippet } from "svelte";
-  import ExternalLinkIcon from "#lib/ExternalLinkIcon.svelte";
+  import ExternalLinkIcon from "#lib/ui/ExternalLinkIcon.svelte";
   import ForgeMark from "#lib/ForgeMark.svelte";
   import DialogHeader from "#lib/ui/DialogHeader.svelte";
   import { type Check, checkState } from "#lib/pipeline-checks.js";

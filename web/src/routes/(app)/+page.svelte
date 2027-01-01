@@ -25,7 +25,7 @@
   } from "#lib/forges.js";
   import NoForgeConnected from "#lib/ui/NoForgeConnected.svelte";
   import SectionHeader from "#lib/SectionHeader.svelte";
-  import InfoButton from "#lib/InfoButton.svelte";
+  import InfoButton from "#lib/ui/InfoButton.svelte";
   import { pipelineTarget } from "#lib/pipeline-target.js";
   import { runSignature } from "#lib/dialogs/index.js";
   import type { Check } from "#lib/pipeline-checks.js";
@@ -54,8 +54,8 @@
     type ReferenceAsk,
     type ReferenceStateName,
   } from "#lib/reference-states.js";
-  import { onReferenceClick } from "#lib/reference-links.js";
-  import { catchItemLinks, type ForgeItem } from "#lib/in-app-links.js";
+  import { onReferenceClick } from "#lib/ui/reference-links.js";
+  import { catchItemLinks, type ForgeItem } from "#lib/ui/in-app-links.js";
   import { cachedKind, referenceTitle } from "#lib/features/changelog/index.js";
   import { detailsCache, detailsKey } from "#lib/details-cache.js";
   import {
@@ -81,7 +81,7 @@
     firstRefreshCallsForRead,
     firstRefreshPending,
   } from "#lib/first-refresh.js";
-  import { wireClearBox } from "#lib/clear-box.js";
+  import { wireClearBox } from "#lib/ui/clear-box.js";
   import { firstRefresh } from "#lib/first-refresh.svelte.js";
   import {
     setBranchNavCount,
@@ -98,9 +98,9 @@
   import type { PipelineTarget } from "#lib/dialogs/index.js";
   import { type RunTarget, runTarget } from "#lib/run-checks-source.js";
   import { lazyPipelineDialog } from "#lib/lazy-pipeline-dialog.svelte.js";
-  import { BRANCH_ROW_CANDIDATES } from "#lib/address-focus.js";
+  import { BRANCH_ROW_CANDIDATES } from "#lib/ui/address-focus.js";
   import { drawnFallback } from "#lib/ui/dom.js";
-  import FilterGroup from "#lib/FilterGroup.svelte";
+  import FilterGroup from "#lib/ui/FilterGroup.svelte";
   import EmptyResults from "#lib/ui/EmptyResults.svelte";
   import {
     DateFilters,
@@ -120,7 +120,7 @@
     parsePick,
     type PickFilterControl,
   } from "#lib/label-filter.js";
-  import { focusTitleSearchOnSlash } from "#lib/title-search-shortcut.js";
+  import { focusTitleSearchOnSlash } from "#lib/ui/title-search-shortcut.js";
   import FilterPill from "#lib/FilterPill.svelte";
   import PollingOnlyNotice from "#lib/PollingOnlyNotice.svelte";
   import { dashboardRead } from "#lib/dashboard-read.svelte.js";
@@ -138,12 +138,12 @@
   import { deployedLine } from "#lib/main-branches-deployed.js";
   import { PullRequestDetailsDialog } from "#lib/dialogs/index.js";
   import FirstRefreshStatus from "#lib/FirstRefreshStatus.svelte";
-  import ListSkeleton from "#lib/ListSkeleton.svelte";
+  import ListSkeleton from "#lib/ui/ListSkeleton.svelte";
   import LiveControl from "#lib/LiveControl.svelte";
   import { goToSignIn } from "#lib/data/sign-in.js";
   import { AuthorAndTimes, relativeTime } from "#lib/features/rows/index.js";
   import ListPager from "#lib/ui/ListPager.svelte";
-  import { createTitleHover } from "#lib/title-hover.js";
+  import { createTitleHover } from "#lib/ui/title-hover.js";
   import { createConnection } from "#lib/connection.svelte.js";
   import ReadFailureAlert from "#lib/ReadFailureAlert.svelte";
   import {
@@ -226,8 +226,8 @@
   import RefChip from "#lib/ui/RefChip.svelte";
   import Marked from "#lib/ui/Marked.svelte";
   import StateRail from "#lib/ui/StateRail.svelte";
-  import { createMarkFlash } from "#lib/mark-flash.js";
-  import { fitMarkedCuts } from "#lib/fit-marked-cuts.js";
+  import { createMarkFlash } from "#lib/ui/mark-flash.js";
+  import { fitMarkedCuts } from "#lib/ui/fit-marked-cuts.js";
   import { sliceMarks } from "#lib/search-marks.js";
   import {
     createOfflineRunners,

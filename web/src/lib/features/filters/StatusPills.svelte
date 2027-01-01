@@ -4,7 +4,7 @@
     statusCount,
     type StatusPill,
   } from "#lib/main-branches.js";
-  import FilterGroup from "#lib/FilterGroup.svelte";
+  import FilterGroup from "#lib/ui/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
 
   // The status group of the Main branches filter (#1224): one pill per status,

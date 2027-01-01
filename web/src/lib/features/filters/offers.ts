@@ -19,7 +19,7 @@ import {
 } from '../../data/row-matching.js';
 import { canMarkRows, forgeLabelOf } from '../../forges.js';
 import { type PickChoice, parsePick } from '../../label-filter.js';
-import { setPicked } from '../../pill-radio.js';
+import { setPicked } from '../../ui/pill-radio.js';
 import { minutesAgo, optionPool } from './matching.js';
 import { needsKnowledge } from './needs.js';
 

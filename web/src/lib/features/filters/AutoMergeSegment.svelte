@@ -1,5 +1,5 @@
 <script lang="ts">
-  import FilterGroup from "#lib/FilterGroup.svelte";
+  import FilterGroup from "#lib/ui/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
 
   // The Auto-merge choice on the pull requests page: Any, On or Off, drawn as

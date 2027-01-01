@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { createMarkFlash } from "#lib/mark-flash.js";
+  import { createMarkFlash } from "#lib/ui/mark-flash.js";
   import { textMarks } from "#lib/search-marks.js";
   import Marked from "#lib/ui/Marked.svelte";
 

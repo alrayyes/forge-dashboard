@@ -20,8 +20,8 @@ import {
   rowFields,
   SEGMENTED_CI,
 } from './features/rows/index.js';
-import { createTitleHover } from './title-hover.js';
 import { ciPillModel } from './ui/ci-pill-model.js';
+import { createTitleHover } from './ui/title-hover.js';
 
 type Act = {
   restore: (pr: HiddenPull) => void;
