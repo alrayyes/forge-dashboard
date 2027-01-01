@@ -659,12 +659,13 @@ One ticket per group, each doing moves with its own mutation proof:
   wrapping, the pill height, the forced-colours border, the provider chip's
   border, the height of the phone dialog, a footer drawn on the detail, the X's
   phone width, and a faint Close label (contrast).
-- The move of part of `pr-details-description-scroll`: no component changed.
+- The move of `pr-details-description-scroll`: the spec is deleted.
   `web/src/lib/features/details/pr-details-description-scroll.component.ts`
-  holds the wide-window tests over the pull requests page. The phone-sheet tests
-  stay in the spec: they pass only with a mock that leaves out `autoUpdate`,
-  which the server always sends. With it the sheet's scroll area holds the
-  Auto-update switch, so the description gets no tab stop of its own.
+  holds its tests over the pull requests page for both a wide window and the
+  phone sheet. The phone-sheet tests passed in the spec only with a mock that
+  left out `autoUpdate`, which the server always sends. The mock states it now,
+  and the sheet's scroll area gets a tab stop whatever the Auto-update switch
+  inside it does.
 - The twenty-eighth to thirtieth moves, from `author-link-focus-ring`,
   `pipeline-dialog-footer` and `pipeline-dialog-name`: all three specs are
   deleted whole, and no component changed.

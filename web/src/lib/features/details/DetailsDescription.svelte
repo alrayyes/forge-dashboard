@@ -43,7 +43,7 @@
   const foldedBot = $derived(collapsed && !empty);
 </script>
 
-<DetailsSection heading={foldedBot ? undefined : heading}>
+<DetailsSection heading={foldedBot ? undefined : heading} section="description">
   {#if empty}
     <p class="details-note">{emptyNote}</p>
   {:else if collapsed}
