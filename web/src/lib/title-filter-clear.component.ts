@@ -1,8 +1,69 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Locator, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { test } from './server-fixture';
+import {
+  allowedActionsFixture,
+  outputFor,
+  type StandInPR,
+} from '../../../tests/allowed-actions-stand-in';
+import { dashboardBody } from '../../../tests/dashboard-body-helper';
+import { fullPullRequest } from '../../../tests/full-rows-helper';
+import generated from '../../../tests/generated/forge-capabilities.json';
+import {
+  AxeBuilder,
+  expect,
+  type Locator,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+import { fullDashboard } from './pull-dashboard-fixture';
+
+// Moved whole from tests/title-filter-clear.spec.ts (#5931): the real page is mounted over
+// a stand-in server.
+
+const table = generated as { forges: Record<string, object> };
+const health = (forge: 'github' | 'forgejo') => ({
+  forge,
+  reachable: true,
+  repoCount: 1,
+  capabilities: { ...table.forges[forge] },
+});
+
+// What the server adds to a row, as the e2e fixtures' stand-in did on the
+// spec's mocked snapshot. What the row states wins.
+const answered = <T extends object>(row: T) => {
+  const answer = outputFor(allowedActionsFixture, row as unknown as StandInPR);
+  return fullPullRequest({
+    allowedActions: answer.allowedActions,
+    status: answer.status,
+    kind: answer.kind,
+    ...(row as T & { ci: string }),
+    outOfDate: answer.outOfDate,
+  });
+};
+
+// The stream never connects, as the spec's aborted request never did.
+class DeadSource extends EventTarget {
+  readyState = 2;
+  onerror: ((e: Event) => void) | null = null;
+  constructor() {
+    super();
+    queueMicrotask(() => {
+      const failed = new Event('error');
+      this.onerror?.(failed);
+      this.dispatchEvent(failed);
+    });
+  }
+  close() {}
+}
+
+// As tests/server-fixture.ts does (a reader who left the filters open), and
+// with the app layout's `.wrap` around the page, which sets its width.
+async function visit(page: Page, path: string) {
+  window.EventSource = DeadSource as unknown as typeof EventSource;
+  localStorage.setItem('forge-board-filters-open', 'yes');
+  document.documentElement.setAttribute('data-filters-open', '');
+  await page.goto(path);
+  document.querySelector('body > main')?.classList.add('wrap');
+}
 
 // A clear button and Escape for the title or number box. Both empty only that
 // box; the other filters stay as they are (#4077).
@@ -39,16 +100,17 @@ const ROWS = [
 ];
 
 async function open(page: Page) {
-  await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify(
         dashboardBody({
+          ...fullDashboard([]),
           generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github'), forgeHealth('forgejo')],
-          pullRequests: ROWS,
+          forges: [health('github'), health('forgejo')],
+          pullRequests: fullDashboard(ROWS.map((r) => answered(r)))
+            .pullRequests,
           issues: [],
           openIssueCount: 0,
           repos: [],
@@ -57,7 +119,7 @@ async function open(page: Page) {
       ),
     }),
   );
-  await page.goto('/pull-requests.html');
+  await visit(page, '/pull-requests.html');
   await expect(page.locator('#pr-rows > .row').first()).toBeVisible();
 }
 

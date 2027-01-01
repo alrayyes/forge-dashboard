@@ -1471,7 +1471,7 @@ test.describe('pull request details dialog', () => {
       );
     // Out of date is the one chip with a fill and the warning colour; the
     // attributes stay quiet. A label wears its forge colour (see
-    // long-label-dialog.spec.ts), so it is left out here.
+    // long-label-dialog.component.ts), so it is left out here.
     await expect
       .poll(async () => {
         const quiet = await quietStyles();
