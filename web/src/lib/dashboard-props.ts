@@ -1,4 +1,4 @@
-import type ReleasesBoard from './ReleasesBoard.svelte';
+import type { ReleasesBoard } from '#lib/features/releases/index.js';
 
 export type DashboardProps = {
   view: 'pulls' | 'issues' | 'releases' | 'bots';

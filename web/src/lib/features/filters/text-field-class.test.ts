@@ -54,7 +54,7 @@ test('no page gives a filter field a size of its own', () => {
 });
 
 test('the Target box draws no height, radius or font of its own', () => {
-  const box = read('src/lib/RepoCombobox.svelte');
+  const box = read('src/lib/features/audit-log/RepoCombobox.svelte');
   const input = box.slice(box.indexOf('  input {'), box.indexOf('  ul {'));
   expect(input).not.toMatch(/min-height|border-radius|font:|font-size/);
 });

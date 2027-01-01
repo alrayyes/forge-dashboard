@@ -9,7 +9,7 @@
     fullMilestoneIssues,
     minutesAgo,
   } from "../../../tests/milestone-issues-body-helper";
-  import MilestoneDialog from "./MilestoneDialog.svelte";
+  import { MilestoneDialog } from "#lib/features/milestones/index.js";
   import { createRowCells, relativeTime } from "./features/rows/index.js";
 
   const { Story } = defineMeta({

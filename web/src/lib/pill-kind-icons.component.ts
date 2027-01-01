@@ -3,6 +3,7 @@ import { mount, unmount } from 'svelte';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { RelatedPills } from '#lib/features/details/index.js';
+import { closedByPill } from '#lib/features/milestones/index.js';
 import {
   type ClosingIssue,
   closingFold,
@@ -15,7 +16,6 @@ import {
   linkedRow,
 } from './linked-pull-requests.js';
 import { type MentionedIssue, mentionFold } from './mentioned-issues.js';
-import { closedByPill } from './milestone-rows.js';
 import ItemPill from './ui/ItemPill.svelte';
 import ItemPills from './ui/ItemPills.svelte';
 

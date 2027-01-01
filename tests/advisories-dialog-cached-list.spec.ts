@@ -12,7 +12,7 @@ import { test } from './server-fixture';
 //
 // The dialog's own behaviour (the refresh, the older line, the reading
 // position, the room to scroll, the header after a refresh) is proven in
-// web/src/lib/AdvisoriesDialog.component.ts (#5931). What stays here needs the
+// web/src/lib/features/main-branches/AdvisoriesDialog.component.ts (#5931). What stays here needs the
 // real Branches page: its row gives the dialog the count, severity and kept
 // list it shows before anything is read.
 

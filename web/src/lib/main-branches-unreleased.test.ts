@@ -1,6 +1,7 @@
 /// <reference types="bun" />
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { emptyView } from './features/filters/index.js';
+import { branchCauses, unreleasedLine } from './features/main-branches';
 import { resetForgeCapabilities } from './forges';
 import { teachShippedForges } from './forges-fixture';
 import {
@@ -12,8 +13,6 @@ import {
   isFiltered,
   type MainBranch,
 } from './main-branches';
-import { branchCauses } from './main-branches-no-match';
-import { unreleasedLine } from './main-branches-unreleased';
 
 // Merged work that is not released yet (#8046).
 

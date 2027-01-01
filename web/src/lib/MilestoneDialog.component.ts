@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import { MilestoneDialog, rowKeyOf } from '#lib/features/milestones/index.js';
 import {
   closedMilestoneIssue,
   FORGE,
@@ -15,8 +16,6 @@ import { dialogAxe } from './dialog-axe';
 import { createRowCells, relativeTime } from './features/rows/index.js';
 import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
 import { linkedRow } from './linked-pull-requests.js';
-import MilestoneDialog from './MilestoneDialog.svelte';
-import { rowKeyOf } from './milestone-rows.js';
 import { createTitleHover } from './title-hover.js';
 
 // The milestone dialog: what it reads, what it says in each state, and what a

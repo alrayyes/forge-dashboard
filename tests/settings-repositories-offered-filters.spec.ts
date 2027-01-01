@@ -5,9 +5,9 @@ import { test } from './server-fixture';
 
 // The Repositories filter box draws only what can change the list, the way the
 // other pages' filter bars do. Which choices those are is unit tested in
-// web/src/lib/repositories.test.ts, and what the section does with a toggle
+// web/src/lib/features/settings/repositories.test.ts, and what the section does with a toggle
 // (the groups it draws, where focus lands, what stays put through a write, axe
-// in both themes at both widths) is web/src/lib/RepositoriesSection.component.ts.
+// in both themes at both widths) is web/src/lib/features/settings/RepositoriesSection.component.ts.
 // What stays here needs the live Settings page: its own height and scroll.
 // https://github.com/alrayyes/forge-dashboard/issues/5065
 

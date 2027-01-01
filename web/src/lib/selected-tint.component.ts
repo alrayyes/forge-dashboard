@@ -2,9 +2,8 @@ import axe from 'axe-core';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, test } from 'vitest';
 import { cdp, page, userEvent } from 'vitest/browser';
-import DisplaySection from './DisplaySection.svelte';
+import { DisplaySection, RepoToggle } from '#lib/features/settings/index.js';
 import { AutoMergeSegment } from './features/filters/index.js';
-import RepoToggle from './RepoToggle.svelte';
 
 // A selected filter pill, the Auto-merge "Any" segment, the current nav item
 // (header and phone bar) and a switch that is on are a tint: accent text and

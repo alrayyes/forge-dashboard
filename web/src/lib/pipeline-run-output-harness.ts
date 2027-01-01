@@ -15,6 +15,7 @@ import {
 } from 'vitest';
 import { cdp, commands, userEvent, page as vpage } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-svelte';
+import { ReleasesBoard } from '#lib/features/releases/index.js';
 import Branches from '../routes/(app)/+page.svelte';
 import Insights from '../routes/(app)/insights/+page.svelte';
 import Settings from '../routes/(app)/settings/+page.svelte';
@@ -28,7 +29,6 @@ import { detailsCache, detailsPrefetcher } from './details-cache';
 import { resetForgeCapabilities } from './forges';
 import { teachShippedForges } from './forges-fixture';
 import { emptyDetails } from './pull-dashboard-fixture';
-import ReleasesBoard from './ReleasesBoard.svelte';
 
 const TIMEOUT = 5000;
 const realFetch = window.fetch;

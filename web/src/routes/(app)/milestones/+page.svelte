@@ -1,5 +1,5 @@
 <script lang="ts">
-  import MilestonesPage from "#lib/MilestonesPage.svelte";
+  import { MilestonesPage } from "#lib/features/milestones/index.js";
 </script>
 
 <svelte:head>

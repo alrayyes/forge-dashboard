@@ -35,7 +35,10 @@ describe('the Rerun failed checks page', () => {
     said('Rerun queued');
     said('Retry');
     expect(
-      readFileSync(join(root, 'web/src/lib/branch-rerun.ts'), 'utf8'),
+      readFileSync(
+        join(root, 'web/src/lib/features/main-branches/branch-rerun.ts'),
+        'utf8',
+      ),
     ).toContain("'Rerun queued'");
   });
 

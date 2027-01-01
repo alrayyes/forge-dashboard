@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
 
 const display = readFileSync(
-  new URL('./DisplaySection.svelte', import.meta.url),
+  new URL('./features/settings/DisplaySection.svelte', import.meta.url),
   'utf8',
 );
 const settings = readFileSync(

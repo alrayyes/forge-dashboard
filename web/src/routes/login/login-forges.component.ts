@@ -4,11 +4,7 @@ import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { mockFetch } from '../../../.storybook/mock-fetch.js';
 import type { Schema } from '../../lib/data/api.js';
-import {
-  signInForgesFixture as both,
-  firstSignInForgeFixture as first,
-  secondSignInForgeFixture as second,
-} from '../../lib/features/connections/index.js';
+import { both, first, second } from '../../lib/sign-in-fixture.js';
 import LoginPage from './+page.svelte';
 
 // The forge buttons and the error banner on the login page. The mapping of

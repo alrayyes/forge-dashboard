@@ -1,0 +1,229 @@
+import axe from 'axe-core';
+import { tick } from 'svelte';
+import { afterEach, expect, test } from 'vitest';
+import { page } from 'vitest/browser';
+import { render } from 'vitest-browser-svelte';
+import {
+  resetDashboardRead,
+  settleDashboardRead,
+} from '../../dashboard-read.svelte.js';
+import RepositoriesSection from './RepositoriesSection.svelte';
+
+// The Auto-update message on Settings, Repositories uses the page's own words
+// ("Auto-update turned on for <repo>."), not the forge API's.
+// Moved from tests/settings-repositories-auto-update-message.spec.ts (#5931),
+// with the section in the card the Settings page gives it. Ticket #4856.
+
+const row = (name: string) => ({
+  forge: 'alpha',
+  fullName: `example/${name}`,
+  url: `https://example.test/example/${name}`,
+  hasWebhook: true,
+  canManageWebhooks: true,
+  ignored: false,
+  ignoredPRs: false,
+  ignoredIssues: false,
+  autoUpdateBranch: false,
+  rebaseBots: false,
+});
+const REPOS = () => ['one', 'two', 'three'].map(row);
+
+const realFetch = window.fetch;
+let posts: string[] = [];
+
+// A write to a failing repo answers 400 with the reason, or with no JSON at
+// all when the reason is null; the rest answer 204.
+function answerWrites(failing: string[], reason: string | null) {
+  window.fetch = ((path: string, init: RequestInit) => {
+    posts.push(path);
+    const { fullName } = JSON.parse(String(init.body));
+    if (!failing.includes(fullName))
+      return Promise.resolve(new Response(null, { status: 204 }));
+    return Promise.resolve(
+      new Response(
+        reason === null ? 'not json' : JSON.stringify({ error: reason }),
+        { status: 400 },
+      ),
+    );
+  }) as unknown as typeof fetch;
+}
+
+async function open(
+  width: number,
+  theme: 'light' | 'dark',
+  {
+    failing = [] as string[],
+    repos = REPOS(),
+    reason = 'the forge refused the change' as string | null,
+  } = {},
+) {
+  document.documentElement.setAttribute('data-theme', theme);
+  await page.viewport(width, 800);
+  answerWrites(failing, reason);
+  settleDashboardRead({
+    generatedAt: new Date().toISOString(),
+    forges: [],
+    pullRequests: [],
+    issues: [],
+    repos,
+    firstRefreshDone: true,
+    // The schema's required fields the section never reads.
+  } as never);
+  const wrap = document.body.appendChild(document.createElement('div'));
+  wrap.className = 'wrap';
+  const card = wrap.appendChild(document.createElement('div'));
+  card.className = 'card';
+  await render(RepositoriesSection, { target: card });
+  await document.fonts.ready;
+  await expect
+    .poll(() => document.querySelector('#repositories-rows tr'))
+    .not.toBeNull();
+}
+
+afterEach(() => {
+  window.fetch = realFetch;
+  posts = [];
+  resetDashboardRead();
+  document.documentElement.removeAttribute('data-theme');
+});
+
+const line = () =>
+  document.getElementById('repositories-status') as HTMLElement;
+const text = () => line().textContent?.trim();
+const says = (words: string) => expect.poll(text).toBe(words);
+const press = (name: string) =>
+  page.getByRole('button', { name, exact: true }).click();
+const clean = async () =>
+  (
+    await axe.run(document.body, {
+      runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
+    })
+  ).violations.map((v) => `${v.id}: ${v.help}`);
+const sideways = () =>
+  document.documentElement.scrollWidth - document.documentElement.clientWidth;
+
+for (const width of [390, 1280]) {
+  for (const theme of ['light', 'dark'] as const) {
+    const at = `${width}px, ${theme}`;
+
+    test(`${at}: toggling one row says on, then off, in the page words`, async () => {
+      await open(width, theme);
+      await press('Auto-update on example/one');
+      await says('Auto-update turned on for example/one.');
+      expect(await clean()).toEqual([]);
+      await press('Auto-update on example/one');
+      await says('Auto-update turned off for example/one.');
+      expect(posts).toEqual([
+        '/api/v1/repos/auto-update-branch/enable',
+        '/api/v1/repos/auto-update-branch/disable',
+      ]);
+    });
+
+    test(`${at}: a failure with no message says the server refused, with its status`, async () => {
+      await open(width, theme, {
+        failing: ['example/one'],
+        repos: [row('one')],
+        reason: null,
+      });
+      await press('Auto-update on example/one');
+      await says(
+        "Couldn't turn auto-update on for example/one: the server refused the change (status 400)",
+      );
+      expect(line().classList.contains('error')).toBe(true);
+      expect(await clean()).toEqual([]);
+    });
+
+    test(`${at}: one long unbroken token wraps instead of scrolling`, async () => {
+      const long = 'x'.repeat(120);
+      await open(width, theme, {
+        failing: [`example/${long}`],
+        repos: [row(long)],
+        reason: 'refused',
+      });
+      await press(`Auto-update on example/${long}`);
+      await expect.poll(text).toContain('refused');
+      expect(line().scrollWidth).toBeLessThanOrEqual(line().clientWidth);
+      // A flex or grid parent that grew with the token would widen the element
+      // too, so on a phone also check the page doesn't scroll sideways. (The
+      // repo table's own long name widens a desktop page.)
+      if (width === 390) expect(sideways()).toBeLessThanOrEqual(0);
+    });
+  }
+}
+
+test('the message is a polite live region', async () => {
+  await open(1280, 'light');
+  expect(line().getAttribute('role')).toBe('status');
+  expect(line().getAttribute('aria-live')).toBe('polite');
+});
+
+// A poll that arrives while a person's save is going waits and is
+// taken when it ends, so it can't swap the rows under them; and one read
+// before the save landed can't flip the toggled row back (#6201).
+
+const rows = () => document.getElementById('repositories-rows')?.textContent;
+const answer = (repos: ReturnType<typeof REPOS>) =>
+  settleDashboardRead({
+    generatedAt: new Date().toISOString(),
+    forges: [],
+    pullRequests: [],
+    issues: [],
+    repos,
+    firstRefreshDone: true,
+  } as never);
+// Writes wait until `release` is called; `entered` settles once a write has
+// reached the gate, so a test never guesses when the click got there.
+function gateWrites() {
+  let release = () => {};
+  let enter = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const entered = new Promise<void>((resolve) => {
+    enter = resolve;
+  });
+  window.fetch = (async () => {
+    enter();
+    await gate;
+    return new Response(null, { status: 204 });
+  }) as unknown as typeof fetch;
+  return { release, entered };
+}
+const on = (name: string) =>
+  [
+    ...document.querySelectorAll(
+      `[aria-label="Auto-update on example/${name}"]`,
+    ),
+  ]
+    .map((el) => el.getAttribute('aria-pressed'))
+    .find((v) => v !== null);
+
+for (const width of [390, 768, 1280]) {
+  test(`${width}px: a poll during a save waits, then is taken`, async () => {
+    await open(width, 'light');
+    const { release, entered } = gateWrites();
+    const pressing = press('Auto-update on example/one').then(() => true);
+    await entered;
+    answer([...REPOS(), row('four')]);
+    await tick();
+    expect(rows()).not.toContain('example/four');
+    release();
+    await pressing;
+    await expect.poll(rows).toContain('example/four');
+    expect(await clean()).toEqual([]);
+  });
+
+  test(`${width}px: an answer read before the save does not flip the row back`, async () => {
+    await open(width, 'light');
+    await press('Auto-update on example/one');
+    await says('Auto-update turned on for example/one.');
+    // Read before the save landed: one still off.
+    answer(REPOS());
+    await tick();
+    expect(on('one')).toBe('true');
+    // The next answer is the server's word.
+    answer(REPOS());
+    await expect.poll(() => on('one')).toBe('false');
+    expect(await clean()).toEqual([]);
+  });
+}

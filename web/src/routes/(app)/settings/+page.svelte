@@ -4,29 +4,35 @@
   import { dashboardRead } from "#lib/dashboard-read.svelte.js";
   import { decideLeave } from "#lib/settings-leave.js";
   import { settingsDescription } from "#lib/forge-copy.js";
-  import DisplaySection from "#lib/DisplaySection.svelte";
+  import {
+    addIgnoredTitle,
+    behaviourBody,
+    type BehaviourError,
+    behaviourFailure,
+    type BehaviourField,
+    behaviourNoteText,
+    behaviourSaveError,
+    countsArePending,
+    countsHaveAnswer,
+    DisplaySection,
+    ignoredCountsFrom,
+    InstallHelp,
+    issueSettingsFrom,
+    IssuesSection,
+    nextCountRetry,
+    PullRequestBehaviorSection,
+    RepositoriesSection,
+    SettingsNav,
+  } from "#lib/features/settings/index.js";
   import CardStyles from "#lib/ui/CardStyles.svelte";
-  import InstallHelp from "#lib/InstallHelp.svelte";
-  import IssuesSection from "#lib/IssuesSection.svelte";
-  import PullRequestBehaviorSection from "#lib/PullRequestBehaviorSection.svelte";
   import { IntegrationsSection } from "#lib/features/integrations/index.js";
   import { NotificationsSection } from "#lib/features/notifications/index.js";
-  import SettingsNav from "#lib/SettingsNav.svelte";
-  import RepositoriesSection from "#lib/RepositoriesSection.svelte";
   import {
     DEFAULT_GROUP,
     groupFromHash,
     movedAnchorPath,
     type SettingsGroupId,
   } from "#lib/settings-groups.js";
-  import {
-    addIgnoredTitle,
-    countsArePending,
-    countsHaveAnswer,
-    ignoredCountsFrom,
-    nextCountRetry,
-    issueSettingsFrom,
-  } from "#lib/issue-settings.js";
   import type { Schema } from "#lib/data/api.js";
   import {
     ConnectionsForm,
@@ -39,14 +45,6 @@
     themePickCount,
     type ThemePreference,
   } from "#lib/theme.js";
-  import {
-    behaviourBody,
-    behaviourFailure,
-    behaviourNoteText,
-    behaviourSaveError,
-    type BehaviourError,
-    type BehaviourField,
-  } from "#lib/behaviour-save.js";
   import { loadTimezone } from "#lib/time.svelte.js";
   import { goToSignIn } from "#lib/data/sign-in.js";
 

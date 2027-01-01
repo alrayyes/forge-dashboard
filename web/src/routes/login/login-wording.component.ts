@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { mockFetch } from '../../../.storybook/mock-fetch.js';
-import { signInForgesFixture as both } from '../../lib/features/connections/index.js';
+import { both } from '../../lib/sign-in-fixture.js';
 import LoginPage from './+page.svelte';
 
 // What the card says it is for, and the status line that takes no room until

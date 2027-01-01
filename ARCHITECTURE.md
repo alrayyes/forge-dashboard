@@ -603,6 +603,24 @@ One Go binary serves all of it. `web/` builds to static files that
 - **Parts two features need** sit below both: the empty state in `lib/ui`, the
   restart retry and the age choices in `lib/data`. A feature that draws rows is
   handed them by the page that mounts it.
+- **The audit log** is `web/src/lib/features/audit-log/`: the list and its
+  filters, the event dialog and the queries behind them. The page is
+  `routes/(app)/audit-log/`. It opens the pull request and pipeline modals,
+  which stay at the top of `lib/`. `lib/text-field.component.ts` mounts its
+  target field beside the filters title search, so it sits outside both.
+- **The settings page** draws its sections from `web/src/lib/features/settings/`
+  (navigation, Display, Issues, pull request behaviour, install help and
+  Repositories). The page is `routes/(app)/settings/`, and the component tests
+  that mount it sit beside it.
+- **The Milestones page and dialog** are `web/src/lib/features/milestones/`.
+  `lib/milestone-dialog.ts` stays above it: the chips and rows that open the
+  dialog load it from there, and it hands the dialog its row builders.
+- **The Releases board** is `web/src/lib/features/releases/`: the board and its
+  published list. `releases-view.ts` and `releases-state.svelte.ts` stay in
+  `lib`, since the rows and the board wiring read them too.
+- **The Branches page's own parts** are `web/src/lib/features/main-branches/`:
+  the advisories dialog and notice, a branch's marks and rerun, and its stream.
+  `lib/main-branches.ts` stays in `lib`, since other features read it.
 - **The app frame** is `web/src/lib/shell/`: the header's account menu and
   nav pills, the bottom nav, the footer, the error page and the text page the
   legal and help pages share. Shell may read a feature through its

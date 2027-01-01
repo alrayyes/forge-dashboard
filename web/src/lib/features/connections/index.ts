@@ -70,11 +70,6 @@ export {
   setupInstallUrl,
   suspendedLabel,
 } from './setup.js';
-export {
-  both as signInForgesFixture,
-  first as firstSignInForgeFixture,
-  second as secondSignInForgeFixture,
-} from './sign-in-fixture.js';
 export { startSignIn } from './start.js';
 export { FORGE_NAMES, type Forge, warnForgejoChoices } from './state.js';
 export { default as WarningNote } from './WarningNote.svelte';

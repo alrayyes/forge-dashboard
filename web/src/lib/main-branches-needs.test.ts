@@ -1,6 +1,7 @@
 /// <reference types="bun" />
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { emptyView } from './features/filters/index.js';
+import { branchCauses } from './features/main-branches';
 import { resetForgeCapabilities } from './forges';
 import { teachShippedForges } from './forges-fixture';
 import {
@@ -14,7 +15,6 @@ import {
   type MainBranch,
   type MainBranchFilter,
 } from './main-branches';
-import { branchCauses } from './main-branches-no-match';
 
 // The "Needs you" filter of the Branches page (#8877).
 
