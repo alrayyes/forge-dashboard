@@ -89,7 +89,8 @@ let routes: {
   handler: Handler;
 }[] = [];
 let unstubbed: string[] = [];
-let requestListeners: ((r: { url: () => string }) => void)[] = [];
+type Sent = { url: () => string; postDataJSON: () => unknown };
+let requestListeners: ((r: Sent) => void)[] = [];
 type Answered = { url: () => string; ok: () => boolean };
 let responseWaits: ((r: Answered) => void)[] = [];
 
@@ -131,7 +132,8 @@ async function stubFetch(input: RequestInfo | URL, init?: RequestInit) {
   const url = new URL(request?.url ?? String(input), window.location.origin)
     .href;
   const sent = init?.body ?? (await request?.clone().text());
-  for (const l of requestListeners) l({ url: () => url });
+  for (const l of requestListeners)
+    l({ url: () => url, postDataJSON: () => JSON.parse(String(sent)) });
   // Newest first, as in Playwright: fallback() hands on to the one before.
   const matching = routes.filter((r) => r.matches(url)).reverse();
   return new Promise<Response>((resolve, reject) => {
@@ -666,9 +668,7 @@ export const page = {
   },
   on<E extends 'pageerror' | 'request'>(
     event: E,
-    listener: (
-      value: E extends 'request' ? { url: () => string } : Error,
-    ) => void,
+    listener: (value: E extends 'request' ? Sent : Error) => void,
   ) {
     if (event === 'request') requestListeners.push(listener as never);
     else errorListeners.push(listener as never);

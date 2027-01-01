@@ -5761,7 +5761,6 @@
   ],
   "tests/polling-only.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
-    "GET /api/v1/dashboard 200 schema /countsByKind required",
     "GET /api/v1/dashboard 200 schema /countsByKind/dependency/cancelled required",
     "GET /api/v1/dashboard 200 schema /countsByKind/dependency/noChecks required",
     "GET /api/v1/dashboard 200 schema /countsByKind/regular/cancelled required",
@@ -5775,7 +5774,6 @@
     "GET /api/v1/dashboard 200 schema /hideDependencyDashboard required",
     "GET /api/v1/dashboard 200 schema /ignoredTitlesSet required",
     "GET /api/v1/dashboard 200 schema /mainBranches required",
-    "GET /api/v1/dashboard 200 schema /navCounts required",
     "GET /api/v1/dashboard 200 schema /navCounts/bots/cancelled required",
     "GET /api/v1/dashboard 200 schema /navCounts/bots/noChecks required",
     "GET /api/v1/dashboard 200 schema /navCounts/pullRequests/cancelled required",

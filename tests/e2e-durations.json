@@ -192,7 +192,7 @@
   "pipeline-kept-checks.spec.ts": 3.718,
   "pipeline-panel-live.spec.ts": 10.733,
   "placeholder-contrast.spec.ts": 2.778,
-  "polling-only.spec.ts": 11.125,
+  "polling-only.spec.ts": 1.5,
   "popup-focus-fallback-sites.spec.ts": 4.289,
   "pr-author-avatar.spec.ts": 5.956,
   "pr-details-dialog.spec.ts": 1.39,
