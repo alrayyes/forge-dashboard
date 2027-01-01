@@ -119,6 +119,9 @@ func (a *Aggregator) amendPullRequest(forge Forge, repo string, number int, amen
 // recordBotLocked registers a queued request for pr. The caller holds mu.
 func (a *Aggregator) recordBotLocked(pr *PullRequest, key string, bot BotName, action BotAction) {
 	now := a.now()
+	if bot == BotDependabot {
+		a.noteAsked(*pr)
+	}
 
 	a.botMu.Lock()
 	defer a.botMu.Unlock()
@@ -335,6 +338,7 @@ func (a *Aggregator) annotateBotRequests(prs []PullRequest) {
 		}
 		prs[i].UpdateRequest = a.updateRequestOf(prs[i])
 		prs[i].AutoUpdateFailure = a.updateFailureOf(prs[i])
+		prs[i].AutoRebaseRequestedAt = a.autoRebaseRequestedAtOf(prs[i])
 	}
 }
 

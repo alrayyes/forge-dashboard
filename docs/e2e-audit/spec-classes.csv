@@ -39,7 +39,6 @@ cancelled-only-row.spec.ts,7.04,5,1,C,,5.6
 carried-over-chip.spec.ts,14.689,2,2,A,,0.0
 changelog-reference-dialogs.spec.ts,15.406,8,7,A,,1.9
 changelog.spec.ts,23.6,8,2,C,web/src/lib/features/changelog/changelog-feed.test.ts;web/src/lib/features/changelog/changelog-notes.test.ts;web/src/lib/features/changelog/changelog-notes-render.test.ts;web/src/lib/features/changelog/changelog-range.test.ts;web/src/lib/features/changelog/changelog-readable.test.ts;web/src/lib/features/changelog/changelog-references.test.ts,17.7
-checks-incomplete-pill.spec.ts,2.933,3,1,C,,2.0
 ci-counts.spec.ts,22.917,9,9,A,web/src/lib/ui/ci-tally.component.ts (proven),0.0
 ci-pill-actions.spec.ts,2.923,4,4,A,web/src/lib/ui/ci-pill-model.test.ts,0.0
 ci-pill-tap-opens.spec.ts,7.783,4,3,A,web/src/lib/ui/ci-pill-model.test.ts,1.9
@@ -51,7 +50,6 @@ conflict-not-confirmed-reason.spec.ts,4.931,4,1,C,,3.7
 conflict-row-warning-only.spec.ts,15.929,9,5,A,,7.1
 copy-while-toast-open.spec.ts,16.1,7,4,A,,6.9
 csp-img-src.spec.ts,2.52,3,1,C,,1.7
-dashboard-error-banner.spec.ts,1.158,3,1,C,,0.8
 dashboard-teardown.spec.ts,3.191,2,1,A,,1.6
 dashboard.spec.ts,10.654,12,5,C,web/src/lib/data/dashboard-feed.test.ts;web/src/lib/dashboard-read.test.ts;web/src/lib/dashboard-read-error.test.ts;web/src/lib/data/dashboard-store.test.ts,6.2
 dependabot-ack.spec.ts,7.396,6,1,C,web/src/lib/features/actions/dependabot.test.ts,6.2
@@ -76,7 +74,6 @@ filter-choices-pills.spec.ts,5.56,9,3,C,,3.7
 filter-choices-static.spec.ts,6.342,9,2,C,,4.9
 filter-control-border.spec.ts,5.256,2,2,A,,0.0
 filter-cookie-trimmed.spec.ts,3.795,3,3,A,,0.0
-filter-dropped-pick-notice.spec.ts,1.297,2,1,A,,0.6
 filter-every-control.spec.ts,13.834,2,0,C,web/src/lib/filters-cookie-roundtrip.test.ts (proven);internal/api/filter_state_test.go (proven),13.8
 filter-held-pick-note.spec.ts,6.679,7,5,A,,1.9
 filter-hide-dependency-dashboard-restore.spec.ts,3.839,2,0,C,,3.8
@@ -113,7 +110,6 @@ in-place-dialogs.spec.ts,20.775,21,11,A,,9.9
 inline-feedback.spec.ts,14.636,12,7,A,web/src/lib/feedback-toasts.component.ts (proven),6.1
 insights-chart-read-failure.spec.ts,2.807,1,1,A,web/src/lib/features/insights/insights.test.ts,0.0
 insights-hide-title-regex.spec.ts,0.476,1,0,C,web/src/lib/features/insights/insights.test.ts,0.5
-insights-webhooks-pending.spec.ts,4.043,6,3,A,web/src/lib/features/insights/insights.test.ts,2.0
 insights-webhooks-read-failure.spec.ts,1.356,4,1,C,web/src/lib/features/insights/insights.test.ts;ReadFailureAlert.stories.svelte (proven),1.0
 insights.spec.ts,28.096,2,0,C,web/src/lib/features/insights/insights.test.ts;web/src/lib/features/insights/insights-motion.test.ts;web/src/routes/(app)/insights/insights-filters.test.ts,28.1
 install-app.spec.ts,1.605,3,1,C,,1.1
@@ -241,7 +237,6 @@ rerun-all.spec.ts,2.6,1,1,A,web/src/lib/features/pipeline/rerun.test.ts;web/src/
 result-bar.spec.ts,14.81,8,4,A,web/src/lib/features/filters/result-bar.test.ts,7.4
 result-count.spec.ts,7.661,9,7,A,,1.7
 review-requested-pill.spec.ts,2.436,2,1,A,,1.2
-revoke-button-phone.spec.ts,4.594,5,3,A,,1.8
 root-font-size.spec.ts,17.045,7,7,A,,0.0
 route-teardown.spec.ts,0.223,1,1,A,,0.0
 row-action-left-edge.spec.ts,3.839,2,2,A,,0.0
@@ -293,7 +288,6 @@ stopped-blocked-reason.spec.ts,11.468,5,2,C,,6.9
 stopped-merge-chip.spec.ts,7.814,5,3,A,,3.1
 stream-after-first-poll.spec.ts,4.314,4,0,C,,4.3
 stream-subject-events.spec.ts,0.994,2,2,A,,0.0
-struck-reference-numbers.spec.ts,5.245,6,2,C,,3.5
 timezone.spec.ts,2.17,1,0,C,,2.2
 tip-in-viewport.spec.ts,15.376,5,5,A,,0.0
 title-hover-text.spec.ts,5.869,9,4,C,web/src/lib/title-hover.test.ts,3.3

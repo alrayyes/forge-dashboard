@@ -119,6 +119,14 @@ type setPageAutoUpdateInput struct {
 	Enabled bool   `json:"enabled" jsonschema:"true to keep every pull request on the page up to date"`
 }
 
+// setPageAutoUpdateOutput is the arguments echoed back, with what turning the
+// Bots page on found behind.
+type setPageAutoUpdateOutput struct {
+	setPageAutoUpdateInput
+
+	Outcome *dashboard.PageTurnOn `json:"outcome,omitempty"`
+}
+
 // addPageAutoUpdateTool registers set_page_auto_update.
 func addPageAutoUpdateTool(server *mcp.Server, deps Deps) {
 	mcp.AddTool(server, &mcp.Tool{
@@ -129,15 +137,19 @@ func addPageAutoUpdateTool(server *mcp.Server, deps Deps) {
 			"off and each pull request's own choice; turning it off leaves both as they were. " +
 			"Drafts, release-please pull requests, ignored repositories and Dependabot pull " +
 			"requests without commands are left alone. Turning it on writes to the forges " +
-			"straight away, for every covered pull request that is behind. Idempotent. Read " +
+			"straight away, for every covered pull request that is behind. Turning bots on also " +
+			"returns outcome: how many are asked now, how many were asked already and are waiting, " +
+			"and how many updates failed; a Dependabot request an hour old with no push is sent " +
+			"once more. Read " +
 			"the current values from pageAutoUpdate in get_dashboard; a covered pull request " +
 			"has autoUpdate.source page.",
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, input setPageAutoUpdateInput) (*mcp.CallToolResult, setPageAutoUpdateInput, error) {
-		if err := setPageAutoUpdateFor(ctx, deps, dashboard.Page(input.Page), input.Enabled); err != nil {
-			return nil, setPageAutoUpdateInput{}, err
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, input setPageAutoUpdateInput) (*mcp.CallToolResult, setPageAutoUpdateOutput, error) {
+		outcome, err := setPageAutoUpdateFor(ctx, deps, dashboard.Page(input.Page), input.Enabled)
+		if err != nil {
+			return nil, setPageAutoUpdateOutput{}, err
 		}
 
-		return nil, input, nil
+		return nil, setPageAutoUpdateOutput{setPageAutoUpdateInput: input, Outcome: outcome}, nil
 	})
 }
 

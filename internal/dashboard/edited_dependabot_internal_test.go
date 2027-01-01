@@ -15,7 +15,7 @@ func TestUpdateWouldBeTried_EditedDependabotPRIgnoresTheRebaseRecord(t *testing.
 	agg := NewAggregator(nil)
 	agg.EnableAutoUpdateBranch(nil)
 	pr := PullRequest{Forge: ForgeGitHub, Repo: "alrayyes/a", Number: 1, Author: "dependabot", Behind: true}
-	agg.autoUpdate.dependabotAttempted[dependabotPRKey(pr)] = struct{}{}
+	agg.autoUpdate.dependabotAttempted[dependabotPRKey(pr)] = rebaseAsk{}
 
 	assert.False(t, agg.updateWouldBeTried(pr), "a plain Dependabot PR was already sent its one rebase")
 
