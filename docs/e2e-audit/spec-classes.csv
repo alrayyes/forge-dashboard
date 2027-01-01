@@ -91,7 +91,6 @@ first-refresh-first-paint.spec.ts,6.3,8,2,C,web/src/lib/first-refresh.test.ts,4.
 first-refresh-loading.spec.ts,25.289,10,5,A,web/src/lib/first-refresh.test.ts;FirstRefreshStatus.stories.svelte (proven);NavPills.stories.svelte (proven),12.6
 fixed-action-slots.spec.ts,14.028,10,10,A,,0.0
 focus-ring-consistent.spec.ts,3.724,1,1,A,,0.0
-focusout-closers.spec.ts,4.892,4,4,A,,0.0
 fonts.spec.ts,0.178,1,1,A,,0.0
 footer-consistency.spec.ts,10.598,6,4,A,web/src/lib/features/hidden-pulls/footer.test.ts,3.5
 forced-colors-current-page.spec.ts,5.084,2,2,A,,0.0
