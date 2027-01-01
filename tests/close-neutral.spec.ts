@@ -53,7 +53,7 @@ const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
 // Close is a row button only when nothing is left to merge. In every other
 // state it is a choice in the dialog's state pill (#7278), which
-// web/src/lib/pull-request-close.component.ts covers.
+// web/src/lib/page/pull-request-close.component.ts covers.
 const EMPTY = { mergeStatus: 'mergeable', empty: true };
 async function closeButton(page: Page): Promise<Locator> {
   return row(page).getByRole('button', {

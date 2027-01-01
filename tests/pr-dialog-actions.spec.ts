@@ -8,7 +8,7 @@ import { test } from './server-fixture';
 
 // The axe scan of the assembled page with the details dialog open and a
 // failed action in it. The rest of the dialog's footer is checked in
-// web/src/lib/pr-dialog-actions.component.ts (#5931).
+// web/src/lib/page/pr-dialog-actions.component.ts (#5931).
 
 const now = new Date().toISOString();
 

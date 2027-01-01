@@ -9,7 +9,7 @@ import { test } from './server-fixture';
 // page keeps its own, and it follows to the Bots page. Those need the server's
 // saved filters and more than one page load. What one page shows and does with
 // refs pills and the filter is tested in
-// web/src/lib/dashboard-refs-filter.component.ts (#5931).
+// web/src/lib/page/dashboard-refs-filter.component.ts (#5931).
 // https://github.com/alrayyes/forge-dashboard/issues/3612
 // https://github.com/alrayyes/forge-dashboard/issues/3655
 // https://github.com/alrayyes/forge-dashboard/issues/3657

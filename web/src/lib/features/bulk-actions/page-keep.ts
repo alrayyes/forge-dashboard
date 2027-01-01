@@ -27,7 +27,8 @@ export function createPageKeep(
   const on = (kind: KeepKind) =>
     sources.dashboard.pageAutoUpdate?.[PAGES[kind]] === true;
 
-  async function save(kind: KeepKind, enabled: boolean): Promise<boolean> {
+  // True where the server took it, and what turning the Bots page on found.
+  async function save(kind: KeepKind, enabled: boolean) {
     const page = PAGES[kind];
     const res = await fetch('/api/v1/pull-requests/auto-update/pages', {
       method: 'PUT',
@@ -39,6 +40,10 @@ export function createPageKeep(
     }).catch(() => undefined);
     if (res?.status === 401) goToSignIn();
     if (!res?.ok) return false;
+    const outcome =
+      res.status === 200
+        ? ((await res.json()) as Schema<'PageAutoUpdateOutcome'>)
+        : undefined;
     // Drawn at once; the read that follows brings what the rows now say.
     sources.feed().amend((snapshot) => ({
       ...snapshot,
@@ -50,7 +55,7 @@ export function createPageKeep(
       },
     }));
     void sources.feed().refreshQuietly(undefined, false);
-    return true;
+    return outcome ?? true;
   }
 
   return { on, listed: () => sources.dashboard.pulls.length, save };

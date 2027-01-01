@@ -10,7 +10,7 @@ import { test } from './server-fixture';
 // https://github.com/alrayyes/forge-dashboard/issues/1991
 //
 // This spec holds the click on an author, which needs a real browser to open
-// the new tab. The rest is in web/src/lib/profile-links.component.ts.
+// the new tab. The rest is in web/src/lib/page/profile-links.component.ts.
 
 const AVATAR = 'https://avatars.example.com/u/1';
 const PIXEL = Buffer.from(

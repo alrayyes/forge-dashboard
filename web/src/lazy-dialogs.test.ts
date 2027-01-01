@@ -51,7 +51,7 @@ test('the pipeline dialog is loaded by the pages that have it', () => {
     'utf8',
   );
   const dashboard = readFileSync(
-    join(import.meta.dir, 'lib/Dashboard.svelte'),
+    join(import.meta.dir, 'lib/page/Dashboard.svelte'),
     'utf8',
   );
 
@@ -96,7 +96,7 @@ test('the releases board is loaded by the Releases page alone', () => {
   const read = (path: string) =>
     readFileSync(join(import.meta.dir, path), 'utf8');
 
-  expect(read('lib/Dashboard.svelte')).not.toMatch(
+  expect(read('lib/page/Dashboard.svelte')).not.toMatch(
     /^\s*import (?!type )[^;]*features\/releases\//m,
   );
   expect(read('routes/(app)/releases/+page.svelte')).toContain(

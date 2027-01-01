@@ -33,13 +33,16 @@
     splitStaleRows,
     startingRowsBanner,
   } from "#lib/forge-starting.js";
-  import { announceCauses, type CausesSeen } from "#lib/cause-announcement.js";
+  import {
+    announceCauses,
+    type CausesSeen,
+  } from "#lib/page/cause-announcement.js";
   import CiPill from "#lib/ui/CiPill.svelte";
   import ForgeBadge from "#lib/ui/ForgeBadge.svelte";
   import ForgeMark from "#lib/ForgeMark.svelte";
   import CiTally from "#lib/ui/CiTally.svelte";
   import CommitHash from "#lib/ui/CommitHash.svelte";
-  import { splitRefs } from "#lib/commit-refs.js";
+  import { splitRefs } from "#lib/page/commit-refs.js";
   import { domSafeId } from "#lib/data/pull-key.js";
   import {
     createAskLedger,
@@ -68,7 +71,7 @@
     unreleasedLine,
     type UnreleasedPull,
   } from "#lib/features/main-branches/index.js";
-  import { createRedrawGuard } from "#lib/redraw-guard.js";
+  import { createRedrawGuard } from "#lib/page/redraw-guard.js";
   import { forgeLockReason } from "#lib/forge-lock.js";
   import { formatTime } from "#lib/time.svelte.js";
   import {
@@ -83,7 +86,7 @@
     setBranchNavCount,
     setLeakedSecrets,
   } from "#lib/nav-counts.svelte.js";
-  import PermissionsNotice from "#lib/PermissionsNotice.svelte";
+  import PermissionsNotice from "#lib/page/PermissionsNotice.svelte";
   import {
     dismissedNotices,
     dismissNotice,
@@ -256,7 +259,7 @@
   import NeedsYouChip from "#lib/NeedsYouChip.svelte";
   import { forgeNotices } from "#lib/forge-notices.svelte.js";
   import { checkFeed } from "#lib/check-feed.js";
-  import { createWarmer, intentOn } from "#lib/prefetch.js";
+  import { createWarmer, intentOn } from "#lib/page/prefetch.js";
   import { dropFromAddress } from "#lib/features/details/index.js";
   import {
     movedTapAddress,
@@ -268,7 +271,7 @@
     type WarmedChecks,
     warmAdvisories,
     warmChecks,
-  } from "#lib/pill-prefetch.js";
+  } from "#lib/page/pill-prefetch.js";
   import { createRowWatcher } from "#lib/row-watcher.js";
 
   let data = $state<MainBranches | null>(null);
@@ -1226,7 +1229,8 @@
     showTab("scheduled");
   }
   async function openDeploymentsOf(b: MainBranch) {
-    const { narrowedDeployments } = await import("#lib/deployments-narrow.js");
+    const { narrowedDeployments } =
+      await import("#lib/page/deployments-narrow.js");
     const next = narrowedDeployments(deploymentFilter, b);
     setDeploymentFilter(next, Object.keys(next));
     await showTab("deployments");

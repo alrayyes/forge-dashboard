@@ -12,7 +12,7 @@ import { test } from './server-fixture';
 // with its waiting chip.
 //
 // Only what needs the built app is here: the reload, and the axe scan of the
-// whole page. The rest is web/src/lib/bot-rebase-pickup.component.ts (#5931).
+// whole page. The rest is web/src/lib/page/bot-rebase-pickup.component.ts (#5931).
 //
 // The server owns the request (#808): each pull request in a snapshot
 // carries `botRequest`, and the page only draws it. These tests play the

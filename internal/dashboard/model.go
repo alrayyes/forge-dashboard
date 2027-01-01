@@ -389,6 +389,11 @@ type PullRequest struct {
 	// BotRequest is a Dependabot or Renovate rebase asked for through this
 	// app and not settled yet (#808), or nil.
 	BotRequest *BotRequest `json:"botRequest"`
+
+	// AutoRebaseRequestedAt is when the auto-update pass last asked
+	// Dependabot to rebase this pull request, set while it is still behind
+	// and nothing has been pushed (#9370).
+	AutoRebaseRequestedAt *time.Time `json:"autoRebaseRequestedAt,omitempty"`
 	// UpdateRequest is an Update branch the forge accepted and that hasn't
 	// shown up in a snapshot yet (#982).
 	UpdateRequest *UpdateRequest `json:"updateRequest"`

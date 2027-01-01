@@ -30,21 +30,28 @@ type pageAutoUpdateState struct {
 // setPageAutoUpdateFor is the write behind
 // PUT /api/v1/pull-requests/auto-update/pages and the set_page_auto_update MCP
 // tool.
-func setPageAutoUpdateFor(ctx context.Context, deps Deps, page dashboard.Page, enabled bool) error {
+// The outcome is nil unless the Bots page was turned on.
+func setPageAutoUpdateFor(ctx context.Context, deps Deps, page dashboard.Page, enabled bool) (*dashboard.PageTurnOn, error) {
 	if page != dashboard.PagePullRequests && page != dashboard.PageBots {
-		return errUnknownPage
+		return nil, errUnknownPage
 	}
 	if err := deps.SettingsStore.SetPageAutoUpdate(ctx, page, enabled); err != nil {
-		return fmt.Errorf("set the page auto-update: %w", err)
+		return nil, fmt.Errorf("set the page auto-update: %w", err)
 	}
 	recordPageAutoUpdate(ctx, deps, page, enabled)
 	deps.Service.Republish()
 	// Turning it on acts on what is already behind, not at the next refresh.
-	if enabled {
-		deps.Service.WriteSoon(ctx)
+	if !enabled {
+		return nil, nil //nolint:nilnil // nothing to report
 	}
+	if page == dashboard.PageBots {
+		outcome := deps.Service.TurnOnBotsPage(ctx)
 
-	return nil
+		return &outcome, nil
+	}
+	deps.Service.WriteSoon(ctx)
+
+	return nil, nil //nolint:nilnil // nothing to report
 }
 
 // recordPageAutoUpdate keeps who turned a page's setting on or off.
@@ -84,12 +91,14 @@ func handlePageAutoUpdate(deps Deps) http.HandlerFunc {
 
 			return
 		}
-		err := setPageAutoUpdateFor(r.Context(), deps, req.Page, *req.Enabled)
+		outcome, err := setPageAutoUpdateFor(r.Context(), deps, req.Page, *req.Enabled)
 		switch {
 		case errors.Is(err, errUnknownPage):
 			writeJSON(w, http.StatusBadRequest, errorBody(err.Error()))
 		case err != nil:
 			serverError(w, r, err, "could not save")
+		case outcome != nil:
+			writeJSON(w, http.StatusOK, outcome)
 		default:
 			w.WriteHeader(http.StatusNoContent)
 		}

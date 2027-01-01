@@ -10,7 +10,7 @@ import { showEveryCheck } from './show-every-check';
 
 // The journey of reading a pull request's checks and rerunning them, end to
 // end. Every other state of the dialog is a component test, in
-// web/src/lib/pull-request-checks.component.ts.
+// web/src/lib/page/pull-request-checks.component.ts.
 
 interface MockPR {
   forge: string;

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Dashboard from "#lib/Dashboard.svelte";
+  import Dashboard from "#lib/page/Dashboard.svelte";
   import { ReleasesBoard } from "#lib/features/releases/index.js";
   import { releasePackages } from "#lib/release-packages.svelte.js";
 

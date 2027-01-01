@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import Dashboard from '#lib/Dashboard.svelte';
 import {
   resetDashboardRead,
   settleDashboardRead,
@@ -9,6 +8,7 @@ import {
 import { forgeNotices } from '#lib/forge-notices.svelte.js';
 import { resetForgeCapabilities } from '#lib/forges.js';
 import { teachShippedForges } from '#lib/forges-fixture.js';
+import Dashboard from '#lib/page/Dashboard.svelte';
 import generated from '../../../../../tests/generated/forge-capabilities.json';
 import Insights from './+page.svelte';
 

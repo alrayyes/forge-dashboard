@@ -7,7 +7,7 @@ import { test } from './server-fixture';
 // "Rerun failed checks" on the Pull requests page (#3236): the one journey that
 // stays end to end, from the header button through the dialog and the requests
 // to the summary. Every other case is in
-// web/src/lib/dashboard-rerun-all.component.ts (#5931).
+// web/src/routes/(app)/dashboard-rerun-all.component.ts (#5931).
 
 function pr(number: number, overrides: Record<string, unknown> = {}) {
   return {

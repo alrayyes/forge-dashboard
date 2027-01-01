@@ -45,7 +45,7 @@ check pass "chore(main): release 0.130.1" "CHANGELOG.md"
 # One logic path is enough, whatever else the commit touched.
 check pass "fix: handler" "internal/api/health.go"
 check pass "feat: command" "cmd/forge-dashboard/main.go"
-check pass "fix: page" "web/src/lib/Dashboard.svelte"
+check pass "fix: page" "web/src/lib/page/Dashboard.svelte"
 check pass "feat: spec" "api/openapi.yaml"
 check pass "fix: go dependency" "go.mod"
 check pass "fix: go dependency sums" "go.sum"
