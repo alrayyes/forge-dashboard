@@ -1,7 +1,7 @@
+import type { Schema } from '../../data/api';
+import { forgeLabelOf } from '../../forges';
 import { auditSubject, otherSubjectLabel } from './audit-event-label';
 import { outcomeView } from './audit-log-view';
-import type { Schema } from './data/api';
-import { forgeLabelOf } from './forges';
 
 // What the audit log's event dialog says about one event, and what "Copy
 // results as JSON" holds. Pure, so both are tested without a browser (#7073).

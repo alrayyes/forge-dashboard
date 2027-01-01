@@ -55,37 +55,6 @@
     "POST /api/v1/checks/approve-run 409 schema /error required",
     "POST /api/v1/checks/approve-run 429 schema /error required"
   ],
-  "web/src/lib/AuditLog-event-dialog.component.ts": [
-    "GET /api/v1/server-events/facets 200 schema /initiator required",
-    "GET /api/v1/server-events/facets 200 schema /repo required",
-    "GET /api/v1/server-events/facets 200 schema /severity required",
-    "GET /api/v1/server-events/facets 200 schema /subject required",
-    "GET /api/v1/server-events/facets 200 schema /window required"
-  ],
-  "web/src/lib/AuditLog-event-response.component.ts": [
-    "GET /api/v1/server-events/facets 200 schema /initiator required",
-    "GET /api/v1/server-events/facets 200 schema /repo required",
-    "GET /api/v1/server-events/facets 200 schema /severity required",
-    "GET /api/v1/server-events/facets 200 schema /subject required",
-    "GET /api/v1/server-events/facets 200 schema /window required"
-  ],
-  "web/src/lib/AuditLog-look.component.ts": [
-    "GET /api/v1/server-events/facets 200 schema /initiator required",
-    "GET /api/v1/server-events/facets 200 schema /repo required",
-    "GET /api/v1/server-events/facets 200 schema /severity required",
-    "GET /api/v1/server-events/facets 200 schema /subject required",
-    "GET /api/v1/server-events/facets 200 schema /window required"
-  ],
-  "web/src/lib/AuditLog.component.ts": [
-    "GET /api/v1/server-events 200 schema /events/*/severity enum",
-    "GET /api/v1/server-events 401 schema /error required",
-    "GET /api/v1/server-events/facets 200 schema /initiator required",
-    "GET /api/v1/server-events/facets 200 schema /repo required",
-    "GET /api/v1/server-events/facets 200 schema /severity required",
-    "GET /api/v1/server-events/facets 200 schema /subject required",
-    "GET /api/v1/server-events/facets 200 schema /window required",
-    "GET /api/v1/server-events/facets 401 schema /error required"
-  ],
   "web/src/lib/bot-rebase-pickup.component.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
     "GET /api/v1/dashboard 200 schema /countsByKind required",
@@ -3761,6 +3730,37 @@
     "POST /api/v1/queued-actions 201 schema /forge required",
     "POST /api/v1/queued-actions 201 schema /runAt required",
     "POST /api/v1/queued-actions 401 not-json"
+  ],
+  "web/src/lib/features/audit-log/AuditLog-event-dialog.component.ts": [
+    "GET /api/v1/server-events/facets 200 schema /initiator required",
+    "GET /api/v1/server-events/facets 200 schema /repo required",
+    "GET /api/v1/server-events/facets 200 schema /severity required",
+    "GET /api/v1/server-events/facets 200 schema /subject required",
+    "GET /api/v1/server-events/facets 200 schema /window required"
+  ],
+  "web/src/lib/features/audit-log/AuditLog-event-response.component.ts": [
+    "GET /api/v1/server-events/facets 200 schema /initiator required",
+    "GET /api/v1/server-events/facets 200 schema /repo required",
+    "GET /api/v1/server-events/facets 200 schema /severity required",
+    "GET /api/v1/server-events/facets 200 schema /subject required",
+    "GET /api/v1/server-events/facets 200 schema /window required"
+  ],
+  "web/src/lib/features/audit-log/AuditLog-look.component.ts": [
+    "GET /api/v1/server-events/facets 200 schema /initiator required",
+    "GET /api/v1/server-events/facets 200 schema /repo required",
+    "GET /api/v1/server-events/facets 200 schema /severity required",
+    "GET /api/v1/server-events/facets 200 schema /subject required",
+    "GET /api/v1/server-events/facets 200 schema /window required"
+  ],
+  "web/src/lib/features/audit-log/AuditLog.component.ts": [
+    "GET /api/v1/server-events 200 schema /events/*/severity enum",
+    "GET /api/v1/server-events 401 schema /error required",
+    "GET /api/v1/server-events/facets 200 schema /initiator required",
+    "GET /api/v1/server-events/facets 200 schema /repo required",
+    "GET /api/v1/server-events/facets 200 schema /severity required",
+    "GET /api/v1/server-events/facets 200 schema /subject required",
+    "GET /api/v1/server-events/facets 200 schema /window required",
+    "GET /api/v1/server-events/facets 401 schema /error required"
   ],
   "web/src/lib/features/connections/connections.component.ts": [
     "POST /api/v1/connections/forgejo 200 schema /authorizeUrl format"

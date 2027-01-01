@@ -1,4 +1,4 @@
-import type { components } from './data/api-schema';
+import type { components } from '../../data/api-schema';
 
 // How the audit log names an event: one map from the API's subject to a label
 // in words, a group and an icon, so the page never shows an internal code on

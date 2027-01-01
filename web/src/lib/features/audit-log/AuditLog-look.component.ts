@@ -2,10 +2,13 @@ import axe from 'axe-core';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import {
+  dashboardRead,
+  resetDashboardRead,
+} from '../../dashboard-read.svelte.ts';
+import { AXE_TAGS, dialogAxe } from '../../dialog-axe';
 import AuditLog from './AuditLog.svelte';
 import { subjectsInGroup } from './audit-event-label';
-import { dashboardRead, resetDashboardRead } from './dashboard-read.svelte';
-import { AXE_TAGS, dialogAxe } from './dialog-axe';
 
 // How the audit log page looks with the app's styles: axe finds nothing, the
 // page doesn't scroll sideways, and the By column folds under 1024px (#7072).

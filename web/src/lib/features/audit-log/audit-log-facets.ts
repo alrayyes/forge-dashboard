@@ -1,6 +1,6 @@
+import type { Schema } from '../../data/api';
 import { auditGroups, subjectsInGroup } from './audit-event-label';
 import type { AuditFilters } from './audit-log-query';
-import type { Schema } from './data/api';
 
 // What each audit log filter would keep, as the server counts it over every
 // event it holds, and how the page reads those counts. Pure, so the narrowing

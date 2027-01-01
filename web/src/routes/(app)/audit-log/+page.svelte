@@ -1,5 +1,5 @@
 <script lang="ts">
-  import AuditLog from "#lib/AuditLog.svelte";
+  import { AuditLog } from "#lib/features/audit-log/index.js";
 </script>
 
 <svelte:head>

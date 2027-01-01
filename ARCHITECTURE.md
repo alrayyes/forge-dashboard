@@ -603,6 +603,11 @@ One Go binary serves all of it. `web/` builds to static files that
 - **Parts two features need** sit below both: the empty state in `lib/ui`, the
   restart retry and the age choices in `lib/data`. A feature that draws rows is
   handed them by the page that mounts it.
+- **The audit log** is `web/src/lib/features/audit-log/`: the list and its
+  filters, the event dialog and the queries behind them. The page is
+  `routes/(app)/audit-log/`. It opens the pull request and pipeline modals,
+  which stay at the top of `lib/`. `lib/text-field.component.ts` mounts its
+  target field beside the filters title search, so it sits outside both.
 - **The app frame** is `web/src/lib/shell/`: the header's account menu and
   nav pills, the bottom nav, the footer, the error page and the text page the
   legal and help pages share. Shell may read a feature through its

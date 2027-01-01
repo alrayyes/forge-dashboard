@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import type { Schema } from "./data/api";
+  import type { Schema } from "../../data/api";
   import AuditIcon from "./AuditIcon.svelte";
   import ClearFiltersButton from "#lib/ui/ClearFiltersButton.svelte";
   import { createFilterSheet } from "#lib/ui/filter-sheet.js";
@@ -32,17 +32,17 @@
     utcOffset,
   } from "./audit-log-view";
   import { mergeEvents, readAuditPage } from "./audit-log-read";
-  import { dashboardRead } from "./dashboard-read.svelte";
-  import FilterGroup from "./FilterGroup.svelte";
-  import FilterPill from "./FilterPill.svelte";
+  import { dashboardRead } from "../../dashboard-read.svelte.ts";
+  import FilterGroup from "../../FilterGroup.svelte";
+  import FilterPill from "../../FilterPill.svelte";
   import {
     catchItemLinks,
     nameLink,
     openPastPopup,
     type TrackedRepo,
-  } from "./in-app-links";
-  import { isPlainClick } from "./plain-click";
-  import LiveControl from "./LiveControl.svelte";
+  } from "../../in-app-links";
+  import { isPlainClick } from "../../plain-click";
+  import LiveControl from "../../LiveControl.svelte";
   import RepoCombobox from "./RepoCombobox.svelte";
   import AuditEventDialog from "./AuditEventDialog.svelte";
   import {
@@ -50,15 +50,15 @@
     resultsJson,
     type ChecksTarget,
   } from "./audit-event-dialog";
-  import PipelineDialog from "./PipelineDialog.svelte";
-  import { pipelineTarget } from "./pipeline-target";
-  import PullRequestDetailsDialog from "./PullRequestDetailsDialog.svelte";
-  import Tabs from "./Tabs.svelte";
-  import { effectiveZone, formatClock, timezone } from "./time.svelte";
+  import PipelineDialog from "../../PipelineDialog.svelte";
+  import { pipelineTarget } from "../../pipeline-target";
+  import PullRequestDetailsDialog from "../../PullRequestDetailsDialog.svelte";
+  import Tabs from "../../Tabs.svelte";
+  import { effectiveZone, formatClock, timezone } from "../../time.svelte.ts";
   import { zonedInstant } from "./zoned-instant";
-  import ForgeBadge from "./ui/ForgeBadge.svelte";
-  import ForgeMark from "./ForgeMark.svelte";
-  import { forgeLabelOf } from "./forges";
+  import ForgeBadge from "../../ui/ForgeBadge.svelte";
+  import ForgeMark from "../../ForgeMark.svelte";
+  import { forgeLabelOf } from "../../forges";
 
   type ServerEvent = Schema<"ServerEvent">;
 

@@ -4,9 +4,12 @@ import { render } from 'vitest-browser-svelte';
 import {
   issueDetailsBody,
   pullRequestDetailsBody,
-} from '../../../tests/details-body-helper';
+} from '../../../../../tests/details-body-helper';
+import {
+  dashboardRead,
+  resetDashboardRead,
+} from '../../dashboard-read.svelte.ts';
 import AuditLog from './AuditLog.svelte';
-import { dashboardRead, resetDashboardRead } from './dashboard-read.svelte';
 
 // A target on the audit log opens the item's dialog in place (#7472, #7073).
 // The modified and middle clicks, which leave the page, are in

@@ -1,6 +1,6 @@
+import type { components } from '../../data/api-schema';
+import { effectiveZone } from '../../time.svelte.ts';
 import { subjectsInGroup } from './audit-event-label';
-import type { components } from './data/api-schema';
-import { effectiveZone } from './time.svelte';
 import { zonedInstant } from './zoned-instant';
 
 // What the audit log page asks the server for, and how it reads the answer.

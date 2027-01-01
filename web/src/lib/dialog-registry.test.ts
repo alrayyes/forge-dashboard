@@ -34,7 +34,7 @@ const parts: Record<string, string[]> = {
 // The audit log left it when #8395 moved it onto the shared FilterSheet (#8398).
 const shipped = [
   'lib/AdvisoriesDialog.svelte',
-  'lib/AuditEventDialog.svelte',
+  'lib/features/audit-log/AuditEventDialog.svelte',
   'lib/shell/BottomNav.svelte',
   'lib/CheckRunOutput.svelte',
   'lib/LiveDetails.svelte',

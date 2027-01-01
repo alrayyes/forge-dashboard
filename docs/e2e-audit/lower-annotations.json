@@ -61,8 +61,8 @@
   ],
   "profile-links.spec.ts": ["web/src/lib/profile-links.component.ts (proven)"],
   "audit-log.spec.ts": [
-    "web/src/lib/AuditLog.component.ts (proven)",
-    "web/src/lib/AuditLog-look.component.ts (proven)",
-    "web/src/lib/AuditLog-targets.component.ts (proven)"
+    "web/src/lib/features/audit-log/AuditLog.component.ts (proven)",
+    "web/src/lib/features/audit-log/AuditLog-look.component.ts (proven)",
+    "web/src/lib/features/audit-log/AuditLog-targets.component.ts (proven)"
   ]
 }

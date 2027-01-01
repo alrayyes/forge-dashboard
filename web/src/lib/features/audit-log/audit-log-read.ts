@@ -1,4 +1,4 @@
-import type { Schema } from './data/api';
+import type { Schema } from '../../data/api';
 
 type ServerEvent = Schema<'ServerEvent'>;
 type ServerEventPage = Schema<'ServerEventPage'>;
