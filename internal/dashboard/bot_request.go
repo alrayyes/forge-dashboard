@@ -335,6 +335,7 @@ func (a *Aggregator) annotateBotRequests(prs []PullRequest) {
 		}
 		prs[i].UpdateRequest = a.updateRequestOf(prs[i])
 		prs[i].AutoUpdateFailure = a.updateFailureOf(prs[i])
+		prs[i].AutoRebaseRequestedAt = a.autoRebaseRequestedAtOf(prs[i])
 	}
 }
 
