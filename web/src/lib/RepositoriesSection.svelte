@@ -9,7 +9,7 @@
   import FirstRefreshStatus from "./FirstRefreshStatus.svelte";
   import InfoButton from "./InfoButton.svelte";
   import ListSkeleton from "./ListSkeleton.svelte";
-  import { NoForgeConnected } from "#lib/features/connections/index.js";
+  import NoForgeConnected from "#lib/ui/NoForgeConnected.svelte";
   import PollingOnlyNotice from "./PollingOnlyNotice.svelte";
   import ReadFailureAlert from "./ReadFailureAlert.svelte";
   import RepoControlIcon from "./RepoControlIcon.svelte";

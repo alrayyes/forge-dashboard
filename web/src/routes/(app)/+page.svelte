@@ -15,7 +15,7 @@
     forgeIds,
     registerForgeCapabilities,
   } from "#lib/forges.js";
-  import { NoForgeConnected } from "#lib/features/connections/index.js";
+  import NoForgeConnected from "#lib/ui/NoForgeConnected.svelte";
   import SectionHeader from "#lib/SectionHeader.svelte";
   import InfoButton from "#lib/InfoButton.svelte";
   import { pipelineTarget } from "#lib/pipeline-target.js";
@@ -81,7 +81,7 @@
     noticeKey,
     readUnaccepted,
     type UnacceptedAccount,
-  } from "#lib/features/connections/index.js";
+  } from "#lib/data/unaccepted-permissions.js";
   import type { PipelineTarget } from "#lib/PipelineDialog.svelte";
   import { type RunTarget, runTarget } from "#lib/run-checks-source.js";
   import { lazyPipelineDialog } from "#lib/lazy-pipeline-dialog.svelte.js";
