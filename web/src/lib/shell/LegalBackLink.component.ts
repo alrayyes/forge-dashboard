@@ -2,8 +2,8 @@ import axe from 'axe-core';
 import { afterEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import { session } from '../session-state.svelte';
 import LegalBackLink from './LegalBackLink.svelte';
-import { session } from './session-state.svelte';
 
 // The way out of Disclaimer and Privacy: a real link, named for where it goes,
 // with a target a thumb can hit (#6657).

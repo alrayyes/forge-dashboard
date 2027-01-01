@@ -1,8 +1,8 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
-import { dashboardRead, resetDashboardRead } from './dashboard-read.svelte.js';
+import { dashboardRead, resetDashboardRead } from '../dashboard-read.svelte.js';
+import { resetFailedRequestId, traceFailedResponses } from '../failed-response';
 import ErrorPage from './ErrorPage.svelte';
-import { resetFailedRequestId, traceFailedResponses } from './failed-response';
 
 // The request id on the page itself, so a screenshot can be matched to a log
 // line (#8174). Copy holds it too (ErrorPage-copy.component.ts).

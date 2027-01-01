@@ -4,7 +4,7 @@
   import { setAppVersion } from "#lib/app-version.js";
   import type { Schema } from "#lib/data/api.js";
   import ExternalLinkIcon from "#lib/ExternalLinkIcon.svelte";
-  import { currentFooterLink, FOOTER_PAGES } from "#lib/footer-links.js";
+  import { currentFooterLink, FOOTER_PAGES } from "#lib/shell/footer-links.js";
 
   // The footer every page shares. The version fetch has three outcomes: it
   // hasn't resolved yet (show nothing), the server is a "dev" build (a plain

@@ -8,7 +8,7 @@ import {
   type MainBranchStatus,
   statusCount,
 } from './main-branches';
-import { pillParts } from './nav-labels';
+import { pillParts } from './shell/nav-labels';
 
 // The Branches nav pill and the Main branches page chips are two readings of
 // one tally. The page reads /api/v1/main-branches on its own timer and the pill

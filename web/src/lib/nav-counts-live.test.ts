@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import type { NavCounts } from './nav-counts.svelte';
 import { applyLiveCi, type CountedPullRequest } from './nav-counts-live';
-import { pillParts } from './nav-labels';
 import type { Check } from './pipeline-checks';
 import { foldPullRequest, type PullRequestFold } from './pr-fold';
+import { pillParts } from './shell/nav-labels';
 import { ciPillModel } from './ui/ci-pill-model';
 
 const jobs = {

@@ -1,6 +1,6 @@
 <script lang="ts">
   import licence from "virtual:licence";
-  import TextPage from "#lib/TextPage.svelte";
+  import TextPage from "#lib/shell/TextPage.svelte";
 </script>
 
 <svelte:head>

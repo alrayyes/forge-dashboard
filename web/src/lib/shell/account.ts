@@ -1,4 +1,4 @@
-import type { Picture } from './features/connections/index.js';
+import type { Picture } from '../features/connections/index.js';
 
 // Who is signed in, as the header's account button and the More sheet's account
 // row word it (#8450).

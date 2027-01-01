@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page as browser } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import { recordClientError, resetClientError } from './client-error';
-import { dashboardRead, resetDashboardRead } from './dashboard-read.svelte.js';
+import { recordClientError, resetClientError } from '../client-error';
+import { dashboardRead, resetDashboardRead } from '../dashboard-read.svelte.js';
+import { resetFailedRequestId, traceFailedResponses } from '../failed-response';
 import ErrorPage from './ErrorPage.svelte';
-import { resetFailedRequestId, traceFailedResponses } from './failed-response';
 
 // What the error page's Copy puts on the clipboard once the failed read had a
 // request id (#6937). The store is set the way the layout sets it.

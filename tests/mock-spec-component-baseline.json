@@ -1,14 +1,4 @@
 {
-  "web/src/lib/account-page.component.ts": [
-    "GET /api/v1/settings 200 schema /botAuthors required",
-    "GET /api/v1/settings 200 schema /botRebaseLabel required",
-    "GET /api/v1/settings 200 schema /forgejoSkippedAvatarHosts required",
-    "GET /api/v1/settings 200 schema /ignoredTitleCounts required",
-    "GET /api/v1/settings 200 schema /renovateAuthors required",
-    "GET /api/v1/settings 200 schema /renovateRebaseLabel required",
-    "GET /api/v1/settings 200 schema /theme required",
-    "POST /api/v1/connections/forgejo 200 schema /authorizeUrl format"
-  ],
   "web/src/lib/allowed-actions-row.component.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
     "GET /api/v1/dashboard 200 schema /countsByKind required",
@@ -3766,12 +3756,6 @@
     "PUT /api/v1/settings/timezone 200 schema /timezone required",
     "PUT /api/v1/settings/timezone 400 schema /error required"
   ],
-  "web/src/lib/ErrorPage-axe.component.ts": [
-    "GET /api/version 200 schema /apiVersion required"
-  ],
-  "web/src/lib/ErrorPage-copy.component.ts": [
-    "GET /api/version 200 schema /apiVersion required"
-  ],
   "web/src/lib/features/actions/queue-offers.component.ts": [
     "POST /api/v1/queued-actions 201 schema /createdAt required",
     "POST /api/v1/queued-actions 201 schema /forge required",
@@ -3944,9 +3928,6 @@
     "GET /api/v1/forge-notifications 200 schema /notifications/*/title required",
     "GET /api/v1/forge-notifications 200 schema /notifications/*/url required"
   ],
-  "web/src/lib/Footer.component.ts": [
-    "GET /api/version 200 schema /apiVersion required"
-  ],
   "web/src/lib/forge-notices.component.ts": [
     "GET /api/v1/forge-notifications 200 schema /notifications/*/at required",
     "GET /api/v1/forge-notifications 200 schema /notifications/*/isPullRequest required",
@@ -4053,10 +4034,6 @@
     "POST /api/v1/dashboard/refresh 200 schema /readIntervalSeconds required",
     "POST /api/v1/dashboard/refresh 200 schema /recentlyStarted required",
     "POST /api/v1/dashboard/refresh 200 schema /repos required"
-  ],
-  "web/src/lib/help-pages-look.component.ts": [
-    "GET /api/version 200 not-json",
-    "GET /api/version 200 schema /apiVersion required"
   ],
   "web/src/lib/issue-hide-title-regex.component.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -4211,9 +4188,6 @@
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
     "GET /api/v1/dashboard 200 schema /repoDefaults required",
     "PUT /api/v1/settings/filter-state 200 schema /rev required"
-  ],
-  "web/src/lib/legal-pages-look.component.ts": [
-    "GET /api/version 200 schema /apiVersion required"
   ],
   "web/src/lib/linked-pull-request-pipeline.component.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
@@ -5729,6 +5703,15 @@
   "web/src/lib/settings-page.component.ts": [
     "GET /api/v1/setup 200 schema /forgejo/clientId required"
   ],
+  "web/src/lib/shell/ErrorPage-axe.component.ts": [
+    "GET /api/version 200 schema /apiVersion required"
+  ],
+  "web/src/lib/shell/ErrorPage-copy.component.ts": [
+    "GET /api/version 200 schema /apiVersion required"
+  ],
+  "web/src/lib/shell/Footer.component.ts": [
+    "GET /api/version 200 schema /apiVersion required"
+  ],
   "web/src/lib/time-cells.component.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
     "GET /api/v1/dashboard 200 schema /countsByKind required",
@@ -5905,6 +5888,20 @@
     "POST /api/v1/queued-actions 201 schema /createdAt required",
     "POST /api/v1/queued-actions 201 schema /forge required"
   ],
+  "web/src/routes/(app)/account/account-page.component.ts": [
+    "GET /api/v1/settings 200 schema /botAuthors required",
+    "GET /api/v1/settings 200 schema /botRebaseLabel required",
+    "GET /api/v1/settings 200 schema /forgejoSkippedAvatarHosts required",
+    "GET /api/v1/settings 200 schema /ignoredTitleCounts required",
+    "GET /api/v1/settings 200 schema /renovateAuthors required",
+    "GET /api/v1/settings 200 schema /renovateRebaseLabel required",
+    "GET /api/v1/settings 200 schema /theme required",
+    "POST /api/v1/connections/forgejo 200 schema /authorizeUrl format"
+  ],
+  "web/src/routes/(app)/help/help-pages-look.component.ts": [
+    "GET /api/version 200 not-json",
+    "GET /api/version 200 schema /apiVersion required"
+  ],
   "web/src/routes/(app)/insights/insights-closed-titles.component.ts": [
     "GET /api/v1/issues/closed/compact 200 schema /authors/*/forge enum",
     "GET /api/v1/issues/closed/compact 200 schema /repos/*/forge enum"
@@ -6050,6 +6047,9 @@
   ],
   "web/src/routes/(app)/insights/insights-pr-cards.component.ts": [
     "PUT /api/v1/settings/filter-state 200 schema /rev required"
+  ],
+  "web/src/routes/(app)/legal-pages-look.component.ts": [
+    "GET /api/version 200 schema /apiVersion required"
   ],
   "web/src/routes/login/login-forges.component.ts": [
     "POST /api/v1/auth/oauth/{forge}/begin 200 schema /url format"

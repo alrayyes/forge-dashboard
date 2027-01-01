@@ -1,6 +1,10 @@
 <script lang="ts">
   import { afterNavigate } from "$app/navigation";
-  import { backTarget, rememberedOrigin, stepsBack } from "#lib/legal-back.js";
+  import {
+    backTarget,
+    rememberedOrigin,
+    stepsBack,
+  } from "#lib/shell/legal-back.js";
   import { session } from "#lib/session-state.svelte.js";
   import { tabStorage } from "#lib/tab-storage.js";
 

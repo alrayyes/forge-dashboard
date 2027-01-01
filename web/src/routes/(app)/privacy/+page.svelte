@@ -1,5 +1,5 @@
 <script lang="ts">
-  import TextPage from "#lib/TextPage.svelte";
+  import TextPage from "#lib/shell/TextPage.svelte";
 </script>
 
 <svelte:head>

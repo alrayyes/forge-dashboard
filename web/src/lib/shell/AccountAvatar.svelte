@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { initial } from "#lib/account.js";
+  import { initial } from "#lib/shell/account.js";
   import { avatarSrc, noteImageFailed } from "#lib/avatar.js";
-  import type { Picture } from "./features/connections/index.js";
+  import type { Picture } from "../features/connections/index.js";
 
   // The person's picture in a circle, else their initial, or a plain figure
   // before the session has answered. Decorative: whatever holds it says the

@@ -2,9 +2,9 @@ import axe from 'axe-core';
 import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
-import './../../.storybook/app-styles.ts';
+import '../../../.storybook/app-styles.ts';
+import { AXE_TAGS } from '../dialog-axe';
 import AccountMenu from './AccountMenu.svelte';
-import { AXE_TAGS } from './dialog-axe';
 
 // The header's account button and the panel it discloses (#8450): a
 // disclosure, not a menu. Escape, focus leaving and a press outside are the

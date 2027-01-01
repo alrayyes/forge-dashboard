@@ -14,7 +14,7 @@ import { test } from './server-fixture';
 // shown only above zero. Design: docs/design/1315-nav-counts. The counts come
 // from `countsByKind` on /api/v1/dashboard; the page only draws them.
 // The pills themselves, their polling and their layout are in
-// web/src/lib/nav-pills.component.ts (#5931). Here: what the real server
+// web/src/routes/(app)/nav-pills.component.ts (#5931). Here: what the real server
 // serves, and the axe scan of the whole page.
 // https://github.com/alrayyes/forge-dashboard/issues/1315
 

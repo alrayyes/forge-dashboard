@@ -1,11 +1,15 @@
 <script lang="ts">
   import type { NavCount } from "#lib/nav-counts.svelte.js";
-  import { tabLabel } from "#lib/nav-labels.js";
-  import HelpIcon from "#lib/HelpIcon.svelte";
+  import { tabLabel } from "#lib/shell/nav-labels.js";
+  import HelpIcon from "#lib/shell/HelpIcon.svelte";
   import DialogHeader from "#lib/ui/DialogHeader.svelte";
-  import NavPills from "#lib/NavPills.svelte";
-  import AccountAvatar from "#lib/AccountAvatar.svelte";
-  import { ACCOUNT_HREF, type Identity, signedInWith } from "#lib/account.js";
+  import NavPills from "#lib/shell/NavPills.svelte";
+  import AccountAvatar from "#lib/shell/AccountAvatar.svelte";
+  import {
+    ACCOUNT_HREF,
+    type Identity,
+    signedInWith,
+  } from "#lib/shell/account.js";
 
   // The phone's bottom bar (#6170): Branches, PRs, Bots, Releases and More.
   // Bots is there only with content, as the header's link is. Releases is on

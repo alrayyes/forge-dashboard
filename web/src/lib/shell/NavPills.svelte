@@ -1,7 +1,7 @@
 <script lang="ts">
   import CheckGlyphs from "#lib/ui/CheckGlyphs.svelte";
   import type { NavCount } from "#lib/nav-counts.svelte.js";
-  import { pillMarkers, pillParts, showTotal } from "#lib/nav-labels.js";
+  import { pillMarkers, pillParts, showTotal } from "#lib/shell/nav-labels.js";
 
   // One pill (#1439, #1563): a neutral total, then the outcomes, failed and
   // passed, then a thin divider and the state, running, and for Branches the

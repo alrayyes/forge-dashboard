@@ -28,7 +28,7 @@
     type SetupFacts,
     checkRegistration,
   } from "#lib/features/connections/index.js";
-  import Footer from "#lib/Footer.svelte";
+  import Footer from "#lib/shell/Footer.svelte";
   import LoadFailureActions from "#lib/LoadFailureActions.svelte";
   import type { Schema } from "#lib/data/api.js";
   import { goToSignIn, leaveSignIn, signOut } from "#lib/data/sign-in.js";

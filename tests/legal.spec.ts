@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import { test } from './server-fixture';
 
 // What needs the real server and real navigation. How the pages are drawn is
-// in web/src/lib/legal-pages-look.component.ts.
+// in web/src/routes/(app)/legal-pages-look.component.ts.
 const PAGES = [
   { path: '/disclaimer.html', title: 'Disclaimer' },
   { path: '/privacy.html', title: 'Privacy' },

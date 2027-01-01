@@ -5,7 +5,6 @@ import './../../.storybook/app-styles.ts';
 import { mockFeed } from '../../.storybook/mock-feed';
 import AdvisoriesDialog from './AdvisoriesDialog.svelte';
 import AuditEventDialog from './AuditEventDialog.svelte';
-import BottomNav from './BottomNav.svelte';
 import DeploymentHistoryDialog from './deployments/DeploymentHistoryDialog.svelte';
 import { ImageViewer } from './features/details/index.js';
 import LiveDetails from './LiveDetails.svelte';
@@ -13,6 +12,7 @@ import MilestoneDialog from './MilestoneDialog.svelte';
 import PipelineDialog from './PipelineDialog.svelte';
 import PullRequestDetailsDialog from './PullRequestDetailsDialog.svelte';
 import RunScheduledDialog from './scheduled-runs/RunScheduledDialog.svelte';
+import BottomNav from './shell/BottomNav.svelte';
 import CommitHash from './ui/CommitHash.svelte';
 
 // One walk over every dialog the app can open (#8315). Each one is opened at a

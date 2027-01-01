@@ -2,7 +2,7 @@ import axe from 'axe-core';
 import { expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import Privacy from '../routes/(app)/privacy/+page.svelte';
+import Privacy from './+page.svelte';
 
 // The page describes what the code does. This renders it and checks the claims
 // that were wrong before, its Help links and its accessibility (#8138).

@@ -1,4 +1,4 @@
-import type { NavCount } from './nav-counts.svelte';
+import type { NavCount } from '../nav-counts.svelte';
 
 // Whether a nav link is drawn (#1228). A page with nothing to show leaves the
 // navigation, and a page whose count is not known yet (null) is not drawn

@@ -11,7 +11,7 @@ import { join } from 'node:path';
 
 const read = (...parts: string[]) =>
   readFileSync(join(import.meta.dir, ...parts), 'utf8');
-const shell = read('lib', 'TextPage.svelte');
+const shell = read('lib', 'shell', 'TextPage.svelte');
 
 const pageFiles = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>

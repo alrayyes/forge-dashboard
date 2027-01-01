@@ -2,11 +2,11 @@ import axe from 'axe-core';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { cdp, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import Disclaimer from '../routes/(app)/disclaimer/+page.svelte';
-import Licence from '../routes/(app)/licence/+page.svelte';
-import Privacy from '../routes/(app)/privacy/+page.svelte';
-import Footer from './Footer.svelte';
-import { session } from './session-state.svelte';
+import { session } from '#lib/session-state.svelte.js';
+import Footer from '#lib/shell/Footer.svelte';
+import Disclaimer from './disclaimer/+page.svelte';
+import Licence from './licence/+page.svelte';
+import Privacy from './privacy/+page.svelte';
 
 // How Disclaimer, Privacy and Licence are drawn: reading sizes (#6166), no
 // sideways scroll as text grows (#3398, #6957), the back link as a target

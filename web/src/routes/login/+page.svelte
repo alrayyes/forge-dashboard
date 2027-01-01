@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
-  import Footer from "#lib/Footer.svelte";
+  import Footer from "#lib/shell/Footer.svelte";
   import {
     assertionCredentialToJSON,
     creationCredentialToJSON,
