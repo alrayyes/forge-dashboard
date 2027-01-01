@@ -210,7 +210,6 @@ const singleUserSpecs = [
   '**/fonts.spec.ts',
   '**/footer-consistency.spec.ts',
   '**/forge-health-budgets.spec.ts',
-  '**/unreachable-fresh-read.spec.ts',
   '**/hit-areas.spec.ts',
   '**/phone-row-gap.spec.ts',
   '**/phone-row-status-gap.spec.ts',
