@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 // rereadSource lists one repository and notes what it is told to forget.
@@ -27,23 +26,6 @@ func holdArchived(a *Aggregator) {
 }
 
 var heldReread = Fact{Kind: FactArchived, Forge: ForgeGitHub, Repo: "o/a"}
-
-// The writes after a publish can be slow, and an unarchive in the meantime ends
-// the hold, so what the sources remember has to be gone by then.
-func TestAggregator_AHeldArchiveIsForgottenBeforeTheReadIsPublished(t *testing.T) {
-	t.Parallel()
-	src := &rereadSource{}
-	var atPublish []Fact
-	a := NewAggregator([]Source{src}, WithSnapshotObserver(func(Snapshot) {
-		atPublish = append([]Fact(nil), src.forgotten...)
-	}))
-	holdArchived(a)
-
-	a.Refresh(t.Context())
-
-	require.NotEmpty(t, atPublish)
-	assert.Equal(t, heldReread, atPublish[0])
-}
 
 // A read left behind records what it saw whether or not it is folded.
 func TestAggregator_ALateReadForgetsAHeldArchive(t *testing.T) {

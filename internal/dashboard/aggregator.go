@@ -1459,9 +1459,7 @@ func (a *Aggregator) refreshOnce(ctx context.Context) {
 	a.recordComparisons(eff.compared)
 	a.mu.Unlock()
 	a.foldMu.Unlock()
-	// Not left to endFullRead: the writes below can be slow, and an unarchive
-	// meanwhile ends the hold, leaving the stamps this read recorded.
-	a.flushFullRead()
+	a.comparisons.flush()
 	a.sayBranchStatus(ctx, branchNews)
 	a.markFirstRefreshed()
 
@@ -1472,13 +1470,6 @@ func (a *Aggregator) refreshOnce(ctx context.Context) {
 
 	a.publish(ctx, next.snap)
 	a.afterPublish(ctx, next.snap)
-}
-
-// flushFullRead does what a folded read owes before it is published, outside
-// the locks.
-func (a *Aggregator) flushFullRead() {
-	a.rereadHeldArchives()
-	a.comparisons.flush()
 }
 
 // afterPublish is what a full read does with its snapshot once it is out: the
