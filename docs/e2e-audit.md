@@ -790,6 +790,11 @@ One ticket per group, each doing moves with its own mutation proof:
   tests on the harness of `pipeline-run-output-harness.ts`, with the Settings
   page inside the real layout at the address's hash. A request the spec watched
   with `page.on` is read by a route that falls back to the one that answers.
+- The move of `struck-reference-numbers` and `insights-webhooks-pending`:
+  both specs are deleted whole. Release history is
+  `changelog-struck-references.component.ts`, Main branches rows are
+  `branches-struck-references.component.ts` and Insights' pending read is
+  `insights-pending.component.ts`, which stands in for the layout's read.
 
 ## Mocks match the spec
 

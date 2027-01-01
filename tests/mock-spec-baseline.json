@@ -3476,27 +3476,6 @@
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
     "GET /api/v1/dashboard 200 schema /repos required"
   ],
-  "tests/insights-webhooks-pending.spec.ts": [
-    "GET /api/v1/dashboard 200 schema /autoMerged required",
-    "GET /api/v1/dashboard 200 schema /countsByKind required",
-    "GET /api/v1/dashboard 200 schema /generatedAt required",
-    "GET /api/v1/dashboard 200 schema /hiddenDrafts required",
-    "GET /api/v1/dashboard 200 schema /hiddenDraftsByKind required",
-    "GET /api/v1/dashboard 200 schema /hiddenDraftsByPage required",
-    "GET /api/v1/dashboard 200 schema /hideDependencyDashboard required",
-    "GET /api/v1/dashboard 200 schema /ignoredTitlesSet required",
-    "GET /api/v1/dashboard 200 schema /mainBranches required",
-    "GET /api/v1/dashboard 200 schema /navCounts required",
-    "GET /api/v1/dashboard 200 schema /queuedActions required",
-    "GET /api/v1/dashboard 200 schema /recentlyStarted required",
-    "GET /api/v1/dashboard 200 schema /repos/*/autoUpdateBranch required",
-    "GET /api/v1/dashboard 200 schema /repos/*/canManageWebhooks required",
-    "GET /api/v1/dashboard 200 schema /repos/*/ignored required",
-    "GET /api/v1/dashboard 200 schema /repos/*/ignoredIssues required",
-    "GET /api/v1/dashboard 200 schema /repos/*/ignoredPRs required",
-    "GET /api/v1/dashboard 200 schema /repos/*/rebaseBots required",
-    "GET /api/v1/dashboard 200 schema /repos/*/url required"
-  ],
   "tests/insights-webhooks-read-failure.spec.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
     "GET /api/v1/dashboard 200 schema /countsByKind required",
