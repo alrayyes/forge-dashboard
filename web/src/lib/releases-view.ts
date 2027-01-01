@@ -1,8 +1,8 @@
+import { pillLabel } from '#lib/data/pill-groups.js';
 import type { FilterRow } from './data/filterable-item';
 import {
   matchesFilters,
   parseAddressFilters,
-  pillLabel,
 } from './features/filters/index.js';
 import { isKnownForge } from './forges';
 

@@ -658,6 +658,12 @@ One ticket per group, each doing moves with its own mutation proof:
   height, the forced-colours border, the provider chip's border, the height of the
   phone dialog, a footer drawn on the detail, the X's phone width, and a
   faint Close label (contrast).
+- The move of part of `pr-details-description-scroll`: no component changed.
+  `web/src/lib/features/details/pr-details-description-scroll.component.ts`
+  holds the wide-window tests over the pull requests page. The phone-sheet tests
+  stay in the spec: they pass only with a mock that leaves out `autoUpdate`,
+  which the server always sends. With it the sheet's scroll area holds the
+  Auto-update switch, so the description gets no tab stop of its own.
 - The twenty-eighth to thirtieth moves, from `author-link-focus-ring`,
   `pipeline-dialog-footer` and `pipeline-dialog-name`: all three specs are
   deleted whole, and no component changed.
@@ -679,12 +685,25 @@ One ticket per group, each doing moves with its own mutation proof:
   three rules that drop the author cell, the scrolling body above the footer, its
   safe-area padding, the button's height, border, width and colour, and the
   `aria-labelledby` on the dialog.
+- The move of `row-auto-update-switch`: the spec is deleted whole, and no
+  component changed.
+  `web/src/lib/features/actions/row-auto-update-switch.component.ts` holds its
+  tests on the harness of `pipeline-run-output-harness.ts`, which mounts the
+  pull requests page, and finds a row by its title itself. The board read that
+  follows a save is mocked with the saved choice in it. The app's header and
+  footer are no longer around the page.
 - The move of `linked-pull-request-pipeline`: the spec is deleted whole, and no
   component changed. `web/src/lib/linked-pull-request-pipeline.component.ts`
   holds its tests with their bodies as they were, on the harness of
   `pipeline-run-output-harness.ts`, which now mounts the Issues page and reads
   `useInnerText`. Only the app's header and footer are no longer around the
   page, so the sideways-scroll and axe checks cover the page alone.
+- The move of `redundant-row-fields`: the spec is deleted whole, and no
+  scenario stayed in e2e. `features/rows/redundant-row-fields.component.ts`
+  runs its tests with their bodies as they were, on the same harness, which now
+  takes a `toBeInViewport` ratio. The logo loads as an image, so the image proxy
+  is answered at the browser rather than at `window.fetch`. The app's header and
+  footer are no longer around the page.
 - The move of `pull-request-status-area`: the spec is deleted whole, and no
   component changed. `web/src/lib/pull-request-status-area.component.ts` holds
   its tests with their bodies as they were, on the same harness, and finds a row
@@ -699,6 +718,11 @@ One ticket per group, each doing moves with its own mutation proof:
   `web/src/lib/segment-single-choice.component.ts`, which mounts the real
   pages inside the real layout, and the spec is deleted. Nothing stays in e2e.
   Its mocks now state every field the schema requires.
+- The move of `settings-github-app`: the spec is deleted whole, and no
+  component changed. `web/src/lib/settings-github-app.component.ts` holds its
+  tests on the harness of `pipeline-run-output-harness.ts`, with the Settings
+  page inside the real layout at the address's hash. A request the spec watched
+  with `page.on` is read by a route that falls back to the one that answers.
 
 ## Mocks match the spec
 

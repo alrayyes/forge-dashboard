@@ -15,7 +15,7 @@
   import AuthorAndTimes from "./AuthorAndTimes.svelte";
   import ReleaseDetails from "./ReleaseDetails.svelte";
   import ReviewPill from "./ReviewPill.svelte";
-  import { commentCount } from "./review-pill-tip.js";
+  import { commentCount } from "#lib/ui/review-pill-tip.js";
   import MilestoneChip from "#lib/ui/MilestoneChip.svelte";
   import type { MilestoneCounts } from "#lib/ui/milestone-counts.js";
   import NeedsYouChip from "#lib/NeedsYouChip.svelte";

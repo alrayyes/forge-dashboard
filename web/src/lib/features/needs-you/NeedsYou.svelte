@@ -18,7 +18,11 @@ say.
   import CiPill from "#lib/ui/CiPill.svelte";
   import CiTally from "#lib/ui/CiTally.svelte";
   import ApprovalAsk from "./ApprovalAsk.svelte";
-  import { Approved, ApprovalFlow, sendApprovals } from "./approving.svelte.js";
+  import {
+    Approved,
+    ApprovalFlow,
+    sendApprovals,
+  } from "#lib/data/approving.svelte.js";
   import {
     type Approval,
     approvalTitle,
@@ -28,7 +32,7 @@ say.
     heldRunsOf,
     runNames,
     waitingSince,
-  } from "./approvals.js";
+  } from "#lib/data/approvals.js";
   import FilterToggle from "#lib/ui/FilterToggle.svelte";
   import { missingSentence, type MissingList } from "./missing.js";
   import type { Component } from "svelte";
@@ -48,11 +52,11 @@ say.
   import type { AccessChange } from "./access-changes.js";
   import { lineRefOf } from "./line-ref.js";
   import { type ExpiringAccessToken, expiryWords } from "./access-tokens.js";
-  import { type SecretAlert, SECRET_WORKS } from "./secret-alerts.js";
+  import { type SecretAlert, SECRET_WORKS } from "#lib/data/secret-alerts.js";
   import type { ForgeNotification } from "#lib/forge-notifications.js";
   import type { OfflineRunner } from "./offline-runners.js";
   import type { PushMirror, PushMirrorSyncResult } from "./push-mirrors.js";
-  import type { VulnerabilityReport } from "./vulnerability-reports.js";
+  import type { VulnerabilityReport } from "#lib/data/vulnerability-reports.js";
   import type { FailedDeployment } from "#lib/main-branches-deployed.js";
   import type {
     FailedScheduledRun,

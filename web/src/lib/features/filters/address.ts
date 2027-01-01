@@ -1,13 +1,13 @@
 // The filters a list page's address sets for one visit (#6196). Only known
 // names and values are read; anything else in the address is ignored.
 
+import { PILL_GROUPS } from '#lib/data/pill-groups.js';
+import type { SharedFilterState } from '#lib/data/shared-filter-state.js';
 import { isKnownForge } from '../../forges.js';
 import { joinLabels, parsePick } from '../../label-filter.js';
 import { labelKey } from '../../label-name.js';
 import { NO_MILESTONE } from './milestone-pick.js';
 import { AGE_RANGES } from './offers.js';
-import { PILL_GROUPS } from './pill-groups.js';
-import type { SharedFilterState } from './shared-filter-state.js';
 
 export type AddressFilters = Pick<
   SharedFilterState,

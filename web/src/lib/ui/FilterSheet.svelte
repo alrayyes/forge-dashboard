@@ -1,5 +1,5 @@
 <script lang="ts">
-  import DialogHeader from "#lib/ui/DialogHeader.svelte";
+  import DialogHeader from "./DialogHeader.svelte";
   import ClearFiltersButton from "./ClearFiltersButton.svelte";
   // The phone's Filters sheet (#828): a modal <dialog> pinned to the bottom
   // edge. createFilterSheet moves the page's #filter-controls into the body

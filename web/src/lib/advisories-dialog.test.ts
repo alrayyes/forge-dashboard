@@ -1,5 +1,8 @@
 /// <reference types="bun" />
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import type { CodeScanningAlert } from '#lib/data/code-scanning-alerts.js';
+import type { SecretAlert } from '#lib/data/secret-alerts.js';
+import type { VulnerabilityReport } from '#lib/data/vulnerability-reports.js';
 import {
   type AdvisoryItem,
   type AdvisoryList,
@@ -19,11 +22,6 @@ import {
   summaryOf,
   unreadableText,
 } from './advisories-dialog';
-import type {
-  CodeScanningAlert,
-  SecretAlert,
-  VulnerabilityReport,
-} from './features/needs-you';
 import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
 import { teachShippedForges } from './forges-fixture';
 

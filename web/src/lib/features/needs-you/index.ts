@@ -9,17 +9,6 @@ export {
   type ExpiringAccessToken,
 } from './access-tokens.js';
 export { alertPillText } from './alert-pill.js';
-export { approvedSentence, listed } from './approvals.js';
-export {
-  ApprovalFlow,
-  Approved,
-  sendApprovals,
-} from './approving.svelte.js';
-export {
-  type CodeScanningAlert,
-  codeAlertsOf,
-  createCodeScanningAlerts,
-} from './code-scanning-alerts.js';
 export { type HideItem, hideNeedsYou, unhideNeedsYou } from './hiding.js';
 export { type LineKind, lineRefOf } from './line-ref.js';
 export {
@@ -44,17 +33,6 @@ export {
   syncPushMirrors,
 } from './push-mirrors.js';
 export { createReadOrder } from './read-order.js';
-export {
-  createSecretAlerts,
-  leakedKeyCount,
-  type SecretAlert,
-  secretsOf,
-} from './secret-alerts.js';
-export {
-  createVulnerabilityReports,
-  reportsOf,
-  type VulnerabilityReport,
-} from './vulnerability-reports.js';
 export {
   isWaitingForRunner,
   noRunnerNotice,

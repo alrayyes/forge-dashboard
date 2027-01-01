@@ -1,6 +1,6 @@
+import * as Filters from '#lib/data/pill-groups.js';
 import type { CiFilterStatus } from '#lib/FilterPill.svelte';
 import { forgeIds } from '#lib/forges.js';
-import * as Filters from './pill-groups.js';
 
 // The Forge group's pills: every forge the server reports, with its label
 // (#3978). Dashboard.svelte keeps the list as state, so a forge a read adds

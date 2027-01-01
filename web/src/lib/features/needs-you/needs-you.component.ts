@@ -3,6 +3,8 @@ import { flushSync, mount, unmount } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { afterEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+import type { SecretAlert } from '#lib/data/secret-alerts.js';
+import type { VulnerabilityReport } from '#lib/data/vulnerability-reports.js';
 import {
   registerForgeCapabilities,
   resetForgeCapabilities,
@@ -29,8 +31,6 @@ import {
   type OfflineRunner,
   type PushMirror,
   type PushMirrorSyncResult,
-  type SecretAlert,
-  type VulnerabilityReport,
 } from './index.js';
 import type {
   FailedScheduledRun,

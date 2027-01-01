@@ -8,8 +8,8 @@ came of the last answer. It draws nothing where there is neither.
   import type { HeldRun } from "#lib/approve-run.js";
   import { compareUrl } from "#lib/approve-run.js";
   import { forgeLabelOf } from "#lib/forges.js";
-  import type { ApprovalFlow } from "./approving.svelte.js";
-  import { runNames } from "./approvals.js";
+  import type { ApprovalFlow } from "#lib/data/approving.svelte.js";
+  import { runNames } from "#lib/data/approvals.js";
 
   let {
     flow,

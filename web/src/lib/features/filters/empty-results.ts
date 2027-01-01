@@ -3,8 +3,8 @@
 // names it; each filter set gets its own reset, and nothing here changes a
 // pick by itself.
 
+import { type PillGroup, pillLabel } from '#lib/data/pill-groups.js';
 import type { FilterChip } from './active-filters.js';
-import { type PillGroup, pillLabel } from './pill-groups.js';
 
 export type EmptyCause = {
   // What is set, as the chips say it: "CI Failing".

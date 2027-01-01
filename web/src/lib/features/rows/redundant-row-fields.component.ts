@@ -1,19 +1,102 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { pickedValues, pickOnly, togglePicks } from './label-filter-helper';
-import { routeImage } from './proxied-image';
-import { test } from './server-fixture';
-
 // A row leaves out a field the filters have made the same on every row: the
 // repo with one repo picked, the author with one author picked. Several or
 // none: shown as ever. The forge's mark is never left out (#8382).
 // https://github.com/alrayyes/forge-dashboard/issues/5857
 //
-// Why a browser: the decision is a unit test (row-fields.test.ts). What only a
-// page shows is that the board hands it the rows and the picks, and that the
-// cells really leave the rows.
+// The decision is a unit test (row-fields.test.ts). What only a page shows is
+// that the board hands it the rows and the picks, and that the cells really
+// leave the rows.
+//
+// Moved whole from tests/redundant-row-fields.spec.ts (#5931): the pages only
+// read what a stand-in server answers. The real Dashboard is mounted with the
+// app's styles. The harness gives the test bodies the part of Playwright's API
+// they were written in.
+
+import { afterEach, vi } from 'vitest';
+import { cdp } from 'vitest/browser';
+import capabilities from '../../../../../tests/generated/forge-capabilities.json';
+import {
+  AxeBuilder,
+  expect,
+  type Page,
+  type Route,
+  test,
+} from '../../pipeline-run-output-harness';
+import { fullDashboard } from '../../pull-dashboard-fixture';
+
+// `forge-health-helper` imports Playwright, so the entry is built here.
+const forgeHealth = (forge: 'github' | 'forgejo') => ({
+  forge,
+  reachable: true,
+  repoCount: 1,
+  capabilities: { ...capabilities.forges[forge] },
+});
+
+// `label-filter-helper` imports Playwright too: the parts used here.
+type PickKey = 'repo' | 'author';
+
+const pickButton = (page: Page, key: PickKey) =>
+  page.locator(`#shared-${key}-filter-button`).first();
+
+const pickPanel = (page: Page, key: PickKey) =>
+  page.locator(`#shared-${key}-filter-panel`).first();
+
+const drawn = (el: Element | undefined) =>
+  el?.checkVisibility({ visibilityProperty: true }) ?? false;
+
+// Opens or shuts the control's panel. One that is not drawn is left alone.
+async function setPanel(page: Page, key: PickKey, open: boolean) {
+  const button = pickButton(page, key);
+  if (!drawn(button.all()[0])) return;
+  if ((await button.getAttribute('aria-expanded')) !== String(open))
+    await button.click();
+}
+
+// The saved values that are ticked.
+const pickedValues = (page: Page, key: PickKey) =>
+  pickPanel(page, key)
+    .locator('input:checked')
+    .evaluateAll((boxes) => boxes.map((b) => (b as HTMLInputElement).value));
+
+// Ticks (or unticks) the value.
+async function togglePicks(page: Page, key: PickKey, value: string) {
+  await setPanel(page, key, true);
+  await pickPanel(page, key)
+    .locator(`input[value="${value.toLowerCase()}"]`)
+    .click();
+  await setPanel(page, key, false);
+}
+
+// Leaves exactly this value picked, or nothing for ''.
+async function pickOnly(page: Page, key: PickKey, value: string) {
+  await setPanel(page, key, true);
+  const clear = pickPanel(page, key).locator('.label-filter-clear');
+  if (!(await clear.one()).matches(':disabled')) await clear.click();
+  await setPanel(page, key, false);
+  if (value) await togglePicks(page, key, value);
+}
+
+// The stream never connects, as when the spec aborted it.
+class QuietStream {
+  readyState = 0;
+  addEventListener() {}
+  removeEventListener() {}
+  close() {}
+}
+
+test.beforeEach(async () => {
+  vi.stubGlobal('EventSource', QuietStream);
+  cdp().on('Fetch.requestPaused', serveImage);
+  await cdp().send('Fetch.enable', {
+    patterns: [{ urlPattern: '*/api/v1/images*' }],
+  });
+});
+
+afterEach(async () => {
+  await cdp().send('Fetch.disable');
+  cdp().off('Fetch.requestPaused', serveImage);
+  vi.unstubAllGlobals();
+});
 
 const ago = (minutes: number) =>
   new Date(Date.now() - minutes * 60_000).toISOString();
@@ -31,7 +114,14 @@ const pull = (n: number, at: (typeof WHERE)[number]) => ({
   url: `https://example.com/pull/${n}`,
   draft: false,
   ci: 'success',
-  checks: { passed: 3, running: 0, waiting: 0, failed: 0 },
+  checks: {
+    passed: 3,
+    running: 0,
+    waiting: 0,
+    failed: 0,
+    skipped: 0,
+    unknown: 0,
+  },
   labels: [],
   createdAt: ago(60 + n),
   updatedAt: ago(n),
@@ -48,13 +138,58 @@ const issue = (n: number, at: (typeof WHERE)[number]) => ({
   labels: [],
   createdAt: ago(60 + n),
   updatedAt: ago(n),
+  authorAvatarUrl: '',
+  authorUrl: '',
+  housekeeping: false,
+  milestone: null,
   linkedPullRequests: [],
+  referencedByPullRequests: [],
+  mentionedByPullRequests: [],
+  shippedIn: [],
 });
 
 const LOGO = 'https://repository-images.githubusercontent.com/1/logo';
-const IMAGE = Buffer.from(
+const IMAGE = btoa(
   '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="32"><rect width="64" height="32" fill="#2c7a4b"/></svg>',
 );
+
+// An <img> does not go through fetch, so the image proxy is answered at the
+// browser. As tests/proxied-image.ts matches it: the logo's address, on the
+// forge of a row.
+async function serveImage({
+  requestId,
+  request,
+}: {
+  requestId: string;
+  request: { url: string };
+}) {
+  const asked = new URL(request.url).searchParams;
+  if (
+    asked.get('url') === LOGO &&
+    ['github', 'forgejo'].includes(asked.get('forge') ?? '')
+  )
+    await cdp().send('Fetch.fulfillRequest', {
+      requestId,
+      responseCode: 200,
+      responseHeaders: [{ name: 'Content-Type', value: 'image/svg+xml' }],
+      body: IMAGE,
+    });
+  else await cdp().send('Fetch.continueRequest', { requestId });
+}
+
+// The mocked read, around the rows a test lists.
+const snapshot = (
+  forges: string[],
+  pullRequests: (Parameters<typeof fullDashboard>[0][number] & {
+    kind?: string;
+  })[],
+  rest: Record<string, unknown> = {},
+) =>
+  JSON.stringify({
+    ...fullDashboard(pullRequests),
+    forges: forges.map((f) => forgeHealth(f as 'github' | 'forgejo')),
+    ...rest,
+  });
 
 async function open(
   page: Page,
@@ -63,29 +198,14 @@ async function open(
   withLogos = false,
 ) {
   const rows = WHERE.filter((at) => forges.includes(at.forge));
-  if (withLogos)
-    for (const forge of ['github', 'forgejo'])
-      await routeImage(
-        page,
-        LOGO,
-        (route: Route) =>
-          route.fulfill({
-            status: 200,
-            contentType: 'image/svg+xml',
-            body: IMAGE,
-          }),
-        forge,
-      );
-  await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(
-        dashboardBody({
-          generatedAt: new Date().toISOString(),
-          forges: forges.map((f) => forgeHealth(f as 'github' | 'forgejo')),
-          pullRequests: rows.map((at, i) => pull(i + 1, at)),
+      body: snapshot(
+        forges,
+        rows.map((at, i) => pull(i + 1, at)),
+        {
           issues: rows.map((at, i) => issue(i + 1, at)),
           openIssueCount: rows.length,
           repos: withLogos
@@ -105,8 +225,7 @@ async function open(
                 rebaseBotsOwn: false,
               }))
             : [],
-          hiddenDrafts: 0,
-        }),
+        },
       ),
     }),
   );
@@ -373,21 +492,13 @@ test('/bots: rows of one forge keep the mark, on a phone too', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(
-        dashboardBody({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github'), forgeHealth('forgejo')],
-          pullRequests: [{ ...pull(1, WHERE[0]), kind: 'dependency' }],
-          issues: [],
-          openIssueCount: 0,
-          repos: [],
-          hiddenDrafts: 0,
-        }),
+      body: snapshot(
+        ['github', 'forgejo'],
+        [{ ...pull(1, WHERE[0]), kind: 'dependency' }],
       ),
     }),
   );

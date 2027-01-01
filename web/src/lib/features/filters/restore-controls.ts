@@ -3,9 +3,10 @@
 // selects populated from what's on screen. Runs after the first item set: a
 // later refresh must never repeat it, or it would stomp the title filter back
 // to its lowercase canonical form over whatever case is being typed.
+
+import type { SharedFilterState } from '#lib/data/shared-filter-state.js';
 import { setOn } from '#lib/ui/toggle-state.js';
 import { FILTER_CONTROLS } from './bar-dom.js';
-import type { SharedFilterState } from './shared-filter-state.js';
 
 type Control = HTMLInputElement | HTMLSelectElement;
 

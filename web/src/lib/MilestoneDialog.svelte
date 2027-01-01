@@ -40,17 +40,14 @@
   import { createMilestoneFollow } from "#lib/milestone-follow.js";
   import { goToSignIn } from "#lib/data/sign-in.js";
   import { retryRestartRead } from "#lib/features/forge-health/read-retry.js";
-  import { UPDATING_MESSAGE } from "#lib/features/forge-health/updating.js";
+  import { UPDATING_MESSAGE } from "#lib/data/updating.js";
   import { POPUP_CANDIDATES } from "#lib/address-focus.js";
   import { drawnFallback, focusFirstDrawn } from "#lib/ui/dom.js";
-  import {
-    createRowCells,
-    relativeTime,
-    whenWritten,
-  } from "#lib/features/rows/index.js";
+  import { createRowCells, relativeTime } from "#lib/features/rows/index.js";
+  import { whenWritten } from "#lib/ui/review-pill-tip.js";
   import ExternalLinkIcon from "#lib/ExternalLinkIcon.svelte";
   import ForgeMark from "#lib/ForgeMark.svelte";
-  import StateIcon from "#lib/features/rows/StateIcon.svelte";
+  import StateIcon from "#lib/ui/StateIcon.svelte";
   import ListSkeleton from "#lib/ListSkeleton.svelte";
   import MilestoneDescription from "#lib/MilestoneDescription.svelte";
   import {

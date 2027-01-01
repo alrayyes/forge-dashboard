@@ -20,10 +20,8 @@ opened it.
 <script lang="ts">
   import { onDestroy } from "svelte";
   import ExternalLinkIcon from "#lib/ExternalLinkIcon.svelte";
-  import {
-    retryRestartRead,
-    UPDATING_MESSAGE,
-  } from "#lib/features/forge-health/index.js";
+  import { retryRestartRead } from "#lib/features/forge-health/index.js";
+  import { UPDATING_MESSAGE } from "#lib/data/updating.js";
   import ForgeMark from "#lib/ForgeMark.svelte";
   import { forgeLabelOf } from "#lib/forges.js";
   import { goToSignIn } from "#lib/data/sign-in.js";

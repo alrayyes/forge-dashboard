@@ -21,7 +21,7 @@ between it and its neighbours: it would become text there.
     activityWord,
     authorParts,
     type Dated,
-  } from "./activity.js";
+  } from "#lib/data/activity.js";
   import { ALL_FIELDS, type RowFields } from "./row-fields.js";
 
   interface Props {

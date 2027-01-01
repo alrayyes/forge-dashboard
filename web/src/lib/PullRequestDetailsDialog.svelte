@@ -135,7 +135,7 @@
   import { lineCommentsNote } from "#lib/line-comments-note.js";
   import { rateLimitResetText } from "#lib/rate-limit.js";
   import { retryRestartRead } from "#lib/features/forge-health/read-retry.js";
-  import { UPDATING_MESSAGE } from "#lib/features/forge-health/updating.js";
+  import { UPDATING_MESSAGE } from "#lib/data/updating.js";
   import type { Retyped, Schema } from "#lib/data/api.js";
 
   // An error the server explained, as opposed to a network or chunk failure.

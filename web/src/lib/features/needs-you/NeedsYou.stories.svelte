@@ -7,14 +7,14 @@
   import NeedsYou from "./NeedsYou.svelte";
   import type { PushMirror } from "./push-mirrors.js";
   import type { OfflineRunner } from "./offline-runners.js";
-  import type { SecretAlert } from "./secret-alerts.js";
+  import type { SecretAlert } from "#lib/data/secret-alerts.js";
   import type { FailedDeployment } from "#lib/main-branches-deployed.js";
   import type {
     FailedScheduledRun,
     InactiveSchedule,
     MissedRun,
   } from "./main-branches-scheduled.js";
-  import type { VulnerabilityReport } from "./vulnerability-reports.js";
+  import type { VulnerabilityReport } from "#lib/data/vulnerability-reports.js";
   import type { MainBranch } from "#lib/main-branches.js";
   import type { PullRequest } from "#lib/main-branch-stream.js";
 

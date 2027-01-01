@@ -56,14 +56,11 @@
   import { parsePick } from "#lib/label-filter.js";
   import ForgeMark from "#lib/ForgeMark.svelte";
   import { forgeIds, forgeLabelOf } from "#lib/forges.js";
-  import {
-    ClearFiltersButton,
-    createFilterSheet,
-    createSearchPause,
-    FilterSheet,
-    forgeChoice,
-    HeldPicks,
-  } from "#lib/features/filters/index.js";
+  import { createSearchPause, HeldPicks } from "#lib/features/filters/index.js";
+  import ClearFiltersButton from "#lib/ui/ClearFiltersButton.svelte";
+  import { createFilterSheet } from "#lib/ui/filter-sheet.js";
+  import FilterSheet from "#lib/ui/FilterSheet.svelte";
+  import { forgeChoice } from "#lib/data/shared-choice.js";
   import FilterGroup from "#lib/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
   import FilterToggle from "#lib/ui/FilterToggle.svelte";

@@ -7,6 +7,7 @@
 // (#6994).
 
 import type { DashboardStore } from '#lib/data/dashboard-store.svelte.js';
+import { UPDATING_LOCK } from '#lib/data/updating.js';
 import type { Forge, IssueItem, PullRequestItem } from '#lib/data/wire.js';
 import {
   createActionFeedback,
@@ -15,7 +16,6 @@ import {
   postAutoUpdateRetry,
   refreshCountdown,
 } from '#lib/features/actions/index.js';
-import { UPDATING_LOCK } from '#lib/features/forge-health/index.js';
 import type { RevealOutcome } from '#lib/feedback-ui.js';
 
 export type ActionFeedbackPage = {
