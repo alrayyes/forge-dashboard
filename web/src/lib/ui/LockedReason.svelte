@@ -9,7 +9,7 @@ note, this is not drawn at all. No whitespace between the parts, as in the
 board's.
 -->
 <script lang="ts">
-  import InfoButton from "#lib/InfoButton.svelte";
+  import InfoButton from "#lib/ui/InfoButton.svelte";
 
   let { id, name, reason }: { id: string; name: string; reason: string } =
     $props();

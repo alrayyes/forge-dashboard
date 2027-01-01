@@ -39,7 +39,7 @@
   } from "#lib/data/vulnerability-reports.js";
   import { forgeNotices } from "#lib/forge-notices.svelte.js";
   import { KindFilter } from "#lib/features/filters/index.js";
-  import { catchItemLinks, type ForgeItem } from "#lib/in-app-links.js";
+  import { catchItemLinks, type ForgeItem } from "#lib/ui/in-app-links.js";
   import { PullRequestDetailsDialog } from "#lib/dialogs/index.js";
   import { detailsCache, detailsKey } from "#lib/details-cache.js";
   import { cachedKind, referenceTitle } from "#lib/features/changelog/index.js";
@@ -78,7 +78,7 @@
     type NoticeTarget,
   } from "#lib/features/notifications/index.js";
   import { relativeTime } from "#lib/features/rows/index.js";
-  import ListSkeleton from "#lib/ListSkeleton.svelte";
+  import ListSkeleton from "#lib/ui/ListSkeleton.svelte";
   import ReadFailureAlert from "#lib/ReadFailureAlert.svelte";
 
   // The lists the server can name as unread, in the order it names them, and

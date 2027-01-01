@@ -28,7 +28,7 @@ stack group's look, without the steps. The button only asks: it sends
 
 <script lang="ts" generics="M extends SameTitleMember">
   import type { Snippet } from "svelte";
-  import InfoButton from "#lib/InfoButton.svelte";
+  import InfoButton from "#lib/ui/InfoButton.svelte";
   import { mergeBlocker, sameTitleSummary } from "#lib/same-title.js";
   import CiPill from "#lib/ui/CiPill.svelte";
 

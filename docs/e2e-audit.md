@@ -688,7 +688,7 @@ One ticket per group, each doing moves with its own mutation proof:
 
 - The twenty-fourth move, from `branches-skeleton-contrast`: `ListSkeleton`
   already had stories, so no component changed.
-  `web/src/lib/ListSkeleton.component.ts` draws it in the app's `board` and
+  `web/src/lib/ui/ListSkeleton.component.ts` draws it in the app's `board` and
   `list-region` under the app's styles and holds what the spec read: every
   colour a bar takes across the shimmer clears 1.03:1 against the board in both
   themes, and so does the plain fill, plus an axe run in each theme. Every list

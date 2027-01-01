@@ -7,24 +7,24 @@ rows; the page owns the filters' saved copy, the live control and the read.
 -->
 <script lang="ts">
   import { type Snippet, untrack } from "svelte";
-  import { wireClearBox } from "#lib/clear-box.js";
-  import ExternalLinkIcon from "#lib/ExternalLinkIcon.svelte";
+  import { wireClearBox } from "#lib/ui/clear-box.js";
+  import ExternalLinkIcon from "#lib/ui/ExternalLinkIcon.svelte";
   import EmptyResults from "#lib/ui/EmptyResults.svelte";
   import { choiceGroup } from "#lib/data/shared-choice.js";
   import { createFilterSheet } from "#lib/ui/filter-sheet.js";
   import FilterSheet from "#lib/ui/FilterSheet.svelte";
   import SearchActions from "#lib/ui/SearchActions.svelte";
   import SortSelect from "#lib/ui/SortSelect.svelte";
-  import FilterGroup from "#lib/FilterGroup.svelte";
+  import FilterGroup from "#lib/ui/FilterGroup.svelte";
   import FilterPill, { type CiFilterStatus } from "#lib/FilterPill.svelte";
   import ForgeMark from "#lib/ForgeMark.svelte";
   import { forgeLabelOf } from "#lib/forges.js";
-  import ListSkeleton from "#lib/ListSkeleton.svelte";
+  import ListSkeleton from "#lib/ui/ListSkeleton.svelte";
   import type { CausedForges } from "#lib/live-control.js";
   import ReadFailureAlert from "#lib/ReadFailureAlert.svelte";
   import SectionHeader from "#lib/SectionHeader.svelte";
   import { formatDateTime, tickingNow } from "#lib/time.svelte.js";
-  import { focusTitleSearchOnSlash } from "#lib/title-search-shortcut.js";
+  import { focusTitleSearchOnSlash } from "#lib/ui/title-search-shortcut.js";
   import ActivityDate from "#lib/ui/ActivityDate.svelte";
   import CiPill from "#lib/ui/CiPill.svelte";
   import RefChip from "#lib/ui/RefChip.svelte";

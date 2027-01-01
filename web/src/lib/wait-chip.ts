@@ -15,7 +15,7 @@
 
 import { EARLIER_DATA_LABEL } from './earlier-data';
 import { forgeLabelOf } from './forges';
-import { tipDismiss } from './tip-dismiss';
+import { tipDismiss } from './ui/tip-dismiss';
 
 // What an armed row's chip reads (#4971).
 const ARMED_WORD = 'Auto-merge on';

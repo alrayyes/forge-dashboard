@@ -1,7 +1,7 @@
 // A search box answers each letter at once and filters after a short pause in
 // typing (#8710): filtering a large board takes long enough to hold letters up.
 
-import { DURATION } from '#lib/motion.js';
+import { DURATION } from '#lib/ui/motion.js';
 
 type After = (run: () => void, ms: number) => () => void;
 

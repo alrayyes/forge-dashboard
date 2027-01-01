@@ -2,7 +2,7 @@
   // One row of pills that narrows a list by kind, with the phone's Filters
   // sheet and the way back. The list owns what is picked and passes this in
   // from the page, since a feature imports no other feature (#8875).
-  import FilterGroup from "#lib/FilterGroup.svelte";
+  import FilterGroup from "#lib/ui/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
   import ClearFiltersButton from "#lib/ui/ClearFiltersButton.svelte";
   import { createFilterSheet } from "#lib/ui/filter-sheet.js";

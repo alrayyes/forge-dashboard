@@ -1,5 +1,5 @@
 import { flushSync } from 'svelte';
-import { focusFallback } from '#lib/address-focus.js';
+import { focusFallback } from '#lib/ui/address-focus.js';
 
 // The page's own code reads and measures straight after it says something, so
 // what Svelte has waiting is drawn now. A fault in that is reported, and does

@@ -1,8 +1,8 @@
 import { flushSync } from 'svelte';
 import { afterEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
-import { fitMarkedCuts } from '#lib/fit-marked-cuts.js';
-import { createTitleHover } from '#lib/title-hover.js';
+import { fitMarkedCuts } from '#lib/ui/fit-marked-cuts.js';
+import { createTitleHover } from '#lib/ui/title-hover.js';
 import { createRowCells, type IssuePart } from './index.js';
 
 // A search marks what matched on the Issues list, and in a milestone's group

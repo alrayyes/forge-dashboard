@@ -16,7 +16,7 @@ import { dialogAxe } from './dialogs/dialog-axe';
 import { createRowCells, relativeTime } from './features/rows/index.js';
 import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
 import { linkedRow } from './linked-pull-requests.js';
-import { createTitleHover } from './title-hover.js';
+import { createTitleHover } from './ui/title-hover.js';
 
 // The milestone dialog: what it reads, what it says in each state, and what a
 // row in it draws, with the app's own styles. The page that hands it a

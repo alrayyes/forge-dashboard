@@ -1,7 +1,7 @@
 import axe from 'axe-core';
 import { afterEach, expect, test } from 'vitest';
-import { cues } from '#lib/motion.js';
-import { createTitleHover } from '#lib/title-hover.js';
+import { cues } from '#lib/ui/motion.js';
+import { createTitleHover } from '#lib/ui/title-hover.js';
 import { markChanges, markLanded } from './change-cue.js';
 import { createRowCells } from './index.js';
 import { pullRow } from './pull-row-fixture.js';

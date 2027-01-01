@@ -6,7 +6,7 @@
   import type { Schema } from "#lib/data/api.js";
   import { dashboardRead } from "#lib/dashboard-read.svelte.js";
   import ForgeMark from "#lib/ForgeMark.svelte";
-  import LoadingRows from "#lib/LoadingRows.svelte";
+  import LoadingRows from "#lib/ui/LoadingRows.svelte";
   import { skippedAvatarLead } from "./avatar-skipped.js";
   import { awaitsApproval } from "./setup.js";
   import ForgejoConnection from "./ForgejoConnection.svelte";

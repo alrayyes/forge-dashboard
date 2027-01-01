@@ -16,7 +16,7 @@ its look is global.
 <script lang="ts" generics="M extends StackHeaderMember">
   import type { Snippet } from "svelte";
   import { itemKey } from "#lib/filters.js";
-  import InfoButton from "#lib/InfoButton.svelte";
+  import InfoButton from "#lib/ui/InfoButton.svelte";
   import CiPill from "#lib/ui/CiPill.svelte";
   import { stackHeader, stepOf } from "./stack-header.js";
 

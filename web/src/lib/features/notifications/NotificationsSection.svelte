@@ -8,7 +8,7 @@ a test passes in.
 -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import LoadingRows from "../../LoadingRows.svelte";
+  import LoadingRows from "../../ui/LoadingRows.svelte";
   import Switch from "../../ui/Switch.svelte";
   import { goToSignIn } from "../../data/sign-in.js";
   import { browserDeps, pushSupported } from "./browser-deps.js";
