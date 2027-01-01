@@ -1,9 +1,13 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { countFields, navCountsFor } from './nav-counts-helper';
-import { test } from './server-fixture';
+import { vi } from 'vitest';
+import { fullPullRequest } from '../../../tests/full-rows-helper';
+import {
+  AxeBuilder,
+  expect,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+import { fullDashboard } from './pull-dashboard-fixture';
 
 // https://github.com/alrayyes/forge-dashboard/issues/4789
 //
@@ -14,6 +18,19 @@ import { test } from './server-fixture';
 // the chip, the comment pill and the buttons, which took the title track's width, and
 // the chip's text broke at every letter in what was left. Larger text makes
 // every rem track wider, so the same row is drawn at each width and text size.
+//
+// Moved whole from tests/label-chip-one-line.spec.ts (#5931): the Bots view
+// only reads what a stand-in server answers. The real Dashboard is mounted with
+// the app's styles. The harness gives the test bodies the part of Playwright's
+// API they were written in.
+
+// The stream never connects, as when the spec aborted it.
+class QuietStream {
+  readyState = 0;
+  addEventListener() {}
+  removeEventListener() {}
+  close() {}
+}
 
 const LABELS = [
   { name: 'dependencies', color: 'ededed' },
@@ -69,28 +86,21 @@ function makePR(number: number, overrides: Record<string, unknown> = {}) {
   };
 }
 
-function mockDashboard(page: Page, pullRequests: unknown[]) {
+function mockDashboard(page: Page, pullRequests: ReturnType<typeof makePR>[]) {
   return page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify(
-        dashboardBody({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests,
-          issues: [],
-          openIssueCount: 0,
-          ...countFields(navCountsFor(pullRequests, 0)),
-        }),
+        fullDashboard(pullRequests.map((row) => fullPullRequest(row))),
       ),
     }),
   );
 }
 
 test.describe('Label chips stay on one line (#4789)', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
+  test.beforeEach(async () => {
+    vi.stubGlobal('EventSource', QuietStream);
   });
 
   // Text size is the root font size, and the tracks are in rem, so each one
@@ -118,20 +128,9 @@ test.describe('Label chips stay on one line (#4789)', () => {
       await page.emulateMedia({ colorScheme: scheme });
       await page.setViewportSize({ width, height: 1080 });
       await mockDashboard(page, [makePR(1)]);
-      await page.addInitScript((c) => {
-        const put = () => {
-          if (!document.head) return false;
-          const el = document.createElement('style');
-          el.textContent = c;
-          document.head.appendChild(el);
-          return true;
-        };
-        if (put()) return;
-        const watch = new MutationObserver(() => {
-          if (put()) watch.disconnect();
-        });
-        watch.observe(document, { childList: true, subtree: true });
-      }, `html { font-size: ${text}% !important; }`);
+      await page.addStyleTag({
+        content: `html { font-size: ${text}% !important; }`,
+      });
       await page.goto('/bots.html');
       const row = page.locator('#pr-rows > .row').first();
       await expect(row).toBeVisible();
