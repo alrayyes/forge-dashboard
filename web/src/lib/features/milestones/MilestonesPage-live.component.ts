@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import { body, json, LIST, ready } from '../../milestones-page-fixture';
 import MilestonesPage from './MilestonesPage.svelte';
-import { body, json, LIST, ready } from './milestones-page-fixture';
 
 // When the Milestones page reads the list again (#9141): when the stream says
 // so, and on a timer only for a forge that can't push every change.

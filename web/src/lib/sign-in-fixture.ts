@@ -1,6 +1,6 @@
 // The forges a login-page test has the server offer. Named here, where forge
 // names are allowed, so the page's own tests don't carry them.
-import type { Schema } from '../../data/api.js';
+import type { Schema } from './data/api.js';
 
 export const first = {
   forge: 'github',

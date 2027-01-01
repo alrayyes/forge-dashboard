@@ -9,17 +9,17 @@ import {
   settleDashboardRead,
 } from '../../lib/dashboard-read.svelte.js';
 import {
+  registerForgeCapabilities,
+  resetForgeCapabilities,
+} from '../../lib/forges';
+import { teachShippedForges } from '../../lib/forges-fixture';
+import {
   body,
   counts,
   LIST,
   ready,
   server,
-} from '../../lib/features/milestones';
-import {
-  registerForgeCapabilities,
-  resetForgeCapabilities,
-} from '../../lib/forges';
-import { teachShippedForges } from '../../lib/forges-fixture';
+} from '../../lib/milestones-page-fixture';
 import Branches from './+page.svelte';
 import Insights from './insights/+page.svelte';
 

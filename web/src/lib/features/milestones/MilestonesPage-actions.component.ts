@@ -6,8 +6,8 @@ import { settled } from '../../animations-settled';
 import { CONFIRM_GUARD_MS } from '../../confirm-arm';
 import { AXE_TAGS } from '../../dialog-axe';
 import '../../../style.css';
+import { body, counts, json, LIST, ready } from '../../milestones-page-fixture';
 import MilestonesPage from './MilestonesPage.svelte';
-import { body, counts, json, LIST, ready } from './milestones-page-fixture';
 
 // Closing and reopening a milestone from the page (#9042).
 

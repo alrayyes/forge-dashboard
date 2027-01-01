@@ -5,7 +5,6 @@ import {
   registerForgeCapabilities,
   resetForgeCapabilities,
 } from '../../forges';
-import MilestonesPage from './MilestonesPage.svelte';
 import {
   body,
   counts as figures,
@@ -14,7 +13,8 @@ import {
   listAnswer,
   ready,
   server,
-} from './milestones-page-fixture';
+} from '../../milestones-page-fixture';
+import MilestonesPage from './MilestonesPage.svelte';
 
 // What the Milestones page does (#8259). How it looks is in
 // MilestonesPage-look.component.ts.

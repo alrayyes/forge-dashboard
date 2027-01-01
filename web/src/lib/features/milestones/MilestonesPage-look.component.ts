@@ -3,8 +3,8 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { AXE_TAGS } from '../../dialog-axe';
+import { body, LIST, ready, server } from '../../milestones-page-fixture';
 import MilestonesPage from './MilestonesPage.svelte';
-import { body, LIST, ready, server } from './milestones-page-fixture';
 
 // How the Milestones page looks with the app's styles (#8259): axe finds
 // nothing in either scheme, nothing scrolls sideways, and every control is 44px
