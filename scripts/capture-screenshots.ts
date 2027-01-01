@@ -49,9 +49,9 @@ import {
 } from '../tests/settings-body-helper';
 import { addVirtualAuthenticator } from '../tests/webauthn-helper';
 import { compactBody } from '../web/src/lib/closed-compact-fixture';
+import type { SetupFacts } from '../web/src/lib/features/connections/setup';
 import type { ListedMilestone } from '../web/src/lib/milestones-view';
 import { release, body as releasesBody } from '../web/src/lib/releases-fixture';
-import type { SetupFacts } from '../web/src/lib/setup';
 
 const BASE_URL = process.env.BASE_URL || 'http://localhost:8080';
 const OUT_DIR =

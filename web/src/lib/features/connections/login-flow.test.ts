@@ -8,7 +8,7 @@ import {
   loginFailureTracker,
   registrationFailure,
   setupCodeFailure,
-} from './login-flow';
+} from './login-flow.js';
 
 describe('loginFailure', () => {
   test('a 404 while registration is open sends the visitor to register', () => {

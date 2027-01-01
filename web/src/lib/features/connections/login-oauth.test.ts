@@ -5,7 +5,7 @@ import {
   fetchSignInForges,
   forgeSignInProblem,
   signInErrorMessage,
-} from './login-oauth';
+} from './login-oauth.js';
 
 const forges = [{ forge: 'github', label: 'GitHub', icon: 'github' }];
 

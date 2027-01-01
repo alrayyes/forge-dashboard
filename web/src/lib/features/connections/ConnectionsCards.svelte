@@ -7,8 +7,8 @@
   import { dashboardRead } from "#lib/dashboard-read.svelte.js";
   import ForgeMark from "#lib/ForgeMark.svelte";
   import LoadingRows from "#lib/LoadingRows.svelte";
-  import { skippedAvatarLead } from "#lib/avatar-skipped.js";
-  import { awaitsApproval } from "#lib/setup.js";
+  import { skippedAvatarLead } from "./avatar-skipped.js";
+  import { awaitsApproval } from "./setup.js";
   import ForgejoConnection from "./ForgejoConnection.svelte";
   import GitHubConnection from "./GitHubConnection.svelte";
   import type { SignInReturn } from "./return.js";

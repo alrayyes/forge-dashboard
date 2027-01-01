@@ -1,4 +1,4 @@
-import type { Schema, Unchecked } from './data/api.js';
+import type { Schema, Unchecked } from '#lib/data/api.js';
 
 /** An error from the auth API that keeps the HTTP status it came with. */
 export class ApiError extends Error {

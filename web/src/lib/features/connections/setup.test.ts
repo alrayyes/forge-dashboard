@@ -16,7 +16,7 @@ import {
   setupErrorMessage,
   setupInstallUrl,
   UNKNOWN_ERROR_MESSAGE,
-} from './setup';
+} from './setup.js';
 
 // What the page derives from the server's facts (#4026). The server never says
 // which step is current or whether Continue is open; these tests pin that.

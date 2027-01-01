@@ -1,20 +1,12 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
+  import Footer from "#lib/Footer.svelte";
   import {
     assertionCredentialToJSON,
     creationCredentialToJSON,
     prepareCreationOptions,
     prepareRequestOptions,
-  } from "#lib/webauthn.js";
-  import Footer from "#lib/Footer.svelte";
-  import ForgeSignInButtons from "#lib/ForgeSignInButtons.svelte";
-  import {
-    expiredNotice,
-    leaveSignIn,
-    returnPageName,
-    returnPath,
-  } from "#lib/data/sign-in.js";
-  import {
+    ForgeSignInButtons,
     ApiError,
     checkRegistration,
     failedRequest,
@@ -22,15 +14,20 @@
     registrationFailure,
     setupCodeFailure,
     type Registration,
-  } from "#lib/login-flow.js";
-  import {
     beginForgeSignIn,
     fetchSignInForges,
     forgeSignInProblem,
     signInErrorMessage,
     type SignInForge,
-  } from "#lib/login-oauth.js";
-  import { SETUP_FORGES, SETUP_LABELS } from "#lib/setup.js";
+    SETUP_FORGES,
+    SETUP_LABELS,
+  } from "#lib/features/connections/index.js";
+  import {
+    expiredNotice,
+    leaveSignIn,
+    returnPageName,
+    returnPath,
+  } from "#lib/data/sign-in.js";
 
   // The passkey mark: Material Symbols "passkey", outlined (Apache-2.0),
   // vendored so nothing is fetched. Drawn on a 960px grid.

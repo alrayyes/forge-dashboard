@@ -1,7 +1,7 @@
 // The Forgejo avatar hosts the server skipped (#3683). The server only says
 // which hosts; this decides whether to show a note and how to word it.
 
-import type { Unchecked } from './data/api.js';
+import type { Unchecked } from '#lib/data/api.js';
 
 // The list as the server sends it: strings only, trimmed, no blanks, no
 // repeats. A server that doesn't send it yet means nothing is skipped.

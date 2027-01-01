@@ -3,16 +3,16 @@
 // page asks it only what it must know (is anything unsaved, is a write under
 // way). It sits here, not on the page, because it names the forges (#6997).
 import { tick } from 'svelte';
-import { skippedAvatarHosts } from '#lib/avatar-skipped.js';
 import type { Schema } from '#lib/data/api.js';
 import { goToSignIn } from '#lib/data/sign-in.js';
 import { exceptTyped } from '#lib/except-typed.js';
 import type { SettingsGroupId } from '#lib/settings-groups.js';
-import { listedInstallations, readSetupFacts } from '#lib/setup.js';
+import { skippedAvatarHosts } from './avatar-skipped.js';
 import { follow } from './disconnect.js';
 import type { SignInReturn } from './return.js';
 import { parseSignInReturn } from './return.js';
 import type SignInCheck from './SignInCheck.svelte';
+import { listedInstallations, readSetupFacts } from './setup.js';
 import { warnForgejoChoices } from './state.js';
 
 type SettingsResponse = Schema<'SettingsResponse'>;
