@@ -29,7 +29,6 @@ const singleUserSpecs = [
   '**/page-tops.spec.ts',
   '**/page-landmarks.spec.ts',
   '**/ci-pill-tap-opens.spec.ts',
-  '**/checks-incomplete-pill.spec.ts',
   '**/rechecking-pill.spec.ts',
   '**/pills-axe.spec.ts',
   '**/pill-groups-combine.spec.ts',

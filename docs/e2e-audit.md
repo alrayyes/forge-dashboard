@@ -745,6 +745,11 @@ One ticket per group, each doing moves with its own mutation proof:
   three rules that drop the author cell, the scrolling body above the footer, its
   safe-area padding, the button's height, border, width and colour, and the
   `aria-labelledby` on the dialog.
+- The move of `checks-incomplete-pill`: the spec is deleted whole, and no
+  component changed. `web/src/lib/checks-incomplete-pill.component.ts` holds
+  its tests on the harness of `pipeline-run-output-harness.ts`, which mounts
+  the real page, and sets the desktop and phone sizes with `setViewportSize`.
+  The app's header and footer are no longer around the page.
 - The move of `main-branch-snapshot-runs` and `main-branches-stream`: both specs
   are deleted and their seven tests are in
   `web/src/lib/branches-page-snapshot.component.ts`, which mounts the Main
