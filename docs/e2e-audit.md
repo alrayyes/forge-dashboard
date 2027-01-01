@@ -616,6 +616,14 @@ One ticket per group, each doing moves with its own mutation proof:
   file was refreshed from a green `main` run, which gave all of them and the
   specs added since an entry. Only specs newer than that run are missing, and
   the next refresh adds them).
+- A later move, of four specs on the Releases, Bots, Deployments and Main
+  branches pages: `releases-rows`, `behind-chip`, `deployment-run-checks` and
+  `pill-prefetch` are deleted. Each has a component test of the same name in
+  `web/src/lib`, which mounts the page over a stubbed API. `releases-rows` got
+  its own file rather than joining `ReleasesBoard-look`, as these are the
+  waiting pull request rows. The tests keep their widths, themes, forced colours
+  and axe runs. `pill-prefetch` also moves the pointer away before each
+  Main branches load, since one browser page serves the whole file.
 - A later move, of four specs on the Settings page:
   `settings-field-buttons-inside`, `settings-save-gap` and
   `repositories-filter-box-fit` are deleted, and `repositories-table-reflow` is
@@ -795,6 +803,13 @@ One ticket per group, each doing moves with its own mutation proof:
   `changelog-struck-references.component.ts`, Main branches rows are
   `branches-struck-references.component.ts` and Insights' pending read is
   `insights-pending.component.ts`, which stands in for the layout's read.
+- The move of the six Settings, Repositories list specs
+  (`settings-repositories*.spec.ts` bar the offered filters): 92.7 seconds
+  recorded in e2e. They only ever asked a mocked server, so they are
+  `web/src/lib/settings-repositories*.component.ts`, on the harness of
+  `pipeline-run-output-harness.ts`, with what they share in
+  `settings-repositories-harness.ts`. A reload mounts the page again over the
+  stand-in server. The app's header is no longer around the page.
 
 ## Mocks match the spec
 

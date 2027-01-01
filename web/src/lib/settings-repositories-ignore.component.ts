@@ -1,12 +1,19 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { test } from './server-fixture';
-
 // Ignore on a repo row flips in place, like Auto-update and Rebase bots: the
 // row stays where it is and says what is ignored in words. The separate
 // "Ignored (N)" list is gone; Ignored is a filter on the same list.
-// https://github.com/alrayyes/forge-dashboard/issues/4854
+// Moved from tests/settings-repositories-ignore.spec.ts (#5931). Ticket #4854.
+
+import {
+  AxeBuilder,
+  expect,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+import {
+  dashboardBody,
+  openRepositories,
+} from './settings-repositories-harness';
 
 const repo = (name: string, extra: Record<string, unknown> = {}) => ({
   forge: 'github',
@@ -32,9 +39,6 @@ async function open(
 ) {
   await page.setViewportSize({ width, height: 800 });
   await page.emulateMedia({ colorScheme: scheme });
-  await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
-    route.abort(),
-  );
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       status: 200,
@@ -50,8 +54,8 @@ async function open(
       ),
     }),
   );
-  await page.goto('/settings.html#repositories');
-  await page.locator('#repositories-rows tr').first().waitFor();
+  await openRepositories();
+  await expect(page.locator('#repositories-rows tr').first()).toBeVisible();
 }
 
 async function axe(page: Page) {
@@ -69,10 +73,13 @@ for (const scheme of ['light', 'dark'] as const) {
       }) => {
         await open(page, width, scheme, [repo('a'), repo('b'), repo('c')]);
         const posts: string[] = [];
-        await page.route('**/api/v1/repos/{ignore,unignore}', (route) => {
-          posts.push(new URL(route.request().url()).pathname);
-          return route.fulfill({ status: 204 });
-        });
+        await page.route(
+          (url) => /\/api\/v1\/repos\/(ignore|unignore)$/.test(url.pathname),
+          (route) => {
+            posts.push(new URL(route.request().url()).pathname);
+            return route.fulfill({ status: 204 });
+          },
+        );
         const rows = page.locator('#repositories-rows tr');
         const select = page.getByRole('combobox', { name: 'Ignore owner/b' });
         const gap = async () =>
@@ -216,7 +223,7 @@ for (const scheme of ['light', 'dark'] as const) {
           .getByRole('combobox', { name: 'Ignore owner/a' })
           .selectOption('prs');
         await expect(rows).toHaveCount(2);
-        await page.reload();
+        await openRepositories();
         await expect(rows).toHaveText([/owner\/b/]);
       });
 
@@ -268,8 +275,9 @@ for (const width of [390, 768, 1280]) {
     await open(page, width, 'light', rows);
     // A window taller than the page, so nothing can scroll.
     await page.setViewportSize({ width, height: 2000 });
-    await page.route('**/api/v1/repos/{ignore,unignore}', (route) =>
-      route.fulfill({ status: 204 }),
+    await page.route(
+      (url) => /\/api\/v1\/repos\/(ignore|unignore)$/.test(url.pathname),
+      (route) => route.fulfill({ status: 204 }),
     );
     await page
       .getByRole('radiogroup', { name: 'Ignored' })
