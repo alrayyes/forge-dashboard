@@ -1,16 +1,27 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { type Fixture, outputFor } from './allowed-actions-stand-in';
-import allowedActions from './generated/allowed-actions.json';
-import { fullDashboard } from './server-fields-helper';
-import { test } from './server-fixture';
-
 // The row's Auto-update switch (#5886): beside Auto-merge on a row whose CI is
 // running, right of it on the same line, with a fixed name and its state in
 // aria-checked. A behind row has Update branch instead. A running row whose
 // forge allows Merge while checks run has the switch left of Merge (#7714).
-// Dummy data only.
+// Dummy data only. The pull requests page over a stand-in server.
+//
+// Moved from tests/row-auto-update-switch.spec.ts (#5931). The harness gives the
+// test bodies the part of Playwright's API they were written in.
 // https://github.com/alrayyes/forge-dashboard/issues/5886
+
+import {
+  AxeBuilder,
+  expect,
+  Locator,
+  type Page,
+  type Route,
+  test,
+} from '#lib/pipeline-run-output-harness.js';
+import { fullDashboard } from '#lib/pull-dashboard-fixture.js';
+import {
+  type Fixture,
+  outputFor,
+} from '../../../../../tests/allowed-actions-stand-in';
+import allowedActions from '../../../../../tests/generated/allowed-actions.json';
 
 const WIDTHS = [1280, 390] as const;
 const FOLLOWS_REPO = { enabled: false, source: 'repo', unavailable: null };
@@ -106,8 +117,36 @@ async function open(page: Page, width: number) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(
-        fullDashboard(ROWS as Parameters<typeof fullDashboard>[0]),
+      body: JSON.stringify(fullDashboard(ROWS)),
+    }),
+  );
+  // A save is answered, and the board read that follows it carries the choice,
+  // as the server's would.
+  const chosen = new Map<number, boolean>();
+  await page.route('**/api/v1/pull-requests/auto-update', (route: Route) => {
+    const { number, enabled } = route.request().postDataJSON() as {
+      number: number;
+      enabled: boolean;
+    };
+    chosen.set(number, enabled);
+    return route.fulfill({ status: 204 });
+  });
+  await page.route('**/api/v1/dashboard/refresh*', (route: Route) =>
+    route.fulfill({
+      json: fullDashboard(
+        ROWS.map((row) => {
+          const enabled = chosen.get(row.number);
+          return enabled === undefined
+            ? row
+            : {
+                ...row,
+                autoUpdate: {
+                  enabled,
+                  source: 'pullRequest',
+                  unavailable: null,
+                },
+              };
+        }),
       ),
     }),
   );
@@ -115,12 +154,20 @@ async function open(page: Page, width: number) {
   await expect(page.locator('#pr-rows > .row')).toHaveCount(ROWS.length);
 }
 
-const rowOf = (page: Page, title: string) =>
-  page.locator('#pr-rows > .row', {
-    has: page.locator('.title-text', {
-      hasText: new RegExp(`^(#\\d+\\s*)?${title}$`),
-    }),
-  });
+// The row with this title. The harness has no `has` option, so the title is
+// read from each row here.
+const rowOf = (_page: Page, title: string) =>
+  new Locator(
+    () =>
+      [...document.querySelectorAll('#pr-rows > .row')].filter((row) =>
+        new RegExp(`^(#\\d+\\s*)?${title}$`).test(
+          (row.querySelector('.title-text')?.textContent ?? '')
+            .replace(/\s+/g, ' ')
+            .trim(),
+        ),
+      ),
+    `row "${title}"`,
+  );
 
 for (const width of WIDTHS) {
   test.describe(`Auto-update switch at ${width}px`, () => {
@@ -202,7 +249,7 @@ for (const width of WIDTHS) {
       const sent: unknown[] = [];
       await page.route('**/api/v1/pull-requests/auto-update', (route) => {
         sent.push(route.request().postDataJSON());
-        return route.fulfill({ status: 204 });
+        return route.fallback();
       });
       const row = rowOf(page, 'Running with Merge');
       const update = row.getByRole('switch', { name: 'Auto-update' });
@@ -244,10 +291,10 @@ for (const width of WIDTHS) {
       // Over every row: never both.
       for (let i = 0; i < ROWS.length; i++) {
         const row = page.locator('#pr-rows > .row').nth(i);
-        const switches = await row
+        const switches = row
           .getByRole('switch', { name: 'Auto-update' })
-          .count();
-        const chips = await row.getByText(/^Auto-update (on|off)$/).count();
+          .all().length;
+        const chips = row.getByText(/^Auto-update (on|off)$/).all().length;
         expect(switches > 0 && chips > 0, `row ${i}`).toBe(false);
       }
     });
@@ -271,7 +318,7 @@ for (const width of WIDTHS) {
       const sent: unknown[] = [];
       await page.route('**/api/v1/pull-requests/auto-update', (route) => {
         sent.push(route.request().postDataJSON());
-        return route.fulfill({ status: 204 });
+        return route.fallback();
       });
       const update = rowOf(page, 'Running').getByRole('switch', {
         name: 'Auto-update',
