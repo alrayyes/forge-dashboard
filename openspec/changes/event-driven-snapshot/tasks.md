@@ -107,17 +107,15 @@ each; their specs are written when the ticket starts.
       push into a fact with the branch's new tip, and each tip is compared with
       the next complete read and counted, against pull requests' base commits
       too. Once proven, on a count each, a push marks the pull requests with the
-      branch as head or as base doubtful. The recorded pushes (#8234) differ
-      from the read on the `commit` field, so the kind is not proven and a push
-      still has its rows read. The differences left are classified in
-      `docs/design/webhooks.md` (#8310): none is allowed, and both forges have
-      some, so no tip is proven. Forgejo's counts start over (#8234), as theirs
-      were made by older rules. Showing a pushed tip was dropped by the owner's
-      decision of 2026-12-29 (#8234). A repeated push, or one that follows the push just before the one
+      branch as head or as base doubtful. Earlier records had differences,
+      classified in `docs/design/webhooks.md` (#8310). Forgejo's counts started
+      over (#8234), as theirs were made by older rules, and the record read on
+      2027-01-01 has no push difference on either forge. Showing a pushed tip
+      was dropped by the owner's decision of 2026-12-29 (#8234). A repeated push, or one that follows the push just before the one
       compared, is not compared again, so a delivery counts once. A push two
       or more back is taken as new, and so is a branch made again at an
       earlier commit.
-- [ ] 7.4 Releases, advisories, rules and repositories (#5254, after #5250 and
+- [x] 7.4 Releases, advisories, rules and repositories (#5254, after #5250 and
       #5249). Done: every event reaches its rows, and a GitHub release's tag is
       compared with the next complete read and counted, and so is a Dependabot
       alert's severity, and so is a branch protection rule's up-to-date
@@ -127,8 +125,10 @@ each; their specs are written when the ticket starts.
       shown on the main branch row from its delivery and not read. Done
       (#8234): recorded deliveries of alerts, rules, rulesets and repository
       changes are read by test, and a ruleset's up-to-date requirement is
-      counted as its own kind. Left: let the live record prove each of them, and
-      show each once it does.
+      counted as its own kind. Nothing is left to write: the gate shows each
+      kind by itself once a forge's record proves it. On 2027-01-01 GitHub's
+      alerts had one severity difference, and no repository or ruleset
+      delivery had been compared, so those keep the refresh path.
 
 ## 8. Fetch and refresh less
 

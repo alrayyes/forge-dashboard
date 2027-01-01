@@ -171,8 +171,9 @@ One Go binary serves all of it. `web/` builds to static files that
   is shown only if it is the one release waiting for its repository and not in
   doubt (two at one time, or deleted since), and no earlier than the one shown
   before. It is held for a day, so a read begun before the delivery can't take
-  it back; a read begun after decides. Pushes are not applied: their tips
-  differed from the read's often enough that the kind is not proven. Alerts,
+  it back; a read begun after decides. A push sets no commit on any row, as
+  showing a pushed tip was dropped: once proven, it marks the pull requests of
+  its branch as being rechecked and has them read. Alerts,
   protection rules, rulesets and repository changes are counted too, and until
   the record proves one of them it only marks rows and has them read.
   A ruleset delivery carries the whole ruleset, but it is one of several things

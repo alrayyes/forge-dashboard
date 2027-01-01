@@ -449,6 +449,10 @@ Newer pushes that land between a delivery and its read, and whose own
 deliveries arrive later, are taken back and so appear in no count. How often
 that happened is not recorded.
 
+On 2027-01-01 the record since 2026-12-20 showed no push difference: 4182
+agreed on GitHub and 793 on Forgejo. That count is of every push. The report
+leaves out the head and base counts that marking rests on.
+
 Those Forgejo differences were counted by rules that have since changed, so
 Forgejo's push counts, head and base counts included, start from zero with the
 release that says so (`forgeComparisonRevisions`). GitHub's stand: its
