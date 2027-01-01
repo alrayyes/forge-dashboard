@@ -272,12 +272,16 @@ back until its author approves or their review is dismissed. A request no newer
 than the pull request's last verdict is not shown, where the forge states the
 time. An approval sets nothing: it says there is an approval, not what the
 decision now is. A review that only comments, a dismissed or edited review, a
-review thread
+resolved thread
 and a comment never mark.
 A thread opened again (GitHub only) is compared with the next complete read: the
-pull request should have at least one open thread. It is counted on its own and
-shows nothing. A thread resolved before that read takes the comparison back, as
-it may be the same one.
+pull request should have at least one open thread. It is counted on its own. A
+thread resolved before that read takes the comparison back, as it may be the
+same one. Once twenty have agreed, with none that differed, a reopened thread
+marks its pull request as being rechecked, and a row that counts no open thread
+counts one from the delivery, until a thread is resolved or a read begun after
+the delivery says otherwise. Only a person reopening a thread sends one, so the
+record can take a long while.
 A new comment on an issue is also compared with the next complete read of its
 repository: the issue should be listed as updated no earlier than the comment.
 That comparison is counted on its own, apart from comments on pull requests, and

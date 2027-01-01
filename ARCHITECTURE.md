@@ -92,10 +92,13 @@ One Go binary serves all of it. `web/` builds to static files that
   a request delivered late or again is not shown over it. A Forgejo review
   states no time, so those are taken in the order they arrive. An approval sets
   nothing on the row, since it doesn't state the decision. A review
-  without a verdict (a comment-only review, a dismissal, an edit, a review
+  without a verdict (a comment-only review, a dismissal, an edit, a resolved
   thread) and a comment mark nothing. A thread opened again is compared with
   the open threads the next complete read counts, which should be at least one,
-  under its own count; a thread resolved before then takes it back. A new
+  under its own count; a thread resolved before then takes it back. Once that
+  count is proven, a reopened thread marks the pull request, and a row that
+  counts no open thread counts one from the delivery
+  (`internal/dashboard/fact_thread_shown.go`), never more. A new
   comment on an issue is compared the same way, with the update time the next
   complete read lists for that issue: it should be no earlier than the comment
   (`internal/dashboard/fact_issue_comment.go`). The number says whether a
