@@ -333,16 +333,19 @@ severity or requirement a read is compared with SHALL, once the record proves
 its kind reliable for its forge, mark the rows it reaches as being rechecked
 and have them fetched: the repository's main branch row for a release or an
 advisory, the pull requests on the rule's base for a rule. It SHALL NOT set
-any other value of those rows. A kind not proven SHALL be shown nowhere, and
+any other value of those rows, except that a published release which is the one
+kept for its repository, and not in doubt, SHALL be shown on the main branch
+row from the delivery, and those rows SHALL NOT be fetched for it. A kind not proven SHALL be shown nowhere, and
 the delivery SHALL fetch what it fetched before. A fact that states nothing
 compared, such as a draft, a closed alert or a wildcard rule, SHALL mark
 nothing. A kind is proven on twenty agreeing comparisons and none that differed.
 
 #### Scenario: Proven release
 
-- **WHEN** a proven release fact arrives
-- **THEN** the main branch row says it is being rechecked, its latest release
-  stays as read and the branch is fetched
+- **WHEN** a proven published release arrives, the one kept for its repository
+  and not in doubt
+- **THEN** the main branch row shows it as the latest release and nothing is
+  fetched for it
 
 #### Scenario: Not yet proven
 

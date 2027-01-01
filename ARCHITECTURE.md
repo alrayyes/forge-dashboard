@@ -174,8 +174,9 @@ One Go binary serves all of it. `web/` builds to static files that
   it back; a read begun after decides. A push sets no commit on any row, as
   showing a pushed tip was dropped: once proven, it marks the pull requests of
   its branch as being rechecked and has them read. Alerts,
-  protection rules, rulesets and repository changes are counted too, and until
-  the record proves one of them it only marks rows and has them read.
+  protection rules, rulesets and repository changes are counted too. A kind the
+  record hasn't proven changes and marks nothing; a proven alert, rule or ruleset
+  marks rows as being rechecked and has them read.
   A ruleset delivery carries the whole ruleset, but it is one of several things
   that can require an up-to-date branch. So it states only that requirement, for
   the branches it names outright, and is counted as a kind of its own

@@ -125,10 +125,14 @@ each; their specs are written when the ticket starts.
       shown on the main branch row from its delivery and not read. Done
       (#8234): recorded deliveries of alerts, rules, rulesets and repository
       changes are read by test, and a ruleset's up-to-date requirement is
-      counted as its own kind. Nothing is left to write: the gate shows each
-      kind by itself once a forge's record proves it. On 2027-01-01 GitHub's
-      alerts had one severity difference, and no repository or ruleset
-      delivery had been compared, so those keep the refresh path.
+      counted as its own kind. What proof does, per kind and forge: a published
+      release is shown on the main branch row; an alert, a branch protection
+      rule or a ruleset only marks rows as being rechecked and has them read; a
+      change to private changes the repository's row, and a change to public
+      never does, by design; an archive takes the repository off the board
+      (#8234). On 2027-01-01 GitHub's alerts had one severity difference, and no
+      repository, archive or ruleset delivery had been compared, so those keep
+      the refresh path.
 
 ## 8. Fetch and refresh less
 
