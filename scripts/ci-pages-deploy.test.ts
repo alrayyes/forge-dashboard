@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 // Guards the `pages` job's deploy steps in ci.yml (#4705): a per-attempt
@@ -9,6 +10,7 @@ type Step = {
   id?: string;
   uses?: string;
   if?: string;
+  shell?: string;
   run?: string;
   'continue-on-error'?: boolean;
   with?: Record<string, string>;
@@ -80,5 +82,59 @@ describe('pages job deploy', () => {
     expect(steps.indexOf(coverage as Step)).toBeGreaterThan(
       steps.indexOf(deploys.at(-1) as Step),
     );
+  });
+});
+
+// A re-run of an older run would put its older pages over newer ones (#9390).
+describe('pages job on a re-run', () => {
+  const guard = steps.find((s) => s.id === 'age');
+
+  // Runs the step's script with a stand-in `git` that reports main's head.
+  const stale = (attempt: number, head: string) => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'pages-age-'));
+    const output = path.join(dir, 'output');
+    writeFileSync(output, '');
+    writeFileSync(
+      path.join(dir, 'git'),
+      `#!/bin/sh\nprintf '%s\\trefs/heads/main\\n' ${head}\n`,
+      { mode: 0o755 },
+    );
+    const run = Bun.spawnSync(
+      ['bash', '-eo', 'pipefail', '-c', guard?.run ?? 'false'],
+      {
+        env: {
+          PATH: `${dir}:${process.env.PATH}`,
+          GITHUB_OUTPUT: output,
+          GITHUB_RUN_ATTEMPT: String(attempt),
+          GITHUB_SHA: 'aaa',
+        },
+      },
+    );
+    const written = readFileSync(output, 'utf8');
+    rmSync(dir, { recursive: true });
+    expect(run.exitCode).toBe(0);
+    return written.trim();
+  };
+
+  test('a first attempt deploys, whatever landed since', () => {
+    expect(stale(1, 'bbb')).toBe('stale=false');
+  });
+
+  test("a re-run of main's head deploys", () => {
+    expect(stale(2, 'aaa')).toBe('stale=false');
+  });
+
+  test('a re-run of an older commit does not deploy', () => {
+    expect(stale(2, 'bbb')).toBe('stale=true');
+  });
+
+  test('the deploy and its live check are skipped when stale', () => {
+    for (const step of [deploys[0], coverage]) {
+      expect(step?.if).toBe("steps.age.outputs.stale != 'true'");
+    }
+  });
+
+  test('a failed read of main fails the step, not the guard', () => {
+    expect(guard?.shell).toBe('bash');
   });
 });
