@@ -274,12 +274,10 @@ section-header.spec.ts,16.201,4,3,A,,4.1
 service-status.spec.ts,16.647,9,7,A,web/src/lib/service-status.test.ts,3.7
 settings-connect.spec.ts,3.32,2,1,A,,1.7
 settings-control-border.spec.ts,3.074,2,2,A,,0.0
-settings-counts-after-save.spec.ts,13.395,6,2,C,,8.9
 settings-field-errors.spec.ts,1.171,3,2,B,,0.4
 settings-github-app-create.spec.ts,5.841,3,3,A,,0.0
 settings-github-app-replace.spec.ts,3.8,2,2,A,,0.0
 settings-groups.spec.ts,41.229,9,7,A,web/src/lib/settings-groups.test.ts,9.2
-settings-ignore-counts.spec.ts,4.144,8,2,C,,3.1
 settings-leave.spec.ts,1.192,2,0,C,web/src/lib/settings-leave.test.ts,1.2
 settings-mcp-help.spec.ts,11.13,3,2,A,,3.7
 settings-repositories-clear-filters.spec.ts,10.776,4,4,A,,0.0
