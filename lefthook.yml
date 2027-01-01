@@ -439,7 +439,7 @@ pre-push:
 
           - name: dashboard size
             glob:
-              - "web/src/lib/Dashboard.svelte"
+              - "web/src/lib/page/Dashboard.svelte"
               - "scripts/check-dashboard-size.ts"
             run: bun run lint:dashboard-size
 

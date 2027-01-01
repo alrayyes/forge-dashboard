@@ -1,0 +1,1187 @@
+<script lang="ts">
+  // The dashboard is four pages sharing one script: pull requests at "/pull-requests",
+  // issues at "/issues" (#827), release pull requests at "/releases" (#1107)
+  // and Dependabot and Renovate's at "/bots" (#1192). Each view renders only
+  // its own board and controls; every id the script looks up that the other
+  // view lacks is already null-guarded. The releases and bots views are the
+  // pull request board over one kind of pull request.
+  let { view, releasesBoard: ReleasesBoard }: DashboardProps = $props();
+  // The kind of pull request a view lists, or null for the pull request page,
+  // which lists the rest.
+  const viewKind = $derived(
+    view === "releases" ? "release" : view === "bots" ? "dependency" : null,
+  );
+  const pullsView = $derived(view !== "issues");
+  // State, so a forge a read adds draws its pill; the script's own pill wiring
+  // is told through pillsDrawn once the markup has caught up.
+  let forgePills = $state(forgePillList());
+  let pillClick: (button: HTMLButtonElement) => void = () => {};
+  let pillsDrawn: () => void = () => {};
+  // Redraws the Releases page's open release pull requests, once they're made.
+  let releasesRedraw: () => void = () => {};
+  function refreshForgePills() {
+    const next = forgePillList();
+    if (JSON.stringify(next) === JSON.stringify(forgePills)) return;
+    forgePills = next;
+    tick().then(() => pillsDrawn());
+  }
+  // What the loading line names on this view (#3602).
+  const loadingSubject = $derived(
+    view === "issues"
+      ? "issues"
+      : view === "bots"
+        ? "bot pull requests"
+        : view === "releases"
+          ? "release pull requests"
+          : "pull requests",
+  );
+
+  import { type ComponentProps, onMount, tick } from "svelte";
+  import SectionHeader, { sectionHeading } from "#lib/SectionHeader.svelte";
+  import { wireActionFeedback } from "#lib/page/wire-action-feedback.js";
+  import { wireBanners } from "#lib/page/wire-banners.js";
+  import { wireBoardHolds } from "#lib/page/wire-board-holds.js";
+  import { wireBoardRows } from "#lib/page/wire-board-rows.js";
+  import { wireBoardReads } from "#lib/page/wire-board-reads.js";
+  import { wirePageClock } from "#lib/page/wire-page-clock.js";
+  import { stopPageInOrder } from "#lib/page/wire-teardown-steps.js";
+  import { createBoardState } from "#lib/page/wire-boards.js";
+  import { createSnapshotWiring } from "#lib/page/wire-snapshot-adapters.js";
+  import { wireSnapshotPage } from "#lib/page/wire-snapshot-page.js";
+  import { createDialogHooks } from "#lib/page/wire-dialog-hooks.js";
+  import { wireRowCells } from "#lib/page/wire-row-cells.js";
+  import {
+    wireActionRefusal,
+    wireDialogHandlers,
+  } from "#lib/page/wire-dialog-handlers.js";
+  import { createPageTeardown } from "#lib/page/page-teardown.js";
+  import { createDetailsPage } from "#lib/page/wire-details-adapters.js";
+  import { wireDetailsDialog } from "#lib/page/wire-details-dialog.js";
+  import { wireBulkQueueChecks } from "#lib/page/wire-bulk-queue-checks.js";
+  import { wirePullChoices } from "#lib/page/wire-pull-choices.js";
+  import { wirePullActions } from "#lib/page/wire-pull-actions.js";
+  import { wireRowChips } from "#lib/page/wire-row-chips.js";
+  import { createRowsBoardsPage } from "#lib/page/wire-rows-adapters.js";
+  import { wireRowsFiltersBoards } from "#lib/page/wire-rows-filters-boards.js";
+  import { createFilterSurfacePage } from "#lib/page/wire-filter-adapters.js";
+  import { wireFilterSurface } from "#lib/page/wire-filter-surface.js";
+  import { DashboardStore } from "#lib/data/dashboard-store.svelte.js";
+  import { PullRequestDetailsDialog } from "#lib/dialogs/index.js";
+  import { fitArmedChips } from "#lib/page/armed-chip-fit.js";
+  import { lazyPipelineDialog } from "#lib/lazy-pipeline-dialog.svelte.js";
+  import {
+    BulkButtons,
+    BulkDialogs,
+    createBulkActions,
+  } from "#lib/features/bulk-actions/index.js";
+  import EmptyResults from "#lib/ui/EmptyResults.svelte";
+  import {
+    ActiveFilters,
+    createEmptyBoard,
+    AutoMergeSegment,
+    ListSegments,
+    NeedsSegment,
+    DateFilters,
+    type FilterChip,
+    HeldPicks,
+    SearchRow,
+    forgePillList,
+    CI_PILL_STATUS,
+  } from "#lib/features/filters/index.js";
+  import FilterSheet from "#lib/ui/FilterSheet.svelte";
+  import FilterGroup from "#lib/FilterGroup.svelte";
+  import FilterPill from "#lib/FilterPill.svelte";
+
+  import ListHeaderControls from "#lib/page/ListHeaderControls.svelte";
+  import ListPagination from "#lib/page/ListPagination.svelte";
+  import type { DashboardProps } from "#lib/page/dashboard-props.js";
+  import IssueHiddenCount from "#lib/page/IssueHiddenCount.svelte";
+  import LiveControl from "#lib/LiveControl.svelte";
+  import { createConnection } from "#lib/connection.svelte.js";
+  import * as Filters from "#lib/filters.js";
+  import { pageDescription } from "#lib/forge-copy.js";
+  import { keptSnapshot } from "#lib/kept-snapshot.svelte.js";
+
+  import { firstRefreshLoading } from "#lib/first-refresh.js";
+  import { firstRefresh } from "#lib/first-refresh.svelte.js";
+  import {
+    EarlierDataNotice,
+    ErrorBanner,
+    ForgeHealthBar,
+    HealthBanners,
+  } from "#lib/features/forge-health/index.js";
+  import FirstRefreshStatus from "#lib/FirstRefreshStatus.svelte";
+  import ListSkeleton from "#lib/ListSkeleton.svelte";
+
+  import { findAction, primaryAction } from "#lib/allowed-actions.js";
+
+  import {
+    relativeTime,
+    onePage,
+    dedupeRetryButtons,
+    createKeepPlace,
+  } from "#lib/features/rows/index.js";
+  import ListPager from "#lib/ui/ListPager.svelte";
+  import type { HeldPick } from "#lib/filters.js";
+  import {
+    HiddenPanel,
+    HiddenPulls,
+    HiddenToggle,
+  } from "#lib/features/hidden-pulls/index.js";
+  import { createIdScope } from "#lib/page/id-scope.js";
+  import { rerunBlockedLock } from "#lib/forge-lock.js";
+
+  import type { Schema } from "#lib/data/api.js";
+  import {
+    type PullRequestItem,
+    type IssueItem,
+    type Forge,
+    type DashboardSnapshot,
+  } from "#lib/data/wire.js";
+  import { prKey } from "#lib/data/pull-key.js";
+  import { drawNow, onPhone } from "#lib/ui/dom.js";
+  import FilterToggle from "#lib/ui/FilterToggle.svelte";
+  import {
+    actionRef,
+    detailsContext,
+    readOnlyBecauseRateLimited,
+    retryRefresh,
+  } from "#lib/features/actions/index.js";
+  import {
+    RERUN_HOLD_MS,
+    postRerunChecks,
+  } from "#lib/features/pipeline/index.js";
+  import { QUEUE_VERBS } from "#lib/features/queue/index.js";
+
+  // This page now lives under (app) and inherits (app)/+layout.svelte's
+  // header (brand link, .app-nav, account button) —
+  // its own duplicate copies of that chrome, and the nav.js injection
+  // that used to drive them, were removed when it moved here
+  // (alrayyes/forge-dashboard#645). Its own genuinely page-specific
+  // content (forge health, the refresh button) used to be injected into the layout's <header>
+  // via a Svelte context the layout exposed — that approach didn't work:
+  // SvelteKit's SSR renders a layout's own template (everything before
+  // {@render children()}) in one synchronous top-down pass, before this
+  // page's own script ever runs, so content this page set could never
+  // appear in that earlier part of the layout's output (confirmed
+  // against internal/api/static/index.html post-build). It's plain,
+  // non-landmark markup in this page's own template now instead — see
+  // the .dashboard-toolbar div below, right where the old duplicate
+  // <header> used to sit.
+
+  // The read-only details dialog (#943); a pull request's title button opens it.
+  let detailsDialog = $state<PullRequestDetailsDialog>();
+  const pipeline = lazyPipelineDialog(() => pullsView);
+  let bulkDialogs = $state<BulkDialogs>();
+  let bulkButtons = $state<BulkButtons>();
+  // Made by startDashboard, which knows the rows.
+  let bulk: ReturnType<typeof createBulkActions<PullRequestItem>> | undefined;
+  // The dialog's hooks into the board; connected once the board exists below.
+  const { hooks: dialogHooks, connect: connectDialogHooks } =
+    createDialogHooks();
+
+  // The latest the server said, written by one handler
+  // (data/dashboard-store.svelte.ts). The markup below draws from it.
+  const dashboard = new DashboardStore<Forge, PullRequestItem, IssueItem>();
+  const hiddenPulls = new HiddenPulls();
+  // Whether updates are held, for the live control.
+  let livePaused = $state(false);
+  const connection = createConnection();
+  let togglePause: () => void = () => {};
+  // What each board's page buttons draw, set by its render.
+  const pagers: Record<string, ComponentProps<typeof ListPager>> = $state({
+    pr: onePage,
+    issue: onePage,
+  });
+
+  // The forges the toolbar's health draws and says.
+  let healthForges = $state.raw<Forge[]>([]);
+  let sharedFailure = $state.raw<Schema<"SharedFailure"> | undefined>();
+  // What the banners above the list say; features/forge-health fills it.
+  const banners = new HealthBanners();
+  // The saved picks this page does not offer, said under the filter bar.
+  let heldList = $state.raw<HeldPick[]>([]);
+  // The phone's chips for what is filtered.
+  let shownChips = $state.raw<FilterChip[]>([]);
+  // The message over a list the filters emptied (#6126).
+  const empty = createEmptyBoard(() => view === "issues" && withSettings);
+  // Drops one of them: the board sets it once it has the saved state to change.
+  let clearHeldPick: (pick: HeldPick) => void = () => {};
+  // True until the server says this viewer's first refresh has finished
+  // (#1672): the lists draw a skeleton instead of themselves or an empty state.
+  const loadingFirst = $derived(firstRefreshLoading(firstRefresh));
+
+  // The issue rules the page filters by: its own saved values, except for a
+  // field the settings replace. That one is ignored, not cleared, so it comes
+  // back when the setting is turned off.
+  function withSettings(extra: Record<string, string>): Record<string, string> {
+    if (
+      !dashboard.settingsHideDependencyDashboard &&
+      !dashboard.settingsIgnoreTitles
+    )
+      return extra;
+    return {
+      ...extra,
+      ...(dashboard.settingsHideDependencyDashboard
+        ? { hideDependencyDashboard: "1" }
+        : {}),
+      ...(dashboard.settingsIgnoreTitles ? { hideTitleRegex: "" } : {}),
+    };
+  }
+
+  onMount(startDashboard);
+
+  // Runs once the page has mounted: it makes each part, hands it what it needs
+  // and returns what stops them all. The parts hold the state and the rules
+  // (#5182).
+  function startDashboard() {
+    const ids = createIdScope({ dialogOpen: () => boardDialog.key() !== null });
+    const { destroyed, leaving, teardown } = createPageTeardown();
+    // holds is made further down, and nothing draws before it is.
+    const { keepPlace, keepFocusAcross } = createKeepPlace((y) =>
+      holds.pointer.scrolledTo(y),
+    );
+    // What the banners are told, the re-enable at a rate limit's reset and the
+    // calm "Updating" banner, in wire-banners.ts.
+    const {
+      renderEarlierData,
+      rateLimitsRead,
+      showError,
+      clearError,
+      stop: stopBanners,
+      updating,
+    } = wireBanners({
+      dashboard,
+      banners,
+      drawNow,
+      destroyed,
+      pulls: () => prShown.items,
+      lockStates: () => locks.stateMaps(),
+      redrawRows: () => renderPRBoard(),
+      read: () => feed.read(true),
+      notify: (notice) => feedback.notify(notice),
+    });
+    // The board's first read, poll, forced refreshes and stream, and the drafts
+    // choice each read carries. Not every request is here: a merge with an
+    // ambiguous outcome posts its own refresh, and the pull request lookup and
+    // the hidden list read for themselves.
+    const reads = wireBoardReads({
+      dashboard,
+      connection,
+      updating,
+      sharedState: () => sharedState,
+      snapshotPage: () => snapshotPage,
+      keepFocusAcross: (draw) => keepFocusAcross(draw),
+      showError: (message, retry) => showError(message, retry),
+    });
+    const feed = reads.feed;
+
+    // The action feedback and the locks, in wire-action-feedback.ts. What is
+    // made further down is read when used.
+    const { feedback, feedbackUI, failAction, locks } = wireActionFeedback({
+      dashboard,
+      ids,
+      feed,
+      updating,
+      reads,
+      showError: (message) => showError(message),
+      boardDialog: () => boardDialog,
+      liveElement: () => detailsDialog?.liveElement() ?? null,
+      reruns: () => reruns,
+      revealRow: (key) => revealRow(key),
+    });
+
+    // The merge state, the row cells, the footer buttons and the two lists, in
+    // wire-row-cells.ts.
+    const {
+      mergeState,
+      mergeBusy,
+      isSettled,
+      titleHover,
+      rowCells,
+      footerButtons,
+      pullList,
+      issueList,
+    } = wireRowCells({ locks, sort: () => sharedState.view.sort });
+
+    const {
+      ciModel,
+      linkedCi,
+      ciPillProps,
+      conflictReasonId,
+      conflictReasonOf,
+      mergeFacts,
+      stoppedFacts,
+      attributeChips,
+      statusModel,
+      stateClaim,
+      claimed,
+      waits,
+      armedChipOf,
+      autoMergeWaitChip,
+      unarmedWaitChip,
+    } = wireRowChips({
+      pipelineLive: () => rowFolds.live(),
+      rowFolds: () => rowFolds.folds,
+      idScope: () => ids.current(),
+      forges: () => dashboard.forges,
+      statusAreaId: (item) => ids.statusAreaId(item),
+      openPipelineDialog: (...of) => pullChecks.open(...of),
+      proactiveActionLockReason: (item) =>
+        locks.proactiveActionLockReason(item),
+      updateRequested: (item) => updateRequested(item),
+      fixRequested: (item) => fixRequested(item),
+      queuedLive: (queued) => queuedCancel.live(queued),
+      checkingLineShown: (item) => waits.checkingLineShown(item),
+      isSettled,
+      ago: relativeTime,
+      hiddenByRateLimit: readOnlyBecauseRateLimited,
+      tipId: ids.waitChipTipId,
+      mergePhase: (pr) => mergeState[prKey(pr)]?.phase,
+      redraw: () => {
+        keepFocusAcross(renderPRBoard);
+        boardDialog.refresh();
+      },
+      cancelOpen: (pr) => cancelOpen(pr),
+      enableOffered: (pr) => rowEnableOffer(pr) !== null,
+    });
+    const { rowWaitOf } = waits;
+
+    // What the dialog reads from the page, in wire-details-adapters.ts. What is
+    // made further down comes in through `late`, read when a callback runs.
+    const { boardDialog, dialogFollow, headerParts, reruns, following } =
+      wireDetailsDialog(
+        createDetailsPage(
+          {
+            dialog: () => detailsDialog,
+            ids,
+            isSettled,
+            footerButtons,
+            feedback,
+            feedbackUI,
+            failAction,
+            locks,
+            reads,
+            mergeState,
+            mergeBusy,
+            ciPillProps,
+            mergeFacts,
+            attributeChips,
+            statusModel,
+            claimed,
+            armedChipOf,
+            linkedCi,
+            keepFocusAcross,
+            dashboard,
+            pullsView,
+            hiddenPulls,
+            search: window.location.search,
+            findAction,
+            primaryAction,
+            dedupeRetryButtons,
+            actionRef,
+            detailsContext,
+            rerunBlockedLock,
+            postRerunChecks,
+            holdMs: RERUN_HOLD_MS,
+            queueVerbs: QUEUE_VERBS,
+            prKey,
+          },
+          () => ({
+            mergeOffer,
+            mergeActionCell,
+            rowUpdateBranchOffer,
+            statusFix,
+            dependabotActionButton,
+            renovateRebaseActionCell,
+            cancelRenovateRebaseCell,
+            dialogOffer,
+            closeActionCell,
+            queueActionCell,
+            queuedCancel,
+            queuedCancelButton,
+            bulkActions,
+            pullChecks,
+            autoUpdate,
+            hideActionCells,
+            renderPRBoard,
+            prRows,
+            prBoard,
+          }),
+        ),
+      );
+    const {
+      followIssueDialog,
+      followReadOnlyPull,
+      followReference,
+      trackedRepo,
+      openIssueDialog,
+      openPullRequestReadOnly,
+      openClosingIssue,
+      openLinkedPullRequest,
+      milestoneOpens,
+    } = following;
+    // An armed confirm in the footer ends on the first Escape, and goes with the
+    // dialog when it closes.
+    const dialogHandlers = wireDialogHandlers({
+      following,
+      boardDialog,
+      reruns,
+      confirmArm: () => confirmArm,
+      renderPRBoard: () => renderPRBoard(),
+    });
+    connectDialogHooks({
+      following: { ...following, followReference, trackedRepo },
+      handlers: dialogHandlers,
+    });
+
+    // Building a row must not read layout: a read there lays the page out in
+    // the middle of a redraw and moves focus handoffs (filter-pick-panel-focus).
+    // New rows take the placement the last resize measured; the observer below
+    // measures once the list is laid out, before the next paint.
+    const boardState = createBoardState();
+
+    const renderActionRefusal = wireActionRefusal({
+      leaving,
+      feedback,
+      feedbackUI,
+      failAction,
+      locks,
+      mergeState,
+      boardDialog,
+      reads,
+      keepFocusAcross,
+      renderPRBoard: () => renderPRBoard(),
+    });
+
+    // Merge, Close, auto-merge, the status fix, update branch and the
+    // Dependabot and Renovate rebases, in wire-pull-actions.ts. The board, rows,
+    // bulk buttons and choice stores are made further down, so each is read
+    // when it is used.
+    const {
+      mergeOffer,
+      mergeActionCell,
+      autoMergeState,
+      cancelAutoMergeState,
+      rowEnableOffer,
+      rowCancelOffer,
+      cancelOpen,
+      dialogOffer,
+      closeState,
+      confirmArm,
+      rowCloseOffer,
+      closeActionCell,
+      closeStepShown,
+      updateBranchState,
+      updateRequested,
+      doUpdateBranch,
+      updateBranchHidden,
+      rowUpdateBranchOffer,
+      dependabotActionState,
+      doDependabotAction,
+      dependabotCommand,
+      dependabotActionButton,
+      dependabotOffer,
+      renovateRebaseState,
+      cancelRenovateRebaseState,
+      doRenovateRebase,
+      rowRenovateRebase,
+      renovateRebaseActionCell,
+      cancelRenovateRebaseOffer,
+      cancelRenovateRebaseCell,
+      serverRequests,
+      statusFix,
+    } = wirePullActions({
+      locks,
+      feedback,
+      mergeState,
+      signal: leaving.signal,
+      ids,
+      renderActionRefusal,
+      failAction,
+      boardDialog,
+      reads,
+      feed,
+      footerButtons,
+      waits,
+      ciModel,
+      armedChipOf,
+      conflictReasonId,
+      conflictReasonOf,
+      isSettled,
+      heldForReset: (item) => !!queuedCancel.live(item.queued),
+      keepFocusAcross,
+      boardState,
+      prBoard: () => prBoard,
+      prRows: () => prRows,
+      prShown: () => prShown,
+      autoMergeChoice: () => autoMergeChoice,
+      bulkActions: () => bulkActions,
+      placeAllNotes: () => placeAllNotes(),
+      renderPRBoard: () => renderPRBoard(),
+      redrawKeepingFocus: () => keepFocusAcross(renderPRBoard),
+    });
+
+    // Live updates land by themselves: data/row-holds.ts has what is shown, what
+    // waits and what holds it. Here is what the page sees and draws for that,
+    // in wire-board-rows.ts.
+    const { prRows, prShown, issueRows, issueShown } = wireBoardRows({
+      dashboard,
+      feedback,
+      boardDialog,
+      keepFocusAcross,
+      keepPlace,
+      issueList,
+      view: () => view,
+      paused: () => livePaused,
+      sharedState: () => sharedState,
+      prBoard: () => prBoard,
+      issueBoard: () => issueBoard,
+      holds: () => holds,
+      rowFolds: () => rowFolds,
+      announcer: () => announcer,
+      issuePart: (item) => issuePart(item),
+    });
+
+    // The list status, the unlock watch and what holds a list update back, in
+    // wire-board-holds.ts. The shared filters and the boards are made further
+    // down, so each is read when it is used.
+    const { announcer, unlock, holds } = wireBoardHolds({
+      dashboard,
+      signal: leaving.signal,
+      prRows,
+      issueRows,
+      boardDialog,
+      dialogFollow,
+      rowWaitOf,
+      view: () => view,
+      states: () => ({
+        merge: mergeState,
+        close: closeState,
+        updateBranch: updateBranchState,
+        dependabot: dependabotActionState,
+        renovateRebase: renovateRebaseState,
+        cancelRenovateRebase: cancelRenovateRebaseState,
+        autoMerge: autoMergeState,
+        cancelAutoMerge: cancelAutoMergeState,
+      }),
+      details: () => detailsDialog,
+      paused: () => livePaused,
+      titleFilter: () => sharedState.shared.title,
+      suggestTitles: () => offerTitles(),
+      updateChoices: (typing) => updateSharedFilterOptions(typing),
+      renderBoth: () => renderBoth(),
+    });
+
+    // Hiding a row, the automatic update, the auto-merge choice, the board
+    // redraw and the fixes already asked for, in wire-pull-choices.ts. The
+    // board and the shared filters are made further down.
+    const {
+      renderPRBoard,
+      redrawAccepted,
+      autoUpdate,
+      autoMergeChoice,
+      hideActionCells,
+      rebaseRequested,
+      fixRequested,
+    } = wirePullChoices({
+      hiddenPulls,
+      dashboard,
+      reads,
+      feed,
+      prRows,
+      feedback,
+      boardDialog,
+      reruns,
+      ids,
+      locks,
+      keepFocusAcross,
+      openPullRequestReadOnly,
+      isSettled,
+      dependabotActionState,
+      renovateRebaseState,
+      updateRequested,
+      detailsDialog: () => detailsDialog,
+      sharedState: () => sharedState,
+      prBoard: () => prBoard,
+    });
+
+    // ---- bulk actions, queued actions and row checks, in wire-bulk-queue-checks.ts ----
+    const {
+      bulkActions,
+      queuedCancel,
+      queueOffer,
+      queueActionCell,
+      queuedWaitChip,
+      queuedCancelButton,
+      syncQueuedActions,
+      rowFolds,
+      pullChecks,
+    } = wireBulkQueueChecks({
+      feedback,
+      locks,
+      reads,
+      feed,
+      reruns,
+      footerButtons,
+      ciModel,
+      stateClaim,
+      showError,
+      destroyed,
+      keepPlace,
+      keepFocusAcross,
+      holds,
+      issueShown,
+      dashboard,
+      renderPRBoard,
+      redrawAccepted,
+      rebaseRequested,
+      updateBranchState,
+      dependabotActionState,
+      renovateRebaseState,
+      updateRequested,
+      updateBranchHidden,
+      doDependabotAction,
+      doRenovateRebase,
+      doUpdateBranch,
+      bulkButtons: () => bulkButtons,
+      bulkDialogs: () => bulkDialogs,
+      pipeline,
+      view: () => view,
+      livePaused: () => livePaused,
+      prBoard: () => prBoard,
+      issueBoard: () => issueBoard,
+    });
+    bulk = bulkActions;
+    releasesRedraw = renderPRBoard;
+
+    // ---- what the lists draw, the filters both boards share and the boards,
+    // in wire-rows-filters-boards.ts ----
+    const rowsWiring = wireRowsFiltersBoards(
+      createRowsBoardsPage(
+        {
+          boardState,
+          linkedCi,
+          isSettled,
+          mergeActionCell,
+          mergeOffer,
+          armedChipOf,
+          autoMergeWaitChip,
+          queuedWaitChip,
+          unarmedWaitChip,
+          rowCancelOffer,
+          rowEnableOffer,
+          rowWaitOf,
+          rowRenovateRebase,
+          dependabotCommand,
+          dependabotOffer,
+          mergeBusy,
+          rowUpdateBranchOffer,
+          rowCloseOffer,
+          queueOffer,
+          openClosingIssue,
+          openIssueDialog,
+          openLinkedPullRequest,
+          attributeChips,
+          ciPillProps,
+          mergeFacts,
+          statusModel,
+          stoppedFacts,
+          dashboard,
+          mergeState,
+          closeState,
+          rowCells,
+          feedbackUI,
+          milestoneOpens,
+          withSettings,
+          destroyed,
+          reads,
+          feedback,
+          prRows,
+          issueRows,
+          prShown,
+          issueShown,
+          onPhone,
+          fitChips: fitArmedChips,
+          renderPRBoard,
+          renderEarlierData,
+          unlock,
+          pullList,
+          issueList,
+          bulkActions,
+          hiddenPulls,
+          rowFolds,
+          empty,
+          announcer,
+          resume: [() => dashboard.resume(), () => pipeline.dialog?.resume()],
+          setPaused: (paused) => {
+            livePaused = paused;
+          },
+          pager: (idPrefix, pager) => {
+            pagers[idPrefix] = pager;
+          },
+          boardDialog,
+          statusFix,
+          autoUpdate,
+          reruns,
+          cancelRenovateRebaseOffer,
+          closeStepShown,
+          closeActionCell,
+        },
+        () => ({ view, pullsView, loadingSubject, paused: livePaused }),
+        () => ({ chrome, syncAutoMerge, syncRefs }),
+      ),
+    );
+    const {
+      issuePart,
+      placeAllNotes,
+      sharedState,
+      page,
+      picks,
+      offerTitles,
+      updateSharedFilterOptions,
+      boards,
+    } = rowsWiring;
+
+    const { renderBoth, prBoard, issueBoard } = boards;
+    togglePause = boards.togglePause;
+    reads.syncDraftsToggle();
+
+    // The hold release, the filter bar, the Show row reveal and the filter
+    // controls, in wire-filter-surface.ts.
+    const { filterBar, revealRow } = wireFilterSurface(
+      createFilterSurfacePage(
+        rowsWiring,
+        {
+          reads,
+          dashboard,
+          prRows,
+          issueRows,
+          boardState,
+          leaving,
+          empty,
+          drawNow,
+          keepFocusAcross,
+        },
+        () => ({ view, pullsView }),
+        {
+          held: (held) => (heldList = held),
+          chips: (chips) => (shownChips = chips),
+        },
+      ),
+    );
+    const { chrome, syncAutoMerge, syncRefs, stopSlashShortcut } = filterBar;
+    pillClick = filterBar.pillClick;
+    pillsDrawn = filterBar.pillsDrawn;
+    clearHeldPick = chrome.clearHeldPick;
+
+    // The status resource, the once-a-second redraws and the time zone, in
+    // wire-page-clock.ts. The zone's redraw is subscribed here, ahead of the
+    // first snapshot and read: nothing between sets a zone, and it draws nothing
+    // before the first snapshot has landed.
+    const clock = wirePageClock({
+      dashboard,
+      updating,
+      feedbackUI,
+      renderEarlierData,
+      renderPRBoard,
+    });
+
+    // ---- queued actions (#680, #714) ----
+
+    // ---- main fetch/render loop ----
+    // What the page does around each snapshot the store writes, in the order it
+    // asks, in wire-snapshot-page.ts.
+    const snapshotPage = wireSnapshotPage(
+      createSnapshotWiring(
+        rowsWiring,
+        {
+          refreshForgePills,
+          showHealth: (forges, failure) => {
+            healthForges = forges;
+            sharedFailure = failure;
+          },
+          dashboard,
+          updating,
+          reads,
+          feedback,
+          locks,
+          queuedCancel,
+          autoUpdate,
+          autoMergeChoice,
+          hiddenPulls,
+          serverRequests,
+          waits,
+          pullChecks,
+          reruns,
+          prRows,
+          issueRows,
+          following,
+          clearError,
+          rateLimitsRead,
+          syncQueuedActions,
+          cancelRenovateRebaseState,
+          renderPRBoard,
+          keepFocusAcross,
+          followIssueDialog,
+          followReadOnlyPull,
+        },
+        () => ({ viewKind, paused: livePaused, view }),
+      ),
+    );
+
+    // The last page's rows, before the first answer.
+    keptSnapshot.show((data: DashboardSnapshot) =>
+      dashboard.apply(data, snapshotPage),
+    );
+    reads.start();
+
+    return stopPageInOrder(teardown, {
+      following,
+      clock,
+      leavePage: () => Filters.leavePage(page),
+      titleHover,
+      rowCells,
+      footerButtons,
+      headerParts,
+      picks,
+      stopSlashShortcut,
+      holdsPointer: holds.pointer,
+      reads,
+      waits,
+      stopBanners,
+      rowFolds,
+      hiddenPulls,
+    });
+  }
+</script>
+
+{#snippet liveControl()}
+  <LiveControl
+    forges={healthForges}
+    shared={sharedFailure}
+    onretry={retryRefresh}
+    freshness={connection.freshness}
+    paused={livePaused}
+    updatedAt={loadingFirst ? null : dashboard.knownUpdatedAt}
+    kept={keptSnapshot.from !== null}
+    onpause={() => togglePause()}
+  />
+{/snippet}
+
+<!-- The pill groups (#3734): Forge, CI, Merge and Review, each a labelled
+     single-choice group with its own All, combined with AND. Once in the
+     filter bar (class quick-pills) and once in the phone Filters sheet (class
+     sheet-pills), so the two cannot drift apart. The issues page has only
+     Forge. Each group starts hidden until offerPills has run, so the Forge
+     group of a one-forge setup never flashes (#4273, #6171). -->
+{#snippet pillGroups(sheet: boolean)}
+  {#each Filters.PILL_GROUP_NAMES as group (group)}
+    {#if group === "forge" || pullsView}
+      <FilterGroup
+        class={sheet ? "sheet-pills sheet-only" : "quick-pills"}
+        label={Filters.PILL_GROUP_LABELS[group]}
+        id="pill-{sheet ? 'sheet' : 'bar'}-{group}"
+        data-group={group}
+        hidden
+      >
+        <FilterPill
+          class="quick-pill"
+          data-pill="all"
+          pressed={true}
+          onclick={(e) => pillClick(e.currentTarget)}
+        >
+          All
+        </FilterPill>
+        {#if group === "forge"}
+          {#each forgePills as pill (pill.id)}
+            <FilterPill
+              class="quick-pill"
+              {...{ "data-pill": pill.id, forge: pill.id }}
+              pressed={false}
+              count={0}
+              onclick={(e) => pillClick(e.currentTarget)}
+            >
+              {pill.label}
+            </FilterPill>
+          {/each}
+        {:else if group === "ci"}
+          {#each Filters.PILL_GROUPS.ci as pill (pill)}
+            <FilterPill
+              status={CI_PILL_STATUS[pill]}
+              class="quick-pill"
+              data-pill={pill}
+              pressed={false}
+              count={0}
+              onclick={(e) => pillClick(e.currentTarget)}
+            >
+              {Filters.pillLabel(pill)}
+            </FilterPill>
+          {/each}
+        {:else}
+          {#each Filters.PILL_GROUPS[group] as pill (pill)}
+            <FilterPill
+              class="quick-pill"
+              data-pill={pill}
+              pressed={false}
+              count={0}
+              onclick={(e) => pillClick(e.currentTarget)}
+            >
+              {Filters.pillLabel(pill)}
+            </FilterPill>
+          {/each}
+        {/if}
+      </FilterGroup>
+    {/if}
+  {/each}
+{/snippet}
+
+<svelte:head>
+  <title>{sectionHeading(view)} — Forge Board</title>
+  <meta
+    name="description"
+    content={pageDescription(
+      view === "issues" || view === "releases" || view === "bots"
+        ? view
+        : "pulls",
+    )}
+  />
+</svelte:head>
+
+<div class="wrap">
+  <!--
+    This page's own forge-health panel. Plain, non-landmark markup, styled to
+    continue the header above it (.dashboard-toolbar in style.css): injecting
+    it into the layout's <header> broke under SSR (see the script block).
+  -->
+  <div class="dashboard-toolbar">
+    <ForgeHealthBar forges={healthForges} ago={relativeTime} />
+  </div>
+  <EarlierDataNotice forges={banners.notice} ago={relativeTime} />
+  <ErrorBanner error={banners.error} />
+  {#snippet filterBar()}
+    <div
+      class="filter-bar folds"
+      hidden
+      role="search"
+      aria-label={view === "issues" ? "Filter issues" : "Filter pull requests"}
+    >
+      <!-- Search leads (#5870), and stays on phones (#828). -->
+      <SearchRow {view} noun={pullsView ? "pull requests" : "issues"} />
+      <NeedsSegment />
+      {@render pillGroups(false)}
+      {#if pullsView}
+        <AutoMergeSegment />
+      {/if}
+      <ActiveFilters chips={shownChips} />
+      <div class="filter-controls" id="filter-controls">
+        <span class="filter-group-label bar-label" aria-hidden="true">
+          Narrow to
+        </span>
+        <NeedsSegment sheet />
+        {@render pillGroups(true)}
+        {#if pullsView}
+          <AutoMergeSegment sheet />
+          <FilterToggle id="show-drafts-toggle" pressed={false}>
+            Show drafts<span
+              class="drafts-hidden"
+              id="drafts-hidden-count"
+              hidden
+            ></span>
+          </FilterToggle>
+        {/if}
+        <ListSegments pulls={pullsView} issues={view === "issues"} sheet />
+        <!-- Sheet labels (#4611); the bar's one "Narrow to" stands in (#5870). -->
+        {#each [["Repository", "repo"], ["Author", "author"], ["Label", "label"], ["Milestone", "milestone"]] as [name, key] (key)}
+          <div class="sheet-field">
+            <span class="sheet-field-label" aria-hidden="true">{name}</span>
+            <div id="shared-{key}-filter"></div>
+          </div>
+        {/each}
+        <DateFilters />
+      </div>
+      <!-- Last: pills appearing above it move only this segment. -->
+      <ListSegments pulls={pullsView} issues={view === "issues"} />
+      <!-- The region says "N of M" (#5896): the header's line is redrawn. -->
+      <span
+        class="sr-only"
+        id="result-live"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+      ></span>
+    </div>
+
+    <!-- Saved picks not offered here (#1620); always drawn, so lines are heard. -->
+    <HeldPicks picks={heldList} onclear={(pick) => clearHeldPick(pick)} />
+  {/snippet}
+
+  <!-- The phone Filters sheet (#828): controls move in while it's open and
+       back after, so their ids and handlers survive. Releases has its own. -->
+  {#if view !== "releases"}
+    <FilterSheet />
+  {/if}
+
+  <span
+    class="sr-only"
+    id="list-updates-status"
+    role="status"
+    aria-live="polite"
+  ></span>
+
+  {#snippet pullList()}
+    <BulkDialogs bind:this={bulkDialogs} {view} />
+
+    {#if view !== "releases"}
+      <HiddenPanel hidden={hiddenPulls} />
+    {/if}
+
+    <FirstRefreshStatus pending={loadingFirst} subject={loadingSubject} />
+    <div class="list-region" aria-busy={loadingFirst ? "true" : undefined}>
+      {#if loadingFirst}<ListSkeleton />{/if}
+      <div hidden={loadingFirst}>
+        <div id="pr-rows"></div>
+        <p class="empty-state" id="pr-empty" hidden>
+          {view === "releases"
+            ? "No release pull requests are open."
+            : view === "bots"
+              ? "No bot pull requests are open. Nothing to review."
+              : "No open pull requests."}
+        </p>
+        <EmptyResults {...empty.props("pr", view)} />
+        {#if view !== "releases"}
+          <ListPagination prefix="pr" pager={pagers.pr} />
+        {/if}
+      </div>
+    </div>
+  {/snippet}
+
+  {#snippet bulkAndLive()}
+    <BulkButtons
+      bind:this={bulkButtons}
+      {view}
+      onpress={(kind) => bulk?.press(kind)}
+    />
+    {@render liveControl()}
+  {/snippet}
+
+  {#if ReleasesBoard}
+    <ReleasesBoard
+      waitingPending={loadingFirst}
+      ago={relativeTime}
+      paused={livePaused}
+      onfilters={() => releasesRedraw()}
+      waiting={pullList}
+      actions={bulkAndLive}
+    />
+  {:else if pullsView}
+    <section class="board" aria-label="Open pull requests">
+      <SectionHeader heading={sectionHeading(view)}>
+        {#snippet controls()}
+          <ListHeaderControls>
+            <HiddenToggle hidden={hiddenPulls} {view} />
+          </ListHeaderControls>
+          {@render bulkAndLive()}
+        {/snippet}
+      </SectionHeader>
+      {@render filterBar()}
+
+      {@render pullList()}
+    </section>
+  {:else}
+    <section class="board" aria-label="Open issues">
+      <SectionHeader heading={sectionHeading(view)}>
+        {#snippet controls()}
+          <ListHeaderControls>
+            {#if dashboard.issueSettingsKnown}
+              <IssueHiddenCount count={dashboard.settingsHiddenIssues} />
+            {/if}
+          </ListHeaderControls>
+          <FilterToggle
+            id="issue-hide-dependency-dashboard"
+            pressed
+            hidden={!dashboard.issueSettingsKnown ||
+              dashboard.settingsHideDependencyDashboard}
+          >
+            Hide Dependency Dashboard
+          </FilterToggle>
+          <label
+            class="text-filter"
+            hidden={!dashboard.issueSettingsKnown ||
+              dashboard.settingsIgnoreTitles}
+          >
+            Hide titles matching (regex)
+            <input
+              type="text"
+              id="issue-hide-title-regex"
+              maxlength="200"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="^Weekly report"
+            />
+          </label>
+          <p class="rule-error" id="issue-hide-title-regex-error" hidden></p>
+          {@render liveControl()}
+        {/snippet}
+        {#snippet after()}
+          <p
+            class="rule-note"
+            id="issue-hide-title-note"
+            role="status"
+            hidden
+          ></p>
+          <p class="rule-note" id="issue-address-note" role="status" hidden></p>
+        {/snippet}
+      </SectionHeader>
+      {@render filterBar()}
+
+      <FirstRefreshStatus pending={loadingFirst} subject={loadingSubject} />
+      <div class="list-region" aria-busy={loadingFirst ? "true" : undefined}>
+        {#if loadingFirst}<ListSkeleton />{/if}
+        <div hidden={loadingFirst}>
+          <div id="issue-rows"></div>
+          <p class="empty-state" id="issue-empty" hidden>No open issues.</p>
+          <EmptyResults {...empty.props("issue", view)} />
+          <ListPagination prefix="issue" pager={pagers.issue} />
+        </div>
+      </div>
+    </section>
+  {/if}
+</div>
+
+<!-- Pull request rows and issue rows both open it. -->
+<PullRequestDetailsDialog
+  bind:this={detailsDialog}
+  onEscape={() => dialogHooks.escapeDetails()}
+  onClosed={() => dialogHooks.detailsClosed()}
+  onIssueState={(closed, reasons) =>
+    dialogHooks.issueStateShown(closed, reasons)}
+  onPullRequestFound={() => dialogHooks.pullRequestFound()}
+  onReferences={(...read) => dialogHooks.issueReferencesRead(...read)}
+  onFoundReferences={(item, references) =>
+    dialogHooks.foundReferencesRead(item, references)}
+  onReference={(ref, triggerId) =>
+    dialogHooks.referenceFollowed(ref, triggerId)}
+  onWarmReference={(ref) => dialogHooks.referenceWarmed(ref)}
+  trackedRepo={(forge, repo) => dialogHooks.repoTracked(forge, repo)}
+/>
+
+{#if pipeline.view}
+  <pipeline.view bind:this={pipeline.dialog} />
+{/if}
+
+<!-- #714: the one polite live region for per-pull-request feedback, and
+     the toast stack. The toasts aren't live
+     themselves, so each event is spoken once. -->
+<div
+  id="feedback-live"
+  class="sr-only"
+  role="status"
+  aria-live="polite"
+  aria-atomic="true"
+></div>
+<ul
+  id="feedback-toasts"
+  class="feedback-toasts"
+  aria-label="Notifications"
+></ul>

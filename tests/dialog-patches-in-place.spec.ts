@@ -9,7 +9,7 @@ import { test } from './server-fixture';
 // updates behind it (#4327): a state change of the open item keeps the reader's
 // place. The other cases (a change to another item, a poll that changes
 // nothing, a late answer for an item the dialog has left) are in
-// web/src/lib/dashboard-dialog-patches-in-place.component.ts. Mocks
+// web/src/lib/page/dashboard-dialog-patches-in-place.component.ts. Mocks
 // /api/v1/dashboard and the details endpoints only and writes no saved state.
 
 const NOW = new Date();

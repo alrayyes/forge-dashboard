@@ -6,7 +6,7 @@ import { countLines, judge } from './check-dashboard-size';
 
 test('a file longer than at the base fails, naming file and both counts', () => {
   const msg = judge(10907, 10906);
-  expect(msg).toContain('web/src/lib/Dashboard.svelte');
+  expect(msg).toContain('web/src/lib/page/Dashboard.svelte');
   expect(msg).toContain('10906');
   expect(msg).toContain('10907');
 });
@@ -57,7 +57,7 @@ function git(dir: string, ...args: string[]) {
 
 function write(dir: string, lines: number) {
   writeFileSync(
-    path.join(dir, 'web/src/lib/Dashboard.svelte'),
+    path.join(dir, 'web/src/lib/page/Dashboard.svelte'),
     '<p></p>\n'.repeat(lines),
   );
 }
@@ -77,7 +77,7 @@ afterAll(() => {
 function repo(lines: number): string {
   const dir = mkdtempSync(path.join(tmpdir(), 'dashboard-size-'));
   dirs.push(dir);
-  mkdirSync(path.join(dir, 'web/src/lib'), { recursive: true });
+  mkdirSync(path.join(dir, 'web/src/lib/page'), { recursive: true });
   git(dir, 'init', '-q', '-b', 'main');
   commit(dir, lines);
   git(dir, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
@@ -181,4 +181,23 @@ test('cli: no origin/main to compare with exits 1 and says what to fetch', () =>
   const r = run(d);
   expect(r.code).toBe(1);
   expect(r.out).toContain('git fetch origin main');
+});
+
+test('cli: a base from before the file moved is measured at its old path', () => {
+  const d = repo(10);
+  git(d, 'rm', '-q', 'web/src/lib/page/Dashboard.svelte');
+  mkdirSync(path.join(d, 'web/src/lib'), { recursive: true });
+  writeFileSync(
+    path.join(d, 'web/src/lib/Dashboard.svelte'),
+    '<p></p>\n'.repeat(10),
+  );
+  git(d, 'add', '-A');
+  git(d, 'commit', '-q', '-m', 'old path');
+  git(d, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+  git(d, 'rm', '-q', 'web/src/lib/Dashboard.svelte');
+  mkdirSync(path.join(d, 'web/src/lib/page'), { recursive: true });
+  write(d, 10);
+  expect(run(d).code).toBe(0);
+  write(d, 11);
+  expect(run(d).code).toBe(1);
 });

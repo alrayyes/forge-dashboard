@@ -8,7 +8,7 @@ import { test } from './server-fixture';
 
 // #827: issues have their own page, /issues.html, with a nav item and a
 // count badge. What each list page draws and offers is tested below the browser
-// journey, in web/src/lib/dashboard-issues-page.component.ts (#5931).
+// journey, in web/src/lib/page/dashboard-issues-page.component.ts (#5931).
 
 interface MockIssue {
   forge: string;
