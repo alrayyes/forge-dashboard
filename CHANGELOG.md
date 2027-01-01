@@ -1,5 +1,12 @@
 # Changelog
 
+## [27.4.0](https://github.com/alrayyes/forge-dashboard/compare/v27.3.2...v27.4.0) (2027-01-01)
+
+
+### Features
+
+* **web:** count failed runs on the Branches tabs ([#9385](https://github.com/alrayyes/forge-dashboard/issues/9385)) ([a4bccc2](https://github.com/alrayyes/forge-dashboard/commit/a4bccc2b64d7ac143fc946dea4453c22243ef0d9))
+
 ## [27.3.2](https://github.com/alrayyes/forge-dashboard/compare/v27.3.1...v27.3.2) (2027-01-01)
 
 
