@@ -1,5 +1,12 @@
 # Changelog
 
+## [27.0.2](https://github.com/alrayyes/forge-dashboard/compare/v27.0.1...v27.0.2) (2027-01-01)
+
+
+### Bug Fixes
+
+* **needs-you:** drop a list read that answers after the stream ([#9288](https://github.com/alrayyes/forge-dashboard/issues/9288)) ([7110330](https://github.com/alrayyes/forge-dashboard/commit/7110330e7890d5be104a31c281f663569eae6b0a))
+
 ## [27.0.1](https://github.com/alrayyes/forge-dashboard/compare/v27.0.0...v27.0.1) (2027-01-01)
 
 
