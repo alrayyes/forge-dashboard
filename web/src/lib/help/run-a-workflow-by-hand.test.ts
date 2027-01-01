@@ -18,7 +18,7 @@ describe('the Run a workflow by hand page', () => {
 
   test('says how to run a workflow, in the words of the form', () => {
     const drawn =
-      source('web/src/lib/PipelineDialog.svelte') +
+      source('web/src/lib/dialogs/PipelineDialog.svelte') +
       source('web/src/lib/RunWorkflow.svelte');
     for (const words of ['Run a workflow', 'Branch or tag', 'Run workflow']) {
       expect(flat).toContain(`**${words}**`);

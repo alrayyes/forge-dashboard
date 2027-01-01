@@ -3,11 +3,11 @@ import type { RunFacts } from '#lib/check-feed.js';
 import { copyButton } from '#lib/copy-details.js';
 import { DIALOG_ID_SCOPE, domSafeId, prKey } from '#lib/data/pull-key.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
+import type { PipelineDialog } from '#lib/dialogs/index.js';
+import { dialogActionsKey, LockRedraw } from '#lib/dialogs/index.js';
 import { rerunBlockedLock } from '#lib/forge-lock.js';
 import { forgeLabelOf } from '#lib/forges.js';
 import type { LockInfo } from '#lib/lock-info.js';
-import { dialogActionsKey, LockRedraw } from '#lib/lock-redraw.js';
-import type PipelineDialog from '#lib/PipelineDialog.svelte';
 import { type Check, rerunnableCounts } from '#lib/pipeline-checks.js';
 import { pipelineTarget } from '#lib/pipeline-target.js';
 import {

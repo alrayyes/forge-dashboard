@@ -1,5 +1,5 @@
 import { flushSync, mount } from 'svelte';
-import type PullRequestDetailsDialog from './PullRequestDetailsDialog.svelte';
+import type { PullRequestDetailsDialog } from './dialogs/index.js';
 
 // Opens a release's dialog from anywhere, a "Shipped in" pill included (#8426).
 // The rows that draw the pill have no parent to hold a dialog, so the first
@@ -20,7 +20,7 @@ export type ReleaseTarget = {
 };
 
 export async function openRelease(release: ReleaseTarget) {
-  dialog ??= import('./PullRequestDetailsDialog.svelte')
+  dialog ??= import('./dialogs/PullRequestDetailsDialog.svelte')
     .then(({ default: Dialog }) => {
       // mount() leaves its effects pending, and the dialog element is bound in one.
       const mounted = mount(Dialog, { target: document.body });

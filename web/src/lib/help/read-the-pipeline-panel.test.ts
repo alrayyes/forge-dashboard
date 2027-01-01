@@ -38,8 +38,10 @@ describe('the Read the pipeline panel page', () => {
   test('names the buttons on a failed check', () => {
     said('Copy output');
     said('Open full log');
-    expect(source('web/src/lib/CopyCheckLog.svelte')).toContain('Copy output');
-    expect(source('web/src/lib/CheckRunOutput.svelte')).toContain(
+    expect(source('web/src/lib/dialogs/CopyCheckLog.svelte')).toContain(
+      'Copy output',
+    );
+    expect(source('web/src/lib/dialogs/CheckRunOutput.svelte')).toContain(
       'Open full log',
     );
   });

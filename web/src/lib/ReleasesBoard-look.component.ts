@@ -5,7 +5,7 @@ import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import '../style.css';
 import { ReleasesBoard } from '#lib/features/releases/index.js';
-import { AXE_TAGS, dialogAxe } from './dialog-axe';
+import { AXE_TAGS, dialogAxe } from './dialogs/dialog-axe';
 import { relativeTime } from './features/rows/index.js';
 import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
 import { body, json, LIST, WAITING } from './releases-fixture';

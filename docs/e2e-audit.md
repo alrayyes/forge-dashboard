@@ -79,13 +79,13 @@ spec.
 Each mutation was applied to the code under test, the named lower test file was
 run, and the change was reverted.
 
-| Spec                    | Lower test                            | Mutation                                                     | Result      |
-| ----------------------- | ------------------------------------- | ------------------------------------------------------------ | ----------- |
-| `first-refresh-loading` | `web/src/lib/first-refresh.test.ts`   | `firstRefreshLoading` returns false before the first settle  | 1 fail, red |
-| `rerun-all`             | `web/src/lib/rerun-all.test.ts`       | `showRerunAll` returns false while busy                      | 2 fail, red |
-| `cancel-run`            | `web/src/lib/cancel-run.test.ts`      | `cancelText` bare label changed                              | 1 fail, red |
-| `settings-groups`       | `web/src/lib/settings-groups.test.ts` | `groupFromHash` fallback returns an anchor and the direct id | 1 fail, red |
-| `wait-chip`             | `web/src/lib/wait-chip.test.ts`       | `settlesOnRow` stops listing `bot-rebase`                    | 1 fail, red |
+| Spec                    | Lower test                               | Mutation                                                     | Result      |
+| ----------------------- | ---------------------------------------- | ------------------------------------------------------------ | ----------- |
+| `first-refresh-loading` | `web/src/lib/first-refresh.test.ts`      | `firstRefreshLoading` returns false before the first settle  | 1 fail, red |
+| `rerun-all`             | `web/src/lib/rerun-all.test.ts`          | `showRerunAll` returns false while busy                      | 2 fail, red |
+| `cancel-run`            | `web/src/lib/dialogs/cancel-run.test.ts` | `cancelText` bare label changed                              | 1 fail, red |
+| `settings-groups`       | `web/src/lib/settings-groups.test.ts`    | `groupFromHash` fallback returns an anchor and the direct id | 1 fail, red |
+| `wait-chip`             | `web/src/lib/wait-chip.test.ts`          | `settlesOnRow` stops listing `bot-rebase`                    | 1 fail, red |
 
 The lower tests are sensitive to the logic they cover. Each spec
 keeps its layout, keyboard, axe and state-machine tests, so none becomes class
@@ -188,6 +188,10 @@ One ticket per group, each doing moves with its own mutation proof:
   of story time, and removing `aria-hidden` from the pill turns the story red.
   The table above is the state before that move; the CSV row for
   `nav-branches-pills` is updated.
+- The move of `linked-pill-progress`: the spec is deleted whole. The glyph on
+  an issue row and the pill on the details of a pull request and of an issue
+  need only a stand-in server and stream, so all of its cases are in
+  `web/src/lib/linked-pill-progress.component.ts`, which mounts the real page.
 - The second move, from `first-refresh-loading`: four tests that checked the
   status line's wording and live region and the nav pills' dash and plain link
   name. They are now `play` functions on the `FirstRefreshStatus` and `NavPills`
@@ -259,6 +263,11 @@ One ticket per group, each doing moves with its own mutation proof:
   long label name in the details of a pull request and of an issue, and the
   look of their chips, need only a stand-in server, so all of its cases are in
   `web/src/lib/long-label-dialog.component.ts`, which mounts the real page.
+- The move of `settings-counts-after-save` and `settings-ignore-counts`: both
+  specs are deleted whole. The ignored title counts and their re-reads need only
+  a stand-in server, so their cases are in
+  `web/src/lib/settings-counts-after-save.component.ts` and
+  `settings-ignore-counts.component.ts`, which mount the real Settings page.
 - The sixth move, from `copy-failure`: the Copy button beside a failed action
   is already a function of the failure details and the class it is given, so
   no component changed. `CopyDetails.stories.svelte` draws the real
@@ -650,6 +659,11 @@ One ticket per group, each doing moves with its own mutation proof:
   words in a message, the wrong request path, no cap on skipped repos, no trim,
   a trim that splits a character, no error style, the one-repo and all-repos
   wording, the no-reason fallback, no wrapping and no live region.
+- The move of `branches-load-failure`, `main-branches-empty-400` and
+  `main-branches-clear-filters`: the three specs are deleted whole. The failed
+  read's banner, the empty states at 400% text and the filter bar need only a
+  stand-in server, so all of their cases are in
+  `web/src/lib/branches-page.component.ts`, which mounts the real page.
 - The twenty-third move, from `advisories-dialog-close-position`: the spec is
   deleted whole.
   `web/src/lib/features/main-branches/AdvisoriesDialog-close.component.ts`
@@ -712,7 +726,7 @@ One ticket per group, each doing moves with its own mutation proof:
   so every clipping ancestor holds it, at 390 and 1280 pixels in both themes,
   with the ring clearing 3:1, the row not moving when focus leaves, axe, and
   the cell still hidden at 768 and 820 pixels.
-  `web/src/lib/PipelineDialog-look.component.ts` mounts the pipeline dialog
+  `web/src/lib/dialogs/PipelineDialog-look.component.ts` mounts the pipeline dialog
   with a stubbed job list on the stream and holds the name of the dialog, the run
   link's footer (on screen in five sizes, both themes and 4 or 40 checks, at
   200% root font, 44 pixels high and outlined, the safe-area inset, last in tab
@@ -753,6 +767,10 @@ One ticket per group, each doing moves with its own mutation proof:
   takes a `toBeInViewport` ratio. The logo loads as an image, so the image proxy
   is answered at the browser rather than at `window.fetch`. The app's header and
   footer are no longer around the page.
+- The move of `list-date-columns-root-font-size`: the spec is deleted whole.
+  The tracks at a large root font need only a stand-in server, so all of its
+  cases are in `web/src/lib/list-date-columns-root-font-size.component.ts`,
+  which mounts the real page.
 - The move of `pull-request-status-area`: the spec is deleted whole, and no
   component changed. `web/src/lib/pull-request-status-area.component.ts` holds
   its tests with their bodies as they were, on the same harness, and finds a row

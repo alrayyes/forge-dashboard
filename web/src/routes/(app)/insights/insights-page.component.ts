@@ -9,7 +9,7 @@ import {
   resetDashboardRead,
   settleDashboardRead,
 } from '#lib/dashboard-read.svelte.js';
-import { dialogAxe } from '#lib/dialog-axe.js';
+import { dialogAxe } from '#lib/dialogs/dialog-axe.js';
 import {
   registerForgeCapabilities,
   resetForgeCapabilities,

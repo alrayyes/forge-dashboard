@@ -5,7 +5,7 @@ import { test } from './server-fixture';
 
 // #1593: "Hide titles matching (regex)" on the Issues page. This needs a real
 // reload and the server's saved filter state; the rest of the checks are in
-// web/src/lib/issue-hide-title-regex.component.ts (#5931).
+// web/src/routes/(app)/issues/issue-hide-title-regex.component.ts (#5931).
 // https://github.com/alrayyes/forge-dashboard/issues/1593
 
 function issue(number: number, overrides: Record<string, unknown> = {}) {

@@ -4,7 +4,7 @@ import { render } from 'vitest-browser-svelte';
 import type { CodeScanningAlert } from '#lib/data/code-scanning-alerts.js';
 import type { SecretAlert } from '#lib/data/secret-alerts.js';
 import type { VulnerabilityReport } from '#lib/data/vulnerability-reports.js';
-import { dialogAxe } from '../../dialog-axe';
+import { dialogAxe } from '../../dialogs/dialog-axe';
 import AdvisoriesDialog from './AdvisoriesDialog.svelte';
 
 // The alerts dialog lists every kind of alert in one list, the most urgent

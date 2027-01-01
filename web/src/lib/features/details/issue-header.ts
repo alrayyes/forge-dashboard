@@ -1,5 +1,6 @@
 import { prKey } from '#lib/data/pull-key.js';
 import type { IssueDialogItem } from '#lib/data/wire.js';
+import type { DetailsStatus } from '#lib/dialogs/index.js';
 import type { OutgoingRows } from '#lib/issue-references.js';
 import {
   type LinkedPullRequest,
@@ -7,7 +8,6 @@ import {
   linkedPillId,
   withBoardState,
 } from '#lib/linked-pull-requests.js';
-import type { DetailsStatus } from '#lib/PullRequestDetailsDialog.svelte';
 import { relatedBandData } from '#lib/related-band.js';
 import { shippedModel } from '#lib/shipped-in.js';
 import { labelChips } from '#lib/ui/attr-chip-model.js';

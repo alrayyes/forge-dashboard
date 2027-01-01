@@ -3,7 +3,7 @@ import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, test, vi } from 'vitest';
 import { cdp, page, userEvent } from 'vitest/browser';
 import '../../../.storybook/app-styles.ts';
-import { AXE_TAGS, dialogAxe } from '../dialog-axe';
+import { AXE_TAGS, dialogAxe } from '../dialogs/dialog-axe';
 import type { NavCount } from '../nav-counts.svelte.js';
 import BottomNav from './BottomNav.svelte';
 

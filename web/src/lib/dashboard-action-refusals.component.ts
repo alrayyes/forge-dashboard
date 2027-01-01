@@ -15,7 +15,7 @@ import { dashboardBody } from '../../../tests/dashboard-body-helper';
 import generated from '../../../tests/generated/forge-capabilities.json';
 import Bots from '../routes/(app)/bots/+page.svelte';
 import PullRequests from '../routes/(app)/pull-requests/+page.svelte';
-import { AXE_TAGS, dialogAxe } from './dialog-axe';
+import { AXE_TAGS, dialogAxe } from './dialogs/dialog-axe';
 import { resetForgeCapabilities } from './forges';
 import { teachShippedForges } from './forges-fixture';
 

@@ -20,7 +20,7 @@ const confirms = new Set([
 
 // A dialog that hands its header or body to another component is read with it.
 const parts: Record<string, string[]> = {
-  'lib/PullRequestDetailsDialog.svelte': [
+  'lib/dialogs/PullRequestDetailsDialog.svelte': [
     'lib/features/details/DetailsHeader.svelte',
   ],
   'lib/features/bulk-actions/ConfirmDialog.svelte': [
@@ -36,11 +36,11 @@ const shipped = [
   'lib/features/main-branches/AdvisoriesDialog.svelte',
   'lib/features/audit-log/AuditEventDialog.svelte',
   'lib/shell/BottomNav.svelte',
-  'lib/CheckRunOutput.svelte',
+  'lib/dialogs/CheckRunOutput.svelte',
   'lib/LiveDetails.svelte',
   'lib/features/milestones/MilestoneDialog.svelte',
-  'lib/PipelineDialog.svelte',
-  'lib/PullRequestDetailsDialog.svelte',
+  'lib/dialogs/PipelineDialog.svelte',
+  'lib/dialogs/PullRequestDetailsDialog.svelte',
   'lib/deployments/DeploymentHistoryDialog.svelte',
   'lib/features/actions/MergeSameDialog.svelte',
   'lib/features/bulk-actions/ConfirmDialog.svelte',

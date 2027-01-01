@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-svelte';
-import { dialogAxe } from './dialog-axe';
+import { dialogAxe } from './dialogs/dialog-axe';
 import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
 import { teachShippedForges } from './forges-fixture';
 import LiveDetails from './LiveDetails.svelte';
