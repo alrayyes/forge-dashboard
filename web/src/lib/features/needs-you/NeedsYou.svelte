@@ -530,18 +530,33 @@ say.
         return undefined;
     }
   }
+  // On a branch line the pill is the branch's state, not the outcome the line
+  // reports, so its hidden words say which.
+  function branchPill(
+    of: { branch: MainBranch },
+    model: NonNullable<ReturnType<typeof branchRowModel>>,
+  ) {
+    const { branch } = of.branch;
+    const hidden = [
+      model.hidden.replace(/\.$/, ""),
+      `CI status of the ${branch} branch`,
+    ]
+      .filter(Boolean)
+      .join(". ");
+    return { of, branch, model: { ...model, hidden } };
+  }
   // The pill the subject's own row draws, where its checks are known.
   function ciOf(line: Line) {
     const of = subjectOf(line);
     if (!of) return undefined;
     if ("branch" in of) {
       const model = branchRowModel(of.branch);
-      return model ? { of, model } : undefined;
+      return model ? branchPill(of, model) : undefined;
     }
     // The board sends the wire's pull requests; the pill reads the same rows.
     const { status, model } = pullCiPill(of.pull as PullRequestItem);
     if (status === "none" || status === "unknown") return undefined;
-    return { of, model };
+    return { of, branch: undefined, model };
   }
 
   type Line =
@@ -1308,6 +1323,12 @@ say.
           : undefined,
       )}
       <div class="needs-you-ci">
+        {#if ci.branch}
+          <!-- The pill's own name says it too. -->
+          <span class="needs-you-ci-branch" aria-hidden="true">
+            {ci.branch}
+          </span>
+        {/if}
         <div class="ci-slot">
           <CiPill model={ci.model} onopen={open} />
           <CiTally tally={ci.model.tally} onopen={open} />
@@ -1809,7 +1830,18 @@ say.
     min-width: 0;
   }
   .needs-you-ci {
+    display: flex;
     flex: none;
+    align-items: center;
+    gap: 8px;
+  }
+  .needs-you-ci-branch {
+    min-width: 0;
+    max-width: 10rem;
+    color: var(--ink-2);
+    font-size: 0.75rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
   }
   /* One column for the pills, however wide a line's buttons are. */
   @media (width >= 1024px) {

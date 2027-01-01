@@ -2226,7 +2226,11 @@ test('a line about a pull request shows its CI pill, and opens its checks', asyn
   );
   expect(pills).toEqual(['Passed', '', 'Failed', '']);
 
-  await userEvent.click(el.querySelectorAll('li .ci-pill')[1] as HTMLElement);
+  expect(el.querySelector('.needs-you-ci-branch')).toBeNull();
+  const mention = el.querySelectorAll('li .ci-pill')[1] as HTMLElement;
+  expect(flat(mention)).not.toContain('CI status');
+
+  await userEvent.click(mention);
   expect(onchecks).toHaveBeenCalledWith(
     { pull: mentioned },
     expect.any(HTMLElement),
@@ -2501,6 +2505,22 @@ test("a line about a default branch shows that branch's CI pill, and opens its c
   );
 });
 
+test("a default branch's pill says whose state it is", async () => {
+  const el = draw([], [], [], {
+    branches: [branchAt('passing', 'passed', { branch: 'trunk' })],
+    deployments: [failedDeploy('passing')],
+    onchecks: vi.fn(),
+  });
+
+  await expect
+    .element(el.querySelector('.needs-you-ci-branch') as HTMLElement)
+    .toBeVisible();
+  expect(flat(el.querySelector('.needs-you-ci-branch'))).toBe('trunk');
+  await expect
+    .element(button(/^Passed .*CI status of the trunk branch/))
+    .toBeVisible();
+});
+
 test('scheduled and turned-off schedule lines show the branch pill too', () => {
   answerWorkflows(false);
   const el = draw([], [], [], {
@@ -2531,7 +2551,11 @@ test('a line with no pipeline behind it has no CI pill', () => {
 test('a branch line with its pill fits a phone, with no axe findings', async () => {
   await page.viewport(390, 800);
   const el = draw([], [], [], {
-    branches: [branchAt('a-repository-with-a-long-name', 'running')],
+    branches: [
+      branchAt('a-repository-with-a-long-name', 'running', {
+        branch: 'release/a-very-long-branch-name-that-has-no-end-in-sight',
+      }),
+    ],
     deployments: [failedDeploy('a-repository-with-a-long-name')],
     onchecks: vi.fn(),
   });
