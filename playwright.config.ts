@@ -35,7 +35,6 @@ const singleUserSpecs = [
   '**/pills-axe.spec.ts',
   '**/pill-groups-combine.spec.ts',
   '**/root-font-size.spec.ts',
-  '**/pager-stepper.spec.ts',
   '**/landscape-first-row.spec.ts',
   '**/forced-colors-pressed-pills.spec.ts',
   '**/forced-colors-pressed-toggles.spec.ts',
