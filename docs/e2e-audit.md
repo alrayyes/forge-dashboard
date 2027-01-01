@@ -334,6 +334,10 @@ One ticket per group, each doing moves with its own mutation proof:
   running GitHub job and a queued job getting Show output, Forgejo losing Show
   output while running, the link's `target`, the new-tab warning on the run link
   and the icon.
+- The move of `hidden-list-rows`: the spec is deleted whole. A hidden row's
+  structure, its Restore button and the reads opening the list makes need only
+  a stand-in server, so all of its cases are in
+  `web/src/lib/hidden-list-rows.component.ts`, which mounts the real page.
 - The eleventh move, from `related-band`: `RelatedBand` already had stories,
   and the pill builders they draw are the ones the pull request and issue
   dialog use, so no component changed. Five new stories hold what five groups of

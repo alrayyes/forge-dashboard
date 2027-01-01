@@ -87,7 +87,6 @@ const singleUserSpecs = [
   '**/filter-bar-widths.spec.ts',
   '**/filter-bar-overlap.spec.ts',
   '**/filter-bar-one-control.spec.ts',
-  '**/hidden-list-rows.spec.ts',
   '**/refresh-on-show.spec.ts',
   '**/stacked-auto-merge-lock.spec.ts',
   '**/rate-limit-actions.spec.ts',
