@@ -1,7 +1,7 @@
 // The one read of GET /api/v1/code-scanning-alerts. The list is never in the
 // snapshot or the stream: a `needsYou` event only says to ask again.
 
-import type { Schema } from '#lib/data/api.js';
+import type { Schema } from './api.js';
 
 export type CodeScanningAlert = Schema<'CodeScanningAlert'>;
 

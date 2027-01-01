@@ -1,12 +1,10 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import type { SecretAlert } from '#lib/data/secret-alerts.js';
+import type { VulnerabilityReport } from '#lib/data/vulnerability-reports.js';
 import AdvisoriesDialog from './AdvisoriesDialog.svelte';
 import { dialogAxe } from './dialog-axe';
-import type {
-  SecretAlert,
-  VulnerabilityReport,
-} from './features/needs-you/index.js';
 
 // The repository's alerts dialog lists the vulnerabilities reported to it
 // privately after its leaked secrets and before its dependency advisories. The

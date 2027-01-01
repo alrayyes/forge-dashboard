@@ -220,15 +220,7 @@
   import { sliceMarks } from "#lib/search-marks.js";
   import {
     createOfflineRunners,
-    createSecretAlerts,
-    leakedKeyCount,
     alertPillText,
-    codeAlertsOf,
-    createCodeScanningAlerts,
-    type CodeScanningAlert,
-    reportsOf,
-    secretsOf,
-    createVulnerabilityReports,
     isWaitingForRunner,
     noRunnerNotice,
     pollWhileVisible,
@@ -236,9 +228,23 @@
     waitedFor,
     waitingSince,
     type OfflineRunner,
-    type SecretAlert,
-    type VulnerabilityReport,
   } from "#lib/features/needs-you/index.js";
+  import {
+    createSecretAlerts,
+    leakedKeyCount,
+    secretsOf,
+    type SecretAlert,
+  } from "#lib/data/secret-alerts.js";
+  import {
+    codeAlertsOf,
+    createCodeScanningAlerts,
+    type CodeScanningAlert,
+  } from "#lib/data/code-scanning-alerts.js";
+  import {
+    reportsOf,
+    createVulnerabilityReports,
+    type VulnerabilityReport,
+  } from "#lib/data/vulnerability-reports.js";
   import NeedsYouChip from "#lib/NeedsYouChip.svelte";
   import { forgeNotices } from "#lib/forge-notices.svelte.js";
   import { checkFeed } from "#lib/check-feed.js";

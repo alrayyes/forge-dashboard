@@ -1,13 +1,11 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import type { CodeScanningAlert } from '#lib/data/code-scanning-alerts.js';
+import type { SecretAlert } from '#lib/data/secret-alerts.js';
+import type { VulnerabilityReport } from '#lib/data/vulnerability-reports.js';
 import AdvisoriesDialog from './AdvisoriesDialog.svelte';
 import { dialogAxe } from './dialog-axe';
-import type {
-  CodeScanningAlert,
-  SecretAlert,
-  VulnerabilityReport,
-} from './features/needs-you/index.js';
 
 // The alerts dialog lists every kind of alert in one list, the most urgent
 // first, and one "Show" group narrows it (#8044).

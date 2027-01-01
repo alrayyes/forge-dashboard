@@ -2,7 +2,7 @@
 // server says who may (#9117); this only words its answer.
 
 import type { HeldRun } from '#lib/approve-run.js';
-import { listed } from '#lib/features/needs-you/index.js';
+import { listed } from '#lib/data/approvals.js';
 import { forgeLabelOf } from '#lib/forges.js';
 import type { DeploymentRow } from './deployments.js';
 

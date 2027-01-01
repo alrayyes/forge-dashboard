@@ -7,8 +7,6 @@
     createOfflineRunners,
     createPushMirrors,
     createReadOrder,
-    createSecretAlerts,
-    createVulnerabilityReports,
     failedScheduledRuns,
     hideNeedsYou,
     inactiveSchedules,
@@ -30,9 +28,15 @@
     type ForgeNotification,
     type OfflineRunner,
     type PushMirror,
-    type SecretAlert,
-    type VulnerabilityReport,
   } from "#lib/features/needs-you/index.js";
+  import {
+    createSecretAlerts,
+    type SecretAlert,
+  } from "#lib/data/secret-alerts.js";
+  import {
+    createVulnerabilityReports,
+    type VulnerabilityReport,
+  } from "#lib/data/vulnerability-reports.js";
   import { forgeNotices } from "#lib/forge-notices.svelte.js";
   import { KindFilter } from "#lib/features/filters/index.js";
   import { catchItemLinks, type ForgeItem } from "#lib/in-app-links.js";
