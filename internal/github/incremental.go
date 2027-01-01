@@ -144,6 +144,18 @@ type stampBook struct {
 	// restored names the repos whose stamp came from an earlier run, so no
 	// issues of theirs are held in memory until they are read.
 	restored map[string]bool
+	// forgets counts forget calls, and forgotten is each name's latest count,
+	// so a refresh planned before a forget doesn't record that name again.
+	forgets   uint64
+	forgotten map[string]uint64
+}
+
+// mark is what a refresh takes before it probes, to hand back to set.
+func (b *stampBook) mark() uint64 {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	return b.forgets
 }
 
 func (b *stampBook) restore(m map[string]stampEntry) {
@@ -180,11 +192,25 @@ func (b *stampBook) set(m map[string]stampEntry) {
 	b.m = m
 }
 
+// record is set for the refresh that took mark: a name forgotten since is left
+// without a stamp.
+func (b *stampBook) record(m map[string]stampEntry, mark uint64) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	maps.DeleteFunc(m, func(name string, _ stampEntry) bool { return b.forgotten[name] > mark })
+	b.m = m
+}
+
 // forget makes the next refresh fetch each of names.
 func (b *stampBook) forget(names ...string) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	if b.forgotten == nil {
+		b.forgotten = map[string]uint64{}
+	}
 	for _, name := range names {
+		b.forgets++
+		b.forgotten[name] = b.forgets
 		delete(b.m, name)
 	}
 }
@@ -199,6 +225,8 @@ type refreshPlan struct {
 	// changed is the tracked repos to fetch in full; skipped names the rest.
 	changed []probedRepo
 	skipped []string
+	// mark dates the plan among the stamp book's forgets.
+	mark uint64
 	// known is the stamps held when the plan was made.
 	known map[string]stampEntry
 	// hooks is this refresh's answer from every tracked repo's hook listing.
@@ -232,6 +260,7 @@ func (c *Client) planRefresh(ctx context.Context) *refreshPlan {
 
 		return nil
 	}
+	mark := c.stamps.mark()
 	probed, rateLimit, candidates, err := c.probeRepos(ctx)
 	if err != nil {
 		slog.Warn("github change probe failed, fetching every repo", "forge", dashboard.ForgeGitHub, "error", err)
@@ -240,7 +269,7 @@ func (c *Client) planRefresh(ctx context.Context) *refreshPlan {
 		return nil
 	}
 
-	plan := &refreshPlan{rateLimit: rateLimit, candidates: candidates}
+	plan := &refreshPlan{rateLimit: rateLimit, candidates: candidates, mark: mark}
 	for _, p := range probed {
 		plan.listed = append(plan.listed, p.repo)
 	}
@@ -514,7 +543,7 @@ func (c *Client) recordStamps(plan *refreshPlan, fetched map[string]bool, refetc
 			next[name] = stampEntry{stamp: p.stamp, readAt: now}
 		}
 	}
-	c.stamps.set(next)
+	c.stamps.record(next, plan.mark)
 	c.stamps.forget(refetch...)
 }
 

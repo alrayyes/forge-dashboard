@@ -176,9 +176,10 @@ delivery is used once and not cached.
 
 A repository that's renamed, transferred, deleted, or moved in or out of the
 archive refreshes everything instead of the one repository, because only a
-refresh of the whole list takes the old row off the board. GitHub's delivery
-also becomes a repository fact, which reaches every row of that repository and
-shows nothing yet. It waits as other
+refresh of the whole list takes the old row off the board. A
+[proven archive](#repository-visibility-and-archiving) is the exception.
+GitHub's delivery also becomes a repository fact, which reaches every row of
+that repository and shows nothing yet. It waits as other
 deliveries do, then runs as the scheduled refresh does: it may skip repositories
 that haven't changed, and it leaves a forge at its
 [reserve](../the-reserve-for-your-own-actions.md) alone. It isn't queued
@@ -527,11 +528,15 @@ Forgejo sends no such delivery.
 
 GitHub's `archived` delivery of a repository the board lists is remembered too,
 and compared with the next complete read of the forge that began after it, which
-should no longer list the repository. It changes nothing on the board; the full
-refresh the delivery starts does that. A read of only some repositories never
-answers, nor does one that lacks the repository because a GitHub App
-installation failed. A later `unarchived` delivery forgets the archive and is not
-compared itself.
+should no longer list the repository. Until the record has 20 of these
+agreements and no difference for the forge, it changes nothing on the board; the
+full refresh the delivery starts does that. After that, the delivery takes the
+repository's rows off at once and starts no refresh. A full read that began
+before it can't bring them back, and one that began after it and still lists the
+repository decides once the settle window has passed. A read of only some
+repositories never answers, nor does one that lacks the repository because a
+GitHub App installation failed. A later `unarchived` delivery forgets the
+archive, ends that hold and is not compared itself.
 
 ## Branch protection rules and rulesets
 

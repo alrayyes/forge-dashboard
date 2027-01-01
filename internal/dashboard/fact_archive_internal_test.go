@@ -44,8 +44,8 @@ func TestApply_AnArchiveIsComparedWithWhetherALaterReadListsTheRepository(t *tes
 	}
 }
 
-func TestApply_AnArchiveChangesNoRow(t *testing.T) {
-	got, eff := apply(factBoard(), factArrived{fact: fact(FactArchived), seq: 5, trusted: true}, applyNow)
+func TestApply_AnUnprovenArchiveChangesNoRow(t *testing.T) {
+	got, eff := apply(factBoard(), factArrived{fact: fact(FactArchived), seq: 5}, applyNow)
 
 	assert.False(t, eff.wrote)
 	assert.Equal(t, factBoard().snap.Repos, got.snap.Repos)

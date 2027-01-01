@@ -34,3 +34,25 @@ func TestReport_ACommentDatesAnIssueOnlyOnceIssueCommentsAreProvenToo(t *testing
 		})
 	}
 }
+
+// Each forge proves its own issue comments.
+func TestReport_IssueCommentProofOnAnotherForgeDoesNotCount(t *testing.T) {
+	proven := FactComparisonCount{Agreed: trustedAgreements}
+	agg := NewAggregator(nil)
+	agg.board = factBoard()
+	for i := range agg.snap.Issues {
+		agg.snap.Issues[i].Forge = ForgeForgejo
+	}
+	agg.comparisons.counts = map[comparisonKey]FactComparisonCount{
+		{ForgeForgejo, FactComment}:     proven,
+		{ForgeGitHub, factIssueComment}: proven,
+	}
+	comment := commentOnIssueSeven(thenUnix)
+	comment.Forge = ForgeForgejo
+
+	agg.Report(comment)
+
+	for _, i := range agg.snap.Issues {
+		assert.Nil(t, i.LastCommentAt, "issue %d", i.Number)
+	}
+}

@@ -34,12 +34,16 @@ have changed:
 - a Dependabot alert's assignees changing;
 - a ruleset for tags, pushes or repositories;
 - a workflow run in progress or succeeded;
-- a Forgejo release. The Branches row takes it from the delivery itself.
+- a Forgejo release. The Branches row takes it from the delivery itself. A
+  published GitHub release does the same, once earlier releases have agreed with
+  what GitHub listed;
+- an archived GitHub repo, once earlier archives have agreed the same way. It
+  leaves the board as soon as the delivery arrives.
 
-A repo that's renamed, transferred, deleted or archived refreshes everything,
-since only a full refresh takes the old row off the board. A deleted GitHub repo
-doesn't wait for it: its pull requests, issues and rows leave as soon as the
-delivery arrives.
+A repo that's renamed, transferred, deleted or archived otherwise refreshes
+everything, since only a full refresh takes the old row off the board. A deleted
+GitHub repo doesn't wait for it: its pull requests, issues and rows leave as
+soon as the delivery arrives.
 
 ## Verified first
 

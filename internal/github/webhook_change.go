@@ -883,6 +883,9 @@ func (c *Client) Forget(f dashboard.Fact) {
 	case dashboard.FactDeployment:
 		c.dropDeployments(f.Repo)
 		c.requiredChecks.forgetReviews(f.Repo)
+	case dashboard.FactArchived, dashboard.FactUnarchived:
+		// The repository's rows may be off the board, so it is read in full.
+		c.stamps.forget(f.Repo)
 	default:
 	}
 }

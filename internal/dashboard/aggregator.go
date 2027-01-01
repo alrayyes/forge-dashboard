@@ -1416,7 +1416,8 @@ func (a *Aggregator) refreshOnce(ctx context.Context) {
 	}
 	defer a.noteBoardRead()
 	seq := a.beginRead("")
-	defer a.openReads.end(seq, "")
+	// Deferred before the fetch: a read dropped below recorded stamps too.
+	defer a.endFullRead(seq)
 	results := a.fetchSources(a.refreshContext(ctx), seq)
 	if ctx.Err() != nil {
 		// The process (or the caller) ended this read. What the sources made of

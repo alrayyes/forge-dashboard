@@ -16,10 +16,12 @@ func (c repoDeleted) whileBehind(map[Forge]uint64) change { return c }
 func (c repoDeleted) whileOpen(map[Forge]uint64) change   { return c }
 
 // deletedRepo is since when a deleted repository is held off the board: seq as
-// repoDeleted has it, at for the settle window.
+// repoDeleted has it, at for the settle window. An archived one is held the same
+// way, until an unarchive.
 type deletedRepo struct {
-	seq uint64
-	at  time.Time
+	seq      uint64
+	at       time.Time
+	archived bool
 }
 
 // dropRepo takes a deleted repository's rows off the board and tells

@@ -147,6 +147,8 @@ func (a *Aggregator) expire(ctx context.Context, f *flight) {
 // applyLate publishes the outcome of a read its pass left behind, with the
 // writes that follow any refresh.
 func (a *Aggregator) applyLate(ctx context.Context, f *flight, sr sourceResult) {
+	// Its fetch recorded stamps whether or not it is folded.
+	defer a.rereadHeldArchives()
 	previous, snap, news, ok := a.foldLate(ctx, f, sr)
 	if !ok {
 		return
