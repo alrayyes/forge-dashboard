@@ -1,8 +1,11 @@
 // Reading a check's output for the pipeline dialog, and copying it. No DOM here:
 // the dialog says how to select text and which fetch to use.
 
+import {
+  type RetryOpts,
+  retryRestartRead,
+} from '#lib/features/forge-health/index.js';
 import type { Query, Unchecked } from './data/api.js';
-import { type RetryOpts, retryRestartRead } from './features/forge-health';
 import { type Check, checkState } from './pipeline-checks';
 
 // The kilobytes the server keeps of a long log. GET /api/v1/checks/log cuts

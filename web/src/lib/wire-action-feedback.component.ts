@@ -1,6 +1,6 @@
 import { flushSync } from 'svelte';
 import { afterEach, expect, test, vi } from 'vitest';
-import { UPDATING_LOCK } from '#lib/features/forge-health/index.js';
+import { UPDATING_LOCK } from '#lib/data/updating.js';
 import {
   type ActionFeedbackPage,
   wireActionFeedback,

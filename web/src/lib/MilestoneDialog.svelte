@@ -40,7 +40,7 @@
   import { createMilestoneFollow } from "#lib/milestone-follow.js";
   import { goToSignIn } from "#lib/data/sign-in.js";
   import { retryRestartRead } from "#lib/features/forge-health/read-retry.js";
-  import { UPDATING_MESSAGE } from "#lib/features/forge-health/updating.js";
+  import { UPDATING_MESSAGE } from "#lib/data/updating.js";
   import { POPUP_CANDIDATES } from "#lib/address-focus.js";
   import { drawnFallback, focusFirstDrawn } from "#lib/ui/dom.js";
   import { createRowCells, relativeTime } from "#lib/features/rows/index.js";

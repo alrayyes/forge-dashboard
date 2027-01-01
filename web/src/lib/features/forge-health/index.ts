@@ -8,5 +8,4 @@ export { default as ForgeHealthBar } from './ForgeHealthBar.svelte';
 export { createBannerDraws, HealthBanners } from './health-banners.svelte.js';
 export { createReadFailed } from './read-failed.js';
 export { type RetryOpts, retryRestartRead } from './read-retry.js';
-export { UPDATING_LOCK, UPDATING_MESSAGE } from './updating.js';
 export { createUpdatingBanner } from './updating-banner.js';
