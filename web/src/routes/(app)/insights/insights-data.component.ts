@@ -2,7 +2,6 @@ import axe from 'axe-core';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import Dashboard from '#lib/Dashboard.svelte';
 import {
   resetDashboardRead,
   settleDashboardRead,
@@ -10,6 +9,7 @@ import {
 import { ReleasesBoard } from '#lib/features/releases/index.js';
 import { resetForgeCapabilities } from '#lib/forges.js';
 import { teachShippedForges } from '#lib/forges-fixture.js';
+import Dashboard from '#lib/page/Dashboard.svelte';
 import generated from '../../../../../tests/generated/forge-capabilities.json';
 import Insights from './+page.svelte';
 

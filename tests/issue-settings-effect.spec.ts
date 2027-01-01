@@ -14,7 +14,7 @@ import { test } from './server-fixture';
 // pull request, so /api/v1/dashboard is a stand-in shaped
 // like api/openapi.yaml. Filter state is saved on the server: the spec has its own.
 // What one page draws from one answer, for Issues and for Insights, is checked
-// in web/src/lib/issue-settings-effect.component.ts (#5931).
+// in web/src/routes/(app)/insights/issue-settings-effect.component.ts (#5931).
 // https://github.com/alrayyes/forge-dashboard/issues/1630
 
 function issue(number: number, title: string) {

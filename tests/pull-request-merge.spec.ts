@@ -4,7 +4,7 @@ import { forgeHealth } from './forge-health-helper';
 import { test } from './server-fixture';
 
 // The whole merge journey, on the assembled page. What else the Merge button
-// does is web/src/lib/pull-request-merge.component.ts and
+// does is web/src/lib/page/pull-request-merge.component.ts and
 // pull-request-merge-refusal.component.ts.
 interface MockPR {
   forge: string;

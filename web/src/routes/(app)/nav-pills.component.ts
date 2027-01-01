@@ -8,7 +8,7 @@ import {
   type Page,
   type Route,
   test,
-} from '#lib/pipeline-run-output-harness.js';
+} from '#lib/page/pipeline-run-output-harness.js';
 import { body as releasesBody } from '#lib/releases-fixture.js';
 import capabilities from '../../../../tests/generated/forge-capabilities.json';
 import { settingsSummaryBody } from '../../../../tests/settings-body-helper';

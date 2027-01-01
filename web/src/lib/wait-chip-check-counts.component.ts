@@ -10,9 +10,9 @@ import {
   statusFor,
 } from '../../../tests/allowed-actions-stand-in';
 import generated from '../../../tests/generated/forge-capabilities.json';
-import Dashboard from './Dashboard.svelte';
 import { resetForgeCapabilities } from './forges';
 import { teachShippedForges } from './forges-fixture';
+import Dashboard from './page/Dashboard.svelte';
 
 // The check counts hang under the CI pill, in the room the wait chip also
 // wants (#8929). Every chip that can sit in that slot leaves them readable, at

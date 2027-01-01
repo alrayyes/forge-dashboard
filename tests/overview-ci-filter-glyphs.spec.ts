@@ -6,7 +6,7 @@ import { test } from './server-fixture';
 // attribute shows (#4246). The served markup is read from the server, not the
 // live DOM. It stays end to end because a change under web/ builds the page and
 // runs this, but not the Go tests that read the built files. The rest of the CI
-// filter's checks are in web/src/lib/dashboard-ci-filter-pills.component.ts.
+// filter's checks are in web/src/routes/(app)/pull-requests/dashboard-ci-filter-pills.component.ts.
 
 test('every CI filter pill ships with aria-checked, before any script runs', {
   tag: '@smoke',

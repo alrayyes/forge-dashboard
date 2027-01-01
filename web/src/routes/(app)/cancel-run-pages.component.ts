@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import Dashboard from '#lib/page/Dashboard.svelte';
 import generated from '../../../../tests/generated/forge-capabilities.json';
 import { mockFeed } from '../../../.storybook/mock-feed';
-import Dashboard from '../../lib/Dashboard.svelte';
 import {
   resetDashboardRead,
   settleDashboardRead,

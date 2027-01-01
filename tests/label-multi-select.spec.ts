@@ -127,7 +127,7 @@ async function axe(page: Page) {
 }
 
 // Ticking, clearing, what is saved, what the other filters offer and the
-// announcement are component tests: web/src/lib/label-multi-select.component.ts.
+// announcement are component tests: web/src/lib/page/label-multi-select.component.ts.
 // What stays here needs the real page: a reload, axe in both schemes, the open
 // group inside the window and the Filters sheet on a phone.
 test.describe('Label filter: saved picks', () => {

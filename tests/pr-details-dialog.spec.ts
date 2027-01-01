@@ -7,7 +7,7 @@ import { test } from './server-fixture';
 // The journeys that need a real browser against the real app: opening the
 // dialog from a row, and recovering from a chunk that failed to load. The
 // dialog's contents, layout and axe checks are in
-// web/src/lib/pr-details-dialog.component.ts (#5931).
+// web/src/lib/page/pr-details-dialog.component.ts (#5931).
 
 const NOW = new Date();
 const ago = (minutes: number) =>
