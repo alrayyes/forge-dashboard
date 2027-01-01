@@ -29,7 +29,10 @@ rebase in progress.
 
 A rebase the dashboard asked for itself, because
 [the page is kept up to date](keep-a-page-up-to-date.md), shows the same chip.
-It doesn't time out, and the dashboard doesn't send it again by itself.
+The buttons stay, though: `Dependabot: Rebase` is still offered, and choosing
+it posts a second comment. The dashboard's own request doesn't time out, and a
+refresh never sends it again. The chip goes once Dependabot pushes or the
+branch is up to date.
 
 ## Cancel a Renovate rebase
 
