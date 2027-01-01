@@ -58,14 +58,12 @@ class DeadSource extends EventTarget {
   close() {}
 }
 
-// As tests/server-fixture.ts does (a reader who left the filters open), and
-// with the app layout's `.wrap` around the page, which sets its width.
+// As tests/server-fixture.ts does (a reader who left the filters open).
 async function visit(page: Page, path: string) {
   window.EventSource = DeadSource as unknown as typeof EventSource;
   localStorage.setItem('forge-board-filters-open', 'yes');
   document.documentElement.setAttribute('data-filters-open', '');
   await page.goto(path);
-  document.querySelector('body > main')?.classList.add('wrap');
 }
 
 // https://github.com/alrayyes/forge-dashboard/issues/3403
