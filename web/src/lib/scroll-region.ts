@@ -15,17 +15,28 @@ export interface ScrollRegionOptions {
    * tabbed to (a link or code block): a second stop would be redundant.
    */
   skipIfFocusableDescendant?: boolean;
+  /**
+   * Narrows where that focusable thing is looked for, when `el` holds more than
+   * what the stop is for. Without a match the whole box is searched.
+   */
+  focusableWithin?: string;
 }
 
 /** Make `el` a named tab stop while it overflows, and a plain box otherwise. */
 export function syncScrollRegion(
   el: HTMLElement,
-  { label, skipIfFocusableDescendant = false }: ScrollRegionOptions,
+  {
+    label,
+    skipIfFocusableDescendant = false,
+    focusableWithin,
+  }: ScrollRegionOptions,
 ): () => void {
   const apply = () => {
+    const searched =
+      (focusableWithin && el.querySelector(focusableWithin)) || el;
     const scrolls =
       el.scrollHeight > el.clientHeight &&
-      !(skipIfFocusableDescendant && el.querySelector(FOCUSABLE));
+      !(skipIfFocusableDescendant && searched.querySelector(FOCUSABLE));
     if (scrolls) {
       el.tabIndex = 0;
       el.setAttribute('aria-label', label);
