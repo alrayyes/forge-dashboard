@@ -9,6 +9,7 @@
 // comes back on the next focus.
 // https://github.com/alrayyes/forge-dashboard/issues/3999
 
+import { keepTipInside } from './tip-shift.js';
 import { touchTip } from './touch-tip';
 
 /** True when a pill has a title to show: not missing, and not only blanks. */
@@ -39,20 +40,12 @@ export function showPillTip(pill: Element, host: Element) {
   if (pill.matches(':focus-visible')) openTip(host);
 }
 
-/** How close to the window's edge a tip may sit. */
-const EDGE = 8;
-
-// A tip opens rightwards from its pill, and a pill can sit anywhere along a
-// title's chips (#8473), so one that would run off the window is moved back.
-// Anchor positioning would do it in CSS, but is not Baseline yet.
+// A pill can sit anywhere along a title's chips (#8473), so its tip is moved
+// back inside once it is drawn.
 function openTip(host: Element) {
   host.setAttribute(TIP_SHOWN, '');
   const tip = host.querySelector<HTMLElement>('.pill-tip');
-  if (!tip) return;
-  tip.style.translate = '';
-  const { left, right } = tip.getBoundingClientRect();
-  const over = right - (document.documentElement.clientWidth - EDGE);
-  if (over > 0) tip.style.translate = `${-Math.min(over, left - EDGE)}px`;
+  if (tip) keepTipInside(tip);
 }
 
 export function hidePillTip(host: Element) {
