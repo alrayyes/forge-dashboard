@@ -2,7 +2,7 @@
   import { defineMeta } from "@storybook/sveltekit";
   import axe from "axe-core";
   import { expect, fn } from "storybook/test";
-  import type { MainBranchCounts, StatusPill } from "./main-branches.js";
+  import type { MainBranchCounts, StatusPill } from "#lib/main-branches.js";
   import StatusPills from "./StatusPills.svelte";
 
   // The status group of the Main branches filter (#4221): the CI pill's glyph

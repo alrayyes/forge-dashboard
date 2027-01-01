@@ -38,7 +38,6 @@
     ActionsAllowanceCard,
   } from "#lib/features/insights/index.js";
   import { wireClearBox } from "#lib/clear-box.js";
-  import { createSearchPause } from "#lib/search-pause.js";
   import { chartHover, openShareLabel, shareLabel } from "#lib/chart-hover.js";
   import { onDestroy, onMount, untrack } from "svelte";
   import { afterNavigate } from "$app/navigation";
@@ -60,6 +59,7 @@
   import {
     ClearFiltersButton,
     createFilterSheet,
+    createSearchPause,
     FilterSheet,
     forgeChoice,
     HeldPicks,

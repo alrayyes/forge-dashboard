@@ -1,8 +1,9 @@
 // The filter bar and its result bar: what is drawn for the rows in view.
-import { resultBarSentence, resultBarText } from '#lib/result-bar.js';
+
 import { focusFilterBar } from './bar-dom.js';
 import { drawListControls } from './list-controls.js';
 import { filtersAreDefault as stateIsDefault } from './persistence.js';
+import { resultBarSentence, resultBarText } from './result-bar.js';
 import { groupingFor, type SharedFilterState } from './shared-filter-state.js';
 
 export type FilterBarPage = {

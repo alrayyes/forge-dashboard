@@ -147,9 +147,12 @@ export {
 export { CI_PILL_STATUS, forgePillList } from './pill-values.js';
 export { default as RefsSegment } from './RefsSegment.svelte';
 export { restoreSharedControls } from './restore-controls.js';
+export { resultBarSentence, resultBarText } from './result-bar.js';
 export { default as SearchActions } from './SearchActions.svelte';
 export { default as SearchRow } from './SearchRow.svelte';
 export { default as SortSelect } from './SortSelect.svelte';
+export { default as StatusPills } from './StatusPills.svelte';
+export { createSearchPause } from './search-pause.js';
 export { loadServerCopy } from './server-copy.js';
 export {
   type ChoiceGroup,

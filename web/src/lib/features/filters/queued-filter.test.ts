@@ -1,15 +1,15 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { CI_PILL_STATUS } from './features/filters';
+import type { FilterableItem } from '#lib/data/filterable-item.js';
+import { matchesQuickFilter } from '#lib/data/row-matching.js';
 import {
-  type FilterableItem,
-  matchesQuickFilter,
+  CI_PILL_STATUS,
   PILL_GROUPS,
   pillCount,
   pillGroupOf,
   pillLabel,
   QUICK_FILTERS,
-} from './filters';
+} from './index.js';
 
 // The Queued quick filter reads the server's queuedOnly fact and holds no copy
 // of the rule: Running and Queued split the pending rows between them.

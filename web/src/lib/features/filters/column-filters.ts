@@ -3,7 +3,7 @@
 // serves the page, not one per board.
 
 import { createMarkFlash } from '../../mark-flash.js';
-import { createSearchPause } from '../../search-pause.js';
+import { createSearchPause } from './search-pause.js';
 
 export type ColumnFiltersPage = {
   // The control's new value, stored under its column.

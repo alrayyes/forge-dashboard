@@ -96,6 +96,9 @@
     emptyView,
     FilterSheet,
     SortSelect,
+    StatusPills,
+    resultBarSentence,
+    resultBarText,
   } from "#lib/features/filters/index.js";
   import {
     AUTHOR_CONFIG,
@@ -116,7 +119,6 @@
     pollingOnlyKeys,
     scopeToPolling,
   } from "#lib/polling-only.js";
-  import StatusPills from "#lib/StatusPills.svelte";
   import ActivityDate from "#lib/ui/ActivityDate.svelte";
   import AttrChip from "#lib/ui/AttrChip.svelte";
   import FailedJobChips from "#lib/ui/FailedJobChips.svelte";
@@ -133,7 +135,6 @@
     relativeTime,
   } from "#lib/features/rows/index.js";
   import { createTitleHover } from "#lib/title-hover.js";
-  import { resultBarSentence, resultBarText } from "#lib/result-bar.js";
   import { createConnection } from "#lib/connection.svelte.js";
   import ReadFailureAlert from "#lib/ReadFailureAlert.svelte";
   import {
