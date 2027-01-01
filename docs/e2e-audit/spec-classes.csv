@@ -154,7 +154,6 @@ long-label-card.spec.ts,7.533,1,1,A,,0.0
 main-branch-advisories-dialog.spec.ts,12.349,10,6,A,,4.9
 main-branch-advisories-forgejo-dialog.spec.ts,9.653,6,3,A,,4.8
 main-branch-advisories.spec.ts,10.444,13,3,C,AdvisoriesNotice.stories.svelte (proven),8.0
-main-branch-pill-layout.spec.ts,7.745,12,10,A,web/src/lib/main-branch-pill.test.ts,1.3
 main-branch-secrets-dialog.spec.ts,4.939,3,3,A,,0.0
 main-branch-snapshot-runs.spec.ts,4.57,3,2,A,web/src/lib/main-branch-snapshot-runs.test.ts,1.5
 main-branches-advisory-filter.spec.ts,5.208,7,1,C,,4.5

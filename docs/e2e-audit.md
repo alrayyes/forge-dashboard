@@ -767,6 +767,11 @@ One ticket per group, each doing moves with its own mutation proof:
   `web/src/lib/segment-single-choice.component.ts`, which mounts the real
   pages inside the real layout, and the spec is deleted. Nothing stays in e2e.
   Its mocks now state every field the schema requires.
+- The move of `main-branch-pill-layout`: the spec is deleted and its tests are
+  in `web/src/lib/branches-row-look.component.ts`. The failing-glyph test now
+  draws the row with no counts it names, where the spec looked for a row its
+  list didn't hold. The app's header and footer are no longer around the page,
+  so the overflow check covers the page alone.
 - The move of `settings-github-app`: the spec is deleted whole, and no
   component changed. `web/src/lib/settings-github-app.component.ts` holds its
   tests on the harness of `pipeline-run-output-harness.ts`, with the Settings
