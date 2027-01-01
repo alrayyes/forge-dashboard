@@ -4628,11 +4628,6 @@
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required"
   ],
-  "tests/main-branch-snapshot-runs.spec.ts": [
-    "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
-    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required",
-    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required"
-  ],
   "tests/main-branches-advisory-filter.spec.ts": [
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required"
@@ -4790,11 +4785,6 @@
     "GET /api/v1/dashboard 200 schema /recentlyStarted required",
     "GET /api/v1/dashboard 200 schema /repos required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks required",
-    "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required"
-  ],
-  "tests/main-branches-stream.spec.ts": [
-    "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
-    "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required",
     "GET /api/v1/main-branches 200 schema /branches/*/latestRelease required"
   ],
   "tests/mentioned-tickets.spec.ts": [
