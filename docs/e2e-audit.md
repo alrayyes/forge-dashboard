@@ -878,6 +878,12 @@ One ticket per group, each doing moves with its own mutation proof:
 - The move of `revoke-button-phone`: the spec is deleted whole. It is
   `revoke-button-phone.component.ts`, which mounts Settings and Account over
   mocked token and passkey lists, where the spec made them on the server.
+- The move of `conflict-not-confirmed-reason`: the spec is deleted whole
+  (4.931 seconds recorded in e2e). It only ever asked a mocked server, so
+  its tests are
+  `web/src/lib/page/dashboard-conflict-not-confirmed-reason.component.ts`,
+  on the harness of `pipeline-run-output-harness.ts`, with what they share
+  in `moved-spec-server.ts`. The app's header is no longer around the page.
 
 ## Mocks match the spec
 
