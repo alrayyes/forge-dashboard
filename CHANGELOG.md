@@ -1,5 +1,12 @@
 # Changelog
 
+## [27.0.3](https://github.com/alrayyes/forge-dashboard/compare/v27.0.2...v27.0.3) (2027-01-01)
+
+
+### Bug Fixes
+
+* **web:** keep row tips hoverable and inside the board ([#9296](https://github.com/alrayyes/forge-dashboard/issues/9296)) ([9fd2fba](https://github.com/alrayyes/forge-dashboard/commit/9fd2fba5c52928c1e18bd3e0e85c21f1839ea429))
+
 ## [27.0.2](https://github.com/alrayyes/forge-dashboard/compare/v27.0.1...v27.0.2) (2027-01-01)
 
 
