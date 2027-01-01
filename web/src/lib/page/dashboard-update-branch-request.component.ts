@@ -1,9 +1,35 @@
-import { expect, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { installFakeStream, pushStream } from './fake-stream-helper';
-import { type Forge, forgeHealth } from './forge-health-helper';
-import { test } from './server-fixture';
-import { dismissToasts } from './toast-helper';
+import {
+  installFakeStream as installOnPlaywright,
+  pushStream as pushOnPlaywright,
+} from '../../../../tests/fake-stream-helper';
+import { beforeOpening, board, forgeHealth } from './moved-spec-server';
+import {
+  expect,
+  onHarness,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+
+// Moved whole from tests/update-branch-request.spec.ts (#5931):
+// the real Pull requests page is mounted over a stand-in server.
+// `page.reload()` is mounting the page again.
+
+const installFakeStream = onHarness(installOnPlaywright);
+const pushStream = onHarness(pushOnPlaywright);
+// tests/toast-helper.ts, which imports Playwright.
+async function dismissToasts(page: Page) {
+  const toasts = page.locator('#feedback-toasts .feedback-toast');
+  await expect(toasts.first()).toBeVisible();
+  while ((await toasts.count()) > 0) {
+    await toasts
+      .first()
+      .getByRole('button', { name: /^Dismiss/ })
+      .click();
+  }
+}
+
+test.beforeEach(({ page }) => beforeOpening(page));
 
 // #982: the server owns an Update branch the forge accepted. Each pull
 // request in a snapshot carries `updateRequest` (queued, or expired after
@@ -18,7 +44,7 @@ interface MockUpdateRequest {
 }
 
 interface MockPR {
-  forge: Forge;
+  forge: 'github' | 'forgejo';
   repo: string;
   number: number;
   title: string;
@@ -66,7 +92,7 @@ function makePR(overrides: Partial<MockPR> = {}): MockPR {
 }
 
 function snapshot(pr: MockPR) {
-  return dashboardBody({
+  return board({
     generatedAt: new Date().toISOString(),
     forges: [forgeHealth(pr.forge)],
     pullRequests: [pr],
@@ -85,20 +111,7 @@ test.describe('update branch request from the server', () => {
 
   test.beforeEach(async ({ page }) => {
     current = makePR();
-    await page.addInitScript(() => {
-      const w = window as unknown as {
-        __streams: EventSource[];
-        EventSource: typeof EventSource;
-      };
-      w.__streams = [];
-      const Real = w.EventSource;
-      w.EventSource = class extends Real {
-        constructor(url: string | URL, init?: EventSourceInit) {
-          super(url, init);
-          w.__streams.push(this);
-        }
-      };
-    });
+    await installFakeStream(page);
     const answer = (route: Route) =>
       route.fulfill({
         status: 200,
@@ -130,14 +143,7 @@ test.describe('update branch request from the server', () => {
   }
 
   async function push(page: Page, pr: MockPR) {
-    await page.evaluate(
-      (data) => {
-        const w = window as unknown as { __streams: EventSource[] };
-        for (const stream of w.__streams)
-          stream.onmessage?.(new MessageEvent('message', { data }));
-      },
-      JSON.stringify(snapshot(pr)),
-    );
+    await pushStream(page, snapshot(pr));
   }
 
   // The page has handled everything already delivered to it: a rendered
@@ -157,7 +163,7 @@ test.describe('update branch request from the server', () => {
   }) => {
     await page.goto('/pull-requests.html');
     await click(page);
-    await page.reload();
+    await page.goto('/pull-requests.html');
 
     await expect(chip(page)).toHaveText('Updating branch');
     await expect(
@@ -350,8 +356,8 @@ test.describe('the other rows while an accepted Update branch waits', () => {
   const third = () =>
     makePR({ number: 44, title: 'Newly opened', behind: false });
 
-  const board = (pullRequests: MockPR[]) =>
-    dashboardBody({
+  const rows = (pullRequests: MockPR[]) =>
+    board({
       generatedAt: new Date().toISOString(),
       forges: [forgeHealth('github')],
       pullRequests,
@@ -360,7 +366,7 @@ test.describe('the other rows while an accepted Update branch waits', () => {
 
   const titles = (page: Page) => page.locator('#pr-rows > .row .title');
   const push = (page: Page, pullRequests: MockPR[]) =>
-    pushStream(page, board(pullRequests));
+    pushStream(page, rows(pullRequests));
 
   // Clicks Update branch and waits for the re-read that follows, which
   // answers with the rows the other way round.
@@ -368,10 +374,10 @@ test.describe('the other rows while an accepted Update branch waits', () => {
     await installFakeStream(page);
     const waiting = { ...first(), updateRequest: updateRequest('queued') };
     await page.route('**/api/v1/dashboard*', (route: Route) =>
-      route.fulfill({ json: board([first(), second()]) }),
+      route.fulfill({ json: rows([first(), second()]) }),
     );
     await page.route('**/api/v1/dashboard/refresh', (route: Route) =>
-      route.fulfill({ json: board([second(), waiting]) }),
+      route.fulfill({ json: rows([second(), waiting]) }),
     );
     await page.route('**/api/v1/pull-requests/update-branch', (route: Route) =>
       route.fulfill({ status: 202 }),
@@ -427,10 +433,10 @@ test.describe('the other rows while an accepted Update branch waits', () => {
       answer = resolve;
     });
     await page.route('**/api/v1/dashboard*', (route: Route) =>
-      route.fulfill({ json: board(behind()) }),
+      route.fulfill({ json: rows(behind()) }),
     );
     await page.route('**/api/v1/dashboard/refresh', (route: Route) =>
-      route.fulfill({ json: board([third(), ...queued]) }),
+      route.fulfill({ json: rows([third(), ...queued]) }),
     );
     await page.route(
       '**/api/v1/pull-requests/update-branch',
