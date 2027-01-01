@@ -1,5 +1,12 @@
 # Changelog
 
+## [27.1.1](https://github.com/alrayyes/forge-dashboard/compare/v27.1.0...v27.1.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **web:** make a plain-text description a tab stop on phones ([#9327](https://github.com/alrayyes/forge-dashboard/issues/9327)) ([eabe89e](https://github.com/alrayyes/forge-dashboard/commit/eabe89ed470dda8afe441778eca9d25ab2f5577f))
+
 ## [27.1.0](https://github.com/alrayyes/forge-dashboard/compare/v27.0.5...v27.1.0) (2027-01-01)
 
 
