@@ -13,9 +13,9 @@ test('the milestone dialog is loaded when first opened', () => {
     'utf8',
   );
 
-  expect(source).toContain("import('./MilestoneDialog.svelte')");
+  expect(source).toContain("import('./milestone-dialog-mount.js')");
   expect(source).not.toMatch(
-    /^import (?!type )[^;]*from '\.\/MilestoneDialog\.svelte'/m,
+    /^import (?!type )[^;]*from '\.\/(MilestoneDialog\.svelte|milestone-dialog-mount\.js)'/m,
   );
 });
 

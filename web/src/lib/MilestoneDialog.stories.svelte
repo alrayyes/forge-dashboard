@@ -10,6 +10,7 @@
     minutesAgo,
   } from "../../../tests/milestone-issues-body-helper";
   import MilestoneDialog from "./MilestoneDialog.svelte";
+  import { createRowCells, relativeTime } from "./features/rows/index.js";
 
   const { Story } = defineMeta({
     title: "MilestoneDialog",
@@ -101,7 +102,7 @@
   >
     Show milestone
   </button>
-  <MilestoneDialog bind:this={dialog} />
+  <MilestoneDialog bind:this={dialog} {createRowCells} ago={relativeTime} />
 {/snippet}
 
 <!-- The read is still going. -->

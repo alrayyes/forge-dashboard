@@ -14,8 +14,8 @@
 //   more, and holds a start's first read 15 s at most. Past that the last
 //   answer or failure comes back and the caller shows its usual error.
 
-import { readFailureIsRestart } from '#lib/data/updating.js';
-import { BackendStatusError } from '../../dashboard-read-error.js';
+import { BackendStatusError } from '../dashboard-read-error.js';
+import { readFailureIsRestart } from './updating.js';
 
 export const READ_RETRY_BUDGET_MS = 30_000;
 const BASE_MS = 1000;

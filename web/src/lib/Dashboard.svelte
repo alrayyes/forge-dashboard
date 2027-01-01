@@ -74,10 +74,10 @@
     BulkDialogs,
     createBulkActions,
   } from "#lib/features/bulk-actions/index.js";
+  import EmptyResults from "#lib/ui/EmptyResults.svelte";
   import {
     ActiveFilters,
     createEmptyBoard,
-    EmptyResults,
     AutoMergeSegment,
     ListSegments,
     NeedsSegment,
@@ -158,8 +158,7 @@
   // its own duplicate copies of that chrome, and the nav.js injection
   // that used to drive them, were removed when it moved here
   // (alrayyes/forge-dashboard#645). Its own genuinely page-specific
-  // content (forge health,
-  // the refresh button) used to be injected into the layout's <header>
+  // content (forge health, the refresh button) used to be injected into the layout's <header>
   // via a Svelte context the layout exposed — that approach didn't work:
   // SvelteKit's SSR renders a layout's own template (everything before
   // {@render children()}) in one synchronous top-down pass, before this
@@ -1069,6 +1068,7 @@
   {#if ReleasesBoard}
     <ReleasesBoard
       waitingPending={loadingFirst}
+      ago={relativeTime}
       paused={livePaused}
       onfilters={() => releasesRedraw()}
       waiting={pullList}

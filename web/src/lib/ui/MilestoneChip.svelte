@@ -11,7 +11,7 @@ fill (#7360). No whitespace between nodes: the row's cells expect none.
   import { openMilestone } from "#lib/milestone-dialog.js";
   import { textMarks } from "#lib/search-marks.js";
   import Marked from "./Marked.svelte";
-  import type { MilestoneDialogTarget } from "#lib/MilestoneDialog.svelte";
+  import type { MilestoneDialogTarget } from "#lib/milestone-dialog.js";
   import {
     type MilestoneCounts,
     milestoneProgress,

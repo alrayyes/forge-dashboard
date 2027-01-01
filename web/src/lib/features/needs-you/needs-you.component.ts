@@ -3,13 +3,13 @@ import { flushSync, mount, unmount } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { afterEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+import type { Schema } from '#lib/data/api.js';
 import type { SecretAlert } from '#lib/data/secret-alerts.js';
 import type { VulnerabilityReport } from '#lib/data/vulnerability-reports.js';
 import {
   registerForgeCapabilities,
   resetForgeCapabilities,
 } from '../../forges.js';
-import type { PullRequest } from '../../main-branch-stream.js';
 import type { MainBranch } from '../../main-branches.js';
 import type { FailedDeployment } from '../../main-branches-deployed.js';
 import {
@@ -38,6 +38,8 @@ import type {
   MissedRun,
 } from './main-branches-scheduled.js';
 import { missedScheduledRuns } from './main-branches-scheduled.js';
+
+type PullRequest = Schema<'PullRequest'>;
 
 // The Needs you card: every line that needs the person.
 

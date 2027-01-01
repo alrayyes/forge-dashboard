@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick } from "svelte";
   import type { HTMLAttributes } from "svelte/elements";
-  import type { EmptyCause, EmptyView } from "./empty-results.js";
+  import type { EmptyCause, EmptyView } from "#lib/data/empty-view.js";
 
   // The message over a list the filters emptied (#6126): what is set, one
   // button per filter that undoes only that filter, and a status region that

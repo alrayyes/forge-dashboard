@@ -1,7 +1,8 @@
 // What the Branches page says when its filters leave no branch, and what each
 // filter that is set offers to undo (#6126).
 
-import { AGE_RANGES, type EmptyCause } from './features/filters/index.js';
+import { AGE_RANGES } from './data/age-ranges.js';
+import type { EmptyCause } from './data/empty-view.js';
 import { forgeLabelOf } from './forges.js';
 import { parsePick, repoName } from './label-filter.js';
 import type { MainBranchFilter, StatusPill } from './main-branches.js';

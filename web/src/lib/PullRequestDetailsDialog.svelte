@@ -134,7 +134,7 @@
   } from "#lib/details-cache.js";
   import { repoUrlOf } from "#lib/repo-url.js";
   import { rateLimitResetText } from "#lib/rate-limit.js";
-  import { retryRestartRead } from "#lib/features/forge-health/read-retry.js";
+  import { retryRestartRead } from "#lib/data/read-retry.js";
   import { UPDATING_MESSAGE } from "#lib/data/updating.js";
   import type { Retyped, Schema } from "#lib/data/api.js";
 

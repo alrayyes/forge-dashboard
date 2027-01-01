@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { choiceGroup } from "#lib/data/shared-choice.js";
-  import { EmptyResults } from "#lib/features/filters/index.js";
+  import EmptyResults from "#lib/ui/EmptyResults.svelte";
   import ClearFiltersButton from "#lib/ui/ClearFiltersButton.svelte";
   import { createFilterSheet } from "#lib/ui/filter-sheet.js";
   import FilterSheet from "#lib/ui/FilterSheet.svelte";

@@ -1,7 +1,7 @@
 import axe from 'axe-core';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, test } from 'vitest';
-import EmptyResults from './EmptyResults.svelte';
+import EmptyResults from '#lib/ui/EmptyResults.svelte';
 import { type EmptyView, pillCause } from './empty-results.js';
 import { reactiveProps } from './empty-results-props.svelte.js';
 

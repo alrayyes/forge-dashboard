@@ -88,9 +88,9 @@
   import { BRANCH_ROW_CANDIDATES } from "#lib/address-focus.js";
   import { drawnFallback } from "#lib/ui/dom.js";
   import FilterGroup from "#lib/FilterGroup.svelte";
+  import EmptyResults from "#lib/ui/EmptyResults.svelte";
   import {
     DateFilters,
-    EmptyResults,
     emptyView,
     StatusPills,
     resultBarSentence,
@@ -2029,7 +2029,7 @@
       overflow-wrap: anywhere;
     }
     /* This style block sits in svelte:head, so it is plain CSS: no :global().
-       The no-match message is EmptyResults, whose own .no-results padding loads
+       The no-match message is whose own .no-results padding loads
        later at the same weight, so the two classes together win. */
     .no-results.mb-no-match {
       padding: 28px 16px;

@@ -9,7 +9,7 @@ the live control and what it knows of each forge's health.
   import { onMount, type Snippet, untrack } from "svelte";
   import { wireClearBox } from "#lib/clear-box.js";
   import { goToSignIn } from "#lib/data/sign-in.js";
-  import { EmptyResults } from "#lib/features/filters/index.js";
+  import EmptyResults from "#lib/ui/EmptyResults.svelte";
   import { createFilterSheet } from "#lib/ui/filter-sheet.js";
   import FilterSheet from "#lib/ui/FilterSheet.svelte";
   import SearchActions from "#lib/ui/SearchActions.svelte";
