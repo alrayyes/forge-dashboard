@@ -1,11 +1,14 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cdp, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import { dialogAxe } from '../../dialog-axe';
+import {
+  registerForgeCapabilities,
+  resetForgeCapabilities,
+} from '../../forges';
 import AdvisoriesDialog, {
   type AdvisoriesTarget,
 } from './AdvisoriesDialog.svelte';
-import { dialogAxe } from './dialog-axe';
-import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
 
 // What the advisories dialog looks like: its controls carry the standard
 // button border, the severity pills are the shared 32px pill, a long package

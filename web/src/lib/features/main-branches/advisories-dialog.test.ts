@@ -4,6 +4,11 @@ import type { CodeScanningAlert } from '#lib/data/code-scanning-alerts.js';
 import type { SecretAlert } from '#lib/data/secret-alerts.js';
 import type { VulnerabilityReport } from '#lib/data/vulnerability-reports.js';
 import {
+  registerForgeCapabilities,
+  resetForgeCapabilities,
+} from '../../forges';
+import { teachShippedForges } from '../../forges-fixture';
+import {
   type AdvisoryItem,
   type AdvisoryList,
   alertRows,
@@ -22,8 +27,6 @@ import {
   summaryOf,
   unreadableText,
 } from './advisories-dialog';
-import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
-import { teachShippedForges } from './forges-fixture';
 
 beforeEach(teachShippedForges);
 

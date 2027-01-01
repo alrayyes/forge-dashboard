@@ -48,16 +48,20 @@
   import { cachedKind, referenceTitle } from "#lib/features/changelog/index.js";
   import { detailsCache, detailsKey } from "#lib/details-cache.js";
   import {
+    AdvisoriesDialog,
+    AdvisoriesNotice,
+    type AdvisoryRead,
     approvalMarkLabel,
+    branchCauses,
+    branchSubject,
+    createBranchRerun,
     deploymentMarkLabel,
+    followMainBranchPage,
     scheduledMark,
-  } from "#lib/branch-mark.js";
-  import { branchSubject, createBranchRerun } from "#lib/branch-rerun.js";
-  import { createRedrawGuard } from "#lib/redraw-guard.js";
-  import {
     unreleasedLine,
     type UnreleasedPull,
-  } from "#lib/main-branches-unreleased.js";
+  } from "#lib/features/main-branches/index.js";
+  import { createRedrawGuard } from "#lib/redraw-guard.js";
   import { forgeLockReason } from "#lib/forge-lock.js";
   import { formatTime } from "#lib/time.svelte.js";
   import {
@@ -72,8 +76,6 @@
     setBranchNavCount,
     setLeakedSecrets,
   } from "#lib/nav-counts.svelte.js";
-  import AdvisoriesDialog from "#lib/AdvisoriesDialog.svelte";
-  import AdvisoriesNotice from "#lib/AdvisoriesNotice.svelte";
   import PermissionsNotice from "#lib/PermissionsNotice.svelte";
   import {
     dismissedNotices,
@@ -107,7 +109,6 @@
     parsePick,
     type PickFilterControl,
   } from "#lib/label-filter.js";
-  import { branchCauses } from "#lib/main-branches-no-match.js";
   import { focusTitleSearchOnSlash } from "#lib/title-search-shortcut.js";
   import FilterPill from "#lib/FilterPill.svelte";
   import PollingOnlyNotice from "#lib/PollingOnlyNotice.svelte";
@@ -204,7 +205,6 @@
     withSnapshotRuns,
     searchMarks,
   } from "#lib/main-branches.js";
-  import { followMainBranchPage } from "#lib/main-branch-stream.js";
   import {
     createPackages,
     withPackageTypes,
@@ -249,7 +249,6 @@
   import { forgeNotices } from "#lib/forge-notices.svelte.js";
   import { checkFeed } from "#lib/check-feed.js";
   import { createWarmer, intentOn } from "#lib/prefetch.js";
-  import type { AdvisoryRead } from "#lib/advisories-dialog.js";
   import { dropFromAddress } from "#lib/features/details/index.js";
   import {
     movedTapAddress,

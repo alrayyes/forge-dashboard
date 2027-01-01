@@ -1,6 +1,7 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
 import { emptyView } from './features/filters/index.js';
+import { branchCauses } from './features/main-branches';
 import {
   applyFilter,
   chipCounts,
@@ -10,7 +11,6 @@ import {
   isFiltered,
   type MainBranch,
 } from './main-branches';
-import { branchCauses } from './main-branches-no-match';
 
 // The Failed deployment pick in the Release group (#8052).
 

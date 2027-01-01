@@ -2,8 +2,8 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import type { SecretAlert } from '#lib/data/secret-alerts.js';
+import { dialogAxe } from '../../dialog-axe';
 import AdvisoriesDialog from './AdvisoriesDialog.svelte';
-import { dialogAxe } from './dialog-axe';
 
 // The repository's alerts dialog lists its leaked secrets first, above the
 // dependency advisories, and never shows a secret.

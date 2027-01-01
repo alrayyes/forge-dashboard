@@ -46,7 +46,7 @@
   import {
     followMainBranchPage,
     type PullRequest,
-  } from "#lib/main-branch-stream.js";
+  } from "#lib/features/main-branches/index.js";
   import {
     branchDialogModel,
     sortMainBranches,

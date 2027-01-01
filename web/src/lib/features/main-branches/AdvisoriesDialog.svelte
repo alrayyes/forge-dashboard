@@ -90,7 +90,7 @@
     type AdvisoryRead,
     referenceLinks,
     showCounts,
-  } from "#lib/advisories-dialog.js";
+  } from "./advisories-dialog.js";
 
   // What accounts have not accepted, which is why a kind of alert may be
   // missing from the list.

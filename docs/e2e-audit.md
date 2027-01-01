@@ -486,24 +486,24 @@ One ticket per group, each doing moves with its own mutation proof:
   fits on one and nothing moves.
 - The nineteenth move, from `advisories-dialog-cached-list`: the dialog
   already drew everything, so no component changed.
-  `web/src/lib/AdvisoriesDialog.component.ts` mounts `AdvisoriesDialog` with the
-  app's styles at the four sizes the no-jump rule is held at (1280×800,
-  375×800, 1366×600 and 375×667) and holds what the page tests read: the header
-  says the count and severity before the list arrives and does not move when it
-  does, a kept list shows no loading line, a refresh with the same content
-  leaves the DOM, scroll and boxes alone, changed content keeps the row being
-  read where it was, a failed refresh and an aged-out list say they are older
-  in room that was held, the list has room to scroll at each height, the header
-  follows the list after a refresh, and axe is clean. The 32 runs became 4: the
-  header test and the kept-list test at 1280×800 and 375×667, since they read
-  the Branches page's own row handing the dialog its count, severity and
-  `listReadAt`. Each rule was proven red by breaking the code: the header
-  drawn from the list only, a kept list treated as cold, the reading position
-  not put back, the room for the older line dropped (at both widths), the older
-  note dropped on open, a dialog taller than the window, and the list cleared
-  while a refresh is out. The same-content refresh is not proven for its
-  `sameContent` guard: without it the keyed list still draws the same DOM, so
-  no test can see the difference.
+  `web/src/lib/features/main-branches/AdvisoriesDialog.component.ts` mounts
+  `AdvisoriesDialog` with the app's styles at the four sizes the no-jump rule is
+  held at (1280×800, 375×800, 1366×600 and 375×667) and holds what the page
+  tests read: the header says the count and severity before the list arrives and
+  does not move when it does, a kept list shows no loading line, a refresh with
+  the same content leaves the DOM, scroll and boxes alone, changed content keeps
+  the row being read where it was, a failed refresh and an aged-out list say
+  they are older in room that was held, the list has room to scroll at each
+  height, the header follows the list after a refresh, and axe is clean. The 32
+  runs became 4: the header test and the kept-list test at 1280×800 and 375×667,
+  since they read the Branches page's own row handing the dialog its count,
+  severity and `listReadAt`. Each rule was proven red by breaking the code: the
+  header drawn from the list only, a kept list treated as cold, the reading
+  position not put back, the room for the older line dropped (at both widths),
+  the older note dropped on open, a dialog taller than the window, and the list
+  cleared while a refresh is out. The same-content refresh is not proven for its
+  `sameContent` guard: without it the keyed list still draws the same DOM, so no
+  test can see the difference.
 - The twentieth move, from `inline-feedback`: no component changed.
   `web/src/lib/feedback-toasts.component.ts` mounts the feedback layer on a
   store, in the markup `Dashboard.svelte` gives it, with the app's styles, and
@@ -614,14 +614,15 @@ One ticket per group, each doing moves with its own mutation proof:
   a trim that splits a character, no error style, the one-repo and all-repos
   wording, the no-reason fallback, no wrapping and no live region.
 - The twenty-third move, from `advisories-dialog-close-position`: the spec is
-  deleted whole. `web/src/lib/AdvisoriesDialog-close.component.ts` mounts the
-  dialog under the app's styles and holds the X in the top-right corner, level
-  with the title and at least 44 pixels wide on a phone, while the list loads,
-  on the list and on the detail, at 320, 390, 820 and 1280 pixels wide. It also
-  holds the focus order (the open-on-forge link, then the X; Back focused on the
-  detail), the footer Close and axe on the list and the detail. The spec's
-  4.19 s CI figure is gone from `tests/e2e-durations.json`. The rule was proven
-  red by pushing the X down 80 pixels: all eight tests failed.
+  deleted whole.
+  `web/src/lib/features/main-branches/AdvisoriesDialog-close.component.ts`
+  mounts the dialog under the app's styles and holds the X in the top-right
+  corner, level with the title and at least 44 pixels wide on a phone, while the
+  list loads, on the list and on the detail, at 320, 390, 820 and 1280 pixels
+  wide. It also holds the focus order (the open-on-forge link, then the X; Back
+  focused on the detail), the footer Close and axe on the list and the detail.
+  The spec's 4.19 s CI figure is gone from `tests/e2e-durations.json`. The rule
+  was proven red by pushing the X down 80 pixels: all eight tests failed.
 
 - The twenty-fourth move, from `branches-skeleton-contrast`: `ListSkeleton`
   already had stories, so no component changed.
@@ -641,22 +642,23 @@ One ticket per group, each doing moves with its own mutation proof:
 - The twenty-fifth to twenty-seventh moves, from
   `advisories-dialog-button-border`, `advisory-chip-fit` and
   `advisory-detail-scroll-share`: all three specs are deleted whole, and no
-  component changed. `web/src/lib/AdvisoriesDialog-look.component.ts` mounts the
-  dialog under the app's styles and holds what they read: every control carries
-  the standard border and clears 3:1 (light and dark, 1280 and 390 pixels), the
-  pressed pill's accent tint and its 3-pixel border under forced colours, the
-  32-pixel severity pills with a count and a 44-pixel hit area on a phone, the
-  provider chip's decorative border, a long package name inside its row with the
-  ecosystem kept (320 to 1280 pixels), the detail's scroll area at half a small
-  phone, the footer gone from the detail, Back and the X at 44 pixels, and the
-  focus order. axe does not check colour contrast inside an open modal dialog,
-  so the file runs that rule over a copy of the dialog drawn non-modal and
-  fails if the rule found no text to check. The specs' 29.7 s of CI figures are
-  gone from `tests/e2e-durations.json`. Each rule was proven red by breaking the
-  code: the X and footer Close borders, the package chip's wrapping, the pill
-  height, the forced-colours border, the provider chip's border, the height of the
-  phone dialog, a footer drawn on the detail, the X's phone width, and a
-  faint Close label (contrast).
+  component changed.
+  `web/src/lib/features/main-branches/AdvisoriesDialog-look.component.ts` mounts
+  the dialog under the app's styles and holds what they read: every control
+  carries the standard border and clears 3:1 (light and dark, 1280 and 390
+  pixels), the pressed pill's accent tint and its 3-pixel border under forced
+  colours, the 32-pixel severity pills with a count and a 44-pixel hit area on a
+  phone, the provider chip's decorative border, a long package name inside its
+  row with the ecosystem kept (320 to 1280 pixels), the detail's scroll area at
+  half a small phone, the footer gone from the detail, Back and the X at 44
+  pixels, and the focus order. axe does not check colour contrast inside an open
+  modal dialog, so the file runs that rule over a copy of the dialog drawn
+  non-modal and fails if the rule found no text to check. The specs' 29.7 s of
+  CI figures are gone from `tests/e2e-durations.json`. Each rule was proven red
+  by breaking the code: the X and footer Close borders, the package chip's
+  wrapping, the pill height, the forced-colours border, the provider chip's
+  border, the height of the phone dialog, a footer drawn on the detail, the X's
+  phone width, and a faint Close label (contrast).
 - The move of part of `pr-details-description-scroll`: no component changed.
   `web/src/lib/features/details/pr-details-description-scroll.component.ts`
   holds the wide-window tests over the pull requests page. The phone-sheet tests

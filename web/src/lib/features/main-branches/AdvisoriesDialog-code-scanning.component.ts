@@ -3,8 +3,8 @@ import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import type { CodeScanningAlert } from '#lib/data/code-scanning-alerts.js';
 import type { VulnerabilityReport } from '#lib/data/vulnerability-reports.js';
+import { dialogAxe } from '../../dialog-axe';
 import AdvisoriesDialog from './AdvisoriesDialog.svelte';
-import { dialogAxe } from './dialog-axe';
 
 // The repository's alerts dialog lists its open code scanning alerts after the
 // leaked secrets and reports and before the dependency advisories. The code,
