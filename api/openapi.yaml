@@ -15448,9 +15448,9 @@ components:
             `release`, `releaseRemoved`, `advisory`, `branchRule`,
             `ruleset`, `visibility`, `archived`, `pullRequestClosed`, `pullRequestMerged`,
             `pullRequestReopened`, `pullRequestLabels`, `pullRequestTitle`,
-            `issueClosed`, `issueReopened`, `issueLabels`, `issueTitle` and
-            `commentList`. The last counts full reads of a thread set against
-            the comments held from deliveries.
+            `issueClosed`, `issueReopened`, `issueLabels`, `issueTitle`,
+            `reviewThread` and `commentList`. The last counts full reads of a
+            thread set against the comments held from deliveries.
         agreed:
           type: integer
           minimum: 0

@@ -118,15 +118,17 @@ func (r *ReviewState) askingForChanges() *ReviewState {
 }
 
 // keepShownVerdicts puts the shown decisions back, in place, on the rows of a
-// read numbered seq that began before their delivery. A later read decides.
+// read numbered seq that began before their delivery. A later read decides, and
+// a row a later poll answered for keeps what that poll said.
 func (b *board) keepShownVerdicts(prs []PullRequest, seq uint64, at time.Time) {
 	if len(b.verdicts) == 0 {
 		return
 	}
 	for i := range prs {
 		pr := &prs[i]
-		p := b.verdicts[pullRequestKey(pr.Forge, pr.Repo, pr.Number)]
-		if p.shown && seq <= p.seq && at.Sub(p.at) < pendingLife && pr.Review != nil {
+		key := pullRequestKey(pr.Forge, pr.Repo, pr.Number)
+		p := b.verdicts[key]
+		if p.shown && seq <= p.seq && at.Sub(p.at) < pendingLife && pr.Review != nil && !b.polledSince(key, p.seq) {
 			pr.Review = pr.Review.askingForChanges()
 		}
 	}

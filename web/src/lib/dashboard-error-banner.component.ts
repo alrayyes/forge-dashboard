@@ -1,7 +1,50 @@
-import { expect, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { test } from './server-fixture';
+import { dashboardBody } from '../../../tests/dashboard-body-helper';
+import generated from '../../../tests/generated/forge-capabilities.json';
+import {
+  expect,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+import { fullDashboard } from './pull-dashboard-fixture';
+
+// Moved whole from tests/dashboard-error-banner.spec.ts (#5931): the real page is mounted over
+// a stand-in server.
+
+const table = generated as { forges: Record<string, object> };
+const forgeHealth = (
+  forge: 'github' | 'forgejo',
+  over: Record<string, unknown> = {},
+) => ({
+  forge,
+  reachable: true,
+  repoCount: 1,
+  capabilities: { ...table.forges[forge] },
+  ...over,
+});
+
+// The stream never connects, as the spec's aborted request never did.
+class DeadSource extends EventTarget {
+  readyState = 2;
+  onerror: ((e: Event) => void) | null = null;
+  constructor() {
+    super();
+    queueMicrotask(() => {
+      const failed = new Event('error');
+      this.onerror?.(failed);
+      this.dispatchEvent(failed);
+    });
+  }
+  close() {}
+}
+
+// As tests/server-fixture.ts does (a reader who left the filters open).
+async function visit(page: Page, path: string) {
+  window.EventSource = DeadSource as unknown as typeof EventSource;
+  localStorage.setItem('forge-board-filters-open', 'yes');
+  document.documentElement.setAttribute('data-filters-open', '');
+  await page.goto(path);
+}
 
 // The error banner on the list pages says what went wrong (an HTTP error is
 // not "could not reach"; a read that got no answer is the dashboard updating,
@@ -11,10 +54,24 @@ import { test } from './server-fixture';
 const isRead = (url: string) => new URL(url).pathname === '/api/v1/dashboard';
 
 const GOOD = dashboardBody({
+  ...fullDashboard([]),
   readIntervalSeconds: 600,
   firstRefreshDone: true,
   forges: [forgeHealth('github')],
-  repos: [{ forge: 'github', fullName: 'acme/web', hasWebhook: true }],
+  repos: [
+    {
+      forge: 'github',
+      fullName: 'acme/web',
+      url: 'https://github.com/acme/web',
+      hasWebhook: true,
+      canManageWebhooks: false,
+      ignored: false,
+      ignoredPRs: false,
+      ignoredIssues: false,
+      autoUpdateBranch: false,
+      rebaseBots: false,
+    },
+  ],
   pullRequests: [],
   issues: [],
 });
@@ -23,7 +80,6 @@ type Mode = 'http500' | 'abort' | 'ok';
 
 async function serve(page: Page) {
   const state = { mode: 'http500' as Mode, reads: 0 };
-  await page.route('**/api/v1/dashboard/stream*', (r: Route) => r.abort());
   await page.route('**/api/v1/dashboard*', (route: Route) => {
     if (!isRead(route.request().url())) return route.fallback();
     state.reads++;
@@ -48,7 +104,7 @@ test.describe('Dashboard error banner', () => {
     page,
   }) => {
     const state = await serve(page);
-    await page.goto('/pull-requests.html');
+    await visit(page, '/pull-requests.html');
 
     const banner = page.locator('#error-banner');
     await expect(banner).toContainText(
@@ -69,7 +125,7 @@ test.describe('Dashboard error banner', () => {
   }) => {
     const state = await serve(page);
     state.mode = 'abort';
-    await page.goto('/pull-requests.html');
+    await visit(page, '/pull-requests.html');
 
     const banner = page.locator('#error-banner');
     await expect(banner).toContainText('Updating. Back in a moment.');
@@ -85,7 +141,7 @@ test.describe('Dashboard error banner', () => {
   }) => {
     await serve(page);
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/pull-requests.html');
+    await visit(page, '/pull-requests.html');
 
     const retry = page
       .locator('#error-banner')

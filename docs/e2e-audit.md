@@ -263,6 +263,11 @@ One ticket per group, each doing moves with its own mutation proof:
   long label name in the details of a pull request and of an issue, and the
   look of their chips, need only a stand-in server, so all of its cases are in
   `web/src/lib/long-label-dialog.component.ts`, which mounts the real page.
+- The move of `settings-counts-after-save` and `settings-ignore-counts`: both
+  specs are deleted whole. The ignored title counts and their re-reads need only
+  a stand-in server, so their cases are in
+  `web/src/lib/settings-counts-after-save.component.ts` and
+  `settings-ignore-counts.component.ts`, which mount the real Settings page.
 - The sixth move, from `copy-failure`: the Copy button beside a failed action
   is already a function of the failure details and the class it is given, so
   no component changed. `CopyDetails.stories.svelte` draws the real
@@ -409,8 +414,7 @@ One ticket per group, each doing moves with its own mutation proof:
   `tabindex`.
 - The move of `list-column-tightness`: the spec is deleted whole. The column
   tracks follow the rows and the width of the page, so all of its cases are in
-  `web/src/lib/list-column-tightness.component.ts`, which mounts the real page
-  with `main` capped as the app layout caps it.
+  `web/src/lib/list-column-tightness.component.ts`, which mounts the real page.
 - The thirteenth move, from `nav-empty-links`: the navigation lives in the app
   layout, which has no stories, so the rule that decides whether a link is drawn
   moved into `navLinkShown` and a unit test holds it. A link is drawn once its
@@ -611,6 +615,14 @@ One ticket per group, each doing moves with its own mutation proof:
   file was refreshed from a green `main` run, which gave all of them and the
   specs added since an entry. Only specs newer than that run are missing, and
   the next refresh adds them).
+- A later move, of four specs on the Releases, Bots, Deployments and Main
+  branches pages: `releases-rows`, `behind-chip`, `deployment-run-checks` and
+  `pill-prefetch` are deleted. Each has a component test of the same name in
+  `web/src/lib`, which mounts the page over a stubbed API. `releases-rows` got
+  its own file rather than joining `ReleasesBoard-look`, as these are the
+  waiting pull request rows. The tests keep their widths, themes, forced colours
+  and axe runs. `pill-prefetch` also moves the pointer away before each
+  Main branches load, since one browser page serves the whole file.
 - A later move, of four specs on the Settings page:
   `settings-field-buttons-inside`, `settings-save-gap` and
   `repositories-filter-box-fit` are deleted, and `repositories-table-reflow` is
@@ -654,6 +666,11 @@ One ticket per group, each doing moves with its own mutation proof:
   words in a message, the wrong request path, no cap on skipped repos, no trim,
   a trim that splits a character, no error style, the one-repo and all-repos
   wording, the no-reason fallback, no wrapping and no live region.
+- The move of `branches-load-failure`, `main-branches-empty-400` and
+  `main-branches-clear-filters`: the three specs are deleted whole. The failed
+  read's banner, the empty states at 400% text and the filter bar need only a
+  stand-in server, so all of their cases are in
+  `web/src/lib/branches-page.component.ts`, which mounts the real page.
 - The twenty-third move, from `advisories-dialog-close-position`: the spec is
   deleted whole.
   `web/src/lib/features/main-branches/AdvisoriesDialog-close.component.ts`
@@ -728,6 +745,14 @@ One ticket per group, each doing moves with its own mutation proof:
   three rules that drop the author cell, the scrolling body above the footer, its
   safe-area padding, the button's height, border, width and colour, and the
   `aria-labelledby` on the dialog.
+- The move of `main-branch-snapshot-runs` and `main-branches-stream`: both specs
+  are deleted and their seven tests are in
+  `web/src/lib/branches-page-snapshot.component.ts`, which mounts the Main
+  branches page over a stand-in server and a dashboard stream the test drives.
+  The folds stay unit tested in
+  `web/src/lib/main-branch-snapshot-runs.test.ts`. The app's header and footer
+  are no longer around the page, so axe and the overflow check cover the page
+  alone. The mocks now state every field the schema requires.
 - The move of `bot-rebase-all`: the spec is deleted whole.
   `web/src/lib/features/bulk-actions/bot-rebase-all.component.ts` mounts the
   real Dashboard's Bots view over a stand-in server and holds all its tests.
@@ -745,18 +770,36 @@ One ticket per group, each doing moves with its own mutation proof:
   pull requests page, and finds a row by its title itself. The board read that
   follows a save is mocked with the saved choice in it. The app's header and
   footer are no longer around the page.
+- The move of `unreachable-fresh-read`: the spec is deleted whole, and no
+  component changed. `web/src/lib/unreachable-fresh-read.component.ts` holds
+  both tests on the harness of `pipeline-run-output-harness.ts`, which mounts
+  the real page. The app's header and footer are no longer around the page.
 - The move of `linked-pull-request-pipeline`: the spec is deleted whole, and no
   component changed. `web/src/lib/linked-pull-request-pipeline.component.ts`
   holds its tests with their bodies as they were, on the harness of
   `pipeline-run-output-harness.ts`, which now mounts the Issues page and reads
   `useInnerText`. Only the app's header and footer are no longer around the
   page, so the sideways-scroll and axe checks cover the page alone.
+- The move of `rate-limit-actions`: the spec is deleted whole, and no
+  component changed. `web/src/lib/rate-limit-actions.component.ts` holds its
+  test on the harness of `pipeline-run-output-harness.ts`, which mounts the
+  real page. The app's header and footer are no longer around the page.
 - The move of `redundant-row-fields`: the spec is deleted whole, and no
   scenario stayed in e2e. `features/rows/redundant-row-fields.component.ts`
   runs its tests with their bodies as they were, on the same harness, which now
   takes a `toBeInViewport` ratio. The logo loads as an image, so the image proxy
   is answered at the browser rather than at `window.fetch`. The app's header and
   footer are no longer around the page.
+- The move of `list-date-columns-root-font-size`: the spec is deleted whole.
+  The tracks at a large root font need only a stand-in server, so all of its
+  cases are in `web/src/lib/list-date-columns-root-font-size.component.ts`,
+  which mounts the real page.
+- The move of `filter-dropped-pick-notice`: the spec is deleted whole, and no
+  component changed. `web/src/lib/filter-dropped-pick-notice.component.ts`
+  holds both tests on the harness of `pipeline-run-output-harness.ts`, which
+  mounts the real page, and writes the saved pick to `document.cookie`. The
+  app's header and footer are no longer around the page, so axe covers the
+  page alone.
 - The move of `pull-request-status-area`: the spec is deleted whole, and no
   component changed. `web/src/lib/pull-request-status-area.component.ts` holds
   its tests with their bodies as they were, on the same harness, and finds a row
@@ -767,15 +810,51 @@ One ticket per group, each doing moves with its own mutation proof:
   the page are in `web/src/lib/settings-ignore-issues.component.ts`, and the
   spec is deleted. A reload there mounts the page again, which reads the
   settings from the stand-in server as the reload did.
+- The move of `dashboard-error-banner`: the spec is deleted whole, and no
+  component changed. `web/src/lib/dashboard-error-banner.component.ts` holds
+  its tests on the harness of `pipeline-run-output-harness.ts`, which mounts
+  the real page over a read that fails, then answers. The app's header and
+  footer are no longer around the page.
 - The move of `segment-single-choice`: all of its tests are in
   `web/src/lib/segment-single-choice.component.ts`, which mounts the real
   pages inside the real layout, and the spec is deleted. Nothing stays in e2e.
   Its mocks now state every field the schema requires.
+- The move of `main-branch-pill-layout`: the spec is deleted and its tests are
+  in `web/src/lib/branches-row-look.component.ts`. The failing-glyph test now
+  draws the row with no counts it names, where the spec looked for a row its
+  list didn't hold. The app's header and footer are no longer around the page,
+  so the overflow check covers the page alone.
+- The move of `main-branches-forge-mark`: the spec is deleted and its four
+  tests are in `web/src/lib/main-branches-forge-mark.component.ts`, which now
+  loads the stylesheet. The app's header and footer are no longer around the
+  page, so axe and the overflow check cover the page alone.
+- The move of `main-branches-choices`: the spec is deleted and its eight tests
+  are in `web/src/lib/branches-empty-pills.component.ts`, over a stand-in server
+  that keeps the saved filters, so the reload test mounts the page again over
+  them. The count test mounts the real layout for the header's count. The
+  extra forge of the third-forge test is handed over as the held dashboard read,
+  since `api/openapi.yaml` names only the two shipped forges. The other tests
+  mount the page alone, so axe covers the page alone.
 - The move of `settings-github-app`: the spec is deleted whole, and no
   component changed. `web/src/lib/settings-github-app.component.ts` holds its
   tests on the harness of `pipeline-run-output-harness.ts`, with the Settings
   page inside the real layout at the address's hash. A request the spec watched
   with `page.on` is read by a route that falls back to the one that answers.
+- The move of `struck-reference-numbers` and `insights-webhooks-pending`:
+  both specs are deleted whole. Release history is
+  `changelog-struck-references.component.ts`, Main branches rows are
+  `branches-struck-references.component.ts` and Insights' pending read is
+  `insights-pending.component.ts`, which stands in for the layout's read.
+- The move of the six Settings, Repositories list specs
+  (`settings-repositories*.spec.ts` bar the offered filters): 92.7 seconds
+  recorded in e2e. They only ever asked a mocked server, so they are
+  `web/src/lib/settings-repositories*.component.ts`, on the harness of
+  `pipeline-run-output-harness.ts`, with what they share in
+  `settings-repositories-harness.ts`. A reload mounts the page again over the
+  stand-in server. The app's header is no longer around the page.
+- The move of `revoke-button-phone`: the spec is deleted whole. It is
+  `revoke-button-phone.component.ts`, which mounts Settings and Account over
+  mocked token and passkey lists, where the spec made them on the server.
 
 ## Mocks match the spec
 

@@ -1,20 +1,37 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Locator, type Page } from '@playwright/test';
-import { test } from './server-fixture';
-import { addVirtualAuthenticator } from './webauthn-helper';
+import { render } from 'vitest-browser-svelte';
+import {
+  AxeBuilder,
+  expect,
+  type Locator,
+  type Page,
+  test,
+} from '#lib/pipeline-run-output-harness.js';
+import FIXTURE from '#lib/settings-page.fixture.json';
+import Account from './account/+page.svelte';
 
 // On a phone the long meta line squeezed the Revoke button down to the 44px
 // tap floor, so its label touched the right edge. The button keeps its size
 // and the text wraps instead.
+//
+// Moved from tests/revoke-button-phone.spec.ts (#5931). The token and passkey
+// lists the spec made on a real server are mocked.
 // https://github.com/alrayyes/forge-dashboard/issues/3188
 
 const LONG_LABEL = 'deploy pipeline token for the staging cluster eu-west-1 x';
+const CREATED = '2026-01-01T00:00:00Z';
 
-async function addToken(page: Page, label: string) {
-  await page.fill('#token-label', label);
-  await page.click('#token-form button[type="submit"]');
-  await expect(page.locator('#token-status')).toContainText('Generated');
-}
+const token = (id: string, label: string) => ({
+  id,
+  label,
+  createdAt: CREATED,
+  expiresAt: '2027-06-01T00:00:00Z',
+});
+
+const passkey = (id: string, label: string) => ({
+  id,
+  label,
+  createdAt: CREATED,
+});
 
 // Space between the button's edge and its label, each side.
 async function labelGaps(button: Locator) {
@@ -53,32 +70,58 @@ async function box(locator: Locator) {
   return b;
 }
 
+// What the page's other cards ask for. The schema requires a clientId on the
+// OAuth connection, which the fixture leaves out.
+async function stubPage(page: Page) {
+  const setup = Object.fromEntries(
+    Object.entries(FIXTURE.answers['/api/v1/setup']).map(([name, part]) => [
+      name,
+      typeof part === 'object' && 'redirectUri' in part
+        ? { clientId: '', ...part }
+        : part,
+    ]),
+  );
+  const answers: Record<string, unknown> = {
+    ...FIXTURE.answers,
+    '/api/v1/setup': setup,
+    '/api/v1/auth/session': {
+      username: 'demo-owner',
+      displayName: 'Demo Owner',
+      kind: 'passkey',
+    },
+  };
+  await page.route(
+    (url) => url.pathname in answers,
+    (route) =>
+      route.fulfill({
+        json: answers[new URL(route.request().url()).pathname],
+      }),
+  );
+}
+
 async function open(page: Page, width: number) {
   await page.setViewportSize({ width, height: 844 });
+  await stubPage(page);
+  await page.route('**/api/v1/tokens', (route) =>
+    route.fulfill({
+      json: [token('t1', 'ci script'), token('t2', LONG_LABEL)],
+    }),
+  );
   await page.goto('/settings.html#integrations');
-  await addToken(page, 'ci script');
-  await addToken(page, LONG_LABEL);
   await expect(page.locator('#api-token-list li')).toHaveCount(2);
 }
 
-test.describe('Revoke button layout (#3188)', { tag: '@smoke' }, () => {
-  test.beforeEach(async ({ page }) => {
-    await addVirtualAuthenticator(page);
-  });
+const centred = (g: Awaited<ReturnType<typeof labelGaps>>) =>
+  g.height >= 44 && g.width >= 63 && Math.abs(g.left - g.right) <= 1;
 
+test.describe('Revoke button layout (#3188)', () => {
   test('at 390px every Revoke button is at least 63 x 44 with its label centred', async ({
     page,
   }) => {
     await open(page, 390);
-    for (const button of await page
-      .locator('#api-token-list .btn-remove')
-      .all()) {
-      await expectGaps(
-        button,
-        (g) =>
-          g.height >= 44 && g.width >= 63 && Math.abs(g.left - g.right) <= 1,
-      );
-    }
+    const buttons = page.locator('#api-token-list .btn-remove');
+    await expect(buttons).toHaveCount(2);
+    for (let i = 0; i < 2; i++) await expectGaps(buttons.nth(i), centred);
   });
 
   for (const width of [820, 1280]) {
@@ -86,11 +129,11 @@ test.describe('Revoke button layout (#3188)', { tag: '@smoke' }, () => {
       page,
     }) => {
       await open(page, width);
-      for (const button of await page
-        .locator('#api-token-list .btn-remove')
-        .all()) {
+      const buttons = page.locator('#api-token-list .btn-remove');
+      await expect(buttons).toHaveCount(2);
+      for (let i = 0; i < 2; i++) {
         await expectGaps(
-          button,
+          buttons.nth(i),
           (g) =>
             Math.abs(g.width - 63) < 0.5 &&
             Math.abs(g.height - 25) < 0.5 &&
@@ -105,19 +148,19 @@ test.describe('Revoke button layout (#3188)', { tag: '@smoke' }, () => {
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/account.html');
-    await page.fill('#passkey-label', LONG_LABEL);
-    await page.click('#passkey-form button[type="submit"]');
+    await stubPage(page);
+    await page.route('**/api/v1/auth/credentials', (route) =>
+      route.fulfill({
+        json: [passkey('k1', 'Laptop'), passkey('k2', LONG_LABEL)],
+      }),
+    );
+    await render(Account, {
+      target: document.body.appendChild(document.createElement('main')),
+    });
     await expect(page.locator('#passkey-list li')).toHaveCount(2);
-    for (const button of await page
-      .locator('#passkey-list .btn-remove')
-      .all()) {
-      await expectGaps(
-        button,
-        (g) =>
-          g.height >= 44 && g.width >= 63 && Math.abs(g.left - g.right) <= 1,
-      );
-    }
+    const buttons = page.locator('#passkey-list .btn-remove');
+    await expect(buttons).toHaveCount(2);
+    for (let i = 0; i < 2; i++) await expectGaps(buttons.nth(i), centred);
   });
 
   test('at 390px a very long label wraps and nothing scrolls sideways', async ({
@@ -144,8 +187,6 @@ test.describe('Revoke button layout (#3188)', { tag: '@smoke' }, () => {
   test('axe is clean on the tokens card at 390px, 820px and 1280px', async ({
     page,
   }) => {
-    // The tokens are made once and the page resized, so each width sees the
-    // same two.
     await open(page, 390);
     for (const width of [390, 820, 1280]) {
       await test.step(`${width}px`, async () => {
