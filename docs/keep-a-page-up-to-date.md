@@ -30,12 +30,15 @@ repositories and Dependabot pull requests on a forge that refuses
 once, without waiting for the next refresh. Turning it off leaves your
 repository and pull request choices as they were.
 
-## What turning Auto-rebase all on reports
+## What turning Auto-rebase all on tells you
 
-The `PUT` answers, and `set_page_auto_update` returns as `outcome`, how many
-pull requests are asked to rebase now, how many were asked already and are
-still waiting, and how many updates failed. All three are zero when nothing is
-behind.
+A line under the button says how many pull requests are asked to rebase now,
+how many were asked already and are still waiting, and how many updates failed,
+or that nothing is behind. A waiting row shows a `Rebase requested` chip with
+how long ago the dashboard asked, also after a reload.
+
+The `PUT` answers with the same counts, which `set_page_auto_update` returns
+as `outcome`.
 
 Dependabot is asked once, and a request you sent from the row counts as that
 one, even after it times out. Turning the setting off and on asks it once more

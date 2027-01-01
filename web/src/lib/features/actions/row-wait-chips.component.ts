@@ -17,6 +17,7 @@ function setUp(over: Partial<RowWaitChipsPage> = {}) {
     tipId: () => 'tip-1',
     rowWaitOf: () => null,
     enableOffered: () => false,
+    ago: () => '3 hours ago',
     ...over,
   });
 }
@@ -112,4 +113,23 @@ test('the tooltip names the Auto-merge switch only where the row draws it', () =
     );
   expect(tip(true)).toContain('turn on Auto-merge');
   expect(tip(false)).not.toContain('turn on Auto-merge');
+});
+
+const asked = { autoRebaseRequestedAt: '2027-01-01T12:00:00Z' };
+
+test('a rebase the dashboard asked for says so, and when (#9370)', () => {
+  const chip = setUp().unarmedWaitChip(pr(asked));
+  expect(chip?.textContent).toContain('Rebase requested');
+  expect(chip?.textContent).toContain('Dependabot');
+  expect(chip?.textContent).toContain('3 hours ago');
+  expect(chip?.getAttribute('aria-label')).toContain('o/n#7');
+  expect(tipOf(chip)).toContain('The dashboard asked Dependabot');
+});
+
+test('a request with its own chip, or a settled row, draws no second one', () => {
+  const botRequest = { bot: 'dependabot' } as PullRequestItem['botRequest'];
+  expect(setUp().unarmedWaitChip(pr({ ...asked, botRequest }))).toBeNull();
+  expect(
+    setUp({ isSettled: () => true }).unarmedWaitChip(pr(asked)),
+  ).toBeNull();
 });

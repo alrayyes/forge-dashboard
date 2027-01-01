@@ -18,7 +18,13 @@ export function behindChipFacts(
   id: string,
 ): BehindChipFacts | undefined {
   const { chip, chipLabel } = rowState(item);
-  if (chip !== 'behind' || chipLabel === null || !showsBehindChip(quiet))
+  // One the dashboard asked for itself (#9370) counts as requested.
+  const rebaseRequested = quiet.rebaseRequested || !!item.autoRebaseRequestedAt;
+  if (
+    chip !== 'behind' ||
+    chipLabel === null ||
+    !showsBehindChip({ ...quiet, rebaseRequested })
+  )
     return undefined;
   const next =
     item.status?.code === 'behind' && item.status.next

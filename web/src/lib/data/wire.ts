@@ -60,6 +60,7 @@ export type PullRequestItem = FilterableItem &
       | 'stackedOn'
       | 'stackChildren'
       | 'botRequest'
+      | 'autoRebaseRequestedAt'
       | 'shippedIn'
       | 'updateRequest'
       | 'autoMerge'
