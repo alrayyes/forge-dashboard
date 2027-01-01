@@ -745,6 +745,14 @@ One ticket per group, each doing moves with its own mutation proof:
   three rules that drop the author cell, the scrolling body above the footer, its
   safe-area padding, the button's height, border, width and colour, and the
   `aria-labelledby` on the dialog.
+- The move of `main-branch-snapshot-runs` and `main-branches-stream`: both specs
+  are deleted and their seven tests are in
+  `web/src/lib/branches-page-snapshot.component.ts`, which mounts the Main
+  branches page over a stand-in server and a dashboard stream the test drives.
+  The folds stay unit tested in
+  `web/src/lib/main-branch-snapshot-runs.test.ts`. The app's header and footer
+  are no longer around the page, so axe and the overflow check cover the page
+  alone. The mocks now state every field the schema requires.
 - The move of `bot-rebase-all`: the spec is deleted whole.
   `web/src/lib/features/bulk-actions/bot-rebase-all.component.ts` mounts the
   real Dashboard's Bots view over a stand-in server and holds all its tests.
