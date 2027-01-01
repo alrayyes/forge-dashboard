@@ -1,15 +1,56 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Locator, type Page, type Route } from '@playwright/test';
-import { fullDashboard } from './server-fields-helper';
-import { test } from './server-fixture';
+import { fullPullRequest } from '../../../tests/full-rows-helper';
+import generated from '../../../tests/generated/forge-capabilities.json';
+import {
+  AxeBuilder,
+  expect,
+  type Locator,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+import { fullDashboard } from './pull-dashboard-fixture';
 
 // The Hidden list draws each pull request as the Pull requests page does
 // (#6483): the same row, so the same structure and styles, with Restore in the
 // row's action bar. The server answers the hidden read from what it holds.
+// The real page is mounted over a stand-in server. Moved whole from
+// tests/hidden-list-rows.spec.ts (#5931).
 // https://github.com/alrayyes/forge-dashboard/issues/6483
 
+const table = generated as { forges: Record<string, object> };
+const health = {
+  forge: 'github',
+  reachable: true,
+  repoCount: 1,
+  capabilities: { ...table.forges.github },
+};
+
+// The stream never connects, as the spec's aborted request never did.
+class DeadSource extends EventTarget {
+  readyState = 2;
+  onerror: ((e: Event) => void) | null = null;
+  constructor() {
+    super();
+    queueMicrotask(() => {
+      const failed = new Event('error');
+      this.onerror?.(failed);
+      this.dispatchEvent(failed);
+    });
+  }
+  close() {}
+}
+
+// Playwright's `networkidle`: no new request for half a second.
+async function idle(seen: string[]) {
+  let count = -1;
+  while (count !== seen.length) {
+    count = seen.length;
+    await new Promise((done) => setTimeout(done, 500));
+  }
+}
+
 function makePR(number: number, overrides: Record<string, unknown> = {}) {
-  return {
+  return fullPullRequest({
     forge: 'github',
     repo: 'alrayyes/forge-dashboard',
     number,
@@ -26,7 +67,7 @@ function makePR(number: number, overrides: Record<string, unknown> = {}) {
     kind: 'regular',
     allowedActions: [{ action: 'merge' }, { action: 'close' }],
     ...overrides,
-  };
+  });
 }
 
 // Every API request the page makes, as path and query, from the browser's own
@@ -76,16 +117,22 @@ async function open(page: Page) {
       contentType: 'application/json',
       body: JSON.stringify({
         ...fullDashboard(all ? [shownOne, hiddenOne] : [shownOne]),
+        forges: [health],
         hiddenPullRequests: 1,
       }),
     });
   };
-  await page.route('**/api/v1/dashboard/stream*', (r: Route) => r.abort());
+  window.EventSource = DeadSource as unknown as typeof EventSource;
+  // As tests/server-fixture.ts does: a reader who left the filters open.
+  await page.addInitScript(() => {
+    localStorage.setItem('forge-board-filters-open', 'yes');
+    document.documentElement.setAttribute('data-filters-open', '');
+  });
   await page.route('**/api/v1/dashboard*', answer);
   await page.route('**/api/v1/dashboard/refresh*', answer);
   await page.goto('/pull-requests.html');
   await expect(page.locator('#pr-rows .row').first()).toBeVisible();
-  await page.waitForLoadState('networkidle');
+  await idle(seen);
   const before = seen.length;
   await page.getByRole('button', { name: /^\d+ hidden/ }).click();
   await expect(page.locator('#hidden-prs-panel .row').first()).toBeVisible();
@@ -111,7 +158,9 @@ function styleOf(el: Locator, props: readonly string[]) {
 
 for (const width of [390, 768, 1280]) {
   test.describe(`Hidden list at ${width}px`, () => {
-    test.use({ viewport: { width, height: 900 } });
+    test.beforeEach(async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+    });
 
     test('a hidden row has the structure and styles of a Pull requests row', async ({
       page,
@@ -161,7 +210,7 @@ for (const width of [390, 768, 1280]) {
       // What would start a live read on a pull request row.
       await row.hover();
       await row.getByRole('button').first().focus();
-      await page.waitForLoadState('networkidle');
+      await idle(seen);
       // A late start-up ask, as a loaded machine gives: it must not count.
       await page.evaluate(() => fetch('/api/v1/status'));
       expect(reads(seen.slice(before))).toEqual([

@@ -213,7 +213,11 @@ const hasText = (el: Element, want: Name) =>
     ? textOf(el).toLowerCase().includes(squash(want).toLowerCase())
     : want.test(textOf(el));
 
-function isVisible(el: Element) {
+function isVisible(el: Element): boolean {
+  // A `display: contents` element has no box of its own; Playwright calls it
+  // visible when something inside it is.
+  if (getComputedStyle(el).display === 'contents')
+    return [...el.children].some(isVisible);
   const box = el.getBoundingClientRect();
   return (
     el.isConnected &&
