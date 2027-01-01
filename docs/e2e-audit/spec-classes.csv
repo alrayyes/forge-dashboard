@@ -241,7 +241,6 @@ rerun-all.spec.ts,2.6,1,1,A,web/src/lib/features/pipeline/rerun.test.ts;web/src/
 result-bar.spec.ts,14.81,8,4,A,web/src/lib/features/filters/result-bar.test.ts,7.4
 result-count.spec.ts,7.661,9,7,A,,1.7
 review-requested-pill.spec.ts,2.436,2,1,A,,1.2
-revoke-button-phone.spec.ts,4.594,5,3,A,,1.8
 root-font-size.spec.ts,17.045,7,7,A,,0.0
 route-teardown.spec.ts,0.223,1,1,A,,0.0
 row-action-left-edge.spec.ts,3.839,2,2,A,,0.0

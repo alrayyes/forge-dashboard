@@ -241,7 +241,6 @@ const singleUserSpecs = [
   '**/presence-hidden-tab.spec.ts',
   '**/settings-groups.spec.ts',
   '**/settings-leave.spec.ts',
-  '**/revoke-button-phone.spec.ts',
   '**/settings.spec.ts',
   '**/filter-dropped-pick-notice.spec.ts',
   '**/filter-save-refused.spec.ts',
