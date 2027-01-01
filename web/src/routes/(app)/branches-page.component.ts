@@ -1,6 +1,6 @@
 import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
+import { cdp, page, userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { resetDashboardRead } from '#lib/dashboard-read.svelte.js';
 import { flushPendingSave } from '#lib/filters.js';
@@ -199,6 +199,9 @@ function closeStream() {
 type Server = {
   list: () => unknown;
   listFails: () => boolean;
+  // The list read that never reaches a server.
+  listAborts: () => boolean;
+  dashboard: () => unknown;
   checks: Reply | Serve | null;
   refresh: () => Response;
   filterState: unknown;
@@ -260,6 +263,8 @@ function newServer(): Server {
   const s: Server = {
     list: () => snapshot(MIXED),
     listFails: () => false,
+    listAborts: () => false,
+    dashboard,
     checks: null,
     refresh: () => json({}),
     filterState: {},
@@ -311,9 +316,10 @@ function newServer(): Server {
   const routes: Record<string, (method: string, body: string) => Response> = {
     '/api/v1/main-branches': () => {
       s.calls.push('list');
+      if (s.listAborts()) throw new TypeError('Failed to fetch');
       return s.listFails() ? json({ error: 'boom' }, 500) : json(s.list());
     },
-    '/api/v1/dashboard': () => json(dashboard()),
+    '/api/v1/dashboard': () => json(s.dashboard()),
     '/api/v1/dashboard/refresh': () => {
       s.calls.push('refresh');
       return s.refresh();
@@ -374,6 +380,9 @@ afterEach(async () => {
   await new Promise((r) => setTimeout(r));
   // A save still waiting goes to this test's stand-in, not the next one's.
   flushPendingSave();
+  await emulate([]);
+  document.getElementById('big-root')?.remove();
+  document.documentElement.removeAttribute('data-filters-open');
   window.fetch = realFetch;
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -382,6 +391,9 @@ afterEach(async () => {
   resetForgeCapabilities();
   clearState();
 });
+
+const emulate = (features: { name: string; value: string }[]) =>
+  cdp().send('Emulation.setEmulatedMedia', { features });
 
 const SLOW = { timeout: 10_000 };
 const textOf = (locator: ReturnType<typeof page.getByRole>) =>
@@ -1325,4 +1337,353 @@ test('a search marks what made a row match', async () => {
   expect(all('mark', rows()[0]).map((m) => m.textContent)).toEqual(['docs']);
   await expect.element(page.getByRole('searchbox')).toHaveFocus();
   await expectNoViolations();
+});
+
+// Moved from tests/branches-load-failure.spec.ts (#3272, #5931): the branches
+// page showed a failed load as a neutral note, unlike the other pages' banner.
+describe('Branches when the main-branches read fails (#3272)', () => {
+  const banner = () => one('.error-banner');
+  const words = () => banner()?.textContent ?? '';
+  const retry = () =>
+    userEvent.click(
+      page.elementLocator(banner() as HTMLElement).getByRole('button', {
+        name: 'Retry',
+      }),
+    );
+
+  test('an HTTP 500 shows the shared banner, and Retry recovers', async () => {
+    let fail = true;
+    server.listFails = () => fail;
+    await open();
+
+    await expect
+      .poll(words, SLOW)
+      .toContain('The backend answered with an error (500).');
+    expect(banner()?.getAttribute('role')).toBe('alert');
+    expect(all('.mb-note')).toHaveLength(0);
+
+    fail = false;
+    await retry();
+    await expect.poll(banner, SLOW).toBeNull();
+    await rowCount(6);
+  });
+
+  test('a network failure shows the could-not-reach wording, and Retry recovers', async () => {
+    let fail = true;
+    server.listAborts = () => fail;
+    await open();
+
+    await expect.poll(words, SLOW).toContain('Could not reach the backend: ');
+    expect(words()).not.toContain('answered with an error');
+
+    fail = false;
+    await retry();
+    await expect.poll(banner, SLOW).toBeNull();
+    await rowCount(6);
+  });
+
+  test('the banner has no axe violations in light and dark', async () => {
+    server.listFails = () => true;
+    for (const scheme of ['light', 'dark']) {
+      await emulate([{ name: 'prefers-color-scheme', value: scheme }]);
+      expect(matchMedia(`(prefers-color-scheme: ${scheme})`).matches).toBe(
+        true,
+      );
+      await open();
+      await expect.poll(banner, SLOW).not.toBeNull();
+      const { violations } = await axe.run(document.body, {
+        runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'],
+      });
+      expect(violations).toEqual([]);
+      cleanup();
+      resetDashboardRead();
+    }
+  });
+});
+
+// The filters as a reader who left them open has them, as
+// tests/server-fixture.ts starts every spec: above phone width they are shut on
+// a first visit (#5896).
+function leaveFiltersOpen() {
+  localStorage.setItem('forge-board-filters-open', 'yes');
+  document.documentElement.setAttribute('data-filters-open', '');
+}
+
+const bigRoot = () => {
+  const style = document.createElement('style');
+  style.id = 'big-root';
+  style.textContent = 'html { font-size: 400% }';
+  document.head.append(style);
+};
+
+const tracking = (tracked: boolean) => () => ({
+  ...dashboard(),
+  repos: tracked
+    ? [{ forge: 'github', fullName: 'acme/a', hasWebhook: true }]
+    : [],
+});
+
+const axeIds = async (within: Element) =>
+  (await axe.run(within)).violations.map((v) => v.id);
+
+// Moved from tests/main-branches-empty-400.spec.ts (#4638, #5931): the empty
+// states stay inside the viewport at 400% text. Only the empty block is
+// measured: the page header's width at this size is its own matter (#4631).
+describe('Branches empty states at 400% text (#4638)', () => {
+  type State = 'no-repos' | 'no-match';
+
+  async function openEmpty(state: State, width = 1280, scheme = 'light') {
+    await emulate([{ name: 'prefers-color-scheme', value: scheme }]);
+    await page.viewport(width, 800);
+    leaveFiltersOpen();
+    const tracked = state === 'no-match';
+    server.dashboard = tracking(tracked);
+    const body = snapshot(tracked ? [row('acme/a', 'passed')] : []);
+    server.list = () => body;
+    await open(tracked ? 1 : undefined);
+    if (tracked) await userEvent.fill(search(), 'zqxjk');
+    await expect.element(page.getByTestId(state)).toBeVisible();
+    return page.getByTestId(state).element() as HTMLElement;
+  }
+
+  const wide = (box: HTMLElement) =>
+    [box, ...box.querySelectorAll('*')]
+      .filter((e) => {
+        const r = e.getBoundingClientRect();
+        return r.right > window.innerWidth + 1 || r.left < -1;
+      })
+      .map((e) => `${e.tagName}.${e.className}`);
+
+  for (const state of ['no-repos', 'no-match'] as const) {
+    test(`${state} at 320px and 400% text stays inside the viewport`, async () => {
+      const box = await openEmpty(state, 320);
+      bigRoot();
+      expect(wide(box)).toEqual([]);
+      expect(box.scrollWidth - box.clientWidth).toBeLessThanOrEqual(0);
+    });
+
+    for (const scheme of ['light', 'dark']) {
+      for (const width of [1280, 390, 320]) {
+        test(`${state} has no axe violations at ${width}px in ${scheme}`, async () => {
+          const box = await openEmpty(state, width, scheme);
+          expect(await axeIds(box)).toEqual([]);
+        });
+      }
+    }
+
+    test(`${state} has no axe violations in forced colours`, async () => {
+      await emulate([{ name: 'forced-colors', value: 'active' }]);
+      expect(matchMedia('(forced-colors: active)').matches).toBe(true);
+      leaveFiltersOpen();
+      server.dashboard = tracking(state === 'no-match');
+      const body = snapshot(
+        state === 'no-match' ? [row('acme/a', 'passed')] : [],
+      );
+      server.list = () => body;
+      await open(state === 'no-match' ? 1 : undefined);
+      if (state === 'no-match') await userEvent.fill(search(), 'zqxjk');
+      await expect.element(page.getByTestId(state)).toBeVisible();
+      const box = page.getByTestId(state).element() as HTMLElement;
+      expect(await axeIds(box)).toEqual([]);
+      expect(getComputedStyle(box).borderTopStyle).not.toBe('none');
+    });
+  }
+});
+
+// Moved from tests/main-branches-clear-filters.spec.ts (#4612, #5931): the
+// filter bar is laid out like the pull request page's, and "Clear filters" is
+// always there, disabled while nothing is filtered.
+describe('Branches Clear filters (#4612)', () => {
+  const bar = () => one('.mb-bar') as HTMLElement;
+  const clear = () => page.getByRole('button', { name: 'Clear filters' });
+  const group = (name: string) =>
+    page.getByRole('radiogroup', { name, exact: true });
+  const barFailing = () =>
+    page.elementLocator(bar()).getByRole('radio', { name: /^Failing/ });
+
+  async function openBar(width = 1280, scheme = 'light') {
+    await emulate([{ name: 'prefers-color-scheme', value: scheme }]);
+    await page.viewport(width, 800);
+    leaveFiltersOpen();
+    server.dashboard = tracking(true);
+    const body = snapshot([
+      row('acme/a', 'passed'),
+      row('acme/b', 'failed'),
+      row('acme/c', 'passed', { forge: 'forgejo' }),
+    ]);
+    server.list = () => body;
+    await open();
+    // Attached, not visible: on a phone the pills are behind the Filters button.
+    await expect.poll(() => one('.mb-bar .filter-pill'), SLOW).not.toBeNull();
+  }
+
+  // On a phone the pills sit behind the Filters button (#6820): pick Failing in
+  // the sheet and close it. Wider, the pill is in the bar.
+  async function pickFailing() {
+    const inSheet = matchMedia(
+      '(width <= 760px), (max-height: 440px) and (orientation: landscape)',
+    ).matches;
+    if (!inSheet) {
+      await userEvent.click(barFailing());
+      return;
+    }
+    await userEvent.click(page.getByRole('button', { name: /^Filters/ }));
+    const sheet = page.getByRole('dialog', { name: 'Filters' });
+    await expect.element(sheet).toBeVisible();
+    await userEvent.click(sheet.getByRole('radio', { name: /^Failing/ }));
+    await userEvent.click(
+      page.getByRole('button', { name: /^Show \d+ result/ }),
+    );
+  }
+
+  test('the button is there and disabled while nothing is filtered', async () => {
+    await openBar();
+    await expect.element(clear()).toBeVisible();
+    // A native disabled button is announced as unavailable by a screen reader.
+    await expect.element(clear()).toBeDisabled();
+  });
+
+  test('a status pill, a forge pill or a search enables it', async () => {
+    await openBar();
+    await userEvent.click(barFailing());
+    await expect.element(clear()).toBeEnabled();
+    await userEvent.click(clear());
+    await expect.element(clear()).toBeDisabled();
+
+    await userEvent.click(
+      group('Forge').getByRole('radio', { name: /^Forgejo/ }),
+    );
+    await expect.element(clear()).toBeEnabled();
+    await userEvent.click(clear());
+
+    await userEvent.fill(page.getByRole('searchbox'), 'acme');
+    await expect.element(clear()).toBeEnabled();
+  });
+
+  test('pressing it returns every group to its default and keeps focus in the bar', async () => {
+    await openBar();
+    // The forge first, while both forges have rows under every status.
+    await userEvent.click(
+      group('Forge').getByRole('radio', { name: /^GitHub/ }),
+    );
+    await userEvent.click(barFailing());
+    await userEvent.fill(page.getByRole('searchbox'), 'acme');
+    (clear().element() as HTMLElement).focus();
+    await userEvent.keyboard('{Enter}');
+
+    for (const name of ['Status', 'Forge']) {
+      await expect
+        .poll(() =>
+          all('[aria-checked="true"]', group(name).element()).map((e) =>
+            e.textContent?.trim(),
+          ),
+        )
+        .toEqual([expect.stringMatching(/^All\s*$/)]);
+    }
+    await expect.element(page.getByRole('searchbox')).toHaveValue('');
+    await rowCount(3);
+    await expect.element(clear()).toBeDisabled();
+    // The button turned off under the keyboard: focus moved to a live control in
+    // the bar instead of falling to the page.
+    const el = document.activeElement;
+    expect({
+      inBar: !!el?.closest('.mb-bar'),
+      tag: el?.tagName,
+      disabled: (el as HTMLButtonElement | null)?.disabled,
+    }).toEqual({ inBar: true, tag: 'BUTTON', disabled: false });
+  });
+
+  test('the empty state names the search and leaves Clear filters to the bar', async () => {
+    await openBar();
+    await userEvent.fill(page.getByRole('searchbox'), 'zqxjk');
+    await expect
+      .poll(() => textOf(page.getByTestId('no-match')), SLOW)
+      .toContain('Search "zqxjk"');
+    expect(clear().elements()).toHaveLength(1);
+    await userEvent.click(clear());
+    await rowCount(3);
+  });
+
+  test('the bar is laid out like the pull request page: the search row, then a row per group', async () => {
+    await openBar();
+    const top = (selector: string) =>
+      one(selector, bar())?.getBoundingClientRect().top ?? -1;
+    const style = getComputedStyle(bar());
+    expect(style.padding).toBe('12px 18px');
+    expect(style.boxShadow).not.toBe('none');
+    const status = top('[aria-labelledby="mb-status-label"]');
+    // Search leads and Clear filters ends its row (#5896).
+    expect(top('.mb-search')).toBeLessThan(status);
+    expect(top('[aria-labelledby="mb-forge-label"]')).toBeGreaterThan(
+      status + 30,
+    );
+    expect(top('.clear-filters')).toBeLessThan(status);
+  });
+
+  for (const width of [390, 320]) {
+    test(`at ${width}px the bar fits with no horizontal scroll and the button is a 44px target`, async () => {
+      await openBar(width);
+      await pickFailing();
+      const root = document.documentElement;
+      const b = (
+        one('.clear-filters', bar()) as HTMLElement
+      ).getBoundingClientRect();
+      const s = (
+        one('.mb-search', bar()) as HTMLElement
+      ).getBoundingClientRect();
+      expect(root.scrollWidth > root.clientWidth).toBe(false);
+      expect(bar().scrollWidth > bar().clientWidth).toBe(false);
+      expect(b.height).toBeGreaterThanOrEqual(44);
+      expect(
+        b.left < s.right &&
+          b.right > s.left &&
+          b.top < s.bottom &&
+          b.bottom > s.top,
+      ).toBe(false);
+      expect(b.left >= 0 && b.right <= window.innerWidth).toBe(true);
+    });
+  }
+
+  test('at 400% text the controls row wraps instead of overflowing', async () => {
+    await openBar(320);
+    bigRoot();
+    // The bar, not the page: the page header's own width at this size is its
+    // own matter.
+    const over = [...document.querySelectorAll('.mb-bar, .mb-bar *')]
+      .filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1)
+      .map((e) => `${e.tagName}.${e.className}`);
+    expect(over).toEqual([]);
+    await expect.element(clear()).toBeVisible();
+  });
+
+  for (const scheme of ['light', 'dark']) {
+    for (const width of [1280, 390, 320]) {
+      test(`the bar with the button has no axe violations at ${width}px in ${scheme}`, async () => {
+        await openBar(width, scheme);
+        for (const enabled of [false, true]) {
+          if (enabled) await pickFailing();
+          expect(await axeIds(bar())).toEqual([]);
+        }
+      });
+    }
+  }
+
+  test('in forced colours the button keeps its edge and the disabled one is told apart', async () => {
+    await emulate([{ name: 'forced-colors', value: 'active' }]);
+    expect(matchMedia('(forced-colors: active)').matches).toBe(true);
+    leaveFiltersOpen();
+    server.dashboard = tracking(true);
+    const body = snapshot([row('acme/a', 'passed'), row('acme/b', 'failed')]);
+    server.list = () => body;
+    await open(2);
+    const button = clear().element() as HTMLElement;
+    const style = getComputedStyle(button);
+    expect([style.borderTopStyle, style.borderTopWidth]).toEqual([
+      'solid',
+      '1px',
+    ]);
+    const off = getComputedStyle(button).color;
+    await userEvent.click(barFailing());
+    await expect.poll(() => getComputedStyle(button).color).not.toBe(off);
+  });
 });

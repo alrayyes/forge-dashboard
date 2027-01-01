@@ -1,14 +1,54 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { test } from './server-fixture';
-import { settingsBody } from './settings-body-helper';
-
 // How many open issues each ignored title pattern hides, beside the pattern in
 // Settings. The server owns the matching and sends ignoredTitleCounts in the
-// order of ignoredTitles, on GET and on the PUT response. This spec stands in
-// for both, shaped like api/openapi.yaml. The server half is a separate pull
-// request.
+// order of ignoredTitles, on GET and on the PUT response. This stands in for
+// both, shaped like api/openapi.yaml.
 // https://github.com/alrayyes/forge-dashboard/issues/1676
+//
+// Moved from tests/settings-ignore-counts.spec.ts (#5931) with the test bodies
+// kept: the real Settings page over a stand-in server.
+
+import { beforeEach } from 'vitest';
+import {
+  AxeBuilder,
+  expect,
+  page as harness,
+  Locator,
+  type Page,
+  type Route,
+  test,
+} from '#lib/page/pipeline-run-output-harness.js';
+import FIXTURE from '#lib/settings-page.fixture.json';
+import { setTimezoneSetting } from '#lib/time.svelte.js';
+import { settingsBody } from '../../../../../tests/settings-body-helper';
+
+// What the page's other cards ask for, as a fresh server answers it. A test's
+// own route for /api/v1/settings is newer, so it wins.
+beforeEach(async () => {
+  setTimezoneSetting('');
+  const answers: Record<string, unknown> = {
+    ...FIXTURE.answers,
+    // The fixture leaves out a field api/openapi.yaml requires.
+    '/api/v1/setup': {
+      ...FIXTURE.answers['/api/v1/setup'],
+      forgejo: {
+        ...FIXTURE.answers['/api/v1/setup'].forgejo,
+        clientId: '',
+      },
+    },
+    '/api/v1/tokens': [],
+  };
+  // The Display group saves the theme to its own route.
+  await harness.route('**/api/v1/settings/theme', (route) =>
+    route.fulfill({ json: {} }),
+  );
+  await harness.route(
+    (url) => url.pathname in answers,
+    (route) =>
+      route.fulfill({
+        json: answers[new URL(route.request().url()).pathname],
+      }),
+  );
+});
 
 interface Options {
   ignoredTitles: string[];
@@ -69,8 +109,20 @@ async function standInSettings(page: Page, options: Options) {
 
 const section = (page: Page) => page.locator('#issue-settings');
 const rows = (page: Page) => section(page).locator('#ignored-titles > li');
+// The rows whose `code` holds the pattern. The harness has no `filter({ has })`.
 const row = (page: Page, text: string) =>
-  rows(page).filter({ has: page.locator('code', { hasText: text }) });
+  new Locator(
+    () =>
+      rows(page)
+        .all()
+        .filter((li) =>
+          li
+            .querySelector('code')
+            ?.textContent?.toLowerCase()
+            .includes(text.toLowerCase()),
+        ),
+    `ignored title ${text}`,
+  );
 const chips = (page: Page) => section(page).locator('.pattern-count');
 const remove = (page: Page, text: string) =>
   page.getByRole('button', { name: `Remove ${text}` });
@@ -235,9 +287,6 @@ test.describe('Settings: ignored title counts (#1676)', () => {
     for (const scheme of ['light', 'dark'] as const) {
       await test.step(`${scheme}`, async () => {
         await page.emulateMedia({ colorScheme: scheme });
-        // A full load each time, not a hash change on the page before.
-        await page.goto('about:blank');
-
         const server = await standInSettings(page, {
           ignoredTitles: ['^three', '^zero'],
           matches: { '^three': 3, '^zero': 0 },
