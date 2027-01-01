@@ -78,7 +78,6 @@
     ActiveFilters,
     createEmptyBoard,
     EmptyResults,
-    FilterSheet,
     AutoMergeSegment,
     ListSegments,
     NeedsSegment,
@@ -89,6 +88,7 @@
     forgePillList,
     CI_PILL_STATUS,
   } from "#lib/features/filters/index.js";
+  import FilterSheet from "#lib/ui/FilterSheet.svelte";
   import FilterGroup from "#lib/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
 

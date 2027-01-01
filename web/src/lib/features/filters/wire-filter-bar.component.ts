@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
+import type { SharedFilterState } from '#lib/data/shared-filter-state.js';
 import { SharedPicks } from '#lib/shared-picks.js';
-import type { SharedFilterState } from './shared-filter-state.js';
 import { createToggles } from './toggles.js';
 import { wireFilterBar } from './wire-filter-bar.js';
 

@@ -6,6 +6,8 @@
 // second, through `restored`. A real server value wins, but the page never
 // waits on it. Dashboard.svelte passes in the boards' effects, so this holds
 // the order and none of the page's state.
+
+import type { SharedFilterState } from '#lib/data/shared-filter-state.js';
 import {
   applyServerState,
   currentPage,
@@ -13,7 +15,6 @@ import {
   loadStateFromServer,
   saveState,
 } from './persistence.js';
-import type { SharedFilterState } from './shared-filter-state.js';
 
 export type ServerCopyPage = {
   sharedState: SharedFilterState;

@@ -24,7 +24,7 @@ export {
   MAX_TITLE_REGEX_LENGTH,
   MAX_TITLE_TESTED,
   type TitleRule,
-} from './features/filters/index.js';
+} from '#lib/data/title-rule.js';
 export {
   ciBucket,
   type FilterableItem,
@@ -55,9 +55,9 @@ import {
   pillLabel,
   QUICK_FILTERS,
   type QuickFilter,
-  type SharedFilterState,
   setPill,
-} from './features/filters/index.js';
+} from '#lib/data/pill-groups.js';
+import type { SharedFilterState } from '#lib/data/shared-filter-state.js';
 
 export {
   activePill,
@@ -78,6 +78,7 @@ export {
 
 import { FORGE_LABELS } from './forges';
 
+export { groupingFor } from '#lib/data/shared-filter-state.js';
 export {
   hostFromUrl,
   type RepoRef,
@@ -115,7 +116,6 @@ export {
   forgeFilterOffered,
   forgeScope,
   groupChoices,
-  groupingFor,
   groupingOffered,
   type HeldPick,
   hasTouched,

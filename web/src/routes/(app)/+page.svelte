@@ -89,17 +89,17 @@
   import { drawnFallback } from "#lib/ui/dom.js";
   import FilterGroup from "#lib/FilterGroup.svelte";
   import {
-    SearchActions,
-    createFilterSheet,
     DateFilters,
     EmptyResults,
     emptyView,
-    FilterSheet,
-    SortSelect,
     StatusPills,
     resultBarSentence,
     resultBarText,
   } from "#lib/features/filters/index.js";
+  import SearchActions from "#lib/ui/SearchActions.svelte";
+  import { createFilterSheet } from "#lib/ui/filter-sheet.js";
+  import FilterSheet from "#lib/ui/FilterSheet.svelte";
+  import SortSelect from "#lib/ui/SortSelect.svelte";
   import {
     AUTHOR_CONFIG,
     joinLabels,

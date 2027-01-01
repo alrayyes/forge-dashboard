@@ -2,10 +2,11 @@
 // each does to the shared state and the order of the redraw after it.
 // Dashboard.svelte passes in the boards' effects, so this holds the order and
 // none of the page's state.
+
+import type { SharedFilterState } from '#lib/data/shared-filter-state.js';
 import { resetFilters, setGroupBy, setSort } from '#lib/filter-wiring.js';
 import { setOn } from '#lib/ui/toggle-state.js';
 import { FILTER_CONTROLS, focusFilterBar } from './bar-dom.js';
-import type { SharedFilterState } from './shared-filter-state.js';
 
 export type FilterControlsPage = {
   sharedState: SharedFilterState;

@@ -454,31 +454,30 @@ One Go binary serves all of it. `web/` builds to static files that
   finds the focus again itself after a Clear. `AutoMergeSegment.svelte` is the
   Any, On or Off choice, drawn once in the bar and once in the phone sheet.
   `TitleSearch.svelte` is the title box with its slash hint, clear button and
-  list of titles; the page fills the list and wires the button and the slash key.
-  `ActiveFilters.svelte` is the phone's chips for what is filtered, and
+  list of titles; the page fills the list and wires the button and the slash
+  key. `ActiveFilters.svelte` is the phone's chips for what is filtered, and
   `active-filters.ts` what each says and clears; the page redraws them only when
   what they show changes, and says how to clear its controls.
-  `filter-sheet.ts` is that sheet: it moves the controls into it and back, and
-  writes the counts the page gives it.
-  `title-rule.ts` is the Issues page's "Hide titles matching (regex)" rule: it
-  bounds a pattern's cost and matches a title against it. `pill-groups.ts` is
-  the quick filter pills, the groups they sit in (forge, CI, merge, review),
-  their labels, and reading and setting a group's pick; `shared-filter-state.ts`
-  is the shape of the saved picks. `matching.ts` is what a set of filters lets
-  through and which of them exclude a row; `offers.ts` is the choices each
-  control lists and which controls are worth drawing over the rows in view.
-  `persistence.ts` is what the filters remember: the cookie, the copy saved on
-  the server, the picks held aside because the page doesn't offer them, and the
-  keys the user touched since the page loaded. They share their state, so it is
-  one module with one instance. A saved filter in an old format (the CI status,
-  the single quick pill, an author as a bare login) is not converted: it reads
-  as the defaults and is not saved back. `filters.ts` is now only the
-  compatibility entry that re-exports all of this, so callers and tests keep
-  their imports. `SortSelect.svelte`, `GroupSelect.svelte` and
-  `DateFilters.svelte` are the sort, grouping, Created and Updated selects, and
-  `list-controls.ts` (`drawListControls`) shows or hides them over the rows in
-  view and hands focus on from one that hides. The rest of the bar's controls
-  are still the page's.
+  `lib/ui/filter-sheet.ts` is that sheet: it moves the controls into it and
+  back, and writes the counts the page gives it. `lib/data/title-rule.ts` is the
+  Issues page's "Hide titles matching (regex)" rule: it bounds a pattern's cost
+  and matches a title against it. `lib/data/pill-groups.ts` is the quick filter
+  pills, the groups they sit in (forge, CI, merge, review), their labels, and
+  reading and setting a group's pick; `lib/data/shared-filter-state.ts` is the
+  shape of the saved picks. `matching.ts` is what a set of filters lets through
+  and which of them exclude a row; `offers.ts` is the choices each control lists
+  and which controls are worth drawing over the rows in view. `persistence.ts`
+  is what the filters remember: the cookie, the copy saved on the server, the
+  picks held aside because the page doesn't offer them, and the keys the user
+  touched since the page loaded. They share their state, so it is one module
+  with one instance. A saved filter in an old format (the CI status, the single
+  quick pill, an author as a bare login) is not converted: it reads as the
+  defaults and is not saved back. `filters.ts` is now only the compatibility
+  entry that re-exports all of this, so callers and tests keep their imports.
+  `lib/ui/SortSelect.svelte`, `GroupSelect.svelte` and `DateFilters.svelte` are
+  the sort, grouping, Created and Updated selects, and `list-controls.ts`
+  (`drawListControls`) shows or hides them over the rows in view and hands focus
+  on from one that hides. The rest of the bar's controls are still the page's.
 - **A link to an issue or pull request of a tracked repository opens here.**
   `in-app-links.ts` is the one rule, applied to every plain click nothing else
   handled; `popup-links.ts` opens the item on the list pages, and the Main

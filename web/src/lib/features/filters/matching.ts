@@ -1,6 +1,8 @@
 // Which of a page's rows a set of filters lets through, which filters exclude
 // one, and the pool each filter's own choices are built from (#5182).
 
+import { effectiveForge } from '#lib/data/pill-groups.js';
+import { titleRuleHides } from '#lib/data/title-rule.js';
 import type { FilterRow } from '../../data/filterable-item.js';
 import type { Instant } from '../../data/instant.js';
 import {
@@ -14,8 +16,6 @@ import { carriesAny, labelKey, parsePick } from '../../label-filter.js';
 import { hasText, numberTerm } from '../../search-marks.js';
 import { carriesMilestone } from './milestone-pick.js';
 import { matchesNeeds } from './needs.js';
-import { effectiveForge } from './pill-groups.js';
-import { titleRuleHides } from './title-rule.js';
 
 export function minutesAgo(at: Instant): number {
   return Math.max(0, Math.round((Date.now() - new Date(at).getTime()) / 60000));

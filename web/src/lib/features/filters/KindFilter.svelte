@@ -4,9 +4,9 @@
   // from the page, since a feature imports no other feature (#8875).
   import FilterGroup from "#lib/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
-  import ClearFiltersButton from "./ClearFiltersButton.svelte";
-  import { createFilterSheet } from "./filter-sheet.js";
-  import FilterSheet from "./FilterSheet.svelte";
+  import ClearFiltersButton from "#lib/ui/ClearFiltersButton.svelte";
+  import { createFilterSheet } from "#lib/ui/filter-sheet.js";
+  import FilterSheet from "#lib/ui/FilterSheet.svelte";
 
   let {
     label,

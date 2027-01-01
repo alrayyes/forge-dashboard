@@ -2,7 +2,7 @@
   import { fromAction } from "svelte/attachments";
   import type { Schema } from "#lib/data/api.js";
   import { onMount, tick, untrack } from "svelte";
-  import { ClearFiltersButton } from "#lib/features/filters/index.js";
+  import ClearFiltersButton from "#lib/ui/ClearFiltersButton.svelte";
   import { dashboardRead } from "./dashboard-read.svelte.js";
   import FilterGroup from "./FilterGroup.svelte";
   import FilterPill from "./FilterPill.svelte";

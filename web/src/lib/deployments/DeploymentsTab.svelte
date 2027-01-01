@@ -9,14 +9,12 @@ rows; the page owns the filters' saved copy, the live control and the read.
   import { type Snippet, untrack } from "svelte";
   import { wireClearBox } from "#lib/clear-box.js";
   import ExternalLinkIcon from "#lib/ExternalLinkIcon.svelte";
-  import {
-    choiceGroup,
-    createFilterSheet,
-    EmptyResults,
-    FilterSheet,
-    SearchActions,
-    SortSelect,
-  } from "#lib/features/filters/index.js";
+  import { EmptyResults } from "#lib/features/filters/index.js";
+  import { choiceGroup } from "#lib/data/shared-choice.js";
+  import { createFilterSheet } from "#lib/ui/filter-sheet.js";
+  import FilterSheet from "#lib/ui/FilterSheet.svelte";
+  import SearchActions from "#lib/ui/SearchActions.svelte";
+  import SortSelect from "#lib/ui/SortSelect.svelte";
   import FilterGroup from "#lib/FilterGroup.svelte";
   import FilterPill, { type CiFilterStatus } from "#lib/FilterPill.svelte";
   import ForgeMark from "#lib/ForgeMark.svelte";

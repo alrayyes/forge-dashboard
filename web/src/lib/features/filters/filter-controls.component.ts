@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
+import type { SharedFilterState } from '#lib/data/shared-filter-state.js';
 import { wireFilterControls } from './filter-controls.js';
-import type { SharedFilterState } from './shared-filter-state.js';
 
 // The group select, the sort select and Clear filters, against real controls.
 // Moved out of Dashboard.svelte's startDashboard (#6994), behaviour unchanged.

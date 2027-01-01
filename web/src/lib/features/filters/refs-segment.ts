@@ -1,6 +1,6 @@
+import type { SharedFilterState } from '#lib/data/shared-filter-state.js';
 import { setSegment } from '../../filter-wiring.js';
 import { pickGroup, refsKey } from './offers.js';
-import type { SharedFilterState } from './shared-filter-state.js';
 
 // The Any/On/Off refs choice: on the pull request page it filters on
 // `refs`, on the Issues page on `refBy`. `get` and `set` are what the

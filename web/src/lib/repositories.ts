@@ -3,12 +3,12 @@
 // called, which repos follow a default and which have their own setting. No DOM
 // here, so the section stays the one place that touches elements.
 
-import type { Retyped } from './data/api.js';
 import {
   type ChoiceGroup,
   choiceGroup,
   forgeChoice,
-} from './features/filters/index.js';
+} from '#lib/data/shared-choice.js';
+import type { Retyped } from './data/api.js';
 import { filterBarOffered, offerForges, searchOffered } from './filters';
 import { forgeIds } from './forges';
 import { textMarks } from './search-marks.js';

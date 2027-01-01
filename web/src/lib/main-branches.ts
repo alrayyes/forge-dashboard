@@ -3,6 +3,7 @@
 // the page component stays the one place that touches elements.
 
 import { authorParts } from '#lib/data/activity.js';
+import { choiceGroup } from '#lib/data/shared-choice.js';
 import { type CheckCounts, stillGoing } from './check-counts';
 import { STREAM_SUBJECT_CAP, type Subject } from './check-feed';
 import { foldNewestRuns } from './check-fold';
@@ -10,7 +11,6 @@ import type { Retyped, Schema } from './data/api.js';
 import {
   AGE_RANGES,
   authorChoices,
-  choiceGroup,
   minutesAgo,
   sharedRange,
 } from './features/filters/index.js';
