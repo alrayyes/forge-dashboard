@@ -1,6 +1,12 @@
-// Keeps an explanation inside the screen (#6402). The wait chip's tip hangs
-// from its control's right edge, so beside a control near the left of a phone
-// it ran off it.
+// Keeps an explanation inside what the reader can see of it. The wait chip's
+// tip hangs from its control's right edge, so beside a control near the left of
+// a phone it ran off it (#6402). A pill's or a date's tip opens rightwards, and
+// near the right edge of a board it ran past that (#8473, #9286, #9294).
+// The rows place a tip as they open it (tip-shift.ts); a tip the stylesheet
+// opens under the mouse, and one still open when the window changes size, are
+// placed here. Anchor positioning would do it in CSS, but is not Baseline yet.
+// Nothing the rows import may import this: the build then regroups its chunks
+// and the changelog page's first load goes over its budget.
 
 const MARGIN = 8;
 
@@ -29,16 +35,22 @@ function visibleSpan(tip: Element): Span {
   return { left, right };
 }
 
-const HOSTS = '.wait-chip';
-const TIPS = ':scope > .wait-chip-tip';
+const HOSTS = '.wait-chip, .when-tip-host, .pill-tip-host';
+const TIPS = ':scope > :is(.wait-chip-tip, .when-tip, .pill-tip)';
 
-// `translate` leaves `transform` to the stylesheet, which animates it.
+// A hidden tip has no box to measure.
+function fitTip(tip: HTMLElement): void {
+  // `translate` leaves `transform` to the stylesheet, which animates it.
+  tip.style.translate = '';
+  const box = tip.getBoundingClientRect();
+  if (box.width === 0) return;
+  const shift = sidewaysShift(box, visibleSpan(tip));
+  if (shift !== 0) tip.style.translate = `${shift}px`;
+}
+
 function place(host: Element): void {
   const tip = host.querySelector<HTMLElement>(TIPS);
-  if (!tip) return;
-  tip.style.translate = '';
-  const shift = sidewaysShift(tip.getBoundingClientRect(), visibleSpan(tip));
-  if (shift !== 0) tip.style.translate = `${shift}px`;
+  if (tip) fitTip(tip);
 }
 
 function reached(event: Event): void {
@@ -47,12 +59,13 @@ function reached(event: Event): void {
   if (host) place(host);
 }
 
-// A turned phone moves the control under an open tip. Wait a frame, so the
-// page's own resize work has moved what it moves.
+// A turned phone moves the control under an open tip. A finger's tip has no
+// hover or focus to find it by, so data-tip-shown is asked for too. Wait a
+// frame, so the page's own resize work has moved what it moves.
 function resized(): void {
   requestAnimationFrame(() => {
     for (const host of document.querySelectorAll(HOSTS)) {
-      if (host.matches(':hover, :focus-within')) place(host);
+      if (host.matches(':hover, :focus-within, [data-tip-shown]')) place(host);
     }
   });
 }

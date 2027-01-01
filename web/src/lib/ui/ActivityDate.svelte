@@ -140,6 +140,17 @@ look for a row's tooltip mean the pills' own.
     top: auto;
     bottom: calc(100% + 6px);
   }
+  /* A bridge over that gap: a pointer moved slowly from the date to its tip
+     would lose the hover inside it (#9293). It is the gap and the tip's
+     border. */
+  :global(.when-tip-host > .when-tip::after) {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    height: 8px;
+  }
   /* The tip can reach into the row above, whose author link has the same
      z-index and comes later in the page, so it would sit on top of the tip
      and take the pointer. Lift the host while its tip is open. The first
