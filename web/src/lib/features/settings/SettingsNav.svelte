@@ -1,6 +1,9 @@
 <script lang="ts">
-  import { dashboardRead } from "./dashboard-read.svelte.js";
-  import { SETTINGS_GROUPS, type SettingsGroupId } from "./settings-groups.js";
+  import { dashboardRead } from "../../dashboard-read.svelte.js";
+  import {
+    SETTINGS_GROUPS,
+    type SettingsGroupId,
+  } from "../../settings-groups.js";
 
   let {
     current,

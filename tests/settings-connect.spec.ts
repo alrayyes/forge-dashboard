@@ -5,7 +5,7 @@ import { test } from './server-fixture';
 
 // Connecting a forge from Settings -> Connections (#3951). What each card says
 // and sends is web/src/lib/features/connections/, and the page around them is
-// web/src/lib/settings-connect.component.ts. What needs a real browser journey
+// web/src/routes/(app)/settings-connect.component.ts. What needs a real browser journey
 // is here: a sign-in that leaves and comes back, and a disconnect made on
 // Account against the real server.
 

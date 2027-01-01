@@ -5,9 +5,9 @@ import { render } from 'vitest-browser-svelte';
 import {
   resetDashboardRead,
   settleDashboardRead,
-} from './dashboard-read.svelte.js';
-import { resetForgeCapabilities } from './forges';
-import { teachShippedForges } from './forges-fixture.js';
+} from '../../dashboard-read.svelte.js';
+import { resetForgeCapabilities } from '../../forges';
+import { teachShippedForges } from '../../forges-fixture.js';
 import RepositoriesSection from './RepositoriesSection.svelte';
 
 // The default for all repos, on Settings, Repositories: the two switches, the

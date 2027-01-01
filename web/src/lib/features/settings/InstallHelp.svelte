@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { install, installPrompt } from "./install-prompt.svelte.js";
+  import { install, installPrompt } from "../../install-prompt.svelte.js";
 
   // The browser answers the first three; a test passes them in (#6846).
   // `ongone` is told when using the offer takes the whole card away.

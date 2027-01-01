@@ -2,12 +2,12 @@
   // The "Issues" card: the Dependency Dashboard switch and the ignored title
   // patterns. The page owns the values, the saves and the counting, so this
   // only draws them and reports a change, an add or a remove.
-  import { tokenizeRegex } from "#lib/regex-tokens.js";
+  import { tokenizeRegex } from "#lib/features/settings/regex-tokens.js";
   import {
     ignoredCountLabel,
     MAX_IGNORED_TITLES,
     MAX_PATTERN_LENGTH,
-  } from "#lib/issue-settings.js";
+  } from "#lib/features/settings/issue-settings.js";
 
   type Note = { text: string; kind: "" | "error" | "ok" };
 

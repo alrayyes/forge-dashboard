@@ -608,6 +608,10 @@ One Go binary serves all of it. `web/` builds to static files that
   `routes/(app)/audit-log/`. It opens the pull request and pipeline modals,
   which stay at the top of `lib/`. `lib/text-field.component.ts` mounts its
   target field beside the filters title search, so it sits outside both.
+- **The settings page** draws its sections from `web/src/lib/features/settings/`
+  (navigation, Display, Issues, pull request behaviour, install help and
+  Repositories). The page is `routes/(app)/settings/`, and the component tests
+  that mount it sit beside it.
 - **The app frame** is `web/src/lib/shell/`: the header's account menu and
   nav pills, the bottom nav, the footer, the error page and the text page the
   legal and help pages share. Shell may read a feature through its

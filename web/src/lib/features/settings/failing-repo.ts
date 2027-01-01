@@ -2,7 +2,7 @@
 // server sends the time of the first failure in `failingSince` and works out
 // the cutoff as `failingForGood`; the page only words them.
 
-import type { Schema } from './data/api.js';
+import type { Schema } from '../../data/api.js';
 
 export type FailingFields = Pick<
   Schema<'RepoStatus'>,

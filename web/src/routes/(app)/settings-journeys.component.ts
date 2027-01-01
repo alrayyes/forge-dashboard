@@ -3,17 +3,17 @@ import { type Component, createRawSnippet, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import { dashboardBody } from '../../../tests/dashboard-body-helper';
-import generated from '../../../tests/generated/forge-capabilities.json';
-import Layout from '../routes/(app)/+layout.svelte';
-import Account from '../routes/(app)/account/+page.svelte';
-import Settings from '../routes/(app)/settings/+page.svelte';
-import { resetDashboardRead } from './dashboard-read.svelte.js';
-import { endOfDay } from './features/integrations/index.js';
-import { firstRefresh } from './first-refresh.svelte.js';
-import { resetForgeCapabilities } from './forges';
-import FIXTURE from './settings-page.fixture.json';
-import { setTimezoneSetting } from './time.svelte.js';
+import { dashboardBody } from '../../../../tests/dashboard-body-helper';
+import generated from '../../../../tests/generated/forge-capabilities.json';
+import { resetDashboardRead } from '../../lib/dashboard-read.svelte.js';
+import { endOfDay } from '../../lib/features/integrations/index.js';
+import { firstRefresh } from '../../lib/first-refresh.svelte.js';
+import { resetForgeCapabilities } from '../../lib/forges';
+import FIXTURE from '../../lib/settings-page.fixture.json';
+import { setTimezoneSetting } from '../../lib/time.svelte.js';
+import Layout from './+layout.svelte';
+import Account from './account/+page.svelte';
+import Settings from './settings/+page.svelte';
 
 // The Settings page inside the real layout, with the app's styles, over a
 // stand-in API that keeps what it is sent: the theme control (#352), API tokens

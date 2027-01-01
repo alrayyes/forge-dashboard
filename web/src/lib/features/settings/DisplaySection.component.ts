@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import { setTimezoneSetting } from '../../time.svelte.js';
 import DisplaySection from './DisplaySection.svelte';
-import { setTimezoneSetting } from './time.svelte.js';
 
 // The Display section saves a theme or a time zone the moment it is picked,
 // and puts the old choice back when the server refuses (#352, #996).

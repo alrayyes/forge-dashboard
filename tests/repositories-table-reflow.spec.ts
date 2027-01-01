@@ -7,7 +7,7 @@ import { test } from './server-fixture';
 // bottom nav around it: the whole
 // page never scrolls sideways and is axe clean, at 768px (the #4886 case) and
 // 320px with 175% text and five forges. The page without that chrome is checked
-// at every width and text size in web/src/lib/settings-page.component.ts.
+// at every width and text size in web/src/routes/(app)/settings/settings-page.component.ts.
 // https://github.com/alrayyes/forge-dashboard/issues/4886
 
 const repo = (forge: string, name: string) => ({

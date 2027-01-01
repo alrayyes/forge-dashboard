@@ -2,14 +2,14 @@ import axe from 'axe-core';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import '../style.css';
-import Branches from '../routes/(app)/+page.svelte';
+import '../../style.css';
+import { RepositoriesSection } from '#lib/features/settings/index.js';
 import {
   resetDashboardRead,
   settleDashboardRead,
-} from './dashboard-read.svelte.js';
-import { setFirstRefresh } from './first-refresh.svelte.js';
-import RepositoriesSection from './RepositoriesSection.svelte';
+} from '../../lib/dashboard-read.svelte.js';
+import { setFirstRefresh } from '../../lib/first-refresh.svelte.js';
+import Branches from './+page.svelte';
 
 // A board with no forge connected says where to connect one, on Branches and
 // on Settings → Repositories. With a forge and no repositories they keep their

@@ -1,7 +1,7 @@
 // The pieces of the Settings page's behaviour saves (#6206, #6830) that need no
 // page state: what each field sends and how a refusal is worded. The page keeps
 // the fetch and the state it sets.
-import type { Schema } from './data/api.js';
+import type { Schema } from '../../data/api.js';
 
 export type BehaviourField =
   'botRebaseLabel' | 'hideDependencyDashboard' | 'ignoredTitles';

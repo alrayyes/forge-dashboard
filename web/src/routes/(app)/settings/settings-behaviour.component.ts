@@ -2,12 +2,12 @@ import axe from 'axe-core';
 import { afterEach, expect, test } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import Settings from '../routes/(app)/settings/+page.svelte';
 import {
   resetDashboardRead,
   settleDashboardRead,
-} from './dashboard-read.svelte.js';
-import FIXTURE from './settings-page.fixture.json';
+} from '../../../lib/dashboard-read.svelte.js';
+import FIXTURE from '../../../lib/settings-page.fixture.json';
+import Settings from './+page.svelte';
 
 // Behaviour saves as it is changed (#6206): each checkbox, Add and Remove on
 // the click, the rebase label on blur or Enter, and each save sends only the

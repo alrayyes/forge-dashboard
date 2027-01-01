@@ -4,7 +4,7 @@ import { addVirtualAuthenticator } from './webauthn-helper';
 
 // What needs the built app or a real server: the prerendered page before it is
 // wired up, reloads, navigation, and what the server keeps. The rest of the
-// Settings page is web/src/lib/settings-journeys.component.ts.
+// Settings page is web/src/routes/(app)/settings-journeys.component.ts.
 test.describe('settings page', () => {
   test.beforeEach(async ({ page }) => {
     await addVirtualAuthenticator(page);

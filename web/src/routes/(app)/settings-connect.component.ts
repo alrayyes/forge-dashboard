@@ -3,16 +3,16 @@ import { createRawSnippet, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { cdp, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import { dashboardBody } from '../../../tests/dashboard-body-helper';
-import generated from '../../../tests/generated/forge-capabilities.json';
-import Layout from '../routes/(app)/+layout.svelte';
-import Settings from '../routes/(app)/settings/+page.svelte';
-import { resetDashboardRead } from './dashboard-read.svelte.js';
-import type { Schema } from './data/api.js';
-import { firstRefresh } from './first-refresh.svelte.js';
-import { resetForgeCapabilities } from './forges';
-import { resetLeave } from './settings-leave.js';
-import FIXTURE from './settings-page.fixture.json';
+import { dashboardBody } from '../../../../tests/dashboard-body-helper';
+import generated from '../../../../tests/generated/forge-capabilities.json';
+import { resetDashboardRead } from '../../lib/dashboard-read.svelte.js';
+import type { Schema } from '../../lib/data/api.js';
+import { firstRefresh } from '../../lib/first-refresh.svelte.js';
+import { resetForgeCapabilities } from '../../lib/forges';
+import { resetLeave } from '../../lib/settings-leave.js';
+import FIXTURE from '../../lib/settings-page.fixture.json';
+import Layout from './+layout.svelte';
+import Settings from './settings/+page.svelte';
 
 // Connecting a forge from Settings -> Connections (#3951): the real page inside
 // the real layout, with the app's styles, over a stand-in API. It covers the
