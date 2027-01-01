@@ -255,6 +255,10 @@ One ticket per group, each doing moves with its own mutation proof:
   choice row and the panel closing after it need only a stand-in server, so all
   of its cases are in `web/src/lib/pick-row-click.component.ts`, which mounts
   the real page.
+- The move of `long-label-dialog`: the spec is deleted whole. The fit of a
+  long label name in the details of a pull request and of an issue, and the
+  look of their chips, need only a stand-in server, so all of its cases are in
+  `web/src/lib/long-label-dialog.component.ts`, which mounts the real page.
 - The sixth move, from `copy-failure`: the Copy button beside a failed action
   is already a function of the failure details and the class it is given, so
   no component changed. `CopyDetails.stories.svelte` draws the real
