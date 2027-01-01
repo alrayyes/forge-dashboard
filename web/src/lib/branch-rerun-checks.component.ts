@@ -502,6 +502,9 @@ test.describe('main branches rerun failed checks', () => {
     page,
   }) => {
     await page.clock.install();
+    // The feed can post a watch left over from the test before, ahead of any
+    // route here. Post one on purpose, so a missing answer fails every run.
+    await fetch('/api/v1/dashboard/stream/watch', { method: 'POST' });
     const resetsAt = new Date(Date.now() + 5 * 60_000).toISOString();
     const dialog = await openPanel(page, 'failed', {
       checks: failedCheck,
