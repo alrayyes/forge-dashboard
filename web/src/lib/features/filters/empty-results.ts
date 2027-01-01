@@ -3,24 +3,11 @@
 // names it; each filter set gets its own reset, and nothing here changes a
 // pick by itself.
 
+import type { EmptyCause, EmptyView } from '#lib/data/empty-view.js';
 import { type PillGroup, pillLabel } from '#lib/data/pill-groups.js';
 import type { FilterChip } from './active-filters.js';
 
-export type EmptyCause = {
-  // What is set, as the chips say it: "CI Failing".
-  label: string;
-  // Said alone when this is the only thing set: "Nothing is failing".
-  nothing?: string;
-  // Said instead of anything else: this cause's answer isn't known.
-  unread?: string;
-  // The button's text.
-  reset: string;
-  clear: () => void;
-  // Where focus goes once it is cleared, when the control is on screen.
-  focus?: () => HTMLElement | null;
-};
-
-export type EmptyView = { text: string; resets: EmptyCause[] };
+export type { EmptyCause, EmptyView };
 
 // An answer, not a failure: "Nothing is failing" is what the reader hoped for.
 const NOTHING: Record<string, string> = {

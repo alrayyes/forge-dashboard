@@ -7,6 +7,7 @@ import AdvisoriesDialog from './AdvisoriesDialog.svelte';
 import AuditEventDialog from './AuditEventDialog.svelte';
 import DeploymentHistoryDialog from './deployments/DeploymentHistoryDialog.svelte';
 import { ImageViewer } from './features/details/index.js';
+import { createRowCells, relativeTime } from './features/rows/index.js';
 import LiveDetails from './LiveDetails.svelte';
 import MilestoneDialog from './MilestoneDialog.svelte';
 import PipelineDialog from './PipelineDialog.svelte';
@@ -109,7 +110,7 @@ const entries: Entry[] = [
     kind: 'panel',
     open: (from) => {
       window.fetch = (async () => json({}, 500)) as unknown as typeof fetch;
-      draw<any>(MilestoneDialog).open({
+      draw<any>(MilestoneDialog, { createRowCells, ago: relativeTime }).open({
         title: 'v1.0',
         targets: [{ forge: 'alpha', repo: REPO, number: 1 }],
         opener: from,

@@ -7,6 +7,7 @@ import {
   type Counted,
   listHref,
 } from '#lib/features/insights/index.js';
+import { relativeTime } from './features/rows/index.js';
 import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
 import ReleasesBoard from './ReleasesBoard.svelte';
 import { releasePackages } from './release-packages.svelte';
@@ -49,6 +50,7 @@ async function open(onfilters: () => void = () => {}, paused = false) {
     waiting: snippet('<div id="pr-rows">waiting rows</div>'),
     actions: snippet('<span>live</span>'),
     waitingPending: false,
+    ago: relativeTime,
     onfilters,
   });
 }

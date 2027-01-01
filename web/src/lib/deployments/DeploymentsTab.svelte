@@ -9,7 +9,7 @@ rows; the page owns the filters' saved copy, the live control and the read.
   import { type Snippet, untrack } from "svelte";
   import { wireClearBox } from "#lib/clear-box.js";
   import ExternalLinkIcon from "#lib/ExternalLinkIcon.svelte";
-  import { EmptyResults } from "#lib/features/filters/index.js";
+  import EmptyResults from "#lib/ui/EmptyResults.svelte";
   import { choiceGroup } from "#lib/data/shared-choice.js";
   import { createFilterSheet } from "#lib/ui/filter-sheet.js";
   import FilterSheet from "#lib/ui/FilterSheet.svelte";

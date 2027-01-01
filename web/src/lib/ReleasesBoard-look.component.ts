@@ -5,6 +5,7 @@ import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import '../style.css';
 import { AXE_TAGS, dialogAxe } from './dialog-axe';
+import { relativeTime } from './features/rows/index.js';
 import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
 import ReleasesBoard from './ReleasesBoard.svelte';
 import { body, json, LIST, WAITING } from './releases-fixture';
@@ -54,6 +55,7 @@ async function show(width: number, scheme: string, tab: string) {
     waiting: snippet('<div id="pr-rows"></div>'),
     actions: snippet('<span>Live</span>'),
     waitingPending: false,
+    ago: relativeTime,
     onfilters: () => {},
   });
 }

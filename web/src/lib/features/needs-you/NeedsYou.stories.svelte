@@ -16,7 +16,9 @@
   } from "./main-branches-scheduled.js";
   import type { VulnerabilityReport } from "#lib/data/vulnerability-reports.js";
   import type { MainBranch } from "#lib/main-branches.js";
-  import type { PullRequest } from "#lib/main-branch-stream.js";
+  import type { Schema } from "#lib/data/api.js";
+
+  type PullRequest = Schema<"PullRequest">;
 
   // The list on the Needs you page. Dummy data only.
   const { Story } = defineMeta({

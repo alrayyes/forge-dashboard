@@ -12,7 +12,7 @@ import {
 import { issuesLanded } from './data/issues-landed.js';
 import { domSafeId } from './data/pull-key.js';
 import { dialogAxe } from './dialog-axe';
-import { createRowCells } from './features/rows/index.js';
+import { createRowCells, relativeTime } from './features/rows/index.js';
 import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
 import { linkedRow } from './linked-pull-requests.js';
 import MilestoneDialog from './MilestoneDialog.svelte';
@@ -109,7 +109,10 @@ const reply = (over: object = {}) =>
 const asked = () => ({ onOpenIssue: vi.fn(), onOpenLinked: vi.fn() });
 
 const openIt = async (targets = [api], handlers = asked(), chained = false) => {
-  const screen = await render(MilestoneDialog);
+  const screen = await render(MilestoneDialog, {
+    createRowCells,
+    ago: relativeTime,
+  });
   const dialog = document.querySelector('dialog') as HTMLDialogElement;
   const opener = document.createElement('button');
   opener.id = 'chip';
@@ -414,7 +417,10 @@ test('closing the page mid-wait stops the retries', async () => {
     calls503++;
     return json({}, 503);
   }) as unknown as typeof fetch;
-  const screen = await render(MilestoneDialog);
+  const screen = await render(MilestoneDialog, {
+    createRowCells,
+    ago: relativeTime,
+  });
   (screen.component as unknown as { open: (t: object) => void }).open({
     title: 'v2.0',
     targets: [api],

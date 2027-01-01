@@ -1,6 +1,7 @@
 // What the filter bar offers: the choices each control lists, and which
 // controls are worth drawing over the rows in view (#5182).
 
+import { AGE_RANGES } from '#lib/data/age-ranges.js';
 import {
   effectiveForge,
   type PillGroup,
@@ -60,6 +61,8 @@ export function distinctValues(
   }
   return [...seen].sort();
 }
+
+export { AGE_RANGES };
 
 export interface Choice {
   value: string;
@@ -145,13 +148,6 @@ export function sharedRange<T>(
     items.length,
   );
 }
-
-export const AGE_RANGES: Choice[] = [
-  { value: '60', label: '< 1 hour' },
-  { value: '1440', label: '< 24 hours' },
-  { value: '10080', label: '< 7 days' },
-  { value: '43200', label: '< 30 days' },
-];
 
 // The Created or Updated ranges some item falls in (#1427). A range counts
 // minutes the way matchesFilters does, so at the same instant an offered range

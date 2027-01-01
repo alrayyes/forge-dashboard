@@ -1,12 +1,11 @@
 <script lang="ts">
   import { onMount, type Snippet, tick, untrack } from "svelte";
   import { afterNavigate } from "$app/navigation";
-  import { EmptyResults } from "#lib/features/filters/index.js";
+  import EmptyResults from "#lib/ui/EmptyResults.svelte";
   import ClearFiltersButton from "#lib/ui/ClearFiltersButton.svelte";
   import { createFilterSheet } from "#lib/ui/filter-sheet.js";
   import FilterSheet from "#lib/ui/FilterSheet.svelte";
   import SortSelect from "#lib/ui/SortSelect.svelte";
-  import { relativeTime } from "#lib/features/rows/index.js";
   import ListPager from "#lib/ui/ListPager.svelte";
   import { focusTitleSearchOnSlash } from "#lib/title-search-shortcut.js";
   import type { Schema } from "./data/api.js";
@@ -57,6 +56,7 @@
     waitingPending,
     onfilters,
     paused,
+    ago,
   }: {
     waiting: Snippet;
     actions: Snippet;
@@ -66,6 +66,8 @@
     onfilters: () => void;
     /** The Live updates switch is off. */
     paused: boolean;
+    /** The rows' words for an age, handed in so this imports no rows. */
+    ago: (iso: string) => string;
   } = $props();
 
   let sort = $state<ReleaseSort>("newest");
@@ -417,7 +419,7 @@
     `release-${domSafeId(`${r.forge}/${r.repo}/${r.tag}`)}`;
   const age = (iso: string) => {
     void tickingNow();
-    return relativeTime(iso);
+    return ago(iso);
   };
   // A click on the row's body is a click on its title. Controls and a text
   // selection keep their own meaning.

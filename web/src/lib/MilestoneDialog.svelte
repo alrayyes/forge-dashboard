@@ -1,31 +1,3 @@
-<script module lang="ts">
-  import type {
-    MilestoneIssue,
-    MilestoneTarget,
-  } from "#lib/milestone-issues.js";
-  import type { MilestoneHandlers } from "#lib/milestone-rows.js";
-
-  /** What the milestone chip hands the dialog to open it. */
-  export type MilestoneDialogTarget = {
-    /** The milestone's title, shown before the first read arrives. */
-    title: string;
-    /** One repository each: the dialog makes one call for every one. */
-    targets: MilestoneTarget[];
-    /** The control to give focus back to when the dialog closes. */
-    opener?: HTMLElement | null;
-    /** Its id: the control may be drawn again while the dialog is open. */
-    openerId?: string;
-    /**
-     * Asks the page that owns the issue and pull request pop-ups to open one,
-     * as its own rows do. The dialog closes first, so the pop-up replaces it
-     * and Escape or Close ends the chain, with focus going back to the control
-     * that opened this dialog. `triggerId` is that control's id.
-     */
-    onOpenIssue: (item: MilestoneIssue, triggerId: string) => void;
-    onOpenLinked: MilestoneHandlers["openLinked"];
-  };
-</script>
-
 <script lang="ts">
   // One milestone's issues, In progress above Open above Closed, drawn as the
   // Issues overview's own rows. A native modal like the advisories dialog:
@@ -34,16 +6,20 @@
   // kept, so the list shows at once. A complete one the server calls current is
   // final; any other, such as one built from the board's open issues alone, is
   // replaced by a live read.
-  import { onDestroy, tick } from "svelte";
+  import { onDestroy, tick, untrack } from "svelte";
+  import type { MilestoneHandlers } from "#lib/milestone-rows.js";
   import DialogHeader from "#lib/ui/DialogHeader.svelte";
   import { latestIssues, onIssuesLanded } from "#lib/data/issues-landed.js";
   import { createMilestoneFollow } from "#lib/milestone-follow.js";
   import { goToSignIn } from "#lib/data/sign-in.js";
-  import { retryRestartRead } from "#lib/features/forge-health/read-retry.js";
+  import { retryRestartRead } from "#lib/data/read-retry.js";
   import { UPDATING_MESSAGE } from "#lib/data/updating.js";
   import { POPUP_CANDIDATES } from "#lib/address-focus.js";
   import { drawnFallback, focusFirstDrawn } from "#lib/ui/dom.js";
-  import { createRowCells, relativeTime } from "#lib/features/rows/index.js";
+  import type {
+    MilestoneDialogTarget,
+    MilestoneRowCells,
+  } from "#lib/milestone-dialog.js";
   import { whenWritten } from "#lib/ui/review-pill-tip.js";
   import ExternalLinkIcon from "#lib/ExternalLinkIcon.svelte";
   import ForgeMark from "#lib/ForgeMark.svelte";
@@ -69,6 +45,13 @@
     rowKeyOf,
   } from "#lib/milestone-rows.js";
   import { createTitleHover } from "#lib/title-hover.js";
+
+  // The rows and their words for an age are handed in, so this dialog imports
+  // no other feature.
+  const props: {
+    createRowCells: MilestoneRowCells;
+    ago: (iso: string) => string;
+  } = $props();
 
   const PAGE = 30;
   type Group = "progress" | "open" | "closed";
@@ -100,11 +83,14 @@
   let unfollow: (() => void) | null = null;
 
   const titleHover = createTitleHover();
-  const cells = createRowCells({
-    ago: relativeTime,
-    titleHover,
-    prefetch: { enter() {}, leave() {} },
-  });
+  // Read once: neither changes while the dialog is mounted.
+  const cells = untrack(() =>
+    props.createRowCells({
+      ago: props.ago,
+      titleHover,
+      prefetch: { enter() {}, leave() {} },
+    }),
+  );
   onDestroy(() => {
     request++;
     unfollow?.();
