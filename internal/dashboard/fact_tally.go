@@ -30,6 +30,11 @@ type FactKindCount struct {
 	Agreed         int               `json:"agreed"`
 	Differed       int               `json:"differed"`
 	DifferedFields []FieldDifference `json:"differedFields"`
+	// PullRequestHeads and PullRequestBases are, of a push, the comparisons
+	// with a pull request's head and with its base commit, which are what trust
+	// rests on. Nil for another kind, and until one was made.
+	PullRequestHeads *FactComparisonCount `json:"pullRequestHeads,omitempty"`
+	PullRequestBases *FactComparisonCount `json:"pullRequestBases,omitempty"`
 }
 
 // FieldDifference is how often one field differed.
@@ -306,8 +311,9 @@ func (l *comparisonLog) count(forge Forge, kind FactKind) FactComparisonCount {
 	return l.counts[comparisonKey{forge, kind}]
 }
 
-// report is the counts ordered by forge, kind and field, without the subsets
-// only trust uses. No list in it is nil.
+// report is the counts ordered by forge, kind and field. The subsets only trust
+// uses are no kinds of their own: those of a push are on its row. No list in it
+// is nil.
 func (l *comparisonLog) report() FactReport {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -328,12 +334,25 @@ func (l *comparisonLog) report() FactReport {
 			fields = append(fields, FieldDifference{Field: name, Differed: l.fields[key][name]})
 		}
 		n := l.counts[key]
-		out.Comparisons = append(out.Comparisons, FactKindCount{
-			Forge: key.forge, Kind: key.kind, Agreed: n.Agreed, Differed: n.Differed, DifferedFields: fields,
-		})
+		row := FactKindCount{Forge: key.forge, Kind: key.kind, Agreed: n.Agreed, Differed: n.Differed, DifferedFields: fields}
+		if key.kind == FactPush {
+			row.PullRequestHeads = l.subsetLocked(comparisonKey{key.forge, factPushHead})
+			row.PullRequestBases = l.subsetLocked(comparisonKey{key.forge, factPushBase})
+		}
+		out.Comparisons = append(out.Comparisons, row)
 	}
 
 	return out
+}
+
+// subsetLocked is the count of key, nil when nothing was counted under it.
+func (l *comparisonLog) subsetLocked(key comparisonKey) *FactComparisonCount {
+	n, ok := l.counts[key]
+	if !ok {
+		return nil
+	}
+
+	return &n
 }
 
 // comparedField names what a comparison set against the read. A kind with no

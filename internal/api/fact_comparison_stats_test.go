@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"testing"
@@ -14,10 +15,23 @@ import (
 
 const factStatsPath = "/api/v1/stats/webhook-facts"
 
+// pushableBoard is boardWithChecks whose pull request states the branches a push
+// is compared by.
+type pushableBoard struct{ boardWithChecks }
+
+func (s *pushableBoard) Fetch(ctx context.Context) dashboard.Result {
+	res := s.boardWithChecks.Fetch(ctx)
+	res.PullRequests[0].HeadBranch = "feature"
+	res.PullRequests[0].BaseBranch = "release"
+	res.PullRequests[0].BaseSHA = "bbbbbbb"
+
+	return res
+}
+
 func TestFactComparisonStats(t *testing.T) {
 	t.Parallel()
 
-	source := &boardWithChecks{fakeCheckerSource{forge: dashboard.ForgeGitHub}}
+	source := &pushableBoard{boardWithChecks{fakeCheckerSource{forge: dashboard.ForgeGitHub}}}
 	srvURL, cookie, service := newTestServerWithService(t, source, func(_ time.Duration, f func()) func() bool {
 		return time.AfterFunc(time.Hour, f).Stop
 	})
@@ -35,16 +49,33 @@ func TestFactComparisonStats(t *testing.T) {
 	// A read is compared only if it began after the fact arrived.
 	service.CompareChecks(dashboard.ForgeGitHub, "alrayyes/tempus-fugit", 42,
 		[]dashboard.Check{{Name: "build", RunID: 5, Status: dashboard.CheckStatusInProgress}}, time.Now().Add(time.Second))
+	// The head push states what the next read lists, the base push doesn't.
+	for branch, commit := range map[string]string{"feature": headSHA, "release": "ccccccc"} {
+		service.Report(dashboard.Fact{
+			Kind: dashboard.FactPush, Forge: dashboard.ForgeGitHub, Repo: "alrayyes/tempus-fugit",
+			Branch: branch, Commit: commit,
+		})
+	}
+	require.True(t, service.RefreshNow(t.Context()))
 
 	req, got = record(t, http.MethodGet, srvURL+factStatsPath, cookie)
 	require.Equal(t, http.StatusOK, got.status, string(got.body))
 	validateAgainstSpec(t, req, got)
 	var body dashboard.FactReport
 	require.NoError(t, json.Unmarshal(got.body, &body))
-	assert.Equal(t, []dashboard.FactKindCount{{
+	require.Len(t, body.Comparisons, 2)
+	assert.Equal(t, dashboard.FactKindCount{
 		Forge: dashboard.ForgeGitHub, Kind: dashboard.FactCheck, Differed: 1,
 		DifferedFields: []dashboard.FieldDifference{{Field: "status", Differed: 1}},
-	}}, body.Comparisons)
+	}, body.Comparisons[0])
+	// The names are the contract, so they are read as written.
+	var raw struct {
+		Comparisons []map[string]any `json:"comparisons"`
+	}
+	require.NoError(t, json.Unmarshal(got.body, &raw))
+	assert.Equal(t, "push", raw.Comparisons[1]["kind"])
+	assert.Equal(t, map[string]any{"agreed": 1.0, "differed": 0.0}, raw.Comparisons[1]["pullRequestHeads"])
+	assert.Equal(t, map[string]any{"agreed": 0.0, "differed": 1.0}, raw.Comparisons[1]["pullRequestBases"])
 
 	session := connectMCP(t, srvURL, createAPIToken(t, srvURL, cookie))
 	result, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: "get_webhook_fact_stats"})

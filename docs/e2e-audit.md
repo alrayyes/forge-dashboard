@@ -263,6 +263,11 @@ One ticket per group, each doing moves with its own mutation proof:
   long label name in the details of a pull request and of an issue, and the
   look of their chips, need only a stand-in server, so all of its cases are in
   `web/src/lib/long-label-dialog.component.ts`, which mounts the real page.
+- The move of `settings-counts-after-save` and `settings-ignore-counts`: both
+  specs are deleted whole. The ignored title counts and their re-reads need only
+  a stand-in server, so their cases are in
+  `web/src/lib/settings-counts-after-save.component.ts` and
+  `settings-ignore-counts.component.ts`, which mount the real Settings page.
 - The sixth move, from `copy-failure`: the Copy button beside a failed action
   is already a function of the failure details and the class it is given, so
   no component changed. `CopyDetails.stories.svelte` draws the real
@@ -654,6 +659,11 @@ One ticket per group, each doing moves with its own mutation proof:
   words in a message, the wrong request path, no cap on skipped repos, no trim,
   a trim that splits a character, no error style, the one-repo and all-repos
   wording, the no-reason fallback, no wrapping and no live region.
+- The move of `branches-load-failure`, `main-branches-empty-400` and
+  `main-branches-clear-filters`: the three specs are deleted whole. The failed
+  read's banner, the empty states at 400% text and the filter bar need only a
+  stand-in server, so all of their cases are in
+  `web/src/lib/branches-page.component.ts`, which mounts the real page.
 - The twenty-third move, from `advisories-dialog-close-position`: the spec is
   deleted whole.
   `web/src/lib/features/main-branches/AdvisoriesDialog-close.component.ts`
@@ -757,6 +767,10 @@ One ticket per group, each doing moves with its own mutation proof:
   takes a `toBeInViewport` ratio. The logo loads as an image, so the image proxy
   is answered at the browser rather than at `window.fetch`. The app's header and
   footer are no longer around the page.
+- The move of `list-date-columns-root-font-size`: the spec is deleted whole.
+  The tracks at a large root font need only a stand-in server, so all of its
+  cases are in `web/src/lib/list-date-columns-root-font-size.component.ts`,
+  which mounts the real page.
 - The move of `pull-request-status-area`: the spec is deleted whole, and no
   component changed. `web/src/lib/pull-request-status-area.component.ts` holds
   its tests with their bodies as they were, on the same harness, and finds a row
