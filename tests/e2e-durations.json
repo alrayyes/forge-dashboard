@@ -206,7 +206,6 @@
   "phone-refresh-focus.spec.ts": 2.685,
   "phone-row-gap.spec.ts": 2.16,
   "phone-row-status-gap.spec.ts": 17.392,
-  "pick-row-click.spec.ts": 21.387,
   "pick-row-mouse.spec.ts": 8.808,
   "pill-groups-combine.spec.ts": 5.815,
   "pill-prefetch.spec.ts": 7.389,

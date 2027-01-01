@@ -313,6 +313,10 @@ export class Locator {
     );
   }
 
+  async count() {
+    return this.find().length;
+  }
+
   nth(n: number) {
     return new Locator(
       () => this.find().slice(n, n + 1),
@@ -337,7 +341,9 @@ export class Locator {
 
   // `force` skips Playwright's wait for an enabled control, which an
   // aria-disabled one never passes.
-  async click(options: { force?: boolean } = {}) {
+  async click(
+    options: { force?: boolean; position?: { x: number; y: number } } = {},
+  ) {
     const el = await this.one();
     // As Playwright's own click does first. Vitest's click waits out the test
     // for a control far below a 225px tall frame.

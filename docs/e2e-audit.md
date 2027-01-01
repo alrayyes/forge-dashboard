@@ -238,6 +238,10 @@ One ticket per group, each doing moves with its own mutation proof:
   (13). Each assertion was proven red by breaking the component: the grant
   link's condition, the Forgejo link's wording and its target. The CSV row for
   `main-branch-advisories` is updated.
+- The move of `pick-row-click`: the spec is deleted whole. A click on a
+  choice row and the panel closing after it need only a stand-in server, so all
+  of its cases are in `web/src/lib/pick-row-click.component.ts`, which mounts
+  the real page.
 - The sixth move, from `copy-failure`: the Copy button beside a failed action
   is already a function of the failure details and the class it is given, so
   no component changed. `CopyDetails.stories.svelte` draws the real
