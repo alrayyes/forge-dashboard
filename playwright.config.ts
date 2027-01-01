@@ -287,7 +287,6 @@ const singleUserSpecs = [
   '**/issue-dialog.spec.ts',
   '**/issue-dialog-closing-pr.spec.ts',
   '**/phone-card-action-row.spec.ts',
-  '**/phone-action-bar.spec.ts',
   '**/profile-links.spec.ts',
   '**/closing-issues.spec.ts',
   '**/address-open-focus.spec.ts',
