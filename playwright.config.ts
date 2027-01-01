@@ -341,7 +341,6 @@ const singleUserSpecs = [
   '**/avatar-sizes.spec.ts',
   '**/forge-cause.spec.ts',
   '**/settings-connect.spec.ts',
-  '**/settings-github-app.spec.ts',
   '**/settings-github-app-create.spec.ts',
   '**/settings-github-app-replace.spec.ts',
   '**/armed-row-large-text.spec.ts',
