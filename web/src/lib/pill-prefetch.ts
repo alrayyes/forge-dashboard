@@ -4,18 +4,18 @@
 
 import type { Subject } from './check-feed';
 import {
-  type AdvisoryRead,
-  readAdvisoryList,
-} from './features/main-branches/index.js';
-import type { Advisories } from './main-branches';
-import type { Check } from './pipeline-checks';
-import {
   type ExcerptReads,
   excerptKey,
   fillExcerpts,
   newExcerptReads,
   pickExcerptJobs,
-} from './pipeline-excerpts';
+} from './dialogs/index.js';
+import {
+  type AdvisoryRead,
+  readAdvisoryList,
+} from './features/main-branches/index.js';
+import type { Advisories } from './main-branches';
+import type { Check } from './pipeline-checks';
 import type { RepoRef } from './run-log';
 
 type Fetcher = (url: string) => Promise<Response>;

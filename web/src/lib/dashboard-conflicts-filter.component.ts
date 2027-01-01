@@ -6,7 +6,7 @@ import { dashboardBody } from '../../../tests/dashboard-body-helper';
 import generated from '../../../tests/generated/forge-capabilities.json';
 import Dashboard from './Dashboard.svelte';
 import { resetDashboardRead } from './dashboard-read.svelte.js';
-import { AXE_TAGS } from './dialog-axe';
+import { AXE_TAGS } from './dialogs/dialog-axe';
 import { resetForgeCapabilities } from './forges';
 import { teachShippedForges } from './forges-fixture';
 

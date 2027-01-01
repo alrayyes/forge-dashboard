@@ -4,7 +4,7 @@ import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { settled } from '../../animations-settled';
 import { CONFIRM_GUARD_MS } from '../../confirm-arm';
-import { AXE_TAGS } from '../../dialog-axe';
+import { AXE_TAGS } from '../../dialogs/dialog-axe';
 import '../../../style.css';
 import { body, counts, json, LIST, ready } from '../../milestones-page-fixture';
 import MilestonesPage from './MilestonesPage.svelte';

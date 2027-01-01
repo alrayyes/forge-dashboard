@@ -9,7 +9,7 @@ import { test } from './server-fixture';
 import { showEveryCheck } from './show-every-check';
 
 // Running a workflow by hand from the board (#8761). The form's own states are
-// component tests (web/src/lib/PipelineDialog-run-workflow.component.ts). This
+// component tests (web/src/lib/dialogs/PipelineDialog-run-workflow.component.ts). This
 // is what they can't see: a board row opening the dialog with its branch, the
 // form's code loading from the built app, and the layout under the real styles.
 

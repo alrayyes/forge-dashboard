@@ -370,3 +370,23 @@ nothing. A kind is proven on twenty agreeing comparisons and none that differed.
 
 - **WHEN** an advisory fact arrives and its kind is not proven
 - **THEN** no row is marked and the main branch is fetched as before
+
+### Requirement: A proven reopened thread is shown
+
+A review thread opened again SHALL, once the record proves that forge's
+reopened threads reliable, mark its pull request as being rechecked and have it
+fetched, and SHALL give a row that counts no open thread a count of one. It
+SHALL NOT raise a count already above zero. The count SHALL hold against a read
+begun before the delivery, until a thread of that pull request is resolved. A
+row whose forge reports no thread count SHALL get none.
+
+#### Scenario: Proven reopened thread
+
+- **WHEN** a proven reopened thread arrives for a pull request that counts no
+  open thread
+- **THEN** its row counts one, is marked as being rechecked and is fetched
+
+#### Scenario: Not yet proven
+
+- **WHEN** a reopened thread arrives and reopened threads are not proven
+- **THEN** no count is set and the pull request is fetched as before

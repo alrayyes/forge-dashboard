@@ -92,10 +92,13 @@ One Go binary serves all of it. `web/` builds to static files that
   a request delivered late or again is not shown over it. A Forgejo review
   states no time, so those are taken in the order they arrive. An approval sets
   nothing on the row, since it doesn't state the decision. A review
-  without a verdict (a comment-only review, a dismissal, an edit, a review
+  without a verdict (a comment-only review, a dismissal, an edit, a resolved
   thread) and a comment mark nothing. A thread opened again is compared with
   the open threads the next complete read counts, which should be at least one,
-  under its own count; a thread resolved before then takes it back. A new
+  under its own count; a thread resolved before then takes it back. Once that
+  count is proven, a reopened thread marks the pull request, and a row that
+  counts no open thread counts one from the delivery
+  (`internal/dashboard/fact_thread_shown.go`), never more. A new
   comment on an issue is compared the same way, with the update time the next
   complete read lists for that issue: it should be no earlier than the comment
   (`internal/dashboard/fact_issue_comment.go`). The number says whether a
@@ -497,7 +500,7 @@ One Go binary serves all of it. `web/` builds to static files that
   The link keeps its forge address, so a middle or modified click still goes
   there. A link that means to leave says so with `data-forge-link`.
 - **The dialog that shows an item's details** is
-  `web/src/lib/PullRequestDetailsDialog.svelte`, moving piece by piece into
+  `web/src/lib/dialogs/PullRequestDetailsDialog.svelte`, moving piece by piece into
   `web/src/lib/features/details/`. The image viewer is the first out:
   `ImageViewer.svelte` owns its own `<dialog>`, the image it shows and where
   focus goes back to. The dialog catches a plain click on an embedded image
@@ -606,8 +609,8 @@ One Go binary serves all of it. `web/` builds to static files that
   handed them by the page that mounts it.
 - **The audit log** is `web/src/lib/features/audit-log/`: the list and its
   filters, the event dialog and the queries behind them. The page is
-  `routes/(app)/audit-log/`. It opens the pull request and pipeline modals,
-  which stay at the top of `lib/`. `lib/text-field.component.ts` mounts its
+  `routes/(app)/audit-log/`. It opens the pull request and pipeline modals
+  from `lib/dialogs/`. `lib/text-field.component.ts` mounts its
   target field beside the filters title search, so it sits outside both.
 - **The settings page** draws its sections from `web/src/lib/features/settings/`
   (navigation, Display, Issues, pull request behaviour, install help and
@@ -629,6 +632,12 @@ One Go binary serves all of it. `web/` builds to static files that
   `lib/install-prompt.svelte.ts` stay out of it, since features read the
   first and Settings' install help, due to become a feature, reads the second.
   Component tests that mount a route sit beside the route.
+- **The shared modals** are `web/src/lib/dialogs/`: the pull request and
+  pipeline modals, which several features open, and what only they use. Code
+  outside reads the folder through its `index.ts`. The two exceptions are the
+  lazy `import()` of a modal's own file, which keeps it out of the first load
+  of a page, and the `dialog-axe.ts` test helper, which the index never
+  re-exports. `data` and `ui` import nothing from it.
 - **The Account page** (`routes/(app)/account/`) puts three cards together:
   who is signed in and the linked accounts (`lib/SignedInCard.svelte` and
   `lib/LinkedAccounts.svelte`, built from `features/connections/`), and

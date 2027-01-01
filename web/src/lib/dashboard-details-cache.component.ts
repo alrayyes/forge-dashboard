@@ -11,7 +11,7 @@ import {
   detailsPrefetcher,
   PREFETCH_DWELL_MS,
 } from './details-cache';
-import { dialogAxe } from './dialog-axe';
+import { dialogAxe } from './dialogs/dialog-axe';
 import { resetForgeCapabilities } from './forges';
 import { teachShippedForges } from './forges-fixture';
 

@@ -1,7 +1,7 @@
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
-import { AXE_TAGS, dialogAxe } from '../../dialog-axe';
+import { AXE_TAGS, dialogAxe } from '../../dialogs/dialog-axe';
 import type { StateMenu } from '../../issue-dialog-actions';
 import StateMenuPill from './StateMenu.svelte';
 

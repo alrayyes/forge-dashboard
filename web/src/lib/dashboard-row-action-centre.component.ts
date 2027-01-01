@@ -10,7 +10,7 @@ import Bots from '../routes/(app)/bots/+page.svelte';
 import PullRequests from '../routes/(app)/pull-requests/+page.svelte';
 import { resetDashboardRead } from './dashboard-read.svelte.js';
 import { detailsCache } from './details-cache';
-import { AXE_TAGS, dialogAxe } from './dialog-axe';
+import { AXE_TAGS, dialogAxe } from './dialogs/dialog-axe';
 import { resetForgeCapabilities } from './forges';
 import { teachShippedForges } from './forges-fixture';
 

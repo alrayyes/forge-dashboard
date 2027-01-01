@@ -79,13 +79,13 @@ spec.
 Each mutation was applied to the code under test, the named lower test file was
 run, and the change was reverted.
 
-| Spec                    | Lower test                            | Mutation                                                     | Result      |
-| ----------------------- | ------------------------------------- | ------------------------------------------------------------ | ----------- |
-| `first-refresh-loading` | `web/src/lib/first-refresh.test.ts`   | `firstRefreshLoading` returns false before the first settle  | 1 fail, red |
-| `rerun-all`             | `web/src/lib/rerun-all.test.ts`       | `showRerunAll` returns false while busy                      | 2 fail, red |
-| `cancel-run`            | `web/src/lib/cancel-run.test.ts`      | `cancelText` bare label changed                              | 1 fail, red |
-| `settings-groups`       | `web/src/lib/settings-groups.test.ts` | `groupFromHash` fallback returns an anchor and the direct id | 1 fail, red |
-| `wait-chip`             | `web/src/lib/wait-chip.test.ts`       | `settlesOnRow` stops listing `bot-rebase`                    | 1 fail, red |
+| Spec                    | Lower test                               | Mutation                                                     | Result      |
+| ----------------------- | ---------------------------------------- | ------------------------------------------------------------ | ----------- |
+| `first-refresh-loading` | `web/src/lib/first-refresh.test.ts`      | `firstRefreshLoading` returns false before the first settle  | 1 fail, red |
+| `rerun-all`             | `web/src/lib/rerun-all.test.ts`          | `showRerunAll` returns false while busy                      | 2 fail, red |
+| `cancel-run`            | `web/src/lib/dialogs/cancel-run.test.ts` | `cancelText` bare label changed                              | 1 fail, red |
+| `settings-groups`       | `web/src/lib/settings-groups.test.ts`    | `groupFromHash` fallback returns an anchor and the direct id | 1 fail, red |
+| `wait-chip`             | `web/src/lib/wait-chip.test.ts`          | `settlesOnRow` stops listing `bot-rebase`                    | 1 fail, red |
 
 The lower tests are sensitive to the logic they cover. Each spec
 keeps its layout, keyboard, axe and state-machine tests, so none becomes class
@@ -188,6 +188,10 @@ One ticket per group, each doing moves with its own mutation proof:
   of story time, and removing `aria-hidden` from the pill turns the story red.
   The table above is the state before that move; the CSV row for
   `nav-branches-pills` is updated.
+- The move of `linked-pill-progress`: the spec is deleted whole. The glyph on
+  an issue row and the pill on the details of a pull request and of an issue
+  need only a stand-in server and stream, so all of its cases are in
+  `web/src/lib/linked-pill-progress.component.ts`, which mounts the real page.
 - The second move, from `first-refresh-loading`: four tests that checked the
   status line's wording and live region and the nav pills' dash and plain link
   name. They are now `play` functions on the `FirstRefreshStatus` and `NavPills`
@@ -255,6 +259,10 @@ One ticket per group, each doing moves with its own mutation proof:
   choice row and the panel closing after it need only a stand-in server, so all
   of its cases are in `web/src/lib/pick-row-click.component.ts`, which mounts
   the real page.
+- The move of `long-label-dialog`: the spec is deleted whole. The fit of a
+  long label name in the details of a pull request and of an issue, and the
+  look of their chips, need only a stand-in server, so all of its cases are in
+  `web/src/lib/long-label-dialog.component.ts`, which mounts the real page.
 - The sixth move, from `copy-failure`: the Copy button beside a failed action
   is already a function of the failure details and the class it is given, so
   no component changed. `CopyDetails.stories.svelte` draws the real
@@ -336,6 +344,10 @@ One ticket per group, each doing moves with its own mutation proof:
   s each. Each assertion was proven red by breaking the component or its style
   rule (see the pull request for the list). The CSV row for
   `footer-consistency` is updated.
+- The move of `title-filter-clear`: the spec is deleted whole. The clear
+  button, Escape, the tab order and its axe scans need only a stand-in server,
+  so all of its cases are in `web/src/lib/title-filter-clear.component.ts`,
+  which mounts the real page.
 - The tenth move, from `pipeline-run-output`: `PipelineDialog` already had
   stories, so no component changed. Four new ones draw what a row offers
   beside its name: "GitHub queued and running" (a queued or running GitHub job
@@ -395,6 +407,10 @@ One ticket per group, each doing moves with its own mutation proof:
   does the first test, which keeps the axe run of the dialog. Each assertion was
   proven red by breaking the code: the three status wordings, and the output's
   `tabindex`.
+- The move of `list-column-tightness`: the spec is deleted whole. The column
+  tracks follow the rows and the width of the page, so all of its cases are in
+  `web/src/lib/list-column-tightness.component.ts`, which mounts the real page
+  with `main` capped as the app layout caps it.
 - The thirteenth move, from `nav-empty-links`: the navigation lives in the app
   layout, which has no stories, so the rule that decides whether a link is drawn
   moved into `navLinkShown` and a unit test holds it. A link is drawn once its
@@ -700,7 +716,7 @@ One ticket per group, each doing moves with its own mutation proof:
   so every clipping ancestor holds it, at 390 and 1280 pixels in both themes,
   with the ring clearing 3:1, the row not moving when focus leaves, axe, and
   the cell still hidden at 768 and 820 pixels.
-  `web/src/lib/PipelineDialog-look.component.ts` mounts the pipeline dialog
+  `web/src/lib/dialogs/PipelineDialog-look.component.ts` mounts the pipeline dialog
   with a stubbed job list on the stream and holds the name of the dialog, the run
   link's footer (on screen in five sizes, both themes and 4 or 40 checks, at
   200% root font, 44 pixels high and outlined, the safe-area inset, last in tab
@@ -718,6 +734,10 @@ One ticket per group, each doing moves with its own mutation proof:
   Only the app's header and footer are no longer around the page, so the axe
   and sideways-scroll checks cover the page alone.
   `bot-rebase-all-left-out` is a separate spec and stays in Playwright.
+- The move of `pr-filter-pill`: the spec is deleted whole. The pill's size,
+  labels, counts, hit area and axe scans need only a stand-in server, so all of
+  its cases are in `web/src/lib/pr-filter-pill.component.ts`, which mounts the
+  real page.
 - The move of `row-auto-update-switch`: the spec is deleted whole, and no
   component changed.
   `web/src/lib/features/actions/row-auto-update-switch.component.ts` holds its

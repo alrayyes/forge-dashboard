@@ -2,7 +2,7 @@ import { afterEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { AdvisoriesDialog } from '#lib/features/main-branches/index.js';
-import PullRequestDetailsDialog from './PullRequestDetailsDialog.svelte';
+import { PullRequestDetailsDialog } from './dialogs/index.js';
 
 // The dialogs use a tall screen's height and keep prose lines readable
 // (#5220).

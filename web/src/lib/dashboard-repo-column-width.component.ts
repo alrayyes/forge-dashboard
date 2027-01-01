@@ -16,7 +16,7 @@ import Issues from '../routes/(app)/issues/+page.svelte';
 import PullRequests from '../routes/(app)/pull-requests/+page.svelte';
 import Releases from '../routes/(app)/releases/+page.svelte';
 import { resetDashboardRead } from './dashboard-read.svelte.js';
-import { AXE_TAGS } from './dialog-axe';
+import { AXE_TAGS } from './dialogs/dialog-axe';
 import { resetForgeCapabilities } from './forges';
 import { teachShippedForges } from './forges-fixture';
 import { body as releasesBody } from './releases-fixture';

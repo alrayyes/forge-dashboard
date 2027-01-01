@@ -6,7 +6,8 @@
 // the actions are made around it. Moved out of startDashboard (#6994).
 
 import type { PullRequestItem } from '#lib/data/wire.js';
-import { createDialogFollow } from '#lib/dialog-follow.js';
+import type { PullRequestDetailsDialog } from '#lib/dialogs/index.js';
+import { createDialogFollow } from '#lib/dialogs/index.js';
 import { createRerunRun } from '#lib/features/actions/index.js';
 import {
   createBoardDialog,
@@ -14,7 +15,6 @@ import {
   createFollowing,
 } from '#lib/features/details/index.js';
 import { createDialogHeader } from '#lib/features/rows/index.js';
-import type PullRequestDetailsDialog from '#lib/PullRequestDetailsDialog.svelte';
 import { createHeaderParts } from '#lib/ui/drawn-parts.js';
 
 type FooterCellsPage = Parameters<typeof createBoardFooterCells>[0];

@@ -17,9 +17,12 @@ on:
 permissions:
   contents: read
 
+# One scan at a time, since each rewrites the same ticket. `queue: max`, or a
+# third push cancels the waiting run on main (#1128).
 concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
+  queue: max
 
 jobs:
   scan:

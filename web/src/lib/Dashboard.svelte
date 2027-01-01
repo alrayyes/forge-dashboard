@@ -66,7 +66,7 @@
   import { createFilterSurfacePage } from "#lib/wire-filter-adapters.js";
   import { wireFilterSurface } from "#lib/wire-filter-surface.js";
   import { DashboardStore } from "#lib/data/dashboard-store.svelte.js";
-  import PullRequestDetailsDialog from "#lib/PullRequestDetailsDialog.svelte";
+  import { PullRequestDetailsDialog } from "#lib/dialogs/index.js";
   import { fitArmedChips } from "#lib/armed-chip-fit.js";
   import { lazyPipelineDialog } from "#lib/lazy-pipeline-dialog.svelte.js";
   import {

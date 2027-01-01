@@ -9,7 +9,7 @@ import { MERGE_GLYPH } from './check-glyphs';
 // copies together, so changing one shape without the other fails here.
 
 const dialog = readFileSync(
-  new URL('./PullRequestDetailsDialog.svelte', import.meta.url),
+  new URL('./dialogs/PullRequestDetailsDialog.svelte', import.meta.url),
   'utf8',
 );
 

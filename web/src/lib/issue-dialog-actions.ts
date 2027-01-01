@@ -13,8 +13,8 @@ import {
 } from './action-error';
 import type { Loose } from './data/api.js';
 import { goToSignIn } from './data/sign-in.js';
+import type { DetailsChrome } from './dialogs/index.js';
 import type { LockInfo } from './lock-info';
-import type { DetailsChrome } from './PullRequestDetailsDialog.svelte';
 import { rowClaim } from './row-claim';
 import type { AttrIconName } from './ui/attr-chip-model.js';
 

@@ -3,8 +3,8 @@ import { cdp, page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import './../../../../.storybook/app-styles.ts';
 import { detailsCache } from '../../details-cache';
-import { dialogAxe } from '../../dialog-axe';
-import PullRequestDetailsDialog from '../../PullRequestDetailsDialog.svelte';
+import { dialogAxe } from '../../dialogs/dialog-axe';
+import { PullRequestDetailsDialog } from '../../dialogs/index.js';
 
 // A fenced block in the details pop-up is coloured by its language and stays
 // readable in light, dark and forced colours (#6841). It needs a browser: the

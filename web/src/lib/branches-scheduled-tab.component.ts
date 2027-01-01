@@ -6,7 +6,7 @@ import {
   resetDashboardRead,
   settleDashboardRead,
 } from './dashboard-read.svelte.js';
-import { dialogAxe } from './dialog-axe';
+import { dialogAxe } from './dialogs/dialog-axe';
 import { resetScheduledReruns } from './scheduled-runs/scheduled-rerun.svelte.js';
 
 // The Branches page's two tabs: the address picks one, the title follows it,

@@ -14,10 +14,14 @@ permissions:
 
 # A second push to the same branch makes the first run pointless, except on
 # main: merges arrive in bursts there, and a cancelled run's red "ci result"
-# reads as a broken main (#1128).
+# reads as a broken main (#1128). GitHub keeps only one pending run per group
+# unless it says `queue: max`, so main's waiting runs queue, in order, and the
+# pages job deploys them oldest first. `queue` follows the ref because GitHub
+# rejects `max` alongside `cancel-in-progress: true`.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  queue: ${{ github.ref == 'refs/heads/main' && 'max' || 'single' }}
 
 env:
   # No hooks in a pipeline (tooling.md): a `bun install` here would otherwise
@@ -71,6 +75,8 @@ jobs:
         run: scripts/test-vale-image.sh
       - name: check the release steps run unwrapped
         run: scripts/test-release-workflow.sh
+      - name: check runs on main queue instead of cancelling
+        run: scripts/test-main-runs-queue.sh
       - name: check the hadolint pins agree
         run: scripts/test-hadolint-pin.sh
       - name: check the archives and images ship the third-party notices

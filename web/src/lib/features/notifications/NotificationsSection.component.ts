@@ -3,7 +3,7 @@ import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import './../../../../.storybook/app-styles.ts';
-import { AXE_TAGS } from '../../dialog-axe';
+import { AXE_TAGS } from '../../dialogs/dialog-axe';
 import type { Deps } from './device-flow';
 import NotificationsSection from './NotificationsSection.svelte';
 
