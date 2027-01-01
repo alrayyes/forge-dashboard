@@ -1,8 +1,68 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { test } from './server-fixture';
+import {
+  allowedActionsFixture,
+  outputFor,
+  type StandInPR,
+} from '../../../tests/allowed-actions-stand-in';
+import { dashboardBody } from '../../../tests/dashboard-body-helper';
+import { fullIssue, fullPullRequest } from '../../../tests/full-rows-helper';
+import generated from '../../../tests/generated/forge-capabilities.json';
+import {
+  AxeBuilder,
+  expect,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+import { fullDashboard } from './pull-dashboard-fixture';
+
+// Moved whole from tests/list-date-columns-root-font-size.spec.ts (#5931): the real page is mounted over
+// a stand-in server.
+
+const table = generated as { forges: Record<string, object> };
+const health = (forge: 'github' | 'forgejo') => ({
+  forge,
+  reachable: true,
+  repoCount: 1,
+  capabilities: { ...table.forges[forge] },
+});
+
+// What the server adds to a row, as the e2e fixtures' stand-in did on the
+// spec's mocked snapshot. What the row states wins.
+const answered = <T extends object>(row: T) => {
+  const answer = outputFor(allowedActionsFixture, row as unknown as StandInPR);
+  return fullPullRequest({
+    allowedActions: answer.allowedActions,
+    status: answer.status,
+    kind: answer.kind,
+    ...(row as T & { ci: string }),
+    outOfDate: answer.outOfDate,
+  });
+};
+
+// The stream never connects, as the spec's aborted request never did.
+class DeadSource extends EventTarget {
+  readyState = 2;
+  onerror: ((e: Event) => void) | null = null;
+  constructor() {
+    super();
+    queueMicrotask(() => {
+      const failed = new Event('error');
+      this.onerror?.(failed);
+      this.dispatchEvent(failed);
+    });
+  }
+  close() {}
+}
+
+// As tests/server-fixture.ts does (a reader who left the filters open), and
+// with the app layout's `.wrap` around the page, which sets its width.
+async function visit(page: Page, path: string) {
+  window.EventSource = DeadSource as unknown as typeof EventSource;
+  localStorage.setItem('forge-board-filters-open', 'yes');
+  document.documentElement.setAttribute('data-filters-open', '');
+  await page.goto(path);
+  document.querySelector('body > main')?.classList.add('wrap');
+}
 
 // https://github.com/alrayyes/forge-dashboard/issues/3829
 //
@@ -16,19 +76,17 @@ const ago = (seconds: number) =>
   new Date(Date.now() - seconds * 1000).toISOString();
 
 async function routeDashboard(page: Page) {
-  await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
-    route.abort(),
-  );
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify(
         dashboardBody({
+          ...fullDashboard([]),
           generatedAt: new Date().toISOString(),
-          forges: [forgeHealth('github')],
-          pullRequests: [
-            {
+          forges: [health('github')],
+          pullRequests: fullDashboard([
+            answered({
               forge: 'github',
               repo: 'alrayyes/app',
               number: 1,
@@ -48,10 +106,10 @@ async function routeDashboard(page: Page) {
               reviewComments: 2,
               unresolvedThreads: 1,
               allowedActions: [{ action: 'merge', primary: true }],
-            },
-          ],
+            }),
+          ]).pullRequests,
           issues: [
-            {
+            fullIssue({
               forge: 'github',
               repo: 'alrayyes/app',
               number: 9,
@@ -62,7 +120,7 @@ async function routeDashboard(page: Page) {
               labels: [{ name: 'bug', color: 'd73a4a' }],
               createdAt: ago(3 * 86400),
               updatedAt: ago(100),
-            },
+            }),
           ],
           openIssueCount: 1,
           repos: [],
@@ -141,7 +199,7 @@ async function open(
 ) {
   await page.setViewportSize({ width, height: 800 });
   await routeDashboard(page);
-  await page.goto(path);
+  await visit(page, path);
   await expect(page.locator(`${rows} > .row`).first()).toBeVisible();
   if (percent !== 100) {
     await page.addStyleTag({
