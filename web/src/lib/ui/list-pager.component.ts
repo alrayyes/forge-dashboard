@@ -2,7 +2,7 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { afterEach, expect, test } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import { ListPager } from './index.js';
+import ListPager from '#lib/ui/ListPager.svelte';
 
 // The page buttons under a board's list. They stay as the page changes, so a
 // keyboard user's button is still there; focus moves only when it can't hold it.

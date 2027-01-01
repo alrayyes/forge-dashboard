@@ -6,7 +6,7 @@ import { countFields, navCountsFor } from './nav-counts-helper';
 import { test } from './server-fixture';
 
 // Where focus goes as a person pages is the pager's own, and is covered by
-// web/src/lib/features/rows/list-pager.component.ts (#3290). The page size
+// web/src/lib/ui/list-pager.component.ts (#3290). The page size
 // select is the board's, so it stays here.
 
 const now = new Date().toISOString();

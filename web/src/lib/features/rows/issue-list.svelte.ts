@@ -1,7 +1,7 @@
 // Keeps the issue list drawn into the board's element.
 
 import { type ComponentProps, mount } from 'svelte';
-import type { Dated } from './activity.js';
+import type { Dated } from '#lib/data/activity.js';
 import { headingLine } from './heading-line.js';
 import IssueList, { type IssueLine } from './IssueList.svelte';
 import type IssueRow from './IssueRow.svelte';

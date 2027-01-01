@@ -635,7 +635,7 @@ One Go binary serves all of it. `web/` builds to static files that
   so it never replaces the Pull requests page's. A group's
   heading and the note under it are `GroupHeading.svelte`, and a stack's list is
   `StackGroup.svelte`, with a member's row in each item. The page buttons under
-  a list are a component, `ListPager.svelte`: a button stays as the page
+  a list are a component, `lib/ui/ListPager.svelte`: a button stays as the page
   changes, and focus moves only from one that goes disabled or leaves.
 - **What the page needs but keeps no state for** sits beside the feature that
   uses it, so what is left in `Dashboard.svelte` reads or writes the page's own

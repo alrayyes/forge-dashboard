@@ -8,7 +8,8 @@
     FilterSheet,
     SortSelect,
   } from "#lib/features/filters/index.js";
-  import { dueChip, ListPager } from "#lib/features/rows/index.js";
+  import { dueChip } from "#lib/ui/due-date.js";
+  import ListPager from "#lib/ui/ListPager.svelte";
   import FilterGroup from "./FilterGroup.svelte";
   import FilterPill from "./FilterPill.svelte";
   import ForgeMark from "./ForgeMark.svelte";

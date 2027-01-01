@@ -116,12 +116,12 @@
   import { findAction, primaryAction } from "#lib/allowed-actions.js";
 
   import {
-    ListPager,
     relativeTime,
     onePage,
     dedupeRetryButtons,
     createKeepPlace,
   } from "#lib/features/rows/index.js";
+  import ListPager from "#lib/ui/ListPager.svelte";
   import type { HeldPick } from "#lib/filters.js";
   import {
     HiddenPanel,

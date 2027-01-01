@@ -6,9 +6,9 @@
 // Update branch, and Close's confirm step, by hand, and hands them over to be
 // put into the row.
 import type { ComponentProps } from 'svelte';
+import type { Dated } from '#lib/data/activity.js';
 import { listenCiPill } from '#lib/ui/ci-pill-listen.js';
 import type AuthorAndTimes from './AuthorAndTimes.svelte';
-import type { Dated } from './activity.js';
 import { createIssueList } from './issue-list.svelte.js';
 import type { RowLayout } from './place-notes.js';
 import { createPullRows } from './pull-list.svelte.js';
@@ -24,13 +24,10 @@ export type {
 } from '#lib/offers.js';
 export { default as AuthorAndTimes } from './AuthorAndTimes.svelte';
 export { default as AutoMergeButton } from './AutoMergeButton.svelte';
-export { authorParts, type Dated, datedBy } from './activity.js';
 export { boardHoldsPage } from './board-holds-page.js';
 export { createDialogHeader } from './dialog-header.js';
-export { dueChip } from './due-date.js';
 export { createFooterButtons } from './footer-buttons.js';
 export type { IssuePart } from './issue-list.svelte.js';
-export { default as ListPager } from './ListPager.svelte';
 export { createLiveRows } from './live-rows.js';
 export type {
   DrawnRow,
@@ -38,7 +35,6 @@ export type {
 } from './pull-list.svelte.js';
 export type { QueueOffer } from './QueueButton.svelte';
 export { createRenderBoth } from './render-both.js';
-export { whenWritten } from './review-pill-tip.js';
 export { createRowChips } from './row-chips.js';
 export {
   ALL_FIELDS,

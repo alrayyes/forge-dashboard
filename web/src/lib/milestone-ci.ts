@@ -1,10 +1,6 @@
 import { checkSegments } from './check-counts.js';
+import { CI_LABELS, CI_SLOT_GLYPHS, SEGMENTED_CI } from './ci-words.js';
 import { effectiveCi } from './effective-ci.js';
-import {
-  CI_LABELS,
-  CI_SLOT_GLYPHS,
-  SEGMENTED_CI,
-} from './features/rows/index.js';
 import type { LinkedPullRequest, PillCi } from './linked-pull-requests.js';
 import { ciPillModel } from './ui/ci-pill-model.js';
 

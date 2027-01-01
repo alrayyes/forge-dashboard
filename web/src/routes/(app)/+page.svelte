@@ -129,11 +129,8 @@
   import ListSkeleton from "#lib/ListSkeleton.svelte";
   import LiveControl from "#lib/LiveControl.svelte";
   import { goToSignIn } from "#lib/data/sign-in.js";
-  import {
-    AuthorAndTimes,
-    ListPager,
-    relativeTime,
-  } from "#lib/features/rows/index.js";
+  import { AuthorAndTimes, relativeTime } from "#lib/features/rows/index.js";
+  import ListPager from "#lib/ui/ListPager.svelte";
   import { createTitleHover } from "#lib/title-hover.js";
   import { createConnection } from "#lib/connection.svelte.js";
   import ReadFailureAlert from "#lib/ReadFailureAlert.svelte";

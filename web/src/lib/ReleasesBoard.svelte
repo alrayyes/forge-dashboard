@@ -8,7 +8,8 @@
     FilterSheet,
     SortSelect,
   } from "#lib/features/filters/index.js";
-  import { ListPager, relativeTime } from "#lib/features/rows/index.js";
+  import { relativeTime } from "#lib/features/rows/index.js";
+  import ListPager from "#lib/ui/ListPager.svelte";
   import { focusTitleSearchOnSlash } from "#lib/title-search-shortcut.js";
   import type { Schema } from "./data/api.js";
   import { domSafeId } from "./data/pull-key";

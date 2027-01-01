@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { datedBy } from '#lib/data/activity.js';
 import { prKey } from '#lib/data/pull-key.js';
 import * as rows from '#lib/features/rows/index.js';
 import { wireRowCells } from './wire-row-cells';
@@ -71,12 +72,10 @@ test('the cells are made once, with the title hover this returns and the clock',
 test('the date a row shows follows the sort at each draw, not the one at construction', () => {
   const { wired } = setup([]);
   const dated = vi.mocked(rows.createRowCells).mock.calls[0][0].dated;
-  expect(dated?.()).toEqual(rows.datedBy('updated' as never));
+  expect(dated?.()).toEqual(datedBy('updated' as never));
   sort = 'created';
-  expect(dated?.()).toEqual(rows.datedBy('created' as never));
-  expect(rows.datedBy('created' as never)).not.toEqual(
-    rows.datedBy('updated' as never),
-  );
+  expect(dated?.()).toEqual(datedBy('created' as never));
+  expect(datedBy('created' as never)).not.toEqual(datedBy('updated' as never));
   wired.titleHover.destroy();
   wired.rowCells.destroy();
   wired.footerButtons.destroy();

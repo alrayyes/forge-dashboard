@@ -15,10 +15,10 @@
   import { type ShippedRelease, shippedModel } from "#lib/shipped-in.js";
   import type { LinkPillModel, PillRow } from "#lib/ui/pill-model.js";
   import AuthorAndTimes from "./AuthorAndTimes.svelte";
-  import { dueChip } from "./due-date.js";
+  import { dueChip } from "#lib/ui/due-date.js";
   import MilestoneChip from "#lib/ui/MilestoneChip.svelte";
   import type { MilestoneCounts } from "#lib/ui/milestone-counts.js";
-  import StateIcon from "./StateIcon.svelte";
+  import StateIcon from "#lib/ui/StateIcon.svelte";
   import SubIssuesChip from "./SubIssuesChip.svelte";
   import NeedsYouChip from "#lib/NeedsYouChip.svelte";
   import { forgeNotices } from "#lib/forge-notices.svelte.js";
