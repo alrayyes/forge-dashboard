@@ -10,6 +10,12 @@ import { test } from './server-fixture';
 // stop a keyboard user can't read past the first screen of it. axe reports
 // scrollable-region-focusable on .details-body when nothing inside it takes
 // focus, which is the case for a plain-text description.
+//
+// Only the phone-sheet checks are here; the wide-window ones are in
+// web/src/lib/features/details/pr-details-description-scroll.component.ts
+// (#5931). These stay because they pass only with this mock, which leaves out
+// `autoUpdate`. The server always sends it, and the sheet's scroll area then
+// holds the Auto-update switch, so it gets no tab stop of its own.
 
 const noReactions = {
   thumbsUp: { count: 0, logins: [] },
@@ -119,10 +125,7 @@ async function tabOrder(page: Page) {
   return seen;
 }
 
-const sizes = [
-  { width: 320, height: 500 },
-  { width: 1280, height: 900 },
-];
+const sizes = [{ width: 320, height: 500 }];
 
 for (const scheme of ['light', 'dark'] as const) {
   for (const size of sizes) {
@@ -192,14 +195,6 @@ for (const scheme of ['light', 'dark'] as const) {
     }
   }
 }
-
-test('a description that fits is not a tab stop', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await open(page, { 42: 'Short.' });
-  await trigger(page).click();
-  await expect(bodyOf(page).locator('.markdown')).toBeVisible();
-  await expect(bodyOf(page)).not.toHaveAttribute('tabindex', /.*/);
-});
 
 test('the tab stop arrives with a slow description', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 500 });
