@@ -778,6 +778,12 @@ One ticket per group, each doing moves with its own mutation proof:
   The tracks at a large root font need only a stand-in server, so all of its
   cases are in `web/src/lib/list-date-columns-root-font-size.component.ts`,
   which mounts the real page.
+- The move of `filter-dropped-pick-notice`: the spec is deleted whole, and no
+  component changed. `web/src/lib/filter-dropped-pick-notice.component.ts`
+  holds both tests on the harness of `pipeline-run-output-harness.ts`, which
+  mounts the real page, and writes the saved pick to `document.cookie`. The
+  app's header and footer are no longer around the page, so axe covers the
+  page alone.
 - The move of `pull-request-status-area`: the spec is deleted whole, and no
   component changed. `web/src/lib/pull-request-status-area.component.ts` holds
   its tests with their bodies as they were, on the same harness, and finds a row

@@ -250,7 +250,6 @@ const singleUserSpecs = [
   '**/settings-leave.spec.ts',
   '**/revoke-button-phone.spec.ts',
   '**/settings.spec.ts',
-  '**/filter-dropped-pick-notice.spec.ts',
   '**/filter-save-refused.spec.ts',
   '**/filter-cookie-trimmed.spec.ts',
   '**/main-branch-advisories.spec.ts',
