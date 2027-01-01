@@ -1,16 +1,33 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { filtersInSheet, test } from './server-fixture';
+import { dashboardBody } from '../../../tests/dashboard-body-helper';
+import { fullPullRequest } from '../../../tests/full-rows-helper';
+import generated from '../../../tests/generated/forge-capabilities.json';
+import {
+  AxeBuilder,
+  expect,
+  Locator,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+import { fullDashboard } from './pull-dashboard-fixture';
 
 // A click anywhere on a choice in a multi-select filter ticks its box, not
 // only a click on the box itself (#4093). The row is one <label>, so the
 // browser should do this on its own; the spec pins that it does, on the
-// name, the padding and the picture, at desktop and phone width.
+// name, the padding and the picture, at desktop and phone width. The real page
+// is mounted over a stand-in server. Moved whole from
+// tests/pick-row-click.spec.ts (#5931).
 
-function pr(repo: string, n: number): Record<string, unknown> {
-  return {
+const table = generated as { forges: Record<string, object> };
+const health = (repoCount: number) => ({
+  forge: 'github',
+  reachable: true,
+  repoCount,
+  capabilities: { ...table.forges.github },
+});
+
+function pr(repo: string, n: number) {
+  return fullPullRequest({
     forge: 'github',
     repo,
     number: n,
@@ -23,14 +40,14 @@ function pr(repo: string, n: number): Record<string, unknown> {
     labels: [],
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
-  };
+  });
 }
 
-const snapshot = (prs: Record<string, unknown>[]) =>
+const snapshot = (prs: ReturnType<typeof pr>[]) =>
   dashboardBody({
+    ...fullDashboard(prs),
     generatedAt: new Date().toISOString(),
-    forges: [forgeHealth('github', { repoCount: prs.length })],
-    pullRequests: prs,
+    forges: [health(prs.length)],
     issues: [],
     repos: [],
     hiddenDrafts: 0,
@@ -41,10 +58,35 @@ const MANY = Array.from({ length: 22 }, (_, i) =>
   pr(`alrayyes/r${String(i).padStart(2, '0')}`, i + 1),
 );
 
-async function open(page: Page, prs: Record<string, unknown>[]) {
-  await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
-    route.abort(),
-  );
+// The stream never connects, as the spec's aborted request never did.
+class DeadSource extends EventTarget {
+  readyState = 2;
+  onerror: ((e: Event) => void) | null = null;
+  constructor() {
+    super();
+    queueMicrotask(() => {
+      const failed = new Event('error');
+      this.onerror?.(failed);
+      this.dispatchEvent(failed);
+    });
+  }
+  close() {}
+}
+
+// Wider screens draw the Filters button too (#5896), so its being there does
+// not say whether it opens a sheet. The width does.
+const filtersInSheet = () =>
+  window.matchMedia(
+    '(width <= 760px), (max-height: 440px) and (orientation: landscape)',
+  ).matches;
+
+async function open(page: Page, prs: ReturnType<typeof pr>[]) {
+  window.EventSource = DeadSource as unknown as typeof EventSource;
+  // As tests/server-fixture.ts does: a reader who left the filters open.
+  await page.addInitScript(() => {
+    localStorage.setItem('forge-board-filters-open', 'yes');
+    document.documentElement.setAttribute('data-filters-open', '');
+  });
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({ json: snapshot(prs) }),
   );
@@ -54,10 +96,15 @@ async function open(page: Page, prs: Record<string, unknown>[]) {
   const button = page.locator('#shared-repo-filter-button:visible').first();
   // The bar is not drawn until the list is known (#4276).
   // Wider screens draw both (#5896).
-  await expect(filters.or(button).first()).toBeVisible();
-  if (await filtersInSheet(page)) await filters.click();
+  await expect
+    .poll(() => [...filters.all(), ...button.all()].length)
+    .toBeGreaterThan(0);
+  if (filtersInSheet()) await filters.click();
   await button.click();
-  return button.locator('xpath=..');
+  return new Locator(
+    () => button.all().map((el) => el.parentElement as Element),
+    'repo filter',
+  );
 }
 
 const sizes = [
@@ -67,7 +114,9 @@ const sizes = [
 
 for (const size of sizes) {
   test.describe(`a click on a pick row, ${size.name}`, () => {
-    test.use({ viewport: { width: size.width, height: size.height } });
+    test.beforeEach(async ({ page }) => {
+      await page.setViewportSize({ width: size.width, height: size.height });
+    });
 
     test('the name ticks the box, and again unticks it', async ({ page }) => {
       const host = await open(page, FEW);
@@ -158,7 +207,8 @@ for (const size of sizes) {
       await expect(button).toHaveAttribute('aria-expanded', 'true');
       // On the phone the open sheet covers the page, so click its heading.
       const heading = page.getByRole('heading', { name: 'Filters' });
-      if (await heading.isVisible()) await heading.click();
+      if (heading.all().some((el) => el.checkVisibility()))
+        await heading.click();
       else await page.mouse.click(4, 4);
       await expect(button).toHaveAttribute('aria-expanded', 'false');
     });
@@ -168,10 +218,14 @@ for (const size of sizes) {
     }) => {
       const host = await open(page, FEW);
       const button = host.locator('#shared-repo-filter-button');
-      await host
-        .locator('.label-filter-option')
-        .first()
-        .dispatchEvent('pointerdown');
+      const first = await host.locator('.label-filter-option').first().one();
+      first.dispatchEvent(
+        new PointerEvent('pointerdown', {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+        }),
+      );
       await host.getByRole('checkbox').first().focus();
       for (let i = 0; i < 8; i++) {
         if ((await button.getAttribute('aria-expanded')) === 'false') break;
