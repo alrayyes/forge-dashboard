@@ -324,6 +324,10 @@ export class Locator {
     return this.nth(0);
   }
 
+  last() {
+    return new Locator(() => this.find().slice(-1), `${this.label}[last]`);
+  }
+
   // Playwright's strictness: an action or a read needs exactly one element.
   async one(): Promise<HTMLElement> {
     await vexpect

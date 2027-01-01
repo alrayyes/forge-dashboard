@@ -207,6 +207,10 @@ One ticket per group, each doing moves with its own mutation proof:
   the label, the unreachable-forge guard, and the `rate_limited` cause line.
   The other tests in the spec stay, since they read the page's banner or its
   live region. The CSV row for `forge-health-budgets` is updated.
+- The move of `issue-dialog-live`: the spec is deleted whole. A dialog
+  patched in place reads only what a stand-in server and stream send, so all of
+  its cases are in `web/src/lib/issue-dialog-live.component.ts`, which mounts
+  the real pages.
 - The fourth move, from `error-pages` and `insights-webhooks-read-failure`:
   the dashboard's error page and the read-failure alert already had stories,
   so no component changed. `error-pages` lost the two "Try again" tests, which
