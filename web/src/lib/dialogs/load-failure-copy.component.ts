@@ -4,13 +4,13 @@ import { render } from 'vitest-browser-svelte';
 import { mockFeed } from '../../../.storybook/mock-feed';
 import { mockFetch } from '../../../.storybook/mock-fetch';
 import { setAppVersion } from '../data/app-version';
+import { detailsCache } from '../data/details-cache';
 import {
   registerForgeCapabilities,
   resetForgeCapabilities,
 } from '../data/forges';
-import { detailsCache } from '../details-cache';
+import type { Check } from '../data/pipeline-checks';
 import { branchPill, branchPillModel } from '../main-branches';
-import type { Check } from '../pipeline-checks';
 import { pipelineTarget } from '../pipeline-target';
 import { dialogAxe } from './dialog-axe';
 import PipelineDialog from './PipelineDialog.svelte';
