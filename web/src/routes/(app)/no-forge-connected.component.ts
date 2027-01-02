@@ -8,7 +8,7 @@ import {
   resetDashboardRead,
   settleDashboardRead,
 } from '../../lib/dashboard-read.svelte.js';
-import { setFirstRefresh } from '../../lib/first-refresh.svelte.js';
+import { setFirstRefresh } from '../../lib/data/first-refresh.svelte.js';
 import Branches from './+page.svelte';
 
 // A board with no forge connected says where to connect one, on Branches and

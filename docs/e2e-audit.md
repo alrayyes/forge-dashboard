@@ -81,7 +81,7 @@ run, and the change was reverted.
 
 | Spec                    | Lower test                               | Mutation                                                     | Result      |
 | ----------------------- | ---------------------------------------- | ------------------------------------------------------------ | ----------- |
-| `first-refresh-loading` | `web/src/lib/first-refresh.test.ts`      | `firstRefreshLoading` returns false before the first settle  | 1 fail, red |
+| `first-refresh-loading` | `web/src/lib/data/first-refresh.test.ts` | `firstRefreshLoading` returns false before the first settle  | 1 fail, red |
 | `rerun-all`             | `web/src/lib/rerun-all.test.ts`          | `showRerunAll` returns false while busy                      | 2 fail, red |
 | `cancel-run`            | `web/src/lib/dialogs/cancel-run.test.ts` | `cancelText` bare label changed                              | 1 fail, red |
 | `settings-groups`       | `web/src/lib/settings-groups.test.ts`    | `groupFromHash` fallback returns an anchor and the direct id | 1 fail, red |

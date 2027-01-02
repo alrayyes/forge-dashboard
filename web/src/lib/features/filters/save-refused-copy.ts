@@ -4,7 +4,7 @@
 // page is running in a browser.
 
 import { mount } from 'svelte';
-import { filterSaveFailure } from '../../failure-facts.js';
+import { filterSaveFailure } from '../../data/failure-facts.js';
 import LoadFailureActions from '../../LoadFailureActions.svelte';
 
 // Puts the Copy at the end of `note`. The facts are the route, the status (null

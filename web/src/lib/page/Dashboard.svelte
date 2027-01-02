@@ -97,13 +97,13 @@
   import type { DashboardProps } from "#lib/page/dashboard-props.js";
   import IssueHiddenCount from "#lib/page/IssueHiddenCount.svelte";
   import LiveControl from "#lib/LiveControl.svelte";
-  import { createConnection } from "#lib/connection.svelte.js";
+  import { createConnection } from "#lib/data/connection.svelte.js";
   import * as Filters from "#lib/filters.js";
   import { pageDescription } from "#lib/forge-copy.js";
-  import { keptSnapshot } from "#lib/kept-snapshot.svelte.js";
+  import { keptSnapshot } from "#lib/data/kept-snapshot.svelte.js";
 
-  import { firstRefreshLoading } from "#lib/first-refresh.js";
-  import { firstRefresh } from "#lib/first-refresh.svelte.js";
+  import { firstRefreshLoading } from "#lib/data/first-refresh.js";
+  import { firstRefresh } from "#lib/data/first-refresh.svelte.js";
   import {
     EarlierDataNotice,
     ErrorBanner,

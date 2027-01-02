@@ -5,10 +5,10 @@
 
 import { findAction } from '../allowed-actions';
 import { settleCancelledIn } from '../cancelled-bot-rebase';
-import { firstRefreshPending } from '../first-refresh';
 import { liveFacts } from '../forge-starting';
 import { forgeLabelOf } from '../forges';
 import type { SnapshotPage } from './dashboard-store.svelte';
+import { firstRefreshPending } from './first-refresh';
 import { prKey } from './pull-key';
 import type {
   DashboardSnapshot,

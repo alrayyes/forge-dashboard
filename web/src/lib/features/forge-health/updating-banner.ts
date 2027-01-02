@@ -9,7 +9,7 @@ import {
   nextReadRun,
   updatingMessage,
 } from '#lib/data/updating.js';
-import type { ServicePhase } from '../../service-status.js';
+import type { ServicePhase } from '../../data/service-status.js';
 import type { BannerError } from './error-banner.js';
 
 export function createUpdatingBanner(page: {

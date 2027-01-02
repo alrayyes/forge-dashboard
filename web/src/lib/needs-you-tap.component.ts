@@ -3,7 +3,7 @@ import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import NeedsYouPage from '../routes/(app)/needs-you/+page.svelte';
 import { resetDashboardRead } from './dashboard-read.svelte.js';
-import { firstRefresh } from './first-refresh.svelte.js';
+import { firstRefresh } from './data/first-refresh.svelte.js';
 import { resetForgeCapabilities } from './forges.js';
 import { teachShippedForges } from './forges-fixture.js';
 

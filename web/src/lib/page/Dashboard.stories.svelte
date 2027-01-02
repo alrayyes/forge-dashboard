@@ -5,7 +5,7 @@
   import table from "../../../../tests/generated/forge-capabilities.json";
   import { mockFetch } from "../../../.storybook/mock-fetch";
   import Dashboard from "./Dashboard.svelte";
-  import { KEPT_SNAPSHOT_KEY } from "../kept-snapshot";
+  import { KEPT_SNAPSHOT_KEY } from "../data/kept-snapshot";
   import type { Schema } from "../data/api.js";
 
   // The whole Pull requests and Bots views over a fixed snapshot: the page's
