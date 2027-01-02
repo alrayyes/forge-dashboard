@@ -135,7 +135,6 @@ const singleUserSpecs = [
   '**/rerun-all.spec.ts',
   '**/unknown-check-pill.spec.ts',
   '**/print-reason-once.spec.ts',
-  '**/conflict-row-warning-only.spec.ts',
   '**/issue-author-avatar.spec.ts',
   '**/issue-milestone-chip.spec.ts',
   '**/pull-milestone-chip.spec.ts',
