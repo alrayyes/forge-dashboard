@@ -957,6 +957,11 @@ One ticket per group, each doing moves with its own mutation proof:
   `web/src/lib/page/dashboard-dependabot-ack.component.ts`, which mounts the
   real Bots page on the harness of `pipeline-run-output-harness.ts`. A reload
   there mounts the page again. The app's header is no longer around the page.
+- The move of `print-reason-once`: the spec is deleted whole (11.716 seconds
+  recorded in e2e). It only ever asked a mocked server, so its tests, both
+  themes at both widths, are in
+  `web/src/lib/page/dashboard-print-reason-once.component.ts`, which mounts the
+  real Pull requests page. The app's header is no longer around the page.
 
 ## Mocks match the spec
 
