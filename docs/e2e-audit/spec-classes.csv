@@ -79,7 +79,6 @@ filter-no-match-edge.spec.ts,8.159,4,4,A,,0.0
 filter-options.spec.ts,3.624,4,1,C,,2.7
 filter-persistence.spec.ts,10.969,7,0,B,,11.0
 filter-pick-panel-focus.spec.ts,4.021,3,3,A,,0.0
-filter-pill-count-contrast.spec.ts,5.253,1,1,A,,0.0
 filter-pill-shared.spec.ts,5.449,5,4,A,,1.1
 filter-save-refused.spec.ts,3.061,2,1,A,,1.5
 filter-sheet-forced-colors.spec.ts,5.704,1,1,A,,0.0

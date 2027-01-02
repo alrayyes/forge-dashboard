@@ -79,7 +79,6 @@
   "filter-options.spec.ts": 3.624,
   "filter-persistence.spec.ts": 10.969,
   "filter-pick-panel-focus.spec.ts": 4.021,
-  "filter-pill-count-contrast.spec.ts": 5.253,
   "filter-pill-shared.spec.ts": 5.449,
   "filter-save-refused.spec.ts": 3.061,
   "filter-sheet-forced-colors.spec.ts": 5.704,
