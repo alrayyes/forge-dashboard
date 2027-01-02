@@ -1,8 +1,15 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { forgeHealth } from './forge-health-helper';
-import { fullDashboard } from './server-fields-helper';
-import { test } from './server-fixture';
+import { fullIssue } from '../../../../tests/full-rows-helper';
+import { beforeOpening, board, forgeHealth } from './moved-spec-server';
+import {
+  AxeBuilder,
+  expect,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+
+// Moved whole from tests/forge-mark-rows.spec.ts (#5931): the real pages are
+// mounted over a stand-in server.
 
 // Every row that names a repository leads with its forge's mark, named for a
 // screen reader, on Pull requests, Issues, Bots and the Audit log, while the
@@ -10,13 +17,15 @@ import { test } from './server-fixture';
 // only.
 // https://github.com/alrayyes/forge-dashboard/issues/7860
 
+test.beforeEach(({ page }) => beforeOpening(page));
+
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const REPOS = [
   { forge: 'github', repo: 'example-org/sample-app', word: 'GitHub' },
   { forge: 'forgejo', repo: 'demo-team/widget-kit', word: 'Forgejo' },
 ];
 
-type Row = Parameters<typeof fullDashboard>[0][number];
+type Row = ReturnType<typeof pull>;
 
 const ago = (n: number) => new Date(Date.now() - n * 60_000).toISOString();
 
@@ -53,16 +62,19 @@ const BOTS = REPOS.map((r, i) =>
 );
 const ISSUES = REPOS.map((r, i) => issue(i + 1, r));
 
-async function mock(page: Page, pullRequests: Row[], issues: unknown[]) {
-  await page.route('**/api/v1/dashboard/stream*', (r) => r.abort());
+async function mock(page: Page, pullRequests: Row[], issues: object[]) {
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        ...fullDashboard(pullRequests, issues as never[]),
-        forges: [forgeHealth('github'), forgeHealth('forgejo')],
-      }),
+      body: JSON.stringify(
+        board({
+          forges: [forgeHealth('github'), forgeHealth('forgejo')],
+          pullRequests,
+          issues: issues.map((i) => fullIssue(i as never)),
+          openIssueCount: issues.length,
+        }),
+      ),
     }),
   );
 }
@@ -159,7 +171,7 @@ const ONE_FORGE_PAGES = [
     name: 'Pull requests',
     path: '/pull-requests.html',
     pulls: ONE.map((r, i) => pull(i + 1, r)),
-    issues: [] as unknown[],
+    issues: [] as object[],
     rows: '#pr-rows > .row',
   },
   {
@@ -173,7 +185,7 @@ const ONE_FORGE_PAGES = [
     name: 'Releases',
     path: '/releases.html',
     pulls: RELEASES,
-    issues: [] as unknown[],
+    issues: [] as object[],
     rows: '#pr-rows > .row',
   },
 ];
