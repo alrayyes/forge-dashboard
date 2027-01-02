@@ -377,11 +377,10 @@ const pressed = (el: Element) => {
     box.top + box.height / 2,
   );
 };
-const showOpenable = async () => {
+const showOpenable = async (run: object = { runId: 7, runUrl }) => {
   await show({
     branches: made({
-      runId: 7,
-      runUrl,
+      ...run,
       tag: 'v2.5.0',
       address: 'https://api.shop.example',
     }),
@@ -406,22 +405,32 @@ test.each([390, 768, 1280])(
   },
 );
 
-test.each([390, 768, 1280])(
-  'a row’s other controls keep their own press, %ipx',
-  async (width) => {
+test.each(
+  [390, 768, 1280].flatMap((width) => [
+    {
+      width,
+      has: 'a run',
+      run: { runId: 7, runUrl },
+      parts: ['.mb-repo', '.dep-address', '.ci-slot button', '.when-tip-host'],
+    },
+    // With no run id the pill opens nothing, so the row keeps its link.
+    {
+      width,
+      has: 'a row link',
+      run: { runUrl },
+      parts: ['.mb-repo', '.dep-address', '.when-tip-host', '.dep-act a'],
+    },
+  ]),
+)(
+  'a row’s other controls keep their own press, $has, $width px',
+  async ({ width, run, parts }) => {
     await page.viewport(width, 800);
-    const { row } = await showOpenable();
+    const { row } = await showOpenable(run);
 
-    for (const part of [
-      '.mb-repo',
-      '.dep-address',
-      '.ci-slot button',
-      '.when-tip-host',
-      '.dep-act a',
-    ]) {
+    for (const part of parts) {
       const control = row.querySelector(part);
-      if (!control) continue;
-      expect(control.contains(pressed(control)), part).toBe(true);
+      expect(control, part).not.toBeNull();
+      expect(control!.contains(pressed(control!)), part).toBe(true);
     }
   },
 );
