@@ -109,6 +109,7 @@ test('a Scheduled runs row fits every width in both themes', async ({
       if (width === 1280) {
         expect(nextBox.y).toBeGreaterThan(lastBox.y + lastBox.height);
         expect((await box(first.locator('.ci-slot'))).width).toBe(144);
+        expect((await box(first.locator('.ci-track'))).width).toBe(100);
       } else if (width === 768) {
         expect(Math.abs(nextBox.y - lastBox.y)).toBeLessThan(4);
       }
@@ -116,11 +117,6 @@ test('a Scheduled runs row fits every width in both themes', async ({
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
         .analyze();
       expect(axe.violations, `${colorScheme} ${width}px`).toEqual([]);
-      if (process.env.SHOTS)
-        await page.screenshot({
-          path: `${process.env.SHOTS}/${colorScheme}-${width}.png`,
-          fullPage: true,
-        });
     }
   }
 });

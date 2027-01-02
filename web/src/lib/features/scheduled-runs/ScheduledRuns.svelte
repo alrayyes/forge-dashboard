@@ -65,6 +65,7 @@ the live control and what it knows of each forge's health.
     isOff,
     isScheduleFiltered,
     lastRunAt,
+    isWaiting,
     lastRunUntimed,
     notesOf,
     pillOf,
@@ -512,7 +513,7 @@ the live control and what it knows of each forge's health.
           {#each shown as row (rowKey(row))}
             {const words = $derived(scheduleWords(row.schedules))}
             {const notes = $derived(notesOf(row, forgeLabelOf(row.forge), now))}
-            {const last = $derived(lastRunAt(row))}
+            {const last = $derived(isWaiting(row) ? null : lastRunAt(row))}
             {const streak = $derived(streakOf(row, now))}
             {const repo = $derived(repoHref(row))}
             {const attempt = $derived(

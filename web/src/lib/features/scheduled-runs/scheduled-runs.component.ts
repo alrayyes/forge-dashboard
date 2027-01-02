@@ -1303,6 +1303,31 @@ test.each([
   expect(flat(rows()[0].querySelector('.mb-who'))).toContain(words);
 });
 
+// GitHub gives a run that hasn't started its creation time as the start.
+test.each(['queued', 'awaitingApproval'] as const)(
+  'a %s run with a start time says it has not started',
+  async (status) => {
+    const lastRun = { ...untimedRun(status), startedAt: at(-0.05) };
+    serve({ workflows: [row({ lastRun })] });
+    await draw();
+    await expect.poll(() => rows().length).toBe(1);
+    const who = flat(rows()[0].querySelector('.mb-who'));
+    expect(who).toContain('run not started yet');
+    expect(who).not.toContain('last run');
+  },
+);
+
+test('a failing streak is red', async () => {
+  serve({ workflows: [failing] });
+  await draw();
+  await expect.poll(() => rows().length).toBe(1);
+  const probe = document.body.appendChild(document.createElement('span'));
+  probe.style.color = 'var(--critical)';
+  const note = rows()[0].querySelector('.sched-note')!;
+  expect(getComputedStyle(note).color).toBe(getComputedStyle(probe).color);
+  probe.remove();
+});
+
 test('a run by hand with no time is a plain line', async () => {
   const lastRunByHand = { ...untimedRun('queued') };
   serve({ workflows: [row({ ...missed, lastRunByHand })] });
@@ -1354,5 +1379,7 @@ test('at 1280px the pill has the shared 144px slot', async () => {
   await expect.poll(() => rows().length).toBe(3);
   const slot = rows()[0].querySelector('.ci-slot')!;
   expect(slot.getBoundingClientRect().width).toBe(144);
+  const track = slot.querySelector('.ci-track')!;
+  expect(track.getBoundingClientRect().width).toBe(100);
   grid.remove();
 });

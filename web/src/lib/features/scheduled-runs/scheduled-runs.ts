@@ -296,7 +296,7 @@ export function until(iso: string, now: number): string {
 export const lastRunAt = (row: ScheduledRow) =>
   row.lastRun?.startedAt ?? row.lastRun?.finishedAt ?? null;
 
-const isWaiting = (row: ScheduledRow) =>
+export const isWaiting = (row: ScheduledRow) =>
   Object.hasOwn(WAITING_WORDS, row.lastRun?.status ?? '');
 
 /** The last run's line when there is no time to show. */

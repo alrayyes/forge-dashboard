@@ -2,7 +2,7 @@
 
 The [Branches page](read-the-branches-page.md) has more than one tab.
 **Scheduled runs** lists every workflow with a schedule, in every repository you
-track. It has its own address to bookmark.
+track. You can bookmark it.
 
 ## What a row shows
 
@@ -33,7 +33,7 @@ count, such as "3 schedules".
   days without activity in the repository, and in forks. Someone can also turn
   it off by hand. Forgejo doesn't say whether a workflow is off, so a missed one
   there may be.
-- **Running**, **Queued** or **Approval**.
+- **Running**, **Queued** or **Approval** (waiting for approval).
 - **Passed**, **Cancelled** or **Skipped**: how the last run ended.
 - **No runs yet**: the schedule hasn't run.
 - **Not known**: the run couldn't be read. The row says why.
