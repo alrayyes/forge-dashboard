@@ -1,5 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
+import { type PillFold, SHOWN_REFS } from './pill-model.js';
 import {
   DIALOG_SHOWN_PILLS,
   foldSplit,
@@ -10,7 +11,6 @@ import {
   relatedRows,
   relationLabel,
 } from './related-band';
-import { type PillFold, SHOWN_REFS } from './ui/pill-model.js';
 
 // The Related band at the top of the pull request and issue dialogs (#4220):
 // which rows it has, its count and the fold. The pills' markup is the row

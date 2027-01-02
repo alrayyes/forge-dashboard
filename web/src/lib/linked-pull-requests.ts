@@ -7,7 +7,6 @@ import type { CheckCounts } from './check-counts.js';
 import type { Retyped, Schema } from './data/api.js';
 import { isKnownForge } from './data/forges';
 import { domSafeId } from './data/pull-key.js';
-import { type RelatedSide, relationLabel } from './related-band.js';
 import type { CiPillDraw } from './ui/ci-pill-model';
 import { onPlainClick } from './ui/in-app-links.js';
 import type {
@@ -17,6 +16,7 @@ import type {
   PillRow,
 } from './ui/pill-model.js';
 import { hasPillTitle, pillHoverText } from './ui/pill-tip.js';
+import { type RelatedSide, relationLabel } from './ui/related-band.js';
 
 /**
  * components.schemas.LinkedPullRequest in api/openapi.yaml, which describes the

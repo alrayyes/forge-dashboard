@@ -5,7 +5,7 @@ milestone name and linked number. The ranges come from the search's own matcher
 (search-marks.ts). No whitespace between the nodes: the text reads as one.
 -->
 <script lang="ts">
-  import { markSegments, type Range } from "#lib/search-marks.js";
+  import { markSegments, type Range } from "#lib/ui/search-marks.js";
 
   let { text, ranges }: { text: string; ranges: Range[] } = $props();
 </script>

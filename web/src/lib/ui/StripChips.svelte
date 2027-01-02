@@ -5,7 +5,7 @@ a count with its words, so it reads alone. The tint is extra, and a zero count
 stays neutral. A glyph is optional and hidden from assistive technology.
 -->
 <script lang="ts">
-  import type { StripChip } from "../strip-chip.js";
+  import type { StripChip } from "./strip-chip.js";
   import type { AttrIconName } from "./attr-chip-model.js";
   import AttrIcon from "./AttrIcon.svelte";
 

@@ -4,7 +4,7 @@
 // zero records. https://github.com/alrayyes/forge-dashboard/issues/3367
 // Moved from tests/insights-webhooks-pending.spec.ts (#5931).
 import { render } from 'vitest-browser-svelte';
-import { compactBody } from '#lib/closed-compact-fixture.js';
+import { compactBody } from '#lib/data/closed-compact-fixture.js';
 import {
   settleDashboardRead,
   settleFailedRead,
@@ -15,6 +15,7 @@ import {
   settleFirstRefresh,
   startFirstRefreshWait,
 } from '#lib/data/first-refresh.svelte.js';
+import { fullDashboard } from '#lib/data/pull-dashboard-fixture.js';
 import {
   AxeBuilder,
   expect,
@@ -22,7 +23,6 @@ import {
   type Route,
   test,
 } from '#lib/page/pipeline-run-output-harness.js';
-import { fullDashboard } from '#lib/pull-dashboard-fixture.js';
 import { dashboardBody } from '../../../../../tests/dashboard-body-helper';
 import table from '../../../../../tests/generated/forge-capabilities.json';
 import Insights from './+page.svelte';

@@ -2,7 +2,7 @@
 // opens it (PipelineDialog.svelte), so a job reads the same on all of them. No
 // DOM here.
 
-import type { Retyped, Schema } from './data/api.js';
+import type { Retyped, Schema } from './api.js';
 
 // One job/check run, as sent in the `run` events of
 // GET /api/v1/dashboard/stream. api/openapi.yaml describes each field.

@@ -2,12 +2,12 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CI_LABELS } from '#lib/features/rows/index.js';
 import {
   CHECK_STATE_LABELS,
   type RunLinkKind,
   runLinkText,
-} from '#lib/pipeline-checks.js';
+} from '#lib/data/pipeline-checks.js';
+import { CI_LABELS } from '#lib/features/rows/index.js';
 import { replacementsFor, USER_DOCS } from './docs-list';
 
 // "Read the pipeline panel" quotes the words the panel and its run button

@@ -2,7 +2,10 @@ import { flushSync } from 'svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import { closedKindOf, compactClosed } from '#lib/closed-compact-fixture.js';
+import {
+  closedKindOf,
+  compactClosed,
+} from '#lib/data/closed-compact-fixture.js';
 import {
   resetDashboardRead,
   settleDashboardRead,

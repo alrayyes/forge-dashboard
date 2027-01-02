@@ -6,7 +6,7 @@ copies the whole id. Success is said only once the clipboard write resolves.
 <script lang="ts">
   import { onDestroy } from "svelte";
   import { httpHref } from "#lib/main-branches.js";
-  import type { Range } from "#lib/search-marks.js";
+  import type { Range } from "#lib/ui/search-marks.js";
   import Marked from "./Marked.svelte";
 
   let {

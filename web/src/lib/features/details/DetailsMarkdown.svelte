@@ -3,7 +3,7 @@
   // Markdown the dialog rendered to safe HTML (#5182): a description, release
   // notes or a comment. The `html` is what renderMarkdown() made of it.
   import { imageFallback } from "./image-fallback.js";
-  import { highlightCode } from "#lib/highlight-dom.js";
+  import { highlightCode } from "#lib/ui/highlight-dom.js";
   import { patchHtml } from "./patch-html.js";
 
   let { html }: { html: string } = $props();

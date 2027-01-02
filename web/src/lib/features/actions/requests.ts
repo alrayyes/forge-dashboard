@@ -1,6 +1,6 @@
 import { readActionFailure } from '#lib/action-error.js';
-import type { AutoUpdate } from '#lib/auto-update.js';
 import type { Loose } from '#lib/data/api.js';
+import type { AutoUpdate } from '#lib/data/auto-update.js';
 import { goToSignIn } from '#lib/data/sign-in.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
 

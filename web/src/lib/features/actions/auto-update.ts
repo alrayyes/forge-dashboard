@@ -6,10 +6,10 @@ import {
   type AutoUpdateControl,
   autoUpdateControl,
   PAGE_LINE_ID,
-} from '#lib/auto-update.js';
+} from '#lib/data/auto-update.js';
+import type { AutoUpdateOffer } from '#lib/data/offers.js';
 import { domSafeId, prKey } from '#lib/data/pull-key.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
-import type { AutoUpdateOffer } from '#lib/offers.js';
 import { buttonEl, el } from '#lib/ui/dom.js';
 import Switch from '#lib/ui/Switch.svelte';
 import { imposeChoice, postAutoUpdate } from './requests.js';

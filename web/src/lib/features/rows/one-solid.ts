@@ -10,7 +10,7 @@ import type {
   DependabotOffer,
   MergeOffer,
   RenovateOffer,
-} from '#lib/offers.js';
+} from '#lib/data/offers.js';
 
 export function mergeIsSolid(offer: MergeOffer | null): boolean {
   if (!offer) return false;

@@ -1,4 +1,4 @@
-import type { Retyped } from './data/api.js';
+import type { Retyped } from '../data/api.js';
 import { labelKey } from './label-name';
 
 const HEX = /^[0-9a-f]{6}$/i;

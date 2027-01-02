@@ -1,6 +1,6 @@
-import { prKey } from './data/pull-key.js';
-import type { PullRequestItem } from './data/wire.js';
+import { prKey } from './pull-key.js';
 import { rowState } from './row-state.js';
+import type { PullRequestItem } from './wire.js';
 
 // What a row says about being behind the base branch, and when it stays
 // quiet because something else already says it. Pure, so the rules are

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { createMarkFlash } from "#lib/ui/mark-flash.js";
-  import { textMarks } from "#lib/search-marks.js";
+  import { textMarks } from "#lib/ui/search-marks.js";
   import Marked from "#lib/ui/Marked.svelte";
 
   // An editable combobox that picks one name from a list (the W3C APG "list

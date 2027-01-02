@@ -8,11 +8,11 @@
   import { domSafeId } from "#lib/data/pull-key.js";
   import type { Schema } from "#lib/data/api.js";
   import AttrChip from "#lib/ui/AttrChip.svelte";
-  import { blockedByLabel } from "#lib/blocked-by.js";
+  import { blockedByLabel } from "#lib/data/blocked-by.js";
   import ItemPill from "#lib/ui/ItemPill.svelte";
   import ItemPills from "#lib/ui/ItemPills.svelte";
   import ShippedPill from "#lib/ui/ShippedPill.svelte";
-  import { type ShippedRelease, shippedModel } from "#lib/shipped-in.js";
+  import { type ShippedRelease, shippedModel } from "#lib/ui/shipped-in.js";
   import type { LinkPillModel, PillRow } from "#lib/ui/pill-model.js";
   import AuthorAndTimes from "./AuthorAndTimes.svelte";
   import { dueChip } from "#lib/ui/due-date.js";
@@ -20,7 +20,7 @@
   import type { MilestoneCounts } from "#lib/ui/milestone-counts.js";
   import StateIcon from "#lib/ui/StateIcon.svelte";
   import SubIssuesChip from "./SubIssuesChip.svelte";
-  import NeedsYouChip from "#lib/NeedsYouChip.svelte";
+  import NeedsYouChip from "#lib/ui/NeedsYouChip.svelte";
   import { forgeNotices } from "#lib/forge-notices.svelte.js";
   import OutsideContributorChip from "#lib/OutsideContributorChip.svelte";
   import RepositoryCell from "./RepositoryCell.svelte";

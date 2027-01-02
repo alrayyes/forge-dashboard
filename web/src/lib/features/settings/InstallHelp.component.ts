@@ -2,8 +2,8 @@ import axe from 'axe-core';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, test, vi } from 'vitest';
 import '../../../../.storybook/app-styles.ts';
+import { installPrompt } from '../../data/install-prompt.svelte.js';
 import { AXE_TAGS } from '../../dialogs/dialog-axe';
-import { installPrompt } from '../../install-prompt.svelte.js';
 import InstallHelp from './InstallHelp.svelte';
 
 // Settings says how to install the app, which differs by browser, and says

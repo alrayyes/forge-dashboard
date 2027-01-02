@@ -1,7 +1,6 @@
 import { flushSync, mount, unmount } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { afterEach, expect, test, vi } from 'vitest';
-import { FAILED_IMAGE_MS } from '#lib/avatar.js';
 import {
   registerForgeCapabilities,
   resetForgeCapabilities,
@@ -11,6 +10,7 @@ import {
   type LinkedPullRequest,
   linkedRow,
 } from '#lib/linked-pull-requests.js';
+import { FAILED_IMAGE_MS } from '#lib/ui/avatar.js';
 import { createTitleHover } from '#lib/ui/title-hover.js';
 import { createRowCells, type IssuePart } from './index.js';
 

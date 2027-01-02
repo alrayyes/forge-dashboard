@@ -17,7 +17,7 @@ const source = (path: string) => readFileSync(join(root, path), 'utf8');
 
 const PILL = 'web/src/lib/pull-ci-pill.ts';
 const APPROVE = 'web/src/lib/features/pipeline/ApproveRuns.svelte';
-const CHECKS = 'web/src/lib/pipeline-checks.ts';
+const CHECKS = 'web/src/lib/data/pipeline-checks.ts';
 const LOG = 'web/src/lib/run-log.ts';
 const ALLOWED = 'internal/dashboard/allowed_actions.go';
 const AUTO = 'internal/dashboard/auto_merge_status.go';

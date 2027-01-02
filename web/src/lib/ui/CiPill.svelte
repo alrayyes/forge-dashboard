@@ -21,7 +21,7 @@ its tooltip.
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { CHECK_GLYPHS } from "../check-glyphs.js";
+  import { CHECK_GLYPHS } from "./check-glyphs.js";
   import CheckGlyphs from "./CheckGlyphs.svelte";
   import type { CiPillDraw } from "./ci-pill-model.js";
   import { listenCiPill } from "./ci-pill-listen.js";

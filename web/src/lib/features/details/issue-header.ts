@@ -8,11 +8,11 @@ import {
   linkedPillId,
   withBoardState,
 } from '#lib/linked-pull-requests.js';
-import { relatedBandData } from '#lib/related-band.js';
-import { shippedModel } from '#lib/shipped-in.js';
 import { labelChips } from '#lib/ui/attr-chip-model.js';
 import { el } from '#lib/ui/dom.js';
 import type { createHeaderParts } from '#lib/ui/drawn-parts.js';
+import { relatedBandData } from '#lib/ui/related-band.js';
+import { shippedModel } from '#lib/ui/shipped-in.js';
 import { popUpMilestone } from './milestone-chip.js';
 
 export type IssueHeaderPage = {

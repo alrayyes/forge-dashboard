@@ -6,7 +6,7 @@ import {
   resetForgeCapabilities,
 } from '#lib/data/forges.js';
 import { pullRequestDetailsBody } from '../../../../tests/details-body-helper';
-import { detailsCache } from '../details-cache';
+import { detailsCache } from '../data/details-cache';
 import { dialogAxe } from './dialog-axe';
 import PullRequestDetailsDialog from './PullRequestDetailsDialog.svelte';
 

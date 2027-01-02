@@ -5,7 +5,7 @@ state with none. They are hidden from screen readers: the words beside them say
 the state.
 -->
 <script lang="ts">
-  import { CHECK_GLYPHS } from "../check-glyphs.js";
+  import { CHECK_GLYPHS } from "./check-glyphs.js";
 
   let { state }: { state: string } = $props();
 </script>

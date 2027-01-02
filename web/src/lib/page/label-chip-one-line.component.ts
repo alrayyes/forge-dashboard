@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 import { fullPullRequest } from '../../../../tests/full-rows-helper';
-import { fullDashboard } from '../pull-dashboard-fixture';
+import { fullDashboard } from '../data/pull-dashboard-fixture';
 import {
   AxeBuilder,
   expect,

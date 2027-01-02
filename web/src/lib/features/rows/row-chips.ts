@@ -4,24 +4,35 @@
 // open) and hands them in; what this decides is which pill or chip, and with
 // which words.
 
-import { behindChipFacts, showsBehindStatus } from '#lib/behind-signals.js';
 import { checkSegments } from '#lib/check-counts.js';
 import { findAction } from '#lib/data/allowed-actions.js';
-import type { ForgeHealthEntry } from '#lib/data/forge-lock.js';
 import {
-  isQuietRestart,
-  type StartingHealth,
-} from '#lib/data/forge-starting.js';
-import { forgeLabelOf } from '#lib/data/forges.js';
-import { domSafeId, prKey } from '#lib/data/pull-key.js';
-import type { PullRequestItem } from '#lib/data/wire.js';
+  behindChipFacts,
+  showsBehindStatus,
+} from '#lib/data/behind-signals.js';
 import {
   EARLIER_DATA_LABEL,
   EARLIER_ROW_WHY,
   isEarlierData,
   isEarlierRow,
   isSaidAbove,
-} from '#lib/earlier-data.js';
+} from '#lib/data/earlier-data.js';
+import type { ForgeHealthEntry } from '#lib/data/forge-lock.js';
+import {
+  isQuietRestart,
+  type StartingHealth,
+} from '#lib/data/forge-starting.js';
+import { forgeLabelOf } from '#lib/data/forges.js';
+import type { LockInfo } from '#lib/data/lock-info.js';
+import { domSafeId, prKey } from '#lib/data/pull-key.js';
+import {
+  type RowClaim,
+  rowClaim,
+  UNCONFIRMED_CONFLICT_WHY,
+} from '#lib/data/row-claim.js';
+import { type RowNotice, rowNotice, stopNotice } from '#lib/data/row-notice.js';
+import { isDropped, rowState } from '#lib/data/row-state.js';
+import type { PullRequestItem } from '#lib/data/wire.js';
 import {
   effectiveCi,
   liveRunHoldsMerge,
@@ -29,17 +40,9 @@ import {
 } from '#lib/effective-ci.js';
 import { mergeHelpLink } from '#lib/help/merge-help-link.js';
 import type { LinkedPullRequest, PillCi } from '#lib/linked-pull-requests.js';
-import type { LockInfo } from '#lib/lock-info.js';
 import { droppedReason } from '#lib/merge-queue.js';
 import type { PullRequestFold } from '#lib/pr-fold.js';
 import { pullCiPill, pullCiRead } from '#lib/pull-ci-pill.js';
-import {
-  type RowClaim,
-  rowClaim,
-  UNCONFIRMED_CONFLICT_WHY,
-} from '#lib/row-claim.js';
-import { type RowNotice, rowNotice, stopNotice } from '#lib/row-notice.js';
-import { isDropped, rowState } from '#lib/row-state.js';
 import type { AttrChipModel } from '#lib/ui/attr-chip-model.js';
 import { ciPillModel, isRechecking } from '#lib/ui/ci-pill-model.js';
 import type { ConflictFacts, MergeFacts } from '#lib/ui/merge-state.js';

@@ -1,7 +1,7 @@
 // What holds a list update back, and what the page does once a list lands
 // (#6989). data/row-holds.ts keeps the waiting rows; this says when they wait.
 
-import { anyRowHoldsTheBoard } from './row-action-in-flight.js';
+import { anyRowHoldsTheBoard } from './data/row-action-in-flight.js';
 import { offerAction } from './shown-list.js';
 import { createPointerHold } from './ui/pointer-hold.js';
 

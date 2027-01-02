@@ -3,7 +3,6 @@
 // away with innerHTML or replaceWith would stay in memory.
 
 import { type ComponentProps, mount, tick, unmount } from 'svelte';
-import type { ShippedModel } from '../shipped-in.js';
 import AttrChips from './AttrChips.svelte';
 import type { AttrChipModel } from './attr-chip-model.js';
 import CiPill from './CiPill.svelte';
@@ -14,6 +13,7 @@ import MilestoneChip from './MilestoneChip.svelte';
 import { type MergeFacts, mergeParts } from './merge-state.js';
 import ShippedPill from './ShippedPill.svelte';
 import StatusBlock from './StatusBlock.svelte';
+import type { ShippedModel } from './shipped-in.js';
 
 export function createDrawnParts() {
   // A host can hold more than one part, though the page gives each its own today.

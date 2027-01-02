@@ -2,8 +2,8 @@
 // show in their confirm dialogs and status lines (#5182). Plain strings in,
 // plain strings out, so the page only places them.
 
+import type { Schema } from './api.js';
 import { pageSwitchLabel } from './auto-update';
-import type { Schema } from './data/api.js';
 
 export type BulkVerb = 'Rebase' | 'Update';
 

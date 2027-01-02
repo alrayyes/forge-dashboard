@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { MERGE_GLYPH } from './check-glyphs';
+import { MERGE_GLYPH } from './ui/check-glyphs';
 
 // The merge glyph is drawn twice (#4455): as markup in check-glyphs.ts for the
 // row badge, and as plain Svelte markup in the dialog, which can't use

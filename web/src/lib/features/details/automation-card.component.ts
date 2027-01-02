@@ -1,7 +1,7 @@
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
-import type { DialogAutoMergeOffer } from '#lib/offers.js';
+import type { DialogAutoMergeOffer } from '#lib/data/offers.js';
 import AutomationCard from './AutomationCard.svelte';
 
 // The Automation card (#7281): the pull request's two automatic settings, each

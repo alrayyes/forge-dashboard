@@ -4,8 +4,8 @@
 
 import { readActionFailure } from './action-error';
 import type { Loose } from './data/api.js';
+import type { Check } from './data/pipeline-checks';
 import { goToSignIn } from './data/sign-in.js';
-import type { Check } from './pipeline-checks';
 
 export type HeldRun = {
   runId: number;

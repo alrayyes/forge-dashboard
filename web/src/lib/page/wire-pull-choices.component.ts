@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
+import { dependabotActionKey } from '#lib/data/dependabot-action.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
-import { dependabotActionKey } from '#lib/dependabot-action.js';
 import { type PullChoicesPage, wirePullChoices } from './wire-pull-choices';
 
 // What the page wires for the choices a person makes on a pull request row and

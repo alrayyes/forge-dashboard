@@ -30,7 +30,7 @@
     type ApproveOffer,
   } from "#lib/approve-run.js";
   import ExternalLinkIcon from "#lib/ui/ExternalLinkIcon.svelte";
-  import type { Check } from "#lib/pipeline-checks.js";
+  import type { Check } from "#lib/data/pipeline-checks.js";
 
   type Props = {
     checks: Check[];

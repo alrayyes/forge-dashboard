@@ -1,8 +1,8 @@
 /// <reference types="bun" />
 import { beforeEach } from 'bun:test';
 import { resetForgeCapabilities } from './lib/data/forges';
+import { resetLeave } from './lib/data/settings-leave';
 import { releaseAllHeld, resetModuleState, resetTouched } from './lib/filters';
-import { resetLeave } from './lib/settings-leave';
 
 // The filters module keeps state between tests: which keys the user touched,
 // which saved picks are held back, and the rest of what it remembers (#4215). Test files share it, so one that

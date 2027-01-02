@@ -9,7 +9,7 @@
     withBoardState,
   } from "../../linked-pull-requests.js";
   import { mentionFold } from "../../mentioned-issues.js";
-  import { relatedBandData } from "../../related-band.js";
+  import { relatedBandData } from "../../ui/related-band.js";
   import { ciPillModel } from "../../ui/ci-pill-model.js";
 
   const { Story } = defineMeta({

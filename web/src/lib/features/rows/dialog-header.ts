@@ -4,14 +4,14 @@
 // row's cluster, then labels and the release version) below the title.
 
 import { forgeLabelOf } from '#lib/data/forges.js';
+import { isQueued } from '#lib/data/row-state.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
 import { queuedDetails } from '#lib/merge-queue.js';
-import { isQueued } from '#lib/row-state.js';
-import { shippedModel } from '#lib/shipped-in.js';
 import { labelChips } from '#lib/ui/attr-chip-model.js';
 import { el } from '#lib/ui/dom.js';
 import type { createHeaderParts } from '#lib/ui/drawn-parts.js';
 import { releaseVersion } from '#lib/ui/release-version.js';
+import { shippedModel } from '#lib/ui/shipped-in.js';
 import { armedDetails, type autoMergeChip } from '#lib/wait-chip.js';
 import type { createRowChips } from './row-chips.js';
 import {

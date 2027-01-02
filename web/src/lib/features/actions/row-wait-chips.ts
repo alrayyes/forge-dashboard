@@ -4,9 +4,9 @@
 // hands them in; what this decides is which chip, and with which words.
 
 import { forgeLabelOf } from '#lib/data/forges.js';
+import { isDropped, isQueued } from '#lib/data/row-state.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
 import { queuedChip } from '#lib/merge-queue.js';
-import { isDropped, isQueued } from '#lib/row-state.js';
 import {
   armedChipOnRow,
   armedRowChip,

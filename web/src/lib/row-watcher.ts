@@ -1,6 +1,6 @@
 import type { CheckFeedMessage, RunFacts, Subject } from './check-feed';
+import type { Check } from './data/pipeline-checks';
 import { branchKey } from './main-branches';
-import type { Check } from './pipeline-checks';
 
 type Options = {
   feed: {

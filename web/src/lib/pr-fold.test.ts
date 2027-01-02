@@ -1,8 +1,8 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
 import { type CheckCounts, checkSegments } from './check-counts';
-import { factsOf } from './check-facts-fixture';
-import type { Check } from './pipeline-checks';
+import { factsOf } from './data/check-facts-fixture';
+import type { Check } from './data/pipeline-checks';
 import {
   foldPullRequest,
   type PullRequestFold,

@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import type { Check } from '../pipeline-checks';
+import type { Check } from '../data/pipeline-checks';
 import {
   EXCERPT_RETRY_DELAY_MS,
   fillExcerpts,

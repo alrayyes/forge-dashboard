@@ -9,9 +9,9 @@
 // a comma or a space. Picks are lowercase, like every saved pick, and the page
 // matches without regard to case.
 
-import { avatarSrc, noteImageFailed } from './avatar';
-import { labelChipStyle } from './label-color';
-import { labelKey } from './label-name';
+import { avatarSrc, noteImageFailed } from './ui/avatar';
+import { labelChipStyle } from './ui/label-color';
+import { labelKey } from './ui/label-name';
 import type { MilestoneCounts } from './ui/milestone-counts.js';
 import {
   milestoneOptionText,

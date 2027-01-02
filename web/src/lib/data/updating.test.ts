@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 import { expect, test } from 'bun:test';
 import { BackendStatusError } from '#lib/data/dashboard-read-error.js';
-import { isReadOnlyLock } from '#lib/lock-info.js';
+import { isReadOnlyLock } from '#lib/data/lock-info.js';
 import {
   afterFailedRead,
   isUpdating,

@@ -160,7 +160,7 @@ describe('renderDoc links that leave the app', () => {
   });
 
   test('forge text rendered elsewhere is unchanged', async () => {
-    const { renderMarkdown } = await import('../markdown.ts');
+    const { renderMarkdown } = await import('../ui/markdown.ts');
     const html = await renderMarkdown('[x](https://example.com)');
     expect(html).not.toContain('external-icon');
     expect(html).not.toContain('opens in a new tab');

@@ -79,13 +79,13 @@ spec.
 Each mutation was applied to the code under test, the named lower test file was
 run, and the change was reverted.
 
-| Spec                    | Lower test                               | Mutation                                                     | Result      |
-| ----------------------- | ---------------------------------------- | ------------------------------------------------------------ | ----------- |
-| `first-refresh-loading` | `web/src/lib/data/first-refresh.test.ts` | `firstRefreshLoading` returns false before the first settle  | 1 fail, red |
-| `rerun-all`             | `web/src/lib/rerun-all.test.ts`          | `showRerunAll` returns false while busy                      | 2 fail, red |
-| `cancel-run`            | `web/src/lib/dialogs/cancel-run.test.ts` | `cancelText` bare label changed                              | 1 fail, red |
-| `settings-groups`       | `web/src/lib/settings-groups.test.ts`    | `groupFromHash` fallback returns an anchor and the direct id | 1 fail, red |
-| `wait-chip`             | `web/src/lib/wait-chip.test.ts`          | `settlesOnRow` stops listing `bot-rebase`                    | 1 fail, red |
+| Spec                    | Lower test                                 | Mutation                                                     | Result      |
+| ----------------------- | ------------------------------------------ | ------------------------------------------------------------ | ----------- |
+| `first-refresh-loading` | `web/src/lib/data/first-refresh.test.ts`   | `firstRefreshLoading` returns false before the first settle  | 1 fail, red |
+| `rerun-all`             | `web/src/lib/rerun-all.test.ts`            | `showRerunAll` returns false while busy                      | 2 fail, red |
+| `cancel-run`            | `web/src/lib/dialogs/cancel-run.test.ts`   | `cancelText` bare label changed                              | 1 fail, red |
+| `settings-groups`       | `web/src/lib/data/settings-groups.test.ts` | `groupFromHash` fallback returns an anchor and the direct id | 1 fail, red |
+| `wait-chip`             | `web/src/lib/wait-chip.test.ts`            | `settlesOnRow` stops listing `bot-rebase`                    | 1 fail, red |
 
 The lower tests are sensitive to the logic they cover. Each spec
 keeps its layout, keyboard, axe and state-machine tests, so none becomes class

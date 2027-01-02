@@ -2,9 +2,9 @@
 // on CI, what a locked Merge is waiting for, and the clock that turns an
 // unknown merge status into a late one. Moved out of the dashboard (#6994).
 import { findAction } from '#lib/data/allowed-actions.js';
+import type { LockInfo } from '#lib/data/lock-info.js';
 import { prKey } from '#lib/data/pull-key.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
-import type { LockInfo } from '#lib/lock-info.js';
 import { type MergeWait, STILL_WAITING_MS } from '#lib/wait-chip.js';
 import {
   armedSaysCiWait,

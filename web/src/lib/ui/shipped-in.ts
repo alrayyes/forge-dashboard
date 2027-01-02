@@ -1,4 +1,4 @@
-import type { Schema } from './data/api.js';
+import type { Schema } from '../data/api.js';
 
 // Which releases shipped an issue or pull request. The server lists them
 // oldest first, empty when none has (#8357). This is the one place that turns

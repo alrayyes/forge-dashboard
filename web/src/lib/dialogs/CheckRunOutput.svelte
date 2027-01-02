@@ -13,7 +13,7 @@
   import ExternalLinkIcon from "#lib/ui/ExternalLinkIcon.svelte";
   import ForgeMark from "#lib/ForgeMark.svelte";
   import DialogHeader from "#lib/ui/DialogHeader.svelte";
-  import { type Check, checkState } from "#lib/pipeline-checks.js";
+  import { type Check, checkState } from "#lib/data/pipeline-checks.js";
   import { CopyFlow, selectCopy } from "#lib/copy-flow.svelte.js";
   import { UPDATING_MESSAGE } from "#lib/data/updating.js";
   import {

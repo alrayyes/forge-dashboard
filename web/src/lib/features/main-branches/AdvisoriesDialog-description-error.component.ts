@@ -2,15 +2,15 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { dialogAxe } from '../../dialogs/dialog-axe';
-import { renderMarkdown } from '../../markdown.js';
+import { renderMarkdown } from '../../ui/markdown.js';
 import AdvisoriesDialog from './AdvisoriesDialog.svelte';
 
 // A description whose renderer fails says so and can be tried again, rather
 // than saying it is loading for good.
 // https://github.com/alrayyes/forge-dashboard/issues/9179
 
-vi.mock('../../markdown.js', async (original) => {
-  const real = await original<typeof import('../../markdown.js')>();
+vi.mock('../../ui/markdown.js', async (original) => {
+  const real = await original<typeof import('../../ui/markdown.js')>();
   return { ...real, renderMarkdown: vi.fn(real.renderMarkdown) };
 });
 

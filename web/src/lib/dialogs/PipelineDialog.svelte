@@ -125,7 +125,7 @@
   import { forgeLabelOf } from "#lib/data/forges.js";
   import LoadFailureActions from "#lib/LoadFailureActions.svelte";
   import { syncScrollRegion } from "#lib/ui/scroll-region.js";
-  import { CHECK_GLYPHS } from "#lib/check-glyphs.js";
+  import { CHECK_GLYPHS } from "#lib/ui/check-glyphs.js";
   import { createSpeaker } from "#lib/dialogs/live-region.js";
   import {
     canCopyLog,
@@ -158,7 +158,7 @@
     runLinkText,
     sharedNames,
     type Check,
-  } from "#lib/pipeline-checks.js";
+  } from "#lib/data/pipeline-checks.js";
   import {
     excerptKey,
     fillExcerpts,

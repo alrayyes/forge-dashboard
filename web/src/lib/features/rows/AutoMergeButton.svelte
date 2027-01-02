@@ -9,7 +9,7 @@ until the row is drawn again, and its knob is already where it is going. It stay
 the shared `Switch`, and the details dialog draws this one too (#6183).
 -->
 <script lang="ts">
-  import type { AutoMergeOffer } from "#lib/offers.js";
+  import type { AutoMergeOffer } from "#lib/data/offers.js";
   import Switch from "#lib/ui/Switch.svelte";
 
   let { offer }: { offer: AutoMergeOffer } = $props();

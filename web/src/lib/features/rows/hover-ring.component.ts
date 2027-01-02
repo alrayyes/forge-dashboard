@@ -5,13 +5,13 @@ import { render } from 'vitest-browser-svelte';
 import '../../../../.storybook/app-styles.ts';
 // For their styles: the pills below are drawn from static markup.
 import './ReviewPill.svelte';
-import { shippedModel } from '../../shipped-in.js';
 import CiPill from '../../ui/CiPill.svelte';
 import { ciPillModel } from '../../ui/ci-pill-model.js';
 import MilestoneChip from '../../ui/MilestoneChip.svelte';
 import PackagePill from '../../ui/PackagePill.svelte';
 import RefChip from '../../ui/RefChip.svelte';
 import ShippedPill from '../../ui/ShippedPill.svelte';
+import { shippedModel } from '../../ui/shipped-in.js';
 
 // One hover cue for every boxed button and pill that acts: a ring around the
 // whole shape, and nothing inside it underlines, at rest or hovered (#8613,

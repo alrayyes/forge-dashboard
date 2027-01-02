@@ -3,7 +3,7 @@ import { cdp, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { mockFeed } from '../../../.storybook/mock-feed';
 import { checkFeed } from '../check-feed';
-import type { Check } from '../pipeline-checks';
+import type { Check } from '../data/pipeline-checks';
 import { dialogAxe } from './dialog-axe';
 import PipelineDialog, { type PipelineTarget } from './PipelineDialog.svelte';
 

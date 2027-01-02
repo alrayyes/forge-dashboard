@@ -9,7 +9,7 @@ import {
   isReadRow,
   type RowFacts,
 } from '../data/forge-lock';
-import { type RowClaim, rowClaim } from '../row-claim';
+import { type RowClaim, rowClaim } from '../data/row-claim';
 import { el } from '../ui/dom';
 
 export type RowClaimsDeps = {

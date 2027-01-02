@@ -1,10 +1,10 @@
 // The CI pill a pull request is drawn with, on its row and on a Needs you line.
 
-import { CI_LABELS, CI_SLOT_GLYPHS, SEGMENTED_CI } from '#lib/ci-words.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
 import { effectiveCi } from '#lib/effective-ci.js';
 import type { PullRequestFold } from '#lib/pr-fold.js';
 import { ciPillModel, isRechecking } from '#lib/ui/ci-pill-model.js';
+import { CI_LABELS, CI_SLOT_GLYPHS, SEGMENTED_CI } from '#lib/ui/ci-words.js';
 
 const NO_COUNTS = { passed: 0, running: 0, waiting: 0, failed: 0 };
 
