@@ -7884,7 +7884,7 @@ footer a[aria-current="page"] {
   }
 }
 
-/* The hover and focus effect of an Insights chart (#7422); lib/chart-hover.ts
+/* The hover and focus effect of an Insights chart (#7422); lib/ui/chart-hover.ts
    picks the row. Only bars fade, never text: dimmed text breaks 4.5:1. */
 :is(div, ul)[data-chart] {
   gap: 0;
@@ -7951,7 +7951,7 @@ footer a[aria-current="page"] {
 }
 
 /* A live update that landed marks what it changed (#7896). The marks are
-   data attributes set and cleared by lib/motion.ts, which also sets how long
+   data attributes set and cleared by lib/ui/motion.ts, which also sets how long
    (--cue-ms) and how (--cue-ease, steps(1) under reduced motion) they fade,
    so the stylesheet and the timer that clears them cannot disagree. The row
    bar is a real border, so forced-colors mode keeps it; its padding gives

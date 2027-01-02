@@ -11,8 +11,8 @@ const root = path.join(here, '..');
 const MARKS = /ⓘ|ℹ|info-circle|InfoCircle|\bcircle-info\b|icon-info/i;
 // The component, its test and this file, which name the marks.
 const ALLOWED = new Set([
-  'lib/InfoButton.svelte',
-  'lib/InfoButton.component.ts',
+  'lib/ui/InfoButton.svelte',
+  'lib/ui/InfoButton.component.ts',
   'lib/info-mark.test.ts',
 ]);
 
@@ -35,6 +35,6 @@ test('no source file but InfoButton draws an info mark', () => {
 
   expect(
     offenders,
-    'Use <InfoButton> from lib/InfoButton.svelte: the ⓘ is only ever a button that opens an explanation.',
+    'Use <InfoButton> from lib/ui/InfoButton.svelte: the ⓘ is only ever a button that opens an explanation.',
   ).toEqual([]);
 });

@@ -13,7 +13,7 @@ import {
   ENTER_DROP_PX,
   MOTION_CAP,
   prefersReducedMotion,
-} from '#lib/motion.js';
+} from '#lib/ui/motion.js';
 
 export interface Rect {
   top: number;

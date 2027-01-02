@@ -89,7 +89,7 @@
     CI_PILL_STATUS,
   } from "#lib/features/filters/index.js";
   import FilterSheet from "#lib/ui/FilterSheet.svelte";
-  import FilterGroup from "#lib/FilterGroup.svelte";
+  import FilterGroup from "#lib/ui/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
 
   import ListHeaderControls from "#lib/page/ListHeaderControls.svelte";
@@ -111,7 +111,7 @@
     HealthBanners,
   } from "#lib/features/forge-health/index.js";
   import FirstRefreshStatus from "#lib/FirstRefreshStatus.svelte";
-  import ListSkeleton from "#lib/ListSkeleton.svelte";
+  import ListSkeleton from "#lib/ui/ListSkeleton.svelte";
 
   import { findAction, primaryAction } from "#lib/allowed-actions.js";
 

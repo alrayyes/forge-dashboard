@@ -4,11 +4,12 @@
 // what is drawn around the lists for the filters that are on. Dashboard.svelte
 // passes in the boards' effects, so this holds the order and none of the
 // page's state.
-import { wireClearBox } from '#lib/clear-box.js';
+
 import type { SharedFilterState } from '#lib/data/shared-filter-state.js';
 import { setSegment, setSharedControl } from '#lib/filter-wiring.js';
 import type { PickKey, SharedPicks } from '#lib/shared-picks.js';
-import { focusTitleSearchOnSlash } from '#lib/title-search-shortcut.js';
+import { wireClearBox } from '#lib/ui/clear-box.js';
+import { focusTitleSearchOnSlash } from '#lib/ui/title-search-shortcut.js';
 import { wireColumnFilters } from './column-filters.js';
 import { createFilterChrome, type FilterChromePage } from './filter-chrome.js';
 import { saveState } from './persistence.js';

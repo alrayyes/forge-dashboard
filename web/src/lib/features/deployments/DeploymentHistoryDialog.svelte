@@ -19,13 +19,13 @@ opened it.
 
 <script lang="ts">
   import { onDestroy } from "svelte";
-  import ExternalLinkIcon from "#lib/ExternalLinkIcon.svelte";
-  import { retryRestartRead } from "#lib/features/forge-health/index.js";
+  import ExternalLinkIcon from "#lib/ui/ExternalLinkIcon.svelte";
+  import { retryRestartRead } from "#lib/data/read-retry.js";
   import { UPDATING_MESSAGE } from "#lib/data/updating.js";
   import ForgeMark from "#lib/ForgeMark.svelte";
   import { forgeLabelOf } from "#lib/forges.js";
   import { goToSignIn } from "#lib/data/sign-in.js";
-  import ListSkeleton from "#lib/ListSkeleton.svelte";
+  import ListSkeleton from "#lib/ui/ListSkeleton.svelte";
   import { formatDateTime, tickingNow } from "#lib/time.svelte.js";
   import ActivityDate from "#lib/ui/ActivityDate.svelte";
   import CiPill from "#lib/ui/CiPill.svelte";

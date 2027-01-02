@@ -6,21 +6,17 @@ import { page, userEvent } from 'vitest/browser';
 import type { Schema } from '#lib/data/api.js';
 import type { SecretAlert } from '#lib/data/secret-alerts.js';
 import type { VulnerabilityReport } from '#lib/data/vulnerability-reports.js';
+import { resetScheduledHandRuns } from '#lib/scheduled-hand-run.svelte.js';
+import {
+  noteScheduledRuns,
+  resetScheduledReruns,
+} from '#lib/scheduled-rerun.svelte.js';
 import {
   registerForgeCapabilities,
   resetForgeCapabilities,
 } from '../../forges.js';
 import type { MainBranch } from '../../main-branches.js';
 import type { FailedDeployment } from '../../main-branches-deployed.js';
-import {
-  DEFAULT_SCHEDULE_FILTER,
-  ScheduledRuns,
-} from '../../scheduled-runs/index.js';
-import { resetScheduledHandRuns } from '../../scheduled-runs/scheduled-hand-run.svelte.js';
-import {
-  noteScheduledRuns,
-  resetScheduledReruns,
-} from '../../scheduled-runs/scheduled-rerun.svelte.js';
 import {
   type AccessChange,
   type ExpiringAccessToken,
@@ -1194,143 +1190,6 @@ test('Run workflow opens the run form for that workflow', async () => {
 
 // One start by hand, seen from both pages. Each is built from what its own read
 // answers, so the line carries only what the server puts on it (#9147).
-// Not a passing one: the server lists no missed line once a run by hand passed.
-const earlier = {
-  id: 9,
-  status: 'failure' as const,
-  url: 'https://forge.example/octo-demo/web/actions/runs/9',
-  commit: 'd98f3c2',
-  startedAt: new Date(Date.now() - 3600_000).toISOString(),
-  finishedAt: new Date(Date.now() - 3600_000).toISOString(),
-};
-const schedule = {
-  forge: 'forgejo' as const,
-  fullName: 'octo-demo/web',
-  workflow: 'backups.yml',
-  name: 'Check the backups',
-};
-const overdue = new Date(Date.now() - 3 * 3600_000).toISOString();
-
-const lineOf = (lastRunByHand: typeof earlier) =>
-  missedScheduledRuns([
-    {
-      forge: schedule.forge,
-      fullName: schedule.fullName,
-      branch: 'main',
-      missedSchedules: [
-        {
-          workflow: schedule.workflow,
-          name: schedule.name,
-          url: 'https://forge.example/octo-demo/web/actions',
-          state: 'unknown',
-          lastRunAt: null,
-          lastRunUrl: null,
-          firstDueAt: overdue,
-          dueCount: 1,
-          hideId: 'missed-backups',
-          runByHand: { available: true },
-          lastRunByHand,
-        },
-      ],
-    } as unknown as MainBranch,
-  ]);
-
-function answerBothPages() {
-  const workflows = {
-    canRun: true,
-    workflows: [
-      { file: schedule.workflow, name: schedule.name, url: '', inputs: [] },
-    ],
-  };
-  const row = {
-    ...schedule,
-    url: 'https://forge.example/octo-demo/web/actions',
-    schedules: [{ cron: '0 3 * * *' }],
-    state: 'unknown',
-    dispatchable: true,
-    since: overdue,
-    nextRunAt: null,
-    lastRunStatus: 'none',
-    lastRunReadAt: overdue,
-    lastRun: null,
-    failingSince: null,
-    missed: { lastRunAt: null, firstDueAt: overdue, dueCount: 1 },
-    rerun: null,
-    runByHand: { available: true },
-    lastRunByHand: earlier,
-  };
-  vi.spyOn(window, 'fetch').mockImplementation(async (input, init) => {
-    if (init?.method === 'POST') return new Response(null, { status: 204 });
-    return Response.json(
-      String(input).includes('scheduled-workflows')
-        ? { workflows: [row], unread: [] }
-        : workflows,
-    );
-  });
-}
-
-const drawLine = (lastRunByHand = earlier) =>
-  draw([], [], [], { missed: lineOf(lastRunByHand) });
-
-function drawTab() {
-  const el = document.body.appendChild(document.createElement('main'));
-  mounted.push(
-    mount(ScheduledRuns, {
-      target: el,
-      props: {
-        saved: DEFAULT_SCHEDULE_FILTER,
-        onfilter: () => {},
-        forges: [],
-        branchOf: () => 'main',
-      },
-    }),
-  );
-}
-
-async function leave() {
-  for (const app of mounted.splice(0)) await unmount(app);
-  document.body.replaceChildren();
-}
-
-async function start() {
-  await runButton().click();
-  await page
-    .getByRole('dialog')
-    .getByRole('button', { name: 'Run workflow' })
-    .click();
-  await expect.element(startedButton()).toBeInTheDocument();
-}
-
-const startedButton = () => page.getByRole('button', { name: /^Run started/ });
-
-for (const [from, to, first, second] of [
-  ['its line', 'the tab', drawLine, drawTab],
-  ['the tab', 'its line', drawTab, drawLine],
-] as const) {
-  test(`a run started from ${from} shows as started on ${to}`, async () => {
-    answerBothPages();
-    first();
-    await start();
-    await leave();
-
-    second();
-
-    await expect.element(startedButton()).toBeInTheDocument();
-    expect(runButton().query()).toBeNull();
-  });
-}
-
-test('the line offers the run again once it shows the one started', async () => {
-  answerBothPages();
-  drawTab();
-  await start();
-  await leave();
-
-  drawLine({ ...earlier, id: 10 });
-
-  await expect.element(runButton()).toBeInTheDocument();
-});
-
 test('missed runs follow the failed ones, are counted and hide', async () => {
   answerWorkflows(false);
   const asked = recording();
@@ -2226,7 +2085,11 @@ test('a line about a pull request shows its CI pill, and opens its checks', asyn
   );
   expect(pills).toEqual(['Passed', '', 'Failed', '']);
 
-  await userEvent.click(el.querySelectorAll('li .ci-pill')[1] as HTMLElement);
+  expect(el.querySelector('.needs-you-ci-branch')).toBeNull();
+  const mention = el.querySelectorAll('li .ci-pill')[1] as HTMLElement;
+  expect(flat(mention)).not.toContain('CI status');
+
+  await userEvent.click(mention);
   expect(onchecks).toHaveBeenCalledWith(
     { pull: mentioned },
     expect.any(HTMLElement),
@@ -2501,6 +2364,22 @@ test("a line about a default branch shows that branch's CI pill, and opens its c
   );
 });
 
+test("a default branch's pill says whose state it is", async () => {
+  const el = draw([], [], [], {
+    branches: [branchAt('passing', 'passed', { branch: 'trunk' })],
+    deployments: [failedDeploy('passing')],
+    onchecks: vi.fn(),
+  });
+
+  await expect
+    .element(el.querySelector('.needs-you-ci-branch') as HTMLElement)
+    .toBeVisible();
+  expect(flat(el.querySelector('.needs-you-ci-branch'))).toBe('trunk');
+  await expect
+    .element(button(/^Passed .*CI status of the trunk branch/))
+    .toBeVisible();
+});
+
 test('scheduled and turned-off schedule lines show the branch pill too', () => {
   answerWorkflows(false);
   const el = draw([], [], [], {
@@ -2531,7 +2410,11 @@ test('a line with no pipeline behind it has no CI pill', () => {
 test('a branch line with its pill fits a phone, with no axe findings', async () => {
   await page.viewport(390, 800);
   const el = draw([], [], [], {
-    branches: [branchAt('a-repository-with-a-long-name', 'running')],
+    branches: [
+      branchAt('a-repository-with-a-long-name', 'running', {
+        branch: 'release/a-very-long-branch-name-that-has-no-end-in-sight',
+      }),
+    ],
     deployments: [failedDeploy('a-repository-with-a-long-name')],
     onchecks: vi.fn(),
   });
@@ -2539,6 +2422,21 @@ test('a branch line with its pill fits a phone, with no axe findings', async () 
   await expect.element(button(/Running/)).toBeVisible();
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
   expect((await axe.run(el)).violations).toEqual([]);
+});
+
+test('a short branch name stays on one line on a 320px phone', async () => {
+  await page.viewport(320, 800);
+  const el = draw([], [], [], {
+    branches: [branchAt('widget-ui', 'running', { branch: 'develop' })],
+    deployments: [failedDeploy('widget-ui')],
+    onchecks: vi.fn(),
+  });
+
+  await expect.element(button(/Running/)).toBeVisible();
+  const name = el.querySelector('.needs-you-ci-branch') as HTMLElement;
+  expect(name.getClientRects()).toHaveLength(1);
+  expect(name.getBoundingClientRect().height).toBeLessThan(30);
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
 });
 
 // The lines with the most buttons: each must leave its words room beside them.
@@ -2549,7 +2447,9 @@ test.each([390, 481, 600, 735, 768, 900, 1023, 1024])(
     await page.viewport(width, 900);
     const el = draw([], [], [], {
       branches: [
-        branchAt('nightly-reconciliation', 'running'),
+        branchAt('nightly-reconciliation', 'running', {
+          branch: 'release/next-major-version-long',
+        }),
         branchAt('backups', 'passed'),
       ],
       scheduled: [

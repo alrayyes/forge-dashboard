@@ -15,7 +15,7 @@ the chips (#8473).
     hidePillTip,
     showPillTip,
     touchPillTip,
-  } from "#lib/pill-tip.js";
+  } from "#lib/ui/pill-tip.js";
   import {
     commentCount,
     commentPillTip,

@@ -16,7 +16,7 @@ dialog it opened closes, however it closes. Rerun closes it and answers.
 
 <script lang="ts">
   import { flushSync } from "svelte";
-  import { syncScrollRegion } from "#lib/scroll-region.js";
+  import { syncScrollRegion } from "#lib/ui/scroll-region.js";
   import BulkLine from "./BulkLine.svelte";
   import ConfirmDialog from "./ConfirmDialog.svelte";
 

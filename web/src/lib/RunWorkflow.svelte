@@ -6,7 +6,7 @@ what each asks for, and the forge checks what is sent.
 -->
 <script lang="ts">
   import { onDestroy, onMount, tick } from "svelte";
-  import ExternalLinkIcon from "#lib/ExternalLinkIcon.svelte";
+  import ExternalLinkIcon from "#lib/ui/ExternalLinkIcon.svelte";
   import {
     readWorkflows,
     type RunnableWorkflow,

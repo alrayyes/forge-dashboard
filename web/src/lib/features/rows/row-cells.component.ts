@@ -16,11 +16,11 @@ import {
   linkedRow,
 } from '#lib/linked-pull-requests.js';
 import { rowClaim } from '#lib/row-claim.js';
-import { createTitleHover } from '#lib/title-hover.js';
 import { ciPillModel } from '#lib/ui/ci-pill-model.js';
 import { createDrawnParts } from '#lib/ui/drawn-parts.js';
 import ItemPills from '#lib/ui/ItemPills.svelte';
 import type { PillRow } from '#lib/ui/pill-model.js';
+import { createTitleHover } from '#lib/ui/title-hover.js';
 import { teachShippedForges } from '../../forges-fixture';
 import AuthorAndTimes from './AuthorAndTimes.svelte';
 import { createRowCells } from './index.js';

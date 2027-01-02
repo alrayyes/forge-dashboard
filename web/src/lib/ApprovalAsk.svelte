@@ -4,7 +4,7 @@ The question asked before a waiting run or deployment is approved, and what
 came of the last answer. It draws nothing where there is neither.
 -->
 <script lang="ts">
-  import ExternalLinkIcon from "#lib/ExternalLinkIcon.svelte";
+  import ExternalLinkIcon from "#lib/ui/ExternalLinkIcon.svelte";
   import type { HeldRun } from "#lib/approve-run.js";
   import { compareUrl } from "#lib/approve-run.js";
   import { forgeLabelOf } from "#lib/forges.js";

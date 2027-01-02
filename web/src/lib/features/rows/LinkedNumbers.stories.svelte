@@ -3,7 +3,7 @@
   import axe from "axe-core";
   import { expect, fn, userEvent } from "storybook/test";
   import { type ClosingIssue, closingRow } from "#lib/closing-issues.js";
-  import { createTitleHover } from "#lib/title-hover.js";
+  import { createTitleHover } from "#lib/ui/title-hover.js";
   import ItemPills from "#lib/ui/ItemPills.svelte";
   import TitleAndLabels from "./TitleAndLabels.svelte";
 

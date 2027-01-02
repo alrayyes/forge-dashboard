@@ -14,7 +14,7 @@
   import { profileHref } from "#lib/profile-link.js";
   import { forgeToneClassOf, forgeLabelOf } from "#lib/forges.js";
   import { titleSegments } from "./title-code.js";
-  import ExternalLinkIcon from "#lib/ExternalLinkIcon.svelte";
+  import ExternalLinkIcon from "#lib/ui/ExternalLinkIcon.svelte";
   import ShippedPill from "#lib/ui/ShippedPill.svelte";
   import type { ShippedModel } from "#lib/shipped-in.js";
   import { adopt, type Byline } from "./header.js";

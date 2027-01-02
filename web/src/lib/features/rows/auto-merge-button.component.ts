@@ -1,7 +1,7 @@
 import { tick } from 'svelte';
 import { afterEach, expect, test } from 'vitest';
 import { MERGE_UNDER_WAY } from '#lib/auto-merge-adapter.js';
-import { createTitleHover } from '#lib/title-hover.js';
+import { createTitleHover } from '#lib/ui/title-hover.js';
 import { type AutoMergeOffer, createRowCells } from './index.js';
 import { type Part, pullRow as row } from './pull-row-fixture.js';
 

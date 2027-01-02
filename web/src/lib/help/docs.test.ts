@@ -168,7 +168,7 @@ describe('renderDoc links that leave the app', () => {
 
   test('draws the same mark as ExternalLinkIcon.svelte', async () => {
     const icon = readFileSync(
-      join(import.meta.dir, '..', 'ExternalLinkIcon.svelte'),
+      join(import.meta.dir, '..', 'ui', 'ExternalLinkIcon.svelte'),
       'utf8',
     );
     const path = /<path\s+d="([^"]+)"/.exec(icon)?.[1];

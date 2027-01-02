@@ -37,15 +37,19 @@
     splitByList,
     ActionsAllowanceCard,
   } from "#lib/features/insights/index.js";
-  import { wireClearBox } from "#lib/clear-box.js";
-  import { chartHover, openShareLabel, shareLabel } from "#lib/chart-hover.js";
+  import { wireClearBox } from "#lib/ui/clear-box.js";
+  import {
+    chartHover,
+    openShareLabel,
+    shareLabel,
+  } from "#lib/ui/chart-hover.js";
   import { onDestroy, onMount, untrack } from "svelte";
   import { afterNavigate } from "$app/navigation";
   import Tabs from "#lib/Tabs.svelte";
   import { dashboardRead } from "#lib/dashboard-read.svelte.js";
   import ReadFailureAlert from "#lib/ReadFailureAlert.svelte";
   import FirstRefreshStatus from "#lib/FirstRefreshStatus.svelte";
-  import ListSkeleton from "#lib/ListSkeleton.svelte";
+  import ListSkeleton from "#lib/ui/ListSkeleton.svelte";
   import { firstRefresh } from "#lib/first-refresh.svelte.js";
   import {
     FIRST_REFRESH_SHOW_DELAY_MS,
@@ -61,7 +65,7 @@
   import { createFilterSheet } from "#lib/ui/filter-sheet.js";
   import FilterSheet from "#lib/ui/FilterSheet.svelte";
   import { forgeChoice } from "#lib/data/shared-choice.js";
-  import FilterGroup from "#lib/FilterGroup.svelte";
+  import FilterGroup from "#lib/ui/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
   import FilterToggle from "#lib/ui/FilterToggle.svelte";
   import ForgeBadge from "#lib/ui/ForgeBadge.svelte";

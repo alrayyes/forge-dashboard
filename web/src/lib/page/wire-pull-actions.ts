@@ -25,7 +25,6 @@ import {
   snapshotWaitsOnCi,
   unconfirmedConflict,
 } from '#lib/features/rows/index.js';
-import { fitMarkedCuts } from '#lib/fit-marked-cuts.js';
 import { fitArmedChips } from '#lib/page/armed-chip-fit.js';
 import type { createIdScope } from '#lib/page/id-scope.js';
 import { keepCancelFocus } from '#lib/page/list-announcer.js';
@@ -37,8 +36,9 @@ import type { wireDetailsDialog } from '#lib/page/wire-details-dialog.js';
 import { wireMergeSame } from '#lib/page/wire-merge-same.js';
 import type { wirePullChoices } from '#lib/page/wire-pull-choices.js';
 import type { wireRowChips } from '#lib/page/wire-row-chips.js';
-import { watchRowFits, watchRows } from '#lib/row-fit-watch.js';
 import { onPhone } from '#lib/ui/dom.js';
+import { fitMarkedCuts } from '#lib/ui/fit-marked-cuts.js';
+import { watchRowFits, watchRows } from '#lib/ui/row-fit-watch.js';
 
 type MergePage = Parameters<typeof wireMergeClose>[0];
 type FixPage = Parameters<typeof wireFixActions>[0];
