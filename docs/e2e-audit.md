@@ -81,7 +81,7 @@ run, and the change was reverted.
 
 | Spec                    | Lower test                               | Mutation                                                     | Result      |
 | ----------------------- | ---------------------------------------- | ------------------------------------------------------------ | ----------- |
-| `first-refresh-loading` | `web/src/lib/first-refresh.test.ts`      | `firstRefreshLoading` returns false before the first settle  | 1 fail, red |
+| `first-refresh-loading` | `web/src/lib/data/first-refresh.test.ts` | `firstRefreshLoading` returns false before the first settle  | 1 fail, red |
 | `rerun-all`             | `web/src/lib/rerun-all.test.ts`          | `showRerunAll` returns false while busy                      | 2 fail, red |
 | `cancel-run`            | `web/src/lib/dialogs/cancel-run.test.ts` | `cancelText` bare label changed                              | 1 fail, red |
 | `settings-groups`       | `web/src/lib/settings-groups.test.ts`    | `groupFromHash` fallback returns an anchor and the direct id | 1 fail, red |
@@ -858,6 +858,11 @@ One ticket per group, each doing moves with its own mutation proof:
   Settings page inside the real layout at the address's hash. A request the spec
   watched with `page.on` is read by a route that falls back to the one that
   answers.
+- The move of `long-label-card`: the spec is deleted whole (7.533 seconds
+  recorded in e2e). It only ever asked a mocked server, so its tests are
+  `web/src/lib/page/dashboard-long-label-card.component.ts`, on the harness
+  of `pipeline-run-output-harness.ts`, with what they share in
+  `moved-spec-server.ts`. The app's header is no longer around the page.
 - The move of `struck-reference-numbers` and `insights-webhooks-pending`:
   both specs are deleted whole. Release history is
   `changelog-struck-references.component.ts`, Main branches rows are
@@ -900,6 +905,39 @@ One ticket per group, each doing moves with its own mutation proof:
   `web/src/lib/page/dashboard-focusout-closers.component.ts`, on the harness
   of `pipeline-run-output-harness.ts`, with what they share in
   `moved-spec-server.ts`. The app's header is no longer around the page.
+- The move of `needs-you-list-event`: the spec is deleted. It only ever
+  asked a mocked server and a stand-in stream, so its test is now part of
+  `web/src/lib/needs-you-page.component.ts`. The app's header is no longer
+  around the page.
+- The move of `refresh-queue-focus`: the spec is deleted whole (4.653
+  seconds recorded in e2e). It only ever asked a mocked server, so its
+  tests are `web/src/lib/page/dashboard-refresh-queue-focus.component.ts`,
+  on the harness of `pipeline-run-output-harness.ts`, with what they share
+  in `moved-spec-server.ts`. The app's header is no longer around the page.
+- The move of `stopped-blocked-reason`: the spec is deleted whole (11.468
+  seconds recorded in e2e). It only ever asked a mocked server, so its
+  tests are
+  `web/src/lib/page/dashboard-stopped-blocked-reason.component.ts`, on the
+  harness of `pipeline-run-output-harness.ts`, with what they share in
+  `moved-spec-server.ts`. The app's header is no longer around the page.
+- The move of `auto-merge-busy-retry`: the spec is deleted whole (3.421
+  seconds recorded in e2e). It only ever asked a mocked server, so its tests
+  are `web/src/lib/page/dashboard-auto-merge-busy-retry.component.ts`, on
+  the harness of `pipeline-run-output-harness.ts`, with what they share in
+  `moved-spec-server.ts`. The app's header is no longer around the page.
+- The move of `filter-pill-count-contrast`: the spec is deleted whole (5.253
+  seconds recorded in e2e). It only ever asked a mocked server, so its six
+  cases are in
+  `web/src/routes/(app)/branches-filter-pill-contrast.component.ts`, which
+  mounts the real Main branches page. The app's header and footer are no longer
+  around the page, so the colour-contrast scan covers the page alone.
+- The move of `result-count`: the spec is deleted whole (7.661 seconds
+  recorded in e2e). It only ever asked a mocked server, so its tests are
+  `web/src/lib/page/dashboard-result-count.component.ts`, on the harness of
+  `pipeline-run-output-harness.ts`, with what they share in
+  `moved-spec-server.ts`. The app's header and navigation are no longer
+  around the page, so the colour contrast run and the sideways scroll checks
+  no longer take them in.
 - The move of `pr-details-title-code`: the spec is deleted whole (6.614 seconds
   recorded in e2e). It only ever asked a mocked server, so its tests are
   `web/src/lib/dialogs/PullRequestDetailsDialog-title-code.component.ts`, which

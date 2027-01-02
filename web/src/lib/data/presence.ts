@@ -8,7 +8,7 @@
 //
 // Pure state plus injected timers; presence-browser.ts holds the DOM wiring.
 
-import type { Schema } from './data/api.js';
+import type { Schema } from './api.js';
 
 export type PresenceTimings = Schema<'PresenceAnswer'>;
 

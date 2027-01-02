@@ -1,5 +1,12 @@
 # Changelog
 
+## [27.4.3](https://github.com/alrayyes/forge-dashboard/compare/v27.4.2...v27.4.3) (2027-01-02)
+
+
+### Bug Fixes
+
+* hide the bell when nothing needs you ([#9410](https://github.com/alrayyes/forge-dashboard/issues/9410)) ([0664d3c](https://github.com/alrayyes/forge-dashboard/commit/0664d3c87bfcb18629fec3b7987adc8e1a769eed))
+
 ## [27.4.2](https://github.com/alrayyes/forge-dashboard/compare/v27.4.1...v27.4.2) (2027-01-02)
 
 

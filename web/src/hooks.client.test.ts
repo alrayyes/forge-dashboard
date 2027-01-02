@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from 'bun:test';
 import { handleError } from './hooks.client';
-import { lastClientError, resetClientError } from './lib/client-error';
+import { lastClientError, resetClientError } from './lib/data/client-error';
 
 beforeEach(resetClientError);
 

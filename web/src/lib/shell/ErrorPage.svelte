@@ -1,11 +1,11 @@
 <script lang="ts">
   import { page } from "$app/state";
   import { onMount } from "svelte";
-  import { lastClientError } from "#lib/client-error.js";
-  import { lastFailedRequestId } from "#lib/failed-response.js";
-  import { cleanRequestId } from "#lib/request-id.js";
+  import { lastClientError } from "#lib/data/client-error.js";
+  import { lastFailedRequestId } from "#lib/data/failed-response.js";
+  import { cleanRequestId } from "#lib/data/request-id.js";
   import { dashboardRead } from "#lib/dashboard-read.svelte.js";
-  import { errorPageFailure } from "#lib/failure-facts.js";
+  import { errorPageFailure } from "#lib/data/failure-facts.js";
   import Footer from "#lib/shell/Footer.svelte";
   import LoadFailureActions from "#lib/LoadFailureActions.svelte";
 

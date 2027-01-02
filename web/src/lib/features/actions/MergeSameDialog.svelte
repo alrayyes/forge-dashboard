@@ -21,7 +21,7 @@ taken off the list, with a note. The run goes on if the dialog is closed.
 
 <script lang="ts">
   import { flushSync } from "svelte";
-  import { CONFIRM_GUARD_MS } from "#lib/confirm-arm.js";
+  import { CONFIRM_GUARD_MS } from "#lib/data/confirm-arm.js";
   import { mergeSame, type RunStatus, runSummary } from "./merge-same-run.js";
 
   const STATUS_WORDS: Record<RunStatus, string> = {

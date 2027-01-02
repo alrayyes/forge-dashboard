@@ -1,5 +1,5 @@
+import { type TabStorage, tabStorage } from './data/tab-storage';
 import type { NavCounts } from './nav-counts.svelte';
-import { type TabStorage, tabStorage } from './tab-storage';
 
 // Every page is a full page load, so the nav counts start empty on each one
 // and the pills would blank until the first snapshot lands. The last known

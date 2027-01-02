@@ -50,12 +50,12 @@
   import ReadFailureAlert from "#lib/ReadFailureAlert.svelte";
   import FirstRefreshStatus from "#lib/FirstRefreshStatus.svelte";
   import ListSkeleton from "#lib/ui/ListSkeleton.svelte";
-  import { firstRefresh } from "#lib/first-refresh.svelte.js";
+  import { firstRefresh } from "#lib/data/first-refresh.svelte.js";
   import {
     FIRST_REFRESH_SHOW_DELAY_MS,
     firstRefreshLoading,
     readPhase,
-  } from "#lib/first-refresh.js";
+  } from "#lib/data/first-refresh.js";
   import * as Filters from "#lib/filters.js";
   import { parsePick } from "#lib/label-filter.js";
   import ForgeMark from "#lib/ForgeMark.svelte";

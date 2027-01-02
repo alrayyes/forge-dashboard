@@ -479,7 +479,7 @@ export const USER_DOCS: readonly WrittenDoc[] = [
   {
     slug: 'open-what-needs-you',
     title: 'Open what needs you',
-    description: 'The bell, its number, the page it opens and its filter.',
+    description: 'The bell, when it shows, the page it opens and its filter.',
     group: 'understand',
   },
   {

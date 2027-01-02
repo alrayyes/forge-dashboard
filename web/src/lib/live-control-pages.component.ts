@@ -12,7 +12,7 @@ import Issues from '../routes/(app)/issues/+page.svelte';
 import PullRequests from '../routes/(app)/pull-requests/+page.svelte';
 import Releases from '../routes/(app)/releases/+page.svelte';
 import { resetDashboardRead } from './dashboard-read.svelte.js';
-import { firstRefresh } from './first-refresh.svelte.js';
+import { firstRefresh } from './data/first-refresh.svelte.js';
 import { resetForgeCapabilities } from './forges';
 import { body as releasesBody } from './releases-fixture';
 
