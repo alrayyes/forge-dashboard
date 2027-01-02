@@ -4138,9 +4138,11 @@ paths:
         request for scheduled runs and one for runs by hand, on Forgejo up to
         three pages of the workflow's newest 150 runs. The answer is kept in the
         server's memory. On GitHub, with a webhook that reports workflow runs,
-        it is reused until a delivery reports a run of that workflow. Otherwise,
-        and on Forgejo, whose webhooks say nothing when a run starts, it is
-        reused for less than a minute.
+        an answer whose listed runs are all over is reused until a delivery
+        reports a run of that workflow. One with a run not over is reused for
+        less than a minute, since GitHub sends no delivery when a run starts
+        waiting for approval. So is any answer without such a webhook, and on
+        Forgejo, whose webhooks say nothing when a run starts.
 
         Only repositories on the board are read; any other answers 404 and the
         forge isn't asked.

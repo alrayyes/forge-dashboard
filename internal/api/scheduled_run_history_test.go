@@ -3,6 +3,7 @@ package api_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/url"
 	"strings"
@@ -142,9 +143,10 @@ func TestScheduledRunHistory_Refusals(t *testing.T) {
 				cookie = nil
 			}
 
-			_, got := record(t, http.MethodGet, scheduleHistoryURL(srvURL, "github", tc.fullName, tc.workflow), cookie)
+			req, got := record(t, http.MethodGet, scheduleHistoryURL(srvURL, "github", tc.fullName, tc.workflow), cookie)
 
 			assert.Equal(t, tc.want, got.status, string(got.body))
+			validateAgainstSpec(t, req, got)
 		})
 	}
 }
@@ -168,9 +170,10 @@ func TestScheduledRunHistory_AForgeThatCannotReadItIs400(t *testing.T) {
 	source := &fakeReleaseDetailerSource{forge: dashboard.ForgeForgejo}
 	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeForgejo, source)
 
-	_, got := record(t, http.MethodGet, scheduleHistoryURL(srvURL, "forgejo", "alrayyes/a", "nightly.yml"), cookie)
+	req, got := record(t, http.MethodGet, scheduleHistoryURL(srvURL, "forgejo", "alrayyes/a", "nightly.yml"), cookie)
 
 	assert.Equal(t, http.StatusBadRequest, got.status, string(got.body))
+	validateAgainstSpec(t, req, got)
 }
 
 // The kept history answers until a webhook reports a run of that workflow.
@@ -198,5 +201,24 @@ func TestScheduledRunHistory_IsReadAgainOnlyAfterARunOfTheWorkflowIsReported(t *
 
 	run(".github/workflows/nightly.yml")
 	read()
+	assert.Equal(t, 2, source.reads)
+}
+
+func TestScheduledRunHistory_AFailedReadIsNotKept(t *testing.T) {
+	t.Parallel()
+
+	source := &fakeScheduleHistorySource{forge: dashboard.ForgeGitHub, history: sampleScheduleHistory(), err: errors.New("boom")}
+	srvURL, cookie := newTestServerWithForgeSource(t, dashboard.ForgeGitHub, source)
+	read := func() int {
+		req, got := record(t, http.MethodGet, scheduleHistoryURL(srvURL, "github", "alrayyes/a", "nightly.yml"), cookie)
+		validateAgainstSpec(t, req, got)
+
+		return got.status
+	}
+
+	assert.NotEqual(t, http.StatusOK, read())
+	source.err = nil
+
+	assert.Equal(t, http.StatusOK, read())
 	assert.Equal(t, 2, source.reads)
 }

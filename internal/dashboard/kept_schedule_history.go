@@ -94,8 +94,8 @@ func (a *Aggregator) KeepScheduleHistory(forge Forge, repo, workflow string, sta
 
 // KeptScheduleHistory is the kept history of a workflow when it can be answered
 // with: no run of the workflow was reported since its read began, and either
-// the repo's webhook has reported runs all along or the read is less than
-// keptDetailsWindow old.
+// the read is less than keptDetailsWindow old, or the repo's webhook has
+// reported runs all along and every listed run is over.
 func (a *Aggregator) KeptScheduleHistory(forge Forge, repo, workflow string) (ScheduleHistory, bool) {
 	works := a.runsReported(forge, repo)
 	s := &a.keptHistories
@@ -118,11 +118,17 @@ func (a *Aggregator) KeptScheduleHistory(forge Forge, repo, workflow string) (Sc
 		kept.hooked = false
 		s.reads[key] = kept
 	}
-	if kept.hooked && !a.gapSince(forge, repo, kept.began) {
+	if kept.hooked && !a.gapSince(forge, repo, kept.began) && !anyRunNotOver(kept.history.Runs) {
 		return kept.history, true
 	}
 
 	return kept.history, a.now().Sub(kept.began) < keptDetailsWindow
+}
+
+// anyRunNotOver says a listed run can still change without a delivery saying so:
+// GitHub sends no workflow_run when a run starts waiting for approval.
+func anyRunNotOver(runs []HistoryRun) bool {
+	return slices.ContainsFunc(runs, func(r HistoryRun) bool { return r.FinishedAt.IsZero() })
 }
 
 // RecordWorkflowRun notes that a delivery reported a run of a workflow.

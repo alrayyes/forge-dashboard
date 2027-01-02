@@ -572,9 +572,13 @@ workflow's newest 30 scheduled runs and runs by hand, only when asked for:
   says so
 
 The answer is kept in memory, at most 64 of them, and a restart forgets it. On
-GitHub, with a webhook that reports workflow runs, it is reused until a delivery
-reports a run of that workflow, however long that takes. A broken or missing
-webhook, and a webhook gap since the read, cut that to less than a minute.
+GitHub, with a webhook that reports workflow runs, an answer whose listed runs
+are all over is reused until a delivery reports a run of that workflow, however
+long that takes. A broken or missing webhook, and a webhook gap since the read,
+cut that to less than a minute. So does a listed run that isn't over: GitHub's
+[`workflow_run`](https://docs.github.com/en/webhooks/webhook-events-and-payloads#workflow_run)
+actions are `requested`, `in_progress` and `completed`, so nothing says a run
+started waiting for approval.
 Forgejo's webhooks report a run only when it ends, so a run that just started
 would stay unseen: its history is reused for less than a minute, or until a
 delivery reports a run of the workflow ended.
