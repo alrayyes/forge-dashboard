@@ -2,15 +2,15 @@ import axe from 'axe-core';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import { CONFIRM_GUARD_MS } from '#lib/confirm-guard.js';
 import CommitHash from '#lib/ui/CommitHash.svelte';
-import { CONFIRM_GUARD_MS } from '../confirm-guard.js';
 import DeploymentsTab from './DeploymentsTab.svelte';
 import {
   DEFAULT_DEPLOYMENT_FILTER,
   type DeploymentBranch,
   type DeploymentFilter,
 } from './deployments.js';
-import '../../style.css';
+import '../../../style.css';
 
 // Approving a waiting deployment from its row (#9066): the button, the
 // question, the row afterwards and what stands in the button's place.

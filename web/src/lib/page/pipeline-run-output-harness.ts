@@ -175,6 +175,15 @@ function unrouted(url: string, init?: RequestInit) {
   if (path === '/api/v1/settings/filter-state' && init?.method === 'PUT')
     return new Response(null, { status: 204 });
   if (path in DEFAULTS) return json(DEFAULTS[path]);
+  // A watch left over from the test before can be posted ahead of this test's
+  // first route, so a file can't stub it in time. The server answers 204. The
+  // answer stops at the first route: from there a missing stub fails the test.
+  if (
+    routes.length === 0 &&
+    path === '/api/v1/dashboard/stream/watch' &&
+    init?.method === 'POST'
+  )
+    return new Response(null, { status: 204 });
   // No connection has anything to say here either.
   if (ABSENT.has(path) || path.startsWith('/api/v1/connections/'))
     return json({ error: 'not found' }, 404);

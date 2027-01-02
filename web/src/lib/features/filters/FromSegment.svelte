@@ -1,5 +1,5 @@
 <script lang="ts">
-  import FilterGroup from "#lib/FilterGroup.svelte";
+  import FilterGroup from "#lib/ui/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
 
   // The From choice on Pull requests and Issues: Anyone or Outside contributors,

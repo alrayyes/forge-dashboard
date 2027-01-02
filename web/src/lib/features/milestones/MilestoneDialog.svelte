@@ -14,17 +14,17 @@
   import { goToSignIn } from "#lib/data/sign-in.js";
   import { retryRestartRead } from "#lib/data/read-retry.js";
   import { UPDATING_MESSAGE } from "#lib/data/updating.js";
-  import { POPUP_CANDIDATES } from "#lib/address-focus.js";
+  import { POPUP_CANDIDATES } from "#lib/ui/address-focus.js";
   import { drawnFallback, focusFirstDrawn } from "#lib/ui/dom.js";
   import type {
     MilestoneDialogTarget,
     MilestoneRowCells,
   } from "#lib/milestone-dialog.js";
   import { whenWritten } from "#lib/ui/review-pill-tip.js";
-  import ExternalLinkIcon from "#lib/ExternalLinkIcon.svelte";
+  import ExternalLinkIcon from "#lib/ui/ExternalLinkIcon.svelte";
   import ForgeMark from "#lib/ForgeMark.svelte";
   import StateIcon from "#lib/ui/StateIcon.svelte";
-  import ListSkeleton from "#lib/ListSkeleton.svelte";
+  import ListSkeleton from "#lib/ui/ListSkeleton.svelte";
   import MilestoneDescription from "#lib/features/milestones/MilestoneDescription.svelte";
   import {
     dateFacts,
@@ -44,7 +44,7 @@
     milestonePart,
     rowKeyOf,
   } from "#lib/features/milestones/milestone-rows.js";
-  import { createTitleHover } from "#lib/title-hover.js";
+  import { createTitleHover } from "#lib/ui/title-hover.js";
 
   // The rows and their words for an age are handed in, so this dialog imports
   // no other feature.

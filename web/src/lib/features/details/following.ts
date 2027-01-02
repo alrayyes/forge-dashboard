@@ -3,11 +3,6 @@
 // poll that follows its row) stays with the page, which hands this what it
 // needs of it.
 
-import {
-  ADDRESS_CANDIDATES,
-  createFocusChain,
-  POPUP_CANDIDATES,
-} from '#lib/address-focus.js';
 import type { ClosingIssue } from '#lib/closing-issues.js';
 import {
   findAddressedIssue,
@@ -49,6 +44,11 @@ import {
 import type { LockInfo } from '#lib/lock-info.js';
 import { rateLimitReasonText } from '#lib/rate-limit.js';
 import { relatedBandData } from '#lib/related-band.js';
+import {
+  ADDRESS_CANDIDATES,
+  createFocusChain,
+  POPUP_CANDIDATES,
+} from '#lib/ui/address-focus.js';
 import { drawnFallback } from '#lib/ui/dom.js';
 import {
   addressFocus,

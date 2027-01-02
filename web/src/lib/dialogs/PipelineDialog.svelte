@@ -120,11 +120,11 @@
   import type { CiPillModel } from "#lib/ui/ci-pill-model.js";
   import CopyCheckLog from "#lib/dialogs/CopyCheckLog.svelte";
   import type { CopyFlow } from "#lib/copy-flow.svelte.js";
-  import ExternalLinkIcon from "#lib/ExternalLinkIcon.svelte";
+  import ExternalLinkIcon from "#lib/ui/ExternalLinkIcon.svelte";
   import ForgeMark from "#lib/ForgeMark.svelte";
   import { forgeLabelOf } from "#lib/forges.js";
   import LoadFailureActions from "#lib/LoadFailureActions.svelte";
-  import { syncScrollRegion } from "#lib/scroll-region.js";
+  import { syncScrollRegion } from "#lib/ui/scroll-region.js";
   import { CHECK_GLYPHS } from "#lib/check-glyphs.js";
   import { createSpeaker } from "#lib/dialogs/live-region.js";
   import {

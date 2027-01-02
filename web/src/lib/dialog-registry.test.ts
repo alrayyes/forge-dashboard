@@ -41,13 +41,13 @@ const shipped = [
   'lib/features/milestones/MilestoneDialog.svelte',
   'lib/dialogs/PipelineDialog.svelte',
   'lib/dialogs/PullRequestDetailsDialog.svelte',
-  'lib/deployments/DeploymentHistoryDialog.svelte',
+  'lib/features/deployments/DeploymentHistoryDialog.svelte',
   'lib/features/actions/MergeSameDialog.svelte',
   'lib/features/bulk-actions/ConfirmDialog.svelte',
   'lib/features/bulk-actions/UpdateAllDialog.svelte',
   'lib/features/details/ImageViewer.svelte',
   'lib/ui/FilterSheet.svelte',
-  'lib/scheduled-runs/RunScheduledDialog.svelte',
+  'lib/RunScheduledDialog.svelte',
 ];
 
 test('the walk finds the dialogs this app ships', () => {

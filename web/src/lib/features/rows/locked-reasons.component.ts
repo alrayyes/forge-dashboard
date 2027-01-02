@@ -1,7 +1,7 @@
 import { flushSync } from 'svelte';
 import { afterEach, describe, expect, test } from 'vitest';
 import type { CloseOffer, DependabotCommand, MergeOffer } from '#lib/offers.js';
-import { createTitleHover } from '#lib/title-hover.js';
+import { createTitleHover } from '#lib/ui/title-hover.js';
 import { createFooterButtons } from './footer-buttons.js';
 import { createRowCells } from './index.js';
 import { pullRow } from './pull-row-fixture.js';

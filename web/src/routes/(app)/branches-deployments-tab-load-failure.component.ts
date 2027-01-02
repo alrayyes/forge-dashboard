@@ -6,7 +6,7 @@ import Branches from './+page.svelte';
 // The Deployments tab's code is loaded when the tab is first shown. A load that
 // fails has to say so, not leave an empty panel.
 
-vi.mock('#lib/deployments/DeploymentsPanel.svelte', () => {
+vi.mock('#lib/features/deployments/DeploymentsPanel.svelte', () => {
   throw new Error('load failed');
 });
 

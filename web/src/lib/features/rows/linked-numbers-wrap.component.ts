@@ -6,9 +6,9 @@ import {
   type LinkedPullRequest,
   linkedRow,
 } from '#lib/linked-pull-requests.js';
-import { createTitleHover } from '#lib/title-hover.js';
 import { ciPillModel } from '#lib/ui/ci-pill-model.js';
 import ItemPills from '#lib/ui/ItemPills.svelte';
+import { createTitleHover } from '#lib/ui/title-hover.js';
 import { teachShippedForges } from '../../forges-fixture';
 import { createRowCells } from './index.js';
 import { pullRow } from './pull-row-fixture.js';

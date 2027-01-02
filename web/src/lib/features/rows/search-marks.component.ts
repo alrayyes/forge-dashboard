@@ -2,8 +2,8 @@ import { flushSync } from 'svelte';
 import { afterEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { closingRow } from '#lib/closing-issues.js';
-import { fitMarkedCuts } from '#lib/fit-marked-cuts.js';
-import { createTitleHover } from '#lib/title-hover.js';
+import { fitMarkedCuts } from '#lib/ui/fit-marked-cuts.js';
+import { createTitleHover } from '#lib/ui/title-hover.js';
 import { createRowCells } from './index.js';
 import { type Over, pullRow } from './pull-row-fixture.js';
 

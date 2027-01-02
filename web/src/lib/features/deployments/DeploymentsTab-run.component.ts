@@ -8,7 +8,7 @@ import {
   DEFAULT_DEPLOYMENT_FILTER,
   type DeploymentBranch,
 } from './deployments.js';
-import '../../style.css';
+import '../../../style.css';
 
 // Opening a deployment's run from its status pill (#9065).
 

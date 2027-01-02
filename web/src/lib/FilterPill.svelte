@@ -19,7 +19,7 @@
   import { GLYPH_STATE } from "#lib/ci-filter-glyph.js";
   import ForgeMark from "#lib/ForgeMark.svelte";
   import CheckGlyphs from "#lib/ui/CheckGlyphs.svelte";
-  import { inRadioGroup } from "#lib/pill-radio.js";
+  import { inRadioGroup } from "#lib/ui/pill-radio.js";
   import {
     ensureNoMatchReason,
     NO_MATCH_ID,

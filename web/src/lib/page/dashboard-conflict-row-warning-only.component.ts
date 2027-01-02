@@ -1,9 +1,28 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Locator, type Page, type Route } from '@playwright/test';
-import { actionsFooter, openActionsDialog } from './actions-dialog-helper';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { test } from './server-fixture';
+import {
+  installFakeStream as installOnPlaywright,
+  pushStream as pushOnPlaywright,
+} from '../../../../tests/fake-stream-helper';
+import { beforeOpening, board, forgeHealth } from './moved-spec-server';
+import {
+  AxeBuilder,
+  expect,
+  type Locator,
+  onHarness,
+  openActionsDialog,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+
+// Moved whole from tests/conflict-row-warning-only.spec.ts (#5931):
+// the real Pull requests page is mounted over a stand-in server.
+
+test.beforeEach(({ page }) => beforeOpening(page));
+
+const installFakeStream = onHarness(installOnPlaywright);
+const pushStream = onHarness(pushOnPlaywright);
+// tests/actions-dialog-helper.ts, which imports Playwright.
+const actionsFooter = (dialog: Locator) => dialog.locator('.details-footer');
 
 // A confirmed conflict draws its warning and nothing it contradicts: no locked
 // Merge, no locked Update branch, no Out of date chip. An unconfirmed Forgejo
@@ -35,19 +54,16 @@ function pr(number: number, overrides: Record<string, unknown> = {}) {
 async function open(
   page: Page,
   width: number,
-  prs: unknown[],
+  prs: object[],
   path = '/pull-requests.html',
 ) {
   await page.setViewportSize({ width, height: 900 });
-  await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
-    route.abort(),
-  );
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify(
-        dashboardBody({
+        board({
           generatedAt: new Date().toISOString(),
           forges: [forgeHealth('forgejo')],
           pullRequests: prs,
@@ -245,51 +261,29 @@ test.describe('a Merge in progress when a conflict appears', () => {
   const lockedMerge = (r: Locator) =>
     r.getByRole('button', { name: 'Merge', exact: true });
 
-  // The live stream, held open until `push` is called, then carrying a
-  // snapshot with the conflict. `held` resolves once the page is listening.
-  async function conflictOnTheStream(page: Page) {
-    let push: () => void = () => {};
-    const gate = new Promise<void>((resolve) => {
-      push = resolve;
+  // The live stream, carrying a snapshot with the conflict once `push` is
+  // called. Installed before the page opens, so the page listens to it.
+  const snapshot = () =>
+    board({
+      generatedAt: new Date().toISOString(),
+      forges: [forgeHealth('forgejo')],
+      pullRequests: [conflicted()],
+      issues: [],
+      repos: [],
+      hiddenDrafts: 0,
     });
-    let listening: () => void = () => {};
-    const held = new Promise<void>((resolve) => {
-      listening = resolve;
-    });
-    let served = false;
-    await page.route('**/api/v1/dashboard/stream*', async (route: Route) => {
-      if (served) {
-        return route.fulfill({ status: 404, json: { error: 'done' } });
-      }
-      listening();
-      await gate;
-      served = true;
-      const snapshot = dashboardBody({
-        generatedAt: new Date().toISOString(),
-        forges: [forgeHealth('forgejo')],
-        pullRequests: [conflicted()],
-        issues: [],
-        repos: [],
-        hiddenDrafts: 0,
-      });
-      return route.fulfill({
-        status: 200,
-        contentType: 'text/event-stream',
-        body: `data: ${JSON.stringify(snapshot)}\n\n`,
-      });
-    });
-    return { held, push };
-  }
+  const conflictOnTheStream = (page: Page) => () =>
+    pushStream(page, snapshot());
 
   for (const width of [360, 390, 1280]) {
     test(`AC1: a confirming Merge keeps its row action when a conflict appears at ${width}px`, async ({
       page,
     }) => {
+      await installFakeStream(page);
       await open(page, width, [mergeable()]);
-      const stream = await conflictOnTheStream(page);
+      const push = conflictOnTheStream(page);
       const r = row(page, 'Conflict arrives');
       const dialog = await openActionsDialog(r);
-      await stream.held;
       await actionsFooter(dialog)
         .getByRole('button', { name: 'Merge', exact: true })
         .click();
@@ -297,7 +291,7 @@ test.describe('a Merge in progress when a conflict appears', () => {
         r.getByRole('button', { name: 'Confirm merge?' }),
       ).toBeVisible();
 
-      stream.push();
+      await push();
 
       // The chip first: an absence check passes on a row that has not painted.
       await expect(r.locator('.merge-pill.conflicting')).toHaveText('Conflict');
@@ -309,12 +303,17 @@ test.describe('a Merge in progress when a conflict appears', () => {
     test(`AC2: a running Merge keeps its Merging state and row action until the request settles at ${width}px`, async ({
       page,
     }) => {
+      await installFakeStream(page);
       await open(page, width, [mergeable()]);
-      const stream = await conflictOnTheStream(page);
+      const push = conflictOnTheStream(page);
       let release: () => void = () => {};
       const settle = new Promise<void>((resolve) => {
         release = resolve;
       });
+      // The page asks again once the merge answers.
+      await page.route('**/api/v1/dashboard/refresh', (route: Route) =>
+        route.fulfill({ json: snapshot() }),
+      );
       await page.route(
         '**/api/v1/pull-requests/merge',
         async (route: Route) => {
@@ -324,13 +323,12 @@ test.describe('a Merge in progress when a conflict appears', () => {
       );
       const r = row(page, 'Conflict arrives');
       const dialog = await openActionsDialog(r);
-      await stream.held;
       const footer = actionsFooter(dialog);
       await footer.getByRole('button', { name: 'Merge', exact: true }).click();
       await footer.getByRole('button', { name: 'Confirm merge?' }).click();
       await expect(r.locator('.wait-chip-label')).toHaveText('Merging');
 
-      stream.push();
+      await push();
 
       // The chip first: an absence check passes on a row that has not painted.
       await expect(r.locator('.merge-pill.conflicting')).toHaveText('Conflict');

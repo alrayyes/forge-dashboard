@@ -4,8 +4,8 @@ import {
   deploymentsTabCount,
   scheduledTabCount,
 } from './branch-tab-counts';
-import type { DeploymentBranch } from './deployments/deployments';
-import type { ScheduledRow } from './scheduled-runs/scheduled-runs';
+import type { DeploymentBranch } from './features/deployments/index.js';
+import type { ScheduledRow } from './features/scheduled-runs/index.js';
 
 const row = (
   status: string | null,

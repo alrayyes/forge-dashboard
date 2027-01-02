@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import {
   DEFAULT_DEPLOYMENT_FILTER,
   deploymentFilterFrom,
-} from '../deployments/deployments.js';
+} from '../features/deployments/index.js';
 import { narrowedDeployments } from './deployments-narrow.js';
 
 const row = { forge: 'github', fullName: 'demo/widgets' };

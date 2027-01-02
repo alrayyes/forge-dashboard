@@ -2,7 +2,7 @@
   import { defineMeta } from "@storybook/sveltekit";
   import axe from "axe-core";
   import { expect, fn, userEvent, within } from "storybook/test";
-  import { createTitleHover } from "#lib/title-hover.js";
+  import { createTitleHover } from "#lib/ui/title-hover.js";
   import TitleAndLabels from "./TitleAndLabels.svelte";
 
   // A row's labels (#5890): two outlined chips with the forge's colour as a dot,

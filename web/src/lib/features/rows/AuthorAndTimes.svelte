@@ -13,7 +13,7 @@ between it and its neighbours: it would become text there.
   import { profileHref } from "#lib/profile-link.js";
   import { type Range, sliceMarks } from "#lib/search-marks.js";
   import { formatTime } from "#lib/time.svelte.js";
-  import type { TitleHover } from "#lib/title-hover.js";
+  import type { TitleHover } from "#lib/ui/title-hover.js";
   import ActivityDate from "#lib/ui/ActivityDate.svelte";
   import Marked from "#lib/ui/Marked.svelte";
   import {

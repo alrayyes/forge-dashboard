@@ -8,7 +8,7 @@ would become text there.
 <script lang="ts">
   import { avatarSrc, noteImageFailed } from "#lib/avatar.js";
   import type { FilterableItem } from "#lib/filters.js";
-  import type { TitleHover } from "#lib/title-hover.js";
+  import type { TitleHover } from "#lib/ui/title-hover.js";
   import { dragGuard } from "#lib/ui/drag-guard.js";
   import ForgeBadge from "#lib/ui/ForgeBadge.svelte";
   import ForgeMark from "#lib/ForgeMark.svelte";

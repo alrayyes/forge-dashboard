@@ -1,8 +1,8 @@
 import axe from 'axe-core';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
-import { createTitleHover } from '#lib/title-hover.js';
 import { ciPillModel } from '#lib/ui/ci-pill-model.js';
+import { createTitleHover } from '#lib/ui/title-hover.js';
 import {
   armedRowChip,
   autoMergeChip,
