@@ -8,7 +8,7 @@ board draws the saved state when the write has landed. The widget is the shared
 `Switch`, and the details dialog draws the same setting (#6817).
 -->
 <script lang="ts">
-  import type { AutoUpdateOffer } from "#lib/offers.js";
+  import type { AutoUpdateOffer } from "#lib/data/offers.js";
   import Switch from "#lib/ui/Switch.svelte";
 
   let { offer }: { offer: AutoUpdateOffer } = $props();

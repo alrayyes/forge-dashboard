@@ -10,7 +10,7 @@ stays focusable throughout. It is always outlined: it sits beside the control
 that finishes the job, and keeps that look where it stands alone (#8472).
 -->
 <script lang="ts">
-  import type { UpdateBranchOffer } from "#lib/offers.js";
+  import type { UpdateBranchOffer } from "#lib/data/offers.js";
   import LockedReason from "./LockedReason.svelte";
 
   const fallbackId = $props.id();

@@ -5,7 +5,7 @@ import {
   registerForgeCapabilities,
   resetForgeCapabilities,
 } from '../../data/forges';
-import { ready, server } from '../../milestones-page-fixture';
+import { ready, server } from '../../data/milestones-page-fixture';
 import MilestonesPage from './MilestonesPage.svelte';
 
 // A group with nothing picked shows the value all its results share (#8585).

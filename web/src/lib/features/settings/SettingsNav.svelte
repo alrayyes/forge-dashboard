@@ -3,7 +3,7 @@
   import {
     SETTINGS_GROUPS,
     type SettingsGroupId,
-  } from "../../settings-groups.js";
+  } from "../../data/settings-groups.js";
 
   let {
     current,

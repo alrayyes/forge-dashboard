@@ -4,7 +4,7 @@ A line in a Rebase all or Rerun list: the forge badge, the pull request and,
 when it is left out, why.
 -->
 <script lang="ts">
-  import { bulkItemText } from "#lib/bulk-copy.js";
+  import { bulkItemText } from "#lib/data/bulk-copy.js";
   import ForgeBadge from "#lib/ForgeBadge.svelte";
   import type { UpdateAllRow } from "./UpdateAllDialog.svelte";
 

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
+import type { Check } from './data/pipeline-checks';
 import type { NavCounts } from './nav-counts.svelte';
 import { applyLiveCi, type CountedPullRequest } from './nav-counts-live';
-import type { Check } from './pipeline-checks';
 import { foldPullRequest, type PullRequestFold } from './pr-fold';
 import { pillParts } from './shell/nav-labels';
 import { ciPillModel } from './ui/ci-pill-model';

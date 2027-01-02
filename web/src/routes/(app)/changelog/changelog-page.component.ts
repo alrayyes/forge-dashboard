@@ -15,7 +15,7 @@ import Changelog from './+page.svelte';
 const renderer = vi.hoisted(() => ({
   before: (): Promise<void> => Promise.resolve(),
 }));
-vi.mock(import('#lib/markdown.js'), async (original) => {
+vi.mock(import('#lib/ui/markdown.js'), async (original) => {
   const real = await original();
   return {
     ...real,

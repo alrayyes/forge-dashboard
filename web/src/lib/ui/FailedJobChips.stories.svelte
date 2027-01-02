@@ -1,7 +1,7 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
   import axe from "axe-core";
-  import { textMarks } from "#lib/search-marks.js";
+  import { textMarks } from "#lib/ui/search-marks.js";
   import { expect, fn, userEvent, within } from "storybook/test";
   import FailedJobChips from "./FailedJobChips.svelte";
 

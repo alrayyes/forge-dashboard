@@ -9,7 +9,7 @@
 
 import type { BranchCounts } from './check-counts';
 import type { Retyped } from './data/api.js';
-import { type Check, checkState } from './pipeline-checks';
+import { type Check, checkState } from './data/pipeline-checks';
 
 // What a default branch's pill says. `none` is a branch with no job to fold.
 export type BranchStatus =

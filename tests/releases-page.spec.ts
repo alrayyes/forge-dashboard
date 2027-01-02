@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Route } from '@playwright/test';
-import { body as releasesBody } from '../web/src/lib/releases-fixture';
+import { body as releasesBody } from '../web/src/lib/data/releases-fixture';
 import { dashboardBody } from './dashboard-body-helper';
 import { forgeHealth } from './forge-health-helper';
 import { countFields, navCountsFor } from './nav-counts-helper';

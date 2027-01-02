@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { allowLeaving } from "#lib/settings-leave.js";
+  import { allowLeaving } from "#lib/data/settings-leave.js";
   import { tick } from "svelte";
   import type { Schema } from "#lib/data/api.js";
   import { suspendedLabel } from "./setup.js";

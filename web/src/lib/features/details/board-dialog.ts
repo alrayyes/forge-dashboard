@@ -11,12 +11,12 @@ import {
 } from '#lib/action-error.js';
 import type { ActionName } from '#lib/data/allowed-actions.js';
 import type { Loose } from '#lib/data/api.js';
+import { detailsCache, detailsKey } from '#lib/data/details-cache.js';
 import { forgeLabelOf } from '#lib/data/forges.js';
 import { DIALOG_ID_SCOPE, domSafeId, prKey } from '#lib/data/pull-key.js';
 import { rateLimitReasonText } from '#lib/data/rate-limit.js';
 import { goToSignIn } from '#lib/data/sign-in.js';
 import type { ClosedInDialog, PullRequestItem } from '#lib/data/wire.js';
-import { detailsCache, detailsKey } from '#lib/details-cache.js';
 import type {
   DetailsChrome,
   DetailsStatus,

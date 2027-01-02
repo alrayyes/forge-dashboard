@@ -7,7 +7,7 @@ let markOf = $state.raw<MarkOf>();
 let loading: Promise<void> | undefined;
 
 export function loadPackageMarks(): Promise<void> {
-  loading ??= import('../package-marks.js')
+  loading ??= import('./package-marks.js')
     .then(({ packageMarkOf }) => {
       markOf = packageMarkOf;
     })

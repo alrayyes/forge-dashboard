@@ -1,5 +1,5 @@
 import type { Schema } from '../../data/api';
-import { textMarks } from '../../search-marks';
+import { textMarks } from '../../ui/search-marks';
 
 // What the Milestones page does with the rows the server sends (#8259). The
 // server picks, orders and counts them (#8708). What a row says about itself,

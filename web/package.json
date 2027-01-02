@@ -4,7 +4,7 @@
   "private": true,
   "sideEffects": [
     "**/*.css",
-    "./src/lib/install-prompt.svelte.ts",
+    "./src/lib/data/install-prompt.svelte.ts",
     "./src/lib/data/forge-labels-fixture.ts",
     "./.storybook/**"
   ],

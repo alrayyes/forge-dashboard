@@ -73,6 +73,7 @@ const show = (
     saved?: Partial<DeploymentFilter>;
     onfilter?: (f: DeploymentFilter) => void;
     onretry?: () => void;
+    onchecks?: () => void;
   } = {},
 ) =>
   render(DeploymentsTab, {
@@ -84,6 +85,7 @@ const show = (
     forges: [{ forge: 'github' }],
     forgeKinds: [{ forge: 'github', deployments: true }],
     commitHash: CommitHash,
+    onchecks: props.onchecks,
   });
 
 const rows = () =>
@@ -123,6 +125,49 @@ test('opens the forge where there is no run', async () => {
   await expect
     .element(page.getByRole('link', { name: /^Open on github/i }))
     .toHaveAttribute('href', 'https://example.com/example-org/shop-api');
+});
+
+// The pill's dialog links to the run, so the row leaves its own link out.
+const made = (over: Record<string, unknown>): DeploymentBranch[] => [
+  {
+    ...branches[0]!,
+    environments: {
+      total: 1,
+      historyComplete: true,
+      items: [
+        {
+          name: 'production',
+          behind: 0,
+          live: dep(over),
+          finished: { ...dep(over), state: 'success' },
+        },
+      ],
+    },
+  },
+];
+const runUrl = 'https://example.com/run/7';
+const action = () => document.querySelector<HTMLAnchorElement>('.dep-act a');
+
+test('drops Open run where the pill opens the run', async () => {
+  show({ branches: made({ runId: 7, runUrl }), onchecks: () => {} });
+  await expect.element(rows().first()).toBeVisible();
+  expect(document.querySelector('.ci-slot button')).not.toBeNull();
+  expect(action()).toBeNull();
+});
+
+test.each([
+  ['the pill opens nothing', { runUrl }, () => {}, runUrl],
+  ['nothing can open the dialog', { runId: 7, runUrl }, undefined, runUrl],
+  [
+    'the run has no address',
+    { runId: 7 },
+    () => {},
+    'https://example.com/example-org/shop-api',
+  ],
+])('keeps the row’s link where %s', async (_, over, onchecks, href) => {
+  show({ branches: made(over), onchecks });
+  await expect.element(rows().first()).toBeVisible();
+  expect(action()?.href).toBe(href);
 });
 
 test('offers only the statuses with rows, and filters by one', async () => {
@@ -321,4 +366,122 @@ test('has no accessibility violations', async () => {
     rules: { region: { enabled: false } },
   });
   expect(found.violations).toEqual([]);
+});
+
+// What a pointer at the middle of `el` would press.
+const pressed = (el: Element) => {
+  el.scrollIntoView({ block: 'center' });
+  const box = el.getBoundingClientRect();
+  return document.elementFromPoint(
+    box.left + box.width / 2,
+    box.top + box.height / 2,
+  );
+};
+const showOpenable = async (run: object = { runId: 7, runUrl }) => {
+  await show({
+    branches: made({
+      ...run,
+      tag: 'v2.5.0',
+      address: 'https://api.shop.example',
+    }),
+    onchecks: () => {},
+  });
+  await expect.element(rows().first()).toBeVisible();
+  const row = document.querySelector<HTMLElement>('li.mb-row')!;
+  const name = row.querySelector<HTMLButtonElement>('.dep-env')!;
+  return { row, name };
+};
+
+test.each([390, 768, 1280])(
+  'a press on an empty part of a row is a press on its name, %ipx',
+  async (width) => {
+    await page.viewport(width, 800);
+    const { row, name } = await showOpenable();
+
+    for (const part of ['.ref-chip', '.dep-actor', '.dep-avatar']) {
+      expect(pressed(row.querySelector(part)!), part).toBe(name);
+    }
+    expect(row.hasAttribute('tabindex')).toBe(false);
+  },
+);
+
+test.each(
+  [390, 768, 1280].flatMap((width) => [
+    {
+      width,
+      has: 'a run',
+      run: { runId: 7, runUrl },
+      parts: ['.mb-repo', '.dep-address', '.ci-slot button', '.when-tip-host'],
+    },
+    // With no run id the pill opens nothing, so the row keeps its link.
+    {
+      width,
+      has: 'a row link',
+      run: { runUrl },
+      parts: ['.mb-repo', '.dep-address', '.when-tip-host', '.dep-act a'],
+    },
+  ]),
+)(
+  'a row’s other controls keep their own press, $has, $width px',
+  async ({ width, run, parts }) => {
+    await page.viewport(width, 800);
+    const { row } = await showOpenable(run);
+
+    for (const part of parts) {
+      const control = row.querySelector(part);
+      expect(control, part).not.toBeNull();
+      expect(control!.contains(pressed(control!)), part).toBe(true);
+    }
+  },
+);
+
+test('a click away from the name opens history, and focus returns to the name', async () => {
+  const spy = vi
+    .spyOn(window, 'fetch')
+    .mockResolvedValue(
+      new Response(
+        JSON.stringify({ environment: 'production', more: false, items: [] }),
+      ),
+    );
+  await show();
+  const row = rows().first();
+  await expect.element(row).toBeVisible();
+  const box = row.element().getBoundingClientRect();
+  await row.click({ position: { x: box.width / 2, y: box.height - 4 } });
+  const history = page.getByRole('dialog', {
+    name: 'Deployments to production',
+  });
+  await expect.element(history).toBeVisible();
+  await userEvent.keyboard('{Escape}');
+  await expect.element(history).not.toBeInTheDocument();
+  expect(document.activeElement?.className).toContain('dep-env');
+  spy.mockRestore();
+});
+
+test.each([
+  ['a drag across a row does not open its history', 40, false],
+  ['a press that barely moves opens it', 3, true],
+])('%s', async (_, moved, opens) => {
+  const spy = vi
+    .spyOn(window, 'fetch')
+    .mockImplementation(
+      async () =>
+        new Response(
+          JSON.stringify({ environment: 'production', more: false, items: [] }),
+        ),
+    );
+  await show();
+  await expect.element(rows().first()).toBeVisible();
+  const name = document.querySelector<HTMLButtonElement>('.dep-env')!;
+  const at = (type: string, clientX: number) =>
+    name.dispatchEvent(
+      new MouseEvent(type, { bubbles: true, clientX, detail: 1 }),
+    );
+
+  at('pointerdown', 0);
+  at('click', moved);
+  await new Promise((r) => setTimeout(r, 100));
+
+  expect(document.querySelector('dialog[open]') !== null).toBe(opens);
+  spy.mockRestore();
 });

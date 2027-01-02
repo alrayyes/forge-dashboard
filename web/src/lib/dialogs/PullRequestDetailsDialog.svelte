@@ -1,6 +1,6 @@
 <script module lang="ts">
   import type { ItemReference } from "../issue-references";
-  import type { RelatedBandData } from "../related-band";
+  import type { RelatedBandData } from "../ui/related-band";
   import { goToSignIn } from "#lib/data/sign-in.js";
   import type { Waiting } from "#lib/data/outside-contributor.js";
 
@@ -87,7 +87,7 @@
   // GET /api/v1/pull-requests/details or GET /api/v1/issues/details, fetched when
   // the dialog opens and never as part of the snapshot. Dashboard.svelte calls
   // open() from a row's trigger and holds nothing else of this dialog's state.
-  import type { DialogAutoMergeOffer } from "#lib/offers.js";
+  import type { DialogAutoMergeOffer } from "#lib/data/offers.js";
   import type { StateMenu } from "#lib/issue-dialog-actions.js";
   import type { ActionsMenu } from "#lib/ui/actions-menu-types.js";
   import { AutoMergeButton } from "#lib/features/rows/index.js";
@@ -109,19 +109,19 @@
   } from "#lib/features/details/index.js";
   import { flushSync, onDestroy, tick } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
-  import { createDwell } from "#lib/reference-dwell.js";
+  import { createDwell } from "#lib/data/reference-dwell.js";
   import { syncScrollRegion } from "#lib/ui/scroll-region.js";
   import { forgeLabelOf } from "#lib/data/forges.js";
   import LoadFailureActions from "#lib/LoadFailureActions.svelte";
-  import { imageSourceFor } from "#lib/image-source.js";
+  import { imageSourceFor } from "#lib/ui/image-source.js";
   import {
     SHIPPED_OPEN,
     type ShippedOpenRequest,
     type ShippedRelease,
     shippedModel,
-  } from "#lib/shipped-in.js";
+  } from "#lib/ui/shipped-in.js";
   import { focusFirstDrawn } from "#lib/ui/dom.js";
-  import { renderMarkdown } from "#lib/markdown.js";
+  import { renderMarkdown } from "#lib/ui/markdown.js";
   import {
     type ClickedReference,
     referenceAt,
@@ -131,8 +131,8 @@
     detailsCache,
     detailsKey,
     type DetailsRef,
-  } from "#lib/details-cache.js";
-  import { repoUrlOf } from "#lib/repo-url.js";
+  } from "#lib/data/details-cache.js";
+  import { repoUrlOf } from "#lib/ui/repo-url.js";
   import { rateLimitResetText } from "#lib/data/rate-limit.js";
   import { retryRestartRead } from "#lib/data/read-retry.js";
   import { UPDATING_MESSAGE } from "#lib/data/updating.js";

@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { textMarks } from "#lib/search-marks.js";
+  import { textMarks } from "#lib/ui/search-marks.js";
   import Marked from "./Marked.svelte";
 
   // What a search matched, inside <mark> (#8468). The flash after a typing

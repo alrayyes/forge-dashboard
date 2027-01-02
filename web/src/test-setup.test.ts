@@ -14,6 +14,7 @@ import {
   registerForgeCapabilities,
   resetForgeCapabilities,
 } from './lib/data/forges';
+import { allowLeaving, leaveAllowed } from './lib/data/settings-leave';
 import { goToSignIn, signOut } from './lib/data/sign-in';
 import {
   hasTouched,
@@ -22,7 +23,6 @@ import {
   type SharedFilterState,
   touchKey,
 } from './lib/filters';
-import { allowLeaving, leaveAllowed } from './lib/settings-leave';
 import { resetFilterState } from './test-setup';
 
 // A test that leaves filter state behind fails another one under some random

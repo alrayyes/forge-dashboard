@@ -87,7 +87,7 @@ func TestClaimOfRow(t *testing.T) {
 	})
 }
 
-// The web's rowClaim (web/src/lib/row-claim.ts) says the same words for a
+// The web's rowClaim (web/src/lib/data/row-claim.ts) says the same words for a
 // carried-over row with no since-time; its test pins the same sentence.
 const carriedOverWords = "Showing data. The forge isn't answering yet, so this may be an earlier answer, and no action can run until it does."
 

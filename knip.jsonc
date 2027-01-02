@@ -9,7 +9,7 @@
 		"web/src/lib/features/filters/index.ts": ["exports", "types"],
 		"web/src/lib/features/filters/matching.ts": ["exports", "types"],
 		"web/src/lib/features/filters/offers.ts": ["exports", "types"],
-		"web/src/lib/stacks.ts": ["exports", "types"]
+		"web/src/lib/data/stacks.ts": ["exports", "types"]
 	},
 	"workspaces": {
 		"web": {

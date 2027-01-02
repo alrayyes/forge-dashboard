@@ -131,6 +131,12 @@ the live control and what it knows of each forge's health.
       });
   }
 
+  // Leaves out a link to the run the pill's dialog already links to.
+  const unless = <T extends { href: string }>(
+    link: T | null,
+    inDialog: string | null,
+  ) => (link && link.href !== inDialog ? link : null);
+
   // Follows what is saved, and takes the person's own choice until it changes.
   let filter = $derived(saved);
   function change(next: Partial<ScheduleFilter>) {
@@ -514,13 +520,19 @@ the live control and what it knows of each forge's health.
             {const offer = $derived(rerunOffer.offer)}
             {const cannot = $derived(rerunOffer.cannot)}
             {const runHref = $derived(httpHref(row.lastRun?.url ?? ""))}
+            {const open = $derived(checksOpener(row))}
+            {const inDialog = $derived(open ? runHref : null)}
             {const link = $derived(
-              (cannot || attempt.failure?.blocked) && runHref
-                ? { word: "Open run", href: runHref }
-                : runLink(row),
+              unless(
+                (cannot || attempt.failure?.blocked) && runHref
+                  ? { word: "Open run", href: runHref }
+                  : runLink(row),
+                inDialog,
+              ),
             )}
+            {const ownLink = $derived(unless(runLink(row), inDialog))}
             {const linked = $derived([
-              row.runByHand && !row.runByHand.available ? runLink(row) : null,
+              row.runByHand && !row.runByHand.available ? ownLink : null,
               !offer && (!row.runByHand || cannot || attempt.failure?.blocked)
                 ? link
                 : null,
@@ -670,7 +682,7 @@ the live control and what it knows of each forge's health.
                 </div>
               </dl>
               <div class="ci-slot mb-status">
-                <CiPill model={pillOf(row)} onopen={checksOpener(row)} />
+                <CiPill model={pillOf(row)} onopen={open} />
               </div>
               <div class="sched-act">
                 {#if row.runByHand?.available}
@@ -692,7 +704,7 @@ the live control and what it knows of each forge's health.
                     <span class="sr-only">{row.name} in {row.fullName}</span>
                   </button>
                 {:else if row.runByHand}
-                  {@render outlined(row, runLink(row))}
+                  {@render outlined(row, ownLink)}
                 {/if}
                 {#if offer}
                   <button
@@ -712,8 +724,9 @@ the live control and what it knows of each forge's health.
                 {:else if !row.runByHand || cannot || attempt.failure?.blocked}
                   {@render outlined(row, link)}
                 {/if}
-                <!-- The last run, where no button above already opens it. -->
-                {#if runHref && !linked.some((l) => l?.href === runHref)}
+                <!-- The last run, where neither the pill's dialog nor a button
+                     above already opens it. -->
+                {#if runHref && !inDialog && !linked.some((l) => l?.href === runHref)}
                   <a
                     class="sched-open"
                     href={runHref}

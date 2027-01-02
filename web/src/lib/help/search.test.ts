@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { markSegments } from '../search-marks';
+import { markSegments } from '../ui/search-marks';
 import { docsIndex } from './docs';
 import { USER_DOCS } from './docs-list';
 import { createSearch, highlight, type Marks, searchRecords } from './search';

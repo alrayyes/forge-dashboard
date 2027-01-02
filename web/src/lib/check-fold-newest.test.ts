@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import fixture from '../../../internal/dashboard/testdata/newest_runs.json';
 import { foldNewestRuns, newestRuns } from './check-fold';
-import type { Check } from './pipeline-checks';
+import type { Check } from './data/pipeline-checks';
 
 // The rule's cases live in one file the Go tests read too
 // (internal/dashboard/testdata/newest_runs.json), so the server and the page

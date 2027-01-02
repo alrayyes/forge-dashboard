@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
-import { imageSourceFor } from '../../image-source';
-import { renderMarkdown } from '../../markdown';
+import { imageSourceFor } from '../../ui/image-source';
+import { renderMarkdown } from '../../ui/markdown';
 import { imageFallback } from './image-fallback';
 
 // Issue 5240.

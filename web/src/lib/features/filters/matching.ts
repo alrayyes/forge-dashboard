@@ -13,7 +13,7 @@ import {
   matchesRefs,
 } from '../../data/row-matching.js';
 import { carriesAny, labelKey, parsePick } from '../../label-filter.js';
-import { hasText, numberTerm } from '../../search-marks.js';
+import { hasText, numberTerm } from '../../ui/search-marks.js';
 import { carriesMilestone } from './milestone-pick.js';
 import { matchesNeeds } from './needs.js';
 

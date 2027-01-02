@@ -16,8 +16,8 @@ listed and the ones unticked; Cancel and Escape ask for nothing.
 
 <script lang="ts" generics="Row extends UpdateAllRow">
   import { flushSync } from "svelte";
-  import { pageSwitchLabel } from "#lib/auto-update.js";
-  import { bulkConfirmTitle } from "#lib/bulk-copy.js";
+  import { pageSwitchLabel } from "#lib/data/auto-update.js";
+  import { bulkConfirmTitle } from "#lib/data/bulk-copy.js";
   import { forgeLabelOf } from "#lib/data/forges.js";
   import ForgeBadge from "#lib/ForgeBadge.svelte";
   import type { KeepOffer } from "./bulk-actions.js";

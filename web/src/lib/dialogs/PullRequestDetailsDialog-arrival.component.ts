@@ -2,7 +2,7 @@ import { afterEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { type LinkedPullRequest, linkedFold } from '../linked-pull-requests';
-import { relatedBandData } from '../related-band';
+import { relatedBandData } from '../ui/related-band';
 import PullRequestDetailsDialog, {
   type ItemTarget,
 } from './PullRequestDetailsDialog.svelte';

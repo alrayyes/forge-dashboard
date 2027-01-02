@@ -1,7 +1,7 @@
 import { dashboardBody } from '../../../../tests/dashboard-body-helper';
 import { fullPullRequest } from '../../../../tests/full-rows-helper';
 import generated from '../../../../tests/generated/forge-capabilities.json';
-import { fullDashboard } from '../pull-dashboard-fixture';
+import { fullDashboard } from '../data/pull-dashboard-fixture';
 import {
   AxeBuilder,
   expect,

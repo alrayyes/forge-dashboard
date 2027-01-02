@@ -19,7 +19,7 @@ import {
   LIST,
   ready,
   server,
-} from '../../lib/milestones-page-fixture';
+} from '../../lib/data/milestones-page-fixture';
 import Branches from './+page.svelte';
 import Insights from './insights/+page.svelte';
 

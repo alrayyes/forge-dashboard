@@ -11,7 +11,7 @@ import {
 import type { Retyped } from '../../data/api.js';
 import { forgeIds } from '../../data/forges';
 import { filterBarOffered, offerForges, searchOffered } from '../../filters';
-import { textMarks } from '../../search-marks.js';
+import { textMarks } from '../../ui/search-marks.js';
 
 export type RepoRow = Retyped<
   'RepoStatus',

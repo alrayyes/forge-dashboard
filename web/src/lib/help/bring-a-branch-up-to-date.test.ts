@@ -2,8 +2,8 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEPENDABOT_ACTION_LABELS } from '#lib/dependabot-action.js';
-import { rowState } from '#lib/row-state.js';
+import { DEPENDABOT_ACTION_LABELS } from '#lib/data/dependabot-action.js';
+import { rowState } from '#lib/data/row-state.js';
 import { settledChip, waitChip } from '#lib/wait-chip.js';
 import { replacementsFor, USER_DOCS } from './docs-list';
 

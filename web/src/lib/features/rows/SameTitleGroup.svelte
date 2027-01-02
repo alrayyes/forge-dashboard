@@ -8,7 +8,7 @@ stack group's look, without the steps. The button only asks: it sends
 -->
 <script lang="ts" module>
   import type { SnapshotCi } from "#lib/effective-ci.js";
-  import type { MergeOffer } from "#lib/offers.js";
+  import type { MergeOffer } from "#lib/data/offers.js";
   import type { CiPillDraw } from "#lib/ui/ci-pill-model.js";
 
   export type SameTitleMember = {

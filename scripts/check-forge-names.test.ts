@@ -164,7 +164,7 @@ test("the project's own links pass, and no other link does", () => {
 });
 
 test('a line exception covers its pattern only, in its file only', () => {
-  const file = 'web/src/lib/settings-groups.ts';
+  const file = 'web/src/lib/data/settings-groups.ts';
   expect(linesOf(file, "'github-token': 'connections',")).toEqual([]);
   expect(linesOf(file, "if (f === 'github') x();")).toEqual([1]);
   expect(linesOf('web/src/lib/a.ts', "'github-token': 'x',")).toEqual([1]);

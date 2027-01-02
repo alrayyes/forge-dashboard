@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
+import type { Check } from './data/pipeline-checks.js';
 import { prKey } from './data/pull-key.js';
+import { rowClaim } from './data/row-claim.js';
 import type { PullRequestItem } from './data/wire.js';
 import { createPullChecks } from './features/pipeline/index.js';
 import { createRowChips } from './features/rows/index.js';
@@ -9,9 +11,7 @@ import {
   branchPillModel,
   branchRowModel,
 } from './main-branches.js';
-import type { Check } from './pipeline-checks.js';
 import { foldPullRequest, parseRunAwaitingApproval } from './pr-fold.js';
-import { rowClaim } from './row-claim.js';
 import type { CiPillModel } from './ui/ci-pill-model.js';
 
 // The pipeline dialog's header draws the pill its row draws, read from the jobs

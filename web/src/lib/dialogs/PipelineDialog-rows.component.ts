@@ -4,7 +4,7 @@ import { render } from 'vitest-browser-svelte';
 import { factsOf } from '../../../../tests/check-facts';
 import { checkLinkName } from '../../../../tests/check-link-name-helper';
 import { mockFeed } from '../../../.storybook/mock-feed';
-import type { Check } from '../pipeline-checks';
+import type { Check } from '../data/pipeline-checks';
 import { dialogAxe } from './dialog-axe';
 import PipelineDialog from './PipelineDialog.svelte';
 

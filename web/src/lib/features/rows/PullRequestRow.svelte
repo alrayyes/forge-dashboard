@@ -10,7 +10,7 @@
   import { domSafeId } from "#lib/data/pull-key.js";
   import ItemPills from "#lib/ui/ItemPills.svelte";
   import ShippedPill from "#lib/ui/ShippedPill.svelte";
-  import { type ShippedRelease, shippedModel } from "#lib/shipped-in.js";
+  import { type ShippedRelease, shippedModel } from "#lib/ui/shipped-in.js";
   import type { PillRow } from "#lib/ui/pill-model.js";
   import AuthorAndTimes from "./AuthorAndTimes.svelte";
   import ReleaseDetails from "./ReleaseDetails.svelte";
@@ -18,7 +18,7 @@
   import { commentCount } from "#lib/ui/review-pill-tip.js";
   import MilestoneChip from "#lib/ui/MilestoneChip.svelte";
   import type { MilestoneCounts } from "#lib/ui/milestone-counts.js";
-  import NeedsYouChip from "#lib/NeedsYouChip.svelte";
+  import NeedsYouChip from "#lib/ui/NeedsYouChip.svelte";
   import { forgeNotices } from "#lib/forge-notices.svelte.js";
   import OutsideContributorChip from "#lib/OutsideContributorChip.svelte";
   import RepositoryCell from "./RepositoryCell.svelte";

@@ -4,7 +4,7 @@
   // its own row, so the dialog has no separate "Waiting for CI" block. The
   // Auto-update row is drawn by the page and put in the host below.
   import type { Snippet } from "svelte";
-  import type { DialogAutoMergeOffer } from "#lib/offers.js";
+  import type { DialogAutoMergeOffer } from "#lib/data/offers.js";
 
   let {
     autoMerge,

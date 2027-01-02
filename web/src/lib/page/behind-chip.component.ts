@@ -9,7 +9,7 @@ import {
 import capabilities from '../../../../tests/generated/forge-capabilities.json';
 import navTable from '../../../../tests/generated/nav-counts.json';
 import '../../style.css';
-import { fullDashboard } from '../pull-dashboard-fixture';
+import { fullDashboard } from '../data/pull-dashboard-fixture';
 import {
   AxeBuilder,
   expect,

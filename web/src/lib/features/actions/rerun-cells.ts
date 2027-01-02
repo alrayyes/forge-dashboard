@@ -3,10 +3,10 @@
 // map, the lock and the request; what this decides is which button a row
 // gets, with which words, and when a hold has run out.
 import { findAction } from '#lib/data/allowed-actions.js';
+import type { LockInfo } from '#lib/data/lock-info.js';
 import { domSafeId, prKey } from '#lib/data/pull-key.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
 import { effectiveCiOf } from '#lib/live-folds.js';
-import type { LockInfo } from '#lib/lock-info.js';
 import { buttonEl, isPending, markPending } from '#lib/ui/dom.js';
 import { readOnlyBecauseRateLimited } from './row-state.js';
 

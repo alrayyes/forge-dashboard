@@ -10,7 +10,8 @@ After **Yes, approve run**, those rows read **Approved** and stay where they are
 under the **Waiting for approval** filter too, until the run gets further.
 Reload the page before then and they read **Waiting**.
 
-Without **Approve**, the row keeps **Open run** and says why:
+Without **Approve**, the row says why, and its status still opens
+[its checks](open-a-deployments-checks.md):
 
 - **You're not one of its reviewers.** Ask one of them, or add yourself in the
   environment's protection rules on GitHub.

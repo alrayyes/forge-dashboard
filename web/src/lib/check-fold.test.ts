@@ -1,8 +1,8 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { factsOf } from './check-facts-fixture';
 import { type BranchStatus, foldBranch } from './check-fold';
-import type { Check } from './pipeline-checks';
+import { factsOf } from './data/check-facts-fixture';
+import type { Check } from './data/pipeline-checks';
 
 // The states the Go fold tests name their runs by (success, failure,
 // cancelled, skipped, running, waiting), as the facts the server sends.

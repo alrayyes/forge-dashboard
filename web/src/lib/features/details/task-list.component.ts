@@ -2,7 +2,7 @@ import axe from 'axe-core';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, test } from 'vitest';
 import { cdp, page } from 'vitest/browser';
-import { renderMarkdown } from '#lib/markdown.js';
+import { renderMarkdown } from '#lib/ui/markdown.js';
 import DetailsMarkdown from './DetailsMarkdown.svelte';
 
 // Task list items in the details pop-up show as read-only checkboxes (#1655).

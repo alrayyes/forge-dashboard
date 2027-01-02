@@ -2,6 +2,7 @@ import { createRawSnippet, mount, unmount } from 'svelte';
 import { beforeEach, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { firstRefresh } from '#lib/data/first-refresh.svelte.js';
+import { body as releasesBody } from '#lib/data/releases-fixture.js';
 import { clearNavCounts } from '#lib/nav-counts.svelte.js';
 import {
   expect,
@@ -9,7 +10,6 @@ import {
   type Route,
   test,
 } from '#lib/page/pipeline-run-output-harness.js';
-import { body as releasesBody } from '#lib/releases-fixture.js';
 import capabilities from '../../../../tests/generated/forge-capabilities.json';
 import { settingsSummaryBody } from '../../../../tests/settings-body-helper';
 import Layout from './+layout.svelte';

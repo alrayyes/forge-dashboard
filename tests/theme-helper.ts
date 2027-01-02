@@ -8,7 +8,7 @@ import type { Page } from '@playwright/test';
 // settings.spec.ts exercises directly.
 //
 // Sets both the cookie and the server value, matching exactly what Settings'
-// own selectTheme() does (see #lib/theme.ts): a page reconciles the two on
+// own selectTheme() does (see #lib/ui/theme.ts): a page reconciles the two on
 // load and would otherwise silently revert a cookie-only change back to the
 // server's stale value.
 async function setTheme(page: Page, theme: string) {

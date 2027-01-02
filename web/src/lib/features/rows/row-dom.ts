@@ -1,11 +1,11 @@
-import type { LockInfo } from '#lib/lock-info.js';
+import type { LockInfo } from '#lib/data/lock-info.js';
 import type {
   CloseOffer,
   DependabotOffer,
   MergeOffer,
   RenovateOffer,
   UpdateBranchOffer,
-} from '#lib/offers.js';
+} from '#lib/data/offers.js';
 import { retrySaidBefore } from './retry-said.js';
 
 // Whether the list is wide enough for the one-line row (#4502). The width
