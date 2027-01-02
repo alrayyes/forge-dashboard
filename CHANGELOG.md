@@ -1,5 +1,12 @@
 # Changelog
 
+## [27.7.0](https://github.com/alrayyes/forge-dashboard/compare/v27.6.1...v27.7.0) (2027-01-02)
+
+
+### Features
+
+* **api:** read a scheduled workflow's runs ([#9453](https://github.com/alrayyes/forge-dashboard/issues/9453)) ([494720e](https://github.com/alrayyes/forge-dashboard/commit/494720e472400ab6d0d1d24b4fb52fcdce3718b3))
+
 ## [27.6.1](https://github.com/alrayyes/forge-dashboard/compare/v27.6.0...v27.6.1) (2027-01-02)
 
 
