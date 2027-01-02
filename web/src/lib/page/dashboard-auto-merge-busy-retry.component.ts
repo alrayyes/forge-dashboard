@@ -1,13 +1,21 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { fullDashboard, fullPullRequest } from './server-fields-helper';
-import { test } from './server-fixture';
+import { fullPullRequest } from '../../../../tests/full-rows-helper';
+import { beforeOpening, board, forgeHealth } from './moved-spec-server';
+import {
+  AxeBuilder,
+  expect,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
 
+// Moved whole from tests/auto-merge-busy-retry.spec.ts (#5931): the real Pull
+// requests page is mounted over a stand-in server.
+//
 // #6574: arming or cancelling auto-merge while the server is merging that pull
 // request answers 409 not_mergeable. The row says why and stays usable, so a
 // second press after the merge finished sends the request.
+
+test.beforeEach(({ page }) => beforeOpening(page));
 
 const now = new Date().toISOString();
 const BUSY =
@@ -63,16 +71,17 @@ async function serve(
     ...state,
   } as { ci: string });
   const answers: number[] = [];
-  await page.route('**/api/v1/dashboard/stream*', (r) => r.abort());
   for (const glob of ['**/api/v1/dashboard*', '**/api/v1/dashboard/refresh*'])
     await page.route(glob, (route: Route) =>
       route.fulfill({
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify(
-          dashboardBody({
-            ...fullDashboard([pr]),
+          board({
+            generatedAt: now,
             forges: [forgeHealth('forgejo')],
+            pullRequests: [pr],
+            issues: [],
           }),
         ),
       }),
