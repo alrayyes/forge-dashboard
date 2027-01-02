@@ -900,6 +900,12 @@ One ticket per group, each doing moves with its own mutation proof:
   `web/src/lib/page/dashboard-focusout-closers.component.ts`, on the harness
   of `pipeline-run-output-harness.ts`, with what they share in
   `moved-spec-server.ts`. The app's header is no longer around the page.
+- The move of two tests from `filter-held-pick-note` (part): the
+  300-character value and where focus goes after a Clear are in
+  `web/src/lib/features/filters/held-picks.component.ts`, on the note alone,
+  so the width check no longer runs inside a whole page. The other seven
+  tests stay in the spec. They read the saved copy back from the server, or
+  run axe over the page.
 
 ## Mocks match the spec
 
