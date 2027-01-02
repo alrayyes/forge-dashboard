@@ -185,3 +185,129 @@ test('a failed scheduled run can be hidden and goes when the server drops it', a
   await expect(card.getByRole('button', { name: '1 hidden' })).toHaveCount(0);
   await expect(card).not.toContainText('Scheduled run of');
 });
+
+// A schedule line draws its Scheduled runs row (#9440). Why a browser: the row's
+// parts are styled by this page's layout, which has to hold at phone, tablet and
+// desktop widths in both themes with nothing cut off. What each kind of line
+// says is a component test.
+const HOUR = 3_600_000;
+const at = (hours: number) => new Date(Date.now() + hours * HOUR).toISOString();
+const workflowUrl = (file: string) =>
+  `https://example.com/${REPO}/actions/workflows/${file}`;
+
+const scheduled = (workflow: string, name: string, over: object) => ({
+  forge: 'github',
+  fullName: REPO,
+  workflow,
+  name,
+  url: workflowUrl(workflow),
+  schedules: [{ cron: '0 3 * * *' }],
+  state: 'active',
+  dispatchable: true,
+  since: at(-500),
+  nextRunAt: at(11),
+  lastRunStatus: 'run',
+  lastRunReadAt: at(-1),
+  lastRun: {
+    id: 7,
+    status: 'success',
+    url: lastRunUrl,
+    commit: 'd98f3c2',
+    startedAt: at(-50),
+    finishedAt: at(-50),
+  },
+  failingSince: null,
+  missed: null,
+  rerun: null,
+  runByHand: { available: true },
+  lastRunByHand: null,
+  ...over,
+});
+
+const everyKind = {
+  ...failing,
+  missedSchedules: [
+    { ...missing.missedSchedules[0], runByHand: { available: true } },
+  ],
+  inactiveSchedules: [
+    {
+      workflow: 'cleanup.yml',
+      name: 'Clean up old artifacts',
+      url: workflowUrl('cleanup.yml'),
+      hideId: 'cleanup.yml',
+    },
+  ],
+};
+
+const workflows = [
+  scheduled('nightly.yml', 'Nightly build', {
+    lastRun: {
+      id: 2,
+      status: 'failure',
+      url: failing.scheduledFailures[0]?.url,
+      commit: 'd98f3c2',
+      startedAt: at(-2),
+      finishedAt: at(-2),
+    },
+    failingSince: at(-50),
+    rerun: { runId: 2, available: true },
+  }),
+  scheduled('backups.yml', 'Check the backups', {
+    missed: { lastRunAt: at(-50), firstDueAt: at(-26), dueCount: 1 },
+  }),
+  scheduled('cleanup.yml', 'Clean up old artifacts', {
+    state: 'disabledInactivity',
+    nextRunAt: null,
+    runByHand: null,
+  }),
+];
+
+test('schedule lines draw their row at every width in both themes', async ({
+  page,
+}) => {
+  await installFakeStream(page);
+  const json = (body: object) => ({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify(body),
+  });
+  await page.route('**/api/v1/main-branches', (route) =>
+    route.fulfill(json({ ...body(), branches: [everyKind] })),
+  );
+  await page.route('**/api/v1/scheduled-workflows', (route) =>
+    route.fulfill(json({ workflows, unread: [] })),
+  );
+  await page.route('**/api/v1/workflows?*', (route) =>
+    route.fulfill(
+      json({
+        canRun: true,
+        workflows: ['backups.yml', 'nightly.yml'].map((name) => ({
+          file: name,
+          name,
+          url: workflowUrl(name),
+          inputs: [],
+        })),
+      }),
+    ),
+  );
+  await page.goto('/needs-you.html');
+
+  const card = page.getByRole('region', { name: /Needs you/ });
+  const lines = card.getByRole('listitem').filter({ hasText: 'nightly.yml' });
+  await expect(lines).toContainText('Every day at 03:00 UTC');
+  await expect(card).toContainText('no next run while off');
+
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    for (const width of [390, 768, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+      const axe = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .analyze();
+      expect(axe.violations).toEqual([]);
+    }
+  }
+});

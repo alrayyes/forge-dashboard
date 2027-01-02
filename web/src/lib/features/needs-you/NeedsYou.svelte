@@ -6,6 +6,7 @@ say.
 -->
 <script lang="ts">
   import { onDestroy, onMount, tick, untrack } from "svelte";
+  import { httpHref } from "#lib/main-branches.js";
   import { CopyFlow } from "#lib/copy-flow.svelte.js";
   import { forgeLabelOf } from "#lib/data/forges.js";
   import { repoUrlOf } from "#lib/ui/repo-url.js";
@@ -35,7 +36,7 @@ say.
   } from "#lib/data/approvals.js";
   import FilterToggle from "#lib/ui/FilterToggle.svelte";
   import { missingSentence, type MissingList } from "./missing.js";
-  import type { Component } from "svelte";
+  import type { Component, ComponentProps } from "svelte";
   import type { ActionsMenuItem } from "#lib/ui/actions-menu-types.js";
   import {
     backIn,
@@ -75,10 +76,12 @@ say.
   } from "#lib/scheduled-hand-run.svelte.js";
   import {
     rerunScheduledRun,
+    scheduledRerunOffer,
     runSignature,
     scheduledRerunView,
   } from "#lib/scheduled-rerun.svelte.js";
   import { createMissedRunOffers } from "./missed-run-offers.svelte.js";
+  import type { ScheduleLine, ScheduleLines } from "./schedule-line-types.js";
   import type { CopyOutcome } from "#lib/run-log.js";
   import {
     effectiveZone,
@@ -109,6 +112,7 @@ say.
     scheduled = [],
     missed = [],
     inactive = [],
+    schedules,
     waitingRuns = () => 0,
     access = [],
     mirrors = [],
@@ -144,6 +148,8 @@ say.
     scheduled?: FailedScheduledRun[];
     missed?: MissedRun[];
     inactive?: InactiveSchedule[];
+    // The Scheduled runs row of a schedule line's workflow.
+    schedules?: ScheduleLines;
     // How many runs wait for a runner that has nothing else online.
     waitingRuns?: (runner: OfflineRunner) => number;
     access?: AccessChange[];
@@ -246,16 +252,37 @@ say.
     return `${due} ${last}${off}`;
   }
 
-  // The missed run whose "Run a workflow" drawer is open.
-  let running = $state.raw<MissedRun | null>(null);
-  // The drawer and its form are loaded when one is first asked for.
-  let RunDialog =
-    $state.raw<typeof import("#lib/RunScheduledDialog.svelte").default>();
-  async function openRun(run: MissedRun) {
-    RunDialog ??= (await import("#lib/RunScheduledDialog.svelte")).default;
-    running = run;
+  // The Scheduled runs row behind a line about a schedule, once it is read.
+  function scheduleOf(line: Line): ScheduleLine | undefined {
+    if (line.kind === "scheduled" || line.kind === "missed")
+      return schedules?.of(line.run);
+    if (line.kind === "inactive") return schedules?.of(line.schedule);
+    return undefined;
   }
-  function send(run: MissedRun, workflowName: string, ref: string) {
+  // The pill's dialog links the run, so a second link to it says nothing.
+  const inPill = (
+    schedule: ScheduleLine | undefined,
+    url: string | null | undefined,
+  ) => !!schedule?.checks && httpHref(url ?? "") === schedule.runHref;
+
+  // The row whose "Run a workflow" drawer is open.
+  type HandRun = Parameters<typeof markHandRunSending>[0];
+  let running = $state.raw<{
+    row: ComponentProps<RunDialogComponent>["row"] & HandRun;
+    ref: string;
+  } | null>(null);
+  type RunDialogComponent =
+    typeof import("#lib/RunScheduledDialog.svelte").default;
+  // The drawer and its form are loaded when one is first asked for.
+  let RunDialog = $state.raw<RunDialogComponent>();
+  async function openRun(row: NonNullable<typeof running>["row"], ref: string) {
+    RunDialog ??= (await import("#lib/RunScheduledDialog.svelte")).default;
+    running = { row, ref };
+  }
+  const branchOf = (of: { forge: string; fullName: string }) =>
+    branches.find((b) => b.forge === of.forge && b.fullName === of.fullName)
+      ?.branch ?? "";
+  function send(run: HandRun, workflowName: string, ref: string) {
     markHandRunSending(run);
     return (error: string | undefined, drawerOpen: boolean) => {
       // An open drawer says a refusal itself.
@@ -263,6 +290,7 @@ say.
       if (error) return;
       markHandRunStarted(run);
       spoken = acceptedText(forgeLabelOf(run.forge), workflowName, ref);
+      schedules?.reread();
     };
   }
 
@@ -270,7 +298,7 @@ say.
     scheduledRerunView(run, runSignature(run.url, run.at), tickingNow());
 
   const rerun = (run: FailedScheduledRun) =>
-    rerunScheduledRun(run, runSignature(run.url, run.at));
+    rerunScheduledRun(run, runSignature(run.url, run.at), schedules?.reread);
 
   // What a rerun has to say on the line: why it can't be asked, or how it went.
   function rerunWords(run: FailedScheduledRun): string {
@@ -1084,10 +1112,61 @@ say.
   </p>
 {/each}
 
+{#snippet handRun(
+  target: NonNullable<typeof running>["row"],
+  ref: string,
+  second: boolean,
+)}
+  {const starting = $derived(isHandRunSending(target))}
+  {const started = $derived(isHandRunStarted(target, tickingNow()))}
+  <button
+    type="button"
+    class={second
+      ? "needs-you-second"
+      : ["needs-you-rerun", { queued: started }]}
+    aria-disabled={starting || started || undefined}
+    onclick={() => starting || started || openRun(target, ref)}
+  >
+    {starting ? "Starting…" : started ? "Run started" : "Run workflow"}
+    <span class="sr-only">{target.name} in {target.fullName}</span>
+  </button>
+{/snippet}
+
+<!-- A missed row's last run can be rerun, as on the Scheduled runs tab. -->
+{#snippet rowRerun(schedule: ScheduleLine, second: boolean)}
+  {const signature = $derived(
+    runSignature(schedule.row.lastRun?.url, schedule.row.lastRun?.finishedAt),
+  )}
+  {const attempt = $derived(
+    scheduledRerunView(schedule.row, signature, tickingNow()),
+  )}
+  {#if scheduledRerunOffer(schedule.row, attempt).offer}
+    {const word = $derived(
+      attempt.queued ? "Rerun queued" : "Rerun failed checks",
+    )}
+    <button
+      type="button"
+      class={second
+        ? "needs-you-second"
+        : ["needs-you-rerun", { queued: attempt.queued }]}
+      aria-disabled={attempt.queued || attempt.sending || undefined}
+      onclick={() =>
+        rerunScheduledRun(schedule.row, signature, schedules?.reread)}
+    >
+      {word}
+      <span class="sr-only">
+        {schedule.row.name} in {schedule.row.fullName}
+      </span>
+    </button>
+  {/if}
+{/snippet}
+
 {#snippet item(row: Row)}
   {const line = $derived(row.line)}
+  {const schedule = $derived(scheduleOf(line))}
   <li
     class={{
+      "needs-you-sched": schedule,
       "needs-you-hidden": row.hidden,
       "needs-you-warned": WARNINGS.has(line.kind),
     }}
@@ -1214,7 +1293,14 @@ say.
         {const passed = $derived(
           passedByHand(line.run.lastRunByHand, tickingNow()),
         )}
-        {#if passed?.url}
+        {#if schedule}
+          <!-- The row's facts say what was run by hand. -->
+          {#if handRunRefusal(schedule.row)}
+            <span class="needs-you-said">
+              Couldn’t start the workflow: {handRunRefusal(schedule.row)}
+            </span>
+          {/if}
+        {:else if passed?.url}
           <a
             class="needs-you-passed"
             href={passed.url}
@@ -1313,7 +1399,25 @@ say.
         <span class="needs-you-age">{ago(line.report.createdAt)}</span>
       </p>
     {/if}
-    {#if ciOf(line)}
+    {#if schedule}
+      <div class="needs-you-facts">
+        <schedule.Facts
+          row={schedule.row}
+          line={line.kind === "scheduled"
+            ? "failed"
+            : line.kind === "missed"
+              ? "missed"
+              : "off"}
+          now={tickingNow()}
+          stale={schedule.stale}
+        />
+      </div>
+      <div class="needs-you-ci">
+        <div class="ci-slot">
+          <CiPill model={schedule.pill} onopen={schedule.checks} />
+        </div>
+      </div>
+    {:else if ciOf(line)}
       {const ci = $derived(ciOf(line)!)}
       {const open = $derived(
         onchecks
@@ -1403,7 +1507,14 @@ say.
             {word}
           </button>
         {/if}
-        {#if line.run.url}
+        {#if schedule?.row.runByHand?.available && !row.hidden}
+          {@render handRun(
+            schedule.row,
+            branchOf(line.run),
+            !!line.run.rerun?.available && !attempt.failure?.blocked,
+          )}
+        {/if}
+        {#if line.run.url && !inPill(schedule, line.run.url)}
           <a href={line.run.url} target="_blank" rel="noopener noreferrer">
             Open run
             <span class="sr-only">
@@ -1423,20 +1534,16 @@ say.
         </button>
       {:else if line.kind === "missed"}
         {const run = $derived(line.run)}
-        {#if !row.hidden && offers.offers(run)}
-          {const starting = $derived(isHandRunSending(run))}
-          {const started = $derived(isHandRunStarted(run, tickingNow()))}
-          <button
-            type="button"
-            class={["needs-you-rerun", { queued: started }]}
-            aria-disabled={starting || started || undefined}
-            onclick={() => starting || started || openRun(run)}
-          >
-            {starting ? "Starting…" : started ? "Run started" : "Run workflow"}
-            <span class="sr-only">{run.name} in {run.fullName}</span>
-          </button>
+        {const canRun = $derived(
+          schedule ? schedule.row.runByHand?.available : offers.offers(run),
+        )}
+        {#if !row.hidden && canRun}
+          {@render handRun(run, run.branch, false)}
         {/if}
-        {#if run.lastRunUrl}
+        {#if schedule}
+          {@render rowRerun(schedule, !!canRun && !row.hidden)}
+        {/if}
+        {#if run.lastRunUrl && !inPill(schedule, run.lastRunUrl)}
           <a href={run.lastRunUrl} target="_blank" rel="noopener noreferrer">
             Last run
             <span class="sr-only">of {run.name} in {run.fullName}</span>
@@ -1449,6 +1556,9 @@ say.
           </a>
         {/if}
       {:else if line.kind === "inactive"}
+        {#if schedule?.row.runByHand?.available && !row.hidden}
+          {@render handRun(schedule.row, branchOf(line.schedule), false)}
+        {/if}
         {#if line.schedule.url}
           <a href={line.schedule.url} target="_blank" rel="noopener noreferrer">
             Open workflow
@@ -1518,10 +1628,12 @@ say.
           <span class="sr-only">{row.name}</span>
         </button>
       {:else if row.item}
-        <ActionsMenu
-          label="More actions for {row.name}"
-          groups={lineMenu(row)}
-        />
+        <span class="needs-you-menu">
+          <ActionsMenu
+            label="More actions for {row.name}"
+            groups={lineMenu(row)}
+          />
+        </span>
       {/if}
     </span>
     {#if line.kind === "scheduled"}
@@ -1626,9 +1738,9 @@ say.
 {#if running && RunDialog}
   {const run = $derived(running)}
   <RunDialog
-    row={run}
-    startRef={run.branch}
-    onsend={(name, ref) => send(run, name, ref)}
+    row={run.row}
+    startRef={run.ref}
+    onsend={(name, ref) => send(run.row, name, ref)}
     onclose={() => (running = null)}
   />
 {/if}
@@ -1867,6 +1979,155 @@ say.
   .needs-you-restore {
     border-color: var(--accent);
     color: var(--accent-text);
+  }
+  /* A schedule line: its sentence, and under it the Scheduled runs row's facts,
+     pill and buttons. */
+  li.needs-you-sched {
+    position: relative;
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr) 144px max-content;
+    grid-template-areas:
+      "icon text text text"
+      "icon facts ci actions";
+    align-items: center;
+    gap: 6px 12px;
+  }
+  .needs-you-sched > .needs-you-icon {
+    grid-area: icon;
+  }
+  .needs-you-sched > p {
+    grid-area: text;
+  }
+  .needs-you-facts {
+    grid-area: facts;
+    display: grid;
+    grid-template-columns: minmax(0, 280px) minmax(0, 1fr) 184px;
+    gap: 6px 16px;
+    align-items: center;
+    min-width: 0;
+    font-size: 0.78125rem;
+  }
+  .needs-you-sched > .needs-you-ci {
+    grid-area: ci;
+    padding: 0;
+  }
+  .needs-you-sched > .needs-you-tag {
+    grid-column: 2;
+    padding: 0;
+  }
+  .needs-you-sched > .needs-you-actions {
+    grid-area: actions;
+    display: grid;
+    grid-template-columns: 180px max-content;
+    grid-auto-flow: row dense;
+    gap: 6px 8px;
+    min-width: 0;
+  }
+  .needs-you-sched .needs-you-actions > :global(*) {
+    grid-column: 1;
+  }
+  .needs-you-sched .needs-you-menu {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .needs-you-sched > textarea {
+    grid-column: 2 / -1;
+  }
+  .needs-you-facts :global(:is(.mb-top, .mb-commit, .mb-who)) {
+    display: flex;
+    min-width: 0;
+  }
+  .needs-you-facts :global(.mb-top) {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .needs-you-facts :global(:is(.mb-commit, .mb-who)) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .needs-you-facts :global(:is(.mb-name, .mb-forge)) {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .needs-you-facts :global(.mb-repo) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    color: var(--ink);
+    font-size: 0.875rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .needs-you-facts :global(.mb-line) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+  }
+  .needs-you-facts :global(:is(.mb-subject, .mb-meta)) {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .needs-you-facts :global(.mb-meta) {
+    color: var(--ink-2);
+  }
+  .needs-you-facts :global(.mb-meta.sched-note) {
+    color: var(--critical);
+  }
+  .needs-you-facts :global(.mb-sha) {
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: 0.75rem;
+  }
+  .needs-you-facts :global(.mb-chip) {
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--warning-bg);
+    color: var(--warning);
+    font-weight: 600;
+  }
+  /* Narrower, the pill and buttons take a column beside the words, and the menu
+     the line's corner. */
+  @media (width <= 1103px) {
+    li.needs-you-sched {
+      grid-template-columns: 32px minmax(0, 1fr) 180px;
+      grid-template-areas:
+        "icon text ci"
+        "icon facts actions";
+      align-items: start;
+      padding-inline-end: 56px;
+    }
+    .needs-you-facts {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .needs-you-sched > .needs-you-actions {
+      grid-template-columns: minmax(0, 1fr);
+      align-content: start;
+    }
+    .needs-you-sched .needs-you-menu {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+    }
+  }
+  @media (width <= 480px) {
+    li.needs-you-sched {
+      grid-template-columns: 32px minmax(0, 1fr);
+      grid-template-areas:
+        "icon text"
+        "facts facts"
+        "ci ci"
+        "actions actions";
+      padding-inline-end: 12px;
+    }
+    .needs-you-sched > p {
+      padding-inline-end: 44px;
+    }
+    .needs-you-sched > .needs-you-tag {
+      grid-column: 1 / -1;
+    }
   }
   /* A link in the line's words, not one of its buttons. */
   .needs-you-passed {

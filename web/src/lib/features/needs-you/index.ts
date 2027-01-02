@@ -10,6 +10,11 @@ export {
 export { alertPillText } from './alert-pill.js';
 export { type HideItem, hideNeedsYou, unhideNeedsYou } from './hiding.js';
 export { type LineKind, lineRefOf } from './line-ref.js';
+export type {
+  FailedScheduledRun,
+  InactiveSchedule,
+  MissedRun,
+} from './main-branches-scheduled.js';
 export {
   failedScheduledRuns,
   inactiveSchedules,
@@ -21,10 +26,7 @@ export {
   type NeedsYouList,
 } from './missing.js';
 export { default as NeedsYou } from './NeedsYou.svelte';
-export {
-  createOfflineRunners,
-  type OfflineRunner,
-} from './offline-runners.js';
+export { createOfflineRunners, type OfflineRunner } from './offline-runners.js';
 export {
   createPushMirrors,
   type PushMirror,
@@ -32,6 +34,7 @@ export {
   syncPushMirrors,
 } from './push-mirrors.js';
 export { createReadOrder } from './read-order.js';
+export type { ScheduleLines } from './schedule-line-types.js';
 export {
   isWaitingForRunner,
   noRunnerNotice,

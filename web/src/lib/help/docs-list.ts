@@ -507,6 +507,12 @@ export const USER_DOCS: readonly WrittenDoc[] = [
     group: 'understand',
   },
   {
+    slug: 'what-a-schedule-line-shows',
+    title: 'What a schedule line shows',
+    description: 'The schedule, runs and actions under a Needs you line.',
+    group: 'understand',
+  },
+  {
     slug: 'offline-runners-under-needs-you',
     title: 'Offline runners under Needs you',
     description:
