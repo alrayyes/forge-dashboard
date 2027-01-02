@@ -189,7 +189,6 @@ const singleUserSpecs = [
   '**/phone-row-status-gap.spec.ts',
   '**/auto-merge-switch-steady.spec.ts',
   '**/auto-merge-inert-while-merging.spec.ts',
-  '**/label-chip-pill-overlap.spec.ts',
   '**/row-layout-fractional-width.spec.ts',
   '**/inline-feedback.spec.ts',
   '**/label-in-name.spec.ts',

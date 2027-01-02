@@ -1,10 +1,15 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { countFields, navCountsFor } from './nav-counts-helper';
-import { test } from './server-fixture';
+import { beforeOpening, board, forgeHealth } from './moved-spec-server';
+import {
+  AxeBuilder,
+  expect,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
 
+// Moved whole from tests/label-chip-pill-overlap.spec.ts (#5931): the real
+// Releases and Bots pages are mounted over a stand-in server.
+//
 // https://github.com/alrayyes/forge-dashboard/issues/3261
 //
 // At 820px the stacked label chips of a Releases or Bots row ran under the CI
@@ -58,19 +63,16 @@ const PAGES = [
   },
 ] as const;
 
-function mockDashboard(page: Page, pullRequests: unknown[]) {
+function mockDashboard(page: Page, pullRequests: ReturnType<typeof makePR>[]) {
   return page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify(
-        dashboardBody({
+        board({
           generatedAt: new Date().toISOString(),
           forges: [forgeHealth('github')],
           pullRequests,
-          issues: [],
-          openIssueCount: 0,
-          ...countFields(navCountsFor(pullRequests, 0)),
         }),
       ),
     }),
@@ -78,9 +80,7 @@ function mockDashboard(page: Page, pullRequests: unknown[]) {
 }
 
 test.describe('Label chips and the CI pill (#3261)', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
-  });
+  test.beforeEach(({ page }) => beforeOpening(page));
 
   // The narrower status track wraps a row's notes, so rows are taller with it.
   // It is only there to keep the chips off the pill at the narrow end; above
