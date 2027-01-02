@@ -58,7 +58,6 @@
   "failure-line-stays.spec.ts": 7.506,
   "filter-address.spec.ts": 5.905,
   "filter-bar-one-control.spec.ts": 10.048,
-  "filter-bar-overlap.spec.ts": 3.478,
   "filter-bar-widths.spec.ts": 1.735,
   "filter-choices-edges.spec.ts": 1.809,
   "filter-choices-held.spec.ts": 5.33,

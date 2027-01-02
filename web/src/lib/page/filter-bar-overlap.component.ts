@@ -1,8 +1,14 @@
-import { expect, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { countFields, navCountsFor } from './nav-counts-helper';
-import { test } from './server-fixture';
+import { fullIssue } from '../../../../tests/full-rows-helper';
+import { beforeOpening, board, forgeHealth } from './moved-spec-server';
+import {
+  expect,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+
+// Moved whole from tests/filter-bar-overlap.spec.ts (#5931): the real Dashboard
+// is mounted over a stand-in server, with the app's styles.
 
 // A long repository name in the Repository filter stays inside its own box:
 // the button ends in an ellipsis and never runs under the control beside it.
@@ -23,23 +29,25 @@ const item = (number: number, repo: string) => ({
   createdAt: new Date().toISOString(),
   updatedAt: new Date().toISOString(),
   mergeStatus: 'mergeable',
+  behind: false,
 });
+
+test.beforeEach(({ page }) => beforeOpening(page));
 
 async function open(page: Page, path: string, width: number) {
   await page.setViewportSize({ width, height: 900 });
-  await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify(
-        dashboardBody({
-          generatedAt: new Date().toISOString(),
+        board({
           forges: [forgeHealth('github', { repoCount: 2 })],
           pullRequests: [item(1, LONG), item(2, 'alrayyes/app')],
-          issues: [item(1, LONG), item(2, 'alrayyes/app')],
+          issues: [item(1, LONG), item(2, 'alrayyes/app')].map((i) =>
+            fullIssue(i as never),
+          ),
           openIssueCount: 2,
-          ...countFields(navCountsFor([], 0)),
           firstRefreshDone: true,
         }),
       ),
