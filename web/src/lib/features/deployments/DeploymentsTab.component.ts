@@ -457,3 +457,31 @@ test('a click away from the name opens history, and focus returns to the name', 
   expect(document.activeElement?.className).toContain('dep-env');
   spy.mockRestore();
 });
+
+test.each([
+  ['a drag across a row does not open its history', 40, false],
+  ['a press that barely moves opens it', 3, true],
+])('%s', async (_, moved, opens) => {
+  const spy = vi
+    .spyOn(window, 'fetch')
+    .mockImplementation(
+      async () =>
+        new Response(
+          JSON.stringify({ environment: 'production', more: false, items: [] }),
+        ),
+    );
+  await show();
+  await expect.element(rows().first()).toBeVisible();
+  const name = document.querySelector<HTMLButtonElement>('.dep-env')!;
+  const at = (type: string, clientX: number) =>
+    name.dispatchEvent(
+      new MouseEvent(type, { bubbles: true, clientX, detail: 1 }),
+    );
+
+  at('pointerdown', 0);
+  at('click', moved);
+  await new Promise((r) => setTimeout(r, 100));
+
+  expect(document.querySelector('dialog[open]') !== null).toBe(opens);
+  spy.mockRestore();
+});

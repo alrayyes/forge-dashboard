@@ -167,6 +167,23 @@ rows; the page owns the filters' saved copy, the live control and the read.
       });
   }
 
+  // The name covers its row, so a drag across the row must not count as a press.
+  // Written out here: importing drag-guard.js puts the changelog page over its
+  // first-load budget. A keyboard click has detail 0 and no pointer path.
+  let pressedAt: { x: number; y: number } | undefined;
+  const notePress = (e: PointerEvent) => {
+    pressedAt = { x: e.clientX, y: e.clientY };
+  };
+  function dragged(e: MouseEvent) {
+    const from = pressedAt;
+    pressedAt = undefined;
+    return (
+      e.detail > 0 &&
+      from !== undefined &&
+      Math.hypot(e.clientX - from.x, e.clientY - from.y) > 5
+    );
+  }
+
   let history = $state<ReturnType<typeof DeploymentHistoryDialog>>();
   let root: HTMLDivElement;
   const afterHistory = () =>
@@ -437,7 +454,9 @@ rows; the page owns the filters' saved copy, the live control and the read.
                   class="dep-env"
                   aria-label="{row.environment} in {row.fullName}: deployments"
                   aria-haspopup="dialog"
+                  onpointerdown={notePress}
                   onclick={(e) =>
+                    !dragged(e) &&
                     history?.open({
                       forge: row.forge,
                       fullName: row.fullName,
