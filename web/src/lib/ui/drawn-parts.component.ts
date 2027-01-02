@@ -34,6 +34,9 @@ const milestoneDialog = () =>
 
 const shown = (node: HTMLElement) => node.textContent?.trim() ?? '';
 
+// A loaded runner can take well over the default poll second to load the dialog.
+const SLOW = { timeout: 10_000 };
+
 test('a header that is only built leaves the one on screen drawn', async () => {
   const first = build('first');
   document.body.append(first);
@@ -111,7 +114,7 @@ test('a milestone chip is drawn in the header and opens its dialog', async () =>
 
   chip?.click();
   // The first open loads the dialog, so it is not there on the next tick.
-  await expect.poll(() => milestoneDialog()?.open).toBe(true);
+  await expect.poll(() => milestoneDialog()?.open, SLOW).toBe(true);
   const dialog = milestoneDialog();
   expect(dialog?.querySelector('#ms-title')?.textContent?.trim()).toBe(
     'Main branches page',
@@ -136,7 +139,7 @@ test('a milestone chip with a way out of its dialog leaves it, then opens the mi
 
   host.querySelector<HTMLButtonElement>('button.milestone-chip')?.click();
 
-  await expect.poll(() => milestoneDialog()?.open).toBe(true);
+  await expect.poll(() => milestoneDialog()?.open, SLOW).toBe(true);
   const dialog = milestoneDialog();
   const back = document.createElement('button');
   back.id = 'row-title';

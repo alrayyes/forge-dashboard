@@ -2,7 +2,7 @@
   import { defineMeta } from "@storybook/sveltekit";
   import { expect, userEvent, waitFor, within } from "storybook/test";
   import { mockFeed, type FeedAnswer } from "../../../.storybook/mock-feed";
-  import { CONFIRM_GUARD_MS } from "../confirm-arm.js";
+  import { CONFIRM_GUARD_MS } from "../data/confirm-arm.js";
   import { branchPill, branchPillModel } from "../main-branches.js";
   import type { Check } from "../pipeline-checks.js";
   import type { PipelineTarget } from "./PipelineDialog.svelte";
