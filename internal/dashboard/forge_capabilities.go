@@ -13,6 +13,10 @@ type ForgeCapabilities struct {
 	// so a pending run is polled only when no event came. False means a run's
 	// result must be polled for. Server-side only: the page never reads it.
 	ChecksViaWebhook bool `json:"-"`
+	// RunsViaWebhook is true when the forge's webhooks report a workflow run as
+	// it starts and as it ends, so a read of a workflow's runs stays current
+	// until one names it. Server-side only.
+	RunsViaWebhook bool `json:"-"`
 	// DetailsViaWebhook is true when the forge's comment, review, label and edit
 	// events arrive by webhook, so a read of a pull request's or issue's details
 	// can be called current until one names it. Server-side only.
@@ -170,6 +174,7 @@ var capabilitiesByForge = map[Forge]ForgeCapabilities{
 		ChecksViaWebhook:           true,
 		DetailsViaWebhook:          true,
 		MilestonesViaWebhook:       true,
+		RunsViaWebhook:             true,
 		ServesRunningLog:           false,
 		ServerLogExcerpts:          false,
 		DependabotCommands:         true,

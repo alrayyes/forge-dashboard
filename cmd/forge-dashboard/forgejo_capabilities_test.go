@@ -90,6 +90,7 @@ var optionalCapabilities = []optionalCapability{
 	capabilityNamed[dashboard.DefaultBranchChecker](false),
 	// The Forgejo client has no deployment history.
 	capabilityNamed[dashboard.DeploymentHistorian](true),
+	capabilityNamed[dashboard.ScheduleHistorian](false),
 	capabilityNamed[dashboard.FailedRunJobsReader](false),
 	capabilityNamed[dashboard.IssueDetailer](false),
 	capabilityNamed[dashboard.JobExcerptReader](false),

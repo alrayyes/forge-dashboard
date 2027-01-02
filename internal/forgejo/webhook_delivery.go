@@ -24,6 +24,7 @@ func ReadDelivery(h http.Header, body []byte) dashboard.Delivery {
 	classify(&d, body)
 	d.Run = readRunFact(body, d.FullName)
 	d.Scheduled = readScheduledRun(body, d.FullName)
+	d.WorkflowRun = readWorkflowRun(body, d.FullName)
 	if change, ok := WebhookChange(body); ok {
 		d.Change = &change
 	}
@@ -44,6 +45,22 @@ func readAction(body []byte) string {
 	}
 
 	return p.Action
+}
+
+// readWorkflowRun is the workflow a run body reports a run of, nil when it
+// isn't one or names no repository.
+func readWorkflowRun(body []byte, fullName string) *dashboard.WorkflowRunSeen {
+	var p struct {
+		Run *struct {
+			ID         int64  `json:"id"`
+			WorkflowID string `json:"workflow_id"`
+		} `json:"run"`
+	}
+	if err := json.Unmarshal(body, &p); err != nil || p.Run == nil || p.Run.ID <= 0 || p.Run.WorkflowID == "" || fullName == "" {
+		return nil
+	}
+
+	return &dashboard.WorkflowRunSeen{Forge: dashboard.ForgeForgejo, Repo: fullName, Workflow: dashboard.ScheduledWorkflow(p.Run.WorkflowID)}
 }
 
 // payloadRepository is a repository as a delivery's body writes it.

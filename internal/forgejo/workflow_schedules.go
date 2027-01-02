@@ -89,29 +89,91 @@ func (c *Client) newestRunOf(ctx context.Context, owner, name, file string, want
 
 	seen := 0
 	for page := 1; page <= scheduleRunPages; page++ {
-		path := fmt.Sprintf("/repos/%s/%s/actions/runs?workflow_id=%s&limit=%d&page=%d", owner, name, url.QueryEscape(file), scheduleRunPage, page)
-		var list struct {
-			WorkflowRuns []*scheduleBranchRun `json:"workflow_runs"`
-			TotalCount   int                  `json:"total_count"`
-		}
-		slog.Debug("forgejo request", "method", http.MethodGet, "url", path)
-		body, resp, err := c.rawRequest(ctx, http.MethodGet, path, nil)
+		runs, total, err := c.workflowRunPage(ctx, owner, name, file, page)
 		if err != nil {
-			return nil, c.forgejoError(ctx, http.MethodGet, path, resp, err)
+			return nil, err
 		}
-		if err := decodeRaw(ctx, path, resp, body, &list); err != nil {
-			return nil, fmt.Errorf("forgejo: unmarshal action runs response: %w", err)
-		}
-		if run, done := firstRunOf(list.WorkflowRuns, file, want); done {
+		if run, done := firstRunOf(runs, file, want); done {
 			return run, nil
 		}
-		seen += len(list.WorkflowRuns)
-		if len(list.WorkflowRuns) == 0 || seen >= list.TotalCount {
+		seen += len(runs)
+		if len(runs) == 0 || seen >= total {
 			return nil, nil //nolint:nilnil // no such run is an answer, not a failure
 		}
 	}
 
 	return nil, dashboard.ErrScheduledRunOutOfReach
+}
+
+// WorkflowRunHistory implements dashboard.ScheduleHistorian. Forgejo can't
+// filter its runs by what started them, so the workflow's newest pages are read
+// once and both kinds are picked out here.
+func (c *Client) WorkflowRunHistory(ctx context.Context, owner, name, file string) (dashboard.ScheduleHistory, error) {
+	c = c.withContext(ctx)
+	history := dashboard.ScheduleHistory{URL: c.workflowURL(owner, name, file), Runs: []dashboard.HistoryRun{}}
+
+	seen := 0
+	for page := 1; page <= scheduleRunPages; page++ {
+		runs, total, err := c.workflowRunPage(ctx, owner, name, file, page)
+		if err != nil {
+			return dashboard.ScheduleHistory{}, err
+		}
+		for _, r := range runs {
+			run, ok := r.historyRun(file)
+			if !ok {
+				continue
+			}
+			history.Runs = append(history.Runs, run)
+			if len(history.Runs) == dashboard.ScheduleHistoryRuns {
+				return history, nil
+			}
+		}
+		seen += len(runs)
+		if len(runs) == 0 || seen >= total {
+			return history, nil
+		}
+	}
+	history.OlderRunsUnread = true
+
+	return history, nil
+}
+
+// historyRun is the run as the file's history lists it, false when it is of
+// another workflow or started some other way.
+func (r *scheduleBranchRun) historyRun(file string) (dashboard.HistoryRun, bool) {
+	trigger := dashboard.ScheduleRunTrigger(r.TriggerEvent)
+	if (trigger != dashboard.TriggerSchedule && trigger != dashboard.TriggerHand) || dashboard.ScheduledWorkflow(r.WorkflowID) != file {
+		return dashboard.HistoryRun{}, false
+	}
+	run := dashboard.HistoryRun{ScheduleRun: *r.scheduleRun(), Trigger: trigger}
+	if trigger == dashboard.TriggerHand {
+		run.Branch = r.Ref
+		if r.Trigger != nil {
+			run.Actor = r.Trigger.Login
+		}
+	}
+
+	return run, true
+}
+
+// workflowRunPage is one page of the workflow's runs, newest first, and how
+// many runs there are in all.
+func (c *Client) workflowRunPage(ctx context.Context, owner, name, file string, page int) ([]*scheduleBranchRun, int, error) {
+	path := fmt.Sprintf("/repos/%s/%s/actions/runs?workflow_id=%s&limit=%d&page=%d", owner, name, url.QueryEscape(file), scheduleRunPage, page)
+	var list struct {
+		WorkflowRuns []*scheduleBranchRun `json:"workflow_runs"`
+		TotalCount   int                  `json:"total_count"`
+	}
+	slog.Debug("forgejo request", "method", http.MethodGet, "url", path)
+	body, resp, err := c.rawRequest(ctx, http.MethodGet, path, nil)
+	if err != nil {
+		return nil, 0, c.forgejoError(ctx, http.MethodGet, path, resp, err)
+	}
+	if err := decodeRaw(ctx, path, resp, body, &list); err != nil {
+		return nil, 0, fmt.Errorf("forgejo: unmarshal action runs response: %w", err)
+	}
+
+	return list.WorkflowRuns, list.TotalCount, nil
 }
 
 // firstRunOf looks through a page, newest first, for the file's run that want

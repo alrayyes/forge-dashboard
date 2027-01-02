@@ -1,6 +1,7 @@
 package github
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -8,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"slices"
 	"time"
 
 	"github.com/alrayyes/forge-dashboard/internal/dashboard"
@@ -113,6 +115,17 @@ func (c *Client) LastHandRun(ctx context.Context, owner, name, file, branch stri
 // none.
 func (c *Client) newestRunOf(ctx context.Context, owner, name, file string, opts *ghsdk.ListWorkflowRunsOptions) (*dashboard.ScheduleRun, error) {
 	opts.PerPage = 1
+	runs, err := c.listRunsOf(ctx, owner, name, file, opts)
+	if err != nil || len(runs) == 0 {
+		return nil, err
+	}
+
+	return scheduleRun(runs[0]), nil
+}
+
+// listRunsOf is the workflow's runs that opts picks, newest first, in one
+// request.
+func (c *Client) listRunsOf(ctx context.Context, owner, name, file string, opts *ghsdk.ListWorkflowRunsOptions) ([]*ghsdk.WorkflowRun, error) {
 	apiPath := fmt.Sprintf("/repos/%s/%s/actions/workflows/%s/runs?event=%s", owner, name, file, opts.Event)
 	if opts.Branch != "" {
 		apiPath += "&branch=" + url.QueryEscape(opts.Branch)
@@ -126,11 +139,38 @@ func (c *Client) newestRunOf(ctx context.Context, owner, name, file string, opts
 	if runs == nil {
 		return nil, errNoRunList
 	}
-	if len(runs.WorkflowRuns) == 0 {
-		return nil, nil //nolint:nilnil // no run is an answer, not a failure
-	}
 
-	return scheduleRun(runs.WorkflowRuns[0]), nil
+	return runs.WorkflowRuns, nil
+}
+
+// WorkflowRunHistory implements dashboard.ScheduleHistorian. GitHub filters by
+// one event at a time, so the scheduled runs and the runs by hand are read
+// separately, from every branch, and merged.
+func (c *Client) WorkflowRunHistory(ctx context.Context, owner, name, file string) (dashboard.ScheduleHistory, error) {
+	runs := []dashboard.HistoryRun{}
+	for _, trigger := range []dashboard.ScheduleRunTrigger{dashboard.TriggerSchedule, dashboard.TriggerHand} {
+		found, err := c.listRunsOf(ctx, owner, name, file, &ghsdk.ListWorkflowRunsOptions{
+			Event: string(trigger), PerPage: dashboard.ScheduleHistoryRuns,
+		})
+		if err != nil {
+			return dashboard.ScheduleHistory{}, err
+		}
+		for _, r := range found {
+			run := dashboard.HistoryRun{ScheduleRun: *scheduleRun(r), Trigger: trigger}
+			if trigger == dashboard.TriggerHand {
+				run.Actor, run.Branch = r.GetActor().GetLogin(), r.GetHeadBranch()
+			}
+			runs = append(runs, run)
+		}
+	}
+	slices.SortFunc(runs, func(a, b dashboard.HistoryRun) int {
+		return cmp.Or(b.CreatedAt.Compare(a.CreatedAt), cmp.Compare(b.ID, a.ID))
+	})
+
+	return dashboard.ScheduleHistory{
+		URL:  workflowURL(owner, name, file),
+		Runs: runs[:min(len(runs), dashboard.ScheduleHistoryRuns)],
+	}, nil
 }
 
 func scheduleRun(r *ghsdk.WorkflowRun) *dashboard.ScheduleRun {

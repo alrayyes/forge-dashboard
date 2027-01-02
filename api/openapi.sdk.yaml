@@ -4124,6 +4124,93 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/v1/scheduled-workflows/runs:
+    get:
+      operationId: getScheduledRunHistory
+      summary: List one scheduled workflow's runs, on demand
+      description: |
+        The newest runs (at most 30) of one workflow that a schedule or a person
+        started, newest first. Runs by hand are listed from every branch. Runs
+        anything else started are left out.
+
+        Read from the forge when asked for, never as part of
+        GET /api/v1/scheduled-workflows' background reads: on GitHub one REST
+        request for scheduled runs and one for runs by hand, on Forgejo up to
+        three pages of the workflow's newest 150 runs. The answer is kept in the
+        server's memory. On GitHub, with a webhook that reports workflow runs,
+        it is reused until a delivery reports a run of that workflow. Otherwise,
+        and on Forgejo, whose webhooks say nothing when a run starts, it is
+        reused for less than a minute.
+
+        Only repositories on the board are read; any other answers 404 and the
+        forge isn't asked.
+      tags: [dashboard]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: forge
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/Forge"
+          description: The forge the repository lives on.
+        - name: fullName
+          in: query
+          required: true
+          schema:
+            type: string
+            maxLength: 255
+          description: '"owner/repo", matching a ScheduledWorkflow.fullName from GET /api/v1/scheduled-workflows.'
+        - name: workflow
+          in: query
+          required: true
+          schema:
+            type: string
+            maxLength: 255
+            pattern: '^[^/\\?#%]+\.ya?ml$'
+          description: The workflow's file name, matching a ScheduledWorkflow.workflow.
+      responses:
+        "200":
+          description: The workflow's runs.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduledRunHistory"
+        "400":
+          description: '`workflow` wasn''t a workflow''s file name, `fullName` wasn''t "owner/repo" or was too long, no credentials are saved for that forge, or that forge can''t read workflow runs.'
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie or token was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: "The forge rejected the request as unauthorized: your connection's permissions don't cover reading workflow runs."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: The repository isn't on your board, or the forge reported it doesn't exist (or isn't visible to this token).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: The forge rate-limited the request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateLimitedError"
+        "502":
+          description: The forge was unreachable, or answered with something this app couldn't classify more specifically.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/releases/details:
     get:
       operationId: getReleaseDetails
@@ -13294,6 +13381,76 @@ components:
           description: |
             The branch a run by hand ran on, always the default branch. Set on
             `lastRunByHand` only.
+    ScheduledRunHistory:
+      type: object
+      required: [workflow, url, olderRunsUnread, items]
+      properties:
+        workflow:
+          type: string
+          description: The workflow's file name, as asked for.
+        url:
+          type: string
+          description: The forge's page listing every run of the workflow.
+        defaultBranch:
+          type: string
+          description: The repository's default branch. Left out when the board doesn't have it.
+        olderRunsUnread:
+          type: boolean
+          description: |
+            True when Forgejo's newest 150 runs of the workflow held fewer than
+            30 scheduled runs and runs by hand, and older runs exist. Always
+            false on GitHub.
+        items:
+          type: array
+          maxItems: 30
+          items:
+            $ref: "#/components/schemas/ScheduledRunHistoryEntry"
+    ScheduledRunHistoryEntry:
+      type: object
+      required:
+        [id, trigger, status, url, commit, createdAt, startedAt, finishedAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        trigger:
+          type: string
+          enum: [schedule, workflow_dispatch]
+          description: What started the run. `workflow_dispatch` is a run by hand.
+        status:
+          type: string
+          enum:
+            [
+              queued,
+              running,
+              awaitingApproval,
+              success,
+              failure,
+              cancelled,
+              skipped,
+              other,
+            ]
+        url:
+          type: string
+          description: The run's page on the forge.
+        commit:
+          type: string
+        createdAt:
+          type: [string, "null"]
+          format: date-time
+        startedAt:
+          type: [string, "null"]
+          format: date-time
+          description: Null while the run hasn't started.
+        finishedAt:
+          type: [string, "null"]
+          format: date-time
+        actor:
+          type: string
+          description: The login of the person who started a run by hand. Never set on a scheduled run.
+        branch:
+          type: string
+          description: The branch a run by hand ran on. Never set on a scheduled run.
     ScheduledFailure:
       type: object
       required: [workflow, name, url, commit, finishedAt, lastRunByHand, hideId]

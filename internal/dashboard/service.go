@@ -1564,6 +1564,41 @@ func (s *Service) RecordDetailsDoubt(forge Forge, repo string) {
 	}
 }
 
+// StartRunRead delegates to the Aggregator, see Aggregator.StartRunRead.
+func (s *Service) StartRunRead(forge Forge, repo string, began time.Time) ReadStart {
+	if agg := s.aggregator(); agg != nil {
+		return agg.StartRunRead(forge, repo, began)
+	}
+
+	return ReadStart{Began: began}
+}
+
+// KeepScheduleHistory delegates to the Aggregator, see
+// Aggregator.KeepScheduleHistory. A no-op if none is running.
+func (s *Service) KeepScheduleHistory(forge Forge, repo, workflow string, start ReadStart, history ScheduleHistory) {
+	if agg := s.aggregator(); agg != nil {
+		agg.KeepScheduleHistory(forge, repo, workflow, start, history)
+	}
+}
+
+// KeptScheduleHistory delegates to the Aggregator, see
+// Aggregator.KeptScheduleHistory.
+func (s *Service) KeptScheduleHistory(forge Forge, repo, workflow string) (ScheduleHistory, bool) {
+	if agg := s.aggregator(); agg != nil {
+		return agg.KeptScheduleHistory(forge, repo, workflow)
+	}
+
+	return ScheduleHistory{}, false
+}
+
+// RecordWorkflowRun records a delivery's word of a workflow run. Nil records
+// nothing, as does no running Aggregator.
+func (s *Service) RecordWorkflowRun(seen *WorkflowRunSeen) {
+	if agg := s.aggregator(); agg != nil && seen != nil {
+		agg.RecordWorkflowRun(seen.Forge, seen.Repo, seen.Workflow)
+	}
+}
+
 // RecordCommitDelivery delegates to the Aggregator — see
 // Aggregator.RecordCommitDelivery. A no-op if none is running.
 func (s *Service) RecordCommitDelivery(forge Forge, repo, sha string) {
