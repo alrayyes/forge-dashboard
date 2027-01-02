@@ -10,7 +10,7 @@
   } from "#lib/features/connections/index.js";
   import { PasskeysCard } from "#lib/features/integrations/index.js";
   import LinkedAccounts from "#lib/LinkedAccounts.svelte";
-  import LoadingRows from "#lib/LoadingRows.svelte";
+  import LoadingRows from "#lib/ui/LoadingRows.svelte";
   import { keepPicture } from "#lib/session-state.svelte.js";
   import SignedInCard from "#lib/SignedInCard.svelte";
   import CardStyles from "#lib/ui/CardStyles.svelte";

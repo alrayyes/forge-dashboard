@@ -4,7 +4,7 @@
 // flashes.
 
 import type { Schema } from '#lib/data/api.js';
-import { cues, DURATION } from '#lib/motion.js';
+import { cues, DURATION } from '#lib/ui/motion.js';
 
 export type PillKind = 'ci' | 'milestone' | 'labels';
 

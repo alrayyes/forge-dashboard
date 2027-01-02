@@ -1,8 +1,16 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { type Forge, forgeHealth } from './forge-health-helper';
-import { test } from './server-fixture';
+import { beforeOpening, board, forgeHealth } from './moved-spec-server';
+import {
+  AxeBuilder,
+  expect,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+
+// Moved whole from tests/conflict-not-confirmed-reason.spec.ts (#5931):
+// the real Pull requests page is mounted over a stand-in server.
+
+test.beforeEach(({ page }) => beforeOpening(page));
 
 // "Conflict not confirmed" is said once, as the pill, and the reason printed beside it
 // names only what the row can do: Update branch when the row has the button,
@@ -73,18 +81,17 @@ const BEHIND = pr(2, {
 
 async function open(
   page: Page,
-  prs: unknown[],
+  prs: object[],
   reachable = true,
-  forge: Forge = 'forgejo',
+  forge: 'github' | 'forgejo' = 'forgejo',
 ) {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify(
-        dashboardBody({
+        board({
           generatedAt: new Date().toISOString(),
           forges: [
             reachable

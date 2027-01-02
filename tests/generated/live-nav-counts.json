@@ -221,6 +221,59 @@
           }
         },
         {
+          "variant": "bot behind and in conflict",
+          "pullRequest": {
+            "forge": "github",
+            "repo": "acme/app",
+            "number": 1,
+            "kind": "dependency",
+            "ci": "none",
+            "draft": false,
+            "hidden": false,
+            "failingCi": false,
+            "outOfDate": true,
+            "greenBehindBase": false,
+            "navBehind": false,
+            "navConflict": true
+          },
+          "pullRequests": {
+            "total": 0,
+            "running": 0,
+            "queued": 0,
+            "failed": 0,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 0
+          },
+          "releases": {
+            "total": 0,
+            "running": 0,
+            "queued": 0,
+            "failed": 0,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 0
+          },
+          "bots": {
+            "total": 1,
+            "running": 0,
+            "queued": 0,
+            "failed": 0,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 1,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 1
+          }
+        },
+        {
           "variant": "draft",
           "pullRequest": {
             "forge": "github",
@@ -551,6 +604,59 @@
             "awaitingApproval": 0,
             "behindBase": 1,
             "inConflict": 0
+          }
+        },
+        {
+          "variant": "bot behind and in conflict",
+          "pullRequest": {
+            "forge": "github",
+            "repo": "acme/app",
+            "number": 1,
+            "kind": "dependency",
+            "ci": "pending",
+            "draft": false,
+            "hidden": false,
+            "failingCi": false,
+            "outOfDate": true,
+            "greenBehindBase": false,
+            "navBehind": false,
+            "navConflict": true
+          },
+          "pullRequests": {
+            "total": 0,
+            "running": 0,
+            "queued": 0,
+            "failed": 0,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 0
+          },
+          "releases": {
+            "total": 0,
+            "running": 0,
+            "queued": 0,
+            "failed": 0,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 0
+          },
+          "bots": {
+            "total": 1,
+            "running": 1,
+            "queued": 0,
+            "failed": 0,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 1
           }
         },
         {
@@ -894,6 +1000,59 @@
           }
         },
         {
+          "variant": "bot behind and in conflict",
+          "pullRequest": {
+            "forge": "github",
+            "repo": "acme/app",
+            "number": 1,
+            "kind": "dependency",
+            "ci": "success",
+            "draft": false,
+            "hidden": false,
+            "failingCi": false,
+            "outOfDate": true,
+            "greenBehindBase": true,
+            "navBehind": false,
+            "navConflict": true
+          },
+          "pullRequests": {
+            "total": 0,
+            "running": 0,
+            "queued": 0,
+            "failed": 0,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 0
+          },
+          "releases": {
+            "total": 0,
+            "running": 0,
+            "queued": 0,
+            "failed": 0,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 0
+          },
+          "bots": {
+            "total": 1,
+            "running": 0,
+            "queued": 0,
+            "failed": 0,
+            "passed": 1,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 1
+          }
+        },
+        {
           "variant": "draft",
           "pullRequest": {
             "forge": "github",
@@ -1228,6 +1387,59 @@
           }
         },
         {
+          "variant": "bot behind and in conflict",
+          "pullRequest": {
+            "forge": "github",
+            "repo": "acme/app",
+            "number": 1,
+            "kind": "dependency",
+            "ci": "failure",
+            "draft": false,
+            "hidden": false,
+            "failingCi": true,
+            "outOfDate": true,
+            "greenBehindBase": false,
+            "navBehind": false,
+            "navConflict": true
+          },
+          "pullRequests": {
+            "total": 0,
+            "running": 0,
+            "queued": 0,
+            "failed": 0,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 0
+          },
+          "releases": {
+            "total": 0,
+            "running": 0,
+            "queued": 0,
+            "failed": 0,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 0
+          },
+          "bots": {
+            "total": 1,
+            "running": 0,
+            "queued": 0,
+            "failed": 1,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 1
+          }
+        },
+        {
           "variant": "draft",
           "pullRequest": {
             "forge": "github",
@@ -1559,6 +1771,59 @@
             "awaitingApproval": 0,
             "behindBase": 0,
             "inConflict": 0
+          }
+        },
+        {
+          "variant": "bot behind and in conflict",
+          "pullRequest": {
+            "forge": "github",
+            "repo": "acme/app",
+            "number": 1,
+            "kind": "dependency",
+            "ci": "failure",
+            "draft": false,
+            "hidden": false,
+            "failingCi": true,
+            "outOfDate": true,
+            "greenBehindBase": false,
+            "navBehind": false,
+            "navConflict": true
+          },
+          "pullRequests": {
+            "total": 0,
+            "running": 0,
+            "queued": 0,
+            "failed": 0,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 0
+          },
+          "releases": {
+            "total": 0,
+            "running": 0,
+            "queued": 0,
+            "failed": 0,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 0
+          },
+          "bots": {
+            "total": 1,
+            "running": 0,
+            "queued": 0,
+            "failed": 1,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 1
           }
         },
         {
@@ -1902,6 +2167,59 @@
           }
         },
         {
+          "variant": "bot behind and in conflict",
+          "pullRequest": {
+            "forge": "github",
+            "repo": "acme/app",
+            "number": 1,
+            "kind": "dependency",
+            "ci": "cancelled",
+            "draft": false,
+            "hidden": false,
+            "failingCi": false,
+            "outOfDate": true,
+            "greenBehindBase": false,
+            "navBehind": false,
+            "navConflict": true
+          },
+          "pullRequests": {
+            "total": 0,
+            "running": 0,
+            "queued": 0,
+            "failed": 0,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 0
+          },
+          "releases": {
+            "total": 0,
+            "running": 0,
+            "queued": 0,
+            "failed": 0,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 0
+          },
+          "bots": {
+            "total": 1,
+            "running": 0,
+            "queued": 0,
+            "failed": 0,
+            "passed": 0,
+            "cancelled": 1,
+            "noChecks": 0,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 1
+          }
+        },
+        {
           "variant": "draft",
           "pullRequest": {
             "forge": "github",
@@ -2242,6 +2560,59 @@
           }
         },
         {
+          "variant": "bot behind and in conflict",
+          "pullRequest": {
+            "forge": "github",
+            "repo": "acme/app",
+            "number": 1,
+            "kind": "dependency",
+            "ci": "failure",
+            "draft": false,
+            "hidden": false,
+            "failingCi": true,
+            "outOfDate": true,
+            "greenBehindBase": false,
+            "navBehind": false,
+            "navConflict": true
+          },
+          "pullRequests": {
+            "total": 0,
+            "running": 0,
+            "queued": 0,
+            "failed": 0,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 0
+          },
+          "releases": {
+            "total": 0,
+            "running": 0,
+            "queued": 0,
+            "failed": 0,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 0
+          },
+          "bots": {
+            "total": 1,
+            "running": 0,
+            "queued": 0,
+            "failed": 1,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 1
+          }
+        },
+        {
           "variant": "draft",
           "pullRequest": {
             "forge": "github",
@@ -2573,6 +2944,59 @@
             "awaitingApproval": 1,
             "behindBase": 1,
             "inConflict": 0
+          }
+        },
+        {
+          "variant": "bot behind and in conflict",
+          "pullRequest": {
+            "forge": "github",
+            "repo": "acme/app",
+            "number": 1,
+            "kind": "dependency",
+            "ci": "failure",
+            "draft": false,
+            "hidden": false,
+            "failingCi": false,
+            "outOfDate": true,
+            "greenBehindBase": false,
+            "navBehind": false,
+            "navConflict": true
+          },
+          "pullRequests": {
+            "total": 0,
+            "running": 0,
+            "queued": 0,
+            "failed": 0,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 0
+          },
+          "releases": {
+            "total": 0,
+            "running": 0,
+            "queued": 0,
+            "failed": 0,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 0
+          },
+          "bots": {
+            "total": 1,
+            "running": 0,
+            "queued": 0,
+            "failed": 0,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 1,
+            "behindBase": 0,
+            "inConflict": 1
           }
         },
         {
@@ -2912,6 +3336,59 @@
             "awaitingApproval": 1,
             "behindBase": 1,
             "inConflict": 0
+          }
+        },
+        {
+          "variant": "bot behind and in conflict",
+          "pullRequest": {
+            "forge": "github",
+            "repo": "acme/app",
+            "number": 1,
+            "kind": "dependency",
+            "ci": "failure",
+            "draft": false,
+            "hidden": false,
+            "failingCi": false,
+            "outOfDate": true,
+            "greenBehindBase": false,
+            "navBehind": false,
+            "navConflict": true
+          },
+          "pullRequests": {
+            "total": 0,
+            "running": 0,
+            "queued": 0,
+            "failed": 0,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 0
+          },
+          "releases": {
+            "total": 0,
+            "running": 0,
+            "queued": 0,
+            "failed": 0,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 0
+          },
+          "bots": {
+            "total": 1,
+            "running": 0,
+            "queued": 0,
+            "failed": 0,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 1,
+            "behindBase": 0,
+            "inConflict": 1
           }
         },
         {
@@ -3255,6 +3732,59 @@
           }
         },
         {
+          "variant": "bot behind and in conflict",
+          "pullRequest": {
+            "forge": "github",
+            "repo": "acme/app",
+            "number": 1,
+            "kind": "dependency",
+            "ci": "failure",
+            "draft": false,
+            "hidden": false,
+            "failingCi": false,
+            "outOfDate": true,
+            "greenBehindBase": false,
+            "navBehind": false,
+            "navConflict": true
+          },
+          "pullRequests": {
+            "total": 0,
+            "running": 0,
+            "queued": 0,
+            "failed": 0,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 0
+          },
+          "releases": {
+            "total": 0,
+            "running": 0,
+            "queued": 0,
+            "failed": 0,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 0
+          },
+          "bots": {
+            "total": 1,
+            "running": 0,
+            "queued": 0,
+            "failed": 0,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 1,
+            "behindBase": 0,
+            "inConflict": 1
+          }
+        },
+        {
           "variant": "draft",
           "pullRequest": {
             "forge": "github",
@@ -3592,6 +4122,59 @@
             "awaitingApproval": 0,
             "behindBase": 0,
             "inConflict": 0
+          }
+        },
+        {
+          "variant": "bot behind and in conflict",
+          "pullRequest": {
+            "forge": "github",
+            "repo": "acme/app",
+            "number": 1,
+            "kind": "dependency",
+            "ci": "failure",
+            "draft": false,
+            "hidden": false,
+            "failingCi": true,
+            "outOfDate": true,
+            "greenBehindBase": false,
+            "navBehind": false,
+            "navConflict": true
+          },
+          "pullRequests": {
+            "total": 0,
+            "running": 0,
+            "queued": 0,
+            "failed": 0,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 0
+          },
+          "releases": {
+            "total": 0,
+            "running": 0,
+            "queued": 0,
+            "failed": 0,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 0
+          },
+          "bots": {
+            "total": 1,
+            "running": 0,
+            "queued": 0,
+            "failed": 1,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 1
           }
         },
         {
@@ -3935,6 +4518,59 @@
           }
         },
         {
+          "variant": "bot behind and in conflict",
+          "pullRequest": {
+            "forge": "github",
+            "repo": "acme/app",
+            "number": 1,
+            "kind": "dependency",
+            "ci": "failure",
+            "draft": false,
+            "hidden": false,
+            "failingCi": true,
+            "outOfDate": true,
+            "greenBehindBase": false,
+            "navBehind": false,
+            "navConflict": true
+          },
+          "pullRequests": {
+            "total": 0,
+            "running": 0,
+            "queued": 0,
+            "failed": 0,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 0
+          },
+          "releases": {
+            "total": 0,
+            "running": 0,
+            "queued": 0,
+            "failed": 0,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 0
+          },
+          "bots": {
+            "total": 1,
+            "running": 0,
+            "queued": 0,
+            "failed": 1,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 1
+          }
+        },
+        {
           "variant": "draft",
           "pullRequest": {
             "forge": "github",
@@ -4272,6 +4908,59 @@
             "awaitingApproval": 0,
             "behindBase": 0,
             "inConflict": 0
+          }
+        },
+        {
+          "variant": "bot behind and in conflict",
+          "pullRequest": {
+            "forge": "github",
+            "repo": "acme/app",
+            "number": 1,
+            "kind": "dependency",
+            "ci": "failure",
+            "draft": false,
+            "hidden": false,
+            "failingCi": true,
+            "outOfDate": true,
+            "greenBehindBase": false,
+            "navBehind": false,
+            "navConflict": true
+          },
+          "pullRequests": {
+            "total": 0,
+            "running": 0,
+            "queued": 0,
+            "failed": 0,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 0
+          },
+          "releases": {
+            "total": 0,
+            "running": 0,
+            "queued": 0,
+            "failed": 0,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 0
+          },
+          "bots": {
+            "total": 1,
+            "running": 0,
+            "queued": 0,
+            "failed": 1,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 1
           }
         },
         {
@@ -4615,6 +5304,59 @@
           }
         },
         {
+          "variant": "bot behind and in conflict",
+          "pullRequest": {
+            "forge": "github",
+            "repo": "acme/app",
+            "number": 1,
+            "kind": "dependency",
+            "ci": "failure",
+            "draft": false,
+            "hidden": false,
+            "failingCi": true,
+            "outOfDate": true,
+            "greenBehindBase": false,
+            "navBehind": false,
+            "navConflict": true
+          },
+          "pullRequests": {
+            "total": 0,
+            "running": 0,
+            "queued": 0,
+            "failed": 0,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 0
+          },
+          "releases": {
+            "total": 0,
+            "running": 0,
+            "queued": 0,
+            "failed": 0,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 0
+          },
+          "bots": {
+            "total": 1,
+            "running": 0,
+            "queued": 0,
+            "failed": 1,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 1
+          }
+        },
+        {
           "variant": "draft",
           "pullRequest": {
             "forge": "github",
@@ -4952,6 +5694,59 @@
             "awaitingApproval": 0,
             "behindBase": 0,
             "inConflict": 0
+          }
+        },
+        {
+          "variant": "bot behind and in conflict",
+          "pullRequest": {
+            "forge": "github",
+            "repo": "acme/app",
+            "number": 1,
+            "kind": "dependency",
+            "ci": "failure",
+            "draft": false,
+            "hidden": false,
+            "failingCi": true,
+            "outOfDate": true,
+            "greenBehindBase": false,
+            "navBehind": false,
+            "navConflict": true
+          },
+          "pullRequests": {
+            "total": 0,
+            "running": 0,
+            "queued": 0,
+            "failed": 0,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 0
+          },
+          "releases": {
+            "total": 0,
+            "running": 0,
+            "queued": 0,
+            "failed": 0,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 0
+          },
+          "bots": {
+            "total": 1,
+            "running": 0,
+            "queued": 0,
+            "failed": 1,
+            "passed": 0,
+            "cancelled": 0,
+            "noChecks": 0,
+            "awaitingApproval": 0,
+            "behindBase": 0,
+            "inConflict": 1
           }
         },
         {

@@ -103,12 +103,14 @@ func liveVariants(t *testing.T, c liveCase) []liveVariant {
 		name          string
 		kind          dashboard.PullRequestKind
 		behind        bool
+		conflict      bool
 		draft, hidden bool
 	}{
 		{name: "regular", kind: dashboard.KindRegular},
 		{name: "release", kind: dashboard.KindRelease},
 		{name: "bot", kind: dashboard.KindDependency},
 		{name: "bot behind", kind: dashboard.KindDependency, behind: true},
+		{name: "bot behind and in conflict", kind: dashboard.KindDependency, behind: true, conflict: true},
 		{name: "draft", kind: dashboard.KindRegular, draft: true},
 		{name: "hidden", kind: dashboard.KindRegular, hidden: true},
 	}
@@ -120,6 +122,9 @@ func liveVariants(t *testing.T, c liveCase) []liveVariant {
 			Forge: dashboard.ForgeGitHub, Repo: "acme/app", Number: 1, URL: "https://example.com/1",
 			CI: c.CI, FailingOnlyForApproval: c.FailingOnlyForApproval,
 			Draft: v.draft, Behind: v.behind, CreatedAt: at, UpdatedAt: at,
+		}
+		if v.conflict {
+			pr.MergeStatus = dashboard.MergeConflicting
 		}
 		views, _, _ := boardSettings{now: at}.pullRequestViews([]dashboard.PullRequest{pr}, boardView{includeDrafts: true})
 		require.Len(t, views, 1)

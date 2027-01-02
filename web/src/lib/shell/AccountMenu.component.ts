@@ -117,11 +117,12 @@ const rows = () => [
   ...(panel()?.querySelectorAll<HTMLElement>('.account-row') ?? []),
 ];
 
-test('the rows are Account, Settings, Audit log, Help and Sign out, each with an icon', async () => {
+test('the rows are Account, Needs you, Settings, Audit log, Help and Sign out, each with an icon', async () => {
   show();
   await openPanel();
   expect(rows().map((row) => text(row))).toEqual([
     'Account',
+    'Needs you',
     'Settings',
     'Audit log',
     'Help',
@@ -129,6 +130,7 @@ test('the rows are Account, Settings, Audit log, Help and Sign out, each with an
   ]);
   expect(rows().map((row) => row.getAttribute('href'))).toEqual([
     '/account.html',
+    '/needs-you.html',
     '/settings.html',
     '/audit-log.html',
     '/help',
@@ -146,6 +148,7 @@ const ring = () => {
 
 for (const [current, name] of [
   ['account', 'Account'],
+  ['needs-you', 'Needs you'],
   ['settings', 'Settings'],
   ['audit-log', 'Audit log'],
   ['help', 'Help'],
@@ -188,7 +191,9 @@ test('before the session has answered, it still offers every row', async () => {
   show({ identity: null });
   expect(button().getAttribute('aria-label')).toBe('Account');
   await openPanel();
-  expect(text(panel())).toBe('Account Settings Audit log Help Sign out');
+  expect(text(panel())).toBe(
+    'Account Needs you Settings Audit log Help Sign out',
+  );
 });
 
 test('the button closes it again', async () => {
@@ -211,8 +216,8 @@ test('Escape closes it and returns focus to the button', async () => {
 test('tabbing through it and out closes it', async () => {
   show();
   await openPanel();
-  // Five rows to tab through, then one more to leave.
-  for (let row = 0; row < 5; row++) await userEvent.tab();
+  // Six rows to tab through, then one more to leave.
+  for (let row = 0; row < 6; row++) await userEvent.tab();
   expect(panel()).not.toBeNull();
   await userEvent.tab();
   await vi.waitFor(() => expect(panel()).toBeNull());

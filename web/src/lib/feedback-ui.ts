@@ -16,7 +16,7 @@ import type {
   FeedbackStore,
   Toast,
 } from './feedback';
-import { swipeDismisses } from './swipe';
+import { swipeDismisses } from './ui/swipe';
 import {
   buildWaitChip,
   type Chip,

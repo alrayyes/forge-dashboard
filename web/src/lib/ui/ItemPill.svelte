@@ -6,7 +6,7 @@
     hidePillTip,
     showPillTip,
     touchPillTip,
-  } from "../pill-tip.js";
+  } from "./pill-tip.js";
   import CheckGlyphs from "./CheckGlyphs.svelte";
   import CiPill from "./CiPill.svelte";
   import KindIcon from "./KindIcon.svelte";

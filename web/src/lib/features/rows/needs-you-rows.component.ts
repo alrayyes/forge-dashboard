@@ -2,7 +2,7 @@ import axe from 'axe-core';
 import { flushSync } from 'svelte';
 import { afterEach, expect, test } from 'vitest';
 import { forgeNotices } from '#lib/forge-notices.svelte.js';
-import { createTitleHover } from '#lib/title-hover.js';
+import { createTitleHover } from '#lib/ui/title-hover.js';
 import { createRowCells, type IssuePart } from './index.js';
 import { pullRow } from './pull-row-fixture.js';
 

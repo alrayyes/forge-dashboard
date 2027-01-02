@@ -34,6 +34,8 @@ export type CountedPullRequest = Retyped<
     outOfDate?: boolean;
     // Whether the snapshot counted it in its page's behindBase (#4656).
     navBehind?: boolean;
+    // The same for inConflict, which keeps it out of behindBase (#9407).
+    navConflict?: boolean;
   }
 >;
 
@@ -108,9 +110,11 @@ function move(
   if (to) count[to] = (count[to] ?? 0) + 1;
 
   // Behind is the rule the server sent as navBehind with CI that isn't
-  // failing (#4656): only a move into or out of failing changes it.
+  // failing (#4656): only a move into or out of failing changes it. One in
+  // conflict is never behind (#9407).
   const was = pr.navBehind === true;
-  const is = pr.outOfDate === true && to !== 'failed';
+  const is =
+    pr.outOfDate === true && pr.navConflict !== true && to !== 'failed';
   count.behindBase = (count.behindBase ?? 0) + Number(is) - Number(was);
 }
 

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
-  import LoadingRows from "#lib/LoadingRows.svelte";
+  import LoadingRows from "#lib/ui/LoadingRows.svelte";
   import type { Schema } from "../../data/api.js";
   import { goToSignIn } from "../../data/sign-in.js";
   import { PASSKEY_REQUIRED, session } from "../../session-state.svelte.js";

@@ -7,12 +7,12 @@
 
 import { issueNumber } from './closing-issues.js';
 import type { Schema } from './data/api.js';
-import { onPlainClick } from './in-app-links.js';
-import { hasPillTitle, pillHoverText } from './pill-tip.js';
-import { isPlainClick } from './plain-click.js';
 import { createDwell } from './reference-dwell.js';
 import { refContent } from './related-band.js';
+import { onPlainClick } from './ui/in-app-links.js';
 import type { LinkPillModel, PillFold } from './ui/pill-model.js';
+import { hasPillTitle, pillHoverText } from './ui/pill-tip.js';
+import { isPlainClick } from './ui/plain-click.js';
 
 /** Matches components.schemas.MentionedIssue in api/openapi.yaml. */
 export type MentionedIssue = Omit<Schema<'MentionedIssue'>, 'relation'> &

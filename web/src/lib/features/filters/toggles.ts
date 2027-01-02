@@ -2,7 +2,7 @@
 // segmented filters (#1455).
 
 import type { PillGroup } from '#lib/data/pill-groups.js';
-import { isPicked, setPicked } from '#lib/pill-radio.js';
+import { isPicked, setPicked } from '#lib/ui/pill-radio.js';
 import { isLocked, showChoiceReason } from './choice-reason.js';
 import { shownPick } from './offers.js';
 

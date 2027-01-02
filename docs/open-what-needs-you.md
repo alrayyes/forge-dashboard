@@ -1,8 +1,10 @@
 # Open what needs you
 
-A bell next to your picture, on every signed-in page, says how many things wait
-for you. On a phone it sits at the top right. It opens the **Needs you** page,
-with one line each for:
+When something waits for you, a bell next to your picture, at the top right on a
+phone, says how many. With nothing waiting there is no bell.
+
+It opens the **Needs you** page. Your picture's menu links there too, as does
+**More** on a phone. A line for:
 
 - [leaked secrets and vulnerability reports](leaked-secrets-under-needs-you.md)
 - [offline runners](offline-runners-under-needs-you.md)
@@ -16,11 +18,10 @@ with one line each for:
 - [access tokens about to expire](expiring-access-tokens-under-needs-you.md)
 - [runs and deployments you can approve](approve-from-needs-you.md)
 
-The number counts every open line you haven't hidden. It is red
+The number counts the open lines you haven't hidden. It's red
 with an exclamation mark when something is broken or exposed, and amber when
 every line is amber: a notification, an approval, a missed or turned-off
-schedule or an expiring token. With nothing open there is no number. Above 99
-it reads 99+.
+schedule or an expiring token. Above 99 it reads 99+.
 
 ## Marks on rows
 

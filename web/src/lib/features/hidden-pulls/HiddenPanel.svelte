@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import LoadingRows from "../../LoadingRows.svelte";
+  import LoadingRows from "../../ui/LoadingRows.svelte";
   import { createHiddenRows } from "../../hidden-list-rows.js";
   import { onPhone } from "../../ui/dom.js";
   import type { HiddenPulls } from "./hidden-pulls.svelte.js";

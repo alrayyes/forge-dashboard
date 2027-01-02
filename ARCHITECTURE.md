@@ -601,6 +601,15 @@ One Go binary serves all of it. `web/` builds to static files that
   charts, and the counts, age buckets and count links behind them
   (`insights.ts`). The page is `routes/(app)/insights/`, with its component
   tests and the unit tests that need another feature too.
+- **The Branches page's Scheduled runs and Deployments tabs** are
+  `web/src/lib/features/scheduled-runs/` and `web/src/lib/features/deployments/`.
+  The page loads the Deployments panel when its tab is first shown, through
+  `loadDeploymentsPanel` in the feature's `index.ts`: a dynamic import of the
+  index itself moved enough code between chunks to break the changelog page's
+  first-load budget. What "Needs you" shares with them stays in `lib`: `ApprovalAsk.svelte`,
+  `RunScheduledDialog.svelte`, `scheduled-hand-run.svelte.ts` and
+  `scheduled-rerun.svelte.ts`. The test that starts a run by hand on one page
+  and reads it on the other is beside the route.
 - **Settings' Integrations group** is `web/src/lib/features/integrations/`:
   the API tokens card (`IntegrationsSection.svelte`), which the page only shows
   or hides.
@@ -1669,10 +1678,10 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   `web/src/lib/page/page-subscriptions.ts` holds two: the redraw on a time zone
   change (`redrawOnTimezoneChange`) and the once-a-second tick
   (`everySecond`). Each takes the page's functions as arguments.
-  `web/src/lib/title-search-shortcut.ts` holds the "/" key that
+  `web/src/lib/ui/title-search-shortcut.ts` holds the "/" key that
   focuses the title search (`focusTitleSearchOnSlash`); it takes the document
   and the box, and returns what removes the listener.
-  `web/src/lib/dismiss-handlers.ts` holds what closes things when the person
+  `web/src/lib/ui/dismiss-handlers.ts` holds what closes things when the person
   does something else: the Recreate menu (`dismissBotMenu`) and an armed
   confirm step (`dismissArmedConfirm`), each on a click away or Escape. They
   take the document and the page's functions, and return what removes the

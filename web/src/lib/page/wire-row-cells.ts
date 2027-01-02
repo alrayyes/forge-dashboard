@@ -16,7 +16,7 @@ import {
 } from '#lib/features/rows/index.js';
 import type { LinkedPullRequest } from '#lib/linked-pull-requests.js';
 import type { wireActionFeedback } from '#lib/page/wire-action-feedback.js';
-import { createTitleHover } from '#lib/title-hover.js';
+import { createTitleHover } from '#lib/ui/title-hover.js';
 
 export type RowCellsPage = {
   locks: Pick<ReturnType<typeof wireActionFeedback>['locks'], 'lockableMap'>;

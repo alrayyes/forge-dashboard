@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { chartHover } from "#lib/chart-hover.js";
+  import { chartHover } from "#lib/ui/chart-hover.js";
   import { chartMotion } from "./chart-motion.svelte.js";
   import CountUp from "./CountUp.svelte";
   import FilterPill from "#lib/FilterPill.svelte";

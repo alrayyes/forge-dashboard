@@ -53,7 +53,7 @@
       "conflicting": true,
       "page": "pullRequests",
       "state": "noChecks",
-      "navBehind": 1,
+      "navBehind": 0,
       "navConflict": 1,
       "greenBehind": 0
     },
@@ -389,7 +389,7 @@
       "conflicting": true,
       "page": "pullRequests",
       "state": "running",
-      "navBehind": 1,
+      "navBehind": 0,
       "navConflict": 1,
       "greenBehind": 0
     },
@@ -725,7 +725,7 @@
       "conflicting": true,
       "page": "pullRequests",
       "state": "passed",
-      "navBehind": 1,
+      "navBehind": 0,
       "navConflict": 1,
       "greenBehind": 0
     },
@@ -1397,7 +1397,7 @@
       "conflicting": true,
       "page": "pullRequests",
       "state": "cancelled",
-      "navBehind": 1,
+      "navBehind": 0,
       "navConflict": 1,
       "greenBehind": 0
     },
@@ -1733,7 +1733,7 @@
       "conflicting": true,
       "page": "releases",
       "state": "noChecks",
-      "navBehind": 1,
+      "navBehind": 0,
       "navConflict": 1,
       "greenBehind": 0
     },
@@ -2069,7 +2069,7 @@
       "conflicting": true,
       "page": "releases",
       "state": "running",
-      "navBehind": 1,
+      "navBehind": 0,
       "navConflict": 1,
       "greenBehind": 0
     },
@@ -2405,7 +2405,7 @@
       "conflicting": true,
       "page": "releases",
       "state": "passed",
-      "navBehind": 1,
+      "navBehind": 0,
       "navConflict": 1,
       "greenBehind": 0
     },
@@ -3077,7 +3077,7 @@
       "conflicting": true,
       "page": "releases",
       "state": "cancelled",
-      "navBehind": 1,
+      "navBehind": 0,
       "navConflict": 1,
       "greenBehind": 0
     },
@@ -3413,7 +3413,7 @@
       "conflicting": true,
       "page": "bots",
       "state": "noChecks",
-      "navBehind": 1,
+      "navBehind": 0,
       "navConflict": 1,
       "greenBehind": 0
     },
@@ -3749,7 +3749,7 @@
       "conflicting": true,
       "page": "bots",
       "state": "running",
-      "navBehind": 1,
+      "navBehind": 0,
       "navConflict": 1,
       "greenBehind": 0
     },
@@ -4085,7 +4085,7 @@
       "conflicting": true,
       "page": "bots",
       "state": "passed",
-      "navBehind": 1,
+      "navBehind": 0,
       "navConflict": 1,
       "greenBehind": 1
     },
@@ -4757,7 +4757,7 @@
       "conflicting": true,
       "page": "bots",
       "state": "cancelled",
-      "navBehind": 1,
+      "navBehind": 0,
       "navConflict": 1,
       "greenBehind": 0
     },

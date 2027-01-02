@@ -55,9 +55,6 @@
     "POST /api/v1/checks/approve-run 409 schema /error required",
     "POST /api/v1/checks/approve-run 429 schema /error required"
   ],
-  "web/src/lib/deployments/DeploymentsTab-approve.component.ts": [
-    "POST /api/v1/checks/approve-run 409 schema /message required"
-  ],
   "web/src/lib/dialog-tall-screens.component.ts": [
     "GET /api/v1/pull-requests/details 200 schema /description/format required",
     "GET /api/v1/pull-requests/details 200 schema /releaseNotes required",
@@ -296,6 +293,9 @@
     "GET /api/v1/settings/summary 200 schema /timezone required",
     "GET /api/v1/settings/summary 200 schema /webhookConfigured required"
   ],
+  "web/src/lib/features/deployments/DeploymentsTab-approve.component.ts": [
+    "POST /api/v1/checks/approve-run 409 schema /message required"
+  ],
   "web/src/lib/features/details/board-dialog.component.ts": [
     "POST /api/v1/pull-requests/reopen 409 schema /error required"
   ],
@@ -383,7 +383,6 @@
     "GET /api/v1/milestones 401 schema /error required"
   ],
   "web/src/lib/features/needs-you/needs-you.component.ts": [
-    "GET /api/v1/workflows 200 schema /workflows/*/url format",
     "GET /api/v1/workflows 200 schema /workflows/*/url required",
     "POST /api/v1/checks/approve-run 403 schema / anyOf",
     "POST /api/v1/checks/approve-run 403 schema /error required",
@@ -397,6 +396,12 @@
     "GET /api/v1/forge-notifications 200 schema /notifications/*/kind required",
     "GET /api/v1/forge-notifications 200 schema /notifications/*/title required",
     "GET /api/v1/forge-notifications 200 schema /notifications/*/url required"
+  ],
+  "web/src/lib/features/scheduled-runs/scheduled-runs.component.ts": [
+    "POST /api/v1/scheduled-workflows/rerun-checks 403 schema /error required",
+    "POST /api/v1/scheduled-workflows/rerun-checks 409 schema /error required",
+    "POST /api/v1/workflows/run 403 schema /code required",
+    "POST /api/v1/workflows/run 403 schema /message required"
   ],
   "web/src/lib/features/settings/DisplaySection.component.ts": [
     "PUT /api/v1/settings/theme 400 schema /error required",
@@ -4040,12 +4045,6 @@
     "POST /api/v1/queued-actions 201 schema /createdAt required",
     "POST /api/v1/queued-actions 201 schema /forge required"
   ],
-  "web/src/lib/scheduled-runs/scheduled-runs.component.ts": [
-    "POST /api/v1/scheduled-workflows/rerun-checks 403 schema /error required",
-    "POST /api/v1/scheduled-workflows/rerun-checks 409 schema /error required",
-    "POST /api/v1/workflows/run 403 schema /code required",
-    "POST /api/v1/workflows/run 403 schema /message required"
-  ],
   "web/src/lib/shell/ErrorPage-axe.component.ts": [
     "GET /api/version 200 schema /apiVersion required"
   ],
@@ -5486,6 +5485,9 @@
     "GET /api/v1/main-branches 200 schema /branches/*/checks/skipped required",
     "GET /api/v1/main-branches 200 schema /branches/*/checks/unknown required",
     "PUT /api/v1/settings/theme 204 undocumented-status"
+  ],
+  "web/src/routes/(app)/needs-you-scheduled-run-started.component.ts": [
+    "GET /api/v1/workflows 200 schema /workflows/*/url format"
   ],
   "web/src/routes/(app)/pipeline-run-output.component.ts": [
     "GET /api/v1/checks/log 401 schema /error required",

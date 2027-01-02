@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import LoadingRows from "#lib/LoadingRows.svelte";
+  import LoadingRows from "#lib/ui/LoadingRows.svelte";
   import {
     type AllowanceAccount,
     allowanceRow,

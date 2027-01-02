@@ -688,7 +688,7 @@ One ticket per group, each doing moves with its own mutation proof:
 
 - The twenty-fourth move, from `branches-skeleton-contrast`: `ListSkeleton`
   already had stories, so no component changed.
-  `web/src/lib/ListSkeleton.component.ts` draws it in the app's `board` and
+  `web/src/lib/ui/ListSkeleton.component.ts` draws it in the app's `board` and
   `list-region` under the app's styles and holds what the spec read: every
   colour a bar takes across the shimmer clears 1.03:1 against the board in both
   themes, and so does the plain fill, plus an axe run in each theme. Every list
@@ -858,6 +858,11 @@ One ticket per group, each doing moves with its own mutation proof:
   Settings page inside the real layout at the address's hash. A request the spec
   watched with `page.on` is read by a route that falls back to the one that
   answers.
+- The move of `long-label-card`: the spec is deleted whole (7.533 seconds
+  recorded in e2e). It only ever asked a mocked server, so its tests are
+  `web/src/lib/page/dashboard-long-label-card.component.ts`, on the harness
+  of `pipeline-run-output-harness.ts`, with what they share in
+  `moved-spec-server.ts`. The app's header is no longer around the page.
 - The move of `struck-reference-numbers` and `insights-webhooks-pending`:
   both specs are deleted whole. Release history is
   `changelog-struck-references.component.ts`, Main branches rows are
@@ -878,6 +883,37 @@ One ticket per group, each doing moves with its own mutation proof:
 - The move of `revoke-button-phone`: the spec is deleted whole. It is
   `revoke-button-phone.component.ts`, which mounts Settings and Account over
   mocked token and passkey lists, where the spec made them on the server.
+- The move of `update-branch-request`: the spec is deleted whole (5.629
+  seconds recorded in e2e). It only ever asked a mocked server, so its tests
+  are `web/src/lib/page/dashboard-update-branch-request.component.ts`,
+  on the harness of `pipeline-run-output-harness.ts`, with what they share
+  in `moved-spec-server.ts`. The app's header is no longer around the page.
+- The move of `conflict-not-confirmed-reason`: the spec is deleted whole
+  (4.931 seconds recorded in e2e). It only ever asked a mocked server, so
+  its tests are
+  `web/src/lib/page/dashboard-conflict-not-confirmed-reason.component.ts`,
+  on the harness of `pipeline-run-output-harness.ts`, with what they share
+  in `moved-spec-server.ts`. The app's header is no longer around the page.
+- The move of `conflict-row-warning-only`: the spec is deleted whole (15.929
+  seconds recorded in e2e). It only ever asked a mocked server, so its
+  tests are
+  `web/src/lib/page/dashboard-conflict-row-warning-only.component.ts`, on
+  the harness of `pipeline-run-output-harness.ts`, with what they share in
+  `moved-spec-server.ts`. The app's header is no longer around the page.
+- The move of `focusout-closers`: the spec is deleted whole (4.892 seconds
+  recorded in e2e). It only ever asked a mocked server, so its tests are
+  `web/src/lib/page/dashboard-focusout-closers.component.ts`, on the harness
+  of `pipeline-run-output-harness.ts`, with what they share in
+  `moved-spec-server.ts`. The app's header is no longer around the page.
+- The move of `needs-you-list-event`: the spec is deleted. It only ever
+  asked a mocked server and a stand-in stream, so its test is now part of
+  `web/src/lib/needs-you-page.component.ts`. The app's header is no longer
+  around the page.
+- The move of `refresh-queue-focus`: the spec is deleted whole (4.653
+  seconds recorded in e2e). It only ever asked a mocked server, so its
+  tests are `web/src/lib/page/dashboard-refresh-queue-focus.component.ts`,
+  on the harness of `pipeline-run-output-harness.ts`, with what they share
+  in `moved-spec-server.ts`. The app's header is no longer around the page.
 - The move of `stopped-blocked-reason`: the spec is deleted whole (11.468
   seconds recorded in e2e). It only ever asked a mocked server, so its
   tests are

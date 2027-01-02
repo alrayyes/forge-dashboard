@@ -3,7 +3,7 @@
   import axe from "axe-core";
   import { expect, userEvent } from "storybook/test";
   import FilterGroup from "./FilterGroup.svelte";
-  import FilterPill from "./FilterPill.svelte";
+  import FilterPill from "../FilterPill.svelte";
   import { setPicked } from "./pill-radio.js";
 
   // A group of pills says how many it takes. One choice is a radio group: the

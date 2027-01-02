@@ -20,7 +20,7 @@
   // review. Approving runs code or deploys it, so every approval is asked about
   // first and pinned to its commit.
   import { onDestroy, tick } from "svelte";
-  import { CONFIRM_GUARD_MS } from "#lib/confirm-arm.js";
+  import { CONFIRM_GUARD_MS } from "#lib/data/confirm-arm.js";
   import {
     approvalCovers,
     approveRun,
@@ -29,7 +29,7 @@
     stillAsked,
     type ApproveOffer,
   } from "#lib/approve-run.js";
-  import ExternalLinkIcon from "#lib/ExternalLinkIcon.svelte";
+  import ExternalLinkIcon from "#lib/ui/ExternalLinkIcon.svelte";
   import type { Check } from "#lib/pipeline-checks.js";
 
   type Props = {

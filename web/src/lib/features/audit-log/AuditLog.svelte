@@ -33,15 +33,15 @@
   } from "./audit-log-view";
   import { mergeEvents, readAuditPage } from "./audit-log-read";
   import { dashboardRead } from "../../dashboard-read.svelte.ts";
-  import FilterGroup from "../../FilterGroup.svelte";
+  import FilterGroup from "../../ui/FilterGroup.svelte";
   import FilterPill from "../../FilterPill.svelte";
   import {
     catchItemLinks,
     nameLink,
     openPastPopup,
     type TrackedRepo,
-  } from "../../in-app-links";
-  import { isPlainClick } from "../../plain-click";
+  } from "../../ui/in-app-links";
+  import { isPlainClick } from "../../ui/plain-click";
   import LiveControl from "../../LiveControl.svelte";
   import RepoCombobox from "./RepoCombobox.svelte";
   import AuditEventDialog from "./AuditEventDialog.svelte";

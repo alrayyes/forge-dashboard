@@ -8,7 +8,7 @@
   import SortSelect from "#lib/ui/SortSelect.svelte";
   import { dueChip } from "#lib/ui/due-date.js";
   import ListPager from "#lib/ui/ListPager.svelte";
-  import FilterGroup from "../../FilterGroup.svelte";
+  import FilterGroup from "../../ui/FilterGroup.svelte";
   import FilterPill from "../../FilterPill.svelte";
   import ForgeMark from "../../ForgeMark.svelte";
   import SectionHeader from "../../SectionHeader.svelte";
@@ -33,9 +33,9 @@
   import { dayKey, effectiveZone, tickingNow } from "../../time.svelte.ts";
   import AttrChip from "../../ui/AttrChip.svelte";
   import { domSafeId } from "../../data/pull-key";
-  import { fitMarkedCuts } from "../../fit-marked-cuts";
-  import { createMarkFlash } from "../../mark-flash";
-  import { watchRowFits } from "../../row-fit-watch";
+  import { fitMarkedCuts } from "../../ui/fit-marked-cuts";
+  import { createMarkFlash } from "../../ui/mark-flash";
+  import { watchRowFits } from "../../ui/row-fit-watch";
   import Marked from "../../ui/Marked.svelte";
   import { openMilestone } from "../../milestone-dialog";
   import MilestoneRowActions from "./MilestoneRowActions.svelte";

@@ -10,8 +10,8 @@ visible words stay the whole accessible name (WCAG 2.5.3). The tip has no
 look for a row's tooltip mean the pills' own.
 -->
 <script lang="ts">
-  import { keepTipInside } from "../tip-shift.js";
-  import { touchTip } from "../touch-tip.js";
+  import { keepTipInside } from "./tip-shift.js";
+  import { touchTip } from "./touch-tip.js";
 
   interface Props {
     /** "updated", "opened", "finished": what the time is. */

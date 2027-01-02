@@ -2,7 +2,6 @@
 
 export type { ForgeNotification } from '#lib/forge-notifications.js';
 export { pollWhileVisible } from '#lib/poll-while-visible.js';
-export { default as ApprovalAsk } from './ApprovalAsk.svelte';
 export { type AccessChange, createAccessChanges } from './access-changes.js';
 export {
   createAccessTokens,
