@@ -858,6 +858,11 @@ One ticket per group, each doing moves with its own mutation proof:
   Settings page inside the real layout at the address's hash. A request the spec
   watched with `page.on` is read by a route that falls back to the one that
   answers.
+- The move of `long-label-card`: the spec is deleted whole (7.533 seconds
+  recorded in e2e). It only ever asked a mocked server, so its tests are
+  `web/src/lib/page/dashboard-long-label-card.component.ts`, on the harness
+  of `pipeline-run-output-harness.ts`, with what they share in
+  `moved-spec-server.ts`. The app's header is no longer around the page.
 - The move of `struck-reference-numbers` and `insights-webhooks-pending`:
   both specs are deleted whole. Release history is
   `changelog-struck-references.component.ts`, Main branches rows are

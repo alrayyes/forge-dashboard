@@ -136,7 +136,6 @@ linked-pull-requests.spec.ts,9.406,16,7,C,web/src/lib/linked-pull-requests.test.
 load-failure-copy.spec.ts,8.577,5,5,A,,0.0
 locked-note-align.spec.ts,13.1,6,5,A,,2.2
 login-forge-signin.spec.ts,2.417,2,2,A,,0.0
-long-label-card.spec.ts,7.533,1,1,A,,0.0
 main-branch-advisories-dialog.spec.ts,12.349,10,6,A,,4.9
 main-branch-advisories-forgejo-dialog.spec.ts,9.653,6,3,A,,4.8
 main-branch-advisories.spec.ts,10.444,13,3,C,AdvisoriesNotice.stories.svelte (proven),8.0

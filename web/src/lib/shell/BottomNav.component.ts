@@ -123,6 +123,7 @@ test('with releases, the sheet lists the account, Issues, then Milestones, Insig
   more().click();
   expect(rows()).toEqual([
     'Account',
+    'Needs you',
     expect.stringContaining('Issues'),
     'Milestones',
     'Insights',
@@ -150,6 +151,7 @@ test('before the counts are known, Releases is nowhere and Issues keeps the bar 
   expect(tabs()).toEqual(['Branches', 'PRs', 'Issues', 'More']);
   expect(rows()).toEqual([
     'Account',
+    'Needs you',
     'Milestones',
     'Insights',
     'Audit log',
@@ -166,6 +168,7 @@ test("with nothing waiting, Releases is the sheet's first row and Issues keeps t
   expect(bar().querySelector('a[href="/releases.html"]')).toBeNull();
   expect(rows()).toEqual([
     'Account',
+    'Needs you',
     'Releases',
     'Milestones',
     'Insights',
@@ -189,7 +192,7 @@ test('with nothing waiting, Issues keeps the bar on /releases, and the Releases 
   expect(bar().querySelector('a[href="/releases.html"]')).toBeNull();
   expect(more().getAttribute('aria-current')).toBe('page');
   more().click();
-  expect(rows()[1]).toBe('Releases');
+  expect(rows()[2]).toBe('Releases');
   expect(
     sheet()
       .querySelector('a[href="/releases.html"]')
@@ -367,6 +370,14 @@ test('on the Account page, More and the account row are current (#8450)', () => 
   expect(
     sheet().querySelector('.more-account')?.getAttribute('aria-current'),
   ).toBe('page');
+});
+
+test('Needs you has a row, current with More on its page (#9406)', () => {
+  show({ isCurrent: (r: string) => r === '/needs-you' });
+  more().click();
+  const row = sheet().querySelector('a[href="/needs-you.html"]');
+  expect(row?.getAttribute('aria-current')).toBe('page');
+  expect(more().getAttribute('aria-current')).toBe('page');
 });
 
 test('the account row being opened shows busy on it and on More (#8450)', () => {

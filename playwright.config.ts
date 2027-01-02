@@ -50,7 +50,6 @@ const singleUserSpecs = [
   '**/settings-sign-in-opt-in.spec.ts',
   '**/insights-webhooks-read-failure.spec.ts',
   '**/one-line-wait.spec.ts',
-  '**/long-label-card.spec.ts',
   '**/branch-pill-dialog-agree.spec.ts',
   '**/cancelled-only-row.spec.ts',
   '**/repo-name-hover.spec.ts',
