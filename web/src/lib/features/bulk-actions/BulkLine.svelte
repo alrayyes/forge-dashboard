@@ -5,7 +5,7 @@ when it is left out, why.
 -->
 <script lang="ts">
   import { bulkItemText } from "#lib/bulk-copy.js";
-  import ForgeBadge from "#lib/ui/ForgeBadge.svelte";
+  import ForgeBadge from "#lib/ForgeBadge.svelte";
   import type { UpdateAllRow } from "./UpdateAllDialog.svelte";
 
   let { item, why }: { item: UpdateAllRow; why?: string } = $props();

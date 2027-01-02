@@ -39,7 +39,7 @@
     type CausesSeen,
   } from "#lib/page/cause-announcement.js";
   import CiPill from "#lib/ui/CiPill.svelte";
-  import ForgeBadge from "#lib/ui/ForgeBadge.svelte";
+  import ForgeBadge from "#lib/ForgeBadge.svelte";
   import ForgeMark from "#lib/ForgeMark.svelte";
   import CiTally from "#lib/ui/CiTally.svelte";
   import CommitHash from "#lib/ui/CommitHash.svelte";

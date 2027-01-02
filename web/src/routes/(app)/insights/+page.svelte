@@ -68,7 +68,7 @@
   import FilterGroup from "#lib/ui/FilterGroup.svelte";
   import FilterPill from "#lib/FilterPill.svelte";
   import FilterToggle from "#lib/ui/FilterToggle.svelte";
-  import ForgeBadge from "#lib/ui/ForgeBadge.svelte";
+  import ForgeBadge from "#lib/ForgeBadge.svelte";
   import {
     releaseHeldPick as releaseHeldPickWiring,
     setHideDependencyDashboard,

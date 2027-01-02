@@ -11,7 +11,7 @@ which the stylesheet alone spaces.
   import { autoMergeGroupNote } from "#lib/forge-copy.js";
   import { textMarks } from "#lib/search-marks.js";
   import Marked from "#lib/ui/Marked.svelte";
-  import ForgeBadge from "#lib/ui/ForgeBadge.svelte";
+  import ForgeBadge from "#lib/ForgeBadge.svelte";
   import { ALL_FIELDS, type RowFields } from "./row-fields.js";
   import type { ListGroup } from "./list-layout.js";
   import type { MilestoneFacts } from "./milestone-groups.js";

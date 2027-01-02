@@ -56,7 +56,7 @@
   import Tabs from "../../Tabs.svelte";
   import { effectiveZone, formatClock, timezone } from "../../time.svelte.ts";
   import { zonedInstant } from "./zoned-instant";
-  import ForgeBadge from "../../ui/ForgeBadge.svelte";
+  import ForgeBadge from "../../ForgeBadge.svelte";
   import ForgeMark from "../../ForgeMark.svelte";
   import { forgeLabelOf } from "../../forges";
 

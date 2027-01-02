@@ -25,7 +25,7 @@
     type BlockedForge,
     dependabotBlockedForForge,
   } from "../../forge-lock.js";
-  import ForgeBadge from "#lib/ui/ForgeBadge.svelte";
+  import ForgeBadge from "#lib/ForgeBadge.svelte";
   import Marked from "#lib/ui/Marked.svelte";
   import { createMarkFlash } from "#lib/ui/mark-flash.js";
   import { textMarks } from "#lib/search-marks.js";
