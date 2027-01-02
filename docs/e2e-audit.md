@@ -957,6 +957,12 @@ One ticket per group, each doing moves with its own mutation proof:
   `web/src/lib/page/dashboard-dependabot-ack.component.ts`, which mounts the
   real Bots page on the harness of `pipeline-run-output-harness.ts`. A reload
   there mounts the page again. The app's header is no longer around the page.
+- The move of `label-filter-chips`: the spec is deleted whole (9.479 seconds
+  recorded in e2e). It only ever asked a mocked server, so its ten tests are
+  `web/src/lib/label-filter-chips.component.ts`, which mounts the real Pull
+  requests page. The app's header and footer are no longer around the page, so
+  the axe runs scan the page alone. The malformed colour its mock needs is now
+  the one entry it has in `tests/mock-spec-component-baseline.json`.
 
 ## Mocks match the spec
 

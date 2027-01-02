@@ -262,7 +262,6 @@ const singleUserSpecs = [
   '**/login-forge-signin.spec.ts',
   '**/error-pages.spec.ts',
   '**/label-multi-select.spec.ts',
-  '**/label-filter-chips.spec.ts',
   '**/legal.spec.ts',
   '**/help.spec.ts',
   '**/nav-pills-live.spec.ts',
