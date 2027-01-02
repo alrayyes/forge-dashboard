@@ -50,7 +50,6 @@ const singleUserSpecs = [
   '**/settings-sign-in-opt-in.spec.ts',
   '**/insights-webhooks-read-failure.spec.ts',
   '**/one-line-wait.spec.ts',
-  '**/long-label-card.spec.ts',
   '**/branch-pill-dialog-agree.spec.ts',
   '**/cancelled-only-row.spec.ts',
   '**/repo-name-hover.spec.ts',
@@ -304,7 +303,6 @@ const singleUserSpecs = [
   '**/account-picture.spec.ts',
   '**/needs-you-scheduled-run.spec.ts',
   '**/needs-you-forge-notifications.spec.ts',
-  '**/needs-you-list-event.spec.ts',
 ];
 
 // A spec missing from the list would be skipped without a word, so fail the

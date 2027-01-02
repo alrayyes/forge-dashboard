@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { mockFeed } from '../../.storybook/mock-feed';
-import { CONFIRM_GUARD_MS } from './confirm-arm';
+import { CONFIRM_GUARD_MS } from './data/confirm-arm';
 import { dialogAxe } from './dialogs/dialog-axe';
 import { PipelineDialog } from './dialogs/index.js';
 import type { Check } from './pipeline-checks';

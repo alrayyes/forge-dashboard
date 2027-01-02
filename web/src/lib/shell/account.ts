@@ -12,7 +12,8 @@ export interface Identity {
 export const ACCOUNT_HREF = '/account.html';
 
 // The pages the account menu links to (#8491), for marking the open one.
-export type AccountPage = 'account' | 'settings' | 'audit-log' | 'help';
+export type AccountPage =
+  'account' | 'needs-you' | 'settings' | 'audit-log' | 'help';
 
 // What "Signed in" is followed by.
 export const signedInWith = (kind: Identity['kind']): string =>

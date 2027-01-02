@@ -41,8 +41,8 @@ see [Configuration](docs/configuration.md).
 
 The pages:
 
-- **Needs you**. One list of what waits for you, behind a bell next to your
-  picture that says how many. See
+- **Needs you**. One list of what waits for you. A bell next to your picture
+  says how many, and only shows when something does. See
   [Open what needs you](docs/open-what-needs-you.md). A run or deployment
   waiting for your approval gets an **Approve** button there
   ([Approve from Needs you](docs/approve-from-needs-you.md)). Lines about a pull

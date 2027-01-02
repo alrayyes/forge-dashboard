@@ -1,4 +1,4 @@
-import type { DisarmReason } from './confirm-arm';
+import type { DisarmReason } from '../data/confirm-arm';
 
 // What closes a menu or an armed step when the person does something else:
 // a click away, or Escape. Each takes the document and the page's own
