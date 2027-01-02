@@ -1,5 +1,12 @@
 # Changelog
 
+## [27.6.0](https://github.com/alrayyes/forge-dashboard/compare/v27.5.0...v27.6.0) (2027-01-02)
+
+
+### Features
+
+* **web:** open history from a deployment row ([#9441](https://github.com/alrayyes/forge-dashboard/issues/9441)) ([aeeb91a](https://github.com/alrayyes/forge-dashboard/commit/aeeb91a5c101d6d8a3d156cad0196ce86f149755))
+
 ## [27.5.0](https://github.com/alrayyes/forge-dashboard/compare/v27.4.4...v27.5.0) (2027-01-02)
 
 
