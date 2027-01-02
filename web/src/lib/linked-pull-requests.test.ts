@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { resetForgeCapabilities } from './forges';
-import { teachShippedForges } from './forges-fixture';
+import { resetForgeCapabilities } from './data/forges';
+import { teachShippedForges } from './data/forges-fixture';
 import {
   type LinkedPullRequest,
   linkedDialogName,
@@ -379,7 +379,7 @@ describe('linkedPillClass', () => {
 describe('the forges a pull request address accepts', () => {
   test('a forge the server registered is accepted, one it never named is not', async () => {
     const { registerForgeCapabilities, resetForgeCapabilities } = await import(
-      './forges'
+      './data/forges'
     );
     try {
       expect(parsePullRequestAddress('?pr=gitea/o/r/1')).toBeNull();

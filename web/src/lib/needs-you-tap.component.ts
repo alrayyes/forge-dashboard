@@ -2,10 +2,10 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import NeedsYouPage from '../routes/(app)/needs-you/+page.svelte';
-import { resetDashboardRead } from './dashboard-read.svelte.js';
+import { resetDashboardRead } from './data/dashboard-read.svelte.js';
 import { firstRefresh } from './data/first-refresh.svelte.js';
-import { resetForgeCapabilities } from './forges.js';
-import { teachShippedForges } from './forges-fixture.js';
+import { resetForgeCapabilities } from './data/forges.js';
+import { teachShippedForges } from './data/forges-fixture.js';
 
 // The line a tapped notification opens on the "Needs you" page (#8888, #8875).
 // No server behind it.

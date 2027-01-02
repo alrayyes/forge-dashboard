@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page as browser } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import { dashboardRead, resetDashboardRead } from '../dashboard-read.svelte.js';
 import { recordClientError, resetClientError } from '../data/client-error';
+import {
+  dashboardRead,
+  resetDashboardRead,
+} from '../data/dashboard-read.svelte.js';
 import {
   resetFailedRequestId,
   traceFailedResponses,

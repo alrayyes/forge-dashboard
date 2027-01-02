@@ -2,7 +2,7 @@
   import { defineMeta } from "@storybook/sveltekit";
   import { expect, within } from "storybook/test";
   import AdvisoriesNotice from "./AdvisoriesNotice.svelte";
-  import { teachShippedForges } from "../../forges-fixture";
+  import { teachShippedForges } from "../../data/forges-fixture";
   teachShippedForges();
 
   const { Story } = defineMeta({

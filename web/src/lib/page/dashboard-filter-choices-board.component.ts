@@ -2,8 +2,8 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import generated from '../../../../tests/generated/forge-capabilities.json';
-import { resetForgeCapabilities } from '../forges';
-import { teachShippedForges } from '../forges-fixture';
+import { resetForgeCapabilities } from '../data/forges';
+import { teachShippedForges } from '../data/forges-fixture';
 import Dashboard from './Dashboard.svelte';
 
 // #1427: the Repo, Author and Label choices on the Pull requests page offer

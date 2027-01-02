@@ -2,8 +2,9 @@
 // follows the row's three tiers and is built by the row's own builders, so the
 // two cannot drift: the CI slot and the merge state first, the attributes (the
 // row's cluster, then labels and the release version) below the title.
+
+import { forgeLabelOf } from '#lib/data/forges.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
-import { forgeLabelOf } from '#lib/forges.js';
 import { queuedDetails } from '#lib/merge-queue.js';
 import { isQueued } from '#lib/row-state.js';
 import { shippedModel } from '#lib/shipped-in.js';

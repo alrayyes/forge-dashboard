@@ -14,7 +14,7 @@ import {
 import {
   registerForgeCapabilities,
   resetForgeCapabilities,
-} from '../../forges.js';
+} from '../../data/forges.js';
 import type { MainBranch } from '../../main-branches.js';
 import type { FailedDeployment } from '../../main-branches-deployed.js';
 import {

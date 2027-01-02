@@ -18,8 +18,8 @@ listed and the ones unticked; Cancel and Escape ask for nothing.
   import { flushSync } from "svelte";
   import { pageSwitchLabel } from "#lib/auto-update.js";
   import { bulkConfirmTitle } from "#lib/bulk-copy.js";
-  import { forgeLabelOf } from "#lib/forges.js";
-  import ForgeBadge from "#lib/ui/ForgeBadge.svelte";
+  import { forgeLabelOf } from "#lib/data/forges.js";
+  import ForgeBadge from "#lib/ForgeBadge.svelte";
   import type { KeepOffer } from "./bulk-actions.js";
   import { createKeepChoice } from "./keep-choice.svelte.js";
   import ModeChoice from "./ModeChoice.svelte";

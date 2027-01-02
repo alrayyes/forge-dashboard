@@ -7,7 +7,7 @@ say.
 <script lang="ts">
   import { onDestroy, onMount, tick, untrack } from "svelte";
   import { CopyFlow } from "#lib/copy-flow.svelte.js";
-  import { forgeLabelOf } from "#lib/forges.js";
+  import { forgeLabelOf } from "#lib/data/forges.js";
   import { repoUrlOf } from "#lib/repo-url.js";
   import type { HeldRun } from "#lib/approve-run.js";
   import type { Schema } from "#lib/data/api.js";

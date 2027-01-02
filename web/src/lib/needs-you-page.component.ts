@@ -7,9 +7,9 @@ import NeedsYouPage from '../routes/(app)/needs-you/+page.svelte';
 import {
   resetDashboardRead,
   settleDashboardRead,
-} from './dashboard-read.svelte.js';
-import { resetForgeCapabilities } from './forges.js';
-import { teachShippedForges } from './forges-fixture.js';
+} from './data/dashboard-read.svelte.js';
+import { resetForgeCapabilities } from './data/forges.js';
+import { teachShippedForges } from './data/forges-fixture.js';
 import {
   clearNavCounts,
   type ServerCounts,

@@ -5,7 +5,7 @@
 // lock and the server's own look at the head commit (GET
 // /api/v1/pull-requests/rerunnable) decide, and this only files the answers.
 
-import { type AllowedAction, findAction } from './allowed-actions';
+import { type AllowedAction, findAction } from './data/allowed-actions';
 import { isFailing } from './filters';
 
 export type RerunRow = {

@@ -8,7 +8,7 @@ import {
 import {
   dashboardRead,
   resetDashboardRead,
-} from '../../dashboard-read.svelte.ts';
+} from '../../data/dashboard-read.svelte.ts';
 import AuditLog from './AuditLog.svelte';
 
 // A target on the audit log opens the item's dialog in place (#7472, #7073).

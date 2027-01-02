@@ -5,8 +5,8 @@
 
 import type { CheckCounts } from './check-counts.js';
 import type { Retyped, Schema } from './data/api.js';
+import { isKnownForge } from './data/forges';
 import { domSafeId } from './data/pull-key.js';
-import { isKnownForge } from './forges';
 import { type RelatedSide, relationLabel } from './related-band.js';
 import type { CiPillDraw } from './ui/ci-pill-model';
 import { onPlainClick } from './ui/in-app-links.js';

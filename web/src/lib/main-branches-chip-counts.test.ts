@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { resetForgeCapabilities } from './forges';
-import { teachShippedForges } from './forges-fixture';
+import { resetForgeCapabilities } from './data/forges';
+import { teachShippedForges } from './data/forges-fixture';
 import {
   applyFilter,
   chipCounts,

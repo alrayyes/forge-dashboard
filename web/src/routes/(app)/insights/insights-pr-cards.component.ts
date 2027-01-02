@@ -7,7 +7,7 @@ import { closedKindOf, compactClosed } from '#lib/closed-compact-fixture.js';
 import {
   resetDashboardRead,
   settleDashboardRead,
-} from '#lib/dashboard-read.svelte.js';
+} from '#lib/data/dashboard-read.svelte.js';
 import * as Filters from '#lib/filters.js';
 import Insights from './+page.svelte';
 

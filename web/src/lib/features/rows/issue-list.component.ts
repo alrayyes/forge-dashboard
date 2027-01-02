@@ -5,12 +5,12 @@ import { FAILED_IMAGE_MS } from '#lib/avatar.js';
 import {
   registerForgeCapabilities,
   resetForgeCapabilities,
-} from '#lib/forges.js';
+} from '#lib/data/forges.js';
+import ForgeBadge from '#lib/ForgeBadge.svelte';
 import {
   type LinkedPullRequest,
   linkedRow,
 } from '#lib/linked-pull-requests.js';
-import ForgeBadge from '#lib/ui/ForgeBadge.svelte';
 import { createTitleHover } from '#lib/ui/title-hover.js';
 import { createRowCells, type IssuePart } from './index.js';
 

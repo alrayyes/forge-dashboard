@@ -14,10 +14,10 @@ import { render } from 'vitest-browser-svelte';
 import {
   resetDashboardRead,
   settleDashboardRead,
-} from '#lib/dashboard-read.svelte.js';
+} from '#lib/data/dashboard-read.svelte.js';
+import { resetForgeCapabilities } from '#lib/data/forges.js';
+import { teachShippedForges } from '#lib/data/forges-fixture.js';
 import { detailsCache } from '#lib/details-cache.js';
-import { resetForgeCapabilities } from '#lib/forges.js';
-import { teachShippedForges } from '#lib/forges-fixture.js';
 import FIXTURE from '#lib/settings-page.fixture.json';
 import { dashboardBody } from '../../../../tests/dashboard-body-helper';
 import { pullRequestDetailsBody } from '../../../../tests/details-body-helper';

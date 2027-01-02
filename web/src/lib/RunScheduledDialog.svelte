@@ -7,7 +7,7 @@ long as it is mounted.
 -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { forgeLabelOf } from "#lib/forges.js";
+  import { forgeLabelOf } from "#lib/data/forges.js";
   import { readWorkflows, type Workflows } from "#lib/run-workflow.js";
   import DialogHeader from "#lib/ui/DialogHeader.svelte";
   import type { ScheduledRow } from "#lib/features/scheduled-runs/index.js";

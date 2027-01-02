@@ -4,7 +4,7 @@
   import { expect, fn } from "storybook/test";
   import FilterGroup from "./ui/FilterGroup.svelte";
   import FilterPill from "./FilterPill.svelte";
-  import { registerForgeCapabilities } from "./forges.js";
+  import { registerForgeCapabilities } from "./data/forges.js";
 
   // What a read of the API teaches: the slug that picks each forge's mark.
   registerForgeCapabilities([

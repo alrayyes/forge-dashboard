@@ -2,8 +2,9 @@
 // armed state's chip, and the chip for what an unarmed row waits on. The page
 // owns the facts (the row's state, the CI pill, which actions are open) and
 // hands them in; what this decides is which chip, and with which words.
+
+import { forgeLabelOf } from '#lib/data/forges.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
-import { forgeLabelOf } from '#lib/forges.js';
 import { queuedChip } from '#lib/merge-queue.js';
 import { isDropped, isQueued } from '#lib/row-state.js';
 import {

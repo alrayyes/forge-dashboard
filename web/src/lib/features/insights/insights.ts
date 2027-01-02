@@ -5,9 +5,9 @@
 
 import type { Schema } from '#lib/data/api.js';
 import type { FilterableItem } from '#lib/data/filterable-item.js';
+import { forgeLabelOf } from '#lib/data/forges.js';
 import { repoKey } from '#lib/data/repo-ref.js';
 import { ciBucket } from '#lib/data/row-matching.js';
-import { forgeLabelOf } from '#lib/forges.js';
 import { effectiveCiOf } from '#lib/live-folds.js';
 
 // One bar per CI status the API has, and Queued beside Running for the rows the

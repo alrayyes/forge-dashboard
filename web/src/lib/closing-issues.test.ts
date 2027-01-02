@@ -15,8 +15,8 @@ import {
   missingIssueNote,
   parseIssueAddress,
 } from './closing-issues';
-import { resetForgeCapabilities } from './forges';
-import { teachShippedForges } from './forges-fixture';
+import { resetForgeCapabilities } from './data/forges';
+import { teachShippedForges } from './data/forges-fixture';
 
 beforeEach(teachShippedForges);
 afterEach(resetForgeCapabilities);
@@ -219,7 +219,7 @@ describe('closingPillId', () => {
 
 describe('the forges an issue address accepts', () => {
   test('a link opens before the first read, which cannot name the forges yet', async () => {
-    const { resetForgeCapabilities } = await import('./forges');
+    const { resetForgeCapabilities } = await import('./data/forges');
     resetForgeCapabilities();
 
     expect(parseIssueAddress('?issue=github/o/r/1')).toEqual({
@@ -232,7 +232,7 @@ describe('the forges an issue address accepts', () => {
 
   test('a forge the server registered is accepted, one it never named is not', async () => {
     const { registerForgeCapabilities, resetForgeCapabilities } = await import(
-      './forges'
+      './data/forges'
     );
     try {
       expect(parseIssueAddress('?issue=gitea/o/r/1')).toBeNull();

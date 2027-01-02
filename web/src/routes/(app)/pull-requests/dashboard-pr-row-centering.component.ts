@@ -2,10 +2,10 @@ import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import { resetDashboardRead } from '#lib/dashboard-read.svelte.js';
+import { resetDashboardRead } from '#lib/data/dashboard-read.svelte.js';
+import { resetForgeCapabilities } from '#lib/data/forges.js';
+import { teachShippedForges } from '#lib/data/forges-fixture.js';
 import { AXE_TAGS } from '#lib/dialogs/dialog-axe.js';
-import { resetForgeCapabilities } from '#lib/forges.js';
-import { teachShippedForges } from '#lib/forges-fixture.js';
 import {
   allowedActionsFixture,
   outputFor,

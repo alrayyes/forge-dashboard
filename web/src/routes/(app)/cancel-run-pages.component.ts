@@ -7,9 +7,9 @@ import { mockFeed } from '../../../.storybook/mock-feed';
 import {
   resetDashboardRead,
   settleDashboardRead,
-} from '../../lib/dashboard-read.svelte.js';
-import { resetForgeCapabilities } from '../../lib/forges';
-import { teachShippedForges } from '../../lib/forges-fixture';
+} from '../../lib/data/dashboard-read.svelte.js';
+import { resetForgeCapabilities } from '../../lib/data/forges';
+import { teachShippedForges } from '../../lib/data/forges-fixture';
 import type { Check } from '../../lib/pipeline-checks';
 import Branches from './+page.svelte';
 import NeedsYou from './needs-you/+page.svelte';

@@ -8,10 +8,10 @@ import {
   interpretActionFailure,
   showSettled,
 } from '#lib/action-error.js';
+import { forgeLabelOf } from '#lib/data/forges.js';
 import { prKey } from '#lib/data/pull-key.js';
+import { rateLimitReasonText } from '#lib/data/rate-limit.js';
 import type { ActionState, PullRequestItem } from '#lib/data/wire.js';
-import { forgeLabelOf } from '#lib/forges.js';
-import { rateLimitReasonText } from '#lib/rate-limit.js';
 import type { createActionFeedback } from './feedback.js';
 import { actionRef, detailsContext } from './row-state.js';
 

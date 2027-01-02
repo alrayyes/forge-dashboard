@@ -12,7 +12,7 @@
   import FilterPill from "../../FilterPill.svelte";
   import ForgeMark from "../../ForgeMark.svelte";
   import SectionHeader from "../../SectionHeader.svelte";
-  import { forgeLabelOf } from "../../forges";
+  import { forgeLabelOf } from "../../data/forges";
   import { followMilestones } from "./milestones-stream";
   import {
     type DueFilter,

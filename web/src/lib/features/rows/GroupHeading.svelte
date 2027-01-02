@@ -6,12 +6,12 @@ has no <style>: its look is global. No whitespace sits between the heading's par
 which the stylesheet alone spaces.
 -->
 <script lang="ts">
-  import { appHoldsAutoMerge } from "#lib/auto-merge-adapter.js";
+  import { appHoldsAutoMerge } from "#lib/data/auto-merge-adapter.js";
   import { hostFromUrl, type RepoRef, repoSyncStatus } from "#lib/filters.js";
-  import { autoMergeGroupNote } from "#lib/forge-copy.js";
+  import { autoMergeGroupNote } from "#lib/data/forge-copy.js";
   import { textMarks } from "#lib/search-marks.js";
   import Marked from "#lib/ui/Marked.svelte";
-  import ForgeBadge from "#lib/ui/ForgeBadge.svelte";
+  import ForgeBadge from "#lib/ForgeBadge.svelte";
   import { ALL_FIELDS, type RowFields } from "./row-fields.js";
   import type { ListGroup } from "./list-layout.js";
   import type { MilestoneFacts } from "./milestone-groups.js";

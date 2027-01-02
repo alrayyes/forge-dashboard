@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import {
   registerForgeCapabilities,
   resetForgeCapabilities,
-} from '../../forges';
-import { teachShippedForges } from '../../forges-fixture';
+} from '../../data/forges';
+import { teachShippedForges } from '../../data/forges-fixture';
 import {
   autoUpdateName,
   barShown,

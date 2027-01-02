@@ -9,8 +9,10 @@ import {
   missingIssueNote,
   parseIssueAddress,
 } from '#lib/closing-issues.js';
+import { forgeLabelOf } from '#lib/data/forges.js';
 import { domSafeId, prKey, sameAddress } from '#lib/data/pull-key.js';
 import { lookUpPullRequest } from '#lib/data/pull-lookup.js';
+import { rateLimitReasonText } from '#lib/data/rate-limit.js';
 import type {
   IssueDialogItem,
   IssueItem,
@@ -22,7 +24,6 @@ import type {
   DetailsStatus,
   PullRequestDetailsDialog,
 } from '#lib/dialogs/index.js';
-import { forgeLabelOf } from '#lib/forges.js';
 import { createIssueActions } from '#lib/issue-dialog-actions.js';
 import {
   type IncomingRows,
@@ -42,7 +43,6 @@ import {
   withBoardState,
 } from '#lib/linked-pull-requests.js';
 import type { LockInfo } from '#lib/lock-info.js';
-import { rateLimitReasonText } from '#lib/rate-limit.js';
 import { relatedBandData } from '#lib/related-band.js';
 import {
   ADDRESS_CANDIDATES,

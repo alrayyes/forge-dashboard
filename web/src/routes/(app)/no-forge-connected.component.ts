@@ -7,7 +7,7 @@ import { RepositoriesSection } from '#lib/features/settings/index.js';
 import {
   resetDashboardRead,
   settleDashboardRead,
-} from '../../lib/dashboard-read.svelte.js';
+} from '../../lib/data/dashboard-read.svelte.js';
 import { setFirstRefresh } from '../../lib/data/first-refresh.svelte.js';
 import Branches from './+page.svelte';
 

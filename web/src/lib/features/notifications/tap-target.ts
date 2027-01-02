@@ -1,4 +1,4 @@
-import { isKnownForge } from '../../forges';
+import { isKnownForge } from '../../data/forges';
 
 /** The dialog a tapped notification asked for, and the repository it is of. */
 export type TapTarget = {

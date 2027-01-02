@@ -99,7 +99,7 @@ describe('the shipped forges', () => {
     const fixture = JSON.parse(
       readFileSync(
         new URL(
-          '../../../tests/generated/forge-capabilities.json',
+          '../../../../tests/generated/forge-capabilities.json',
           import.meta.url,
         ),
         'utf8',
@@ -455,7 +455,7 @@ describe('the generated capabilities carry every fact the page reads', () => {
     (
       JSON.parse(
         readFileSync(
-          `${import.meta.dir}/../../../tests/generated/forge-capabilities.json`,
+          `${import.meta.dir}/../../../../tests/generated/forge-capabilities.json`,
           'utf8',
         ),
       ) as { forges: Record<string, Record<string, unknown>> }

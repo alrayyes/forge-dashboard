@@ -1,10 +1,13 @@
-import { healthSentence, type StartingHealth } from '../../forge-starting.js';
-import { forgeLabelOf } from '../../forges.js';
+import {
+  healthSentence,
+  type StartingHealth,
+} from '../../data/forge-starting.js';
+import { forgeLabelOf } from '../../data/forges.js';
 import {
   isRateLimited,
   isRunningLow,
   type RateLimitBudget,
-} from '../../rate-limit';
+} from '../../data/rate-limit';
 import { remainingBand } from './rate-limit-band';
 
 export type AnnouncedForge = StartingHealth & {

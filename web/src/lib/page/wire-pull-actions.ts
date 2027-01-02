@@ -7,7 +7,7 @@
 // boards, rows, bulk buttons and the choice stores) is read when used. Moved
 // out of startDashboard (#6994).
 
-import { findAction } from '#lib/allowed-actions.js';
+import { findAction } from '#lib/data/allowed-actions.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
 import { detailsCache, detailsKey } from '#lib/details-cache.js';
 import {

@@ -23,7 +23,7 @@ opened it.
   import { retryRestartRead } from "#lib/data/read-retry.js";
   import { UPDATING_MESSAGE } from "#lib/data/updating.js";
   import ForgeMark from "#lib/ForgeMark.svelte";
-  import { forgeLabelOf } from "#lib/forges.js";
+  import { forgeLabelOf } from "#lib/data/forges.js";
   import { goToSignIn } from "#lib/data/sign-in.js";
   import ListSkeleton from "#lib/ui/ListSkeleton.svelte";
   import { formatDateTime, tickingNow } from "#lib/time.svelte.js";

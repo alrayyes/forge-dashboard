@@ -10,8 +10,8 @@ import {
 import { dashboardBody } from '../../../../tests/dashboard-body-helper';
 import generated from '../../../../tests/generated/forge-capabilities.json';
 import { rateLimit } from '../../../../tests/rate-limit-mock';
-import { resetForgeCapabilities } from '../forges';
-import { teachShippedForges } from '../forges-fixture';
+import { resetForgeCapabilities } from '../data/forges';
+import { teachShippedForges } from '../data/forges-fixture';
 import Dashboard from './Dashboard.svelte';
 
 // The pills for checks, merge state, behind and auto-merge say what the forge

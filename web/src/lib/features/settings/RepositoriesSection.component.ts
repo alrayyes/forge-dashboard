@@ -5,12 +5,12 @@ import { render } from 'vitest-browser-svelte';
 import {
   resetDashboardRead,
   settleDashboardRead,
-} from '../../dashboard-read.svelte.js';
+} from '../../data/dashboard-read.svelte.js';
 import {
   registerForgeCapabilities,
   resetForgeCapabilities,
-} from '../../forges';
-import { teachShippedForges } from '../../forges-fixture.js';
+} from '../../data/forges';
+import { teachShippedForges } from '../../data/forges-fixture.js';
 import RepositoriesSection from './RepositoriesSection.svelte';
 
 // The Repositories filter box draws only what can change the list, and a toggle

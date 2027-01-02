@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
-import { registerForgeCapabilities } from '#lib/forges.js';
+import { registerForgeCapabilities } from '#lib/data/forges.js';
 import { forgeTroubles, unreadSentences } from './forge-troubles.js';
 import type { ScheduledRow } from './scheduled-runs.js';
 

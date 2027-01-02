@@ -14,9 +14,9 @@ import { closedKindOf, compactClosed } from '#lib/closed-compact-fixture.js';
 import {
   resetDashboardRead,
   settleDashboardRead,
-} from '#lib/dashboard-read.svelte.js';
-import { resetForgeCapabilities } from '#lib/forges.js';
-import { teachShippedForges } from '#lib/forges-fixture.js';
+} from '#lib/data/dashboard-read.svelte.js';
+import { resetForgeCapabilities } from '#lib/data/forges.js';
+import { teachShippedForges } from '#lib/data/forges-fixture.js';
 import Dashboard from '#lib/page/Dashboard.svelte';
 import { dashboardBody } from '../../../../../tests/dashboard-body-helper';
 import generated from '../../../../../tests/generated/forge-capabilities.json';

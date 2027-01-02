@@ -18,9 +18,9 @@ rows; the page owns the filters' saved copy, the live control and the read.
   import FilterGroup from "#lib/ui/FilterGroup.svelte";
   import FilterPill, { type CiFilterStatus } from "#lib/FilterPill.svelte";
   import ForgeMark from "#lib/ForgeMark.svelte";
-  import { forgeLabelOf } from "#lib/forges.js";
+  import { forgeLabelOf } from "#lib/data/forges.js";
   import ListSkeleton from "#lib/ui/ListSkeleton.svelte";
-  import type { CausedForges } from "#lib/live-control.js";
+  import type { CausedForges } from "#lib/data/live-control.js";
   import ReadFailureAlert from "#lib/ReadFailureAlert.svelte";
   import SectionHeader from "#lib/SectionHeader.svelte";
   import { formatDateTime, tickingNow } from "#lib/time.svelte.js";

@@ -9,9 +9,11 @@ import {
   interpretActionFailure,
   readActionFailure,
 } from '#lib/action-error.js';
-import type { ActionName } from '#lib/allowed-actions.js';
+import type { ActionName } from '#lib/data/allowed-actions.js';
 import type { Loose } from '#lib/data/api.js';
+import { forgeLabelOf } from '#lib/data/forges.js';
 import { DIALOG_ID_SCOPE, domSafeId, prKey } from '#lib/data/pull-key.js';
+import { rateLimitReasonText } from '#lib/data/rate-limit.js';
 import { goToSignIn } from '#lib/data/sign-in.js';
 import type { ClosedInDialog, PullRequestItem } from '#lib/data/wire.js';
 import { detailsCache, detailsKey } from '#lib/details-cache.js';
@@ -26,9 +28,7 @@ import type {
   FailureDetails,
   FeedbackStore,
 } from '#lib/feedback.js';
-import { forgeLabelOf } from '#lib/forges.js';
 import type { StateMenu } from '#lib/issue-dialog-actions.js';
-import { rateLimitReasonText } from '#lib/rate-limit.js';
 import { buttonEl, el, markPending } from '#lib/ui/dom.js';
 import { menuFromCells } from './actions-menu.js';
 import { CLOSED_AUTO_MERGE, reopenButtonId } from './dialog-values.js';

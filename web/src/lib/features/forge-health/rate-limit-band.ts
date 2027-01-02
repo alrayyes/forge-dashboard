@@ -1,7 +1,7 @@
 // Display text for how much of a rate limit budget is left. A separate
 // module so it loads without the Svelte runtime in unit tests.
 
-import type { RateLimit } from '#lib/rate-limit.js';
+import type { RateLimit } from '#lib/data/rate-limit.js';
 
 // Ceilings for the share of a budget left, smallest first. Display only: the
 // server decides when a budget is low, so these never grade anything. They are

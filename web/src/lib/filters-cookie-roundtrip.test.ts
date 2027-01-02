@@ -1,5 +1,7 @@
 /// <reference types="bun" />
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { resetForgeCapabilities } from './data/forges';
+import { teachShippedForges } from './data/forges-fixture';
 import {
   activePill,
   loadState,
@@ -11,8 +13,6 @@ import {
   saveState,
   setPill,
 } from './filters';
-import { resetForgeCapabilities } from './forges';
-import { teachShippedForges } from './forges-fixture';
 
 beforeEach(teachShippedForges);
 afterEach(resetForgeCapabilities);

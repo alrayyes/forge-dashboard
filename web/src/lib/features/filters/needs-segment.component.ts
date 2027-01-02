@@ -3,7 +3,7 @@ import { afterEach, expect, test } from 'vitest';
 import {
   registerForgeCapabilities,
   resetForgeCapabilities,
-} from '../../forges.js';
+} from '../../data/forges.js';
 import NeedsSegment from './NeedsSegment.svelte';
 import { setNeedsKnowledge } from './needs.js';
 import { offerNeeds } from './offers.js';

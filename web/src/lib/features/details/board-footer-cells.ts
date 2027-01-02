@@ -1,7 +1,7 @@
 // The cells a row's details dialog footer is made of, in the order the
 // board hands them to the dialog (#6994, #5182). The page owns each cell;
 // this only picks which are drawn and gathers them.
-import type { ActionName } from '#lib/allowed-actions.js';
+import type { ActionName } from '#lib/data/allowed-actions.js';
 import type { PullRequestItem, QueuedActionItem } from '#lib/data/wire.js';
 
 type Cell = (item: PullRequestItem) => HTMLElement | null;

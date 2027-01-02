@@ -9,7 +9,7 @@ import {
   Approved,
   sendApprovals,
 } from '#lib/data/approving.svelte.js';
-import { forgeLabelOf } from '#lib/forges.js';
+import { forgeLabelOf } from '#lib/data/forges.js';
 import type { DeploymentRow } from './deployments.js';
 import { heldRunOf, rowsDeployedBy } from './row-approval.js';
 

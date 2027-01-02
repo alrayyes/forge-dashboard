@@ -4,7 +4,7 @@
   import {
     dashboardRead,
     setDashboardRereader,
-  } from "./dashboard-read.svelte.js";
+  } from "./data/dashboard-read.svelte.js";
   import ReadFailureAlert from "./ReadFailureAlert.svelte";
 
   // The layout's re-read, which Retry asks for.

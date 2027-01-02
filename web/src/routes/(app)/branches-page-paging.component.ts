@@ -5,7 +5,7 @@ import { render } from 'vitest-browser-svelte';
 import {
   resetDashboardRead,
   settleDashboardRead,
-} from '#lib/dashboard-read.svelte.js';
+} from '#lib/data/dashboard-read.svelte.js';
 import Branches from './+page.svelte';
 
 // Main branches draws its rows in pages of 10, 25, 50 or 100, sorted by latest

@@ -1,4 +1,4 @@
-import type { Retyped, Schema } from './data/api.js';
+import type { Retyped, Schema } from './api.js';
 import { forgeLabelOf } from './forges';
 
 // A restart or a reconnect shows saved rows before the forge has been asked.

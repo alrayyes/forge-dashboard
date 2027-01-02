@@ -3,7 +3,8 @@
 // passes the state maps it already walks for locks and holds, and what only it
 // can answer: the refusal line, the re-read and the redraws.
 import type { ActionCode, ActionRequestError } from '#lib/action-error.js';
-import { forgeHoldsArmed as forgeHolds } from '#lib/auto-merge-adapter.js';
+import { forgeHoldsArmed as forgeHolds } from '#lib/data/auto-merge-adapter.js';
+import { scheduledOnCopy } from '#lib/data/forge-copy.js';
 import { prKey } from '#lib/data/pull-key.js';
 import { autoMergeOf } from '#lib/data/pull-lookup.js';
 import type {
@@ -12,7 +13,6 @@ import type {
   PullRequestItem,
 } from '#lib/data/wire.js';
 import type { FeedbackStore } from '#lib/feedback.js';
-import { scheduledOnCopy } from '#lib/forge-copy.js';
 import { buttonEl, markPending } from '#lib/ui/dom.js';
 import { readAmbiguousOutcome } from './ambiguous-outcome.js';
 import { postPullAction } from './requests.js';

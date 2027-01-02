@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import type { FilterableItem } from '../../data/filterable-item.js';
-import { resetForgeCapabilities } from '../../forges.js';
+import { resetForgeCapabilities } from '../../data/forges.js';
 import { activeFilterChips } from './active-filters.js';
 import { causesFromChips, emptyView } from './empty-results.js';
 import { matchesFilters, optionPool } from './matching.js';

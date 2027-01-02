@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
+import { forgeLabelOf } from '#lib/data/forges.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
-import { forgeLabelOf } from '#lib/forges.js';
 import type { StateMenu } from '#lib/issue-dialog-actions.js';
 import { type BoardDialogPage, createBoardDialog } from './board-dialog.js';
 

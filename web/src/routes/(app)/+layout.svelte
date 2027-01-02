@@ -11,7 +11,7 @@
   import Footer from "#lib/shell/Footer.svelte";
   // Listens from the first page load, not only once Settings is open.
   import "#lib/install-prompt.svelte.js";
-  import type { DashboardReadData } from "#lib/dashboard-read.svelte.js";
+  import type { DashboardReadData } from "#lib/data/dashboard-read.svelte.js";
   import {
     dashboardRead,
     renewDashboardRead,
@@ -19,7 +19,7 @@
     setDashboardRereader,
     settleDashboardRead,
     settleFailedRead,
-  } from "#lib/dashboard-read.svelte.js";
+  } from "#lib/data/dashboard-read.svelte.js";
   import { dashboardReadFailureMessage } from "#lib/data/dashboard-read-error.js";
   import {
     endNavCountsSession,

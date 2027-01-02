@@ -1,5 +1,4 @@
-import type { Schema } from './data/api.js';
-import type { LoadFailure } from './data/load-failure-text.js';
+import type { Schema } from './api.js';
 import { forgeLabelOf, rateLimitKindOf, statusPageUrlOf } from './forges.js';
 import {
   agoText,
@@ -7,6 +6,7 @@ import {
   type CausedForges,
   faultWordsOf,
 } from './live-control.js';
+import type { LoadFailure } from './load-failure-text.js';
 import {
   budgetLabel,
   budgetNamed,

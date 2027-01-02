@@ -1,5 +1,7 @@
 /// <reference types="bun" />
 import { afterEach, beforeEach, describe, expect, jest, test } from 'bun:test';
+import { resetForgeCapabilities } from './data/forges';
+import { teachShippedForges } from './data/forges-fixture';
 import {
   applyServerState,
   hasTouched,
@@ -11,8 +13,6 @@ import {
   saveState,
   touchKey,
 } from './filters';
-import { resetForgeCapabilities } from './forges';
-import { teachShippedForges } from './forges-fixture';
 import {
   DEFAULT_FILTER,
   filterFromState,
@@ -223,7 +223,7 @@ describe('a Branches key the user touched', () => {
 
 describe('the Branches forge filter from saved state', () => {
   test('a saved forge survives until the first read can vouch for it', async () => {
-    const { resetForgeCapabilities } = await import('./forges');
+    const { resetForgeCapabilities } = await import('./data/forges');
     const { filterFromState } = await import('./main-branches');
     resetForgeCapabilities();
 
@@ -233,7 +233,7 @@ describe('the Branches forge filter from saved state', () => {
 
   test('a registered third forge restores, an unknown one falls back to all', async () => {
     const { registerForgeCapabilities, resetForgeCapabilities } = await import(
-      './forges'
+      './data/forges'
     );
     const { filterFromState } = await import('./main-branches');
     try {

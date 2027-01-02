@@ -23,10 +23,10 @@ import { checkFeed } from '../check-feed';
 import {
   resetDashboardRead,
   settleDashboardRead,
-} from '../dashboard-read.svelte.js';
+} from '../data/dashboard-read.svelte.js';
+import { resetForgeCapabilities } from '../data/forges';
+import { teachShippedForges } from '../data/forges-fixture';
 import { detailsCache, detailsPrefetcher } from '../details-cache';
-import { resetForgeCapabilities } from '../forges';
-import { teachShippedForges } from '../forges-fixture';
 import { emptyDetails } from '../pull-dashboard-fixture';
 import Dashboard from './Dashboard.svelte';
 

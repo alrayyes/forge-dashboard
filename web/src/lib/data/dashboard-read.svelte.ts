@@ -26,15 +26,15 @@
 // which sends the page to sign-in), cleared by the next answer. It does not
 // settle anything: it only lets a page say the data did not load (#3212).
 
-import type { Retyped } from './data/api.js';
-import { failedRead } from './data/dashboard-read-error.js';
+import type { Retyped } from './api.js';
+import { failedRead } from './dashboard-read-error.js';
 import { type ForgeCapabilities, registerForgeCapabilities } from './forges';
 
 export type DashboardReadData = Retyped<
   'Dashboard',
   {
     repos?: unknown[];
-    repoDefaults?: import('./data/api.js').Schema<'RepoDefaults'>;
+    repoDefaults?: import('./api.js').Schema<'RepoDefaults'>;
     forges?: Retyped<
       'ForgeHealth',
       { forge: string; capabilities?: Partial<ForgeCapabilities> }
@@ -51,7 +51,7 @@ export type DashboardReadData = Retyped<
     generatedAt?: string;
     // What the banner for a forge that is down reads (#7196).
     recentlyStarted?: boolean;
-    sharedFailure?: import('./data/api.js').Schema<'SharedFailure'>;
+    sharedFailure?: import('./api.js').Schema<'SharedFailure'>;
     // Why no hook can be created while the public address stays as it is
     // (#4682).
     webhookOriginProblem?: string;

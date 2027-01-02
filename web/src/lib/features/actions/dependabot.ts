@@ -4,9 +4,10 @@ import {
   type ActionRequestError,
   readActionFailure,
 } from '#lib/action-error.js';
-import { findAction } from '#lib/allowed-actions.js';
+import { findAction } from '#lib/data/allowed-actions.js';
 import type { Loose } from '#lib/data/api.js';
 import { CONFIRM_TIMEOUT_MS, type ConfirmArm } from '#lib/data/confirm-arm.js';
+import { dependabotBlockedReason } from '#lib/data/forge-lock.js';
 import { domSafeId, prKey } from '#lib/data/pull-key.js';
 import { goToSignIn } from '#lib/data/sign-in.js';
 import type { ActionState, PullRequestItem } from '#lib/data/wire.js';
@@ -17,7 +18,6 @@ import {
 } from '#lib/dependabot-action.js';
 import { isEarlierData } from '#lib/earlier-data.js';
 import type { FeedbackStore } from '#lib/feedback.js';
-import { dependabotBlockedReason } from '#lib/forge-lock.js';
 import type { LockInfo } from '#lib/lock-info.js';
 import type { DependabotCommand, DependabotOffer } from '#lib/offers.js';
 import { buttonEl, isPending, markPending } from '#lib/ui/dom.js';

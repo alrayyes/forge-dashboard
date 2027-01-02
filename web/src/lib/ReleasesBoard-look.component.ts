@@ -5,9 +5,12 @@ import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import '../style.css';
 import { ReleasesBoard } from '#lib/features/releases/index.js';
+import {
+  registerForgeCapabilities,
+  resetForgeCapabilities,
+} from './data/forges';
 import { AXE_TAGS, dialogAxe } from './dialogs/dialog-axe';
 import { relativeTime } from './features/rows/index.js';
-import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
 import { body, json, LIST, WAITING } from './releases-fixture';
 import { releasesState } from './releases-state.svelte';
 import { defaultFilters } from './releases-view';

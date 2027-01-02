@@ -32,7 +32,7 @@
     utcOffset,
   } from "./audit-log-view";
   import { mergeEvents, readAuditPage } from "./audit-log-read";
-  import { dashboardRead } from "../../dashboard-read.svelte.ts";
+  import { dashboardRead } from "../../data/dashboard-read.svelte.ts";
   import FilterGroup from "../../ui/FilterGroup.svelte";
   import FilterPill from "../../FilterPill.svelte";
   import {
@@ -56,9 +56,9 @@
   import Tabs from "../../Tabs.svelte";
   import { effectiveZone, formatClock, timezone } from "../../time.svelte.ts";
   import { zonedInstant } from "./zoned-instant";
-  import ForgeBadge from "../../ui/ForgeBadge.svelte";
+  import ForgeBadge from "../../ForgeBadge.svelte";
   import ForgeMark from "../../ForgeMark.svelte";
-  import { forgeLabelOf } from "../../forges";
+  import { forgeLabelOf } from "../../data/forges";
 
   type ServerEvent = Schema<"ServerEvent">;
 

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import generated from '../../../../tests/generated/forge-capabilities.json';
-import { resetForgeCapabilities } from '../forges';
+import { resetForgeCapabilities } from '../data/forges';
 import Dashboard from './Dashboard.svelte';
 
 // The Needs you choice reads a forge's notifications to mark rows. With no

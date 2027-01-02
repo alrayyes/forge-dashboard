@@ -5,7 +5,7 @@ import { render } from 'vitest-browser-svelte';
 import {
   dashboardRead,
   resetDashboardRead,
-} from '../../dashboard-read.svelte.ts';
+} from '../../data/dashboard-read.svelte.ts';
 import { AXE_TAGS, dialogAxe } from '../../dialogs/dialog-axe';
 import AuditLog from './AuditLog.svelte';
 import { subjectsInGroup } from './audit-event-label';

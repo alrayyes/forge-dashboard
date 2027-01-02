@@ -5,7 +5,7 @@ import { render } from 'vitest-browser-svelte';
 import {
   resetDashboardRead,
   settleDashboardRead,
-} from '../../../lib/dashboard-read.svelte.js';
+} from '../../../lib/data/dashboard-read.svelte.js';
 import FIXTURE from '../../../lib/settings-page.fixture.json';
 import Settings from './+page.svelte';
 

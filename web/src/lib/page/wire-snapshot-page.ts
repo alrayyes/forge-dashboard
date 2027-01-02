@@ -7,13 +7,13 @@
 // when a snapshot is applied. Moved out of startDashboard (#6994).
 
 import { setFirstRefresh } from '#lib/data/first-refresh.svelte.js';
+import { registerForgeCapabilities } from '#lib/data/forges.js';
 import {
   createSnapshotPage,
   type SnapshotPageDeps as Deps,
 } from '#lib/data/snapshot-page.js';
 import { createAutoMergedAnnouncer } from '#lib/features/actions/index.js';
 import * as Filters from '#lib/filters.js';
-import { registerForgeCapabilities } from '#lib/forges.js';
 import { setNavCounts } from '#lib/nav-counts.svelte.js';
 
 export type SnapshotWiring = {

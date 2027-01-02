@@ -64,7 +64,7 @@
   import {
     dashboardRead,
     retryDashboardRead,
-  } from "#lib/dashboard-read.svelte.js";
+  } from "#lib/data/dashboard-read.svelte.js";
   import {
     dashboardReadFailureMessage,
     failedRead,
