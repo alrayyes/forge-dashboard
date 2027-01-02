@@ -119,7 +119,6 @@ issues-milestone-filter.spec.ts,8.689,7,5,A,,2.5
 issues-number-filter.spec.ts,5.607,9,3,C,,3.7
 issues-page.spec.ts,5.5,4,2,A,,2.8
 issues-steady.spec.ts,9.798,15,6,C,,5.9
-label-chip-pill-overlap.spec.ts,9.393,2,2,A,,0.0
 label-in-name.spec.ts,2.31,7,6,A,,0.3
 label-multi-select.spec.ts,10.224,6,4,A,web/src/lib/page/label-multi-select.component.ts (proven),3.4
 landscape-first-row.spec.ts,14.905,6,5,A,,2.5
