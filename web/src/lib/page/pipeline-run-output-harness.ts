@@ -17,6 +17,7 @@ import { cdp, commands, userEvent, page as vpage } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { ReleasesBoard } from '#lib/features/releases/index.js';
 import Branches from '../../routes/(app)/+page.svelte';
+import AuditLog from '../../routes/(app)/audit-log/+page.svelte';
 import Insights from '../../routes/(app)/insights/+page.svelte';
 import Settings from '../../routes/(app)/settings/+page.svelte';
 import { checkFeed } from '../check-feed';
@@ -579,6 +580,7 @@ async function mount(address: string) {
   // Inside a landmark, as the app's layout has it: axe's `region` rule asks.
   const target = document.body.appendChild(document.createElement('main'));
   if (path === '/') await render(Branches, { target });
+  else if (path === '/audit-log.html') await render(AuditLog, { target });
   else if (path === '/settings.html') {
     history.replaceState(history.state, '', `#${hash}`);
     // The layout's dashboard read, answered with nothing to list.
