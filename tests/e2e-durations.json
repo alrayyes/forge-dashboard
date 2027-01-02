@@ -14,7 +14,6 @@
   "auth-single-user.spec.ts": 9.917,
   "auth.spec.ts": 0.883,
   "author-choices-per-forge.spec.ts": 5.459,
-  "auto-merge-busy-retry.spec.ts": 3.421,
   "auto-merge-filter.spec.ts": 11.939,
   "auto-merge-focus.spec.ts": 6.204,
   "auto-merge-inert-while-merging.spec.ts": 11.016,
