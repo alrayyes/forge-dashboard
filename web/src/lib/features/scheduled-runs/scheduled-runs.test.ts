@@ -118,7 +118,7 @@ describe('the pill', () => {
     [row({ lastRun: run('queued') }), 'Queued', 'pending', undefined],
     [
       row({ lastRun: run('awaitingApproval') }),
-      'Waiting for approval',
+      'Approval',
       'pending',
       undefined,
     ],
@@ -453,6 +453,11 @@ describe('the saved filters', () => {
   });
 });
 
+test('a run waiting for approval keeps those words in its name', () => {
+  const pill = pillOf(row({ lastRun: run('awaitingApproval') }));
+  expect(pill.name).toContain('Waiting for approval');
+});
+
 describe('a run that has no time yet', () => {
   const untimed = (status: string) => ({
     ...(run(status) as NonNullable<ScheduledRow['lastRun']>),
@@ -464,21 +469,21 @@ describe('a run that has no time yet', () => {
     'a %s run is not "none yet"',
     (status) => {
       expect(lastRunUntimed(row({ lastRun: untimed(status) }))).toBe(
-        'Not started yet',
+        'run not started yet',
       );
     },
   );
 
   test('a finished run with no time is not known, and no run is none', () => {
     expect(lastRunUntimed(row({ lastRun: untimed('success') }))).toBe(
-      'Not known',
+      'last run not known',
     );
     expect(lastRunUntimed(row({ lastRun: null, lastRunStatus: 'none' }))).toBe(
-      'None yet',
+      'no run yet',
     );
     expect(
       lastRunUntimed(row({ lastRun: null, lastRunStatus: 'unknown' })),
-    ).toBe('Not known');
+    ).toBe('last run not known');
   });
 
   test('a waiting run is the newest when sorting by last run', () => {
@@ -652,9 +657,10 @@ describe('a run by hand', () => {
     ['other', 'finished'],
   ])('a run in %s reads %s', (status, word) => {
     const lastRunByHand = run(status, -2);
-    expect(handRunLine(item({ lastRunByHand }), NOW)).toBe(
-      `Run by hand 2 h ago: ${word}`,
-    );
+    expect(handRunLine(item({ lastRunByHand }))).toEqual({
+      at: at(-2),
+      outcome: word,
+    });
   });
 
   test('a run from before the miss is not told as one since it', () => {
@@ -664,7 +670,7 @@ describe('a run by hand', () => {
       dueCount: 1,
     } as ScheduledRow['missed'];
     const lastRunByHand = run('success', -2);
-    expect(handRunLine(item({ lastRunByHand, missed }), NOW)).toBeNull();
+    expect(handRunLine(item({ lastRunByHand, missed }))).toBeNull();
     expect(beforeMiss(item({ lastRunByHand, missed }))).toBe(true);
     expect(beforeMiss(item({ lastRunByHand }))).toBe(false);
   });
@@ -675,9 +681,10 @@ describe('a run by hand', () => {
       startedAt: null,
       finishedAt: null,
     } as ScheduledRow['lastRunByHand'];
-    expect(handRunLine(item({ lastRunByHand }), NOW)).toBe(
-      'Run by hand: queued',
-    );
-    expect(handRunLine(item({}), NOW)).toBeNull();
+    expect(handRunLine(item({ lastRunByHand }))).toEqual({
+      at: null,
+      outcome: 'queued',
+    });
+    expect(handRunLine(item({}))).toBeNull();
   });
 });
