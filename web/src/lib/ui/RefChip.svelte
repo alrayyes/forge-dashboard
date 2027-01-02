@@ -7,7 +7,7 @@ dialog; without, plain text. `prefix` is read but not shown, so a screen
 reader hears "Branch main" where a sighted reader sees the icon.
 -->
 <script lang="ts">
-  import type { Range } from "#lib/search-marks.js";
+  import type { Range } from "#lib/ui/search-marks.js";
   import AttrIcon from "./AttrIcon.svelte";
   import type { AttrIconName } from "./attr-chip-model.js";
   import Marked from "./Marked.svelte";

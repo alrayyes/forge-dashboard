@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 import { expect, test } from 'bun:test';
+import type { LockInfo } from '#lib/data/lock-info.js';
 import type { ActionState, PullRequestItem } from '#lib/data/wire.js';
-import type { LockInfo } from '#lib/lock-info.js';
 import { createRenovate } from './renovate.js';
 
 const item = {

@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { mockFetch } from '../../../../.storybook/mock-fetch.js';
-import { leaveAllowed, resetLeave } from '../../settings-leave.js';
+import { leaveAllowed, resetLeave } from '../../data/settings-leave.js';
 import { ForgejoConnection, GitHubConnection } from './index.js';
 
 // What a person is told before a sign-in or an install takes them off

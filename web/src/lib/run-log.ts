@@ -6,7 +6,7 @@ import {
   retryRestartRead,
 } from '#lib/features/forge-health/index.js';
 import type { Query, Unchecked } from './data/api.js';
-import { type Check, checkState } from './pipeline-checks';
+import { type Check, checkState } from './data/pipeline-checks';
 
 // The kilobytes the server keeps of a long log. GET /api/v1/checks/log cuts
 // the start of a log past this.

@@ -15,9 +15,9 @@ import {
   resetDashboardRead,
   settleDashboardRead,
 } from '#lib/data/dashboard-read.svelte.js';
+import { detailsCache } from '#lib/data/details-cache.js';
 import { resetForgeCapabilities } from '#lib/data/forges.js';
 import { teachShippedForges } from '#lib/data/forges-fixture.js';
-import { detailsCache } from '#lib/details-cache.js';
 import FIXTURE from '#lib/settings-page.fixture.json';
 import { dashboardBody } from '../../../../tests/dashboard-body-helper';
 import { pullRequestDetailsBody } from '../../../../tests/details-body-helper';

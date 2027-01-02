@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
-import { teachShippedForges } from './data/forges-fixture';
-import type { PullRequestItem } from './data/wire.js';
+import { teachShippedForges } from './forges-fixture';
 import { rowNotice, stopNotice } from './row-notice.js';
+import type { PullRequestItem } from './wire.js';
 
 beforeEach(teachShippedForges);
 

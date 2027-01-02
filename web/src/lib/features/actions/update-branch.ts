@@ -6,7 +6,10 @@ import {
 } from '#lib/action-error.js';
 import { findAction } from '#lib/data/allowed-actions.js';
 import type { Loose } from '#lib/data/api.js';
+import type { LockInfo } from '#lib/data/lock-info.js';
+import type { UpdateBranchOffer } from '#lib/data/offers.js';
 import { prKey } from '#lib/data/pull-key.js';
+import { rowState } from '#lib/data/row-state.js';
 import { goToSignIn } from '#lib/data/sign-in.js';
 import type {
   ActionState,
@@ -14,9 +17,6 @@ import type {
   PullRequestItem,
 } from '#lib/data/wire.js';
 import type { FeedbackStore } from '#lib/feedback.js';
-import type { LockInfo } from '#lib/lock-info.js';
-import type { UpdateBranchOffer } from '#lib/offers.js';
-import { rowState } from '#lib/row-state.js';
 import { buttonEl, isPending, markPending } from '#lib/ui/dom.js';
 import { requestedAnnouncement } from '#lib/wait-chip.js';
 import { readAmbiguousOutcome } from './ambiguous-outcome.js';

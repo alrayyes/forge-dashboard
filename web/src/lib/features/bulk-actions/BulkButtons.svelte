@@ -8,7 +8,7 @@ answered through `onpress`.
 -->
 <script lang="ts">
   import { flushSync } from "svelte";
-  import { pageSwitchLabel } from "#lib/auto-update.js";
+  import { pageSwitchLabel } from "#lib/data/auto-update.js";
   import StripChips from "#lib/ui/StripChips.svelte";
   import Switch from "#lib/ui/Switch.svelte";
   import type {

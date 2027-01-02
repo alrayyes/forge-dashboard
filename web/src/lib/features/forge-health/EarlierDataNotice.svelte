@@ -3,7 +3,7 @@
   // forge that is down or still starting up.
   // The page hands over a new list every second, which is what keeps the
   // relative age counting (#3745). It holds nothing focusable.
-  import { earlierDataNotice } from "#lib/earlier-data.js";
+  import { earlierDataNotice } from "#lib/data/earlier-data.js";
   import type { NoticeForge } from "./notice-forges.js";
 
   let {

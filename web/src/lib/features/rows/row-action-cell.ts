@@ -3,13 +3,13 @@
 
 import type { ActionName } from '#lib/data/allowed-actions.js';
 import { findAction, primaryAction } from '#lib/data/allowed-actions.js';
-import type { PullRequestItem } from '#lib/data/wire.js';
 import type {
   DependabotOffer,
   MergeOffer,
   RenovateOffer,
   UpdateBranchOffer,
-} from '#lib/offers.js';
+} from '#lib/data/offers.js';
+import type { PullRequestItem } from '#lib/data/wire.js';
 import {
   conflictWarnsAlone,
   rebaseBesideMergeWanted,

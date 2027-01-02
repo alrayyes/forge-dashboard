@@ -2,8 +2,8 @@
 // opens an item, and the Related band's, which is a link. The words are the
 // caller's; the components only put them in place.
 
-import type { Range } from '../search-marks.js';
 import type { CiPillDraw } from './ci-pill-model.js';
+import type { Range } from './search-marks.js';
 
 /** What a pill points at, which its icon shows. */
 export type PillKind = 'issue' | 'pullRequest';

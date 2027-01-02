@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, jest, spyOn, test } from 'bun:test';
 import { checkFeed } from './check-feed.js';
+import type { Check } from './data/pipeline-checks.js';
 import { prKey } from './data/pull-key.js';
+import { rowClaim } from './data/row-claim.js';
 import type { PullRequestItem } from './data/wire.js';
 import {
   createMergeOffer,
@@ -10,8 +12,6 @@ import { createRowFolds } from './features/pipeline/index.js';
 import { createRowChips } from './features/rows/index.js';
 import type { NavCounts } from './nav-counts.svelte.js';
 import { applyLiveCi } from './nav-counts-live.js';
-import type { Check } from './pipeline-checks.js';
-import { rowClaim } from './row-claim.js';
 
 // The snapshot reaches the page before the job list is read again, so a
 // watched row can hold jobs that are older than the verdict Merge is drawn

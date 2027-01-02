@@ -12,10 +12,10 @@ import {
   readActionFailure,
 } from './action-error';
 import type { Loose } from './data/api.js';
+import type { LockInfo } from './data/lock-info';
+import { rowClaim } from './data/row-claim';
 import { goToSignIn } from './data/sign-in.js';
 import type { DetailsChrome } from './dialogs/index.js';
-import type { LockInfo } from './lock-info';
-import { rowClaim } from './row-claim';
 import type { AttrIconName } from './ui/attr-chip-model.js';
 
 // readOnly: the board does not track the repository, so the dialog only shows

@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { factsOf } from '../check-facts-fixture';
-import { checkState } from '../pipeline-checks';
+import { factsOf } from '../data/check-facts-fixture';
+import { checkState } from '../data/pipeline-checks';
 import {
   announceChange,
   checkKeys,

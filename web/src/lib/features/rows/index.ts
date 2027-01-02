@@ -21,7 +21,7 @@ export type {
   MergeOffer,
   RenovateOffer,
   UpdateBranchOffer,
-} from '#lib/offers.js';
+} from '#lib/data/offers.js';
 export { default as AuthorAndTimes } from './AuthorAndTimes.svelte';
 export { default as AutoMergeButton } from './AutoMergeButton.svelte';
 export { boardHoldsPage } from './board-holds-page.js';

@@ -1,16 +1,16 @@
 import type { ActionCode } from '#lib/action-error.js';
 import { appVersion } from '#lib/data/app-version.js';
+import { dependabotActionKey } from '#lib/data/dependabot-action.js';
+import type { LockInfo } from '#lib/data/lock-info.js';
 import { prKey } from '#lib/data/pull-key.js';
+import { rowClaim } from '#lib/data/row-claim.js';
 import type {
   ActionState,
   PullRequestItem,
   ServerBotRequest,
   ServerUpdateRequest,
 } from '#lib/data/wire.js';
-import { dependabotActionKey } from '#lib/dependabot-action.js';
 import type { ActionRef, BotRequest } from '#lib/feedback.js';
-import type { LockInfo } from '#lib/lock-info.js';
-import { rowClaim } from '#lib/row-claim.js';
 import { rowStateBlock } from './row-state-block.js';
 
 export function actionRef(item: PullRequestItem): ActionRef {

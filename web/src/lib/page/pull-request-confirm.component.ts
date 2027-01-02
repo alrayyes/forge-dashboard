@@ -1,6 +1,6 @@
 import { userEvent } from 'vitest/browser';
 import { flushRequests as flush } from '../../../../tests/flush-requests-helper';
-import { emptyDetails, fullDashboard } from '../pull-dashboard-fixture';
+import { emptyDetails, fullDashboard } from '../data/pull-dashboard-fixture';
 import {
   AxeBuilder,
   expect,

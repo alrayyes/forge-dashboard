@@ -13,7 +13,7 @@ import {
   listAnswer,
   ready,
   server,
-} from '../../milestones-page-fixture';
+} from '../../data/milestones-page-fixture';
 import MilestonesPage from './MilestonesPage.svelte';
 
 // What the Milestones page does (#8259). How it looks is in

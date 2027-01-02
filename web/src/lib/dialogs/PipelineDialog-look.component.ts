@@ -6,7 +6,7 @@ import {
   registerForgeCapabilities,
   resetForgeCapabilities,
 } from '../data/forges';
-import type { Check } from '../pipeline-checks';
+import type { Check } from '../data/pipeline-checks';
 import { dialogAxe } from './dialog-axe';
 import PipelineDialog, { type PipelineTarget } from './PipelineDialog.svelte';
 

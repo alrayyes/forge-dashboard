@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { factsOf } from '../check-facts-fixture';
+import { factsOf } from '../data/check-facts-fixture';
 import { readKeptChecks } from './pipeline-kept';
 
 const subject = {

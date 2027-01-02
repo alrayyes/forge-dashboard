@@ -12,6 +12,8 @@ import { beforeEach, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { resetDashboardRead } from '#lib/data/dashboard-read.svelte.js';
 import { firstRefresh } from '#lib/data/first-refresh.svelte.js';
+import { fullDashboard } from '#lib/data/pull-dashboard-fixture.js';
+import { body as releasesBody } from '#lib/data/releases-fixture.js';
 import {
   AxeBuilder,
   expect,
@@ -19,8 +21,6 @@ import {
   type Page,
   test,
 } from '#lib/page/pipeline-run-output-harness.js';
-import { fullDashboard } from '#lib/pull-dashboard-fixture.js';
-import { body as releasesBody } from '#lib/releases-fixture.js';
 import FIXTURE from '#lib/settings-page.fixture.json';
 import { setTimezoneSetting } from '#lib/time.svelte.js';
 import {

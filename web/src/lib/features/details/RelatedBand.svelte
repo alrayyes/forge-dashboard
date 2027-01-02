@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { RelatedBandData } from "../../related-band";
+  import type { RelatedBandData } from "../../ui/related-band";
   import RelatedPills from "./RelatedPills.svelte";
   import type { PillFold } from "../../ui/pill-model.js";
 

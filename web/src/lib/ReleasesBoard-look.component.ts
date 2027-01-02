@@ -9,9 +9,9 @@ import {
   registerForgeCapabilities,
   resetForgeCapabilities,
 } from './data/forges';
+import { body, json, LIST, WAITING } from './data/releases-fixture';
 import { AXE_TAGS, dialogAxe } from './dialogs/dialog-axe';
 import { relativeTime } from './features/rows/index.js';
-import { body, json, LIST, WAITING } from './releases-fixture';
 import { releasesState } from './releases-state.svelte';
 import { defaultFilters } from './releases-view';
 

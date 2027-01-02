@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
-import { body as releasesBody } from '../web/src/lib/releases-fixture';
+import { body as releasesBody } from '../web/src/lib/data/releases-fixture';
 import { pullRequestDetailsBody } from './details-body-helper';
 import { fullDashboard } from './server-fields-helper';
 import { test } from './server-fixture';

@@ -16,7 +16,7 @@ import {
   settingsBody,
   settingsSummaryBody,
 } from '../../tests/settings-body-helper';
-import { compactBody } from '../../web/src/lib/closed-compact-fixture';
+import { compactBody } from '../../web/src/lib/data/closed-compact-fixture';
 
 export const SIZES = {
   repos: 100,

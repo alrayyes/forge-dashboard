@@ -1,6 +1,5 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { fastest } from './cpu-time';
 import {
   copyLinesLabel,
   copyLinesStatus,
@@ -9,6 +8,7 @@ import {
   lineNumberText,
   parseLogLines,
 } from './run-log';
+import { fastest } from './ui/cpu-time';
 
 const group = (text: string) => groupJsonBlocks(parseLogLines(text));
 

@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, jest, spyOn, test } from 'bun:test';
 import { checkFeed } from './check-feed.js';
+import type { Check } from './data/pipeline-checks.js';
 import { prKey } from './data/pull-key.js';
+import { rowClaim } from './data/row-claim.js';
 import type { PullRequestItem } from './data/wire.js';
 import { createPullChecks, createRowFolds } from './features/pipeline/index.js';
 import { createRowChips } from './features/rows/index.js';
-import type { Check } from './pipeline-checks.js';
-import { rowClaim } from './row-claim.js';
 import type { CiPillModel } from './ui/ci-pill-model.js';
 
 // A pull request whose first run failed and whose rerun now waits. The row's

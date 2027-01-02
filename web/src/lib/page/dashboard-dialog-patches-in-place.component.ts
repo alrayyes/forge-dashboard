@@ -5,9 +5,9 @@ import { dashboardBody } from '../../../../tests/dashboard-body-helper';
 import { pullRequestDetailsBody } from '../../../../tests/details-body-helper';
 import generated from '../../../../tests/generated/forge-capabilities.json';
 import { resetDashboardRead } from '../data/dashboard-read.svelte.js';
+import { detailsCache } from '../data/details-cache';
 import { resetForgeCapabilities } from '../data/forges';
 import { teachShippedForges } from '../data/forges-fixture';
-import { detailsCache } from '../details-cache';
 import { dialogAxe } from '../dialogs/dialog-axe';
 import Dashboard from './Dashboard.svelte';
 

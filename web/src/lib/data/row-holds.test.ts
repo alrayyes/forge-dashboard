@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { EARLIER_ROW_WHY } from '../earlier-data';
+import { EARLIER_ROW_WHY } from './earlier-data';
 import { createIssueRows, createPullRows } from './row-holds';
 
 type Item = {

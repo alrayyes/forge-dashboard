@@ -1,4 +1,4 @@
-import type { Schema } from './data/api.js';
+import type { Schema } from './api.js';
 
 // What a pill does with the state the server read for the issue it names
 // (components.schemas.IssueState in api/openapi.yaml). Only `closed` changes

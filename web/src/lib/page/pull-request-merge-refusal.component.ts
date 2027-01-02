@@ -1,5 +1,5 @@
 import capabilities from '../../../../tests/generated/forge-capabilities.json';
-import { dashboardBody, details } from '../pull-request-merge-fixtures';
+import { dashboardBody, details } from '../data/pull-request-merge-fixtures';
 import {
   AxeBuilder,
   expect,

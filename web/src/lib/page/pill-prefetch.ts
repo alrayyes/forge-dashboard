@@ -3,6 +3,7 @@
 // anything, and a failed one is silent: the open reads again and says so.
 
 import type { Subject } from '../check-feed';
+import type { Check } from '../data/pipeline-checks';
 import {
   type ExcerptReads,
   excerptKey,
@@ -15,7 +16,6 @@ import {
   readAdvisoryList,
 } from '../features/main-branches/index.js';
 import type { Advisories } from '../main-branches';
-import type { Check } from '../pipeline-checks';
 import type { RepoRef } from '../run-log';
 
 type Fetcher = (url: string) => Promise<Response>;

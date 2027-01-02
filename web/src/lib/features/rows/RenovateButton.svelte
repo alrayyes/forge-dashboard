@@ -8,7 +8,7 @@ button stays focusable throughout. The details dialog's footer still builds its
 own.
 -->
 <script lang="ts">
-  import type { RenovateOffer } from "#lib/offers.js";
+  import type { RenovateOffer } from "#lib/data/offers.js";
   import LockedReason from "#lib/ui/LockedReason.svelte";
   let {
     offer,

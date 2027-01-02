@@ -2,7 +2,8 @@ import { createRawSnippet, mount, unmount } from 'svelte';
 import { beforeEach, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { resetDashboardRead } from '#lib/data/dashboard-read.svelte.js';
-import { detailsCache } from '#lib/details-cache.js';
+import { detailsCache } from '#lib/data/details-cache.js';
+import { body as releasesBody } from '#lib/data/releases-fixture.js';
 import {
   AxeBuilder,
   expect,
@@ -10,7 +11,6 @@ import {
   type Route,
   test,
 } from '#lib/page/pipeline-run-output-harness.js';
-import { body as releasesBody } from '#lib/releases-fixture.js';
 import {
   allowedActionsFixture,
   installAllowedActionsStandIn,

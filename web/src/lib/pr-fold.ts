@@ -7,7 +7,7 @@
 import type { BranchCounts } from './check-counts';
 import type { RunFacts } from './check-feed';
 import { foldBranch } from './check-fold';
-import { type Check, checkState } from './pipeline-checks';
+import { type Check, checkState } from './data/pipeline-checks';
 
 // The server's answer to whether a run on the head commit waits for approval:
 // waiting, not_waiting or unknown. The page asks no forge's name for it.

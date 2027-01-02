@@ -4,7 +4,6 @@
 // what only it knows: the rows' state, and the per-row action each run goes
 // through, so a failure shows on its row with that row's retry.
 
-import { pageSwitchLabel } from '../../auto-update';
 import {
   type Bot,
   leftOutLine,
@@ -15,16 +14,25 @@ import {
   showRebaseAll,
   summaryLine,
 } from '../../bot-rebase-all';
+import type { Schema } from '../../data/api.js';
+import { pageSwitchLabel } from '../../data/auto-update';
 import {
   bulkHeldLine,
   bulkRefusalLine,
   bulkRequestSummary,
   bulkRerunSummary,
   turnedOnLine,
-} from '../../bulk-copy';
-import { createBulkRun, type Pace, runBulk } from '../../bulk-run';
-import type { Schema } from '../../data/api.js';
+} from '../../data/bulk-copy';
+import { createBulkRun, type Pace, runBulk } from '../../data/bulk-run';
 import { type RateLimit, rateLimitSeverity } from '../../data/rate-limit';
+import {
+  chosenRows,
+  showUpdateAll,
+  type UpdateRow,
+  updateAllLabel,
+  updateAllPlan,
+  progressLabel as updateProgressLabel,
+} from '../../data/update-all';
 import type { QueuedActionItem } from '../../data/wire';
 import type { NoticeInput } from '../../feedback';
 import {
@@ -37,15 +45,7 @@ import {
   rerunProgressLabel,
   showRerunAll,
 } from '../../rerun-all';
-import type { StripChip } from '../../strip-chip';
-import {
-  chosenRows,
-  showUpdateAll,
-  type UpdateRow,
-  updateAllLabel,
-  updateAllPlan,
-  progressLabel as updateProgressLabel,
-} from '../../update-all';
+import type { StripChip } from '../../ui/strip-chip';
 
 export type BulkKind = 'update' | 'rebase' | 'rerun';
 

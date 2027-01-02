@@ -12,7 +12,7 @@ after the words, as text for a screen reader.
 <script lang="ts">
   import type { Snippet } from "svelte";
   import type { AttrChipModel } from "./attr-chip-model.js";
-  import { labelParts } from "#lib/label-name.js";
+  import { labelParts } from "#lib/ui/label-name.js";
   import AttrIcon from "./AttrIcon.svelte";
 
   let {

@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { factsOf } from './check-facts-fixture';
+import { factsOf } from './data/check-facts-fixture';
 import { teachForgeLabels } from './data/forge-labels-fixture';
 import { resetForgeCapabilities } from './data/forges';
 import { pipelineTarget } from './pipeline-target';

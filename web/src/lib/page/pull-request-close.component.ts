@@ -4,7 +4,7 @@ import {
   outputFor,
 } from '../../../../tests/allowed-actions-stand-in';
 import { waitOutConfirmGuard as waitOutGuard } from '../../../../tests/confirm-guard-helper';
-import { emptyDetails, fullDashboard } from '../pull-dashboard-fixture';
+import { emptyDetails, fullDashboard } from '../data/pull-dashboard-fixture';
 import {
   AxeBuilder,
   expect,

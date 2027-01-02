@@ -82,9 +82,9 @@ test('the package logos are loaded when a pill is first drawn', () => {
     'utf8',
   );
 
-  expect(source).toContain("import('../package-marks.js')");
+  expect(source).toContain("import('./package-marks.js')");
   expect(source).not.toMatch(
-    /^import (?!type )[^;]*from '\.\.\/package-marks\.js'/m,
+    /^import (?!type )[^;]*from '\.\/package-marks\.js'/m,
   );
 });
 

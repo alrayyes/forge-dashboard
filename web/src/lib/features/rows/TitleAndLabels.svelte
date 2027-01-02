@@ -7,11 +7,11 @@ pills after these, and the one-line row and a phone move more nodes in after
 those, so no whitespace sits between elements.
 -->
 <script lang="ts">
-  import type { DetailsRef } from "#lib/details-cache.js";
+  import type { DetailsRef } from "#lib/data/details-cache.js";
   import type { FilterableItem } from "#lib/filters.js";
-  import { labelChipStyle } from "#lib/label-color.js";
-  import { labelParts } from "#lib/label-name.js";
-  import { numberMarks, textMarks } from "#lib/search-marks.js";
+  import { labelChipStyle } from "#lib/ui/label-color.js";
+  import { labelParts } from "#lib/ui/label-name.js";
+  import { numberMarks, textMarks } from "#lib/ui/search-marks.js";
   import type { TitleHover } from "#lib/ui/title-hover.js";
   import { dragGuard } from "#lib/ui/drag-guard.js";
   import Marked from "#lib/ui/Marked.svelte";

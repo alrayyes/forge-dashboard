@@ -7,9 +7,9 @@ import {
   outputFor,
   type StandInPR,
   statusFor,
-} from '../../../tests/allowed-actions-stand-in';
-import { fullPullRequest } from '../../../tests/full-rows-helper';
-import capabilities from '../../../tests/generated/forge-capabilities.json';
+} from '../../../../tests/allowed-actions-stand-in';
+import { fullPullRequest } from '../../../../tests/full-rows-helper';
+import capabilities from '../../../../tests/generated/forge-capabilities.json';
 
 type MockPR = Record<string, unknown>;
 
