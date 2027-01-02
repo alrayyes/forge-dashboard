@@ -3,8 +3,8 @@
 A scheduled workflow whose last finished run failed adds a line to the
 [Needs you page](open-what-needs-you.md), after failed deployments and before
 new access. The line names the workflow and the
-repository, and how long ago the run finished if the forge said. **Open run**
-opens it on the forge.
+repository, and how long ago the run finished if the forge said. See
+[what a schedule line shows](what-a-schedule-line-shows.md).
 
 ## Copy error details
 
@@ -40,8 +40,7 @@ the last scheduled run was, if ever.
 
 **Run workflow** opens the [run form](run-a-workflow-by-hand.md) on the default
 branch. It's there when the workflow has a `workflow_dispatch` trigger and
-your connection may run it. **Last run** and **Open workflow** open them on the
-forge.
+your connection may run it.
 
 The line goes at the next scheduled run, or once the newest
 [run by hand](run-a-workflow-by-hand.md) on the default branch since the miss

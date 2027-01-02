@@ -4,7 +4,8 @@ GitHub turns a schedule off after 60 days without activity in the repository.
 Such a workflow gets an amber line on the
 [Needs you page](open-what-needs-you.md), after
 [missed runs](failed-scheduled-runs-under-needs-you.md#missed-runs). **Open
-workflow** opens it on GitHub, where you turn it on again.
+workflow** opens it on GitHub, where you turn it on again. See
+[what a schedule line shows](what-a-schedule-line-shows.md).
 
 The line counts in the bell and under **Branches**. It goes when the workflow is
 on again, and you can

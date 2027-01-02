@@ -240,7 +240,8 @@ notifications; it caches nothing. To turn them on, see
   notify you once. See
   [Expiring access tokens under Needs you](docs/expiring-access-tokens-under-needs-you.md).
 - **Failed scheduled runs.** A scheduled workflow whose last run failed shows
-  under **Needs you** with an **Open run** link, until a later run passes.
+  under **Needs you** until a later run passes, with its schedule, last and next
+  run, **Run workflow** and a status pill that opens the run's checks.
   **Copy error details** copies the run and its failed jobs' output. On GitHub
   this needs the webhook.
   **Rerun failed checks**, here and on the Scheduled runs tab, reruns the run's

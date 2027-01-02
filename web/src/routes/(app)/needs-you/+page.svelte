@@ -55,6 +55,7 @@
     type MainBranches,
   } from "#lib/main-branches.js";
   import { lazyPipelineDialog } from "#lib/lazy-pipeline-dialog.svelte.js";
+  import { createScheduleLines } from "./schedule-lines.svelte.js";
   import { pipelineTarget } from "#lib/pipeline-target.js";
   import { repoUrlOf } from "#lib/ui/repo-url.js";
   import { failedDeployments } from "#lib/main-branches-deployed.js";
@@ -389,6 +390,25 @@
     });
   }
 
+  // The rows behind the schedule lines, and the checks panel their pills open.
+  const schedules = createScheduleLines({
+    onchecks: (target) =>
+      void pipeline.ready(() =>
+        pipeline.dialog?.open({
+          ...target,
+          onClose: () => {
+            target.opener?.focus();
+            schedules.reread();
+          },
+        }),
+      ),
+    branchOf: (forge, fullName) =>
+      branches.find((b) => b.forge === forge && b.fullName === fullName)
+        ?.branch ?? "",
+  });
+  $effect(() => schedules.want([...scheduled, ...missed, ...inactive]));
+  $effect(() => schedules.poll());
+
   let detailsDialog = $state<PullRequestDetailsDialog>();
   // A plain click opens the item here; a modified or middle one is the
   // browser's (#6150).
@@ -491,6 +511,7 @@
       {scheduled}
       {missed}
       {inactive}
+      {schedules}
       waitingRuns={(runner) => waitingRunCount(runner, branches)}
       access={accessChanges}
       {accessTokens}
