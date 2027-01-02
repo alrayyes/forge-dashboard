@@ -45,22 +45,10 @@
   import { wireBoardReads } from "#lib/page/wire-board-reads.js";
   import { wirePageClock } from "#lib/page/wire-page-clock.js";
   import { stopPageInOrder } from "#lib/page/wire-teardown-steps.js";
-  import { createBoardState } from "#lib/page/wire-boards.js";
   import { createSnapshotWiring } from "#lib/page/wire-snapshot-adapters.js";
   import { wireSnapshotPage } from "#lib/page/wire-snapshot-page.js";
   import { createDialogHooks } from "#lib/page/wire-dialog-hooks.js";
-  import { wireRowCells } from "#lib/page/wire-row-cells.js";
-  import {
-    wireActionRefusal,
-    wireDialogHandlers,
-  } from "#lib/page/wire-dialog-handlers.js";
   import { createPageTeardown } from "#lib/page/page-teardown.js";
-  import { createDetailsPage } from "#lib/page/wire-details-adapters.js";
-  import { wireDetailsDialog } from "#lib/page/wire-details-dialog.js";
-  import { wireBulkQueueChecks } from "#lib/page/wire-bulk-queue-checks.js";
-  import { wirePullChoices } from "#lib/page/wire-pull-choices.js";
-  import { wirePullActions } from "#lib/page/wire-pull-actions.js";
-  import { wireRowChips } from "#lib/page/wire-row-chips.js";
   import { createRowsBoardsPage } from "#lib/page/wire-rows-adapters.js";
   import { wireRowsFiltersBoards } from "#lib/page/wire-rows-filters-boards.js";
   import { createFilterSurfacePage } from "#lib/page/wire-filter-adapters.js";
@@ -113,12 +101,9 @@
   import FirstRefreshStatus from "#lib/FirstRefreshStatus.svelte";
   import ListSkeleton from "#lib/ui/ListSkeleton.svelte";
 
-  import { findAction, primaryAction } from "#lib/data/allowed-actions.js";
-
   import {
     relativeTime,
     onePage,
-    dedupeRetryButtons,
     createKeepPlace,
   } from "#lib/features/rows/index.js";
   import ListPager from "#lib/ui/ListPager.svelte";
@@ -128,8 +113,6 @@
     HiddenPulls,
     HiddenToggle,
   } from "#lib/features/hidden-pulls/index.js";
-  import { createIdScope } from "#lib/page/id-scope.js";
-  import { rerunBlockedLock } from "#lib/data/forge-lock.js";
 
   import type { Schema } from "#lib/data/api.js";
   import {
@@ -138,20 +121,9 @@
     type Forge,
     type DashboardSnapshot,
   } from "#lib/data/wire.js";
-  import { prKey } from "#lib/data/pull-key.js";
   import { drawNow, onPhone } from "#lib/ui/dom.js";
   import FilterToggle from "#lib/ui/FilterToggle.svelte";
-  import {
-    actionRef,
-    detailsContext,
-    readOnlyBecauseRateLimited,
-    retryRefresh,
-  } from "#lib/features/actions/index.js";
-  import {
-    RERUN_HOLD_MS,
-    postRerunChecks,
-  } from "#lib/features/pipeline/index.js";
-  import { QUEUE_VERBS } from "#lib/features/queue/index.js";
+  import { retryRefresh } from "#lib/features/actions/index.js";
 
   // This page now lives under (app) and inherits (app)/+layout.svelte's
   // header (brand link, .app-nav, account button) —

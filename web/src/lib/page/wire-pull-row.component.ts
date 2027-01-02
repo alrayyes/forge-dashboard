@@ -100,6 +100,28 @@ beforeEach(() => {
 });
 
 function setup() {
+  // The page makes these later or they are its own state: reading one while
+  // wiring fails the setup.
+  const setupState = { wired: false };
+  const later = <T>(name: string, value: T) =>
+    vi.fn(() => {
+      if (!setupState.wired) {
+        throw new Error(`${name} read before wirePullRow returned`);
+      }
+      return value;
+    });
+  const own = {
+    detailsDialog: later('detailsDialog', { name: 'details' }),
+    bulkButtons: later('bulkButtons', { name: 'bulkButtons' }),
+    bulkDialogs: later('bulkDialogs', { name: 'bulkDialogs' }),
+    view: later('view', 'pulls'),
+    paused: later('paused', true),
+    sharedState: later('sharedState', { view: { sort: 'oldest' } }),
+    prBoard: later('prBoard', prBoard),
+    issueBoard: later('issueBoard', { name: 'issueBoard' }),
+    placeAllNotes: later('placeAllNotes', undefined),
+    revealRow: later('revealRow', undefined),
+  };
   const connectDialogHooks = vi.fn();
   const list = vi.fn((_made: Rec) => {
     made.order.push('list');
@@ -112,11 +134,12 @@ function setup() {
     pullsView: true,
     leaving: new AbortController(),
     hiddenPulls: { name: 'hidden' },
-    prBoard: () => prBoard,
+    ...own,
     list,
   };
   const row = wirePullRow(page as unknown as Parameters<typeof wirePullRow>[0]);
-  return { page, row: row as unknown as Rec, list, connectDialogHooks };
+  setupState.wired = true;
+  return { row: row as unknown as Rec, own, list, connectDialogHooks };
 }
 
 test('the parts are made in order, with the rows made mid-way', () => {
@@ -164,6 +187,21 @@ test('what is made later is read when used', () => {
   expect(late.prRows).toBe(prRows);
   expect(late.prBoard).toBe(prBoard);
   expect(late.mergeOffer).toBe('offer');
+});
+
+test("the page's own state is read when used", () => {
+  const { own } = setup();
+
+  expect(made.seen.queue.livePaused()).toBe(true);
+  expect(made.seen.queue.bulkButtons()).toEqual({ name: 'bulkButtons' });
+  expect(made.seen.dialog.page.dialog()).toEqual({ name: 'details' });
+  expect(made.seen.choices.detailsDialog()).toEqual({ name: 'details' });
+  expect(made.seen.cells.sort()).toBe('oldest');
+  expect(made.seen.choices.sharedState()).toEqual({
+    view: { sort: 'oldest' },
+  });
+  made.seen.actions.placeAllNotes();
+  expect(own.placeAllNotes).toHaveBeenCalledOnce();
 });
 
 test('the dialog is connected and the row parts are handed back', () => {
