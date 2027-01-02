@@ -49,7 +49,6 @@
   "csp-img-src.spec.ts": 2.52,
   "dashboard-teardown.spec.ts": 3.191,
   "dashboard.spec.ts": 10.654,
-  "dependabot-ack.spec.ts": 7.396,
   "dependabot-recreate-menu.spec.ts": 7.83,
   "dependabot-stale-actions-layout.spec.ts": 4.189,
   "details-kept-current.spec.ts": 6.346,

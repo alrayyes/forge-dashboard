@@ -1,10 +1,16 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { test } from './server-fixture';
-import { settle } from './settle-helper';
-import { dismissToasts } from './toast-helper';
+import * as settling from '../../../../tests/settle-helper';
+import { beforeOpening, board, forgeHealth } from './moved-spec-server';
+import {
+  AxeBuilder,
+  expect,
+  onHarness,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+
+// Moved whole from tests/dependabot-ack.spec.ts (#5931): the real Bots page is
+// mounted over a stand-in server.
 
 // #1082: Dependabot reacts to an `@dependabot rebase` comment with a
 // thumbs-up to say it got the command. The server looks for that reaction and
@@ -12,6 +18,22 @@ import { dismissToasts } from './toast-helper';
 // says plainly when nothing has come back after the wait. These tests play the
 // server by putting the fields on the mocked snapshots, as bot-rebase-pickup
 // does.
+
+const settle = onHarness(settling.settle);
+
+// `toast-helper` imports Playwright.
+async function dismissToasts(page: Page) {
+  const toasts = page.locator('#feedback-toasts .feedback-toast');
+  await expect(toasts.first()).toBeVisible();
+  while ((await toasts.count()) > 0) {
+    await toasts
+      .first()
+      .getByRole('button', { name: /^Dismiss/ })
+      .click();
+  }
+}
+
+test.beforeEach(({ page }) => beforeOpening(page));
 
 const COMMENT_URL =
   'https://github.com/alrayyes/forge-dashboard/pull/42#issuecomment-1001';
@@ -62,11 +84,13 @@ function makePR(botRequest?: MockBotRequest) {
 }
 
 function snapshot(pr: ReturnType<typeof makePR>) {
-  return dashboardBody({
+  return board({
     generatedAt: new Date().toISOString(),
     forges: [forgeHealth(pr.forge)],
     pullRequests: [pr],
     issues: [],
+    repos: [],
+    hiddenDrafts: 0,
   });
 }
 
@@ -81,19 +105,21 @@ test.describe('Dependabot acknowledgment (#1082)', () => {
   test.beforeEach(async ({ page }) => {
     current = makePR();
     posts = 0;
+    // A stream that connects and stays open, for a test to push over.
     await page.addInitScript(() => {
-      const w = window as unknown as {
-        __streams: EventSource[];
-        EventSource: typeof EventSource;
-      };
+      const w = window as unknown as { __streams: EventSource[] };
       w.__streams = [];
-      const Real = w.EventSource;
-      w.EventSource = class extends Real {
-        constructor(url: string | URL, init?: EventSourceInit) {
-          super(url, init);
-          w.__streams.push(this);
+      window.EventSource = class extends EventTarget {
+        readyState = 1;
+        constructor() {
+          super();
+          w.__streams.push(this as unknown as EventSource);
+          queueMicrotask(() => this.dispatchEvent(new Event('open')));
         }
-      };
+        close() {
+          this.readyState = 2;
+        }
+      } as unknown as typeof EventSource;
     });
     const answer = (route: Route) =>
       route.fulfill({
@@ -130,6 +156,9 @@ test.describe('Dependabot acknowledgment (#1082)', () => {
     await page.evaluate(
       (data) => {
         const w = window as unknown as { __streams: EventSource[] };
+        // No stream means nothing was delivered, and a check that nothing
+        // changed would pass for that reason.
+        if (w.__streams.length === 0) throw new Error('no stream is open');
         for (const stream of w.__streams)
           stream.onmessage?.(new MessageEvent('message', { data }));
       },
@@ -195,6 +224,9 @@ test.describe('Dependabot acknowledgment (#1082)', () => {
     });
     await push(page, current);
     await settle(page);
+    // An announcement is written 30ms after it is asked for, so give a second
+    // one the time to show up.
+    await page.waitForTimeout(200);
     await expect(page.locator('#feedback-live')).toHaveText('');
   });
 
@@ -207,7 +239,8 @@ test.describe('Dependabot acknowledgment (#1082)', () => {
         90_000,
       ),
     };
-    await page.reload();
+    // Loading the page again mounts it over the same stand-in server.
+    await page.goto('/bots.html');
 
     await expect(chip(page).locator('.wait-chip-detail')).toContainText(
       'Dependabot got it',

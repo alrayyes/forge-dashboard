@@ -188,7 +188,6 @@ const singleUserSpecs = [
   '**/ci-pill-actions.spec.ts',
   '**/close-neutral.spec.ts',
   '**/copy-while-toast-open.spec.ts',
-  '**/dependabot-ack.spec.ts',
   '**/dependabot-stale-actions-layout.spec.ts',
   '**/earlier-data-once.spec.ts',
   '**/dependabot-recreate-menu.spec.ts',

@@ -948,6 +948,11 @@ One ticket per group, each doing moves with its own mutation proof:
   so the width check no longer runs inside a whole page. The other seven
   tests stay in the spec. They read the saved copy back from the server, or
   run axe over the page.
+- The move of `dependabot-ack`: the spec is deleted whole (7.396 seconds
+  recorded in e2e). It only ever asked a mocked server, so its tests are
+  `web/src/lib/page/dashboard-dependabot-ack.component.ts`, which mounts the
+  real Bots page on the harness of `pipeline-run-output-harness.ts`. A reload
+  there mounts the page again. The app's header is no longer around the page.
 
 ## Mocks match the spec
 
