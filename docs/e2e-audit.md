@@ -957,6 +957,11 @@ One ticket per group, each doing moves with its own mutation proof:
   `web/src/lib/page/dashboard-dependabot-ack.component.ts`, which mounts the
   real Bots page on the harness of `pipeline-run-output-harness.ts`. A reload
   there mounts the page again. The app's header is no longer around the page.
+- The move of `auto-merge-focus`: the spec is deleted whole (6.204 seconds
+  recorded in e2e). It only ever asked a mocked server, so its tests are
+  `web/src/lib/page/dashboard-auto-merge-focus.component.ts`, which mounts the
+  real Pull requests page in a browser, where focus and key presses are real.
+  The app's header is no longer around the page.
 
 ## Mocks match the spec
 

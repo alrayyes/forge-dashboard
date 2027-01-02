@@ -198,7 +198,6 @@ const singleUserSpecs = [
   '**/hit-areas.spec.ts',
   '**/phone-row-gap.spec.ts',
   '**/phone-row-status-gap.spec.ts',
-  '**/auto-merge-focus.spec.ts',
   '**/auto-merge-switch-steady.spec.ts',
   '**/auto-merge-inert-while-merging.spec.ts',
   '**/label-chip-pill-overlap.spec.ts',
