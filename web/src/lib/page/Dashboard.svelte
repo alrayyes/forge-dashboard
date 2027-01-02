@@ -38,7 +38,7 @@
 
   import { type ComponentProps, onMount, tick } from "svelte";
   import SectionHeader, { sectionHeading } from "#lib/SectionHeader.svelte";
-  import { wireActionFeedback } from "#lib/page/wire-action-feedback.js";
+  import { wirePullRow } from "#lib/page/wire-pull-row.js";
   import { wireBanners } from "#lib/page/wire-banners.js";
   import { wireBoardHolds } from "#lib/page/wire-board-holds.js";
   import { wireBoardRows } from "#lib/page/wire-board-rows.js";
@@ -235,7 +235,6 @@
   // and returns what stops them all. The parts hold the state and the rules
   // (#5182).
   function startDashboard() {
-    const ids = createIdScope({ dialogOpen: () => boardDialog.key() !== null });
     const { destroyed, leaving, teardown } = createPageTeardown();
     // holds is made further down, and nothing draws before it is.
     const { keepPlace, keepFocusAcross } = createKeepPlace((y) =>
@@ -258,7 +257,7 @@
       pulls: () => prShown.items,
       lockStates: () => locks.stateMaps(),
       redrawRows: () => renderPRBoard(),
-      read: () => feed.read(true),
+      read: () => reads.feed.read(true),
       notify: (notice) => feedback.notify(notice),
     });
     // The board's first read, poll, forced refreshes and stream, and the drafts
@@ -274,26 +273,14 @@
       keepFocusAcross: (draw) => keepFocusAcross(draw),
       showError: (message, retry) => showError(message, retry),
     });
-    const feed = reads.feed;
 
-    // The action feedback and the locks, in wire-action-feedback.ts. What is
-    // made further down is read when used.
-    const { feedback, feedbackUI, failAction, locks } = wireActionFeedback({
-      dashboard,
-      ids,
-      feed,
-      updating,
-      reads,
-      showError: (message) => showError(message),
-      boardDialog: () => boardDialog,
-      liveElement: () => detailsDialog?.liveElement() ?? null,
-      reruns: () => reruns,
-      revealRow: (key) => revealRow(key),
-    });
-
-    // The merge state, the row cells, the footer buttons and the two lists, in
-    // wire-row-cells.ts.
+    // A pull request row's actions and dialog, in wire-pull-row.ts. The page
+    // brings its rows and holds through `list`; the shared filters and the
+    // boards are made further down, so each is read when it is used.
     const {
+      feedback,
+      feedbackUI,
+      locks,
       mergeState,
       mergeBusy,
       isSettled,
@@ -302,355 +289,143 @@
       footerButtons,
       pullList,
       issueList,
-    } = wireRowCells({ locks, sort: () => sharedState.view.sort });
-
-    const {
-      ciModel,
       linkedCi,
       ciPillProps,
-      conflictReasonId,
-      conflictReasonOf,
       mergeFacts,
       stoppedFacts,
       attributeChips,
       statusModel,
-      stateClaim,
-      claimed,
       waits,
+      rowWaitOf,
       armedChipOf,
       autoMergeWaitChip,
       unarmedWaitChip,
-    } = wireRowChips({
-      pipelineLive: () => rowFolds.live(),
-      rowFolds: () => rowFolds.folds,
-      idScope: () => ids.current(),
-      forges: () => dashboard.forges,
-      statusAreaId: (item) => ids.statusAreaId(item),
-      openPipelineDialog: (...of) => pullChecks.open(...of),
-      proactiveActionLockReason: (item) =>
-        locks.proactiveActionLockReason(item),
-      updateRequested: (item) => updateRequested(item),
-      fixRequested: (item) => fixRequested(item),
-      queuedLive: (queued) => queuedCancel.live(queued),
-      checkingLineShown: (item) => waits.checkingLineShown(item),
-      isSettled,
-      ago: relativeTime,
-      hiddenByRateLimit: readOnlyBecauseRateLimited,
-      tipId: ids.waitChipTipId,
-      mergePhase: (pr) => mergeState[prKey(pr)]?.phase,
-      redraw: () => {
-        keepFocusAcross(renderPRBoard);
-        boardDialog.refresh();
-      },
-      cancelOpen: (pr) => cancelOpen(pr),
-      enableOffered: (pr) => rowEnableOffer(pr) !== null,
-    });
-    const { rowWaitOf } = waits;
-
-    // What the dialog reads from the page, in wire-details-adapters.ts. What is
-    // made further down comes in through `late`, read when a callback runs.
-    const { boardDialog, dialogFollow, headerParts, reruns, following } =
-      wireDetailsDialog(
-        createDetailsPage(
-          {
-            dialog: () => detailsDialog,
-            ids,
-            isSettled,
-            footerButtons,
-            feedback,
-            feedbackUI,
-            failAction,
-            locks,
-            reads,
-            mergeState,
-            mergeBusy,
-            ciPillProps,
-            mergeFacts,
-            attributeChips,
-            statusModel,
-            claimed,
-            armedChipOf,
-            linkedCi,
-            keepFocusAcross,
-            dashboard,
-            pullsView,
-            hiddenPulls,
-            search: window.location.search,
-            findAction,
-            primaryAction,
-            dedupeRetryButtons,
-            actionRef,
-            detailsContext,
-            rerunBlockedLock,
-            postRerunChecks,
-            holdMs: RERUN_HOLD_MS,
-            queueVerbs: QUEUE_VERBS,
-            prKey,
-          },
-          () => ({
-            mergeOffer,
-            mergeActionCell,
-            rowUpdateBranchOffer,
-            statusFix,
-            dependabotActionButton,
-            renovateRebaseActionCell,
-            cancelRenovateRebaseCell,
-            dialogOffer,
-            closeActionCell,
-            queueActionCell,
-            queuedCancel,
-            queuedCancelButton,
-            bulkActions,
-            pullChecks,
-            autoUpdate,
-            hideActionCells,
-            renderPRBoard,
-            prRows,
-            prBoard,
-          }),
-        ),
-      );
-    const {
+      boardDialog,
+      headerParts,
+      reruns,
       followIssueDialog,
       followReadOnlyPull,
-      followReference,
-      trackedRepo,
       openIssueDialog,
-      openPullRequestReadOnly,
       openClosingIssue,
       openLinkedPullRequest,
       milestoneOpens,
-    } = following;
-    // An armed confirm in the footer ends on the first Escape, and goes with the
-    // dialog when it closes.
-    const dialogHandlers = wireDialogHandlers({
-      following,
-      boardDialog,
-      reruns,
-      confirmArm: () => confirmArm,
-      renderPRBoard: () => renderPRBoard(),
-    });
-    connectDialogHooks({
-      following: { ...following, followReference, trackedRepo },
-      handlers: dialogHandlers,
-    });
-
-    // Building a row must not read layout: a read there lays the page out in
-    // the middle of a redraw and moves focus handoffs (filter-pick-panel-focus).
-    // New rows take the placement the last resize measured; the observer below
-    // measures once the list is laid out, before the next paint.
-    const boardState = createBoardState();
-
-    const renderActionRefusal = wireActionRefusal({
-      leaving,
-      feedback,
-      feedbackUI,
-      failAction,
-      locks,
-      mergeState,
-      boardDialog,
-      reads,
-      keepFocusAcross,
-      renderPRBoard: () => renderPRBoard(),
-    });
-
-    // Merge, Close, auto-merge, the status fix, update branch and the
-    // Dependabot and Renovate rebases, in wire-pull-actions.ts. The board, rows,
-    // bulk buttons and choice stores are made further down, so each is read
-    // when it is used.
-    const {
+      boardState,
       mergeOffer,
       mergeActionCell,
-      autoMergeState,
-      cancelAutoMergeState,
       rowEnableOffer,
       rowCancelOffer,
-      cancelOpen,
-      dialogOffer,
       closeState,
-      confirmArm,
       rowCloseOffer,
       closeActionCell,
       closeStepShown,
-      updateBranchState,
-      updateRequested,
-      doUpdateBranch,
-      updateBranchHidden,
       rowUpdateBranchOffer,
-      dependabotActionState,
-      doDependabotAction,
       dependabotCommand,
-      dependabotActionButton,
       dependabotOffer,
-      renovateRebaseState,
       cancelRenovateRebaseState,
-      doRenovateRebase,
       rowRenovateRebase,
-      renovateRebaseActionCell,
       cancelRenovateRebaseOffer,
-      cancelRenovateRebaseCell,
       serverRequests,
       statusFix,
-    } = wirePullActions({
-      locks,
-      feedback,
-      mergeState,
-      signal: leaving.signal,
-      ids,
-      renderActionRefusal,
-      failAction,
-      boardDialog,
-      reads,
-      feed,
-      footerButtons,
-      waits,
-      ciModel,
-      armedChipOf,
-      conflictReasonId,
-      conflictReasonOf,
-      isSettled,
-      heldForReset: (item) => !!queuedCancel.live(item.queued),
-      keepFocusAcross,
-      boardState,
-      prBoard: () => prBoard,
-      prRows: () => prRows,
-      prShown: () => prShown,
-      autoMergeChoice: () => autoMergeChoice,
-      bulkActions: () => bulkActions,
-      placeAllNotes: () => placeAllNotes(),
-      renderPRBoard: () => renderPRBoard(),
-      redrawKeepingFocus: () => keepFocusAcross(renderPRBoard),
-    });
-
-    // Live updates land by themselves: data/row-holds.ts has what is shown, what
-    // waits and what holds it. Here is what the page sees and draws for that,
-    // in wire-board-rows.ts.
-    const { prRows, prShown, issueRows, issueShown } = wireBoardRows({
-      dashboard,
-      feedback,
-      boardDialog,
-      keepFocusAcross,
-      keepPlace,
-      issueList,
-      view: () => view,
-      paused: () => livePaused,
-      sharedState: () => sharedState,
-      prBoard: () => prBoard,
-      issueBoard: () => issueBoard,
-      holds: () => holds,
-      rowFolds: () => rowFolds,
-      announcer: () => announcer,
-      issuePart: (item) => issuePart(item),
-    });
-
-    // The list status, the unlock watch and what holds a list update back, in
-    // wire-board-holds.ts. The shared filters and the boards are made further
-    // down, so each is read when it is used.
-    const { announcer, unlock, holds } = wireBoardHolds({
-      dashboard,
-      signal: leaving.signal,
-      prRows,
-      issueRows,
-      boardDialog,
-      dialogFollow,
-      rowWaitOf,
-      view: () => view,
-      states: () => ({
-        merge: mergeState,
-        close: closeState,
-        updateBranch: updateBranchState,
-        dependabot: dependabotActionState,
-        renovateRebase: renovateRebaseState,
-        cancelRenovateRebase: cancelRenovateRebaseState,
-        autoMerge: autoMergeState,
-        cancelAutoMerge: cancelAutoMergeState,
-      }),
-      details: () => detailsDialog,
-      paused: () => livePaused,
-      titleFilter: () => sharedState.shared.title,
-      suggestTitles: () => offerTitles(),
-      updateChoices: (typing) => updateSharedFilterOptions(typing),
-      renderBoth: () => renderBoth(),
-    });
-
-    // Hiding a row, the automatic update, the auto-merge choice, the board
-    // redraw and the fixes already asked for, in wire-pull-choices.ts. The
-    // board and the shared filters are made further down.
-    const {
       renderPRBoard,
-      redrawAccepted,
       autoUpdate,
       autoMergeChoice,
-      hideActionCells,
-      rebaseRequested,
-      fixRequested,
-    } = wirePullChoices({
-      hiddenPulls,
-      dashboard,
-      reads,
-      feed,
-      prRows,
-      feedback,
-      boardDialog,
-      reruns,
-      ids,
-      locks,
-      keepFocusAcross,
-      openPullRequestReadOnly,
-      isSettled,
-      dependabotActionState,
-      renovateRebaseState,
-      updateRequested,
-      detailsDialog: () => detailsDialog,
-      sharedState: () => sharedState,
-      prBoard: () => prBoard,
-    });
-
-    // ---- bulk actions, queued actions and row checks, in wire-bulk-queue-checks.ts ----
-    const {
       bulkActions,
       queuedCancel,
       queueOffer,
-      queueActionCell,
       queuedWaitChip,
-      queuedCancelButton,
       syncQueuedActions,
       rowFolds,
       pullChecks,
-    } = wireBulkQueueChecks({
-      feedback,
-      locks,
+      prRows,
+      prShown,
+      issueRows,
+      issueShown,
+      announcer,
+      unlock,
+      holds,
+      following,
+    } = wirePullRow({
+      dashboard,
       reads,
-      feed,
-      reruns,
-      footerButtons,
-      ciModel,
-      stateClaim,
+      updating,
       showError,
       destroyed,
+      leaving,
       keepPlace,
       keepFocusAcross,
-      holds,
-      issueShown,
-      dashboard,
-      renderPRBoard,
-      redrawAccepted,
-      rebaseRequested,
-      updateBranchState,
-      dependabotActionState,
-      renovateRebaseState,
-      updateRequested,
-      updateBranchHidden,
-      doDependabotAction,
-      doRenovateRebase,
-      doUpdateBranch,
+      hiddenPulls,
+      pipeline,
+      pullsView,
+      connectDialogHooks,
+      list: ({
+        feedback,
+        boardDialog,
+        dialogFollow,
+        issueList,
+        rowWaitOf,
+        states,
+      }) => {
+        // Live updates land by themselves: data/row-holds.ts has what is shown,
+        // what waits and what holds it. Here is what the page sees and draws for
+        // that, in wire-board-rows.ts.
+        const { prRows, prShown, issueRows, issueShown } = wireBoardRows({
+          dashboard,
+          feedback,
+          boardDialog,
+          keepFocusAcross,
+          keepPlace,
+          issueList,
+          view: () => view,
+          paused: () => livePaused,
+          sharedState: () => sharedState,
+          prBoard: () => prBoard,
+          issueBoard: () => issueBoard,
+          holds: () => holds,
+          rowFolds: () => rowFolds,
+          announcer: () => announcer,
+          issuePart: (item) => issuePart(item),
+        });
+
+        // The list status, the unlock watch and what holds a list update back,
+        // in wire-board-holds.ts. The shared filters and the boards are made
+        // further down, so each is read when it is used.
+        const { announcer, unlock, holds } = wireBoardHolds({
+          dashboard,
+          signal: leaving.signal,
+          prRows,
+          issueRows,
+          boardDialog,
+          dialogFollow,
+          rowWaitOf,
+          view: () => view,
+          states,
+          details: () => detailsDialog,
+          paused: () => livePaused,
+          titleFilter: () => sharedState.shared.title,
+          suggestTitles: () => offerTitles(),
+          updateChoices: (typing) => updateSharedFilterOptions(typing),
+          renderBoth: () => renderBoth(),
+        });
+        return {
+          prRows,
+          prShown,
+          issueRows,
+          issueShown,
+          announcer,
+          unlock,
+          holds,
+        };
+      },
+      detailsDialog: () => detailsDialog,
       bulkButtons: () => bulkButtons,
       bulkDialogs: () => bulkDialogs,
-      pipeline,
       view: () => view,
-      livePaused: () => livePaused,
+      paused: () => livePaused,
+      sharedState: () => sharedState,
       prBoard: () => prBoard,
       issueBoard: () => issueBoard,
+      placeAllNotes: () => placeAllNotes(),
+      revealRow: (key) => revealRow(key),
     });
     bulk = bulkActions;
     releasesRedraw = renderPRBoard;

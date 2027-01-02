@@ -1873,6 +1873,11 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   `web/src/lib/page/wire-row-cells.ts` (`wireRowCells`) is where the page makes
   the merge state, the title hover, the row cells, the footer buttons and the
   two lists, each list only where its container is.
+  `web/src/lib/page/wire-pull-row.ts` (`wirePullRow`) composes what makes a
+  pull request row act and open its dialog: the feedback, cells, chips, details
+  dialog, actions, choices and bulk wiring above, in one order. The page passes
+  its rows and holds as a `list` callback and its boards and state as functions
+  read when used, so another page can wire the same row.
   `web/src/lib/page/wire-dialog-handlers.ts` has `wireDialogHandlers` (what
   Escape and closing do for the dialog that shows a pull request, reading the
   confirm step when used) and `wireActionRefusal`. When the page is left, the
