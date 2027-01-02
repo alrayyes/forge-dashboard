@@ -15,8 +15,8 @@ Cancel and Escape ask for nothing.
 
 <script lang="ts">
   import { flushSync } from "svelte";
-  import { pageSwitchLabel } from "#lib/auto-update.js";
-  import { bulkConfirmTitle } from "#lib/bulk-copy.js";
+  import { pageSwitchLabel } from "#lib/data/auto-update.js";
+  import { bulkConfirmTitle } from "#lib/data/bulk-copy.js";
   import { syncScrollRegion } from "#lib/ui/scroll-region.js";
   import type { KeepOffer } from "./bulk-actions.js";
   import BulkLine from "./BulkLine.svelte";

@@ -6,6 +6,7 @@ import {
 import { dashboardBody } from '../../../tests/dashboard-body-helper';
 import { fullPullRequest } from '../../../tests/full-rows-helper';
 import generated from '../../../tests/generated/forge-capabilities.json';
+import { fullDashboard } from './data/pull-dashboard-fixture';
 import {
   AxeBuilder,
   expect,
@@ -13,7 +14,6 @@ import {
   type Route,
   test,
 } from './page/pipeline-run-output-harness';
-import { fullDashboard } from './pull-dashboard-fixture';
 
 // Moved whole from tests/checking-for-conflicts.spec.ts (#5931): the real page is mounted over
 // a stand-in server.

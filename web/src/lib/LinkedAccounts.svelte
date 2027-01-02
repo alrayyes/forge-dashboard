@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import { avatarSrc, noteImageFailed } from "#lib/avatar.js";
+  import { avatarSrc, noteImageFailed } from "#lib/ui/avatar.js";
   import type { Schema } from "#lib/data/api.js";
   import ForgeMark from "#lib/ForgeMark.svelte";
   import {

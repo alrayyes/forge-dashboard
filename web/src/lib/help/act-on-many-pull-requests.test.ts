@@ -6,8 +6,8 @@ import {
   rebaseAllLabel,
   progressLabel as rebaseProgress,
 } from '#lib/bot-rebase-all.js';
+import { progressLabel, updateAllLabel } from '#lib/data/update-all.js';
 import { rerunAllLabel, rerunProgressLabel } from '#lib/rerun-all.js';
-import { progressLabel, updateAllLabel } from '#lib/update-all.js';
 import { replacementsFor, USER_DOCS } from './docs-list';
 
 // "Act on many pull requests" quotes the three bulk buttons, their progress

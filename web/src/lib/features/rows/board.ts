@@ -4,6 +4,7 @@
 
 import type { DashboardStore } from '#lib/data/dashboard-store.svelte.js';
 import { prKey } from '#lib/data/pull-key.js';
+import * as Stacks from '#lib/data/stacks.js';
 import type {
   Board,
   Forge,
@@ -16,7 +17,6 @@ import {
 } from '#lib/filter-wiring.js';
 import * as Filters from '#lib/filters.js';
 import { releasesState, waitingListed } from '#lib/releases-state.svelte.js';
-import * as Stacks from '#lib/stacks.js';
 import { isOn, setOn } from '#lib/ui/toggle-state.js';
 import type { BoardItem, createBoardDraw, Part } from './board-draw.js';
 import { listEntries, listGroups, pageHolding } from './list-layout.js';

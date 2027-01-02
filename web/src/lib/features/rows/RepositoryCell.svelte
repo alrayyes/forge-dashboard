@@ -6,7 +6,7 @@ goes straight into a row's grid, so no whitespace sits between elements: it
 would become text there.
 -->
 <script lang="ts">
-  import { avatarSrc, noteImageFailed } from "#lib/avatar.js";
+  import { avatarSrc, noteImageFailed } from "#lib/ui/avatar.js";
   import type { FilterableItem } from "#lib/filters.js";
   import type { TitleHover } from "#lib/ui/title-hover.js";
   import { dragGuard } from "#lib/ui/drag-guard.js";

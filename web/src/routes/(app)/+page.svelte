@@ -28,7 +28,7 @@
   import InfoButton from "#lib/ui/InfoButton.svelte";
   import { pipelineTarget } from "#lib/pipeline-target.js";
   import { runSignature } from "#lib/dialogs/index.js";
-  import type { Check } from "#lib/pipeline-checks.js";
+  import type { Check } from "#lib/data/pipeline-checks.js";
   import {
     healthFacts,
     splitStaleRows,
@@ -53,11 +53,11 @@
     stateWord,
     type ReferenceAsk,
     type ReferenceStateName,
-  } from "#lib/reference-states.js";
+  } from "#lib/data/reference-states.js";
   import { onReferenceClick } from "#lib/ui/reference-links.js";
   import { catchItemLinks, type ForgeItem } from "#lib/ui/in-app-links.js";
   import { cachedKind, referenceTitle } from "#lib/features/changelog/index.js";
-  import { detailsCache, detailsKey } from "#lib/details-cache.js";
+  import { detailsCache, detailsKey } from "#lib/data/details-cache.js";
   import {
     AdvisoriesDialog,
     AdvisoriesNotice,
@@ -130,7 +130,7 @@
     pollingOnlyCount,
     pollingOnlyKeys,
     scopeToPolling,
-  } from "#lib/polling-only.js";
+  } from "#lib/data/polling-only.js";
   import ActivityDate from "#lib/ui/ActivityDate.svelte";
   import AttrChip from "#lib/ui/AttrChip.svelte";
   import FailedJobChips from "#lib/ui/FailedJobChips.svelte";
@@ -228,7 +228,7 @@
   import StateRail from "#lib/ui/StateRail.svelte";
   import { createMarkFlash } from "#lib/ui/mark-flash.js";
   import { fitMarkedCuts } from "#lib/ui/fit-marked-cuts.js";
-  import { sliceMarks } from "#lib/search-marks.js";
+  import { sliceMarks } from "#lib/ui/search-marks.js";
   import {
     createOfflineRunners,
     alertPillText,
@@ -257,7 +257,7 @@
     createVulnerabilityReports,
     type VulnerabilityReport,
   } from "#lib/data/vulnerability-reports.js";
-  import NeedsYouChip from "#lib/NeedsYouChip.svelte";
+  import NeedsYouChip from "#lib/ui/NeedsYouChip.svelte";
   import { forgeNotices } from "#lib/forge-notices.svelte.js";
   import { checkFeed } from "#lib/check-feed.js";
   import { createWarmer, intentOn } from "#lib/page/prefetch.js";

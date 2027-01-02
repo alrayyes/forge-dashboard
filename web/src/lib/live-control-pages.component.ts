@@ -14,7 +14,7 @@ import Releases from '../routes/(app)/releases/+page.svelte';
 import { resetDashboardRead } from './data/dashboard-read.svelte.js';
 import { firstRefresh } from './data/first-refresh.svelte.js';
 import { resetForgeCapabilities } from './data/forges';
-import { body as releasesBody } from './releases-fixture';
+import { body as releasesBody } from './data/releases-fixture';
 
 // The one live control (status, updated time, Live updates switch, refresh) as
 // each list page hands it what it hears (#3699, #6135, #6137). Each real page is

@@ -32,7 +32,7 @@ const QUOTES: [string, string, string, string][] = [
   ],
   [
     "the words on a queued row's chip",
-    'web/src/lib/earlier-data.ts',
+    'web/src/lib/data/earlier-data.ts',
     "EARLIER_DATA_LABEL = 'Earlier data'",
     'the chip says **Earlier data**',
   ],
@@ -44,13 +44,13 @@ const QUOTES: [string, string, string, string][] = [
   ],
   [
     'the notice after a restart',
-    'web/src/lib/earlier-data.ts',
+    'web/src/lib/data/earlier-data.ts',
     'is starting up, so rows marked ${EARLIER_DATA_LABEL} are saved',
     'the dashboard is starting up and the rows are saved until the forge answers',
   ],
   [
     'the notice after a reconnect',
-    'web/src/lib/earlier-data.ts',
+    'web/src/lib/data/earlier-data.ts',
     'is reading ${named(c.starting)} again, so rows marked ${EARLIER_DATA_LABEL} are saved',
     'the notice says instead that the dashboard is reading the forge again',
   ],

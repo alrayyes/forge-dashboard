@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
+import type { Check } from './data/pipeline-checks';
 import { branchPill, type MainBranch, withSnapshotRuns } from './main-branches';
-import type { Check } from './pipeline-checks';
 
 function job(conclusion: string, runNumber: number): Check {
   return {

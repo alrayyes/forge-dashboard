@@ -53,7 +53,7 @@ type RowClaim struct {
 // Starting or StaleSince for that itself (#3968). It reads the forge's health
 // and never its name, so a row from any forge gets the same answer. answered is false when the forge
 // has not said, which only a conflict can be. The web's rowClaim
-// (web/src/lib/row-claim.ts) is the same rule.
+// (web/src/lib/data/row-claim.ts) is the same rule.
 func ClaimOf(kind ClaimKind, h ForgeHealth, answered bool) RowClaim {
 	if !h.Reachable || h.Starting || h.NeverRead() {
 		claim := carriedOver(h.StaleSince)
@@ -123,7 +123,7 @@ func HostsForReadRepo(hosts []ForgeHealth) []ForgeHealth {
 }
 
 // carriedOverWords is the web's sentence for a carried-over row with no
-// since-time (web/src/lib/row-claim.ts), word for word. The since-time travels
+// since-time (web/src/lib/data/row-claim.ts), word for word. The since-time travels
 // in RowClaim.Since, not in the text.
 const carriedOverWords = "Showing data. The forge isn't answering yet, so this may be an earlier answer, and no action can run until it does."
 

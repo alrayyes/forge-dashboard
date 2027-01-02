@@ -12,7 +12,7 @@ import type { WaitKind } from '#lib/wait-chip.js';
 import {
   DEPENDABOT_ACTION_LABELS,
   type DependabotAction,
-} from '../../dependabot-action.js';
+} from '../../data/dependabot-action.js';
 import {
   actionRef,
   botLineInfo,

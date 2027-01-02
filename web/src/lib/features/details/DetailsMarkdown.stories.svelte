@@ -1,7 +1,7 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
   import { expect, waitFor } from "storybook/test";
-  import { renderMarkdown } from "#lib/markdown.js";
+  import { renderMarkdown } from "#lib/ui/markdown.js";
   import DetailsMarkdown from "./DetailsMarkdown.svelte";
 
   const { Story } = defineMeta({

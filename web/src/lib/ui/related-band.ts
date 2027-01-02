@@ -4,7 +4,7 @@
 // linked-pull-requests.ts, and RelatedPills.svelte draws it; this module is
 // what they share. It imports nothing from them, so each can import it.
 
-import type { PillFold } from './ui/pill-model.js';
+import type { PillFold } from './pill-model.js';
 
 /** How many pills a row of the band shows before the rest wait behind a count. List rows keep their own, SHOWN_PILLS. */
 export const DIALOG_SHOWN_PILLS = 6;

@@ -1,8 +1,8 @@
 import type { SettledState } from '#lib/action-error.js';
-import type { AutoUpdate } from '#lib/auto-update.js';
 import type { CheckCounts } from '#lib/check-counts.js';
 import type { ClosingIssue } from '#lib/closing-issues.js';
 import type { AllowedAction } from '#lib/data/allowed-actions.js';
+import type { AutoUpdate } from '#lib/data/auto-update.js';
 import type { ForgeHealthEntry } from '#lib/data/forge-lock.js';
 import type { FilterableItem } from '#lib/filters.js';
 import type { LinkedPullRequest } from '#lib/linked-pull-requests.js';

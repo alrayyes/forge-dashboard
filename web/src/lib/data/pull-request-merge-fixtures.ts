@@ -8,8 +8,8 @@ import {
   outputFor,
   type StandInPR,
   statusFor,
-} from '../../../tests/allowed-actions-stand-in';
-import { dashboardBody as partialBody } from '../../../tests/dashboard-body-helper';
+} from '../../../../tests/allowed-actions-stand-in';
+import { dashboardBody as partialBody } from '../../../../tests/dashboard-body-helper';
 
 const pages = () => ({
   total: 0,

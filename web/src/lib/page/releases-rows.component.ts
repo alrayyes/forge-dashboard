@@ -9,9 +9,9 @@ import {
 import { pullRequestDetailsBody } from '../../../../tests/details-body-helper';
 import capabilities from '../../../../tests/generated/forge-capabilities.json';
 import '../../style.css';
-import { fullDashboard } from '../pull-dashboard-fixture';
+import { fullDashboard } from '../data/pull-dashboard-fixture';
+import { body as releasesBody } from '../data/releases-fixture';
 import { releasePackages } from '../release-packages.svelte.js';
-import { body as releasesBody } from '../releases-fixture';
 import {
   AxeBuilder,
   expect,

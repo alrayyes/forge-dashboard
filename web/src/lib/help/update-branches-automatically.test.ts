@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { autoUpdateBadge, autoUpdateControl } from '#lib/auto-update.js';
+import { autoUpdateBadge, autoUpdateControl } from '#lib/data/auto-update.js';
 import { replacementsFor, USER_DOCS } from './docs-list';
 
 // "Update branches automatically" quotes the pop-up switch and the row marker.

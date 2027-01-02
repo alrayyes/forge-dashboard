@@ -1,7 +1,7 @@
 // The row action state maps a pull request row may be mid-way in, which hold
 // the board until the row settles (#212). Dashboard.svelte makes each map next
 // to its button; this names them once and hands board-holds.ts the list.
-import type { RowActionEntry } from '#lib/row-action-in-flight.js';
+import type { RowActionEntry } from '#lib/data/row-action-in-flight.js';
 
 type StateMap = Record<string, RowActionEntry>;
 

@@ -5,7 +5,7 @@ person: a bell and why. A button only where the caller gives it `onpress`, for
 a mark that leads somewhere. Draws nothing without a reason.
 -->
 <script lang="ts">
-  import AttrChip from "./ui/AttrChip.svelte";
+  import AttrChip from "./AttrChip.svelte";
 
   let {
     label,

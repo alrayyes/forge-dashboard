@@ -1,7 +1,7 @@
 // Starts a sign-in: the answer is the forge's consent page, which the whole
 // browser goes to.
 import type { Schema, Unchecked } from '#lib/data/api.js';
-import { allowLeaving } from '../../settings-leave';
+import { allowLeaving } from '../../data/settings-leave';
 
 // Goes to the forge and returns null, or returns why it did not, with the
 // server's own words when it gave some.

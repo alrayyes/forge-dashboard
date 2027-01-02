@@ -5,10 +5,10 @@
 // action (Merge, Close, Update branch, Enable auto-merge, the Dependabot and
 // Renovate rebases) renders its failures through here.
 
-import { mergeGlyphElement } from './check-glyphs';
 import type { Unchecked } from './data/api.js';
 import { failureDetails } from './failure-details';
 import type { ActionRef, FeedbackStore } from './feedback';
+import { mergeGlyphElement } from './ui/check-glyphs';
 
 export { failureDetails } from './failure-details';
 

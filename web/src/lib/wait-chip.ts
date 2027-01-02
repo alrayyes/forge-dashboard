@@ -13,8 +13,8 @@
 // pure; buildWaitChip() draws one. feedback-ui.ts decides when a chip shows
 // for an action, Dashboard.svelte for an armed auto-merge.
 
+import { EARLIER_DATA_LABEL } from './data/earlier-data';
 import { forgeLabelOf } from './data/forges';
-import { EARLIER_DATA_LABEL } from './earlier-data';
 import { tipDismiss } from './ui/tip-dismiss';
 
 // What an armed row's chip reads (#4971).

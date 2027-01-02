@@ -9,7 +9,7 @@
     markThemeSavePending,
     setThemeCookie,
     type ThemePreference,
-  } from "#lib/theme.js";
+  } from "#lib/ui/theme.js";
   import {
     browserZone,
     formatDateTime,

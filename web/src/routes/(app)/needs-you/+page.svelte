@@ -41,7 +41,7 @@
   import { KindFilter } from "#lib/features/filters/index.js";
   import { catchItemLinks, type ForgeItem } from "#lib/ui/in-app-links.js";
   import { PullRequestDetailsDialog } from "#lib/dialogs/index.js";
-  import { detailsCache, detailsKey } from "#lib/details-cache.js";
+  import { detailsCache, detailsKey } from "#lib/data/details-cache.js";
   import { cachedKind, referenceTitle } from "#lib/features/changelog/index.js";
   import {
     followMainBranchPage,
@@ -56,7 +56,7 @@
   } from "#lib/main-branches.js";
   import { lazyPipelineDialog } from "#lib/lazy-pipeline-dialog.svelte.js";
   import { pipelineTarget } from "#lib/pipeline-target.js";
-  import { repoUrlOf } from "#lib/repo-url.js";
+  import { repoUrlOf } from "#lib/ui/repo-url.js";
   import { failedDeployments } from "#lib/main-branches-deployed.js";
   import { firstRefreshCallsForRead } from "#lib/data/first-refresh.js";
   import { firstRefresh } from "#lib/data/first-refresh.svelte.js";

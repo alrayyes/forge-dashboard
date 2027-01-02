@@ -421,7 +421,7 @@ One Go binary serves all of it. `web/` builds to static files that
   and sets the same flag with no fact behind it (`action_reread.go`).
 - **A linked issue's state** is a fact the server sends (`state` on each
   closing and refs entry: `open`, `closed` or `unknown`) and the page decides
-  how to draw. `web/src/lib/issue-state.ts` holds that decision: only `closed`
+  how to draw. `web/src/lib/data/issue-state.ts` holds that decision: only `closed`
   strikes a pill through, adds the word "closed" and says it in the accessible
   name. `unknown` means the state was not read, so it draws like `open`.
 - **The API** is `api/openapi.yaml`, written first, and reviewed as the design.
@@ -638,7 +638,7 @@ One Go binary serves all of it. `web/` builds to static files that
   nav pills, the bottom nav, the footer, the error page and the text page the
   legal and help pages share. Shell may read a feature through its
   `index.ts`; no feature imports shell. `lib/session-state.svelte.ts` and
-  `lib/install-prompt.svelte.ts` stay out of it, since features read the
+  `lib/data/install-prompt.svelte.ts` stay out of it, since features read the
   first and Settings' install help, due to become a feature, reads the second.
   Component tests that mount a route sit beside the route.
 - **The shared modals** are `web/src/lib/dialogs/`: the pull request and
@@ -1744,7 +1744,7 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   (`createCloseRun`). `merge-offer.ts` and `close-offer.ts` say what each button
   is on a row and in the dialog, and `auto-merge-offers.ts` does that for a
   row's auto-merge switch. The page passes the action states, the lock and what
-  redraws it. The offers' types are in `web/src/lib/offers.ts`, because
+  redraws it. The offers' types are in `web/src/lib/data/offers.ts`, because
   `features/actions` builds them and `features/rows` draws them.
   `web/src/lib/features/actions/update-branch.ts` is a pull request's Update
   branch (`createUpdateBranch`): what the row and the dialog offer, the request
@@ -1885,7 +1885,7 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   `web/src/lib/page/focus-board-after-close.ts` (`focusBoardAfterClose`) is what
   the page calls once the dialog that shows a pull request has closed: a tick
   later, if focus was lost, it goes to the first row or the list.
-  `web/src/lib/bulk-run.ts` holds the loop the three header bulk actions share
+  `web/src/lib/data/bulk-run.ts` holds the loop the three header bulk actions share
   (rebase all, update all and rerun all): `runBulk` asks for one row at
   a time, skips a row asked for since the run began, and counts the rest, and
   `createBulkRun` is the progress each button reads.
@@ -2044,7 +2044,7 @@ can't fire a tracking pixel when the dialog opens.
 - The response sets `nosniff`, a `default-src 'none'; sandbox` policy and a
   private cache, and passes nothing else the host sent.
 - An avatar or logo is the forge's own HTTPS URL, sent through the same route
-  by `web/src/lib/avatar.ts`, which names the forge of the row the image
+  by `web/src/lib/ui/avatar.ts`, which names the forge of the row the image
   belongs to rather than guessing it from the host. The server applies that
   forge's list: GitHub's fixed hosts, or the saved Forgejo instance, which
   refuses a host that isn't its own. An avatar alone may also come from
@@ -2054,7 +2054,7 @@ can't fire a tracking pixel when the dialog opens.
   hands that one a redirect to those hosts, for an avatar only.
   `FEDERATED_AVATARS=off` takes that proxy out of both paths. An avatar on any
   other third-party host shows the initial instead.
-- The page holds none of these rules. `web/src/lib/image-source.ts` turns any
+- The page holds none of these rules. `web/src/lib/ui/image-source.ts` turns any
   absolute web address into a request and names the item; the server decides
   which hosts it fetches from and which links it signs. A refused or failed
   image fires `error`, and
@@ -2066,7 +2066,7 @@ can't fire a tracking pixel when the dialog opens.
   appears in it, because the server fetches them and the browser never does.
   The image route sends its own stricter policy over it. A Go test checks the
   policy against the proxy's host list, and against the hosts
-  `web/src/lib/data/forges.ts` and `web/src/lib/avatar.ts` send through it.
+  `web/src/lib/data/forges.ts` and `web/src/lib/ui/avatar.ts` send through it.
 
 ### Merging a stack in order
 

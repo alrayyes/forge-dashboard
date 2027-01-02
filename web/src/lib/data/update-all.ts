@@ -3,8 +3,8 @@
 // Update branch, so it holds no rule of its own about what may update. Bot
 // pull requests are listed on the Bots page, not here.
 
+import { type AllowedAction, findAction } from './allowed-actions';
 import { type AutoUpdate, pageSwitchLabel } from './auto-update';
-import { type AllowedAction, findAction } from './data/allowed-actions';
 
 export type UpdateRow = {
   allowedActions?: AllowedAction[];

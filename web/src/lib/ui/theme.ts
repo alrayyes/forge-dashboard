@@ -1,4 +1,4 @@
-import type { Schema } from './data/api.js';
+import type { Schema } from '../data/api.js';
 
 // Shared by every page's root layout (theme sync on load) and the
 // Settings page (the only place a user can actually change it, #352).

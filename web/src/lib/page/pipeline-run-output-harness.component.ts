@@ -1,6 +1,6 @@
 import { expect, test as vtest } from 'vitest';
-import { detailsPrefetcher, PREFETCH_DWELL_MS } from '../details-cache';
-import { fullDashboard } from '../pull-dashboard-fixture';
+import { detailsPrefetcher, PREFETCH_DWELL_MS } from '../data/details-cache';
+import { fullDashboard } from '../data/pull-dashboard-fixture';
 import { page, test } from './pipeline-run-output-harness';
 
 test.describe('tap', () => {

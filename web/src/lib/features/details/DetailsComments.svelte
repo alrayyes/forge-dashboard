@@ -2,9 +2,9 @@
   // The details dialog's conversation (#5182): each comment's author, time and
   // text with its reactions, then the notes for a thread that was cut and for
   // review comments on lines of code, which the server only counts.
-  import { avatarSrc, noteImageFailed } from "#lib/avatar.js";
+  import { avatarSrc, noteImageFailed } from "#lib/ui/avatar.js";
   import type { Schema } from "#lib/data/api.js";
-  import { profileHref } from "#lib/profile-link.js";
+  import { profileHref } from "#lib/data/profile-link.js";
   import { relativeTime } from "./comments.js";
   import DetailsMarkdown from "./DetailsMarkdown.svelte";
   import DetailsReactions from "./DetailsReactions.svelte";

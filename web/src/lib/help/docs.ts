@@ -1,7 +1,7 @@
 // Help's docs: each listed Markdown file as a page, and as the record search
 // (#6855) indexes. Both come from one parse, so a heading's id is the same in
 // the index and on the page.
-import { createRenderer, unlink } from '../markdown.ts';
+import { createRenderer, unlink } from '../ui/markdown.ts';
 import { anchor } from './anchor.ts';
 import { USER_DOCS } from './docs-list.ts';
 

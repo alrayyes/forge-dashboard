@@ -6,8 +6,8 @@
 
 import type { ScheduledRow } from '#lib/features/scheduled-runs/index.js';
 import type { Retyped, Schema, Unchecked } from './data/api.js';
+import type { Check } from './data/pipeline-checks';
 import { goToSignIn } from './data/sign-in.js';
-import type { Check } from './pipeline-checks';
 import type { CiPillModel } from './ui/ci-pill-model';
 
 // The dashboard stream takes this many watched subjects in one call; the server

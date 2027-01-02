@@ -4,7 +4,7 @@
 
 import type { PillGroup } from '#lib/data/pill-groups.js';
 import { isOn } from '#lib/ui/toggle-state.js';
-import { ISSUE_SETTINGS_HREF } from '../../settings-links.js';
+import { ISSUE_SETTINGS_HREF } from '../../data/settings-links.js';
 import type { FilterChip } from './active-filters.js';
 import {
   causesFromChips,

@@ -41,12 +41,12 @@ export const EXCEPTIONS: { file?: RegExp; allow?: RegExp; why: string }[] = [
   { file: /^web\/src\/routes\/setup\//, why: 'setup' },
   { file: /^web\/src\/lib\/setup-gate\.ts$/, why: 'setup' },
   {
-    file: /^web\/src\/lib\/settings-groups\.ts$/,
+    file: /^web\/src\/lib\/data\/settings-groups\.ts$/,
     allow: /'(github|forgejo)-(token|url)'/g,
     why: 'ids of the connection fields in Settings',
   },
   {
-    file: /^web\/src\/lib\/forge-notifications\.ts$/,
+    file: /^web\/src\/lib\/data\/forge-notifications\.ts$/,
     allow: /\bforgejo\b(?= === 'on'|, notifications \})/g,
     why: "the API's field for whether the notifications can be read",
   },
@@ -97,7 +97,7 @@ export const EXCEPTIONS: { file?: RegExp; allow?: RegExp; why: string }[] = [
   { file: /\.fixture\.json$/, why: 'test data' },
   {
     // Named one by one, so a shipped file can't slip through.
-    file: /^web\/src\/lib\/(data\/forge-labels|milestones-page|sign-in|pull-dashboard|releases|features\/rows\/pull-row)-fixture\.ts$/,
+    file: /^web\/src\/lib\/(data\/(forge-labels|milestones-page|sign-in|pull-dashboard|releases)|features\/rows\/pull-row)-fixture\.ts$/,
     why: 'test data',
   },
 ];
