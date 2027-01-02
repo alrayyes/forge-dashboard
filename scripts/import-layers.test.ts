@@ -188,14 +188,39 @@ const allowed: Record<string, string> = {
   ),
 };
 
-const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'import-layers-')));
-const reported = new Map<string, string[]>();
-let exitCode = 0;
+// Biome reads one script block of a component: with both, the module one. So a
+// second run lints a copy of each such component with its module block blanked,
+// line for line, which leaves the instance block for the plugin to read.
+const withBothBlocks: Record<string, string> = {
+  'lib/ui/ModuleAndInstance.svelte': `${script(
+    'module lang="ts"',
+    'export const a = 1;',
+  )}${script('lang="ts"', `import "${feature}";`)}`,
+};
 
-beforeAll(() => {
+const scriptBlock =
+  /^<script(?<attrs>(?:"[^"]*"|'[^']*'|[^>"'])*)>[\s\S]*?<\/script>/gm;
+const isModule = (attrs: string) => /\smodule(?=[\s=]|$)/.test(attrs);
+
+// The component without its module block, or nothing when it hasn't both.
+const instanceOnly = (source: string) => {
+  const blocks = [...source.matchAll(scriptBlock)];
+  const modules = blocks.filter((b) => isModule(b.groups?.attrs ?? ''));
+  if (modules.length === 0 || modules.length === blocks.length) return;
+  return modules.reduce(
+    (out, [block]) => out.replace(block, () => block.replace(/[^\n]/g, '')),
+    source,
+  );
+};
+
+const temp = () =>
+  realpathSync(mkdtempSync(path.join(tmpdir(), 'import-layers-')));
+
+// Runs the real biome.json and plugin over these files, laid out as web/src.
+const lint = (into: string, files: Record<string, string>) => {
   const write = (rel: string, body: string) => {
-    mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
-    writeFileSync(path.join(dir, rel), body);
+    mkdirSync(path.dirname(path.join(into, rel)), { recursive: true });
+    writeFileSync(path.join(into, rel), body);
   };
   // The copy isn't a git checkout, so Biome has no ignore file to read.
   write(
@@ -212,15 +237,7 @@ beforeAll(() => {
     'scripts/biome/import-layers.grit',
   ])
     write(file, read(file));
-  for (const [file, body] of Object.entries({
-    ...targets,
-    ...forbidden,
-    ...restricted,
-    ...suppressed,
-    ...loose,
-    'lib/ui/Markup.svelte': markupImport,
-    ...allowed,
-  }))
+  for (const [file, body] of Object.entries(files))
     write(`web/src/${file}`, body);
 
   const run = Bun.spawnSync(
@@ -231,10 +248,10 @@ beforeAll(() => {
       '--max-diagnostics=1000',
       'web/src',
     ],
-    { cwd: dir },
+    { cwd: into },
   );
-  exitCode = run.exitCode;
-  if (exitCode > 1)
+  const reported = new Map<string, string[]>();
+  if (run.exitCode > 1)
     throw new Error(run.stdout.toString() + run.stderr.toString());
   for (const d of JSON.parse(run.stdout.toString()).diagnostics as {
     category: string;
@@ -246,6 +263,41 @@ beforeAll(() => {
     const file = path.relative('web/src', d.location.path);
     reported.set(file, [...(reported.get(file) ?? []), d.message]);
   }
+  return { exitCode: run.exitCode, reported };
+};
+
+const instanceViolations = (webSrc: string) => {
+  const files: Record<string, string> = {};
+  for (const file of readdirSync(webSrc, { recursive: true }) as string[]) {
+    if (!file.endsWith('.svelte')) continue;
+    const stripped = instanceOnly(
+      readFileSync(path.join(webSrc, file), 'utf8'),
+    );
+    if (stripped) files[file] = stripped;
+  }
+  const into = temp();
+  try {
+    return Object.fromEntries(lint(into, files).reported);
+  } finally {
+    rmSync(into, { recursive: true, force: true });
+  }
+};
+
+const dir = temp();
+let reported = new Map<string, string[]>();
+let exitCode = 0;
+
+beforeAll(() => {
+  ({ exitCode, reported } = lint(dir, {
+    ...targets,
+    ...forbidden,
+    ...restricted,
+    ...suppressed,
+    ...loose,
+    'lib/ui/Markup.svelte': markupImport,
+    ...withBothBlocks,
+    ...allowed,
+  }));
 }, 60_000);
 
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -271,6 +323,26 @@ test.each(Object.keys(allowed))('%s is allowed', (file) => {
 test('nothing else is reported', () => {
   const expected = { ...forbidden, ...restricted };
   expect([...reported.keys()].filter((f) => !(f in expected))).toEqual([]);
+});
+
+test('the instance script beside a module script is checked', () => {
+  expect(Object.keys(instanceViolations(path.join(dir, 'web/src')))).toEqual(
+    Object.keys(withBothBlocks),
+  );
+});
+
+// What that run found already there. Neither is only a change of specifier:
+// the filters entry doesn't export what FilterPill takes, and it exports
+// components, while PipelineDialog imports ApproveRuns by its file to load it
+// apart from the page. Take a line out when its import is fixed.
+const throughEntry = 'import a feature through its index.ts';
+const known = {
+  'lib/FilterPill.svelte': [throughEntry],
+  'lib/dialogs/PipelineDialog.svelte': [throughEntry, throughEntry],
+};
+
+test('no instance script beside a module script breaks the rules', () => {
+  expect(instanceViolations(path.join(root, 'web/src'))).toEqual(known);
 });
 
 // A file loose in lib/features is in no feature, and a markup-only component
