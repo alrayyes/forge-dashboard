@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -123,7 +124,7 @@ func (c *Client) WorkflowRunHistory(ctx context.Context, owner, name, file strin
 			if !ok {
 				continue
 			}
-			history.Runs = append(history.Runs, run)
+			history.Runs = appendUnlisted(history.Runs, run)
 			if len(history.Runs) == dashboard.ScheduleHistoryRuns {
 				return history, nil
 			}
@@ -136,6 +137,16 @@ func (c *Client) WorkflowRunHistory(ctx context.Context, owner, name, file strin
 	history.OlderRunsUnread = true
 
 	return history, nil
+}
+
+// appendUnlisted adds a run unless it is listed already: one that started
+// between two page reads moves another onto the next page.
+func appendUnlisted(runs []dashboard.HistoryRun, run dashboard.HistoryRun) []dashboard.HistoryRun {
+	if slices.ContainsFunc(runs, func(listed dashboard.HistoryRun) bool { return listed.ID == run.ID }) {
+		return runs
+	}
+
+	return append(runs, run)
 }
 
 // historyRun is the run as the file's history lists it, false when it is of

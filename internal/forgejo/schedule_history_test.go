@@ -76,3 +76,17 @@ func TestWorkflowRunHistorySaysWhenOlderRunsAreUnread(t *testing.T) {
 	assert.NotNil(t, got.Runs)
 	assert.True(t, got.OlderRunsUnread)
 }
+
+// A run that starts between two page reads pushes another onto the next page.
+func TestWorkflowRunHistoryListsARunOnce(t *testing.T) {
+	t.Parallel()
+
+	client, _ := scheduleServer(t, 4,
+		[]map[string]any{scheduleRunJSON(9, "schedule", "success"), scheduleRunJSON(8, "schedule", "success")},
+		[]map[string]any{scheduleRunJSON(8, "schedule", "success"), scheduleRunJSON(7, "schedule", "success")})
+
+	got, err := client.WorkflowRunHistory(t.Context(), "alrayyes", "a", "nightly.yml")
+
+	require.NoError(t, err)
+	assert.Equal(t, []int64{9, 8, 7}, historyIDs(got.Runs))
+}
