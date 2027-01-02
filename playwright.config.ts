@@ -18,7 +18,6 @@ const singleUserSpecs = [
   '**/signin-expired-banner.spec.ts',
   'phone-refresh-focus.spec.ts',
   '**/activity-cell.spec.ts',
-  '**/ci-counts.spec.ts',
   '**/mock-spec-guard.spec.ts',
   '**/first-login-setup.spec.ts',
   '**/locked-note-align.spec.ts',

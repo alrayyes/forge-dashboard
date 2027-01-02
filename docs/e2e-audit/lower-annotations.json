@@ -19,7 +19,6 @@
   "advisories-dialog-cached-list.spec.ts": [
     "web/src/lib/features/main-branches/AdvisoriesDialog.component.ts (proven)"
   ],
-  "ci-counts.spec.ts": ["web/src/lib/ui/ci-tally.component.ts (proven)"],
   "error-pages.spec.ts": ["ErrorPage.stories.svelte (proven)"],
   "label-multi-select.spec.ts": [
     "web/src/lib/page/label-multi-select.component.ts (proven)"
