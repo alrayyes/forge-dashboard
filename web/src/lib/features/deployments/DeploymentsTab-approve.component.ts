@@ -378,3 +378,28 @@ test.each(['light', 'dark'])(
     expect(found.violations).toEqual([]);
   },
 );
+
+test('Approve and its question stay above the row’s own press', async () => {
+  await show();
+  const pressed = (el: Element) => {
+    el.scrollIntoView({ block: 'center' });
+    const box = el.getBoundingClientRect();
+    return document.elementFromPoint(
+      box.left + box.width / 2,
+      box.top + box.height / 2,
+    );
+  };
+  const own = (selector: string) => {
+    const el = document.querySelector(selector)!;
+    expect(el.contains(pressed(el)), selector).toBe(true);
+  };
+  await expect.element(approveStaging()).toBeVisible();
+  own('.dep-approve');
+
+  await approveStaging().click();
+  await expect
+    .element(page.getByRole('button', { name: 'Not now' }))
+    .toBeVisible();
+  own('.needs-you-ask p');
+  own('.needs-you-ask-actions button');
+});

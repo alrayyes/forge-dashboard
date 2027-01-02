@@ -167,6 +167,23 @@ rows; the page owns the filters' saved copy, the live control and the read.
       });
   }
 
+  // The name covers its row, so a drag across the row must not count as a press.
+  // Written out here: importing drag-guard.js puts the changelog page over its
+  // first-load budget. A keyboard click has detail 0 and no pointer path.
+  let pressedAt: { x: number; y: number } | undefined;
+  const notePress = (e: PointerEvent) => {
+    pressedAt = { x: e.clientX, y: e.clientY };
+  };
+  function dragged(e: MouseEvent) {
+    const from = pressedAt;
+    pressedAt = undefined;
+    return (
+      e.detail > 0 &&
+      from !== undefined &&
+      Math.hypot(e.clientX - from.x, e.clientY - from.y) > 5
+    );
+  }
+
   let history = $state<ReturnType<typeof DeploymentHistoryDialog>>();
   let root: HTMLDivElement;
   const afterHistory = () =>
@@ -437,7 +454,9 @@ rows; the page owns the filters' saved copy, the live control and the read.
                   class="dep-env"
                   aria-label="{row.environment} in {row.fullName}: deployments"
                   aria-haspopup="dialog"
+                  onpointerdown={notePress}
                   onclick={(e) =>
+                    !dragged(e) &&
                     history?.open({
                       forge: row.forge,
                       fullName: row.fullName,
@@ -583,6 +602,21 @@ rows; the page owns the filters' saved copy, the live control and the read.
     text-align: left;
     text-decoration: underline;
     cursor: pointer;
+  }
+  /* The stretched link, as in rows/TitleAndLabels.svelte: the name is the one
+     control over the row, and this covers the row so a press anywhere on it is
+     a press on the name, with no control nested in another. */
+  .dep-env::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+  }
+  /* The row's other controls stay above that overlay. The approval question is
+     one block, so a press between its buttons doesn't open the history. */
+  .dep .mb-row :global(:is(a, button:not(.dep-env), .needs-you-ask)) {
+    position: relative;
+    z-index: 2;
   }
   .dep-address {
     color: var(--accent-text);
