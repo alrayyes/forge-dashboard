@@ -1,14 +1,23 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { test } from './server-fixture';
+import { fullIssue } from '../../../../tests/full-rows-helper';
+import { beforeOpening, board, forgeHealth } from './moved-spec-server';
+import {
+  AxeBuilder,
+  expect,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
 
+// Moved whole from tests/long-label-card.spec.ts (#5931): the real Pull
+// requests and Issues pages are mounted over a stand-in server.
+//
 // https://github.com/alrayyes/forge-dashboard/issues/3396
 //
 // A label name has no length limit. At phone width the chip kept
 // white-space: nowrap, so a 77-character name ran out of the card and was
 // clipped. The wrapping rule used to apply only between 761px and 1103px.
+
+test.beforeEach(({ page }) => beforeOpening(page));
 
 const LONG =
   'kind/a-very-long-label-name-that-keeps-going-and-going-for-a-full-77-chars';
@@ -43,17 +52,16 @@ const ISSUE = {
 };
 
 async function mock(page: Page) {
-  await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify(
-        dashboardBody({
+        board({
           generatedAt: NOW,
           forges: [forgeHealth('github')],
           pullRequests: [PR],
-          issues: [ISSUE],
+          issues: [fullIssue(ISSUE)],
         }),
       ),
     }),
