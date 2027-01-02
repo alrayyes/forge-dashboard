@@ -584,6 +584,21 @@ rows; the page owns the filters' saved copy, the live control and the read.
     text-decoration: underline;
     cursor: pointer;
   }
+  /* The stretched link, as in rows/TitleAndLabels.svelte: the name is the one
+     control over the row, and this covers the row so a press anywhere on it is
+     a press on the name, with no control nested in another. */
+  .dep-env::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+  }
+  /* The row's other controls stay above that overlay. The approval question is
+     one block, so a press between its buttons doesn't open the history. */
+  .dep .mb-row :global(:is(a, button:not(.dep-env), .needs-you-ask)) {
+    position: relative;
+    z-index: 2;
+  }
   .dep-address {
     color: var(--accent-text);
   }

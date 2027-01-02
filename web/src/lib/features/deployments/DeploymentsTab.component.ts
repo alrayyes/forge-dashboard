@@ -367,3 +367,84 @@ test('has no accessibility violations', async () => {
   });
   expect(found.violations).toEqual([]);
 });
+
+// What a pointer at the middle of `el` would press.
+const pressed = (el: Element) => {
+  el.scrollIntoView({ block: 'center' });
+  const box = el.getBoundingClientRect();
+  return document.elementFromPoint(
+    box.left + box.width / 2,
+    box.top + box.height / 2,
+  );
+};
+const showOpenable = async () => {
+  await show({
+    branches: made({
+      runId: 7,
+      runUrl,
+      tag: 'v2.5.0',
+      address: 'https://api.shop.example',
+    }),
+    onchecks: () => {},
+  });
+  await expect.element(rows().first()).toBeVisible();
+  const row = document.querySelector<HTMLElement>('li.mb-row')!;
+  const name = row.querySelector<HTMLButtonElement>('.dep-env')!;
+  return { row, name };
+};
+
+test.each([390, 768, 1280])(
+  'a press on an empty part of a row is a press on its name, %ipx',
+  async (width) => {
+    await page.viewport(width, 800);
+    const { row, name } = await showOpenable();
+
+    for (const part of ['.ref-chip', '.dep-actor', '.dep-avatar']) {
+      expect(pressed(row.querySelector(part)!), part).toBe(name);
+    }
+    expect(row.hasAttribute('tabindex')).toBe(false);
+  },
+);
+
+test.each([390, 768, 1280])(
+  'a row’s other controls keep their own press, %ipx',
+  async (width) => {
+    await page.viewport(width, 800);
+    const { row } = await showOpenable();
+
+    for (const part of [
+      '.mb-repo',
+      '.dep-address',
+      '.ci-slot button',
+      '.when-tip-host',
+      '.dep-act a',
+    ]) {
+      const control = row.querySelector(part);
+      if (!control) continue;
+      expect(control.contains(pressed(control)), part).toBe(true);
+    }
+  },
+);
+
+test('a click away from the name opens history, and focus returns to the name', async () => {
+  const spy = vi
+    .spyOn(window, 'fetch')
+    .mockResolvedValue(
+      new Response(
+        JSON.stringify({ environment: 'production', more: false, items: [] }),
+      ),
+    );
+  await show();
+  const row = rows().first();
+  await expect.element(row).toBeVisible();
+  const box = row.element().getBoundingClientRect();
+  await row.click({ position: { x: box.width / 2, y: box.height - 4 } });
+  const history = page.getByRole('dialog', {
+    name: 'Deployments to production',
+  });
+  await expect.element(history).toBeVisible();
+  await userEvent.keyboard('{Escape}');
+  await expect.element(history).not.toBeInTheDocument();
+  expect(document.activeElement?.className).toContain('dep-env');
+  spy.mockRestore();
+});
