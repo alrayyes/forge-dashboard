@@ -976,6 +976,11 @@ One ticket per group, each doing moves with its own mutation proof:
   and the footer reading the app version, are no longer part of them. The test
   `the footer hands the app version to Copy` in
   `web/src/lib/shell/Footer.component.ts` covers the footer.
+- The move of `filter-bar-overlap`: the spec is deleted whole (3.478 seconds
+  recorded in e2e). It only ever asked a mocked server, so its eight tests are
+  `web/src/lib/page/filter-bar-overlap.component.ts`, which mounts the real
+  Dashboard on the harness of `pipeline-run-output-harness.ts`. The app's
+  header and footer are no longer around the page. The spec ran no axe check.
 
 ## Mocks match the spec
 
