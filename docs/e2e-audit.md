@@ -963,6 +963,12 @@ One ticket per group, each doing moves with its own mutation proof:
   requests page. The app's header and footer are no longer around the page, so
   the axe runs scan the page alone. The malformed colour its mock needs is now
   the one entry it has in `tests/mock-spec-component-baseline.json`.
+- The move of `forge-mark-rows`: the spec is deleted whole (3.901 seconds
+  recorded in e2e). It only ever asked a mocked server, so its tests are
+  `web/src/lib/page/forge-mark-rows.component.ts`, which mounts the real
+  pages on the harness of `pipeline-run-output-harness.ts`, the Audit log
+  now among them. The app's header and footer are no longer around the page,
+  so axe and the sideways scroll check cover the page alone.
 
 ## Mocks match the spec
 
