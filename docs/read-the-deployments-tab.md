@@ -9,7 +9,7 @@ with Forgejo alone.
 
 ## What a row shows
 
-- The repository and the environment. Press the environment's name for its
+- The repository and the environment. Press the row for its
   [recent deployments](#one-environments-history).
 - The version: a tag, or a short commit.
 - How many commits the default branch is ahead of what is live, or **up to
