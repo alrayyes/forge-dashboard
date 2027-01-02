@@ -186,7 +186,6 @@ const singleUserSpecs = [
   '**/changelog.spec.ts',
   '**/changelog-reference-dialogs.spec.ts',
   '**/ci-pill-actions.spec.ts',
-  '**/close-neutral.spec.ts',
   '**/copy-while-toast-open.spec.ts',
   '**/dependabot-ack.spec.ts',
   '**/dependabot-stale-actions-layout.spec.ts',

@@ -952,6 +952,13 @@ One ticket per group, each doing moves with its own mutation proof:
   recorded in e2e). It only ever asked a mocked server, so its two tests are
   in `web/src/lib/page/pagination.component.ts`, which mounts the real
   Dashboard. The app's header is no longer around the page.
+- The move of `close-neutral`: the spec is deleted whole. The look of the row's
+  Close, its glyph and name, its contrast and phone target, its confirm and axe
+  need only a stand-in server, so all of its cases are in
+  `web/src/lib/page/pull-request-close.component.ts`, which mounts the real
+  page. The theme is set as `data-theme`, which is what `app.html` makes of the
+  cookie the spec used. Each test was seen red by breaking the button's styles,
+  its markup or the colours of the confirm step.
 
 ## Mocks match the spec
 
