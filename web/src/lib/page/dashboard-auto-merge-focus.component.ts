@@ -1,14 +1,40 @@
-import { expect, type Locator, type Page, type Route } from '@playwright/test';
+import { pullRequestDetailsBody } from '../../../../tests/details-body-helper';
+import { beforeOpening, board, forgeHealth } from './moved-spec-server';
 import {
-  autoMergeSwitch,
-  closeFromPill,
+  expect,
+  type Locator,
   openActionsDialog,
-} from './actions-dialog-helper';
-import { dashboardBody } from './dashboard-body-helper';
-import { pullRequestDetailsBody } from './details-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { countFields, navCountsFor } from './nav-counts-helper';
-import { test } from './server-fixture';
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+
+// Moved whole from tests/auto-merge-focus.spec.ts (#5931): the real Pull
+// requests page is mounted over a stand-in server.
+
+test.beforeEach(({ page }) => beforeOpening(page));
+
+// tests/actions-dialog-helper.ts, which imports Playwright.
+const autoMergeSwitch = (page: Page) =>
+  page
+    .getByRole('dialog', { name: /^Pull request details/ })
+    .getByRole('switch', { name: 'Auto-merge' });
+
+// A pull request's Close is in the menu of the dialog's state pill (#7278).
+async function closeFromPill(dialog: Locator) {
+  const pill = dialog.locator('#details-state-pill');
+  await pill.click();
+  await expect(pill).toHaveAttribute('aria-expanded', 'true');
+  await dialog
+    .getByRole('menuitem', { name: 'Close pull request', exact: true })
+    .click();
+}
+
+// Playwright's `toBeChecked({ checked })`: the harness has no option for it.
+async function expectChecked(control: Locator, checked: boolean) {
+  if (checked) await expect(control).toBeChecked();
+  else await expect(control).not.toBeChecked();
+}
 
 // #3279: Disarm, Cancel auto-merge and Enable auto-merge kept a native
 // `disabled` while their request ran, which drops keyboard focus to BODY. Each
@@ -140,13 +166,11 @@ for (const sc of scenarios) {
             status: 200,
             contentType: 'application/json',
             body: JSON.stringify(
-              dashboardBody({
+              board({
                 generatedAt: new Date().toISOString(),
                 forges: [forgeHealth('forgejo')],
                 pullRequests: [current],
                 issues: [],
-                openIssueCount: 0,
-                ...countFields(navCountsFor([current], 0)),
               }),
             ),
           }),
@@ -242,13 +266,13 @@ for (const sc of scenarios) {
         // request runs, then on its new side, or back where it was.
         expect(f1.text).toContain('Auto-merge');
         await expect(button).not.toHaveAttribute('aria-busy', 'true');
-        await expect(button).toBeChecked({
-          checked: (sc.before === ARMED) !== (status === 204),
-        });
+        await expectChecked(button, (sc.before === ARMED) !== (status === 204));
         await expect(button).toBeFocused();
         expect(posted).toHaveLength(1);
         return;
       }
+      // The row is still drawn, so a count of none below means something.
+      await expect(row).toBeVisible();
       // Settled: the pending label is gone, and on a 204 so is the pressed
       // button, which the reply replaced or removed.
       await expect(
@@ -306,7 +330,7 @@ for (const kind of ['merge'] as const) {
   test(`${kind} confirm sends one request for Enter, Enter, Space and keeps focus`, async ({
     page,
   }) => {
-    await page.clock.install({ time: new Date() });
+    await page.clock.install();
     const current = makePR(IDLE);
     const posted: unknown[] = [];
     let release: () => void = () => {};
@@ -320,13 +344,11 @@ for (const kind of ['merge'] as const) {
           status: 200,
           contentType: 'application/json',
           body: JSON.stringify(
-            dashboardBody({
+            board({
               generatedAt: new Date().toISOString(),
               forges: [forgeHealth('forgejo')],
               pullRequests: [current],
               issues: [],
-              openIssueCount: 0,
-              ...countFields(navCountsFor([current], 0)),
             }),
           ),
         }),
@@ -389,13 +411,11 @@ test('a failed Cancel after an earlier finished one returns focus to its button'
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify(
-        dashboardBody({
+        board({
           generatedAt: new Date().toISOString(),
           forges: [forgeHealth('forgejo')],
           pullRequests: [current],
           issues: [],
-          openIssueCount: 0,
-          ...countFields(navCountsFor([current], 0)),
         }),
       ),
     });
@@ -451,6 +471,10 @@ test('a failed Cancel after an earlier finished one returns focus to its button'
   await cancel.focus();
   await page.keyboard.press('Enter');
   await expect.poll(() => replies.length).toBe(0);
+  // Only a refusal that is on screen says anything about where focus ended up.
+  await expect(page.locator('#feedback-toasts')).toContainText(
+    "Couldn't cancel auto-merge",
+  );
   await expect(cancel).toBeVisible();
   await expect(cancel).toBeFocused();
 });
@@ -481,13 +505,11 @@ for (const d of directions) {
   }) => {
     const pr = makePR(d.before);
     const body = JSON.stringify(
-      dashboardBody({
+      board({
         generatedAt: now,
         forges: [forgeHealth('forgejo')],
         pullRequests: [pr],
         issues: [],
-        openIssueCount: 0,
-        ...countFields(navCountsFor([pr], 0)),
       }),
     );
     let answer: () => void = () => {};
@@ -527,7 +549,7 @@ for (const d of directions) {
     await expect(control).toHaveAttribute('aria-busy', 'true');
     answer();
 
-    await expect(control).toBeChecked({ checked: !d.checked });
+    await expectChecked(control, !d.checked);
     await expect(control).not.toHaveAttribute('aria-busy', 'true');
     if (d.name === 'cancel')
       await expect(dialog.locator('.details-auto-merge')).toHaveCount(0);
@@ -538,7 +560,7 @@ for (const d of directions) {
     // never waited for; if one comes it still cannot undo the answer.
     reread();
     expect(rereads).toBe(0);
-    await expect(control).toBeChecked({ checked: !d.checked });
+    await expectChecked(control, !d.checked);
     await expect(toggle).toHaveCount(d.pressed);
   });
 }
@@ -551,13 +573,11 @@ test('a refused cancel leaves the dialog and the row on', async ({ page }) => {
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify(
-        dashboardBody({
+        board({
           generatedAt: now,
           forges: [forgeHealth('forgejo')],
           pullRequests: [pr],
           issues: [],
-          openIssueCount: 0,
-          ...countFields(navCountsFor([pr], 0)),
         }),
       ),
     }),
