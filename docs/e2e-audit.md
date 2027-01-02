@@ -905,6 +905,10 @@ One ticket per group, each doing moves with its own mutation proof:
   `web/src/lib/page/dashboard-focusout-closers.component.ts`, on the harness
   of `pipeline-run-output-harness.ts`, with what they share in
   `moved-spec-server.ts`. The app's header is no longer around the page.
+- The move of `needs-you-list-event`: the spec is deleted. It only ever
+  asked a mocked server and a stand-in stream, so its test is now part of
+  `web/src/lib/needs-you-page.component.ts`. The app's header is no longer
+  around the page.
 
 ## Mocks match the spec
 

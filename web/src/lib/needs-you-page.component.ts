@@ -1,3 +1,4 @@
+import axe from 'axe-core';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
@@ -19,6 +20,7 @@ import {
 // could not be read. No server behind it.
 
 const realFetch = window.fetch;
+const realEventSource = window.EventSource;
 const realAddress = location.href;
 
 const alert = {
@@ -157,6 +159,7 @@ beforeEach(async () => {
 afterEach(() => forgeNotices.reset());
 afterEach(() => {
   window.fetch = realFetch;
+  window.EventSource = realEventSource;
   history.replaceState(history.state, '', realAddress);
   clearNavCounts();
   resetDashboardRead();
@@ -625,4 +628,69 @@ test('a list unread from the start is said into a region already on the page', a
   } finally {
     watch.disconnect();
   }
+});
+
+// A stream that stays up, so only its events bring a new read.
+class FakeStream {
+  static latest: FakeStream | undefined;
+  readyState = 1;
+  onopen = null;
+  onmessage = null;
+  onerror = null;
+  listeners = new Map<string, ((event: { data: string }) => void)[]>();
+  constructor() {
+    FakeStream.latest = this;
+  }
+  addEventListener(name: string, listener: (event: { data: string }) => void) {
+    this.listeners.set(name, [...(this.listeners.get(name) ?? []), listener]);
+  }
+  close() {}
+  say(name: string) {
+    for (const listener of this.listeners.get(name) ?? []) {
+      listener({ data: '{}' });
+    }
+  }
+}
+
+// The open page reads its lists again on the stream's event (#9142). That the
+// server sends the event is a Go stream test.
+test('a push mirror failure comes and goes on the stream event', async () => {
+  window.EventSource = FakeStream as unknown as typeof EventSource;
+  alerts = [];
+  rows = [];
+  await render(NeedsYouPage);
+  const line = () =>
+    page
+      .getByRole('region', { name: /Needs you/ })
+      .getByText(
+        'Push mirror of demo-org/infra to mirror.example.net is failing.',
+      );
+  await expect
+    .element(page.getByText('Nothing needs you right now.', { exact: false }))
+    .toBeVisible();
+  expect(line().query()).toBeNull();
+
+  mirrors = [
+    {
+      forge: 'forgejo',
+      fullName: 'demo-org/infra',
+      host: 'mirror.example.net',
+      error: 'Authentication failed.',
+      failingSince: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+      mirrors: 1,
+      url: 'https://forge.example.test/demo-org/infra/settings',
+      hideId: 'mirror-1',
+      hidden: false,
+    },
+  ];
+  FakeStream.latest?.say('needsYou');
+  await expect.element(line()).toBeVisible();
+  const checked = await axe.run(document.body, {
+    runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
+  });
+  expect(checked.violations).toEqual([]);
+
+  mirrors = [];
+  FakeStream.latest?.say('needsYou');
+  await expect.poll(() => line().query()).toBeNull();
 });
