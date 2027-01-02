@@ -159,7 +159,6 @@ nav-telemetry-pills.spec.ts,8.205,12,5,C,,4.8
 nav.spec.ts,9.968,10,6,A,web/src/lib/nav-counts-hint.test.ts;web/src/lib/nav-counts-live.test.ts;web/src/lib/nav-counts-live-server.test.ts;web/src/lib/nav-counts-next.test.ts;web/src/lib/shell/nav-labels.test.ts;web/src/lib/shell/nav-link-shown.test.ts;web/src/lib/nav-pill-contrast.test.ts,4.0
 needs-you-forge-notifications.spec.ts,3.8,1,1,A,web/src/lib/features/filters/needs.test.ts,0.0
 needs-you-scheduled-run.spec.ts,0.832,2,2,A,web/src/lib/features/filters/needs.test.ts,0.0
-one-solid-per-row.spec.ts,20.978,1,1,A,,0.0
 overview-ci-filter-glyphs.spec.ts,1.2,1,0,C,,1.2
 page-landmarks.spec.ts,10.097,1,1,A,,0.0
 page-switch-kept-rows.spec.ts,3.657,3,2,A,,1.2
@@ -189,7 +188,6 @@ pr-dialog-header-follows.spec.ts,2.787,3,3,A,,0.0
 pr-list-columns.spec.ts,14.375,9,6,A,web/src/lib/features/rows/list-columns.component.ts (proven),4.8
 pr-row-callout-columns.spec.ts,3.166,1,1,A,,0.0
 presence-hidden-tab.spec.ts,0.359,1,0,C,web/src/lib/data/presence.test.ts,0.4
-print-reason-once.spec.ts,11.716,3,3,A,,0.0
 profile-links.spec.ts,0.6,1,0,C,web/src/lib/page/profile-links.component.ts (proven),0.6
 pull-milestone-chip.spec.ts,11.727,2,2,A,,0.0
 pull-request-auto-merge.spec.ts,5.909,4,1,C,,4.4
