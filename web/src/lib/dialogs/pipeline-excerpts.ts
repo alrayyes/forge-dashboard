@@ -4,7 +4,7 @@
 // DOM here.
 
 import type { Unchecked } from '../data/api.js';
-import { type Check, checkRunKey, checkState } from '../pipeline-checks';
+import { type Check, checkRunKey, checkState } from '../data/pipeline-checks';
 
 // How many failed checks of one list are asked for an excerpt, the newest
 // first: each is a log read on the forge.

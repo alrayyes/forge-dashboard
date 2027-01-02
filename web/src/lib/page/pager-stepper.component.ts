@@ -17,7 +17,7 @@ import {
 } from '../../../../tests/details-body-helper';
 import { fullIssue } from '../../../../tests/full-rows-helper';
 import capabilities from '../../../../tests/generated/forge-capabilities.json';
-import { fullDashboard } from '../pull-dashboard-fixture';
+import { fullDashboard } from '../data/pull-dashboard-fixture';
 import {
   AxeBuilder,
   expect,

@@ -1,7 +1,7 @@
 import axe from 'axe-core';
 import { afterEach, expect, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import type { AutoUpdate } from '#lib/auto-update.js';
+import type { AutoUpdate } from '#lib/data/auto-update.js';
 import { prKey } from '#lib/data/pull-key.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
 import { createAutoUpdate } from './auto-update.js';

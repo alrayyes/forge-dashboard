@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { renderMarkdown } from '#lib/markdown.js';
+import { renderMarkdown } from '#lib/ui/markdown.js';
 import { readableNotes, scopeChips } from './changelog-readable';
 
 const commit = (sha: string) =>

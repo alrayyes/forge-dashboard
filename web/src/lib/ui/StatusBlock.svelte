@@ -11,7 +11,7 @@ board builds and puts there. The rest is drawn once, from plain values.
   import type { Snippet } from "svelte";
   import type { HelpLink } from "#lib/help/merge-help-link.js";
 
-  import type { NoticeLevel } from "#lib/row-notice.js";
+  import type { NoticeLevel } from "#lib/data/row-notice.js";
 
   interface Props {
     /** What a locked button is described by: the words, never the button. */

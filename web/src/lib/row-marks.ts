@@ -1,4 +1,4 @@
-import type { ForgeNotification } from './forge-notifications.js';
+import type { ForgeNotification } from './data/forge-notifications.js';
 
 // The words on the "Needs you" chip of a row (#8876), worked out here once for
 // every page and the details pop-up.

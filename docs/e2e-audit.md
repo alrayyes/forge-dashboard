@@ -79,13 +79,13 @@ spec.
 Each mutation was applied to the code under test, the named lower test file was
 run, and the change was reverted.
 
-| Spec                    | Lower test                               | Mutation                                                     | Result      |
-| ----------------------- | ---------------------------------------- | ------------------------------------------------------------ | ----------- |
-| `first-refresh-loading` | `web/src/lib/data/first-refresh.test.ts` | `firstRefreshLoading` returns false before the first settle  | 1 fail, red |
-| `rerun-all`             | `web/src/lib/rerun-all.test.ts`          | `showRerunAll` returns false while busy                      | 2 fail, red |
-| `cancel-run`            | `web/src/lib/dialogs/cancel-run.test.ts` | `cancelText` bare label changed                              | 1 fail, red |
-| `settings-groups`       | `web/src/lib/settings-groups.test.ts`    | `groupFromHash` fallback returns an anchor and the direct id | 1 fail, red |
-| `wait-chip`             | `web/src/lib/wait-chip.test.ts`          | `settlesOnRow` stops listing `bot-rebase`                    | 1 fail, red |
+| Spec                    | Lower test                                 | Mutation                                                     | Result      |
+| ----------------------- | ------------------------------------------ | ------------------------------------------------------------ | ----------- |
+| `first-refresh-loading` | `web/src/lib/data/first-refresh.test.ts`   | `firstRefreshLoading` returns false before the first settle  | 1 fail, red |
+| `rerun-all`             | `web/src/lib/rerun-all.test.ts`            | `showRerunAll` returns false while busy                      | 2 fail, red |
+| `cancel-run`            | `web/src/lib/dialogs/cancel-run.test.ts`   | `cancelText` bare label changed                              | 1 fail, red |
+| `settings-groups`       | `web/src/lib/data/settings-groups.test.ts` | `groupFromHash` fallback returns an anchor and the direct id | 1 fail, red |
+| `wait-chip`             | `web/src/lib/wait-chip.test.ts`            | `settlesOnRow` stops listing `bot-rebase`                    | 1 fail, red |
 
 The lower tests are sensitive to the logic they cover. Each spec
 keeps its layout, keyboard, axe and state-machine tests, so none becomes class
@@ -948,6 +948,21 @@ One ticket per group, each doing moves with its own mutation proof:
   so the width check no longer runs inside a whole page. The other seven
   tests stay in the spec. They read the saved copy back from the server, or
   run axe over the page.
+- The move of `pagination-focus`: the spec is deleted whole (1.803 seconds
+  recorded in e2e). It only ever asked a mocked server, so its two tests are
+  in `web/src/lib/page/pagination.component.ts`, which mounts the real
+  Dashboard. The app's header is no longer around the page.
+- The move of `dependabot-ack`: the spec is deleted whole (7.396 seconds
+  recorded in e2e). It only ever asked a mocked server, so its tests are
+  `web/src/lib/page/dashboard-dependabot-ack.component.ts`, which mounts the
+  real Bots page on the harness of `pipeline-run-output-harness.ts`. A reload
+  there mounts the page again. The app's header is no longer around the page.
+- The move of `label-filter-chips`: the spec is deleted whole (9.479 seconds
+  recorded in e2e). It only ever asked a mocked server, so its ten tests are
+  `web/src/lib/label-filter-chips.component.ts`, which mounts the real Pull
+  requests page. The app's header and footer are no longer around the page, so
+  the axe runs scan the page alone. The malformed colour its mock needs is now
+  the one entry it has in `tests/mock-spec-component-baseline.json`.
 - The move of `load-failure-copy`: the spec is deleted whole (8.577 seconds
   recorded in e2e). It only ever asked a mocked server, so its tests are
   `web/src/lib/dialogs/load-failure-copy.component.ts`, which draws the

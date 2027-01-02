@@ -15,7 +15,7 @@ Nothing is drawn when no release shipped it.
     SHIPPED_OPEN,
     type ShippedModel,
     type ShippedOpenRequest,
-  } from "../shipped-in.js";
+  } from "./shipped-in.js";
 
   let {
     model,

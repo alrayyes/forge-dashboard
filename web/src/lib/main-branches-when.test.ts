@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-
+import type { Check } from './data/pipeline-checks';
 import { branchTimes, type MainBranch, withLiveJobs } from './main-branches';
-import type { Check } from './pipeline-checks';
 
 const committed = '2026-01-01T10:00:00Z';
 const finished = '2026-01-01T10:05:00Z';

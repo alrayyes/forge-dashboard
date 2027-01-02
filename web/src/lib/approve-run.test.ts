@@ -8,7 +8,7 @@ import {
   heldRuns,
   stillAsked,
 } from './approve-run';
-import type { Check } from './pipeline-checks';
+import type { Check } from './data/pipeline-checks';
 
 const held = (over: Partial<Check>): Check => ({
   name: 'CI',

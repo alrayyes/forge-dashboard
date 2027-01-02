@@ -5,7 +5,10 @@
 // is armed the same way: it discards edits made to the pull request, so it
 // never fires on one click.
 
-import { CANCEL_HINT_KEYBOARD, CANCEL_HINT_TOUCH } from '#lib/cancel-hint.js';
+import {
+  CANCEL_HINT_KEYBOARD,
+  CANCEL_HINT_TOUCH,
+} from '#lib/data/cancel-hint.js';
 import {
   CONFIRM_TIMEOUT_MS,
   createConfirmArm,

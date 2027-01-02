@@ -24,10 +24,10 @@ import {
   resetDashboardRead,
   settleDashboardRead,
 } from '../data/dashboard-read.svelte.js';
+import { detailsCache, detailsPrefetcher } from '../data/details-cache';
 import { resetForgeCapabilities } from '../data/forges';
 import { teachShippedForges } from '../data/forges-fixture';
-import { detailsCache, detailsPrefetcher } from '../details-cache';
-import { emptyDetails } from '../pull-dashboard-fixture';
+import { emptyDetails } from '../data/pull-dashboard-fixture';
 import Dashboard from './Dashboard.svelte';
 
 const TIMEOUT = 5000;

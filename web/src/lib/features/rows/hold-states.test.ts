@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { anyRowHoldsTheBoard } from '#lib/row-action-in-flight.js';
+import { anyRowHoldsTheBoard } from '#lib/data/row-action-in-flight.js';
 import { type HoldingStates, holdingStates } from './hold-states.js';
 
 // The action state maps whose rows hold the board while one is mid-way (#212).

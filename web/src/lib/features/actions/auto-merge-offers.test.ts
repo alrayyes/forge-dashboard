@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { MERGE_UNDER_WAY } from '#lib/data/auto-merge-adapter.js';
+import type { LockInfo } from '#lib/data/lock-info.js';
 import { prKey } from '#lib/data/pull-key.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
-import type { LockInfo } from '#lib/lock-info.js';
 import { createAutoMergeOffers } from './auto-merge-offers.js';
 
 const pr = (...actions: string[]) =>

@@ -4,8 +4,8 @@
 // reference is treated as one the dashboard does not track: it keeps its forge
 // address for a modified click, and a plain click opens the read-only dialog.
 
-import type { DetailsEntry } from '#lib/details-cache.js';
-import type { ReferenceOptions } from '#lib/markdown.js';
+import type { DetailsEntry } from '#lib/data/details-cache.js';
+import type { ReferenceOptions } from '#lib/ui/markdown.js';
 
 export type ProjectReferences = ReferenceOptions & { repoUrl: string };
 

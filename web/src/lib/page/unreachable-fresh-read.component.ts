@@ -1,6 +1,6 @@
 import { dashboardBody } from '../../../../tests/dashboard-body-helper';
 import generated from '../../../../tests/generated/forge-capabilities.json';
-import { fullDashboard } from '../pull-dashboard-fixture';
+import { fullDashboard } from '../data/pull-dashboard-fixture';
 import {
   expect,
   type Page,

@@ -2,7 +2,7 @@
 // per section, so a doc added to the list is searchable with nothing else
 // changed. MiniSearch ranks them in the browser, so a search asks no server.
 import MiniSearch from 'minisearch';
-import type { Range } from '../search-marks.ts';
+import type { Range } from '../ui/search-marks.ts';
 import type { HelpDoc } from './docs.ts';
 
 export interface SearchRecord {

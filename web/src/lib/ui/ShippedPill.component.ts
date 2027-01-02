@@ -2,8 +2,8 @@ import axe from 'axe-core';
 import { afterEach, expect, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import { SHIPPED_OPEN, shippedModel } from '../shipped-in.js';
 import ShippedPill from './ShippedPill.svelte';
+import { SHIPPED_OPEN, shippedModel } from './shipped-in.js';
 
 // A plain click on the "Shipped in" pill opens the release dialog; a modified
 // click keeps the link to the forge (#8426).

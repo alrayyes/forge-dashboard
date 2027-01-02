@@ -1,5 +1,12 @@
 # Changelog
 
+## [27.5.0](https://github.com/alrayyes/forge-dashboard/compare/v27.4.4...v27.5.0) (2027-01-02)
+
+
+### Features
+
+* **web:** drop Open run where the pill has it ([#9438](https://github.com/alrayyes/forge-dashboard/issues/9438)) ([e5fa32d](https://github.com/alrayyes/forge-dashboard/commit/e5fa32d97349de05641e8757cedde5455b0ece6a))
+
 ## [27.4.4](https://github.com/alrayyes/forge-dashboard/compare/v27.4.3...v27.4.4) (2027-01-02)
 
 

@@ -5,7 +5,7 @@ broken one is never an empty circle. Not AccountAvatar: sharing it with the
 shell costs every page one more script on first load.
 -->
 <script lang="ts">
-  import { avatarSrc, noteImageFailed } from "#lib/avatar.js";
+  import { avatarSrc, noteImageFailed } from "#lib/ui/avatar.js";
   import type { Deployment } from "./deployments.js";
 
   let {

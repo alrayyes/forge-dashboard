@@ -8,7 +8,7 @@ import {
   type FeedSource,
   type Subject,
 } from '../src/lib/check-feed';
-import type { Check } from '../src/lib/pipeline-checks';
+import type { Check } from '../src/lib/data/pipeline-checks';
 import { mockFetch } from './mock-fetch';
 
 export type FeedAnswer =

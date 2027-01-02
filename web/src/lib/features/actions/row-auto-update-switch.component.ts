@@ -8,6 +8,7 @@
 // test bodies the part of Playwright's API they were written in.
 // https://github.com/alrayyes/forge-dashboard/issues/5886
 
+import { fullDashboard } from '#lib/data/pull-dashboard-fixture.js';
 import {
   AxeBuilder,
   expect,
@@ -16,7 +17,6 @@ import {
   type Route,
   test,
 } from '#lib/page/pipeline-run-output-harness.js';
-import { fullDashboard } from '#lib/pull-dashboard-fixture.js';
 import {
   type Fixture,
   outputFor,

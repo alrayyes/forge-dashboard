@@ -1,5 +1,5 @@
 import type { Retyped } from '../data/api.js';
-import { labelChipStyle } from '../label-color';
+import { labelChipStyle } from './label-color';
 
 // What AttrChip.svelte draws: an attribute chip on a row, or one of the chips
 // in the details dialog's header. The facts are read once, as the caller

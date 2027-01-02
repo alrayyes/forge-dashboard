@@ -6,7 +6,7 @@ import {
   resetDashboardRead,
   settleDashboardRead,
 } from '../../../lib/data/dashboard-read.svelte.js';
-import { groupFromHash } from '../../../lib/settings-groups.js';
+import { groupFromHash } from '../../../lib/data/settings-groups.js';
 import FIXTURE from '../../../lib/settings-page.fixture.json';
 import { setTimezoneSetting } from '../../../lib/time.svelte.js';
 import Settings from './+page.svelte';

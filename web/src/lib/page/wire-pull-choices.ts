@@ -6,7 +6,7 @@
 // board and the shared filters) is read when used. Moved out of startDashboard
 // (#6994).
 
-import { fixRequestedIn } from '#lib/behind-signals.js';
+import { fixRequestedIn } from '#lib/data/behind-signals.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
 import {
   createAutoMergeChoice,

@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import type { AutoUpdate } from '#lib/auto-update.js';
+import type { AutoUpdate } from '#lib/data/auto-update.js';
 import { imposeChoice } from './requests';
 
 describe('imposeChoice', () => {

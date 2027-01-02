@@ -2,8 +2,8 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { rowState } from '#lib/data/row-state.js';
 import { CI_LABELS } from '#lib/features/rows/index.js';
-import { rowState } from '#lib/row-state.js';
 import { autoMergeChip } from '#lib/wait-chip.js';
 import { replacementsFor, USER_DOCS } from './docs-list';
 

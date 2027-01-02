@@ -6,7 +6,7 @@ handler already reads from a #12 in Markdown, so no new wiring is needed.
 -->
 <script lang="ts">
   import type { Schema } from "#lib/data/api.js";
-  import { blockedByLabel } from "#lib/blocked-by.js";
+  import { blockedByLabel } from "#lib/data/blocked-by.js";
   import { issueRef } from "./sub-issues.js";
 
   let {

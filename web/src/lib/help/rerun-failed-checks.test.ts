@@ -2,8 +2,8 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { CHECK_STATE_LABELS } from '#lib/data/pipeline-checks.js';
 import { CI_LABELS } from '#lib/features/rows/index.js';
-import { CHECK_STATE_LABELS } from '#lib/pipeline-checks.js';
 import { rerunAllLabel } from '#lib/rerun-all.js';
 import { checkHint } from '#lib/run-log.js';
 import { replacementsFor, USER_DOCS } from './docs-list';

@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { renderMarkdown } from '#lib/markdown.js';
+import { renderMarkdown } from '#lib/ui/markdown.js';
 import { demoteHeadings } from './changelog-notes';
 
 // The changelog page renders each release's notes this way: the shared safe

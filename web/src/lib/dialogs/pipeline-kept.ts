@@ -2,7 +2,7 @@
 // open on at once. No DOM here.
 import type { Subject } from '../check-feed';
 import type { Retyped } from '../data/api.js';
-import type { Check } from '../pipeline-checks';
+import type { Check } from '../data/pipeline-checks';
 
 type Fetcher = (
   url: string,

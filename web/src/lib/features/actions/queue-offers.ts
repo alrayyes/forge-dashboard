@@ -4,9 +4,9 @@
 // offer, what it says, and what a press asks the server for.
 import { readActionFailure } from '#lib/action-error.js';
 import type { Loose } from '#lib/data/api.js';
+import type { LockInfo } from '#lib/data/lock-info.js';
 import { goToSignIn } from '#lib/data/sign-in.js';
 import type { PullRequestItem, QueuedActionItem } from '#lib/data/wire.js';
-import type { LockInfo } from '#lib/lock-info.js';
 import { formatTime } from '#lib/time.svelte.js';
 
 type QueuedAction = QueuedActionItem['action'];

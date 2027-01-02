@@ -1,6 +1,10 @@
 // What an open pipeline panel does with a changed list of checks: keep the
 // order it shows, name what changed and key each check. No DOM here.
-import { CHECK_STATE_LABELS, type Check, checkState } from '../pipeline-checks';
+import {
+  CHECK_STATE_LABELS,
+  type Check,
+  checkState,
+} from '../data/pipeline-checks';
 
 // What the open panel's checks say, from the facts the stream sends: each
 // check's run, attempt, status and conclusion. Equal signatures mean nothing

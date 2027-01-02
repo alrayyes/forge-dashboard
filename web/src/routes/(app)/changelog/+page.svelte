@@ -19,10 +19,10 @@
     type ProjectReferences,
     type Release,
   } from "#lib/features/changelog/index.js";
-  import { highlightCode } from "#lib/highlight-dom.js";
-  import { renderMarkdown } from "#lib/markdown.js";
+  import { highlightCode } from "#lib/ui/highlight-dom.js";
+  import { renderMarkdown } from "#lib/ui/markdown.js";
   import { PullRequestDetailsDialog } from "#lib/dialogs/index.js";
-  import { detailsCache, detailsKey } from "#lib/details-cache.js";
+  import { detailsCache, detailsKey } from "#lib/data/details-cache.js";
   import { onReferenceClick } from "#lib/ui/reference-links.js";
   import { catchItemLinks } from "#lib/ui/in-app-links.js";
   import {
@@ -33,7 +33,7 @@
     referenceStateKey,
     type ReferenceAsk,
     type ReferenceStateName,
-  } from "#lib/reference-states.js";
+  } from "#lib/data/reference-states.js";
 
   // The releases come from files the build writes (scripts/changelog-json.ts,
   // #813). This page makes no request to GitHub or anyone else.

@@ -1195,3 +1195,43 @@ test('a row with no run, or a run not known, has a pill that is no button', asyn
 
   expect(pillButtons()).toEqual([null, null, null, null]);
 });
+
+// The pill's dialog links to the last run, so the row leaves its own link out.
+const onchecks = () => {};
+
+test.each([
+  ['passed', {}],
+  ['turned off', { state: 'disabledManually' as const }],
+  ['missed, with a run by hand', { missed: missed.missed, runByHand: noStart }],
+  ['run by hand', { missed: missed.missed, runByHand: { available: true } }],
+  [
+    'past rerunning',
+    { rerun: { runId: 2, available: false, reason: 'Over 30 days old.' } },
+  ],
+  ['offered a rerun', rerunnable],
+])('a row that is %s leaves its run to the pill', async (_, over) => {
+  serve({ workflows: [row({ lastRun: failing.lastRun, ...over })] });
+  await draw({ branchOf, onchecks });
+  await expect.poll(() => rows().length).toBe(1);
+
+  expect(lastRunLinks()).toEqual([]);
+  expect(actions()).not.toContain('Open run');
+});
+
+test('a missed row whose pill opens the run keeps Open workflow', async () => {
+  serve({ workflows: [missedFailing({ runByHand: noStart })] });
+  await draw({ branchOf, onchecks });
+  await expect.poll(() => rows().length).toBe(1);
+
+  expect(actions()).toEqual(['Open workflow', 'Rerun failed checks']);
+});
+
+test('a row whose state is not known keeps its forge link', async () => {
+  serve({
+    workflows: [row({ lastRun: null, lastRunStatus: 'unknown' })],
+  });
+  draw({ onchecks });
+  await expect.poll(() => rows().length).toBe(1);
+
+  expect(actions()).toContain('Open workflow');
+});

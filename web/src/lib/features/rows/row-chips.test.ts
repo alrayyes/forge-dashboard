@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
 import { prKey } from '#lib/data/pull-key.js';
+import { rowClaim } from '#lib/data/row-claim.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
-import { rowClaim } from '#lib/row-claim.js';
 import { mergeParts } from '#lib/ui/merge-state.js';
-import { updateRequestedIn } from '../../behind-signals.js';
+import { updateRequestedIn } from '../../data/behind-signals.js';
 import { teachShippedForges } from '../../data/forges-fixture';
 import { createRowChips, type RowChipsPage } from './row-chips.js';
 

@@ -3,7 +3,7 @@
   // what its run did. Each dialog draws and wires itself. The page says what to
   // show in it and what the line reads.
   import { flushSync } from "svelte";
-  import { PAGE_LINE_ID, pageSwitchLabel } from "#lib/auto-update.js";
+  import { PAGE_LINE_ID, pageSwitchLabel } from "#lib/data/auto-update.js";
   import {
     type KeepKind,
     type KeepOffer,

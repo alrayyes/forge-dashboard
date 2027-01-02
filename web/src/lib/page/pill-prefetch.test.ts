@@ -1,8 +1,8 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
 import { createCheckFeed, STREAM_SUBJECT_CAP } from '../check-feed';
+import type { Check } from '../data/pipeline-checks';
 import { pickExcerptJobs } from '../dialogs/index.js';
-import type { Check } from '../pipeline-checks';
 import {
   advisoriesReadInFlight,
   warmAdvisories,

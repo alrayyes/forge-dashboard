@@ -2,7 +2,7 @@
   import { beforeNavigate } from "$app/navigation";
   import { onDestroy, onMount, tick } from "svelte";
   import { dashboardRead } from "#lib/data/dashboard-read.svelte.js";
-  import { decideLeave } from "#lib/settings-leave.js";
+  import { decideLeave } from "#lib/data/settings-leave.js";
   import { settingsDescription } from "#lib/data/forge-copy.js";
   import {
     addIgnoredTitle,
@@ -32,7 +32,7 @@
     groupFromHash,
     movedAnchorPath,
     type SettingsGroupId,
-  } from "#lib/settings-groups.js";
+  } from "#lib/data/settings-groups.js";
   import type { Schema } from "#lib/data/api.js";
   import {
     ConnectionsForm,
@@ -44,7 +44,7 @@
     isThemeSavePending,
     themePickCount,
     type ThemePreference,
-  } from "#lib/theme.js";
+  } from "#lib/ui/theme.js";
   import { loadTimezone } from "#lib/time.svelte.js";
   import { goToSignIn } from "#lib/data/sign-in.js";
 

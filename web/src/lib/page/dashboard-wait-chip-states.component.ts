@@ -8,7 +8,7 @@ import {
   pageColumn,
   quietStreamWatch,
   waitChipSnapshot as snapshot,
-} from '../wait-chip-snapshot-fixture';
+} from '../data/wait-chip-snapshot-fixture';
 import {
   AxeBuilder,
   expect,

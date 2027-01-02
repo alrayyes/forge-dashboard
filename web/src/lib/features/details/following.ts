@@ -9,7 +9,9 @@ import {
   missingIssueNote,
   parseIssueAddress,
 } from '#lib/closing-issues.js';
+import { detailsCache, detailsKey } from '#lib/data/details-cache.js';
 import { forgeLabelOf } from '#lib/data/forges.js';
+import type { LockInfo } from '#lib/data/lock-info.js';
 import { domSafeId, prKey, sameAddress } from '#lib/data/pull-key.js';
 import { lookUpPullRequest } from '#lib/data/pull-lookup.js';
 import { rateLimitReasonText } from '#lib/data/rate-limit.js';
@@ -18,7 +20,6 @@ import type {
   IssueItem,
   PullRequestItem,
 } from '#lib/data/wire.js';
-import { detailsCache, detailsKey } from '#lib/details-cache.js';
 import type {
   DetailsChrome,
   DetailsStatus,
@@ -42,14 +43,13 @@ import {
   parsePullRequestAddress,
   withBoardState,
 } from '#lib/linked-pull-requests.js';
-import type { LockInfo } from '#lib/lock-info.js';
-import { relatedBandData } from '#lib/related-band.js';
 import {
   ADDRESS_CANDIDATES,
   createFocusChain,
   POPUP_CANDIDATES,
 } from '#lib/ui/address-focus.js';
 import { drawnFallback } from '#lib/ui/dom.js';
+import { relatedBandData } from '#lib/ui/related-band.js';
 import {
   addressFocus,
   attributesSignature,

@@ -28,7 +28,7 @@
   import ForgeBadge from "#lib/ForgeBadge.svelte";
   import Marked from "#lib/ui/Marked.svelte";
   import { createMarkFlash } from "#lib/ui/mark-flash.js";
-  import { textMarks } from "#lib/search-marks.js";
+  import { textMarks } from "#lib/ui/search-marks.js";
   import { forgeLabelOf } from "../../data/forges.js";
   import { formatTime } from "../../time.svelte.js";
   import { planHold, type Room } from "./hold-in-place.js";
@@ -37,7 +37,7 @@
     pollingFilterHolds,
     pollingOnlyCount,
     pollingOnlyReason,
-  } from "../../polling-only.js";
+  } from "../../data/polling-only.js";
   import {
     autoUpdateName,
     lockedTip,
