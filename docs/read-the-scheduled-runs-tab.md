@@ -2,12 +2,13 @@
 
 The [Branches page](read-the-branches-page.md) has more than one tab.
 **Scheduled runs** lists every workflow with a schedule, in every repository you
-track. It has its own address to bookmark.
+track. You can bookmark it.
 
 ## What a row shows
 
 - The repository, the workflow's name, its schedule and its file.
-- **Last run** and **Next run**. Hover or tap a time for the exact date.
+- When it last ran and runs next: `last run 3 h ago`, `next run in 5h`.
+  Hover or tap for the date.
 - A status pill, which [opens the run's checks](open-a-scheduled-runs-checks.md).
 - **Run workflow** on a **Missed** or **No runs yet** row you can
   [run by hand](run-a-workflow-by-hand.md), beside any rerun.
@@ -32,7 +33,7 @@ count, such as "3 schedules".
   days without activity in the repository, and in forks. Someone can also turn
   it off by hand. Forgejo doesn't say whether a workflow is off, so a missed one
   there may be.
-- **Running**, or **Queued** or **Waiting for approval** before it starts.
+- **Running**, **Queued** or **Approval** (waiting for approval).
 - **Passed**, **Cancelled** or **Skipped**: how the last run ended.
 - **No runs yet**: the schedule hasn't run.
 - **Not known**: the run couldn't be read. The row says why.
