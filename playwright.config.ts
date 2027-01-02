@@ -115,7 +115,6 @@ const singleUserSpecs = [
   '**/client-side-navigation.spec.ts',
   '**/nav.spec.ts',
   '**/nav-telemetry-pills.spec.ts',
-  '**/pipeline-check-states.spec.ts',
   '**/pipeline-panel-live.spec.ts',
   '**/pipeline-kept-checks.spec.ts',
   '**/behind-fix-button.spec.ts',
