@@ -948,17 +948,41 @@ One ticket per group, each doing moves with its own mutation proof:
   so the width check no longer runs inside a whole page. The other seven
   tests stay in the spec. They read the saved copy back from the server, or
   run axe over the page.
+- The move of `one-line-wait`: the spec is deleted whole (11.664 seconds
+  recorded in e2e). It only asked a mocked server for the rows, so its tests
+  are `web/src/lib/page/dashboard-one-line-wait.component.ts`, on the harness
+  of `pipeline-run-output-harness.ts`, with what they share in
+  `moved-spec-server.ts`. The app's header is no longer around the page, and
+  the re-read after an Update branch is held open instead of reaching a real
+  server.
 - The move of `pagination-focus`: the spec is deleted whole (1.803 seconds
   recorded in e2e). It only ever asked a mocked server, so its two tests are
   in `web/src/lib/page/pagination.component.ts`, which mounts the real
   Dashboard. The app's header is no longer around the page.
-- The move of `close-neutral`: the spec is deleted whole. The look of the row's
-  Close, its glyph and name, its contrast and phone target, its confirm and axe
-  need only a stand-in server, so all of its cases are in
-  `web/src/lib/page/pull-request-close.component.ts`, which mounts the real
-  page. The theme is set as `data-theme`, which is what `app.html` makes of the
-  cookie the spec used. Each test was seen red by breaking the button's styles,
-  its markup or the colours of the confirm step.
+- The move of `dependabot-ack`: the spec is deleted whole (7.396 seconds
+  recorded in e2e). It only ever asked a mocked server, so its tests are
+  `web/src/lib/page/dashboard-dependabot-ack.component.ts`, which mounts the
+  real Bots page on the harness of `pipeline-run-output-harness.ts`. A reload
+  there mounts the page again. The app's header is no longer around the page.
+- The move of `label-filter-chips`: the spec is deleted whole (9.479 seconds
+  recorded in e2e). It only ever asked a mocked server, so its ten tests are
+  `web/src/lib/label-filter-chips.component.ts`, which mounts the real Pull
+  requests page. The app's header and footer are no longer around the page, so
+  the axe runs scan the page alone. The malformed colour its mock needs is now
+  the one entry it has in `tests/mock-spec-component-baseline.json`.
+- The move of `forge-mark-rows`: the spec is deleted whole (3.901 seconds
+  recorded in e2e). It only ever asked a mocked server, so its tests are
+  `web/src/lib/page/forge-mark-rows.component.ts`, which mounts the real
+  pages on the harness of `pipeline-run-output-harness.ts`, the Audit log
+  now among them. The app's header and footer are no longer around the page,
+  so axe and the sideways scroll check cover the page alone.
+- The move of `load-failure-copy`: the spec is deleted whole (8.577 seconds
+  recorded in e2e). It only ever asked a mocked server, so its tests are
+  `web/src/lib/dialogs/load-failure-copy.component.ts`, which draws the
+  pipeline dialog and the pull request dialog itself. Opening either from a row,
+  and the footer reading the app version, are no longer part of them. The test
+  `the footer hands the app version to Copy` in
+  `web/src/lib/shell/Footer.component.ts` covers the footer.
 
 ## Mocks match the spec
 

@@ -894,6 +894,27 @@ test('a failed deployment says where, what is still live and links the run', () 
   );
 });
 
+// The pill is the default branch's, so its dialog doesn't link to this run.
+test('a failed deployment keeps Open run beside the branch’s pill', () => {
+  const el = draw([], [], [], {
+    deployments: [deployment()],
+    branches: [
+      {
+        forge: 'github',
+        fullName: 'octo-demo/gadgets',
+        branch: 'main',
+        url: 'https://forge.example/octo-demo/gadgets',
+        status: 'passed',
+        checks: { passed: 3, running: 0, waiting: 0, failed: 0 },
+      } as unknown as MainBranch,
+    ],
+    onchecks: () => {},
+  });
+
+  expect(el.querySelector('.needs-you-ci .ci-pill')).not.toBeNull();
+  expect(el.querySelector('a')?.getAttribute('href')).toBe(deployment().url);
+});
+
 test('a failed deployment with nothing earlier live or no log draws neither', () => {
   const el = draw([], [], [], {
     deployments: [deployment({ stillOn: null, url: null, at: null })],

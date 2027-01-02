@@ -47,7 +47,6 @@ const singleUserSpecs = [
   '**/settings-field-errors.spec.ts',
   '**/settings-sign-in-opt-in.spec.ts',
   '**/insights-webhooks-read-failure.spec.ts',
-  '**/one-line-wait.spec.ts',
   '**/branch-pill-dialog-agree.spec.ts',
   '**/cancelled-only-row.spec.ts',
   '**/repo-name-hover.spec.ts',
@@ -95,7 +94,6 @@ const singleUserSpecs = [
   '**/filter-choices-held.spec.ts',
   '**/filter-choices-edges.spec.ts',
   '**/filter-every-control.spec.ts',
-  '**/forge-mark-rows.spec.ts',
   '**/forge-odd-ids.spec.ts',
   '**/filter-held-pick-note.spec.ts',
   '**/filter-hide-dependency-dashboard-restore.spec.ts',
@@ -120,7 +118,6 @@ const singleUserSpecs = [
   '**/pipeline-check-states.spec.ts',
   '**/pipeline-panel-live.spec.ts',
   '**/pipeline-kept-checks.spec.ts',
-  '**/load-failure-copy.spec.ts',
   '**/behind-fix-button.spec.ts',
   '**/update-branch-on-row.spec.ts',
   '**/bot-row-rebase.spec.ts',
@@ -187,7 +184,6 @@ const singleUserSpecs = [
   '**/changelog-reference-dialogs.spec.ts',
   '**/ci-pill-actions.spec.ts',
   '**/copy-while-toast-open.spec.ts',
-  '**/dependabot-ack.spec.ts',
   '**/dependabot-stale-actions-layout.spec.ts',
   '**/earlier-data-once.spec.ts',
   '**/dependabot-recreate-menu.spec.ts',
@@ -262,7 +258,6 @@ const singleUserSpecs = [
   '**/login-forge-signin.spec.ts',
   '**/error-pages.spec.ts',
   '**/label-multi-select.spec.ts',
-  '**/label-filter-chips.spec.ts',
   '**/legal.spec.ts',
   '**/help.spec.ts',
   '**/nav-pills-live.spec.ts',
@@ -296,6 +291,7 @@ const singleUserSpecs = [
   '**/account-picture.spec.ts',
   '**/needs-you-scheduled-run.spec.ts',
   '**/needs-you-forge-notifications.spec.ts',
+  '**/scheduled-runs-rows.spec.ts',
 ];
 
 // A spec missing from the list would be skipped without a word, so fail the

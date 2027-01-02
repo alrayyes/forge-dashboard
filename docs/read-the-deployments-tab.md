@@ -9,15 +9,15 @@ with Forgejo alone.
 
 ## What a row shows
 
-- The repository and the environment. Press the environment's name for its
+- The repository and the environment. Press the row for its
   [recent deployments](#one-environments-history).
 - The version: a tag, or a short commit.
 - How many commits the default branch is ahead of what is live, or **up to
   date**. Nothing when that isn't known.
 - The deployment's address, if it has one. It opens in a new tab.
 - Who started it and when.
-- A status, and **Open run**, or **Open on GitHub** when there is no run. With a
-  run, the status opens [its checks](open-a-deployments-checks.md).
+- A status. With a run, it opens [its checks](open-a-deployments-checks.md),
+  which link to that run. With none, the row offers **Open on GitHub**.
 
 ## One environment's history
 
