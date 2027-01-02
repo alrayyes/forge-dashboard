@@ -79,9 +79,15 @@ const WAITING_WORDS: Record<string, string> = {
 /** The status pill of a row. */
 export function pillOf(row: ScheduledRow): CiPillModel {
   const state = scheduleStateOf(row);
-  const face = { ...FACES[state] };
+  const face: Face & { awaiting?: boolean } = { ...FACES[state] };
   if (state === 'running')
     face.word = WAITING_WORDS[row.lastRun?.status ?? ''] ?? face.word;
+  // The words don't fit the pill, which says "Approval" and keeps them in its
+  // name, as on Deployments.
+  if (state === 'running' && row.lastRun?.status === 'awaitingApproval') {
+    face.glyph = 'awaiting_approval';
+    face.awaiting = true;
+  }
   // The one turned off by nobody's choice asks for someone.
   if (row.state === 'disabledInactivity') face.cls = 'none awaiting';
   const model = ciPillModel(face);
@@ -156,13 +162,16 @@ export function beforeMiss(row: ScheduledRow): boolean {
   return Date.parse(at) < Date.parse(row.missed.firstDueAt);
 }
 
-/** What became of the run started by hand, or null when there is none. */
-export function handRunLine(row: ScheduledRow, now: number): string | null {
+/** What became of the run started by hand, and when, or null with none. */
+export function handRunLine(
+  row: ScheduledRow,
+): { at: string | null; outcome: string } | null {
   const run = row.lastRunByHand;
   if (!run || beforeMiss(row)) return null;
-  const at = run.finishedAt ?? run.startedAt;
-  const when = at ? ` ${ago(at, now)}` : '';
-  return `Run by hand${when}: ${HAND_WORDS[run.status] ?? 'finished'}`;
+  return {
+    at: run.finishedAt ?? run.startedAt ?? null,
+    outcome: HAND_WORDS[run.status] ?? 'finished',
+  };
 }
 
 /** The line or box a row carries to explain itself. */
@@ -290,12 +299,12 @@ export const lastRunAt = (row: ScheduledRow) =>
 const isWaiting = (row: ScheduledRow) =>
   Object.hasOwn(WAITING_WORDS, row.lastRun?.status ?? '');
 
-/** What Last run says when there is no time to show. */
+/** The last run's line when there is no time to show. */
 export function lastRunUntimed(row: ScheduledRow): string {
-  if (isWaiting(row)) return 'Not started yet';
+  if (isWaiting(row)) return 'run not started yet';
   return !row.lastRun && row.lastRunStatus === 'none'
-    ? 'None yet'
-    : 'Not known';
+    ? 'no run yet'
+    : 'last run not known';
 }
 
 // A run that waits to start is newer than any that has started.

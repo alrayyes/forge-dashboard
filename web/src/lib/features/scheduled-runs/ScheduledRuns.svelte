@@ -30,6 +30,8 @@ the live control and what it knows of each forge's health.
   import { ago, formatDateTime, tickingNow } from "#lib/time.svelte.js";
   import { focusTitleSearchOnSlash } from "#lib/ui/title-search-shortcut.js";
   import ActivityDate from "#lib/ui/ActivityDate.svelte";
+  import Marked from "#lib/ui/Marked.svelte";
+  import { textMarks } from "#lib/ui/search-marks.js";
   import CiPill from "#lib/ui/CiPill.svelte";
   import StateRail from "#lib/ui/StateRail.svelte";
   import StatusBlock from "#lib/ui/StatusBlock.svelte";
@@ -538,9 +540,8 @@ the live control and what it knows of each forge's health.
                 : null,
             ])}
             {const stale = $derived(staleWhy(row))}
-            {const byHand = $derived(
-              row.runByHand ? handRunLine(row, now) : null,
-            )}
+            {const byHand = $derived(row.runByHand ? handRunLine(row) : null)}
+            {const term = $derived(filter.query.trim())}
             {const passed = $derived(
               row.runByHand && !beforeMiss(row)
                 ? null
@@ -567,11 +568,20 @@ the live control and what it knows of each forge's health.
                       href={repo}
                       target="_blank"
                       rel="noopener noreferrer"
+                      aria-label="{row.fullName} (opens in a new tab)"
                     >
-                      {row.fullName}
+                      <Marked
+                        text={row.fullName}
+                        ranges={textMarks(row.fullName, term)}
+                      />
                     </a>
                   {:else}
-                    <span class="mb-repo">{row.fullName}</span>
+                    <span class="mb-repo">
+                      <Marked
+                        text={row.fullName}
+                        ranges={textMarks(row.fullName, term)}
+                      />
+                    </span>
                   {/if}
                 </span>
                 {#if stale}
@@ -582,16 +592,35 @@ the live control and what it knows of each forge's health.
                 {/if}
               </div>
               <div class="mb-commit">
-                <p class="mb-subject">{row.name}</p>
+                <p class="mb-subject">
+                  <Marked text={row.name} ranges={textMarks(row.name, term)} />
+                </p>
                 <div class="mb-line">
                   <p class={["mb-meta", words.raw && "sched-raw"]}>
                     {words.text}
                   </p>
-                  <p class="mb-meta">{row.workflow}</p>
+                  <p class="mb-meta mb-sha">
+                    <Marked
+                      text={row.workflow}
+                      ranges={textMarks(row.workflow, term)}
+                    />
+                  </p>
                 </div>
                 {#if notes.line}<p class="mb-meta">{notes.line}</p>{/if}
                 {#if cannot}<p class="mb-meta">{cannot}</p>{/if}
-                {#if byHand}<p class="mb-meta">{byHand}</p>{/if}
+                {#if byHand?.at}
+                  <p class="mb-meta">
+                    <ActivityDate
+                      word="run by hand"
+                      iso={byHand.at}
+                      age={ago(byHand.at, now)}
+                      tip={formatDateTime(byHand.at)}
+                      after=": {byHand.outcome}"
+                    />
+                  </p>
+                {:else if byHand}
+                  <p class="mb-meta">run by hand: {byHand.outcome}</p>
+                {/if}
                 {#if passed}
                   <p class="mb-meta">
                     {#if passed.url}
@@ -644,43 +673,37 @@ the live control and what it knows of each forge's health.
                   </div>
                 {/if}
               </div>
-              <dl class="mb-who sched-times">
-                <div>
-                  <dt>Last run</dt>
-                  <dd>
-                    {#if last}
-                      <ActivityDate
-                        word={row.lastRun?.status === "running"
-                          ? "started"
-                          : ""}
-                        iso={last}
-                        age={ago(last, now)}
-                        tip={formatDateTime(last)}
-                      />
-                    {:else}
-                      {lastRunUntimed(row)}
-                    {/if}
-                    {#if streak}<span class="sched-note">{streak}</span>{/if}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Next run</dt>
-                  <dd>
-                    {#if isOff(row)}
-                      None while off
-                    {:else if row.nextRunAt}
-                      <ActivityDate
-                        word=""
-                        iso={row.nextRunAt}
-                        age={until(row.nextRunAt, now)}
-                        tip={formatDateTime(row.nextRunAt)}
-                      />
-                    {:else}
-                      Not known
-                    {/if}
-                  </dd>
-                </div>
-              </dl>
+              <div class="mb-who">
+                <p class="mb-meta">
+                  {#if last}
+                    <ActivityDate
+                      word={row.lastRun?.status === "running"
+                        ? "started"
+                        : "last run"}
+                      iso={last}
+                      age={ago(last, now)}
+                      tip={formatDateTime(last)}
+                    />
+                  {:else}
+                    {lastRunUntimed(row)}
+                  {/if}
+                </p>
+                {#if streak}<p class="mb-meta sched-note">{streak}</p>{/if}
+                <p class="mb-meta">
+                  {#if isOff(row)}
+                    no next run while off
+                  {:else if row.nextRunAt}
+                    <ActivityDate
+                      word="next run"
+                      iso={row.nextRunAt}
+                      age={until(row.nextRunAt, now)}
+                      tip={formatDateTime(row.nextRunAt)}
+                    />
+                  {:else}
+                    next run not known
+                  {/if}
+                </p>
+              </div>
               <div class="ci-slot mb-status">
                 <CiPill model={pillOf(row)} onopen={open} />
               </div>
@@ -758,28 +781,7 @@ the live control and what it knows of each forge's health.
 {/if}
 
 <style>
-  .sched-times {
-    margin: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    font-size: 0.78125rem;
-    font-variant-numeric: tabular-nums;
-  }
-  .sched-times div {
-    display: grid;
-    grid-template-columns: 60px minmax(0, 1fr);
-    gap: 8px;
-  }
-  .sched-times dt {
-    color: var(--ink-2);
-  }
-  .sched-times dd {
-    margin: 0;
-    color: var(--ink);
-  }
   .sched-note {
-    display: block;
     color: var(--critical);
     font-weight: 600;
   }
@@ -827,11 +829,18 @@ the live control and what it knows of each forge's health.
   .sched .mb-row {
     /* What StateRail needs of its row. */
     position: relative;
-    grid-template-columns: minmax(0, 280px) minmax(0, 1fr) 184px 112px 168px;
+    grid-template-columns: minmax(0, 280px) minmax(0, 1fr) 184px 144px 168px;
     grid-template-areas: "repo commit who ci act";
   }
   .sched .mb-row .ci-slot {
     justify-self: start;
+  }
+  .sched .mb-who {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    font-size: 0.78125rem;
   }
   @media (width <= 1103px) {
     .sched .mb-row {
@@ -843,6 +852,12 @@ the live control and what it knows of each forge's health.
     }
     .sched .mb-row .ci-slot {
       margin-top: 4px;
+    }
+    .sched .mb-who {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 12px;
     }
   }
   @media (width <= 420px) {
