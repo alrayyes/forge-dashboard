@@ -2,7 +2,7 @@
   // Close and Reopen on a Milestones row (#9042): a ⋯ menu, or a button of its
   // own on an open milestone with nothing left to do. Closing asks first.
   import { type Snippet, tick } from "svelte";
-  import { CONFIRM_GUARD_MS } from "../../confirm-guard";
+  import { CONFIRM_GUARD_MS } from "../../data/confirm-guard";
   import {
     closeQuestion,
     doneSentence,

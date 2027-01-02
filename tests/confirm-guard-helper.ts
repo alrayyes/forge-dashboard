@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { CONFIRM_GUARD_MS } from '../web/src/lib/confirm-arm';
+import { CONFIRM_GUARD_MS } from '../web/src/lib/data/confirm-arm';
 
 // An armed confirm ignores a press this soon after it appears, as the tail of
 // a double-click. Wait that window out, then press once: retrying a press that
