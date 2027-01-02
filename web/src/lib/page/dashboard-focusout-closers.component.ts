@@ -1,8 +1,25 @@
-import { expect, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { pullRequestDetailsBody } from './details-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { test } from './server-fixture';
+import { pullRequestDetailsBody } from '../../../../tests/details-body-helper';
+import {
+  installFakeStream as installOnPlaywright,
+  pushStream as pushOnPlaywright,
+} from '../../../../tests/fake-stream-helper';
+import { beforeOpening, board, forgeHealth } from './moved-spec-server';
+import {
+  expect,
+  type Locator,
+  onHarness,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+
+// Moved whole from tests/focusout-closers.spec.ts (#5931):
+// the real Pull requests page is mounted over a stand-in server.
+
+const installFakeStream = onHarness(installOnPlaywright);
+const pushStream = onHarness(pushOnPlaywright);
+
+test.beforeEach(({ page }) => beforeOpening(page));
 
 // Does anything that listens for focus leaving react to a press on a
 // non-focusable part of it (#4098)? On a phone a press moves focus to the
@@ -16,7 +33,7 @@ import { test } from './server-fixture';
 // is needed. Not covered: the failure line's timer (feedback-ui.ts, the
 // handler near line 409), which has the same shape as the toast's.
 // The press is sent as touch pointer events plus the blur a press causes,
-// because Playwright cannot hold a finger down and a mouse press brings
+// because the input driver cannot hold a finger down and a mouse press brings
 // hover with it, which pauses the same timers and hides the bug.
 
 const sizes = [
@@ -49,7 +66,7 @@ function pr(number: number, over: Record<string, unknown> = {}) {
 }
 
 const snapshot = (prs: Record<string, unknown>[]) =>
-  dashboardBody({
+  board({
     generatedAt: new Date().toISOString(),
     forges: [forgeHealth('github')],
     pullRequests: prs,
@@ -60,23 +77,7 @@ const snapshot = (prs: Record<string, unknown>[]) =>
 
 async function open(page: Page, prs: Record<string, unknown>[]) {
   await page.clock.install();
-  await page.addInitScript(() => {
-    const w = window as unknown as {
-      __streams: EventSource[];
-      EventSource: typeof EventSource;
-    };
-    w.__streams = [];
-    const Real = w.EventSource;
-    w.EventSource = class extends Real {
-      constructor(url: string | URL, init?: EventSourceInit) {
-        super(url, init);
-        w.__streams.push(this);
-      }
-    };
-  });
-  await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
-    route.abort(),
-  );
+  await installFakeStream(page);
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({ json: snapshot(prs) }),
   );
@@ -85,18 +86,11 @@ async function open(page: Page, prs: Record<string, unknown>[]) {
 }
 
 async function push(page: Page, prs: Record<string, unknown>[]) {
-  await page.evaluate(
-    (data) => {
-      const w = window as unknown as { __streams: EventSource[] };
-      for (const stream of w.__streams)
-        stream.onmessage?.(new MessageEvent('message', { data }));
-    },
-    JSON.stringify(snapshot(prs)),
-  );
+  await pushStream(page, snapshot(prs));
 }
 
 // Presses on the middle of a box and leaves the button down.
-async function pressDown(page: Page, target: ReturnType<Page['locator']>) {
+async function pressDown(page: Page, target: Locator) {
   const box = await target.boundingBox();
   if (!box) throw new Error('nothing to press');
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -105,7 +99,7 @@ async function pressDown(page: Page, target: ReturnType<Page['locator']>) {
 
 // A finger pressing `target`: the touch pointer events, and the blur a press
 // causes when the nearest focusable ancestor is not the focused element.
-async function touchDown(target: ReturnType<Page['locator']>) {
+async function touchDown(target: Locator) {
   await target.evaluate((el) => {
     const box = el.getBoundingClientRect();
     const init = (type: string) =>
@@ -126,7 +120,9 @@ async function touchDown(target: ReturnType<Page['locator']>) {
 
 for (const size of sizes) {
   test.describe(`focus leaving a closer, ${size.name}`, () => {
-    test.use({ viewport: { width: size.width, height: size.height } });
+    test.beforeEach(async ({ page }) => {
+      await page.setViewportSize({ width: size.width, height: size.height });
+    });
 
     test('the confirm countdown keeps waiting while focus moves inside the group, or a finger presses its hint', async ({
       page,
@@ -215,7 +211,13 @@ for (const size of sizes) {
           '**/api/v1/pull-requests/update-branch',
           (route: Route) => route.fulfill({ status: 202 }),
         );
-        await open(page, [
+        // The page asks again once the request is accepted. A row that comes
+        // back from that settles the toast into "Branch updated.", so no
+        // snapshot answers here.
+        await page.route('**/api/v1/dashboard/refresh', (route: Route) =>
+          route.abort(),
+        );
+        const rows = [
           pr(2, {
             behind: true,
             ci: 'failure',
@@ -238,7 +240,8 @@ for (const size of sizes) {
               ],
             }),
           }),
-        ]);
+        ];
+        await open(page, rows);
         await page
           .locator('#pr-rows .row')
           .first()
