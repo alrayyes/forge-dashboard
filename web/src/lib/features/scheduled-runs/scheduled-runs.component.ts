@@ -170,8 +170,8 @@ test('each workflow is a row with its schedule, runs, pill and link', async () =
   expect(flat(first.querySelector('.mb-repo'))).toBe('acme/shop');
   expect(flat(first)).toContain('Every day at 03:00 UTC');
   expect(flat(first)).toContain('nightly.yml');
-  expect(flat(first)).toContain('9 h ago');
-  expect(flat(first)).toContain('in 15h');
+  expect(flat(first)).toContain('last run 9 h ago');
+  expect(flat(first)).toContain('next run in 15h');
   expect(flat(first)).toContain('Failing for 3 days');
   expect(flat(first.querySelector('.ci-word'))).toBe('Failed');
   const run = first.querySelector<HTMLAnchorElement>('.sched-act a');
@@ -179,7 +179,7 @@ test('each workflow is a row with its schedule, runs, pill and link', async () =
   expect(run?.href).toBe('https://example.test/run/2');
 
   const never = rows()[2];
-  expect(flat(never)).toContain('None yet');
+  expect(flat(never)).toContain('no run yet');
   expect(flat(never.querySelector('.sched-act a'))).toContain('Open workflow');
   expect(never.querySelector<HTMLAnchorElement>('.sched-act a')?.href).toBe(
     'https://example.test/wf',
@@ -233,7 +233,8 @@ test('a running row says when its run started', async () => {
   await draw();
   await expect.poll(() => rows().length).toBe(1);
 
-  expect(flat(rows()[0])).toContain('Last run started 2 h ago');
+  expect(flat(rows()[0])).toContain('started 2 h ago');
+  expect(flat(rows()[0])).not.toContain('last run');
 });
 
 test('a missed run has its pill, its box, its filter and its workflow link', async () => {
@@ -392,7 +393,7 @@ test('a queued run is not started yet, not "none yet"', async () => {
   });
   await draw();
   await expect.poll(() => rows().length).toBe(1);
-  expect(flat(rows()[0])).toContain('Last run Not started yet');
+  expect(flat(rows()[0])).toContain('run not started yet');
 });
 
 test('a saved repository or forge with no rows stays chosen', async () => {
@@ -807,7 +808,7 @@ test.each([
     serve({ workflows: [row({ ...missed, lastRunByHand: handRun(status) })] });
     await draw({ branchOf });
     await expect.poll(() => rows().length).toBe(1);
-    expect(flat(rows()[0])).toContain(`Run by hand 2 min ago: ${word}`);
+    expect(flat(rows()[0])).toContain(`run by hand 2 min ago: ${word}`);
     expect(flat(rows()[0].querySelector('.ci-slot'))).toBe('Missed');
     expect(flat(action())).toContain('Run workflow');
   },
@@ -829,7 +830,7 @@ test.each([
     expect(link?.getAttribute('href')).toBe(
       said ? lastRunByHand.url : undefined,
     );
-    expect(flat(rows()[0])).not.toContain('Run by hand');
+    expect(flat(rows()[0])).not.toContain('run by hand 2');
     expect(flat(rows()[0].querySelector('.ci-slot'))).toBe('Failed');
   },
 );
@@ -859,7 +860,7 @@ test.each([
     expect(link?.getAttribute('href')).toBe(
       said ? lastRunByHand.url : undefined,
     );
-    expect(flat(rows()[0])).not.toContain('Run by hand');
+    expect(flat(rows()[0])).not.toContain('run by hand 2');
     if (link) {
       expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(24);
     }
@@ -870,7 +871,7 @@ test('a run by hand still going reads Run started', async () => {
   serve({ workflows: [row({ ...missed, lastRunByHand: handRun('running') })] });
   await draw({ branchOf });
   await expect.poll(() => rows().length).toBe(1);
-  expect(flat(rows()[0])).toContain('Run by hand 2 min ago: running');
+  expect(flat(rows()[0])).toContain('run by hand 2 min ago: running');
   expect(flat(action())).toContain('Run started');
 });
 
@@ -1135,8 +1136,8 @@ test.each([320, 390])(
     const box = (selector: string) =>
       rows()[0].querySelector(selector)!.getBoundingClientRect();
     const act = box('.sched-act');
-    expect(act.top).toBeGreaterThanOrEqual(box('.sched-times').bottom);
-    expect(act.width).toBeGreaterThanOrEqual(box('.sched-times').width);
+    expect(act.top).toBeGreaterThanOrEqual(box('.mb-who').bottom);
+    expect(act.width).toBeGreaterThanOrEqual(box('.mb-who').width);
     // The pill's row is no taller than the pill.
     expect(box('.mb-top').top - box('.ci-slot').bottom).toBeLessThan(24);
     grid.remove();
@@ -1234,4 +1235,151 @@ test('a row whose state is not known keeps its forge link', async () => {
   await expect.poll(() => rows().length).toBe(1);
 
   expect(actions()).toContain('Open workflow');
+});
+
+const tipOf = (line: Element | null | undefined) =>
+  flat(
+    document.getElementById(line?.getAttribute('aria-describedby') ?? '') ??
+      undefined,
+  );
+// The dated lines of a row, each without its tip.
+const datedLines = (r: HTMLElement) =>
+  [...r.querySelectorAll('.when-tip-host')].map((host) => {
+    const copy = host.cloneNode(true) as HTMLElement;
+    copy.querySelector('.when-tip')?.remove();
+    return flat(copy);
+  });
+
+test('a row’s file is fixed-width meta text, and each time is one dated line', async () => {
+  serve({
+    workflows: [row({ ...missed, lastRunByHand: handRun('success') })],
+  });
+  await draw({ branchOf });
+  await expect.poll(() => rows().length).toBe(1);
+
+  const [only] = rows();
+  expect(flat(only.querySelector('.mb-meta.mb-sha'))).toBe('nightly.yml');
+  expect(only.querySelector('dl')).toBe(null);
+  expect(datedLines(only)).toEqual([
+    'run by hand 2 min ago: passed',
+    'last run 9 h ago',
+    'next run in 15h',
+  ]);
+  for (const line of only.querySelectorAll<HTMLElement>('.when-tip-host')) {
+    expect(line.tabIndex).toBe(0);
+    expect(tipOf(line)).toMatch(/\d\d:\d\d/);
+  }
+});
+
+const untimedRun = (status: 'queued' | 'awaitingApproval' | 'success') => ({
+  id: 5,
+  status,
+  url: 'https://example.test/run/5',
+  commit: 'd98f3c2',
+  startedAt: null,
+  finishedAt: null,
+});
+
+test.each([
+  ['queued', { lastRun: untimedRun('queued') }, 'run not started yet'],
+  [
+    'waiting for approval',
+    { lastRun: untimedRun('awaitingApproval') },
+    'run not started yet',
+  ],
+  [
+    'of no known time',
+    { lastRun: untimedRun('success') },
+    'last run not known',
+  ],
+  ['never run', { lastRun: null, lastRunStatus: 'none' }, 'no run yet'],
+  ['turned off', { state: 'disabledManually' }, 'no next run while off'],
+  ['with no next run', { nextRunAt: null }, 'next run not known'],
+  ['due', { nextRunAt: at(-0.1) }, 'next run due now'],
+] as const)('a row %s says %s', async (_, over, words) => {
+  serve({ workflows: [row(over)] });
+  await draw();
+  await expect.poll(() => rows().length).toBe(1);
+  expect(flat(rows()[0].querySelector('.mb-who'))).toContain(words);
+});
+
+// GitHub gives a run that hasn't started its creation time as the start.
+test.each(['queued', 'awaitingApproval'] as const)(
+  'a %s run with a start time says it has not started',
+  async (status) => {
+    const lastRun = { ...untimedRun(status), startedAt: at(-0.05) };
+    serve({ workflows: [row({ lastRun })] });
+    await draw();
+    await expect.poll(() => rows().length).toBe(1);
+    const who = flat(rows()[0].querySelector('.mb-who'));
+    expect(who).toContain('run not started yet');
+    expect(who).not.toContain('last run');
+  },
+);
+
+test('a failing streak is red', async () => {
+  serve({ workflows: [failing] });
+  await draw();
+  await expect.poll(() => rows().length).toBe(1);
+  const probe = document.body.appendChild(document.createElement('span'));
+  probe.style.color = 'var(--critical)';
+  const note = rows()[0].querySelector('.sched-note')!;
+  expect(getComputedStyle(note).color).toBe(getComputedStyle(probe).color);
+  probe.remove();
+});
+
+test('a run by hand with no time is a plain line', async () => {
+  const lastRunByHand = { ...untimedRun('queued') };
+  serve({ workflows: [row({ ...missed, lastRunByHand })] });
+  await draw({ branchOf });
+  await expect.poll(() => rows().length).toBe(1);
+  const line = [...rows()[0].querySelectorAll('.mb-meta')].find(
+    (p) => flat(p) === 'run by hand: queued',
+  );
+  expect(line).toBeDefined();
+  expect(line?.querySelector('[tabindex]')).toBe(null);
+});
+
+test('a run waiting for approval has a short pill with the long name', async () => {
+  serve({ workflows: [row({ lastRun: untimedRun('awaitingApproval') })] });
+  await draw();
+  await expect.poll(() => rows().length).toBe(1);
+  const pill = rows()[0].querySelector('.ci-slot');
+  expect(flat(pill?.querySelector('.ci-word'))).toBe('Approval');
+  expect(flat(pill)).toContain('Waiting for approval');
+});
+
+test('the repository link says that it opens in a new tab', async () => {
+  serve({
+    workflows: [row({ url: 'https://host.test/acme/shop/actions' })],
+  });
+  await draw();
+  await expect.poll(() => rows().length).toBe(1);
+  expect(rows()[0].querySelector('a.mb-repo')?.getAttribute('aria-label')).toBe(
+    'acme/shop (opens in a new tab)',
+  );
+});
+
+test.each([
+  ['nightly te', '.mb-subject', 'Nightly te'],
+  ['ly.yml', '.mb-sha', 'ly.yml'],
+  [' ACME/SH ', '.mb-repo', 'acme/sh'],
+])('a search for %s marks it in %s', async (query, where, marked) => {
+  await draw({ saved: { ...DEFAULT_SCHEDULE_FILTER, query } });
+  await expect.poll(() => rows().length).toBe(1);
+  expect([...rows()[0].querySelectorAll(`${where} mark`)].map(flat)).toEqual([
+    marked,
+  ]);
+});
+
+test('at 1280px the pill has the shared 144px slot', async () => {
+  const grid = document.head.appendChild(document.createElement('style'));
+  grid.textContent = '.mb-row { display: grid; gap: 6px 16px; }';
+  await draw();
+  await expect.poll(() => rows().length).toBe(3);
+  const slot = rows()[0].querySelector('.ci-slot')!;
+  expect(slot.getBoundingClientRect().width).toBe(144);
+  const track = slot.querySelector('.ci-track')!;
+  expect(track.getBoundingClientRect().width).toBe(100);
+  grid.remove();
 });

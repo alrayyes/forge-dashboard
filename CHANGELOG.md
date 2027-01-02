@@ -1,5 +1,12 @@
 # Changelog
 
+## [27.6.1](https://github.com/alrayyes/forge-dashboard/compare/v27.6.0...v27.6.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* **web:** draw Scheduled runs rows like the other rows ([#9452](https://github.com/alrayyes/forge-dashboard/issues/9452)) ([71fbc10](https://github.com/alrayyes/forge-dashboard/commit/71fbc1041bb19c41839814b132d41e665f565ff0))
+
 ## [27.6.0](https://github.com/alrayyes/forge-dashboard/compare/v27.5.0...v27.6.0) (2027-01-02)
 
 

@@ -2,6 +2,7 @@ import axe from 'axe-core';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import { appVersion, setAppVersion } from '../data/app-version';
 import Footer from './Footer.svelte';
 
 // The footer's links read as links, and on a short page the footer sits at
@@ -35,6 +36,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  setAppVersion(undefined);
   host.remove();
   clearState();
 });
@@ -64,6 +66,14 @@ test('a dev build is labelled, with no link to a release', async () => {
   const slot = host.querySelector('#footer-version') as HTMLElement;
   await expect.poll(() => slot.textContent?.trim()).toMatch(/^·\s+dev build$/);
   expect(slot.querySelector('a')).toBeNull();
+});
+
+// Copy reads the version from here, without a fetch of its own.
+test('the footer hands the app version to Copy', async () => {
+  setAppVersion(undefined);
+  await draw();
+
+  expect(appVersion()).toBe('9.2.9');
 });
 
 test('the version link is underlined', async () => {
