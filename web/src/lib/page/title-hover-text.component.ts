@@ -1,13 +1,22 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { pullRequestDetailsBody } from './details-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { test } from './server-fixture';
+import { fullIssue } from '../../../../tests/full-rows-helper';
+import { emptyDetails } from '../data/pull-dashboard-fixture';
+import { beforeOpening, board, forgeHealth } from './moved-spec-server';
+import {
+  AxeBuilder,
+  expect,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+
+// Moved whole from tests/title-hover-text.spec.ts (#5931): the real Pull
+// requests and Issues pages are mounted over a stand-in server.
 
 // A title cut with an ellipsis carries the whole title as hover text, on the
-// visible text and only while it is cut. Mocks /api/v1/dashboard only.
+// visible text and only while it is cut.
 // https://github.com/alrayyes/forge-dashboard/issues/1695
+
+test.beforeEach(({ page }) => beforeOpening(page));
 
 const NOW = new Date();
 const ago = (minutes: number) =>
@@ -58,20 +67,20 @@ function makeIssue(number: number, title: string, forge = 'github') {
 
 async function mockDashboard(
   page: Page,
-  pullRequests: unknown[],
-  issues: unknown[] = [],
+  pullRequests: object[],
+  issues: object[] = [],
 ) {
-  await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify(
-        dashboardBody({
+        board({
           generatedAt: new Date().toISOString(),
           forges: [forgeHealth('github'), forgeHealth('forgejo')],
           pullRequests,
-          issues,
+          issues: issues.map((i) => fullIssue(i as never)),
+          openIssueCount: issues.length,
         }),
       ),
     }),
@@ -102,6 +111,7 @@ test.describe('truncated titles show the whole title on hover', () => {
     await page.goto('/pull-requests.html');
     await expect(text(page, '#pr-rows', 1)).toBeVisible();
     await expect(text(page, '#pr-rows', 1)).toHaveAttribute('title', LONG);
+    await expect(text(page, '#pr-rows', 2)).toBeVisible();
     await expect(text(page, '#pr-rows', 2)).not.toHaveAttribute('title');
   });
 
@@ -137,15 +147,7 @@ test.describe('truncated titles show the whole title on hover', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(
-          pullRequestDetailsBody({
-            description: null,
-            comments: [],
-            commentCount: 0,
-            commentsTruncated: false,
-            releaseNotes: null,
-          }),
-        ),
+        body: JSON.stringify(emptyDetails()),
       }),
     );
     await page.goto('/pull-requests.html');
@@ -184,9 +186,14 @@ test.describe('truncated titles show the whole title on hover', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await expect(fits).not.toHaveAttribute('title');
     // Wider glyphs after the first measure, as a font swap would make them.
+    // The box keeps its one line height, so no resize reports the change and
+    // only the font event can.
     await page.addStyleTag({
-      content: '.title-text { letter-spacing: 12px !important; }',
+      content:
+        '.title-text { letter-spacing: 12px !important; height: 18px !important; }',
     });
+    await page.waitForTimeout(200);
+    await expect(fits).not.toHaveAttribute('title');
     await page.evaluate(() =>
       document.fonts.dispatchEvent(new Event('loadingdone')),
     );
@@ -215,6 +222,7 @@ test.describe('truncated titles show the whole title on hover', () => {
   test('issue rows get it too', async ({ page }) => {
     await page.goto('/issues.html');
     await expect(text(page, '#issue-rows', 11)).toHaveAttribute('title', LONG);
+    await expect(text(page, '#issue-rows', 12)).toBeVisible();
     await expect(text(page, '#issue-rows', 12)).not.toHaveAttribute('title');
   });
 

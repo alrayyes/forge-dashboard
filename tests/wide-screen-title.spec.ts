@@ -123,7 +123,7 @@ test('the Issues board and the Branches page use the same width', async ({
   }
 });
 
-test('the whole title is in the row at 1920px (hover text is title-hover-text.spec.ts)', async ({
+test('the whole title is in the row at 1920px (hover text is title-hover-text.component.ts)', async ({
   page,
 }) => {
   await open(page, 1920);
