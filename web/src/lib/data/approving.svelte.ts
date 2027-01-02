@@ -8,7 +8,7 @@ import {
   type HeldRun,
   stillAsked,
 } from '#lib/approve-run.js';
-import { CONFIRM_GUARD_MS } from '#lib/confirm-arm.js';
+import { CONFIRM_GUARD_MS } from '#lib/data/confirm-arm.js';
 import { listed } from './approvals.js';
 
 // A refusal that stops the rest: the same call would get the same answer.

@@ -5,8 +5,8 @@ import {
   readActionFailure,
 } from '#lib/action-error.js';
 import { findAction } from '#lib/allowed-actions.js';
-import { CONFIRM_TIMEOUT_MS, type ConfirmArm } from '#lib/confirm-arm.js';
 import type { Loose } from '#lib/data/api.js';
+import { CONFIRM_TIMEOUT_MS, type ConfirmArm } from '#lib/data/confirm-arm.js';
 import { domSafeId, prKey } from '#lib/data/pull-key.js';
 import { goToSignIn } from '#lib/data/sign-in.js';
 import type { ActionState, PullRequestItem } from '#lib/data/wire.js';

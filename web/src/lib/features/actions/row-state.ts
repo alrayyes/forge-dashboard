@@ -1,5 +1,5 @@
 import type { ActionCode } from '#lib/action-error.js';
-import { appVersion } from '#lib/app-version.js';
+import { appVersion } from '#lib/data/app-version.js';
 import { prKey } from '#lib/data/pull-key.js';
 import type {
   ActionState,

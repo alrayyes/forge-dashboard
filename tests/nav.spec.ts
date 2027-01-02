@@ -193,6 +193,7 @@ test.describe('persistent top nav', () => {
       .evaluateAll((els) => els.map((e) => e.getAttribute('href')));
     expect(sheet).toEqual([
       '/account.html',
+      '/needs-you.html',
       '/issues.html',
       '/milestones.html',
       '/insights.html',

@@ -49,7 +49,6 @@ const singleUserSpecs = [
   '**/settings-sign-in-opt-in.spec.ts',
   '**/insights-webhooks-read-failure.spec.ts',
   '**/one-line-wait.spec.ts',
-  '**/long-label-card.spec.ts',
   '**/branch-pill-dialog-agree.spec.ts',
   '**/cancelled-only-row.spec.ts',
   '**/repo-name-hover.spec.ts',
@@ -70,7 +69,6 @@ const singleUserSpecs = [
   '**/row-reason-box.spec.ts',
   '**/stopped-merge-chip.spec.ts',
   '**/status-pills-one-line.spec.ts',
-  '**/stopped-blocked-reason.spec.ts',
   '**/filter-bar-widths.spec.ts',
   '**/filter-bar-overlap.spec.ts',
   '**/filter-bar-one-control.spec.ts',
@@ -206,8 +204,6 @@ const singleUserSpecs = [
   '**/auto-merge-focus.spec.ts',
   '**/auto-merge-switch-steady.spec.ts',
   '**/auto-merge-inert-while-merging.spec.ts',
-  '**/auto-merge-busy-retry.spec.ts',
-  '**/refresh-queue-focus.spec.ts',
   '**/pagination-focus.spec.ts',
   '**/label-chip-pill-overlap.spec.ts',
   '**/row-layout-fractional-width.spec.ts',
@@ -304,7 +300,6 @@ const singleUserSpecs = [
   '**/account-picture.spec.ts',
   '**/needs-you-scheduled-run.spec.ts',
   '**/needs-you-forge-notifications.spec.ts',
-  '**/needs-you-list-event.spec.ts',
 ];
 
 // A spec missing from the list would be skipped without a word, so fail the

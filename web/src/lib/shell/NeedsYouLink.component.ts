@@ -5,8 +5,9 @@ import { page } from 'vitest/browser';
 import NeedsYouLink from './NeedsYouLink.svelte';
 import '../../style.css';
 
-// The bell next to the avatar (#8875). Every state has a name that says it, and
-// none that was not read looks like "nothing needs you".
+// The bell next to the avatar (#8875). It is there only when something needs the
+// account (#9406). Every state it draws has a name that says it, and none that
+// was not read looks like "nothing needs you".
 
 const mounted: ReturnType<typeof mount>[] = [];
 
@@ -27,11 +28,11 @@ function draw(props: Props = {}) {
   mounted.push(mount(NeedsYouLink, { target: header, props }));
   flushSync();
   const link = header.querySelector('a') as HTMLAnchorElement;
+  if (!link) throw new Error('no bell');
   return {
     link,
     name: link.getAttribute('aria-label'),
     number: link.querySelector('.nav-total')?.textContent?.trim(),
-    pending: link.querySelector('.nav-pending') !== null,
   };
 }
 
@@ -60,19 +61,12 @@ test('only people waiting is a warning, not urgent', () => {
   expect(link.classList.contains('people')).toBe(true);
 });
 
-test('nothing waiting draws no number', () => {
-  const { name, number } = draw({ count: count(0, 0) });
-
-  expect(name).toBe('Needs you: nothing right now');
-  expect(number).toBeUndefined();
-});
-
-test('before the count is known it shows the pending dash', () => {
-  const { name, number, pending } = draw();
-
-  expect(name).toBe('Needs you');
-  expect(number).toBe('–');
-  expect(pending).toBe(true);
+test.each([
+  ['nothing waits', { count: count(0, 0) }],
+  ['the count is not known yet', {}],
+])('when %s there is no bell', (_, props: Props) => {
+  expect(() => draw(props)).toThrow('no bell');
+  expect(document.querySelector('a')).toBeNull();
 });
 
 test('a count that could not be read is a question mark', () => {

@@ -5,12 +5,12 @@
 import {
   dashboardReadFailureMessage,
   failedRead,
-} from '#lib/dashboard-read-error.js';
+} from '#lib/data/dashboard-read-error.js';
+import { pollWhileVisible } from './data/poll-while-visible.js';
 import {
   createForgeNotifications,
   type ForgeNotification,
 } from './forge-notifications.js';
-import { pollWhileVisible } from './poll-while-visible.js';
 import { type NoticedItem, noticeMarkLabel } from './row-marks.js';
 
 class ForgeNotices {

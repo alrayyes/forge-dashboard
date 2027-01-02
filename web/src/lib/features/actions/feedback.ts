@@ -1,13 +1,14 @@
 // The feedback a pull request's actions leave (#714, #5182): the store, the
 // inline lines, toasts and Activity panel drawn from it, and the failed line
 // an action ends on. The page passes what only it can answer.
+
+import { tabStorage } from '#lib/data/tab-storage.js';
 import {
   createFeedbackStore,
   type FailureDetails,
   type FeedbackStore,
 } from '#lib/feedback.js';
 import { type FeedbackUIOptions, mountFeedbackUI } from '#lib/feedback-ui.js';
-import { tabStorage } from '#lib/tab-storage.js';
 
 // A failed action: the row gets a Failed line (with Retry unless the failure
 // locked the button), and an error toast that stays.

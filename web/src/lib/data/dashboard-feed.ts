@@ -3,10 +3,11 @@
 // Server-Sent Events stream. What they get goes to one `apply`, except
 // forcedSnapshot, which returns it for the caller to judge first. The merge
 // action's ambiguous-outcome path still posts a refresh of its own.
-import { BackendStatusError } from '../dashboard-read-error';
-import { BACKGROUND_READ_HEADER } from '../presence-browser';
-import { adviseReadIntervalMs } from '../read-interval';
+
 import type { Unchecked } from './api.js';
+import { BackendStatusError } from './dashboard-read-error';
+import { BACKGROUND_READ_HEADER } from './presence-browser';
+import { adviseReadIntervalMs } from './read-interval';
 import {
   applyBoardFacts,
   applySubjectEvent,

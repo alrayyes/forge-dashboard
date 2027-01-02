@@ -2,7 +2,7 @@
 // page (#6994). The page lends the first-refresh flag, the status check, the
 // Updating banner and the error banner; each is read when a read fails.
 
-import { dashboardReadFailureMessage } from '../../dashboard-read-error.js';
+import { dashboardReadFailureMessage } from '../../data/dashboard-read-error.js';
 
 export function createReadFailed(page: {
   // Ends the "first refresh" skeleton, which would never end without an answer.

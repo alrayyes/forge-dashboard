@@ -1,7 +1,7 @@
 import axe from 'axe-core';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, test, vi } from 'vitest';
-import { CONFIRM_GUARD_MS } from '#lib/confirm-arm.js';
+import { CONFIRM_GUARD_MS } from '#lib/data/confirm-arm.js';
 import MergeSameDialog from './MergeSameDialog.svelte';
 import type { MergeOutcome } from './merge-run';
 import type { MergeSameRow } from './merge-same-run';
