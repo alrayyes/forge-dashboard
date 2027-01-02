@@ -886,7 +886,9 @@ this. In a spec, use `tests/filter-toggle-helper.ts` rather than
   rules unseen: `import.meta.glob` and root-relative specifiers such as `/src/…`.
   `scripts/import-layers.test.ts` holds a case for each rule, and also walks the
   tree for the two things no plugin sees: a file loose in `lib/features`, and a
-  dynamic import in a component's markup. A relaxation goes in the plugin with
+  dynamic import in a component's markup. Biome reads only the module script of
+  a component that has both, so the test checks the instance script itself, and
+  lists the imports it already finds there. A relaxation goes in the plugin with
   its reason. A `biome-ignore` comment would silence it, and Biome has no
   setting to refuse one, so the same test fails on any comment in `web/src`
   that names `plugin`, `lint` or `lint/plugin`. An inline `import { type X }`

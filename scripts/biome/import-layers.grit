@@ -23,7 +23,9 @@
 // outside the layers re-exports, so a data or ui file can get a feature through
 // one; the expressions in a component's markup, which Biome doesn't parse, so
 // scripts/import-layers.test.ts walks the tree for those; and a file more than
-// two folders below a feature folder, which the same test refuses.
+// two folders below a feature folder, which the same test refuses. In a
+// component with a module and an instance script, Biome reads the module one
+// here; the same test checks the instance one.
 language js
 
 any {
