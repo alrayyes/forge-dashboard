@@ -952,6 +952,11 @@ One ticket per group, each doing moves with its own mutation proof:
   recorded in e2e). It only ever asked a mocked server, so its two tests are
   in `web/src/lib/page/pagination.component.ts`, which mounts the real
   Dashboard. The app's header is no longer around the page.
+- The move of `dependabot-ack`: the spec is deleted whole (7.396 seconds
+  recorded in e2e). It only ever asked a mocked server, so its tests are
+  `web/src/lib/page/dashboard-dependabot-ack.component.ts`, which mounts the
+  real Bots page on the harness of `pipeline-run-output-harness.ts`. A reload
+  there mounts the page again. The app's header is no longer around the page.
 
 ## Mocks match the spec
 
