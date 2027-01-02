@@ -983,12 +983,6 @@ One ticket per group, each doing moves with its own mutation proof:
   and the footer reading the app version, are no longer part of them. The test
   `the footer hands the app version to Copy` in
   `web/src/lib/shell/Footer.component.ts` covers the footer.
-- The move of `armed-wait-reason`: the spec is deleted whole (4.019 seconds
-  recorded in e2e). It only ever asked a mocked server, so its tests are
-  `web/src/lib/page/armed-wait-reason.component.ts`, which mounts the real
-  Pull requests page. The app's header and footer are no longer around it, so
-  the axe runs and the sideways scroll check cover the page alone. Its mock
-  now says what the API says, so it adds no baseline entry.
 
 ## Mocks match the spec
 
