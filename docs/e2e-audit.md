@@ -942,6 +942,12 @@ One ticket per group, each doing moves with its own mutation proof:
   recorded in e2e). It only ever asked a mocked server, so its tests are
   `web/src/lib/dialogs/PullRequestDetailsDialog-title-code.component.ts`, which
   draws the dialog itself. Opening it from a row is no longer part of them.
+- The move of two tests from `filter-held-pick-note` (part): the
+  300-character value and where focus goes after a Clear are in
+  `web/src/lib/features/filters/held-picks.component.ts`, on the note alone,
+  so the width check no longer runs inside a whole page. The other seven
+  tests stay in the spec. They read the saved copy back from the server, or
+  run axe over the page.
 
 ## Mocks match the spec
 

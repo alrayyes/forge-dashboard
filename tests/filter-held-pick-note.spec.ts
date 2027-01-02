@@ -10,6 +10,9 @@ import { test } from './server-fixture';
 // that does, so it has to be said out loud, with a way to drop it. The saved
 // state is on the server, so this spec registers its own.
 // https://github.com/alrayyes/forge-dashboard/issues/1620
+//
+// The note's width with a very long value, and where focus goes after a Clear,
+// are checked on the component: held-picks.component.ts.
 
 function pr(number: number, overrides: Record<string, unknown> = {}) {
   return {
@@ -199,48 +202,6 @@ test.describe('a saved pick the page does not offer is visible (#1620)', () => {
 // These seed the saved copy directly, so they start without holding a pick
 // first: an earlier page's own save could otherwise land after the seed.
 test.describe('seeded saved picks (#1620)', () => {
-  test('a 300-character value does not push the page sideways', async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 360, height: 740 });
-    await seed(page, { author: `github:${'a'.repeat(300)}` });
-    await open(page, '/pull-requests.html');
-    await expect(prRows(page)).toHaveCount(2);
-
-    const clear = page.locator('#held-picks .held-pick-clear');
-    await expect(clear).toBeVisible();
-    await expect(page.locator('#held-picks')).toContainText('…');
-    const overflow = await page.evaluate(
-      () =>
-        document.documentElement.scrollWidth -
-        document.documentElement.clientWidth,
-    );
-    expect(overflow).toBeLessThanOrEqual(0);
-    const box = await clear.boundingBox();
-    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(360);
-  });
-
-  test('after a Clear, focus moves to the next Clear button, then to the note', async ({
-    page,
-  }) => {
-    await seed(page, { author: 'github:ryan', label: 'bug' });
-    await open(page, '/pull-requests.html');
-    const clears = page.locator('#held-picks .held-pick-clear');
-    await expect(clears).toHaveCount(2);
-
-    await page
-      .getByRole('button', { name: 'Clear saved author "ryan"' })
-      .click();
-    await expect(clears).toHaveCount(1);
-    await expect(
-      page.getByRole('button', { name: 'Clear saved label "bug"' }),
-    ).toBeFocused();
-
-    await page.getByRole('button', { name: 'Clear saved label "bug"' }).click();
-    await expect(clears).toHaveCount(0);
-    await expect(page.locator('#held-picks')).toBeFocused();
-  });
-
   // #1620 item 6: a pick held for another page rides along in the saved state.
   // An unrelated save has to write it back, in the cookie and on the server,
   // or the page it belongs to loses it the next time it opens.
