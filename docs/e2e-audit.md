@@ -948,6 +948,13 @@ One ticket per group, each doing moves with its own mutation proof:
   so the width check no longer runs inside a whole page. The other seven
   tests stay in the spec. They read the saved copy back from the server, or
   run axe over the page.
+- The move of `one-line-wait`: the spec is deleted whole (11.664 seconds
+  recorded in e2e). It only asked a mocked server for the rows, so its tests
+  are `web/src/lib/page/dashboard-one-line-wait.component.ts`, on the harness
+  of `pipeline-run-output-harness.ts`, with what they share in
+  `moved-spec-server.ts`. The app's header is no longer around the page, and
+  the re-read after an Update branch is held open instead of reaching a real
+  server.
 - The move of `pagination-focus`: the spec is deleted whole (1.803 seconds
   recorded in e2e). It only ever asked a mocked server, so its two tests are
   in `web/src/lib/page/pagination.component.ts`, which mounts the real

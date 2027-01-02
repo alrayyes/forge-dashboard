@@ -1,9 +1,21 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Locator, type Page, type Route } from '@playwright/test';
-import { actionsFooter, openActionsDialog } from './actions-dialog-helper';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { test } from './server-fixture';
+import { beforeOpening, board, forgeHealth } from './moved-spec-server';
+import {
+  AxeBuilder,
+  expect,
+  type Locator,
+  openActionsDialog,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+
+// Moved whole from tests/one-line-wait.spec.ts (#5931): the real Pull requests
+// page is mounted over a stand-in server.
+
+test.beforeEach(({ page }) => beforeOpening(page));
+
+// tests/actions-dialog-helper.ts, which imports Playwright.
+const actionsFooter = (dialog: Locator) => dialog.locator('.details-footer');
 
 // #4532: a wait that clears on its own is one line and no locked button. An
 // Update branch that was asked for is the Updating branch chip alone; the
@@ -44,16 +56,13 @@ function pr(overrides: Record<string, unknown> = {}) {
   };
 }
 
-async function open(page: Page, pullRequest: unknown) {
-  await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
-    route.abort(),
-  );
-  await page.route('**/api/v1/dashboard*', (route: Route) =>
+async function open(page: Page, pullRequest: object) {
+  const answer = (route: Route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify(
-        dashboardBody({
+        board({
           generatedAt: new Date().toISOString(),
           forges: [forgeHealth('github')],
           pullRequests: [pullRequest],
@@ -62,9 +71,14 @@ async function open(page: Page, pullRequest: unknown) {
           hiddenDrafts: 0,
         }),
       ),
-    }),
-  );
+    });
+  await page.route('**/api/v1/dashboard*', answer);
+  // The page re-reads after an Update branch. That read never answers here, so
+  // what the row shows is what the accepted request alone draws.
+  await page.route('**/api/v1/dashboard/refresh', () => new Promise(() => {}));
   await page.goto('/pull-requests.html');
+  // Without this an absence check can pass before the row is drawn.
+  await expect(page.locator('#pr-rows > .row')).toHaveCount(1);
   return page.locator('#pr-rows > .row').first();
 }
 
@@ -88,6 +102,21 @@ async function lines(locator: Locator) {
 const height = (row: Locator) =>
   row.evaluate((r) => Math.round(r.getBoundingClientRect().height));
 
+// The emulation has taken, so the scheme in a test's name is the one drawn.
+async function emulate(
+  page: Page,
+  media: { colorScheme?: string; forcedColors?: string },
+) {
+  await page.emulateMedia(media);
+  expect(
+    matchMedia(
+      media.forcedColors
+        ? '(forced-colors: active)'
+        : `(prefers-color-scheme: ${media.colorScheme})`,
+    ).matches,
+  ).toBe(true);
+}
+
 const SCHEMES = [
   ['light', { colorScheme: 'light' }],
   ['dark', { colorScheme: 'dark' }],
@@ -103,8 +132,8 @@ for (const width of [1280, 390]) {
     for (const [scheme, media] of SCHEMES) {
       test(`a requested update is the Updating branch chip alone (${scheme})`, async ({
         page,
-      }, info) => {
-        await page.emulateMedia(media);
+      }) => {
+        await emulate(page, media);
         await page.route('**/api/v1/pull-requests/update-branch', (route) =>
           route.fulfill({ status: 202 }),
         );
@@ -126,10 +155,6 @@ for (const width of [1280, 390]) {
         // grow.
         expect(await lines(row.locator('.wait-chip-label'))).toBe(1);
         const after = await height(row);
-        info.annotations.push({
-          type: 'row-height',
-          description: `${scheme} ${width}px before ${before} after ${after}`,
-        });
         expect(after).toBeLessThanOrEqual(
           width === 1280 ? before + 24 : before,
         );
@@ -141,7 +166,7 @@ for (const width of [1280, 390]) {
       test(`an armed pull request waiting on CI has no chip and no locked Merge (${scheme})`, async ({
         page,
       }) => {
-        await page.emulateMedia(media);
+        await emulate(page, media);
         const row = await open(
           page,
           pr({
