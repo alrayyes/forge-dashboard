@@ -70,7 +70,6 @@ const singleUserSpecs = [
   '**/row-reason-box.spec.ts',
   '**/stopped-merge-chip.spec.ts',
   '**/status-pills-one-line.spec.ts',
-  '**/stopped-blocked-reason.spec.ts',
   '**/filter-bar-widths.spec.ts',
   '**/filter-bar-overlap.spec.ts',
   '**/filter-bar-one-control.spec.ts',
