@@ -43,7 +43,6 @@ const singleUserSpecs = [
   '**/filter-pill-shared.spec.ts',
   '**/status-banner-400.spec.ts',
   '**/overview-ci-filter-glyphs.spec.ts',
-  '**/result-count.spec.ts',
   '**/result-bar.spec.ts',
   '**/settings-field-errors.spec.ts',
   '**/settings-sign-in-opt-in.spec.ts',
