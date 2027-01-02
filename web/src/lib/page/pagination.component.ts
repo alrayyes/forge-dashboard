@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import { fullIssue } from '../../../../tests/full-rows-helper';
 import generated from '../../../../tests/generated/forge-capabilities.json';
+import { releaseAllHeld, resetModuleState, resetTouched } from '../filters';
 import { resetForgeCapabilities } from '../forges';
 import { teachShippedForges } from '../forges-fixture';
 import Dashboard from './Dashboard.svelte';
@@ -10,7 +12,8 @@ import Dashboard from './Dashboard.svelte';
 // buttons and a size select over it, and a filter that shrinks the set below
 // one page. The real Dashboard is mounted over a stand-in answer from
 // /api/v1/dashboard, with the app's styles. Moved from tests/dashboard.spec.ts,
-// "pagination" (#5931).
+// "pagination" (#5931). The page size focus tests at the end were
+// tests/pagination-focus.spec.ts.
 
 const table = generated as { forges: Record<string, object> };
 
@@ -30,6 +33,14 @@ beforeEach(() => {
   sessionStorage.clear();
   localStorage.clear();
   teachShippedForges();
+  // A filter an earlier test picked is kept in the module, its cookie and the
+  // address.
+  resetTouched();
+  releaseAllHeld();
+  resetModuleState();
+  for (const c of document.cookie.split(';'))
+    document.cookie = `${c.split('=')[0].trim()}=; max-age=0; path=/`;
+  history.replaceState(null, '', window.location.pathname);
   // The live stream never connects: the page draws what the read answered.
   vi.stubGlobal(
     'EventSource',
@@ -45,7 +56,7 @@ beforeEach(() => {
     if (path === '/api/v1/status')
       return Promise.resolve(json({ phase: 'ready', version: 'dev' }));
     if (path === '/api/v1/settings/filter-state')
-      return Promise.resolve(json({}));
+      return Promise.resolve(json(init?.method === 'PUT' ? { rev: 1 } : {}));
     unstubbed.push(`${init?.method ?? 'GET'} ${path}`);
     return Promise.resolve(json({ error: 'not stubbed' }, 404));
   }) as typeof fetch;
@@ -77,7 +88,11 @@ const makePR = (n: number, title = `PR number ${n}`) => ({
   updatedAt: new Date(now).toISOString(),
 });
 
-async function mountWith(prs: ReturnType<typeof makePR>[]) {
+async function mountWith(
+  prs: ReturnType<typeof makePR>[],
+  issues: ReturnType<typeof makeIssue>[] = [],
+  view: 'pulls' | 'issues' = 'pulls',
+) {
   answer = {
     generatedAt: new Date(now).toISOString(),
     forges: [
@@ -90,13 +105,26 @@ async function mountWith(prs: ReturnType<typeof makePR>[]) {
     ],
     repos: [],
     pullRequests: prs,
-    issues: [],
-    openIssueCount: 0,
+    issues,
+    openIssueCount: issues.length,
     readIntervalSeconds: 30,
   };
   await page.viewport(1280, 900);
-  await render(Dashboard, { view: 'pulls' });
+  await render(Dashboard, { view });
 }
+
+const makeIssue = (n: number) =>
+  fullIssue({
+    forge: 'github',
+    repo: 'alrayyes/forge-dashboard',
+    number: n,
+    title: `Issue ${n}`,
+    url: `https://example.com/issues/${n}`,
+    author: 'alrayyes',
+    labels: [],
+    createdAt: new Date(now).toISOString(),
+    updatedAt: new Date(now).toISOString(),
+  });
 
 const rows = () => document.querySelectorAll('#pr-rows > .row').length;
 const pager = () => document.querySelector('#pr-pagination') as HTMLElement;
@@ -159,3 +187,45 @@ test('a filter narrowing the set below one page hides pagination and resets to p
   await expect.poll(rows).toBe(1);
   await expect.element(pager()).not.toBeVisible();
 });
+
+const sixty = <T>(make: (n: number) => T) =>
+  Array.from({ length: 60 }, (_, i) => make(i + 1));
+
+const boards = [
+  {
+    name: 'pull requests',
+    prefix: 'pr',
+    mount: () => mountWith(sixty((n) => makePR(n))),
+  },
+  {
+    name: 'issues',
+    prefix: 'issue',
+    mount: () => mountWith([], sixty(makeIssue), 'issues'),
+  },
+];
+
+// #3400: a size that fits every row on one page used to hide the whole pager,
+// select included, so focus fell to BODY and the person couldn't go back.
+for (const b of boards) {
+  test(`${b.name} page size select stays visible and focused on one page`, async () => {
+    await b.mount();
+    const buttons = () =>
+      document.querySelectorAll(
+        `#${b.prefix}-pagination-pages .pagination-page`,
+      ).length;
+    await expect.poll(buttons).toBe(3);
+
+    const select = () =>
+      document.querySelector(`#${b.prefix}-page-size`) as HTMLSelectElement;
+    const size = page.elementLocator(select());
+    select().focus();
+    await size.selectOptions('100');
+    await expect.element(size).toBeVisible();
+    await expect.poll(buttons).toBe(0);
+    await expect.element(size).toHaveFocus();
+
+    await size.selectOptions('25');
+    await expect.poll(buttons).toBe(3);
+    await expect.element(size).toHaveFocus();
+  });
+}

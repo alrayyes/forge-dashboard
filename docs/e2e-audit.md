@@ -900,6 +900,10 @@ One ticket per group, each doing moves with its own mutation proof:
   `web/src/lib/page/dashboard-focusout-closers.component.ts`, on the harness
   of `pipeline-run-output-harness.ts`, with what they share in
   `moved-spec-server.ts`. The app's header is no longer around the page.
+- The move of `pagination-focus`: the spec is deleted whole (1.803 seconds
+  recorded in e2e). It only ever asked a mocked server, so its two tests are
+  in `web/src/lib/page/pagination.component.ts`, which mounts the real
+  Dashboard. The app's header is no longer around the page.
 
 ## Mocks match the spec
 

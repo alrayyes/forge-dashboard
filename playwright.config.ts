@@ -209,7 +209,6 @@ const singleUserSpecs = [
   '**/auto-merge-inert-while-merging.spec.ts',
   '**/auto-merge-busy-retry.spec.ts',
   '**/refresh-queue-focus.spec.ts',
-  '**/pagination-focus.spec.ts',
   '**/label-chip-pill-overlap.spec.ts',
   '**/row-layout-fractional-width.spec.ts',
   '**/inline-feedback.spec.ts',
