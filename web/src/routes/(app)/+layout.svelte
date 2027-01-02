@@ -199,7 +199,7 @@
   const milestones = $derived(navCounts.value?.milestones ?? null);
 
   // The bell (#8875) shows what was last known. A failed read says so where
-  // that leaves no line to show, rather than the pending dash or "nothing".
+  // that leaves no line to show, rather than looking like "nothing".
   const needsYou = $derived(navCounts.value?.needsYou);
   const needsYouFailed = $derived(
     dashboardRead.state === "failed" || dashboardRead.lastError !== null,
