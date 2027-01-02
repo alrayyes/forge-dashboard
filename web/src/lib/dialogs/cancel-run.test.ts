@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { afterEach, describe, expect, test } from 'bun:test';
-import type { Check } from '../pipeline-checks';
+import type { Check } from '../data/pipeline-checks';
 import {
   activeRuns,
   cancelLocksRepo,

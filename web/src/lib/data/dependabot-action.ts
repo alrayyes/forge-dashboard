@@ -1,8 +1,8 @@
 // Which Dependabot command buttons a pull request gets, and which of them are
 // locked. Pure: Dashboard.svelte hands in what it knows and draws the answer.
 
-import type { Blocked } from './data/allowed-actions';
-import type { Retyped } from './data/api.js';
+import type { Blocked } from './allowed-actions';
+import type { Retyped } from './api.js';
 import type { LockInfo } from './lock-info';
 import { rowClaim } from './row-claim';
 

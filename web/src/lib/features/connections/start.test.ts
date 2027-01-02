@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { afterEach, expect, test } from 'bun:test';
-import { leaveAllowed, resetLeave } from '../../settings-leave';
+import { leaveAllowed, resetLeave } from '../../data/settings-leave';
 import { startSignIn } from './start';
 
 afterEach(resetLeave);

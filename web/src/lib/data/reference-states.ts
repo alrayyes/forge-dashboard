@@ -5,7 +5,7 @@
 // of comes back `unknown`, which is drawn like an open one: only `closed` and
 // `merged` change a number.
 
-import type { Schema, Unchecked } from './data/api.js';
+import type { Schema, Unchecked } from './api.js';
 
 export type ReferenceAsk = Schema<'ReferenceRef'>;
 export type ReferenceStateName = Schema<'ReferenceState'>['state'];

@@ -33,13 +33,13 @@ values.
     AutoUpdateOffer,
     CloseOffer,
     MergeOffer,
-  } from "#lib/offers.js";
+  } from "#lib/data/offers.js";
   import QueueButton, { type QueueOffer } from "./QueueButton.svelte";
   import DependabotButton from "./DependabotButton.svelte";
-  import type { DependabotOffer, RenovateOffer } from "#lib/offers.js";
+  import type { DependabotOffer, RenovateOffer } from "#lib/data/offers.js";
   import RenovateButton from "./RenovateButton.svelte";
   import UpdateBranchButton from "#lib/ui/UpdateBranchButton.svelte";
-  import type { UpdateBranchOffer } from "#lib/offers.js";
+  import type { UpdateBranchOffer } from "#lib/data/offers.js";
   import { parseRunAwaitingApproval } from "#lib/pr-fold.js";
 
   interface Props {

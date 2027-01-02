@@ -8,7 +8,7 @@ focusable throughout. The confirm step is still built by the board. The details
 dialog's footer draws the button too, in a node of its own, from the same offer.
 -->
 <script lang="ts">
-  import type { CloseOffer } from "#lib/offers.js";
+  import type { CloseOffer } from "#lib/data/offers.js";
   import LockedReason from "#lib/ui/LockedReason.svelte";
   let { offer }: { offer: CloseOffer } = $props();
 

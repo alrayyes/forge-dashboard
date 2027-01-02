@@ -6,12 +6,12 @@ between it and its neighbours: it would become text there.
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import { avatarSrc, drawOverInitial } from "#lib/avatar.js";
+  import { avatarSrc, drawOverInitial } from "#lib/ui/avatar.js";
   import type { Schema } from "#lib/data/api.js";
   import type { FilterableItem } from "#lib/filters.js";
   import { initialOf } from "#lib/label-filter.js";
-  import { profileHref } from "#lib/profile-link.js";
-  import { type Range, sliceMarks } from "#lib/search-marks.js";
+  import { profileHref } from "#lib/data/profile-link.js";
+  import { type Range, sliceMarks } from "#lib/ui/search-marks.js";
   import { formatTime } from "#lib/time.svelte.js";
   import type { TitleHover } from "#lib/ui/title-hover.js";
   import ActivityDate from "#lib/ui/ActivityDate.svelte";

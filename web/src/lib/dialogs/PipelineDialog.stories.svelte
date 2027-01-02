@@ -4,7 +4,7 @@
   import { mockFeed, type FeedAnswer } from "../../../.storybook/mock-feed";
   import { CONFIRM_GUARD_MS } from "../data/confirm-arm.js";
   import { branchPill, branchPillModel } from "../main-branches.js";
-  import type { Check } from "../pipeline-checks.js";
+  import type { Check } from "../data/pipeline-checks.js";
   import type { PipelineTarget } from "./PipelineDialog.svelte";
   import PipelineDialog from "./PipelineDialog.svelte";
 

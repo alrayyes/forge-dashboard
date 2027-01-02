@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { cdp, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import { detailsCache } from '#lib/data/details-cache.js';
 import { resetForgeCapabilities } from '#lib/data/forges.js';
 import { teachShippedForges } from '#lib/data/forges-fixture.js';
-import { detailsCache } from '#lib/details-cache.js';
 import { dialogAxe } from '#lib/dialogs/dialog-axe.js';
 import {
   allowedActionsFor,
@@ -27,7 +27,7 @@ import PullRequests from './pull-requests/+page.svelte';
 // Holds back the markdown renderer, so a test can have the details read answer
 // before the thread it already holds is on screen.
 const renderer = vi.hoisted(() => ({ gate: Promise.resolve() }));
-vi.mock(import('#lib/markdown.js'), async (original) => {
+vi.mock(import('#lib/ui/markdown.js'), async (original) => {
   const real = await original();
   return {
     ...real,

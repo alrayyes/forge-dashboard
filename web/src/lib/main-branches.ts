@@ -18,6 +18,8 @@ import {
   ownOf,
   setOwn,
 } from './data/forges';
+import type { Check } from './data/pipeline-checks';
+import { rowClaim } from './data/row-claim';
 import {
   AGE_RANGES,
   authorChoices,
@@ -31,9 +33,6 @@ import {
   repoName,
 } from './label-filter';
 import type { NavCount } from './nav-counts.svelte';
-import type { Check } from './pipeline-checks';
-import { rowClaim } from './row-claim';
-import { type Range, textMarks } from './search-marks.js';
 import {
   type CiPillModel,
   ciPillModel,
@@ -41,6 +40,7 @@ import {
   isQueuedRun,
   isRechecking,
 } from './ui/ci-pill-model';
+import { type Range, textMarks } from './ui/search-marks.js';
 
 // The response's shapes, from api/openapi.yaml, which describes the fields.
 export type MainBranchStatus = Schema<'MainBranchStatus'>;

@@ -15,7 +15,6 @@ import {
   type SharedFilterState,
   touchKey,
 } from './filters';
-import { labelChipColors } from './label-color';
 import {
   AUTHOR_CONFIG,
   joinLabels,
@@ -28,6 +27,7 @@ import {
   parsePick,
   REPO_CONFIG,
 } from './label-filter';
+import { labelChipColors } from './ui/label-color';
 
 // The Label, Repo and Author controls of the shared filter bar, and the work
 // the Dashboard and Insights pages both do around them: mounting them, offering

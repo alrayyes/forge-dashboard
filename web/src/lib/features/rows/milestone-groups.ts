@@ -5,8 +5,8 @@
 
 import type { Retyped } from '#lib/data/api.js';
 import { forgeLabelOf } from '#lib/data/forges.js';
-import { labelKey } from '#lib/label-name.js';
 import { dueFacts } from '#lib/milestone-issues.js';
+import { labelKey } from '#lib/ui/label-name.js';
 import type { ListEntry } from './list-layout.js';
 
 export interface MilestoneRow {

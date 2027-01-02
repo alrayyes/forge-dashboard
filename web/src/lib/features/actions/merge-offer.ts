@@ -2,14 +2,17 @@
 // locked one and why, the confirm step, a wait in words, or nothing. The page
 // passes what only it can answer about the row.
 import { settledBadge } from '#lib/action-error.js';
-import { dropsBehindMerge, showsBehindStatus } from '#lib/behind-signals.js';
 import { findAction } from '#lib/data/allowed-actions.js';
+import {
+  dropsBehindMerge,
+  showsBehindStatus,
+} from '#lib/data/behind-signals.js';
 import { CONFIRM_TIMEOUT_MS } from '#lib/data/confirm-arm.js';
+import { isEarlierData } from '#lib/data/earlier-data.js';
+import type { LockInfo } from '#lib/data/lock-info.js';
+import type { MergeOffer } from '#lib/data/offers.js';
 import { domSafeId, prKey } from '#lib/data/pull-key.js';
 import type { ActionState, PullRequestItem } from '#lib/data/wire.js';
-import { isEarlierData } from '#lib/earlier-data.js';
-import type { LockInfo } from '#lib/lock-info.js';
-import type { MergeOffer } from '#lib/offers.js';
 import { joinNames, type MergeWait, mergeWaitChip } from '#lib/wait-chip.js';
 import { dropsFailingMerge } from './failing-merge.js';
 import { lockOf, readOnlyBecauseRateLimited, retryFor } from './row-state.js';

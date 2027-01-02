@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { avatarSrc, noteImageFailed } from "#lib/avatar.js";
+  import { avatarSrc, noteImageFailed } from "#lib/ui/avatar.js";
   import { initialOf } from "#lib/label-filter.js";
 
   // The repository's own logo when the forge has one, over its initial in the

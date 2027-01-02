@@ -4,7 +4,7 @@
   import DocList from "#lib/help/DocList.svelte";
   import Outline from "#lib/help/Outline.svelte";
   import Pager from "#lib/help/Pager.svelte";
-  import { highlightCode } from "#lib/highlight-dom.js";
+  import { highlightCode } from "#lib/ui/highlight-dom.js";
   import TextPage from "#lib/shell/TextPage.svelte";
   import type { PageProps } from "./$types";
 

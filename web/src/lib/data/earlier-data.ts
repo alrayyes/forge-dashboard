@@ -2,7 +2,7 @@
 // row carries a short marker instead of the whole sentence. These are the words
 // and the tests for which row and which forge those are.
 
-import { carriedOverLock, type ForgeHealthEntry } from './data/forge-lock';
+import { carriedOverLock, type ForgeHealthEntry } from './forge-lock';
 
 export const EARLIER_DATA_LABEL = 'Earlier data';
 

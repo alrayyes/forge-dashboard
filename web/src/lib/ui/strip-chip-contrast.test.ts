@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 // 3.10:1 on its fill in light.
 // https://www.w3.org/TR/WCAG22/#contrast-minimum
 
-const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../../style.css', import.meta.url), 'utf8');
 
 function block(source: string, selector: string): string {
   const start = source.indexOf(selector);

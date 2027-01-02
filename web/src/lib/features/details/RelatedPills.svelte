@@ -11,7 +11,7 @@
     foldSplit,
     foldToggleName,
     foldToggleText,
-  } from "../../related-band.js";
+  } from "../../ui/related-band.js";
   import ItemPill from "../../ui/ItemPill.svelte";
   import type { PillFold } from "../../ui/pill-model.js";
 

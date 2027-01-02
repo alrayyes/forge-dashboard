@@ -2,20 +2,7 @@ import { type ClosingIssue, closingRow } from '#lib/closing-issues.js';
 import { findAction, statusAction } from '#lib/data/allowed-actions.js';
 import { ifMerging } from '#lib/data/auto-merge-adapter.js';
 import type { DashboardStore } from '#lib/data/dashboard-store.svelte.js';
-import { domSafeId, prKey } from '#lib/data/pull-key.js';
-import type {
-  ActionState,
-  Forge,
-  IssueDialogItem,
-  IssueItem,
-  PullRequestItem,
-} from '#lib/data/wire.js';
-import { isEarlierData } from '#lib/earlier-data.js';
-import * as Filters from '#lib/filters.js';
-import {
-  type LinkedPullRequest,
-  linkedRow,
-} from '#lib/linked-pull-requests.js';
+import { isEarlierData } from '#lib/data/earlier-data.js';
 import type {
   AutoMergeOffer,
   AutoUpdateOffer,
@@ -25,7 +12,20 @@ import type {
   MergeOffer,
   RenovateOffer,
   UpdateBranchOffer,
-} from '#lib/offers.js';
+} from '#lib/data/offers.js';
+import { domSafeId, prKey } from '#lib/data/pull-key.js';
+import type {
+  ActionState,
+  Forge,
+  IssueDialogItem,
+  IssueItem,
+  PullRequestItem,
+} from '#lib/data/wire.js';
+import * as Filters from '#lib/filters.js';
+import {
+  type LinkedPullRequest,
+  linkedRow,
+} from '#lib/linked-pull-requests.js';
 import { onPhone } from '#lib/ui/dom.js';
 import {
   armedRowChip,

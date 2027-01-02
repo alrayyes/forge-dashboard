@@ -4,13 +4,13 @@
   import { browser } from "$app/env";
   import { afterNavigate, beforeNavigate } from "$app/navigation";
   import { createStallGuard } from "#lib/shell/stalled-navigation.js";
-  import { allowLeaving } from "#lib/settings-leave.js";
+  import { allowLeaving } from "#lib/data/settings-leave.js";
   import { navigating, page } from "$app/state";
-  import { syncThemeFromServer } from "#lib/theme.js";
+  import { syncThemeFromServer } from "#lib/ui/theme.js";
   import { loadTimezone } from "#lib/time.svelte.js";
   import Footer from "#lib/shell/Footer.svelte";
   // Listens from the first page load, not only once Settings is open.
-  import "#lib/install-prompt.svelte.js";
+  import "#lib/data/install-prompt.svelte.js";
   import type { DashboardReadData } from "#lib/data/dashboard-read.svelte.js";
   import {
     dashboardRead,

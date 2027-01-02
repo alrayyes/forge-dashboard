@@ -2,10 +2,10 @@
 // title and a line; this only picks which of a row's reasons the box shows and
 // words "the forge" with the forge's label. No DOM here.
 
-import type { Schema } from './data/api.js';
-import { forgeLabelOf } from './data/forges.js';
-import type { PullRequestItem } from './data/wire.js';
+import type { Schema } from './api.js';
+import { forgeLabelOf } from './forges.js';
 import { isDropped, rowState } from './row-state.js';
+import type { PullRequestItem } from './wire.js';
 
 export type NoticeLevel = 'info' | 'warning' | 'error';
 

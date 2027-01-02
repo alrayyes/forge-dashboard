@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { cdp, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { resetDashboardRead } from '#lib/data/dashboard-read.svelte.js';
+import { detailsCache } from '#lib/data/details-cache.js';
 import { resetForgeCapabilities } from '#lib/data/forges.js';
-import { detailsCache } from '#lib/details-cache.js';
 import { dialogAxe } from '#lib/dialogs/dialog-axe.js';
 import { actionError } from '../../../../tests/action-error-helper';
 import {

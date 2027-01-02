@@ -5,7 +5,7 @@ import { type ClosingIssue, closingFold } from '#lib/closing-issues.js';
 import { prKey } from '#lib/data/pull-key.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
 import { mentionFold } from '#lib/mentioned-issues.js';
-import { type RelatedBandData, relatedBandData } from '#lib/related-band.js';
+import { type RelatedBandData, relatedBandData } from '#lib/ui/related-band.js';
 import { addressFocus } from './dialog-values.js';
 
 export type PullRelatedPage = {

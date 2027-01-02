@@ -11,11 +11,11 @@ import {
   registerForgeCapabilities,
   resetForgeCapabilities,
 } from '#lib/data/forges.js';
+import { rowClaim } from '#lib/data/row-claim.js';
 import {
   type LinkedPullRequest,
   linkedRow,
 } from '#lib/linked-pull-requests.js';
-import { rowClaim } from '#lib/row-claim.js';
 import { ciPillModel } from '#lib/ui/ci-pill-model.js';
 import { createDrawnParts } from '#lib/ui/drawn-parts.js';
 import ItemPills from '#lib/ui/ItemPills.svelte';

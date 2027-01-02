@@ -15,7 +15,7 @@ const flat = readFileSync(join(root, 'docs', `${SLUG}.md`), 'utf8').replace(
 );
 const source = (path: string) => readFileSync(join(root, path), 'utf8');
 
-const LABELS = 'web/src/lib/dependabot-action.ts';
+const LABELS = 'web/src/lib/data/dependabot-action.ts';
 const RENOVATE = 'web/src/lib/features/actions/renovate.ts';
 const REQUESTS = 'web/src/lib/features/actions/server-requests.ts';
 const STATE = 'web/src/lib/features/actions/row-state.ts';

@@ -8,8 +8,8 @@
 // out of startDashboard (#6994).
 
 import { findAction } from '#lib/data/allowed-actions.js';
+import { detailsCache, detailsKey } from '#lib/data/details-cache.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
-import { detailsCache, detailsKey } from '#lib/details-cache.js';
 import {
   createStatusFix,
   wireFixActions,

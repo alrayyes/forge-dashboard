@@ -3,7 +3,7 @@
 // tests/server-fields-helper.ts does the same for the e2e specs, but it imports
 // Playwright, which a browser test cannot. The counts are all zero: no test that
 // uses this is about the nav.
-import table from '../../../tests/generated/forge-capabilities.json';
+import table from '../../../../tests/generated/forge-capabilities.json';
 
 type Row = { ci: string; draft?: boolean };
 

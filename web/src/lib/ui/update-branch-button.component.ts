@@ -1,7 +1,7 @@
 import { mount, tick, unmount } from 'svelte';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
-import type { UpdateBranchOffer } from '#lib/offers.js';
+import type { UpdateBranchOffer } from '#lib/data/offers.js';
 import { createDrawnParts } from './drawn-parts.js';
 import UpdateBranchButton from './UpdateBranchButton.svelte';
 

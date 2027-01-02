@@ -1,5 +1,6 @@
 /// <reference types="bun" />
 import { afterEach, describe, expect, test } from 'bun:test';
+import type { Entry } from './data/stacks';
 import type { PullRequestItem } from './data/wire';
 import { setLiveFolds } from './live-folds';
 import { pullCiPill } from './pull-ci-pill';
@@ -10,7 +11,6 @@ import {
   sameTitleSummary,
   type TitledItem,
 } from './same-title';
-import type { Entry } from './stacks';
 
 const pr = (repo: string, over: Partial<TitledItem> = {}): TitledItem => ({
   forge: 'github',

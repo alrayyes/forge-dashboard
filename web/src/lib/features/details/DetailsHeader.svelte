@@ -5,18 +5,18 @@
   // and closes itself on `onClose`.
   import type { Snippet } from "svelte";
   import type { NoticedItem } from "#lib/row-marks.js";
-  import NeedsYouChip from "#lib/NeedsYouChip.svelte";
+  import NeedsYouChip from "#lib/ui/NeedsYouChip.svelte";
   import { forgeNotices } from "#lib/forge-notices.svelte.js";
   import OutsideContributorChip from "#lib/OutsideContributorChip.svelte";
   import { type Waiting, waitingDays } from "#lib/data/outside-contributor.js";
   import ForgeMark from "#lib/ForgeMark.svelte";
-  import { avatarSrc, noteImageFailed } from "#lib/avatar.js";
-  import { profileHref } from "#lib/profile-link.js";
+  import { avatarSrc, noteImageFailed } from "#lib/ui/avatar.js";
+  import { profileHref } from "#lib/data/profile-link.js";
   import { forgeToneClassOf, forgeLabelOf } from "#lib/data/forges.js";
   import { titleSegments } from "./title-code.js";
   import ExternalLinkIcon from "#lib/ui/ExternalLinkIcon.svelte";
   import ShippedPill from "#lib/ui/ShippedPill.svelte";
-  import type { ShippedModel } from "#lib/shipped-in.js";
+  import type { ShippedModel } from "#lib/ui/shipped-in.js";
   import { adopt, type Byline } from "./header.js";
   import type { TimeSpent } from "./time-spent.js";
   import DetailsStatusPill from "./DetailsStatusPill.svelte";

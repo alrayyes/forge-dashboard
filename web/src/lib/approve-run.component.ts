@@ -3,9 +3,9 @@ import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { mockFeed } from '../../.storybook/mock-feed';
 import { CONFIRM_GUARD_MS } from './data/confirm-arm';
+import type { Check } from './data/pipeline-checks';
 import { dialogAxe } from './dialogs/dialog-axe';
 import { PipelineDialog } from './dialogs/index.js';
-import type { Check } from './pipeline-checks';
 
 // "Approve run" in the pipeline checks dialog: a confirm step pinned to the
 // head commit, one button per held run, "Approve all" for two or more, and the

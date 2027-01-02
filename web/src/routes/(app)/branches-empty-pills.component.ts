@@ -11,9 +11,9 @@ import {
   settleDashboardRead,
 } from '../../lib/data/dashboard-read.svelte.js';
 import { teachShippedForges } from '../../lib/data/forges-fixture';
+import { fullDashboard } from '../../lib/data/pull-dashboard-fixture';
+import { body as releasesBody } from '../../lib/data/releases-fixture';
 import { flushPendingSave } from '../../lib/filters.js';
-import { fullDashboard } from '../../lib/pull-dashboard-fixture';
-import { body as releasesBody } from '../../lib/releases-fixture';
 import Layout from './+layout.svelte';
 import Branches from './+page.svelte';
 

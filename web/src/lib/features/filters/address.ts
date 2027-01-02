@@ -5,7 +5,7 @@ import { PILL_GROUPS } from '#lib/data/pill-groups.js';
 import type { SharedFilterState } from '#lib/data/shared-filter-state.js';
 import { isKnownForge } from '../../data/forges.js';
 import { joinLabels, parsePick } from '../../label-filter.js';
-import { labelKey } from '../../label-name.js';
+import { labelKey } from '../../ui/label-name.js';
 import { NO_MILESTONE } from './milestone-pick.js';
 import { AGE_RANGES } from './offers.js';
 

@@ -9,6 +9,7 @@
 // the phone sheet the scroll area also holds the Auto-update switch, which is
 // no way into the description (#9320).
 
+import { fullDashboard } from '#lib/data/pull-dashboard-fixture.js';
 import {
   AxeBuilder,
   expect,
@@ -16,7 +17,6 @@ import {
   type Route,
   test,
 } from '#lib/page/pipeline-run-output-harness.js';
-import { fullDashboard } from '#lib/pull-dashboard-fixture.js';
 import {
   type Fixture,
   outputFor,

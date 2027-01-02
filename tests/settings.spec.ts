@@ -50,7 +50,7 @@ test.describe('settings page', () => {
     // PUT before reloading — a real user's reload doesn't know to wait.
     // The save is held here so its own then/catch/finally never run in
     // this tab at all before the reload, and the reload's own GET
-    // (syncThemeFromServer, web/src/lib/theme.ts) is left seeing the
+    // (syncThemeFromServer, web/src/lib/ui/theme.ts) is left seeing the
     // still-unsaved server value, the exact "hadn't landed yet" state
     // the ticket describes — deterministic, not a race against real
     // network timing.

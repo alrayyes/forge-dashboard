@@ -8,7 +8,7 @@ say.
   import { onDestroy, onMount, tick, untrack } from "svelte";
   import { CopyFlow } from "#lib/copy-flow.svelte.js";
   import { forgeLabelOf } from "#lib/data/forges.js";
-  import { repoUrlOf } from "#lib/repo-url.js";
+  import { repoUrlOf } from "#lib/ui/repo-url.js";
   import type { HeldRun } from "#lib/approve-run.js";
   import type { Schema } from "#lib/data/api.js";
   import type { PullRequestItem } from "#lib/data/wire.js";
@@ -53,7 +53,7 @@ say.
   import { lineRefOf } from "./line-ref.js";
   import { type ExpiringAccessToken, expiryWords } from "./access-tokens.js";
   import { type SecretAlert, SECRET_WORKS } from "#lib/data/secret-alerts.js";
-  import type { ForgeNotification } from "#lib/forge-notifications.js";
+  import type { ForgeNotification } from "#lib/data/forge-notifications.js";
   import type { OfflineRunner } from "./offline-runners.js";
   import type { PushMirror, PushMirrorSyncResult } from "./push-mirrors.js";
   import type { VulnerabilityReport } from "#lib/data/vulnerability-reports.js";

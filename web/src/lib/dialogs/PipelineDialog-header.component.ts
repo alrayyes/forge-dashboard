@@ -3,8 +3,8 @@ import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { mockFeed } from '../../../.storybook/mock-feed';
 import { checkFeed } from '../check-feed';
+import type { Check } from '../data/pipeline-checks';
 import { branchPill, branchPillModel } from '../main-branches';
-import type { Check } from '../pipeline-checks';
 import { dialogAxe } from './dialog-axe';
 import PipelineDialog, { type PipelineTarget } from './PipelineDialog.svelte';
 

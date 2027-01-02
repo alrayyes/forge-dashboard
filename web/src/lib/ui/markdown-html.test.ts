@@ -9,7 +9,7 @@ import { renderMarkdown } from './markdown';
 // elements renders; every tag is rebuilt from the parse, so none of the
 // author's HTML source reaches the output.
 const dependabot = readFileSync(
-  new URL('./fixtures/dependabot-body.txt', import.meta.url),
+  new URL('../fixtures/dependabot-body.txt', import.meta.url),
   'utf8',
 );
 

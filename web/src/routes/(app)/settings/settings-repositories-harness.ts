@@ -3,7 +3,7 @@
 // test routed as the dashboard.
 import { afterEach, beforeEach, vi } from 'vitest';
 
-export { dashboardBody, forgeHealth } from '../../../lib/dashboard-mock';
+export { dashboardBody, forgeHealth } from '../../../lib/data/dashboard-mock';
 
 import { settleDashboardRead } from '../../../lib/data/dashboard-read.svelte.js';
 import {

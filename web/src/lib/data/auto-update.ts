@@ -1,7 +1,7 @@
 // What the page says about a pull request's automatic branch update. The server
 // works out the state (components.schemas.AutoUpdate); nothing here decides it.
 
-import type { Retyped, Schema } from './data/api.js';
+import type { Retyped, Schema } from './api.js';
 
 // Any code is taken: the page only shows the reason.
 export type AutoUpdate = Omit<Schema<'AutoUpdate'>, 'unavailable'> &

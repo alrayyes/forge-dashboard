@@ -1,6 +1,6 @@
 // The parts of a mocked dashboard that component tests share.
-import { dashboardBody as partialDashboard } from '../../../tests/dashboard-body-helper';
-import table from '../../../tests/generated/forge-capabilities.json';
+import { dashboardBody as partialDashboard } from '../../../../tests/dashboard-body-helper';
+import table from '../../../../tests/generated/forge-capabilities.json';
 import { fullDashboard } from './pull-dashboard-fixture';
 
 // One forge's entry, as tests/forge-health-helper.ts builds it. That helper

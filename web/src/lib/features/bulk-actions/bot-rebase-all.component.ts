@@ -14,6 +14,7 @@ import {
   outputFor,
 } from '../../../../../tests/allowed-actions-stand-in';
 import capabilities from '../../../../../tests/generated/forge-capabilities.json';
+import { fullDashboard } from '../../data/pull-dashboard-fixture';
 import {
   AxeBuilder,
   expect,
@@ -23,7 +24,6 @@ import {
   type Route,
   test,
 } from '../../page/pipeline-run-output-harness';
-import { fullDashboard } from '../../pull-dashboard-fixture';
 
 // `forge-health-helper` imports Playwright, so the entry is built here.
 const forgeHealth = (forge: 'github' | 'forgejo') => ({
