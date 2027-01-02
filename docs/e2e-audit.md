@@ -963,6 +963,11 @@ One ticket per group, each doing moves with its own mutation proof:
   requests page. The app's header and footer are no longer around the page, so
   the axe runs scan the page alone. The malformed colour its mock needs is now
   the one entry it has in `tests/mock-spec-component-baseline.json`.
+- The move of `one-solid-per-row`: the spec is deleted whole (20.978 seconds
+  recorded in e2e). It only ever asked a mocked server, so its tests are in
+  `web/src/lib/one-solid.component.ts`, which mounts the real Pull requests and
+  Bots pages with the app's styles. The app's header is no longer around the
+  page, so axe no longer reads it here.
 
 ## Mocks match the spec
 
