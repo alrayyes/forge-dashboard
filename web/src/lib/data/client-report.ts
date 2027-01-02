@@ -4,8 +4,8 @@
 // session. The text goes through client-error.ts's scrub, and the server
 // masks it again.
 
+import type { Schema } from './api';
 import { clientErrorCause, scrubText } from './client-error';
-import type { Schema } from './data/api';
 
 const MAX_REPORTS_PER_SESSION = 5;
 const COUNT_KEY = 'fd.clientReports';

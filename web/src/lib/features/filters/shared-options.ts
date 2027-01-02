@@ -4,8 +4,8 @@
 import { effectiveForge } from '#lib/data/pill-groups.js';
 import type { SharedFilterState } from '#lib/data/shared-filter-state.js';
 import { type PickKey, savePick } from '#lib/shared-picks.js';
+import { keptRows } from '../../data/kept-snapshot.js';
 import { canMarkRows } from '../../forges.js';
-import { keptRows } from '../../kept-snapshot.js';
 import { keepFocusInBar, populateEvery, showSharedAge } from './bar-dom.js';
 import {
   ageRanges,

@@ -24,7 +24,7 @@ the live control and what it knows of each forge's health.
   import type { CausedForges } from "#lib/live-control.js";
   import InfoButton from "#lib/ui/InfoButton.svelte";
   import type { SourceTarget } from "#lib/dialogs/index.js";
-  import { pollWhileVisible } from "#lib/poll-while-visible.js";
+  import { pollWhileVisible } from "#lib/data/poll-while-visible.js";
   import ReadFailureAlert from "#lib/ReadFailureAlert.svelte";
   import SectionHeader from "#lib/SectionHeader.svelte";
   import { ago, formatDateTime, tickingNow } from "#lib/time.svelte.js";

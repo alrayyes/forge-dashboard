@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { dashboardReadFailureMessage } from '../../dashboard-read-error.js';
+import { dashboardReadFailureMessage } from '../../data/dashboard-read-error.js';
 import { createReadFailed } from './read-failed.js';
 
 function setup(step: { restart: boolean; gaveUp: boolean }) {

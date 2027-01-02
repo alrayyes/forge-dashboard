@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { resetDashboardRead } from '#lib/dashboard-read.svelte.js';
-import { firstRefresh } from '#lib/first-refresh.svelte.js';
+import { firstRefresh } from '#lib/data/first-refresh.svelte.js';
 import Layout from './+layout.svelte';
 import Branches from './+page.svelte';
 

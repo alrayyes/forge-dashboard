@@ -1,12 +1,12 @@
 import {
   reloadForStaleDeploy,
   startChunkReloadGuard,
-} from './lib/chunk-reload-browser';
-import { recordClientError } from './lib/client-error';
+} from './lib/data/chunk-reload-browser';
+import { recordClientError } from './lib/data/client-error';
 import {
   reportClientException,
   startClientReporting,
-} from './lib/client-report-browser';
+} from './lib/data/client-report-browser';
 
 // SvelteKit calls this once when the app starts in the browser.
 export function init() {

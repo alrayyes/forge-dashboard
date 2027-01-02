@@ -1,7 +1,7 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
   import { expect, userEvent, waitFor } from "storybook/test";
-  import { firstRefresh } from "./first-refresh.svelte.js";
+  import { firstRefresh } from "./data/first-refresh.svelte.js";
   import FirstRefreshStatus from "./FirstRefreshStatus.svelte";
 
   const { Story } = defineMeta({

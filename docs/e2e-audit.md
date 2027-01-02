@@ -81,7 +81,7 @@ run, and the change was reverted.
 
 | Spec                    | Lower test                               | Mutation                                                     | Result      |
 | ----------------------- | ---------------------------------------- | ------------------------------------------------------------ | ----------- |
-| `first-refresh-loading` | `web/src/lib/first-refresh.test.ts`      | `firstRefreshLoading` returns false before the first settle  | 1 fail, red |
+| `first-refresh-loading` | `web/src/lib/data/first-refresh.test.ts` | `firstRefreshLoading` returns false before the first settle  | 1 fail, red |
 | `rerun-all`             | `web/src/lib/rerun-all.test.ts`          | `showRerunAll` returns false while busy                      | 2 fail, red |
 | `cancel-run`            | `web/src/lib/dialogs/cancel-run.test.ts` | `cancelText` bare label changed                              | 1 fail, red |
 | `settings-groups`       | `web/src/lib/settings-groups.test.ts`    | `groupFromHash` fallback returns an anchor and the direct id | 1 fail, red |
@@ -914,6 +914,12 @@ One ticket per group, each doing moves with its own mutation proof:
   tests are `web/src/lib/page/dashboard-refresh-queue-focus.component.ts`,
   on the harness of `pipeline-run-output-harness.ts`, with what they share
   in `moved-spec-server.ts`. The app's header is no longer around the page.
+- The move of `stopped-blocked-reason`: the spec is deleted whole (11.468
+  seconds recorded in e2e). It only ever asked a mocked server, so its
+  tests are
+  `web/src/lib/page/dashboard-stopped-blocked-reason.component.ts`, on the
+  harness of `pipeline-run-output-harness.ts`, with what they share in
+  `moved-spec-server.ts`. The app's header is no longer around the page.
 - The move of `auto-merge-busy-retry`: the spec is deleted whole (3.421
   seconds recorded in e2e). It only ever asked a mocked server, so its tests
   are `web/src/lib/page/dashboard-auto-merge-busy-retry.component.ts`, on

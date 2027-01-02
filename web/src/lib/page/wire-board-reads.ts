@@ -7,8 +7,11 @@
 
 import { createBoardReads } from '#lib/board-reads.js';
 import { checkFeed, type FeedSource } from '#lib/check-feed.js';
-import type { createConnection } from '#lib/connection.svelte.js';
+import type { createConnection } from '#lib/data/connection.svelte.js';
 import type { DashboardStore } from '#lib/data/dashboard-store.svelte.js';
+import { settleFirstRefresh } from '#lib/data/first-refresh.svelte.js';
+import { keptSnapshot } from '#lib/data/kept-snapshot.svelte.js';
+import { checkServiceStatus } from '#lib/data/service-status.svelte.js';
 import { goToSignIn } from '#lib/data/sign-in.js';
 import type { createSnapshotPage } from '#lib/data/snapshot-page.js';
 import type {
@@ -23,11 +26,8 @@ import {
 } from '#lib/features/forge-health/index.js';
 import { setDrafts } from '#lib/filter-wiring.js';
 import * as Filters from '#lib/filters.js';
-import { settleFirstRefresh } from '#lib/first-refresh.svelte.js';
 import { forgeNotices } from '#lib/forge-notices.svelte.js';
-import { keptSnapshot } from '#lib/kept-snapshot.svelte.js';
 import { releasePackages } from '#lib/release-packages.svelte.js';
-import { checkServiceStatus } from '#lib/service-status.svelte.js';
 
 export type BoardReadsPage = {
   // Read once, when this is called: the page has made them already.

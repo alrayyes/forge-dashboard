@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { loadFailureText } from './data/load-failure-text.js';
 import {
   forgeLabelOf,
   registerForgeCapabilities,
@@ -11,7 +12,6 @@ import {
   hasDetails,
   sharedNoteOf,
 } from './live-details.js';
-import { loadFailureText } from './load-failure-text.js';
 
 // Other files in the same bun process can leave forges registered; start and
 // leave every test with none (#8427).

@@ -3,7 +3,7 @@
 // hidden tab from a merely unfocused one) and Chrome's Page Lifecycle guide
 // (the hidden transition is the last reliable event, so it is where the "gone"
 // report is sent, with keepalive so it survives the page going away).
-import type { Schema } from './data/api.js';
+import type { Schema } from './api.js';
 import { createPresence, type PresenceTimings } from './presence';
 
 // Sent on the page's own timed reads, so a hidden or unattended tab that keeps

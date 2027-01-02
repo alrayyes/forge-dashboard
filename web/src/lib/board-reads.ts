@@ -3,7 +3,7 @@
 // a snapshot changes on the page stays with the page's own handler.
 
 import { createDashboardFeed, type FeedPage } from './data/dashboard-feed.js';
-import { keptRows } from './kept-snapshot.js';
+import { keptRows } from './data/kept-snapshot.js';
 import { releasesState } from './releases-state.svelte.js';
 import { isPending, markPending } from './ui/dom.js';
 

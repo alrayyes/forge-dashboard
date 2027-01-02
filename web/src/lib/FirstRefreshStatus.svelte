@@ -2,8 +2,8 @@
   import {
     type FirstRefreshSubject,
     firstRefreshStatus,
-  } from "#lib/first-refresh.js";
-  import { firstRefresh } from "#lib/first-refresh.svelte.js";
+  } from "#lib/data/first-refresh.js";
+  import { firstRefresh } from "#lib/data/first-refresh.svelte.js";
 
   // The one polite status line for the first refresh (#1672). It stays in the
   // page and only its text changes, so a screen reader hears "loading" once
