@@ -238,6 +238,7 @@ row-slot-table.spec.ts,14.481,3,2,A,,4.8
 row-status-grammar.spec.ts,6.493,10,8,A,,1.3
 run-workflow.spec.ts,4.2,1,1,A,web/src/lib/run-workflow.test.ts,0.0
 safe-areas.spec.ts,3.263,3,3,A,,0.0
+scheduled-runs-rows.spec.ts,,1,1,A,web/src/lib/features/scheduled-runs/scheduled-runs.test.ts,0.0
 search-box-clear.spec.ts,19.933,6,5,A,web/src/lib/help/search.test.ts,3.3
 search-row-order.spec.ts,41.876,5,5,A,web/src/lib/help/search.test.ts,0.0
 section-header.spec.ts,16.201,4,3,A,,4.1
