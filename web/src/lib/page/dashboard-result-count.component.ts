@@ -1,9 +1,17 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { toggleLabels } from './label-filter-helper';
-import { test } from './server-fixture';
+import { fullIssue } from '../../../../tests/full-rows-helper';
+import { beforeOpening, board, forgeHealth } from './moved-spec-server';
+import {
+  AxeBuilder,
+  expect,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+
+// Moved whole from tests/result-count.spec.ts (#5931): the real Pull requests
+// and Issues pages are mounted over a stand-in server.
+
+test.beforeEach(({ page }) => beforeOpening(page));
 
 // The row count on a list page is a result total, so the number is set in the
 // main ink at 20px semibold and the rest of the line stays secondary (#3867).
@@ -24,19 +32,21 @@ const pr = (number: number, label: string) => ({
   createdAt: NOW,
   updatedAt: NOW,
   mergeStatus: 'mergeable',
+  behind: false,
 });
 
-const issue = (number: number) => ({
-  forge: 'github',
-  repo: 'acme/app',
-  number,
-  title: `Issue ${number}`,
-  url: `https://example.com/issues/${number}`,
-  author: 'ryan',
-  labels: [],
-  createdAt: NOW,
-  updatedAt: NOW,
-});
+const issue = (number: number) =>
+  fullIssue({
+    forge: 'github',
+    repo: 'acme/app',
+    number,
+    title: `Issue ${number}`,
+    url: `https://example.com/issues/${number}`,
+    author: 'ryan',
+    labels: [],
+    createdAt: NOW,
+    updatedAt: NOW,
+  });
 
 const PRS = [pr(1, 'bug'), pr(2, 'bug'), pr(3, 'docs'), pr(4, 'docs')];
 const ISSUES = [issue(1), issue(2), issue(3)];
@@ -50,7 +60,7 @@ async function open(page: Page, url: string) {
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify(
-        dashboardBody({
+        board({
           generatedAt: NOW,
           forges: [forgeHealth('github')],
           pullRequests: PRS,
@@ -63,6 +73,20 @@ async function open(page: Page, url: string) {
     }),
   );
   await page.goto(url);
+}
+
+// toggleLabels of tests/label-filter-helper.ts, whose own wait for the button
+// is Playwright's.
+async function toggleLabels(page: Page, ...names: string[]) {
+  const button = page.locator('#shared-label-filter-button').first();
+  await expect(button).toBeVisible();
+  await button.click();
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
+  const panel = page.locator('#shared-label-filter-panel').first();
+  for (const name of names)
+    await panel.getByRole('checkbox', { name, exact: true }).click();
+  await button.click();
+  await expect(button).toHaveAttribute('aria-expanded', 'false');
 }
 
 function lum([r, g, b]: number[]) {
