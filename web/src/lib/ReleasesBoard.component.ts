@@ -12,9 +12,9 @@ import {
   registerForgeCapabilities,
   resetForgeCapabilities,
 } from './data/forges';
+import { body, json, LIST, release, WAITING } from './data/releases-fixture';
 import { relativeTime } from './features/rows/index.js';
 import { releasePackages } from './release-packages.svelte';
-import { body, json, LIST, release, WAITING } from './releases-fixture';
 import { releasesState, waitingListed } from './releases-state.svelte';
 import { defaultFilters } from './releases-view';
 

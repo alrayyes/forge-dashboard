@@ -2,7 +2,7 @@
   // The chips for what is filtered, on a phone (#828): the controls are in the
   // Filters sheet there, so each chip names one filter and removes it.
   import type { Attachment } from "svelte/attachments";
-  import { avatarSrc } from "#lib/avatar.js";
+  import { avatarSrc } from "#lib/ui/avatar.js";
   import { type PickChoice, pickImageNode } from "#lib/label-filter.js";
   import { uniqueKeys } from "#lib/ui/unique-keys.js";
   import type { FilterChip } from "./active-filters.js";

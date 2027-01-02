@@ -13,8 +13,8 @@
 
 import { BackendStatusError } from '#lib/data/dashboard-read-error.js';
 import { firstRefreshPending } from '#lib/data/first-refresh.js';
+import type { LockInfo } from '#lib/data/lock-info.js';
 import type { ServicePhase } from '#lib/data/service-status.js';
-import type { LockInfo } from '#lib/lock-info.js';
 
 export const UPDATING_MESSAGE = 'Updating. Back in a moment.';
 export const STARTING_MESSAGE = 'Starting up. Back in a moment.';

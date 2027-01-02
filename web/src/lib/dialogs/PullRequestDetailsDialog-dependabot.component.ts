@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cdp, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import { detailsCache } from '../data/details-cache';
 import {
   registerForgeCapabilities,
   resetForgeCapabilities,
 } from '../data/forges';
-import { detailsCache } from '../details-cache';
 import BODY from '../fixtures/dependabot-body.txt?raw';
 import { dialogAxe } from './dialog-axe';
 import PullRequestDetailsDialog, {

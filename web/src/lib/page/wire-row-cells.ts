@@ -7,7 +7,7 @@
 
 import type { ClosingIssue } from '#lib/closing-issues.js';
 import { datedBy } from '#lib/data/activity.js';
-import { detailsPrefetcher } from '#lib/details-cache.js';
+import { detailsPrefetcher } from '#lib/data/details-cache.js';
 import {
   createFooterButtons,
   createRowCells,

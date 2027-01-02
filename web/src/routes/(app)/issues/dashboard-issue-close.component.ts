@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { cdp, page, userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-svelte';
-import { settled } from '#lib/animations-settled.js';
 import { resetForgeCapabilities } from '#lib/data/forges.js';
 import { teachShippedForges } from '#lib/data/forges-fixture.js';
 import { dialogAxe } from '#lib/dialogs/dialog-axe.js';
+import { settled } from '#lib/ui/animations-settled.js';
 import { actionError } from '../../../../../tests/action-error-helper';
 import { dashboardBody } from '../../../../../tests/dashboard-body-helper';
 import { issueDetailsBody } from '../../../../../tests/details-body-helper';

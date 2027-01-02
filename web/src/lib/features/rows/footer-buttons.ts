@@ -10,7 +10,7 @@ import type {
   DependabotOffer,
   MergeOffer,
   UpdateBranchOffer,
-} from '#lib/offers.js';
+} from '#lib/data/offers.js';
 import UpdateBranchButton from '#lib/ui/UpdateBranchButton.svelte';
 import CloseButton from './CloseButton.svelte';
 import DependabotButton from './DependabotButton.svelte';

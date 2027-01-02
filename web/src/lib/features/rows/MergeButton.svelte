@@ -10,8 +10,11 @@ a node of its own, from the same offer.
 -->
 <script lang="ts">
   import LockedReason from "#lib/ui/LockedReason.svelte";
-  import { CANCEL_HINT_KEYBOARD, CANCEL_HINT_TOUCH } from "#lib/cancel-hint.js";
-  import type { MergeOffer } from "#lib/offers.js";
+  import {
+    CANCEL_HINT_KEYBOARD,
+    CANCEL_HINT_TOUCH,
+  } from "#lib/data/cancel-hint.js";
+  import type { MergeOffer } from "#lib/data/offers.js";
   let { offer }: { offer: MergeOffer } = $props();
 
   const reasonId = $props.id();

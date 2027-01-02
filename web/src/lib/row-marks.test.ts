@@ -4,7 +4,7 @@ import {
   deploymentMarkLabel,
   scheduledMark,
 } from '#lib/features/main-branches/index.js';
-import type { ForgeNotification } from './forge-notifications.js';
+import type { ForgeNotification } from './data/forge-notifications.js';
 import { noticeMarkLabel } from './row-marks.js';
 
 const notice = (

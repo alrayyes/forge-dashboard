@@ -1,7 +1,8 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { factsOf } from './check-facts-fixture';
 import { foldBranch } from './check-fold';
+import { factsOf } from './data/check-facts-fixture';
+import type { Check } from './data/pipeline-checks';
 import {
   branchKey,
   countMainBranches,
@@ -10,7 +11,6 @@ import {
   withLiveJobs,
   withSnapshotRuns,
 } from './main-branches';
-import type { Check } from './pipeline-checks';
 
 function jobs(...states: string[]): Check[] {
   return states.map((state, i) => ({

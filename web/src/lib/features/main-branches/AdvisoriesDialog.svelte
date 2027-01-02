@@ -60,8 +60,8 @@
     type VulnerabilityReport,
   } from "#lib/data/vulnerability-reports.js";
   import LoadFailureActions from "#lib/LoadFailureActions.svelte";
-  import { highlightCode } from "#lib/highlight-dom.js";
-  import { renderMarkdown } from "#lib/markdown.js";
+  import { highlightCode } from "#lib/ui/highlight-dom.js";
+  import { renderMarkdown } from "#lib/ui/markdown.js";
   import {
     type Advisories,
     advisoryPill,

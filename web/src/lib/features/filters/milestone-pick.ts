@@ -8,7 +8,7 @@ import {
   type PickFilterConfig,
   parsePick,
 } from '../../label-filter.js';
-import { labelKey } from '../../label-name.js';
+import { labelKey } from '../../ui/label-name.js';
 
 // The pick for an issue that is in no milestone. Every milestone is saved as
 // `t:` and its title, so a milestone titled "none" cannot be mistaken for it.

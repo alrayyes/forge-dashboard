@@ -95,7 +95,7 @@ describe('a container tag that spans blank lines', () => {
 
   test('the real Dependabot commands section keeps its text inside', async () => {
     const dependabot = readFileSync(
-      new URL('./fixtures/dependabot-body.txt', import.meta.url),
+      new URL('../fixtures/dependabot-body.txt', import.meta.url),
       'utf8',
     );
     const html = await renderMarkdown(dependabot);

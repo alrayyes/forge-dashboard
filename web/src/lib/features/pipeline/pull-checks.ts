@@ -3,12 +3,12 @@ import { copyButton } from '#lib/copy-details.js';
 import { findAction } from '#lib/data/allowed-actions.js';
 import { rerunBlockedLock } from '#lib/data/forge-lock.js';
 import { forgeLabelOf } from '#lib/data/forges.js';
+import type { LockInfo } from '#lib/data/lock-info.js';
+import { type Check, rerunnableCounts } from '#lib/data/pipeline-checks.js';
 import { DIALOG_ID_SCOPE, domSafeId, prKey } from '#lib/data/pull-key.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
 import type { PipelineDialog } from '#lib/dialogs/index.js';
 import { dialogActionsKey, LockRedraw } from '#lib/dialogs/index.js';
-import type { LockInfo } from '#lib/lock-info.js';
-import { type Check, rerunnableCounts } from '#lib/pipeline-checks.js';
 import { pipelineTarget } from '#lib/pipeline-target.js';
 import {
   foldPullRequest,
@@ -16,10 +16,10 @@ import {
   parseRunAwaitingApproval,
   snapshotOf,
 } from '#lib/pr-fold.js';
-import { repoUrlOf } from '#lib/repo-url.js';
 import type { RerunState } from '#lib/rerun-state.js';
 import type { CiPillModel } from '#lib/ui/ci-pill-model.js';
 import { buttonEl, el, isPending, markPending } from '#lib/ui/dom.js';
+import { repoUrlOf } from '#lib/ui/repo-url.js';
 import type { createRowFolds } from './row-folds.js';
 
 // What only the pull request board knows.

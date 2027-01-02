@@ -21,7 +21,6 @@
 // is replaced where it stands. A refresh the user asked for is never held, and
 // a snapshot that changes nothing renders nothing.
 
-import { restateRecovered } from '../earlier-data';
 import {
   diffItems,
   type FilterableItem,
@@ -29,6 +28,7 @@ import {
   type ListDiff,
 } from '../filters';
 import { choicesChange, landShown, shownList } from '../shown-list';
+import { restateRecovered } from './earlier-data';
 import { type KeyChange, keyChange } from './key-change';
 
 export type Row = FilterableItem & {

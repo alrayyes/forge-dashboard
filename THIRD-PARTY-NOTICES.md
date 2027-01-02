@@ -33,4 +33,4 @@ CC0. The trademarks they depict belong to their owners (Docker, Apache Maven,
 Rust, Red Hat, Dart, Anaconda, the R Foundation and the others), and each logo
 appears only to name that package registry. They are in:
 
-- `web/src/lib/package-marks.ts`
+- `web/src/lib/ui/package-marks.ts`

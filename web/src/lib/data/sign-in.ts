@@ -1,6 +1,6 @@
 import { clearNavCountsHint } from '../nav-counts-hint';
-import { allowLeaving } from '../settings-leave';
 import { keptSnapshot } from './kept-snapshot.svelte';
+import { allowLeaving } from './settings-leave';
 
 // Going to the sign-in page and coming back from it. Where to return travels as
 // ?next=, which anyone can write into a link, so it is only ever rebuilt from a

@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { defaultSpecFile, loadSpec } from '../tests/mock-spec/spec-file';
 import { SpecValidator } from '../tests/mock-spec/spec-validator';
-import { rowState } from '../web/src/lib/row-state';
+import { rowState } from '../web/src/lib/data/row-state';
 import {
   CONFLICT_UNCONFIRMED,
   dashboardWith,

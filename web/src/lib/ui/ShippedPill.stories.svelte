@@ -1,7 +1,7 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
   import { expect, within } from "storybook/test";
-  import { shippedModel } from "../shipped-in.js";
+  import { shippedModel } from "./shipped-in.js";
   import ShippedPill from "./ShippedPill.svelte";
 
   // The stylesheet's dark tokens hang on the root's data-theme.

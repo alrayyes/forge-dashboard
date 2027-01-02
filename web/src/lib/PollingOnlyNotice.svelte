@@ -1,6 +1,6 @@
 <script lang="ts">
   import FilterPill from "./FilterPill.svelte";
-  import { pollingOnlyNotice } from "./polling-only.js";
+  import { pollingOnlyNotice } from "./data/polling-only.js";
 
   // The amber notice Settings, Repositories and Branches share (#4028): how
   // many repos refresh on a schedule instead of instantly, with a pill that

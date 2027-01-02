@@ -66,7 +66,7 @@ vi.mock('#lib/features/rows/index.js', () => ({
   oneLineList: () => 'one-line',
 }));
 
-vi.mock('#lib/details-cache.js', () => ({
+vi.mock('#lib/data/details-cache.js', () => ({
   detailsCache: {
     delete: (key: unknown) => {
       made.deleted.push(key);

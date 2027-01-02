@@ -2,9 +2,9 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { rowState } from '#lib/data/row-state.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
 import { CI_LABELS } from '#lib/features/rows/index.js';
-import { rowState } from '#lib/row-state.js';
 import { ciPillModel } from '#lib/ui/ci-pill-model.js';
 import { mergeWaitChip, STILL_WAITING } from '#lib/wait-chip.js';
 import { replacementsFor, resolveSlug, USER_DOCS } from './docs-list';

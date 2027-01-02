@@ -18,7 +18,7 @@ import {
 } from '../../../../tests/details-body-helper';
 import capabilities from '../../../../tests/generated/forge-capabilities.json';
 import { settle as settlePage } from '../../../../tests/settle-helper';
-import { body as releasesBody } from '../releases-fixture';
+import { body as releasesBody } from '../data/releases-fixture';
 import {
   AxeBuilder,
   expect,

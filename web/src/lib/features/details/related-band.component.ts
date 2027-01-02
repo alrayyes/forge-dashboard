@@ -10,8 +10,8 @@ import {
   type PillCiRenderer,
 } from '#lib/linked-pull-requests.js';
 import { type MentionedIssue, mentionFold } from '#lib/mentioned-issues.js';
-import { relatedBandData } from '#lib/related-band.js';
 import { ciPillModel } from '#lib/ui/ci-pill-model.js';
+import { relatedBandData } from '#lib/ui/related-band.js';
 import { RelatedBand } from './index.js';
 
 // The band is drawn again while its dialog is open. Unlike a list row, which

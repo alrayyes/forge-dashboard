@@ -12,8 +12,8 @@ track. It has its own address to bookmark.
 - **Run workflow** on a **Missed** or **No runs yet** row you can
   [run by hand](run-a-workflow-by-hand.md), beside any rerun.
 - **Rerun failed checks** on a failed run the forge can rerun.
-- **Open run** on any row with a last run, missed and turned off ones too, or
-  **Open workflow** when there's no run to open.
+- **Open workflow** where there's no run, or on a missed or turned-off row. The
+  pill's panel links to the run; only **Not known** rows have **Open run**.
 
 The schedule reads in words, such as "Every day at 03:00 UTC". One with no
 plain wording stays as written, with its time zone. Three or more read as a
@@ -45,8 +45,7 @@ rerun ends the streak. While the row shows a newer run, rerun the older failure
 from [Needs you](failed-scheduled-runs-under-needs-you.md).
 
 [Some runs can't be rerun](failed-scheduled-runs-under-needs-you.md). Their row
-says why, and its button is **Open run**, also once a press finds that your
-connection may not rerun.
+says why, also once a press finds that your connection may not rerun.
 
 ## Sort, filter and search
 

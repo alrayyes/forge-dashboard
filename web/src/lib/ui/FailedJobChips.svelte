@@ -8,7 +8,7 @@ carries no visible label. Each chip's visible text leads its name, and a hidden
 the only cue (WCAG 1.4.1). The caller decides what opening does.
 -->
 <script lang="ts">
-  import type { Range } from "#lib/search-marks.js";
+  import type { Range } from "#lib/ui/search-marks.js";
   import CheckGlyphs from "./CheckGlyphs.svelte";
   import { failedJobChips } from "./failed-job-chips.js";
   import Marked from "./Marked.svelte";

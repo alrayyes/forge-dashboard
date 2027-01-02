@@ -9,7 +9,7 @@ import type { Schema } from '../../lib/data/api.js';
 import { resetDashboardRead } from '../../lib/data/dashboard-read.svelte.js';
 import { firstRefresh } from '../../lib/data/first-refresh.svelte.js';
 import { resetForgeCapabilities } from '../../lib/data/forges';
-import { resetLeave } from '../../lib/settings-leave.js';
+import { resetLeave } from '../../lib/data/settings-leave.js';
 import FIXTURE from '../../lib/settings-page.fixture.json';
 import Layout from './+layout.svelte';
 import Settings from './settings/+page.svelte';

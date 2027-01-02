@@ -4,8 +4,8 @@ import { render } from 'vitest-browser-svelte';
 import generated from '../../../../../tests/generated/forge-capabilities.json';
 import { resetForgeCapabilities } from '../../../lib/data/forges';
 import { teachShippedForges } from '../../../lib/data/forges-fixture';
+import { body as releasesBody } from '../../../lib/data/releases-fixture';
 import { releasePackages } from '../../../lib/release-packages.svelte.ts';
-import { body as releasesBody } from '../../../lib/releases-fixture';
 import Releases from './+page.svelte';
 
 // A package published while the Releases page is open shows its pill without a

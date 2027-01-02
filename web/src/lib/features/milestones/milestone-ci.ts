@@ -1,8 +1,8 @@
 import { checkSegments } from '../../check-counts.js';
-import { CI_LABELS, CI_SLOT_GLYPHS, SEGMENTED_CI } from '../../ci-words.js';
 import { effectiveCi } from '../../effective-ci.js';
 import type { LinkedPullRequest, PillCi } from '../../linked-pull-requests.js';
 import { ciPillModel } from '../../ui/ci-pill-model.js';
+import { CI_LABELS, CI_SLOT_GLYPHS, SEGMENTED_CI } from '../../ui/ci-words.js';
 
 /**
  * The pipeline on the pill of a pull request that will close an issue, in the

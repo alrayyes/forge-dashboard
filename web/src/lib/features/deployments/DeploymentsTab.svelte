@@ -59,6 +59,7 @@ rows; the page owns the filters' saved copy, the live control and the read.
     versionOf,
     whenOf,
   } from "./deployments.js";
+  import { httpHref } from "#lib/main-branches.js";
   import { deploymentRunTarget } from "./deployment-run-checks.js";
   import type { RunTarget } from "#lib/run-checks-source.js";
   import { heldRunOf, refusalOf } from "./row-approval.js";
@@ -403,6 +404,8 @@ rows; the page owns the filters' saved copy, the live control and the read.
           {const done = $derived(isApproved(row))}
           {const refusal = $derived(refusalOf(row))}
           {const flow = $derived(approvals.flowOf(row))}
+          {const open = $derived(checksOpener(row))}
+          {const inDialog = $derived(Boolean(open && httpHref(run ?? "")))}
           <li class="mb-row">
             <div class="mb-top">
               <span class="mb-name">
@@ -525,7 +528,7 @@ rows; the page owns the filters' saved copy, the live control and the read.
             <div class="ci-slot mb-status">
               <CiPill
                 model={done ? APPROVED_PILL : pillOf(row.state)}
-                onopen={checksOpener(row)}
+                onopen={open}
               />
             </div>
             <div class="dep-act">
@@ -541,7 +544,8 @@ rows; the page owns the filters' saved copy, the live control and the read.
                     {row.environment} in {row.fullName}
                   </span>
                 </button>
-              {:else}
+              {:else if !inDialog}
+                <!-- The pill's dialog links to the run, so the row need not. -->
                 <a
                   class="row-action row-action-outlined"
                   href={run ?? row.historyUrl ?? row.repoUrl}

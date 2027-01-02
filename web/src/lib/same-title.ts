@@ -2,10 +2,10 @@
 // decides how the list lays rows out, as stacks.ts does for stacked pull
 // requests.
 
+import type { MergeOffer } from './data/offers';
+import type { Entry } from './data/stacks';
 import { effectiveCi, type SnapshotCi } from './effective-ci';
 import { effectiveCiOf, type Keyed } from './live-folds';
-import type { MergeOffer } from './offers';
-import type { Entry } from './stacks';
 import type { CiPillModel } from './ui/ci-pill-model';
 
 export type TitledItem = {

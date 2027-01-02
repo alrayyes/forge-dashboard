@@ -4,6 +4,7 @@
 
 import { flushSync, mount } from 'svelte';
 import { findAction } from '#lib/data/allowed-actions.js';
+import type { MergeOffer } from '#lib/data/offers.js';
 import { prKey } from '#lib/data/pull-key.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
 import {
@@ -11,7 +12,6 @@ import {
   type MergeOutcome,
   MergeSameDialog,
 } from '#lib/features/actions/index.js';
-import type { MergeOffer } from '#lib/offers.js';
 import { mergeBlocker } from '#lib/same-title.js';
 
 export type MergeSamePage = {

@@ -3,8 +3,8 @@
 // asks. Every effect comes in through `deps`, so this holds the order and the
 // rules and none of the page's state.
 
-import { settleCancelledIn } from '../cancelled-bot-rebase';
 import { findAction } from './allowed-actions';
+import { settleCancelledIn } from './cancelled-bot-rebase';
 import type { SnapshotPage } from './dashboard-store.svelte';
 import { firstRefreshPending } from './first-refresh';
 import { liveFacts } from './forge-starting';

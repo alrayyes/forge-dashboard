@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import { renderMarkdown } from '../../markdown.js';
+import { renderMarkdown } from '../../ui/markdown.js';
 import AdvisoriesDialog from './AdvisoriesDialog.svelte';
 
 // An open advisory follows a description that a list refresh adds or changes.
 // https://github.com/alrayyes/forge-dashboard/issues/9189
 
-vi.mock('../../markdown.js', async (original) => {
-  const real = await original<typeof import('../../markdown.js')>();
+vi.mock('../../ui/markdown.js', async (original) => {
+  const real = await original<typeof import('../../ui/markdown.js')>();
   return { ...real, renderMarkdown: vi.fn(real.renderMarkdown) };
 });
 

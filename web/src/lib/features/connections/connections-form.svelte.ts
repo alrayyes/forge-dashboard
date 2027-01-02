@@ -4,9 +4,9 @@
 // way). It sits here, not on the page, because it names the forges (#6997).
 import { tick } from 'svelte';
 import type { Schema } from '#lib/data/api.js';
+import { exceptTyped } from '#lib/data/except-typed.js';
+import type { SettingsGroupId } from '#lib/data/settings-groups.js';
 import { goToSignIn } from '#lib/data/sign-in.js';
-import { exceptTyped } from '#lib/except-typed.js';
-import type { SettingsGroupId } from '#lib/settings-groups.js';
 import { skippedAvatarHosts } from './avatar-skipped.js';
 import { follow } from './disconnect.js';
 import type { SignInReturn } from './return.js';

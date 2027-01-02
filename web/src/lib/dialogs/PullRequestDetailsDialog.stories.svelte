@@ -7,7 +7,7 @@
     DetailsTarget,
     ItemTarget,
   } from "./PullRequestDetailsDialog.svelte";
-  import { detailsCache } from "../details-cache";
+  import { detailsCache } from "../data/details-cache";
   import PullRequestDetailsDialog from "./PullRequestDetailsDialog.svelte";
 
   const { Story } = defineMeta({

@@ -1,7 +1,7 @@
 import { forgeLabelOf } from '#lib/data/forges.js';
+import * as Stacks from '#lib/data/stacks.js';
 import { itemKey, repoKey } from '#lib/filters.js';
 import { groupSameTitle, type TitledItem } from '#lib/same-title.js';
-import * as Stacks from '#lib/stacks.js';
 
 // What the list holds, in the order it is drawn: rows and whole stacks, flat or
 // under group headings, and which page holds a row. `Stacks.pagesOf` does the
