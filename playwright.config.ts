@@ -95,7 +95,6 @@ const singleUserSpecs = [
   '**/filter-choices-held.spec.ts',
   '**/filter-choices-edges.spec.ts',
   '**/filter-every-control.spec.ts',
-  '**/forge-mark-rows.spec.ts',
   '**/forge-odd-ids.spec.ts',
   '**/filter-held-pick-note.spec.ts',
   '**/filter-hide-dependency-dashboard-restore.spec.ts',
