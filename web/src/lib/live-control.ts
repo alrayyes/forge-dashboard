@@ -1,5 +1,5 @@
 import type { Retyped, Schema } from './data/api.js';
-import { hasTimestamp } from './first-refresh.js';
+import { hasTimestamp } from './data/first-refresh.js';
 import { type ForgeCause, isOutage } from './forge-starting.js';
 import { forgeLabelOf } from './forges.js';
 import {

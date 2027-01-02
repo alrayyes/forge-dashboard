@@ -20,7 +20,7 @@
     settleDashboardRead,
     settleFailedRead,
   } from "#lib/dashboard-read.svelte.js";
-  import { dashboardReadFailureMessage } from "#lib/dashboard-read-error.js";
+  import { dashboardReadFailureMessage } from "#lib/data/dashboard-read-error.js";
   import {
     endNavCountsSession,
     navCounts,
@@ -33,7 +33,7 @@
     releasesLinkShown,
   } from "#lib/shell/nav-link-shown.js";
   import type { ServerCounts, TabCountDraw } from "#lib/nav-counts.svelte.js";
-  import { keptSnapshot } from "#lib/kept-snapshot.svelte.js";
+  import { keptSnapshot } from "#lib/data/kept-snapshot.svelte.js";
   import type { CountedPullRequest } from "#lib/nav-counts-live.js";
   import type { MainBranches } from "#lib/main-branches.js";
   import {
@@ -41,28 +41,31 @@
     headerTitle,
     viewTabName,
   } from "#lib/shell/nav-labels.js";
-  import { adviseReadIntervalMs } from "#lib/read-interval.js";
+  import { adviseReadIntervalMs } from "#lib/data/read-interval.js";
   import {
     BACKGROUND_READ_HEADER,
     startPresence,
-  } from "#lib/presence-browser.js";
+  } from "#lib/data/presence-browser.js";
   import NavPills from "#lib/shell/NavPills.svelte";
   import AccountMenu from "#lib/shell/AccountMenu.svelte";
   import NeedsYouLink from "#lib/shell/NeedsYouLink.svelte";
   import type { Identity } from "#lib/shell/account.js";
   import BottomNav from "#lib/shell/BottomNav.svelte";
   import { backClosesDialogs } from "#lib/ui/back-closes-dialog.js";
-  import { firstRefreshLoading } from "#lib/first-refresh.js";
+  import { firstRefreshLoading } from "#lib/data/first-refresh.js";
   import {
     firstRefresh,
     setFirstRefresh,
     settleFirstRefresh,
     startFirstRefreshWait,
-  } from "#lib/first-refresh.svelte.js";
+  } from "#lib/data/first-refresh.svelte.js";
   import { goToSignIn, signOut } from "#lib/data/sign-in.js";
   import { ErrorBanner } from "#lib/features/forge-health/index.js";
-  import { service, watchServiceStatus } from "#lib/service-status.svelte.js";
-  import { releasedRange, reloadMessage } from "#lib/service-status.js";
+  import {
+    service,
+    watchServiceStatus,
+  } from "#lib/data/service-status.svelte.js";
+  import { releasedRange, reloadMessage } from "#lib/data/service-status.js";
   import { WhatChanged } from "#lib/features/changelog/index.js";
   import {
     readPicture,

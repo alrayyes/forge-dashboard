@@ -4,7 +4,7 @@
   // icon. The page owns what pausing and refreshing do; this draws them.
   import { onMount } from "svelte";
   import type { Schema } from "#lib/data/api.js";
-  import { FRESH, isNotUpdating, type Freshness } from "#lib/freshness.js";
+  import { FRESH, isNotUpdating, type Freshness } from "#lib/data/freshness.js";
   import {
     liveStatus,
     lowBudgetText,

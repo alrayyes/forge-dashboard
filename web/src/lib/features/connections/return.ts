@@ -1,6 +1,6 @@
 // The way back to Settings after a sign-in or an install on a forge.
 
-import { type TabStorage, tabStorage } from '#lib/tab-storage.js';
+import { type TabStorage, tabStorage } from '#lib/data/tab-storage.js';
 import { parseSetupQuery, setupErrorMessage } from './setup.js';
 
 export type SignInReturn = {

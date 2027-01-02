@@ -13,8 +13,11 @@
   // every panel that offers a Retry, so each says and does the same. The
   // wording rule for Copy buttons holds: the visible word names what it copies.
   import { onMount, type Snippet } from "svelte";
-  import { appVersion } from "#lib/app-version.js";
-  import { type LoadFailure, loadFailureText } from "#lib/load-failure-text.js";
+  import { appVersion } from "#lib/data/app-version.js";
+  import {
+    type LoadFailure,
+    loadFailureText,
+  } from "#lib/data/load-failure-text.js";
 
   let {
     failure,

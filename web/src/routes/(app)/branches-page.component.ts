@@ -3,8 +3,11 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { cdp, page, userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { resetDashboardRead } from '#lib/dashboard-read.svelte.js';
+import {
+  firstRefresh,
+  setFirstRefresh,
+} from '#lib/data/first-refresh.svelte.js';
 import { flushPendingSave } from '#lib/filters.js';
-import { firstRefresh, setFirstRefresh } from '#lib/first-refresh.svelte.js';
 import { resetForgeCapabilities } from '#lib/forges.js';
 import { teachShippedForges } from '#lib/forges-fixture.js';
 import { checkLinkName } from '../../../../tests/check-link-name-helper';

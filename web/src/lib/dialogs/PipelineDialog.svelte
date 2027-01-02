@@ -173,7 +173,7 @@
   } from "#lib/dialogs/pipeline-live.js";
   import { readKeptChecks } from "#lib/dialogs/pipeline-kept.js";
   import { createRunOffer } from "#lib/dialogs/run-offer.svelte.js";
-  import { tabStorage } from "#lib/tab-storage.js";
+  import { tabStorage } from "#lib/data/tab-storage.js";
 
   let dialog: HTMLDialogElement;
   let target = $state.raw<AnyTarget | null>(null);

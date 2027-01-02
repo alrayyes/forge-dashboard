@@ -7,7 +7,7 @@ import { dashboardBody } from '../../../../tests/dashboard-body-helper';
 import generated from '../../../../tests/generated/forge-capabilities.json';
 import { resetDashboardRead } from '../../lib/dashboard-read.svelte.js';
 import type { Schema } from '../../lib/data/api.js';
-import { firstRefresh } from '../../lib/first-refresh.svelte.js';
+import { firstRefresh } from '../../lib/data/first-refresh.svelte.js';
 import { resetForgeCapabilities } from '../../lib/forges';
 import { resetLeave } from '../../lib/settings-leave.js';
 import FIXTURE from '../../lib/settings-page.fixture.json';

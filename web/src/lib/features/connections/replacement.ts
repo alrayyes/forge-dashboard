@@ -3,7 +3,7 @@
 // reads what the server says of an unfinished replacement and words it. The
 // requests are in replacement-api.ts.
 import type { Unchecked } from '#lib/data/api.js';
-import { type TabStorage, tabStorage } from '#lib/tab-storage.js';
+import { type TabStorage, tabStorage } from '#lib/data/tab-storage.js';
 
 export type Replacement = {
   oldAppGone: boolean;

@@ -14,7 +14,7 @@ import {
   setFirstRefresh,
   settleFirstRefresh,
   startFirstRefreshWait,
-} from '#lib/first-refresh.svelte.js';
+} from '#lib/data/first-refresh.svelte.js';
 import {
   AxeBuilder,
   expect,
