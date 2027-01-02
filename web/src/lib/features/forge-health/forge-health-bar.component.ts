@@ -1,7 +1,7 @@
 import { flushSync, mount, unmount } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { afterEach, expect, test } from 'vitest';
-import '../../forge-labels-fixture';
+import '../../data/forge-labels-fixture';
 import { ForgeHealthBar } from './index.js';
 
 // The toolbar's forge health: the chips, and the one polite live region that

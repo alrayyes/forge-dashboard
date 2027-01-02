@@ -1,6 +1,6 @@
-import { wasRefused } from '../../forge-lock';
-import { isReconnecting } from '../../forge-starting';
-import { forgeLabelOf } from '../../forges';
+import { wasRefused } from '../../data/forge-lock';
+import { isReconnecting } from '../../data/forge-starting';
+import { forgeLabelOf } from '../../data/forges';
 
 // A forge the earlier-data notice names, and how old its oldest rows are.
 // `starting` is for a forge whose rows are the last run's, with no one asked

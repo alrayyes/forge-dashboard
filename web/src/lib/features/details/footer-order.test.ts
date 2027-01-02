@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import type { ActionName } from '../../allowed-actions';
+import type { ActionName } from '../../data/allowed-actions';
 import { footerOrder } from './footer-order';
 
 // The details dialog's footer lists the primary action first, the others in

@@ -3,7 +3,7 @@
   // limited, the note that its rows are old, each budget with a label, and the
   // cause of an outage. A healthy forge draws nothing (#3681) and an outage is
   // the status details' to say (#3719); the live region speaks both.
-  import { forgeLabelOf } from "#lib/forges.js";
+  import { forgeLabelOf } from "#lib/data/forges.js";
   import {
     chipClass,
     chipLabel,
@@ -13,13 +13,13 @@
     rowsAgeSince,
     staleNote,
     type StartingHealth,
-  } from "#lib/forge-starting.js";
+  } from "#lib/data/forge-starting.js";
   import {
     budgetLabel,
     budgetText,
     isRateLimited,
     showsOnOverview,
-  } from "#lib/rate-limit.js";
+  } from "#lib/data/rate-limit.js";
   import type { Schema } from "#lib/data/api.js";
 
   type Forge = StartingHealth &

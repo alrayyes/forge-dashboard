@@ -139,10 +139,10 @@ test('the exceptions are paths or patterns, each with its reason', () => {
     'web/src/routes/setup/+page.svelte',
     'web/src/lib/setup-gate.ts',
     'web/src/routes/(app)/privacy/+page.svelte',
-    'web/src/lib/forges.test.ts',
+    'web/src/lib/data/forges.test.ts',
     'web/src/lib/a.component.ts',
     'web/src/lib/Foo.stories.svelte',
-    'web/src/lib/forge-labels-fixture.ts',
+    'web/src/lib/data/forge-labels-fixture.ts',
     'web/src/lib/data/api-schema.d.ts',
   ]) {
     expect(linesOf(file, names)).toEqual([]);

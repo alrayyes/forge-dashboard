@@ -6,8 +6,8 @@
   // close button, and focus goes back to the control that opened it.
   import { chartHover } from "#lib/ui/chart-hover.js";
   import ForgeMark from "#lib/ForgeMark.svelte";
-  import { forgeLabelOf } from "#lib/forges.js";
-  import { type CausedForges } from "#lib/live-control.js";
+  import { forgeLabelOf } from "#lib/data/forges.js";
+  import { type CausedForges } from "#lib/data/live-control.js";
   import { goToSignIn } from "#lib/data/sign-in.js";
   import type { Schema } from "#lib/data/api.js";
   import {
@@ -15,7 +15,7 @@
     failureTextOf,
     faultsFirst,
     sharedNoteOf,
-  } from "#lib/live-details.js";
+  } from "#lib/data/live-details.js";
   import LoadFailureActions from "#lib/LoadFailureActions.svelte";
   import RateLimitGauge from "#lib/RateLimitGauge.svelte";
   import DialogHeader from "#lib/ui/DialogHeader.svelte";

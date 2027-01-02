@@ -8,13 +8,13 @@ import {
   dashboardRead,
   resetDashboardRead,
   settleDashboardRead,
-} from '#lib/dashboard-read.svelte.js';
-import { dialogAxe } from '#lib/dialogs/dialog-axe.js';
+} from '#lib/data/dashboard-read.svelte.js';
 import {
   registerForgeCapabilities,
   resetForgeCapabilities,
-} from '#lib/forges.js';
-import { teachShippedForges } from '#lib/forges-fixture.js';
+} from '#lib/data/forges.js';
+import { teachShippedForges } from '#lib/data/forges-fixture.js';
+import { dialogAxe } from '#lib/dialogs/dialog-axe.js';
 import Insights from './+page.svelte';
 
 // The Insights page, mounted with the app's styles over a stubbed API.

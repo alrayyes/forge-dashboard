@@ -17,7 +17,7 @@ const source = (path: string) => readFileSync(join(root, path), 'utf8');
 
 const ERROR = 'web/src/lib/action-error.ts';
 const REFUSAL = 'internal/dashboard/action_refusal.go';
-const LIMIT = 'web/src/lib/rate-limit.ts';
+const LIMIT = 'web/src/lib/data/rate-limit.ts';
 const RETRY = 'web/src/lib/features/actions/row-state.ts';
 
 // [what the quote is, the file that says it, the text in that file, the text

@@ -3,7 +3,7 @@
   // at all: what it was, as far as the server knows, and the page that explains
   // how to fix it. The page decides when to show it; this says what it says.
   // The wording is keyed by the forge's advisory source, not by its name.
-  import { advisorySourceLabelOf, forgeLabelOf } from "#lib/forges.js";
+  import { advisorySourceLabelOf, forgeLabelOf } from "#lib/data/forges.js";
   import {
     advisoryReasonNeedsGrant,
     advisoryReasonText,

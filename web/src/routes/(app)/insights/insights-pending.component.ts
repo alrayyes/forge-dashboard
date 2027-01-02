@@ -8,13 +8,13 @@ import { compactBody } from '#lib/closed-compact-fixture.js';
 import {
   settleDashboardRead,
   settleFailedRead,
-} from '#lib/dashboard-read.svelte.js';
+} from '#lib/data/dashboard-read.svelte.js';
 import {
   firstRefresh,
   setFirstRefresh,
   settleFirstRefresh,
   startFirstRefreshWait,
-} from '#lib/first-refresh.svelte.js';
+} from '#lib/data/first-refresh.svelte.js';
 import {
   AxeBuilder,
   expect,

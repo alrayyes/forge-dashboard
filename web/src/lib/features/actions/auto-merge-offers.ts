@@ -1,7 +1,7 @@
 // The row's auto-merge switch (#5182), off and on. The page passes the state
 // maps and the two requests.
-import { findAction } from '#lib/allowed-actions.js';
-import { armedToggleTitle, ifMerging } from '#lib/auto-merge-adapter.js';
+import { findAction } from '#lib/data/allowed-actions.js';
+import { armedToggleTitle, ifMerging } from '#lib/data/auto-merge-adapter.js';
 import { prKey } from '#lib/data/pull-key.js';
 import type { ActionState, PullRequestItem } from '#lib/data/wire.js';
 import type { LockInfo } from '#lib/lock-info.js';

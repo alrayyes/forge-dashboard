@@ -4,8 +4,8 @@ import { render } from 'vitest-browser-svelte';
 import {
   resetDashboardRead,
   settleDashboardRead,
-} from '#lib/dashboard-read.svelte.js';
-import { teachShippedForges } from '#lib/forges-fixture.js';
+} from '#lib/data/dashboard-read.svelte.js';
+import { teachShippedForges } from '#lib/data/forges-fixture.js';
 import Branches from './+page.svelte';
 
 // One notice per account names everything it has not accepted, and takes the

@@ -3,7 +3,7 @@
 
 import { PILL_GROUPS } from '#lib/data/pill-groups.js';
 import type { SharedFilterState } from '#lib/data/shared-filter-state.js';
-import { isKnownForge } from '../../forges.js';
+import { isKnownForge } from '../../data/forges.js';
 import { joinLabels, parsePick } from '../../label-filter.js';
 import { labelKey } from '../../label-name.js';
 import { NO_MILESTONE } from './milestone-pick.js';

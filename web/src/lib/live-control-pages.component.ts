@@ -11,9 +11,9 @@ import Bots from '../routes/(app)/bots/+page.svelte';
 import Issues from '../routes/(app)/issues/+page.svelte';
 import PullRequests from '../routes/(app)/pull-requests/+page.svelte';
 import Releases from '../routes/(app)/releases/+page.svelte';
-import { resetDashboardRead } from './dashboard-read.svelte.js';
-import { firstRefresh } from './first-refresh.svelte.js';
-import { resetForgeCapabilities } from './forges';
+import { resetDashboardRead } from './data/dashboard-read.svelte.js';
+import { firstRefresh } from './data/first-refresh.svelte.js';
+import { resetForgeCapabilities } from './data/forges';
 import { body as releasesBody } from './releases-fixture';
 
 // The one live control (status, updated time, Live updates switch, refresh) as

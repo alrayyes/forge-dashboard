@@ -3,7 +3,7 @@ import { afterEach, expect, test } from 'bun:test';
 import {
   registerForgeCapabilities,
   resetForgeCapabilities,
-} from '../../forges';
+} from '../../data/forges';
 import { noticeForges } from './notice-forges';
 
 // What the earlier-data notice is told about each forge it names.

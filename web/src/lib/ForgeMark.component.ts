@@ -1,8 +1,11 @@
 import { createRawSnippet } from 'svelte';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { render } from 'vitest-browser-svelte';
+import {
+  registerForgeCapabilities,
+  resetForgeCapabilities,
+} from './data/forges';
 import ForgeMark from './ForgeMark.svelte';
-import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
 
 // The forge's logo beside a button's label (#5198). The label already names
 // the link, so the mark is decoration: hidden from a screen reader and drawn

@@ -1,5 +1,7 @@
 /// <reference types="bun" />
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { teachForgeLabels } from './data/forge-labels-fixture';
+import { resetForgeCapabilities } from './data/forges';
 import {
   applyServerState,
   authorChoices,
@@ -12,8 +14,6 @@ import {
   type SharedFilterState,
   saveState,
 } from './filters';
-import { teachForgeLabels } from './forge-labels-fixture';
-import { resetForgeCapabilities } from './forges';
 import { initialOf, pickSummary, REPO_CONFIG } from './label-filter';
 
 // The Repo and Author filters hold a list, like the Label filter: saved as one

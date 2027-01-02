@@ -13,7 +13,7 @@ const {
   rateLimitWhy,
   showsOnOverview,
 } = await import('./rate-limit');
-const { formatTime } = await import('./time.svelte');
+const { formatTime } = await import('../time.svelte');
 
 const now = Date.parse('2030-01-01T12:00:00Z');
 const future = '2030-01-01T12:10:00Z';

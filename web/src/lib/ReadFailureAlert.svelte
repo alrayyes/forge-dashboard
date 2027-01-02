@@ -3,7 +3,7 @@
   import {
     dashboardRead,
     retryDashboardRead,
-  } from "#lib/dashboard-read.svelte.js";
+  } from "#lib/data/dashboard-read.svelte.js";
 
   // Says a read failed, for the pages that would otherwise show an empty page
   // as a real zero (#3212). By default it reports the layout's

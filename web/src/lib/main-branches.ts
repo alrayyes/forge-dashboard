@@ -8,13 +8,7 @@ import { type CheckCounts, stillGoing } from './check-counts';
 import { STREAM_SUBJECT_CAP, type Subject } from './check-feed';
 import { foldNewestRuns } from './check-fold';
 import type { Retyped, Schema } from './data/api.js';
-import {
-  AGE_RANGES,
-  authorChoices,
-  minutesAgo,
-  sharedRange,
-} from './features/filters/index.js';
-import type { ForgeHealthEntry } from './forge-lock';
+import type { ForgeHealthEntry } from './data/forge-lock';
 import {
   advisoryFactsOf,
   advisorySourceLabelOf,
@@ -23,7 +17,13 @@ import {
   isKnownForge,
   ownOf,
   setOwn,
-} from './forges';
+} from './data/forges';
+import {
+  AGE_RANGES,
+  authorChoices,
+  minutesAgo,
+  sharedRange,
+} from './features/filters/index.js';
 import {
   joinLabels,
   type PickChoice,

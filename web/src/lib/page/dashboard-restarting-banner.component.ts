@@ -1,7 +1,7 @@
 import { dashboardBody } from '../../../../tests/dashboard-body-helper';
 import * as fakeStream from '../../../../tests/fake-stream-helper';
 import table from '../../../../tests/generated/forge-capabilities.json';
-import { firstRefresh } from '../first-refresh.svelte.js';
+import { firstRefresh } from '../data/first-refresh.svelte.js';
 import {
   AxeBuilder,
   expect,

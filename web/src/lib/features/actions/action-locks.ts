@@ -2,16 +2,16 @@
 // a lock lives in (outliving the DOM a snapshot rebuilds), and what frees it.
 
 import { tick } from 'svelte';
-import type { ActionState } from '#lib/data/wire.js';
 import {
   forgeLockReason,
   isReadRow,
   type RowFacts,
   spentLimit,
-} from '#lib/forge-lock.js';
-import { forgeLabelOf } from '#lib/forges.js';
+} from '#lib/data/forge-lock.js';
+import { forgeLabelOf } from '#lib/data/forges.js';
+import { type RateLimit, rateLimitReasonText } from '#lib/data/rate-limit.js';
+import type { ActionState } from '#lib/data/wire.js';
 import type { LockInfo } from '#lib/lock-info.js';
-import { type RateLimit, rateLimitReasonText } from '#lib/rate-limit.js';
 import { buttonEl, el } from '#lib/ui/dom.js';
 import { createDrawnParts } from '#lib/ui/drawn-parts.js';
 import { retryFor } from './row-state.js';

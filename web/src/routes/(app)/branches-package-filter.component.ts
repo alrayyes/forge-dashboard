@@ -3,7 +3,7 @@ import { afterEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import '../../style.css';
-import { resetDashboardRead } from '#lib/dashboard-read.svelte.js';
+import { resetDashboardRead } from '#lib/data/dashboard-read.svelte.js';
 import Branches from './+page.svelte';
 
 // The Package group of the Branches filter bar (#8484). What matches and what

@@ -4,8 +4,8 @@
 // (#732). Pure helpers, no DOM, so the dashboard page stays the only place
 // that touches elements.
 
-import type { Schema } from './data/api.js';
-import { formatTime } from './time.svelte';
+import { formatTime } from '../time.svelte';
+import type { Schema } from './api.js';
 
 // The budget as the server reports it: the numbers only. How worried to be
 // about them is graded by rateLimitSeverity below (#2929).

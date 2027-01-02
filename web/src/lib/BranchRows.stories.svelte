@@ -6,7 +6,7 @@
   // beside the other stories.
   import BranchesPage from "../routes/(app)/+page.svelte";
   import type { MainBranch, MainBranches } from "./main-branches";
-  import { resetDashboardRead } from "./dashboard-read.svelte.js";
+  import { resetDashboardRead } from "./data/dashboard-read.svelte.js";
 
   const { Story } = defineMeta({
     title: "BranchRows",

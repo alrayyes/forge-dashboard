@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import { resetDashboardRead } from '#lib/dashboard-read.svelte.js';
-import { firstRefresh, setFirstRefresh } from '#lib/first-refresh.svelte.js';
+import { resetDashboardRead } from '#lib/data/dashboard-read.svelte.js';
+import {
+  firstRefresh,
+  setFirstRefresh,
+} from '#lib/data/first-refresh.svelte.js';
 import Branches from './+page.svelte';
 
 // The page's own read and the layout's first flag race each other: the list can

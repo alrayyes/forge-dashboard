@@ -1,7 +1,7 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
   import { expect, waitFor } from "storybook/test";
-  import "../../forge-labels-fixture";
+  import "../../data/forge-labels-fixture";
   import ForgeHealth from "./ForgeHealth.svelte";
 
   const { Story } = defineMeta({

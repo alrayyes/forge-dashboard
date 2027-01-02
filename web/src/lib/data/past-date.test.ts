@@ -1,6 +1,5 @@
 /// <reference types="bun" />
 import { afterEach, describe, expect, setSystemTime, test } from 'bun:test';
-import { updatedText } from './live-control.js';
 import {
   ago,
   elapsed,
@@ -9,7 +8,8 @@ import {
   formatWithAge,
   oldDate,
   setTimezoneSetting,
-} from './time.svelte.js';
+} from '../time.svelte.js';
+import { updatedText } from './live-control.js';
 
 // The reader's zone is the saved one, so these don't depend on the machine's.
 const HOUR = 3_600_000;

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { render } from 'vitest-browser-svelte';
-import '../../forge-labels-fixture';
+import '../../data/forge-labels-fixture';
 import ForgeHealth from './ForgeHealth.svelte';
 
 // Several hosts of one forge kind each send an entry, so the kind alone cannot

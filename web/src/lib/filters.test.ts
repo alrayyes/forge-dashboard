@@ -9,6 +9,8 @@ import {
   setSystemTime,
   test,
 } from 'bun:test';
+import { resetForgeCapabilities } from './data/forges';
+import { teachShippedForges } from './data/forges-fixture';
 import {
   activePill,
   ageChoices,
@@ -44,8 +46,6 @@ import {
   showBlockedChip,
   staleForgePick,
 } from './filters';
-import { resetForgeCapabilities } from './forges';
-import { teachShippedForges } from './forges-fixture';
 
 beforeEach(teachShippedForges);
 afterEach(resetForgeCapabilities);

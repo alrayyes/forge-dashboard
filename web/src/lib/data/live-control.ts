@@ -1,4 +1,5 @@
-import type { Retyped, Schema } from './data/api.js';
+import { oldDate } from '../time.svelte.js';
+import type { Retyped, Schema } from './api.js';
 import { hasTimestamp } from './first-refresh.js';
 import { type ForgeCause, isOutage } from './forge-starting.js';
 import { forgeLabelOf } from './forges.js';
@@ -7,7 +8,6 @@ import {
   isRunningLow,
   type RateLimitBudget,
 } from './rate-limit.js';
-import { oldDate } from './time.svelte.js';
 
 // The one live control in a list card header (#3699): status, the time of the
 // snapshot on screen, the Live updates switch, and refresh. The time is the

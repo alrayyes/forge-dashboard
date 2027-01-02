@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import type { ForgeHealthEntry } from '../forge-lock.js';
+import type { ForgeHealthEntry } from '../data/forge-lock.js';
 import { el } from '../ui/dom.js';
 import { createRowClaims } from './row-claims.js';
 

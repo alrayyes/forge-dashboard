@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import type { RateLimit } from '#lib/rate-limit.js';
+import type { RateLimit } from '#lib/data/rate-limit.js';
 import { remainingBand } from './rate-limit-band';
 
 const rl = (limit: number, remaining: number): RateLimit => ({

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { cdp, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { mainBranchesBody } from '../../../../tests/main-branches-body-helper';
-import { resetDashboardRead } from '../../lib/dashboard-read.svelte.js';
+import { resetDashboardRead } from '../../lib/data/dashboard-read.svelte.js';
 import Branches from './+page.svelte';
 import '../../style.css';
 import { railColour, tokenColour } from '../../rail-colour';

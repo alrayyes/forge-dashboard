@@ -2,7 +2,7 @@
   import { defineMeta } from "@storybook/sveltekit";
   import { expect, userEvent, waitFor, within } from "storybook/test";
   import { mockFetch } from "../../../../.storybook/mock-fetch";
-  import { teachShippedForges } from "../../forges-fixture";
+  import { teachShippedForges } from "../../data/forges-fixture";
   import MilestonesPage from "./MilestonesPage.svelte";
   teachShippedForges();
 

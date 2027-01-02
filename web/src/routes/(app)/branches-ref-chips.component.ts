@@ -2,7 +2,7 @@ import axe from 'axe-core';
 import { afterEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import { resetDashboardRead } from '#lib/dashboard-read.svelte.js';
+import { resetDashboardRead } from '#lib/data/dashboard-read.svelte.js';
 import Branches from './+page.svelte';
 import '../../style.css';
 

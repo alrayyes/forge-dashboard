@@ -9,7 +9,7 @@ import {
   closingFold,
   closingRow,
 } from './closing-issues.js';
-import { teachShippedForges } from './forges-fixture';
+import { teachShippedForges } from './data/forges-fixture';
 import {
   type LinkedPullRequest,
   linkedFold,

@@ -1,11 +1,11 @@
 /// <reference types="bun" />
 
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { markFreshRead } from '../../forge-starting';
+import { markFreshRead } from '../../data/forge-starting';
 
 const { healthAnnouncement } = await import('./health-announcement');
 const { registerForgeCapabilities, resetForgeCapabilities } = await import(
-  '../../forges'
+  '../../data/forges'
 );
 
 const inAnHour = new Date(Date.now() + 3_600_000).toISOString();

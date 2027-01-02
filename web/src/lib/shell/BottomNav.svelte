@@ -16,7 +16,8 @@
   // the bar while something waits; otherwise Issues keeps the slot, even on
   // /releases, and Releases is the first page row of the sheet (#7380, #8066,
   // #9155).
-  // More opens a modal sheet with the account row first (#8450), then Releases
+  // More opens a modal sheet with the account row first (#8450), then Needs you
+  // (#9406), Releases
   // or Issues (whichever is off the bar), Milestones, Insights, Help (#6852),
   // Settings and Sign out last.
   let {
@@ -72,6 +73,7 @@
   const inSheet = $derived(
     (issuesInSheet && isCurrent("/issues")) ||
       (releasesInSheet && isCurrent("/releases")) ||
+      isCurrent("/needs-you") ||
       isCurrent("/milestones") ||
       isCurrent("/insights") ||
       isCurrent("/audit-log") ||
@@ -128,6 +130,7 @@
   const sheetOpening = $derived(
     (issuesInSheet && isOpening("/issues")) ||
       (releasesInSheet && isOpening("/releases")) ||
+      isOpening("/needs-you") ||
       isOpening("/milestones") ||
       isOpening("/insights") ||
       isOpening("/audit-log") ||
@@ -354,6 +357,33 @@
         {:else}
           <span class="more-word">Account</span>
         {/if}
+      </a>
+    </li>
+    <!-- The bell is gone with nothing waiting (#9406); the page is not. -->
+    <li>
+      <a
+        class="more-row"
+        href="/needs-you.html"
+        aria-current={isCurrent("/needs-you") ? "page" : undefined}
+        aria-busy={isOpening("/needs-you") || undefined}
+        onclick={follow}
+      >
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M10.3 21a2 2 0 0 0 3.4 0" /><path
+            d="M3.3 15.3A1 1 0 0 0 4 17h16a1 1 0 0 0 .7-1.7C19.4 14 18 12.5 18 8A6 6 0 0 0 6 8c0 4.5-1.4 6-2.7 7.3"
+          />
+        </svg>
+        <span class="more-word">Needs you</span>
       </a>
     </li>
     {#if releasesInSheet}

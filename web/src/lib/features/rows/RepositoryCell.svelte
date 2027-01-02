@@ -10,9 +10,9 @@ would become text there.
   import type { FilterableItem } from "#lib/filters.js";
   import type { TitleHover } from "#lib/ui/title-hover.js";
   import { dragGuard } from "#lib/ui/drag-guard.js";
-  import ForgeBadge from "#lib/ui/ForgeBadge.svelte";
+  import ForgeBadge from "#lib/ForgeBadge.svelte";
   import ForgeMark from "#lib/ForgeMark.svelte";
-  import { forgeLabelOf } from "#lib/forges.js";
+  import { forgeLabelOf } from "#lib/data/forges.js";
   import { ALL_FIELDS, type RowFields } from "./row-fields.js";
 
   interface Props {

@@ -1,7 +1,7 @@
 import { createRawSnippet, mount, unmount } from 'svelte';
 import { vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-svelte';
-import { resetDashboardRead } from '#lib/dashboard-read.svelte.js';
+import { resetDashboardRead } from '#lib/data/dashboard-read.svelte.js';
 import { detailsCache } from '#lib/details-cache.js';
 import {
   AxeBuilder,

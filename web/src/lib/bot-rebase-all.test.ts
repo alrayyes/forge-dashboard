@@ -1,6 +1,5 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import type { AllowedAction } from './allowed-actions';
 import {
   leftOutLine,
   progressLabel,
@@ -9,6 +8,7 @@ import {
   showRebaseAll,
   summaryLine,
 } from './bot-rebase-all';
+import type { AllowedAction } from './data/allowed-actions';
 
 // "Rebase all" on the Bots page asks every listed, out-of-date bot pull
 // request to rebase, through the per-row actions the server already offers.

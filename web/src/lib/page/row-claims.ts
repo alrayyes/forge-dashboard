@@ -8,7 +8,7 @@ import {
   type ForgeHealthEntry,
   isReadRow,
   type RowFacts,
-} from '../forge-lock';
+} from '../data/forge-lock';
 import { type RowClaim, rowClaim } from '../row-claim';
 import { el } from '../ui/dom';
 

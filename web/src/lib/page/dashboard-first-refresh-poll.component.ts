@@ -1,7 +1,7 @@
 import { beforeEach } from 'vitest';
 import { dashboardBody } from '../../../../tests/dashboard-body-helper';
 import table from '../../../../tests/generated/forge-capabilities.json';
-import { firstRefresh } from '../first-refresh.svelte.js';
+import { firstRefresh } from '../data/first-refresh.svelte.js';
 import { expect, type Route, test } from './pipeline-run-output-harness';
 
 // The first refresh (#1672): what the Pull requests Dashboard does with each

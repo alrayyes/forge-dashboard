@@ -1,11 +1,11 @@
 /// <reference types="bun" />
 import { afterEach, describe, expect, test } from 'bun:test';
 import type { FilterableItem } from '#lib/data/filterable-item.js';
-import { prKey } from '#lib/data/pull-key.js';
 import {
   registerForgeCapabilities,
   resetForgeCapabilities,
-} from '#lib/forges.js';
+} from '#lib/data/forges.js';
+import { prKey } from '#lib/data/pull-key.js';
 import { setLiveFolds } from '#lib/live-folds.js';
 import {
   AGE_BUCKETS,

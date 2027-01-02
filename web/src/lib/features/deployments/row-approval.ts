@@ -3,7 +3,7 @@
 
 import type { HeldRun } from '#lib/approve-run.js';
 import { listed } from '#lib/data/approvals.js';
-import { forgeLabelOf } from '#lib/forges.js';
+import { forgeLabelOf } from '#lib/data/forges.js';
 import type { DeploymentRow } from './deployments.js';
 
 const approvalAttempt = (row: DeploymentRow) =>

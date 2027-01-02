@@ -2,9 +2,9 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import generated from '../../../../tests/generated/forge-capabilities.json';
+import { resetForgeCapabilities } from '../data/forges';
+import { teachShippedForges } from '../data/forges-fixture';
 import { detailsCache } from '../details-cache';
-import { resetForgeCapabilities } from '../forges';
-import { teachShippedForges } from '../forges-fixture';
 import Dashboard from './Dashboard.svelte';
 
 // The repo, author and label choices and the group-by select stay consistent

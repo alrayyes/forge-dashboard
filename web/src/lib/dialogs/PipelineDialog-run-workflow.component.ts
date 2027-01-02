@@ -3,7 +3,10 @@ import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { mockFeed } from '../../../.storybook/mock-feed';
 import type { MockRoute } from '../../../.storybook/mock-fetch';
-import { registerForgeCapabilities, resetForgeCapabilities } from '../forges';
+import {
+  registerForgeCapabilities,
+  resetForgeCapabilities,
+} from '../data/forges';
 import { dialogAxe } from './dialog-axe';
 import PipelineDialog, { type PipelineTarget } from './PipelineDialog.svelte';
 

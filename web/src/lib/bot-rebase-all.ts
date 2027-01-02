@@ -2,10 +2,10 @@
 // behind their base and asks each bot to rebase through the per-row action
 // the server already offers, so it holds no rule of its own about who may.
 
-import { type AllowedAction, findAction } from './allowed-actions';
 import { pageSwitchLabel } from './auto-update';
+import { type AllowedAction, findAction } from './data/allowed-actions';
+import { dependabotBlockedReason } from './data/forge-lock';
 import { isFailing } from './filters';
-import { dependabotBlockedReason } from './forge-lock';
 
 export type RebaseRow = {
   forge: string;

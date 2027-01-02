@@ -24,9 +24,9 @@ import {
 } from '../../bulk-copy';
 import { createBulkRun, type Pace, runBulk } from '../../bulk-run';
 import type { Schema } from '../../data/api.js';
+import { type RateLimit, rateLimitSeverity } from '../../data/rate-limit';
 import type { QueuedActionItem } from '../../data/wire';
 import type { NoticeInput } from '../../feedback';
-import { type RateLimit, rateLimitSeverity } from '../../rate-limit';
 import {
   type Probe,
   type ProbeAnswer,

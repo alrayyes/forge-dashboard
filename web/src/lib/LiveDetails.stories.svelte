@@ -2,7 +2,7 @@
   import { defineMeta } from "@storybook/sveltekit";
   import axe from "axe-core";
   import { expect, fn, userEvent, waitFor, within } from "storybook/test";
-  import { registerForgeCapabilities } from "./forges.js";
+  import { registerForgeCapabilities } from "./data/forges.js";
   import LiveDetails from "./LiveDetails.svelte";
 
   const { Story } = defineMeta({

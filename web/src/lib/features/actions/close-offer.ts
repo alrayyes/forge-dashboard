@@ -1,6 +1,6 @@
 // What Close is on a row and in the dialog's footer (#5182): a button, a
 // locked one and why, the confirm step, or nothing.
-import { findAction, primaryAction } from '#lib/allowed-actions.js';
+import { findAction, primaryAction } from '#lib/data/allowed-actions.js';
 import { domSafeId, prKey } from '#lib/data/pull-key.js';
 import type { ActionState, PullRequestItem } from '#lib/data/wire.js';
 import type { LockInfo } from '#lib/lock-info.js';

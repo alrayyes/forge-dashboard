@@ -1,7 +1,7 @@
 import axe from 'axe-core';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import { teachShippedForges } from '../../forges-fixture';
+import { teachShippedForges } from '../../data/forges-fixture';
 import DetailsComments from './DetailsComments.svelte';
 import DetailsHeader from './DetailsHeader.svelte';
 import { reactiveProps } from './header-props.svelte.js';

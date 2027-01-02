@@ -2,7 +2,7 @@ import axe from 'axe-core';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { createTitleHover } from '#lib/ui/title-hover.js';
-import { teachShippedForges } from '../../forges-fixture';
+import { teachShippedForges } from '../../data/forges-fixture';
 import AuthorAndTimes from './AuthorAndTimes.svelte';
 
 // A picture of a person or a bot sits in a 1px ring on a light backing, so

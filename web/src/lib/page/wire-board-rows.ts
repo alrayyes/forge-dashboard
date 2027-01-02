@@ -8,6 +8,7 @@
 
 import type { createBoardHolds } from '#lib/board-holds.js';
 import type { DashboardStore } from '#lib/data/dashboard-store.svelte.js';
+import { carriedOverLock } from '#lib/data/forge-lock.js';
 import { createIssueRows, createPullRows } from '#lib/data/row-holds.js';
 import type { Forge, IssueItem, PullRequestItem } from '#lib/data/wire.js';
 import {
@@ -17,7 +18,6 @@ import {
 } from '#lib/features/rows/index.js';
 import type { FeedbackStore } from '#lib/feedback.js';
 import * as Filters from '#lib/filters.js';
-import { carriedOverLock } from '#lib/forge-lock.js';
 import type { LinkedPullRequest } from '#lib/linked-pull-requests.js';
 import type { createListAnnouncer } from '#lib/page/list-announcer.js';
 import type { wireBoards } from '#lib/page/wire-boards.js';

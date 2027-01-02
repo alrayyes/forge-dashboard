@@ -3,10 +3,10 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { cdp, page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import generated from '../../../../tests/generated/forge-capabilities.json';
-import { resetDashboardRead } from '../../lib/dashboard-read.svelte.js';
+import { resetDashboardRead } from '../../lib/data/dashboard-read.svelte.js';
+import { resetForgeCapabilities } from '../../lib/data/forges';
+import { teachShippedForges } from '../../lib/data/forges-fixture';
 import { AXE_TAGS } from '../../lib/dialogs/dialog-axe';
-import { resetForgeCapabilities } from '../../lib/forges';
-import { teachShippedForges } from '../../lib/forges-fixture';
 import Issues from './issues/+page.svelte';
 import PullRequests from './pull-requests/+page.svelte';
 

@@ -1,6 +1,11 @@
 /// <reference types="bun" />
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import {
+  registerForgeCapabilities,
+  resetForgeCapabilities,
+} from './data/forges';
+import { teachShippedForges } from './data/forges-fixture';
+import {
   activePill,
   PILL_GROUPS,
   pillGroupOf,
@@ -8,8 +13,6 @@ import {
   type SharedFilterState,
   setPill,
 } from './filters';
-import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
-import { teachShippedForges } from './forges-fixture';
 
 beforeEach(teachShippedForges);
 afterEach(resetForgeCapabilities);

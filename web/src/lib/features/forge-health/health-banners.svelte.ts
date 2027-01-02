@@ -2,9 +2,9 @@
 // (#6991). HealthBanners holds what the markup draws; createBannerDraws fills
 // it from what the page lends it.
 
+import { healthFacts } from '../../data/forge-starting.js';
 import type { ActionState } from '../../data/wire.js';
 import { earlierForges } from '../../earlier-data.js';
-import { healthFacts } from '../../forge-starting.js';
 import type { BannerError } from './error-banner.js';
 import { type NoticeForge, noticeForges } from './notice-forges.js';
 import type { computeRateLimitAlerts } from './rate-limit-banner.js';

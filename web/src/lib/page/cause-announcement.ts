@@ -6,7 +6,7 @@ import {
   type ForgeCause,
   healthSentence,
   type StartingHealth,
-} from '../forge-starting.js';
+} from '../data/forge-starting.js';
 
 // The cause each forge had at the last read.
 export type CausesSeen = ReadonlyMap<string, ForgeCause>;

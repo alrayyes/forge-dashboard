@@ -5,7 +5,7 @@ import { closedKindOf, compactClosed } from '#lib/closed-compact-fixture.js';
 import {
   resetDashboardRead,
   settleDashboardRead,
-} from '#lib/dashboard-read.svelte.js';
+} from '#lib/data/dashboard-read.svelte.js';
 import Insights from './+page.svelte';
 
 // What arrives late on Insights holds its place while it is read, so nothing

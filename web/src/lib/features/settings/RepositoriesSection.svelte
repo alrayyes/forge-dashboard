@@ -3,7 +3,7 @@
   import type { Schema } from "#lib/data/api.js";
   import { onMount, tick, untrack } from "svelte";
   import ClearFiltersButton from "#lib/ui/ClearFiltersButton.svelte";
-  import { dashboardRead } from "../../dashboard-read.svelte.js";
+  import { dashboardRead } from "../../data/dashboard-read.svelte.js";
   import FilterGroup from "../../ui/FilterGroup.svelte";
   import FilterPill from "../../FilterPill.svelte";
   import FirstRefreshStatus from "../../FirstRefreshStatus.svelte";
@@ -18,18 +18,18 @@
   import RepoToggle from "./RepoToggle.svelte";
   import Switch from "#lib/ui/Switch.svelte";
   import { failingBadge } from "./failing-repo.js";
-  import { firstRefresh } from "../../first-refresh.svelte.js";
-  import { firstRefreshLoading, readPhase } from "../../first-refresh.js";
-  import { appConnectionCopy, noReposCopy } from "../../forge-copy.js";
+  import { firstRefresh } from "../../data/first-refresh.svelte.js";
+  import { firstRefreshLoading, readPhase } from "../../data/first-refresh.js";
+  import { appConnectionCopy, noReposCopy } from "../../data/forge-copy.js";
   import {
     type BlockedForge,
     dependabotBlockedForForge,
-  } from "../../forge-lock.js";
-  import ForgeBadge from "#lib/ui/ForgeBadge.svelte";
+  } from "../../data/forge-lock.js";
+  import ForgeBadge from "#lib/ForgeBadge.svelte";
   import Marked from "#lib/ui/Marked.svelte";
   import { createMarkFlash } from "#lib/ui/mark-flash.js";
   import { textMarks } from "#lib/search-marks.js";
-  import { forgeLabelOf } from "../../forges.js";
+  import { forgeLabelOf } from "../../data/forges.js";
   import { formatTime } from "../../time.svelte.js";
   import { planHold, type Room } from "./hold-in-place.js";
   import { keepTipThroughScroll } from "../../ui/touch-tip.js";

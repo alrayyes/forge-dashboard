@@ -1,8 +1,11 @@
 /// <reference types="bun" />
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
-import { teachShippedForges } from './forges-fixture';
+import {
+  registerForgeCapabilities,
+  resetForgeCapabilities,
+} from './data/forges';
+import { teachShippedForges } from './data/forges-fixture';
 import {
   type AutoMergeInput,
   armedChipOnRow,

@@ -4,8 +4,8 @@ import {
   advisoryFactsOf,
   registerForgeCapabilities,
   resetForgeCapabilities,
-} from './forges';
-import { teachShippedForges } from './forges-fixture';
+} from './data/forges';
+import { teachShippedForges } from './data/forges-fixture';
 import {
   ADVISORY_WORDS_BY_SOURCE,
   type Advisories,

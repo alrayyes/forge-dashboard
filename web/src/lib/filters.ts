@@ -76,7 +76,7 @@ export {
   setPill,
 };
 
-import { FORGE_LABELS } from './forges';
+import { FORGE_LABELS } from './data/forges';
 
 export { groupingFor } from '#lib/data/shared-filter-state.js';
 export {

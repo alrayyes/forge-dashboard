@@ -15,9 +15,9 @@ const flat = readFileSync(join(root, 'docs', `${SLUG}.md`), 'utf8').replace(
 );
 const source = (path: string) => readFileSync(join(root, path), 'utf8');
 
-const DETAILS = 'web/src/lib/live-details.ts';
+const DETAILS = 'web/src/lib/data/live-details.ts';
 const DIALOG = 'web/src/lib/LiveDetails.svelte';
-const CONTROL = 'web/src/lib/live-control.ts';
+const CONTROL = 'web/src/lib/data/live-control.ts';
 const NOTICE =
   'web/src/lib/features/forge-health/earlier-data-notice.component.ts';
 

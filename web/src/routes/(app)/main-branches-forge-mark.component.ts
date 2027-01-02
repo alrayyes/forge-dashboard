@@ -8,11 +8,11 @@ import '../../style.css';
 import {
   resetDashboardRead,
   settleDashboardRead,
-} from '../../lib/dashboard-read.svelte.js';
+} from '../../lib/data/dashboard-read.svelte.js';
 import {
   registerForgeCapabilities,
   resetForgeCapabilities,
-} from '../../lib/forges.js';
+} from '../../lib/data/forges.js';
 import Branches from './+page.svelte';
 
 // Each Main branches row leads with its forge's mark, whatever the filter

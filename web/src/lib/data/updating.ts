@@ -11,10 +11,10 @@
 // A restart that starts from the saved snapshot sends the flag as true at once,
 // so only the first two can show it.
 
-import { BackendStatusError } from '#lib/dashboard-read-error.js';
-import { firstRefreshPending } from '#lib/first-refresh.js';
+import { BackendStatusError } from '#lib/data/dashboard-read-error.js';
+import { firstRefreshPending } from '#lib/data/first-refresh.js';
+import type { ServicePhase } from '#lib/data/service-status.js';
 import type { LockInfo } from '#lib/lock-info.js';
-import type { ServicePhase } from '#lib/service-status.js';
 
 export const UPDATING_MESSAGE = 'Updating. Back in a moment.';
 export const STARTING_MESSAGE = 'Starting up. Back in a moment.';

@@ -1681,7 +1681,7 @@ max-age=31536000, immutable`; every other file gets `no-cache` and a weak
   `web/src/lib/ui/title-search-shortcut.ts` holds the "/" key that
   focuses the title search (`focusTitleSearchOnSlash`); it takes the document
   and the box, and returns what removes the listener.
-  `web/src/lib/dismiss-handlers.ts` holds what closes things when the person
+  `web/src/lib/ui/dismiss-handlers.ts` holds what closes things when the person
   does something else: the Recreate menu (`dismissBotMenu`) and an armed
   confirm step (`dismissArmedConfirm`), each on a click away or Escape. They
   take the document and the page's functions, and return what removes the
@@ -2066,7 +2066,7 @@ can't fire a tracking pixel when the dialog opens.
   appears in it, because the server fetches them and the browser never does.
   The image route sends its own stricter policy over it. A Go test checks the
   policy against the proxy's host list, and against the hosts
-  `web/src/lib/forges.ts` and `web/src/lib/avatar.ts` send through it.
+  `web/src/lib/data/forges.ts` and `web/src/lib/avatar.ts` send through it.
 
 ### Merging a stack in order
 

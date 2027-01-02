@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { openLinkCopy, resolveLinkCopy } from '../forge-copy';
+import { openLinkCopy, resolveLinkCopy } from '../data/forge-copy';
 import { replacementsFor, USER_DOCS } from './docs-list';
 
 // "What a row offers" is the table of #5886 in words. The names it uses for

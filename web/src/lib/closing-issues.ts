@@ -1,6 +1,6 @@
 import type { Schema } from './data/api.js';
+import { isKnownForge } from './data/forges';
 import { domSafeId } from './data/pull-key.js';
-import { isKnownForge } from './forges';
 import { closedCue, stateClause } from './issue-state.js';
 import { refContent } from './related-band.js';
 import { numberMarks, type Range } from './search-marks.js';

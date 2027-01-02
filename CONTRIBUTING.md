@@ -522,12 +522,13 @@ when the Go table changes until `UPDATE_FIXTURES=1 go test ./internal/dashboard
 entry by hand and move over as they are touched.
 
 Web code that behaves differently per forge reads a fact the API sent, in
-`web/src/lib/forges.ts`, never the forge's name. A read of the API teaches it
-each forge's label, short label, logo, who manages auto-merge and the rest. No
-forge is seeded there: before the first read the page names none, and it claims
-nothing about what a forge can do. A unit or component test that needs the
-shipped forges calls `teachShippedForges()` from `web/src/lib/forges-fixture.ts`
-in a `beforeEach`, which registers them from the generated fixture.
+`web/src/lib/data/forges.ts`, never the forge's name. A read of the API teaches
+it each forge's label, short label, logo, who manages auto-merge and the rest.
+No forge is seeded there: before the first read the page names none, and it
+claims nothing about what a forge can do. A unit or component test that needs
+the shipped forges calls `teachShippedForges()` from
+`web/src/lib/data/forges-fixture.ts` in a `beforeEach`, which registers them
+from the generated fixture.
 
 ### The performance check
 

@@ -10,8 +10,8 @@ import {
   statusFor,
 } from '../../../tests/allowed-actions-stand-in';
 import generated from '../../../tests/generated/forge-capabilities.json';
-import { resetForgeCapabilities } from './forges';
-import { teachShippedForges } from './forges-fixture';
+import { resetForgeCapabilities } from './data/forges';
+import { teachShippedForges } from './data/forges-fixture';
 import Dashboard from './page/Dashboard.svelte';
 
 // #805: a row renders the actions the server lists, and holds no copy of the

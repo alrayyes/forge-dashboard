@@ -14,7 +14,7 @@
   import FilterGroup from "../../ui/FilterGroup.svelte";
   import FilterPill from "../../FilterPill.svelte";
   import ForgeMark from "../../ForgeMark.svelte";
-  import { forgeIds, forgeLabelOf } from "../../forges";
+  import { forgeIds, forgeLabelOf } from "../../data/forges";
   import ListSkeleton from "../../ui/ListSkeleton.svelte";
   import LoadFailureActions from "../../LoadFailureActions.svelte";
   import { openRelease } from "../../release-dialog";

@@ -8,7 +8,7 @@ import {
   type AllowedAction,
   findAction,
 } from './allowed-actions';
-import type { Retyped, Schema } from './data/api.js';
+import type { Retyped, Schema } from './api.js';
 import { isReconnecting, isUnreachable } from './forge-starting';
 import { forgeLabelOf } from './forges';
 import {

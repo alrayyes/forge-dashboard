@@ -6,7 +6,7 @@ run the server holds the failure of.
 -->
 <script lang="ts">
   import type { SourceControlProps } from "#lib/check-feed.js";
-  import { forgeLabelOf } from "#lib/forges.js";
+  import { forgeLabelOf } from "#lib/data/forges.js";
   import { tickingNow } from "#lib/time.svelte.js";
   import StatusBlock from "#lib/ui/StatusBlock.svelte";
   import {

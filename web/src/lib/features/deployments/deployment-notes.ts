@@ -2,9 +2,9 @@
 // permission it lacks, environments the server left out, and no deployments.
 
 import type { Schema } from '#lib/data/api.js';
-import { isOutage } from '#lib/forge-starting.js';
-import type { Caused, CausedForges } from '#lib/live-control.js';
-import { isRateLimited } from '#lib/rate-limit.js';
+import { isOutage } from '#lib/data/forge-starting.js';
+import type { Caused, CausedForges } from '#lib/data/live-control.js';
+import { isRateLimited } from '#lib/data/rate-limit.js';
 import { ago, formatTime } from '#lib/time.svelte.js';
 import type { DeploymentBranch } from './deployments.js';
 
