@@ -938,6 +938,10 @@ One ticket per group, each doing moves with its own mutation proof:
   `moved-spec-server.ts`. The app's header and navigation are no longer
   around the page, so the colour contrast run and the sideways scroll checks
   no longer take them in.
+- The move of `pr-details-title-code`: the spec is deleted whole (6.614 seconds
+  recorded in e2e). It only ever asked a mocked server, so its tests are
+  `web/src/lib/dialogs/PullRequestDetailsDialog-title-code.component.ts`, which
+  draws the dialog itself. Opening it from a row is no longer part of them.
 
 ## Mocks match the spec
 

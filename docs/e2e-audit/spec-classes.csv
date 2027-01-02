@@ -192,7 +192,6 @@ pr-details-dialog.spec.ts,1.39,2,0,C,web/src/lib/page/pr-details-dialog.componen
 pr-details-images.spec.ts,22.962,11,11,A,,0.0
 pr-details-restart-retry.spec.ts,8.181,1,1,A,,0.0
 pr-details-short-viewport.spec.ts,6.512,5,5,A,,0.0
-pr-details-title-code.spec.ts,6.614,5,3,A,,2.6
 pr-dialog-actions.spec.ts,4.6,1,1,A,web/src/lib/features/details/footer-order.test.ts (proven),0.0
 pr-dialog-header-follows.spec.ts,2.787,3,3,A,,0.0
 pr-list-columns.spec.ts,14.375,9,6,A,web/src/lib/features/rows/list-columns.component.ts (proven),4.8
