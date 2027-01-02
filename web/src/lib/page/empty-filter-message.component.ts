@@ -1,18 +1,34 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { expectOff } from './filter-toggle-helper';
-import { mainBranchesBody } from './main-branches-body-helper';
-import { quickPill } from './quick-pills-helper';
-import { fullDashboard } from './server-fields-helper';
-import { test } from './server-fixture';
+import { fullIssue } from '../../../../tests/full-rows-helper';
+import { mainBranchesBody } from '../../../../tests/main-branches-body-helper';
+import { quickPill as quickPillOf } from '../../../../tests/quick-pills-helper';
+import { beforeOpening, board } from './moved-spec-server';
+import {
+  AxeBuilder,
+  expect,
+  type Locator,
+  onHarness,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+
+// Moved whole from tests/empty-filter-message.spec.ts (#5931): the real Main
+// branches, Pull requests and Issues pages are mounted over a stand-in server.
 
 // #6126: a status pick stays when its last row leaves, and the empty list says
 // which pick did it and offers to undo only that one. Nothing here switches the
 // pick, moves focus, or speaks more than once. The wording and the filters each
-// reset are unit tests (empty-results.test.ts, main-branches-no-match.test.ts) and
-// the button and region are a component test; what needs a page is the live
-// refresh that empties the list, where focus sits after it, and the reset
+// reset are unit tests (empty-results.test.ts, main-branches-no-match.test.ts)
+// and the button and region are a component test; what needs the whole page is
+// the refresh that empties the list, where focus sits after it, and the reset
 // leaving the other filters alone.
+
+// Typed for Playwright's Locator, and it returns this harness's.
+const quickPill = onHarness(quickPillOf) as unknown as (
+  ...args: [page: Page, name: string, group?: 'ci']
+) => Locator;
+
+test.beforeEach(({ page }) => beforeOpening(page));
 
 const fresh = () => new Date().toISOString();
 
@@ -69,19 +85,28 @@ function pull(number: number, ci: 'success' | 'failure' | 'pending') {
 type Mock = { branches: unknown[]; pulls: unknown[]; issues?: unknown[] };
 
 async function serve(page: Page, mock: Mock) {
-  await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
-  await page.route(/\/api\/v1\/dashboard(\/refresh)?(\?.*)?$/, (route: Route) =>
+  await page.route('**/api/v1/forge-notifications', (route: Route) =>
+    route.fulfill({ json: { forgejo: 'off', notifications: [] } }),
+  );
+  await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
+    route.abort(),
+  );
+  const dashboard = (route: Route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify(
-        fullDashboard(
-          mock.pulls as Parameters<typeof fullDashboard>[0],
-          (mock.issues ?? []) as Parameters<typeof fullDashboard>[1],
-        ),
+        board({
+          pullRequests: mock.pulls as object[],
+          issues: (
+            (mock.issues ?? []) as Parameters<typeof fullIssue>[0][]
+          ).map(fullIssue),
+          openIssueCount: mock.issues?.length ?? 0,
+        }),
       ),
-    }),
-  );
+    });
+  await page.route('**/api/v1/dashboard*', dashboard);
+  await page.route('**/api/v1/dashboard/refresh*', dashboard);
   await page.route('**/api/v1/main-branches', (route: Route) =>
     route.fulfill({
       status: 200,
@@ -117,10 +142,10 @@ async function pickBranchFailing(page: Page, width: number) {
       .click();
   const sheet = page.locator('#filter-sheet');
   const button = page.getByRole('button', { name: /^Filters/ });
-  await expect(async () => {
-    if (!(await sheet.isVisible())) await button.click();
-    await expect(sheet).toBeVisible({ timeout: 1000 });
-  }).toPass();
+  // The e2e spec retried the click while the page hydrated. A mounted
+  // component has nothing to wait for.
+  await button.click();
+  await expect(sheet).toBeVisible();
   await sheet.getByRole('radio', { name: /^Failing/ }).click();
   await page.getByRole('button', { name: /^Show \d+ result/ }).click();
 }
@@ -346,7 +371,9 @@ for (const width of [1280, 390]) {
         .getByRole('button', { name: 'Show dependency dashboards' })
         .click();
       await expect(page.locator('#issue-rows > .row')).toHaveCount(2);
-      await expectOff(page.locator('#issue-hide-dependency-dashboard'));
+      await expect(
+        page.locator('#issue-hide-dependency-dashboard'),
+      ).toHaveAttribute('aria-pressed', 'false');
     });
 
     test(`a hidden-title pattern is named and cleared (${width}px)`, async ({

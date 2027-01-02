@@ -963,6 +963,12 @@ One ticket per group, each doing moves with its own mutation proof:
   requests page. The app's header and footer are no longer around the page, so
   the axe runs scan the page alone. The malformed colour its mock needs is now
   the one entry it has in `tests/mock-spec-component-baseline.json`.
+- The move of `empty-filter-message`: the spec is deleted whole (13.888
+  seconds recorded in e2e). It only ever asked a mocked server, so its tests
+  are `web/src/lib/page/empty-filter-message.component.ts`, on the harness of
+  `pipeline-run-output-harness.ts`. It mounts the real Main branches, Pull
+  requests and Issues pages. The app's header is no longer around the page, so
+  axe covers the page alone.
 
 ## Mocks match the spec
 

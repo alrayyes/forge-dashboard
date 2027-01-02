@@ -56,7 +56,6 @@ details-phone-sheet.spec.ts,6.862,2,2,A,,0.0
 dialog-patches-in-place.spec.ts,5.4,1,1,A,,0.0
 dialog-scroll-lock.spec.ts,4.233,3,3,A,,0.0
 earlier-data-once.spec.ts,16.877,11,7,A,web/src/lib/data/earlier-data.test.ts,6.1
-empty-filter-message.spec.ts,13.888,7,7,A,,0.0
 error-pages.spec.ts,2.906,4,2,A,ErrorPage.stories.svelte (proven),1.5
 failed-pills-clear-comment.spec.ts,5.299,4,2,A,,2.6
 failure-line-stays.spec.ts,7.506,9,3,C,,5.0

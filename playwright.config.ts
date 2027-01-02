@@ -87,7 +87,6 @@ const singleUserSpecs = [
   '**/polling-only.spec.ts',
   '**/settings-repositories-offered-filters.spec.ts',
   '**/auto-merge-filter.spec.ts',
-  '**/empty-filter-message.spec.ts',
   '**/filter-choices-pills.spec.ts',
   '**/filter-pick-panel-focus.spec.ts',
   '**/pick-row-mouse.spec.ts',
