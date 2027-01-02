@@ -291,6 +291,26 @@ describe('applyLiveCi', () => {
     );
   });
 
+  test('a conflicting pull request is not counted as behind by a live reading (#9407)', () => {
+    const conflicting = pr(1, {
+      ci: 'failure',
+      failingCi: true,
+      outOfDate: true,
+      navBehind: false,
+      navConflict: true,
+    });
+    const after = applyLiveCi(
+      nav({
+        pullRequests: page({ total: 1, failed: 1, inConflict: 1 }),
+      }),
+      [conflicting],
+      live([1, fold('pending')]),
+    );
+    expect(after?.pullRequests).toEqual(
+      page({ total: 1, running: 1, inConflict: 1 }),
+    );
+  });
+
   test('a draft, a hidden one and one the snapshot lacks move nothing', () => {
     const before = nav();
 
