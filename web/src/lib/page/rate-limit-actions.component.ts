@@ -152,6 +152,7 @@ test.describe('rate-limited actions (#732)', () => {
     ]);
     await visit(page, '/pull-requests.html');
     await page.locator('#shared-group-select').selectOption('repo');
+    await expect(page.locator('#pr-rows .row')).toHaveCount(2);
 
     await expect(page.locator('#pr-rows .group-rate-limit')).toHaveCount(0);
     // One status for the forge, not one per group.

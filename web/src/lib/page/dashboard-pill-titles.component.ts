@@ -241,6 +241,7 @@ test.describe('a pill on a pull request row names what it points at', () => {
       pullRequests: [pullRequest(1, [link(10, 'closes', 'Show titles')])],
     });
     await page.goto('/pull-requests.html');
+    await expect(page.locator('#pr-rows .row')).toHaveCount(1);
 
     const pill = prRow(page, 1).locator('.closing-issue');
     const tip = prRow(page, 1).locator('[role="tooltip"]');

@@ -204,6 +204,7 @@ test.describe('settings, repositories', () => {
           return accept;
         });
         await open(page);
+        await expect(page.locator('#repositories-rows tr')).toHaveCount(3);
 
         const byDefault = page.getByRole('switch', {
           name: 'Auto-update',

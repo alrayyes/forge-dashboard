@@ -229,6 +229,9 @@ test('an unreadable saved app is announced and removable', async ({ page }) => {
 test('with no app the card passes an accessibility check', async ({ page }) => {
   await answerApp(page, status({ app: null }));
   await page.goto('/settings.html#connections');
+  await expect(
+    page.getByRole('button', { name: 'Enter an existing app instead' }),
+  ).toBeVisible();
 
   await expect(page.getByText(/no GitHub App configured/)).toHaveCount(0);
   await expectNoViolations(page);
@@ -283,6 +286,10 @@ test('the app card waits for the settings to be read', async ({ page }) => {
   await page.goto('/settings.html#connections');
 
   await expect(page.getByRole('heading', { name: 'GitHub' })).toBeVisible();
+  // The read has failed once the page says so, on the Behaviour tab.
+  await expect(page.locator('#issues-status')).toContainText(
+    'Settings could not be loaded',
+  );
   await expect(page.locator('.github-app')).toHaveCount(0);
   expect(methods).toEqual([]);
 });

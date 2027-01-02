@@ -1391,6 +1391,7 @@ test.describe('pull request details dialog', () => {
     await mockDashboard(page, [makePR({ mergeStatus: 'mergeable' })]);
     await mockDetails(page, details());
     await page.goto('/pull-requests.html');
+    await expect(page.locator('#pr-rows .row')).toHaveCount(1);
     await expect(page.locator('#pr-rows .row .merge-pill')).toHaveCount(0);
     await trigger(page).click();
     await expect(dialog(page).locator('.details-status').first()).toBeVisible();

@@ -215,9 +215,13 @@ test.describe('Insights follows the settings (#1630)', () => {
   test('does not draw it with the setting on', async ({ page }) => {
     await standIn(page, { hideDependencyDashboard: true, hidden: 5 });
     await page.goto('/insights.html');
+    // The chart is drawn from the snapshot, which the checkbox also waits for.
+    await expect(page.locator('#issue-age-chart')).toBeVisible();
     await expect(page.locator('#issue-hide-dependency-dashboard')).toBeHidden();
     // The page mounted again, as a reload draws it.
     await page.goto('/insights.html');
+    // The chart is drawn from the snapshot, which the checkbox also waits for.
+    await expect(page.locator('#issue-age-chart')).toBeVisible();
     await expect(page.locator('#issue-hide-dependency-dashboard')).toBeHidden();
   });
 

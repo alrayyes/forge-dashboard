@@ -95,6 +95,7 @@ test('names the labels a saved pick lost', async ({ page }) => {
 
 test('says nothing when the saved pick fits', async ({ page }) => {
   await open(page, ['bug', 'docs']);
-  await expect(page.locator('#issue-rows')).toBeAttached();
+  // The snapshot has no issues: the empty state says it is drawn.
+  await expect(page.locator('#issue-empty')).toBeVisible();
   await expect(toasts(page)).not.toContainText('dropped');
 });
