@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import type { HTMLAttributes } from "svelte/elements";
-  import { provideGroupKind, radioGroup } from "#lib/pill-radio.js";
+  import { provideGroupKind, radioGroup } from "#lib/ui/pill-radio.js";
 
   // A labelled group of filter pills (#4279): the label is visible and names
   // the group. One choice at a time is a radio group (#8335); `multiple` is a

@@ -110,7 +110,7 @@
   import { flushSync, onDestroy, tick } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
   import { createDwell } from "#lib/reference-dwell.js";
-  import { syncScrollRegion } from "#lib/scroll-region.js";
+  import { syncScrollRegion } from "#lib/ui/scroll-region.js";
   import { forgeLabelOf } from "#lib/forges.js";
   import LoadFailureActions from "#lib/LoadFailureActions.svelte";
   import { imageSourceFor } from "#lib/image-source.js";
@@ -126,7 +126,7 @@
     type ClickedReference,
     referenceAt,
     onReferenceClick,
-  } from "#lib/reference-links.js";
+  } from "#lib/ui/reference-links.js";
   import {
     detailsCache,
     detailsKey,

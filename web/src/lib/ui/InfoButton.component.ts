@@ -2,7 +2,7 @@ import axe from 'axe-core';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
-import './../../.storybook/app-styles.ts';
+import '../../../.storybook/app-styles.ts';
 import InfoButton from './InfoButton.svelte';
 
 // The one ⓘ (#5883): a button that opens a short explanation on click, tap or

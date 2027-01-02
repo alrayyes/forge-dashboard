@@ -1,7 +1,7 @@
 import axe from 'axe-core';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
-import { createTitleHover } from '#lib/title-hover.js';
+import { createTitleHover } from '#lib/ui/title-hover.js';
 import { createRowCells } from './index.js';
 import { pullRow } from './pull-row-fixture.js';
 

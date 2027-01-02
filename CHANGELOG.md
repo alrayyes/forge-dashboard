@@ -1,5 +1,19 @@
 # Changelog
 
+## [27.4.1](https://github.com/alrayyes/forge-dashboard/compare/v27.4.0...v27.4.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **web:** name the branch on Needs you CI pills ([#9403](https://github.com/alrayyes/forge-dashboard/issues/9403)) ([97513c6](https://github.com/alrayyes/forge-dashboard/commit/97513c64dba20bca218263e6ef84c295e965b7d0))
+
+## [27.4.0](https://github.com/alrayyes/forge-dashboard/compare/v27.3.2...v27.4.0) (2027-01-01)
+
+
+### Features
+
+* **web:** count failed runs on the Branches tabs ([#9385](https://github.com/alrayyes/forge-dashboard/issues/9385)) ([a4bccc2](https://github.com/alrayyes/forge-dashboard/commit/a4bccc2b64d7ac143fc946dea4453c22243ef0d9))
+
 ## [27.3.2](https://github.com/alrayyes/forge-dashboard/compare/v27.3.1...v27.3.2) (2027-01-01)
 
 

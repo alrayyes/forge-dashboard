@@ -46,7 +46,6 @@
   "close-neutral.spec.ts": 4.579,
   "closing-issues.spec.ts": 13.807,
   "comments-column-reserved.spec.ts": 11.192,
-  "conflict-not-confirmed-reason.spec.ts": 4.931,
   "copy-while-toast-open.spec.ts": 16.1,
   "csp-img-src.spec.ts": 2.52,
   "dashboard-teardown.spec.ts": 3.191,
@@ -299,6 +298,5 @@
   "update-all.spec.ts": 11.268,
   "update-branch-on-row.spec.ts": 6.481,
   "update-branch-one-place.spec.ts": 9.327,
-  "update-branch-request.spec.ts": 5.629,
   "wide-screen-title.spec.ts": 9.84
 }

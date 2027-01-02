@@ -7,15 +7,15 @@
   import FilterSheet from "#lib/ui/FilterSheet.svelte";
   import SortSelect from "#lib/ui/SortSelect.svelte";
   import ListPager from "#lib/ui/ListPager.svelte";
-  import { focusTitleSearchOnSlash } from "#lib/title-search-shortcut.js";
+  import { focusTitleSearchOnSlash } from "#lib/ui/title-search-shortcut.js";
   import type { Schema } from "../../data/api.js";
   import { domSafeId } from "../../data/pull-key";
   import { modalDialogOpen } from "../../ui/dom.js";
-  import FilterGroup from "../../FilterGroup.svelte";
+  import FilterGroup from "../../ui/FilterGroup.svelte";
   import FilterPill from "../../FilterPill.svelte";
   import ForgeMark from "../../ForgeMark.svelte";
   import { forgeIds, forgeLabelOf } from "../../forges";
-  import ListSkeleton from "../../ListSkeleton.svelte";
+  import ListSkeleton from "../../ui/ListSkeleton.svelte";
   import LoadFailureActions from "../../LoadFailureActions.svelte";
   import { openRelease } from "../../release-dialog";
   import { releasePackages } from "../../release-packages.svelte.ts";

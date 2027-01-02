@@ -2,14 +2,14 @@ import axe from 'axe-core';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import CommitHash from '../ui/CommitHash.svelte';
+import CommitHash from '#lib/ui/CommitHash.svelte';
 import DeploymentsTab from './DeploymentsTab.svelte';
 import {
   DEFAULT_DEPLOYMENT_FILTER,
   type DeploymentBranch,
   type DeploymentFilter,
 } from './deployments.js';
-import '../../style.css';
+import '../../../style.css';
 
 // The words, order and filters are deployments.test.ts's and the sentences
 // deployment-notes.test.ts's; this is the tab drawing them.

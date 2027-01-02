@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { chartHover, shareLabel } from "#lib/chart-hover.js";
+  import { chartHover, shareLabel } from "#lib/ui/chart-hover.js";
   import type { chartMotion } from "./chart-motion.svelte.js";
   import CountUp from "./CountUp.svelte";
   import { AGE_BUCKETS } from "./insights.js";

@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import { createMarkFlash } from "#lib/mark-flash.js";
-  import { focusTitleSearchOnSlash } from "#lib/title-search-shortcut.js";
+  import { createMarkFlash } from "#lib/ui/mark-flash.js";
+  import { focusTitleSearchOnSlash } from "#lib/ui/title-search-shortcut.js";
   import Marked from "#lib/ui/Marked.svelte";
   import { createSearch, type SearchRecord } from "./search.ts";
 

@@ -5,7 +5,7 @@ import {
   deploymentFilterFrom,
   deploymentFilterTo,
   repoKey,
-} from '../deployments/deployments.js';
+} from '../features/deployments/index.js';
 
 /** The saved filter narrowed to one repository. Every other pick is dropped, or
  * one could leave the failed environment out. The sort stays, except Most

@@ -12,7 +12,7 @@ those, so no whitespace sits between elements.
   import { labelChipStyle } from "#lib/label-color.js";
   import { labelParts } from "#lib/label-name.js";
   import { numberMarks, textMarks } from "#lib/search-marks.js";
-  import type { TitleHover } from "#lib/title-hover.js";
+  import type { TitleHover } from "#lib/ui/title-hover.js";
   import { dragGuard } from "#lib/ui/drag-guard.js";
   import Marked from "#lib/ui/Marked.svelte";
   import { uniqueKeys } from "#lib/ui/unique-keys.js";

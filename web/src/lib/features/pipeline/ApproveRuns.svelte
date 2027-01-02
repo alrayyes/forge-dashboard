@@ -29,7 +29,7 @@
     stillAsked,
     type ApproveOffer,
   } from "#lib/approve-run.js";
-  import ExternalLinkIcon from "#lib/ExternalLinkIcon.svelte";
+  import ExternalLinkIcon from "#lib/ui/ExternalLinkIcon.svelte";
   import type { Check } from "#lib/pipeline-checks.js";
 
   type Props = {

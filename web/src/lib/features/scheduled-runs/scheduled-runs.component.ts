@@ -2,14 +2,14 @@ import axe from 'axe-core';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import '../../style.css';
+import '../../../style.css';
 import {
   registerForgeCapabilities,
   resetForgeCapabilities,
 } from '#lib/forges.js';
+import { resetScheduledHandRuns } from '#lib/scheduled-hand-run.svelte.js';
+import { resetScheduledReruns } from '#lib/scheduled-rerun.svelte.js';
 import ScheduledRuns from './ScheduledRuns.svelte';
-import { resetScheduledHandRuns } from './scheduled-hand-run.svelte.js';
-import { resetScheduledReruns } from './scheduled-rerun.svelte.js';
 import {
   DEFAULT_SCHEDULE_FILTER,
   type ScheduledRead,

@@ -2,7 +2,7 @@
 // created, updated). They apply to both boards at once, so one wiring loop
 // serves the page, not one per board.
 
-import { createMarkFlash } from '../../mark-flash.js';
+import { createMarkFlash } from '../../ui/mark-flash.js';
 import { createSearchPause } from './search-pause.js';
 
 export type ColumnFiltersPage = {

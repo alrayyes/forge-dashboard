@@ -2,13 +2,16 @@
 // failing, on its way or waiting for someone. Passed and deployed are never
 // counted. Each tab counts its own rows by the state the row shows.
 
-import type { DeploymentBranch, DeployState } from './deployments/deployments';
-import { environmentState } from './main-branches';
-import type { NavCount } from './nav-counts.svelte';
+import type {
+  DeploymentBranch,
+  DeployState,
+} from './features/deployments/index.js';
 import {
   type ScheduledRow,
   scheduleStateOf,
-} from './scheduled-runs/scheduled-runs';
+} from './features/scheduled-runs/index.js';
+import { environmentState } from './main-branches';
+import type { NavCount } from './nav-counts.svelte';
 
 const KINDS = [
   'failed',

@@ -1,6 +1,6 @@
 import { flushSync, tick } from 'svelte';
 import { afterEach, expect, test } from 'vitest';
-import { createTitleHover } from '#lib/title-hover.js';
+import { createTitleHover } from '#lib/ui/title-hover.js';
 import {
   createRowCells,
   type DependabotOffer,
