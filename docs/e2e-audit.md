@@ -925,6 +925,12 @@ One ticket per group, each doing moves with its own mutation proof:
   are `web/src/lib/page/dashboard-auto-merge-busy-retry.component.ts`, on
   the harness of `pipeline-run-output-harness.ts`, with what they share in
   `moved-spec-server.ts`. The app's header is no longer around the page.
+- The move of `filter-pill-count-contrast`: the spec is deleted whole (5.253
+  seconds recorded in e2e). It only ever asked a mocked server, so its six
+  cases are in
+  `web/src/routes/(app)/branches-filter-pill-contrast.component.ts`, which
+  mounts the real Main branches page. The app's header and footer are no longer
+  around the page, so the colour-contrast scan covers the page alone.
 
 ## Mocks match the spec
 

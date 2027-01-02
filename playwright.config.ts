@@ -37,7 +37,6 @@ const singleUserSpecs = [
   '**/forced-colors-pressed-pills.spec.ts',
   '**/forced-colors-pressed-toggles.spec.ts',
   '**/forced-colors-current-page.spec.ts',
-  '**/filter-pill-count-contrast.spec.ts',
   '**/filter-no-match-edge.spec.ts',
   '**/state-rail.spec.ts',
   '**/status-pill-glyphs.spec.ts',
