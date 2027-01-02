@@ -1,11 +1,32 @@
-import { expect, type Page, type Route } from '@playwright/test';
-import { serveChecks } from './checks-feed-helper';
-import { PIPELINE } from './ci-pill-name-helper';
-import { dashboardBody } from './dashboard-body-helper';
-import { pullRequestDetailsBody } from './details-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { rateLimit } from './rate-limit-mock';
-import { test } from './server-fixture';
+import * as checksFeed from '../../../../tests/checks-feed-helper';
+import { PIPELINE } from '../../../../tests/ci-pill-name-helper';
+import { pullRequestDetailsBody } from '../../../../tests/details-body-helper';
+import { fullPullRequest } from '../../../../tests/full-rows-helper';
+import { mainBranchesBody } from '../../../../tests/main-branches-body-helper';
+import { rateLimit } from '../../../../tests/rate-limit-mock';
+import { emptyDetails } from '../data/pull-dashboard-fixture';
+import { beforeOpening, board, forgeHealth } from './moved-spec-server';
+import {
+  expect,
+  type Locator,
+  onHarness,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+
+// Moved whole from tests/forge-odd-ids.spec.ts (#5931): the real pages are
+// mounted over a stand-in server.
+
+const serveChecks = onHarness(checksFeed.serveChecks);
+
+test.beforeEach(async ({ page }) => {
+  await beforeOpening(page);
+  // The e2e server answered these; no test here is about them.
+  await page.route('**/api/v1/forge-notifications', (route: Route) =>
+    route.fulfill({ json: { forgejo: 'off', notifications: [] } }),
+  );
+});
 
 // A forge id comes from the server. One named like an inherited object key
 // (`constructor`, `__proto__`) is a forge nobody described: its badge names
@@ -38,6 +59,9 @@ const unlabelled = (forge: string, over: Record<string, unknown> = {}) =>
 const inMinutes = (m: number) =>
   new Date(Date.now() + m * 60_000).toISOString();
 
+// tests/forge-health-helper.ts built this list from a `restBudget`.
+const budget = () => [{ name: 'rest', ...rateLimit(5000, 10, inMinutes(30)) }];
+
 function pr(number: number, forge: string) {
   return {
     forge,
@@ -52,13 +76,17 @@ function pr(number: number, forge: string) {
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     mergeStatus: 'mergeable',
+    behind: false,
     allowedActions: [],
     status: null,
     kind: 'regular',
   };
 }
 
-async function mockDashboard(page: Page, body: Record<string, unknown>) {
+async function mockDashboard(
+  page: Page,
+  { pullRequests = [], ...body }: Record<string, unknown>,
+) {
   await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
     route.abort(),
   );
@@ -66,23 +94,45 @@ async function mockDashboard(page: Page, body: Record<string, unknown>) {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(
-        dashboardBody({
+      body: JSON.stringify({
+        ...board({
           generatedAt: new Date().toISOString(),
-          forges: IDS.map((id) =>
-            unlabelled(id, { restBudget: rateLimit(5000, 10, inMinutes(30)) }),
-          ),
-          pullRequests: [],
+          forges: IDS.map((id) => unlabelled(id, { rateLimits: budget() })),
           issues: [],
           openIssueCount: 0,
           repos: [],
           hiddenDrafts: 0,
+          pullRequests: [],
           ...body,
         }),
-      ),
+        // Filled here: `board` looks a row's forge up in the server's table
+        // of allowed actions, which has none of these ids.
+        pullRequests: (
+          pullRequests as Parameters<typeof fullPullRequest>[0][]
+        ).map(fullPullRequest),
+      }),
     }),
   );
 }
+
+// Playwright's `toContainText` with an array: each entry in some element, in
+// order. The harness only takes one.
+const inOrder = async (target: Locator, wants: (string | RegExp)[]) =>
+  expect
+    .poll(async () => {
+      const texts = await target.evaluateAll((els) =>
+        els.map((el) => (el.textContent ?? '').replace(/\s+/g, ' ').trim()),
+      );
+      let found = 0;
+      for (const text of texts) {
+        const want = wants[found];
+        if (want === undefined) break;
+        if (typeof want === 'string' ? text.includes(want) : want.test(text))
+          found++;
+      }
+      return found;
+    })
+    .toBe(wants.length);
 
 test.describe('a forge named like an inherited key (#4179)', () => {
   test('the overview badges and the budget text name the id', async ({
@@ -91,7 +141,7 @@ test.describe('a forge named like an inherited key (#4179)', () => {
     // No mark either, so a row falls back to the word badge.
     const unmarked = (id: string) => {
       const forge = unlabelled(id, {
-        restBudget: rateLimit(5000, 10, inMinutes(30)),
+        rateLimits: budget(),
       });
       return {
         ...forge,
@@ -107,12 +157,12 @@ test.describe('a forge named like an inherited key (#4179)', () => {
     const badges = page.locator('.forge-badge');
     await expect(badges).toHaveCount(2);
     await expect(badges).toHaveText(IDS_ANY_ORDER);
-    for (const badge of await badges.all())
-      await expect(badge).toHaveAttribute('class', /^forge-badge\s*$/);
+    for (let i = 0; i < 2; i++)
+      await expect(badges.nth(i)).toHaveAttribute('class', /^forge-badge\s*$/);
 
     const budgets = page.locator('#forge-health .forge-health-budget');
     await expect(budgets).toHaveCount(2);
-    await expect(budgets).toContainText([
+    await inOrder(budgets, [
       /^(constructor|__proto__) REST: /,
       /^(constructor|__proto__) REST: /,
     ]);
@@ -140,7 +190,14 @@ test.describe('a forge named like an inherited key (#4179)', () => {
       finishedAt: null,
       durationSeconds: null,
       runUrl: `https://example.com/lab/${forge}/actions/runs/1`,
-      checks: { passed: 0, running: 0, waiting: 0, failed: 0 },
+      checks: {
+        passed: 0,
+        skipped: 0,
+        running: 0,
+        waiting: 0,
+        failed: 0,
+        unknown: 0,
+      },
       latestRelease: null,
       staleSince: null,
       advisories: { state: 'unknown', count: 0, reason: 'constructor' },
@@ -150,20 +207,22 @@ test.describe('a forge named like an inherited key (#4179)', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({
-          generatedAt: new Date().toISOString(),
-          forges: IDS.map((id) => unlabelled(id)),
-          counts: {
-            failed: 0,
-            passed: 2,
-            running: 0,
-            cancelled: 0,
-            awaitingApproval: 0,
-            none: 0,
-            total: 2,
-          },
-          branches: IDS.map(branch),
-        }),
+        body: JSON.stringify(
+          mainBranchesBody({
+            generatedAt: new Date().toISOString(),
+            forges: IDS.map((id) => unlabelled(id)),
+            counts: {
+              failed: 0,
+              passed: 2,
+              running: 0,
+              cancelled: 0,
+              awaitingApproval: 0,
+              none: 0,
+              total: 2,
+            },
+            branches: IDS.map(branch),
+          }),
+        ),
       }),
     );
     await page.goto('/');
@@ -178,14 +237,14 @@ test.describe('a forge named like an inherited key (#4179)', () => {
     await expect(
       page.locator('[data-testid="main-branch-row"] .forge-badge'),
     ).toHaveCount(0);
-    await expect(page.locator('.filter-pill[aria-checked]')).toContainText([
+    await inOrder(page.locator('.filter-pill[aria-checked]'), [
       'constructor',
       '__proto__',
     ]);
     const notices = page.getByTestId('advisories-notice');
     await expect(notices).toHaveCount(2);
-    for (const notice of await notices.all())
-      await expect(notice).not.toContainText(/function|\[object/i);
+    for (let i = 0; i < 2; i++)
+      await expect(notices.nth(i)).not.toContainText(/function|\[object/i);
   });
 
   // The pages below take the forge's name from the same lookups as the
@@ -193,6 +252,18 @@ test.describe('a forge named like an inherited key (#4179)', () => {
   // https://github.com/alrayyes/forge-dashboard/issues/4193
   test('Insights names the id in the rate limit list', async ({ page }) => {
     await mockDashboard(page, {});
+    // The e2e server answered these; the list under test reads none of them.
+    for (const path of [
+      'actions-allowance',
+      'issues/closed/compact',
+      'pull-requests/closed/compact',
+    ])
+      await page.route(`**/api/v1/${path}*`, (route: Route) =>
+        route.fulfill({ status: 404, json: { error: 'not found' } }),
+      );
+    // The page reads its tab from the address, which the harness only sets for
+    // Settings.
+    history.replaceState(history.state, '', '#api-limits');
     await page.goto('/insights.html#api-limits');
 
     const names = page.locator('#rate-limit-list .rate-limit-forge-name');
@@ -212,7 +283,7 @@ test.describe('a forge named like an inherited key (#4179)', () => {
         contentType: 'application/json',
         body: JSON.stringify(
           pullRequestDetailsBody({
-            description: null,
+            description: emptyDetails().description,
             comments: [],
             commentCount: 0,
             commentsTruncated: false,

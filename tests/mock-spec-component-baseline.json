@@ -2904,6 +2904,17 @@
     "GET /api/v1/dashboard 200 schema /repoDefaults required",
     "PUT /api/v1/settings/filter-state 200 schema /rev required"
   ],
+  "web/src/lib/page/forge-odd-ids.component.ts": [
+    "GET /api/v1/dashboard 200 schema /forges/*/forge enum",
+    "GET /api/v1/dashboard 200 schema /forges/*/forge maxLength",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/forge enum",
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/forge maxLength",
+    "GET /api/v1/main-branches 200 schema /branches/*/advisories/reason enum",
+    "GET /api/v1/main-branches 200 schema /branches/*/forge enum",
+    "GET /api/v1/main-branches 200 schema /branches/*/forge maxLength",
+    "GET /api/v1/main-branches 200 schema /forges/*/forge enum",
+    "GET /api/v1/main-branches 200 schema /forges/*/forge maxLength"
+  ],
   "web/src/lib/page/forgejo-auto-merge.component.ts": [
     "GET /api/v1/dashboard 200 schema /autoMerged required",
     "GET /api/v1/dashboard 200 schema /countsByKind required",
