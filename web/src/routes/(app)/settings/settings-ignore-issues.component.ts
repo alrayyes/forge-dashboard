@@ -174,8 +174,9 @@ test.describe('Settings: Issues (#1630)', () => {
     await expect(
       section(page).getByRole('heading', { name: 'Issues' }),
     ).toBeVisible();
-    await expect(hideBox(page)).not.toBeChecked();
+    // The empty state stays hidden until the settings are read.
     await expect(section(page).locator('#ignored-titles-empty')).toBeVisible();
+    await expect(hideBox(page)).not.toBeChecked();
     await expect(section(page).locator('#ignored-titles-empty')).toContainText(
       'No titles are ignored',
     );

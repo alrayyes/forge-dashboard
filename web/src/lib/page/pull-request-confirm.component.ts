@@ -513,6 +513,7 @@ test.describe('confirm step: screen readers', () => {
         await page.setViewportSize({ width, height: 844 });
         await mockDashboard(page, [makePR(2)]);
         await page.goto('/pull-requests.html');
+        await expect(page.locator('#pr-rows .row')).toHaveCount(1);
         // No "/" to press either.
         await expect(page.locator('.search-hint')).toBeHidden();
 

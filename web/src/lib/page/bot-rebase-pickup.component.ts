@@ -278,6 +278,7 @@ for (const b of bots) {
       page,
     }) => {
       await page.goto('/bots.html');
+      await expect(page.locator('#pr-rows .row')).toHaveCount(1);
       // No pill says the row is behind (#8472).
       await expect(row(page).locator('.merge-pill.behind')).toHaveCount(0);
       await expect(row(page).getByText('Out of date')).toHaveCount(0);

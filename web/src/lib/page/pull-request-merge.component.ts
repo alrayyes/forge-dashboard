@@ -227,6 +227,8 @@ test.describe('pull request merge button', () => {
       await mockDashboard(page, makePR({ ...overrides, ci: 'failure' }));
       await page.goto('/pull-requests.html');
 
+      await expect(page.locator('#pr-rows .row')).toHaveCount(1);
+
       const row = page.locator('#pr-rows .row').first();
       await expect(row.getByRole('button', { name: 'Merge' })).toHaveCount(0);
       const footer = actionsFooter(await openActionsDialog(row));
@@ -749,6 +751,8 @@ test.describe('pull request merge button', () => {
         [makePR({ behind: true })],
       );
       await page.goto('/pull-requests.html');
+
+      await expect(page.locator('#pr-rows .row')).toHaveCount(1);
 
       const row = page.locator('#pr-rows .row').first();
       await expect(row.getByRole('button', { name: 'Retry' })).toHaveCount(0);

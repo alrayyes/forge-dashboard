@@ -209,6 +209,7 @@ test.describe('the refs pill on a pull request row', () => {
       pullRequests: [pullRequest(1, [link(10, 'closes')], [link(12, 'refs')])],
     });
     await page.goto('/pull-requests.html');
+    await expect(page.locator('#pr-rows .row')).toHaveCount(1);
 
     const pill = refs(page, 1);
     const tip = row(page, 1).locator('[role="tooltip"]');

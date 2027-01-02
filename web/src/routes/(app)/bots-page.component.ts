@@ -364,6 +364,7 @@ test.describe('Bots page (#1192)', () => {
   }) => {
     await mockDashboard(page, SNAPSHOT);
     await page.goto('/bots.html');
+    await expect(page.locator('#pr-rows .row')).toHaveCount(4);
     const author = page.locator('#pr-rows .row .author').first();
     await page.setViewportSize({ width: 1103, height: 844 });
     await expect(author).toBeHidden();

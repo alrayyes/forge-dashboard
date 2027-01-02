@@ -186,6 +186,7 @@ test.describe('Forgejo auto-merge on a pull request row', () => {
       ),
     );
     await page.goto('/pull-requests.html');
+    await expect(page.locator('#pr-rows .row')).toHaveCount(1);
 
     const row = page.locator('#pr-rows .row').first();
     // The wait chip is the one place the row says it is armed (#4686).
@@ -327,6 +328,7 @@ test.describe('Forgejo auto-merge on a pull request row', () => {
         ),
       );
       await page.goto('/pull-requests.html');
+      await expect(page.locator('#pr-rows .row')).toHaveCount(1);
       const row = page.locator('#pr-rows .row').first();
       // The holder is told by the wait chip's tooltip below, not by an
       // attribute chip that would make the row taller (#4686).
@@ -348,6 +350,7 @@ test.describe('Forgejo auto-merge on a pull request row', () => {
       snapshot(armed({ state: 'waiting', code: '', message: 'Ready.' }, null)),
     );
     await page.goto('/pull-requests.html');
+    await expect(page.locator('#pr-rows .row')).toHaveCount(1);
     const row = page.locator('#pr-rows .row').first();
     await expect(row.locator('.attr-chip.auto-merge')).toHaveCount(0);
     await expect(row.locator('.wait-chip-label')).toHaveText('Merging');

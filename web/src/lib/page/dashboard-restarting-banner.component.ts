@@ -112,6 +112,8 @@ test.describe('the restarting event (#5739)', () => {
     page,
   }) => {
     await open(page);
+    // The snapshot has no pull requests: its empty state says it is drawn.
+    await expect(page.locator('#pr-empty')).toBeVisible();
     await expect(banner(page)).toHaveCount(0);
 
     await sayRestarting(page);
