@@ -1,16 +1,28 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { factsOf } from './check-facts';
-import { serveChecks } from './checks-feed-helper';
-import { PIPELINE } from './ci-pill-name-helper';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { test } from './server-fixture';
+import { factsOf } from '../../../../tests/check-facts';
+import * as checksFeed from '../../../../tests/checks-feed-helper';
+import { PIPELINE } from '../../../../tests/ci-pill-name-helper';
+import { beforeOpening, board, forgeHealth } from './moved-spec-server';
+import {
+  AxeBuilder,
+  expect,
+  onHarness,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
 
 // A GitHub pull request whose only non-passing check is a cancelled run says
 // Cancelled, not Failed, and agrees with its pipeline dialog. The server
 // decides the state (internal/github tests); the page draws it, in words.
+// The real Pull requests page is mounted over a stand-in server. Moved from
+// tests/cancelled-only-row.spec.ts (#5931).
 // https://github.com/alrayyes/forge-dashboard/issues/3301
+
+const serveChecks = onHarness(checksFeed.serveChecks);
+
+test.beforeEach(async ({ page }) => {
+  await beforeOpening(page);
+});
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
@@ -35,6 +47,7 @@ function pr(
     createdAt: new Date().toISOString(),
     updatedAt: new Date(Date.now() - number * 1000).toISOString(),
     mergeStatus: 'blocked',
+    behind: false,
     kind: 'regular',
   };
 }
@@ -80,7 +93,7 @@ async function open(page: Page) {
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify(
-        dashboardBody({
+        board({
           generatedAt: new Date().toISOString(),
           forges: [forgeHealth('github'), forgeHealth('forgejo')],
           pullRequests: [CANCELLED, FAILED, FORGEJO_CANCELLED],
@@ -146,25 +159,24 @@ test.describe('a cancelled-only pull request (3301)', () => {
     await expect(row(page, 'Really failed')).toBeVisible();
   });
 
-  test(`has no axe violations at every width, light and dark`, async ({
-    page,
-  }) => {
-    for (const scheme of ['light', 'dark'] as const) {
-      for (const width of [390, 820, 1280]) {
-        await test.step(`${scheme} ${width}px`, async () => {
-          await page.setViewportSize({ width, height: 900 });
+  for (const scheme of ['light', 'dark'] as const) {
+    for (const width of [390, 820, 1280]) {
+      test(`has no axe violations at ${width}px, ${scheme}`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await page.emulateMedia({ colorScheme: scheme });
+        expect(matchMedia(`(prefers-color-scheme: ${scheme})`).matches).toBe(
+          true,
+        );
+        await open(page);
 
-          await page.emulateMedia({ colorScheme: scheme });
+        const results = await new AxeBuilder({ page })
+          .withTags(AXE_TAGS)
+          .analyze();
 
-          await open(page);
-
-          const results = await new AxeBuilder({ page })
-            .withTags(AXE_TAGS)
-            .analyze();
-
-          expect(results.violations).toEqual([]);
-        });
-      }
+        expect(results.violations).toEqual([]);
+      });
     }
-  });
+  }
 });
