@@ -948,6 +948,11 @@ One ticket per group, each doing moves with its own mutation proof:
   so the width check no longer runs inside a whole page. The other seven
   tests stay in the spec. They read the saved copy back from the server, or
   run axe over the page.
+- The move of `load-failure-copy`: the spec is deleted whole (8.577 seconds
+  recorded in e2e). It only ever asked a mocked server, so its tests are
+  `web/src/lib/dialogs/load-failure-copy.component.ts`, which draws the
+  pipeline dialog and the pull request dialog itself. Opening either from a row,
+  and the layout reading the app version, are no longer part of them.
 
 ## Mocks match the spec
 
