@@ -1,16 +1,35 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { type CheckRow, serveChecks } from './checks-feed-helper';
-import { PIPELINE } from './ci-pill-name-helper';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { mainBranchesBody } from './main-branches-body-helper';
-import { test } from './server-fixture';
-import { showEveryCheck } from './show-every-check';
+import {
+  AxeBuilder,
+  expect,
+  onHarness,
+  type Page,
+  type Route,
+  test,
+} from '#lib/page/pipeline-run-output-harness.js';
+import * as checksFeed from '../../../../tests/checks-feed-helper';
+import { PIPELINE } from '../../../../tests/ci-pill-name-helper';
+import { mainBranchesBody } from '../../../../tests/main-branches-body-helper';
+import * as everyCheck from '../../../../tests/show-every-check';
+import { dialogAxe } from '../dialogs/dialog-axe';
+import { beforeOpening, board, forgeHealth } from './moved-spec-server';
 
 // A check whose conclusion the page was not written for is shown as unknown,
 // not as a failure or a wait, and a branch's pill counts every job its dialog
-// lists (#4055).
+// lists (#4055). The real Main branches and Pull requests pages are mounted
+// with the app's styles over a stand-in server, because the pill is drawn on
+// their rows. Moved from tests/unknown-check-pill.spec.ts (#5931).
+
+const serveChecks = onHarness(checksFeed.serveChecks);
+const showEveryCheck = onHarness(everyCheck.showEveryCheck);
+
+const axeFor = dialogAxe(
+  () => document.getElementById('pipeline-dialog') as HTMLDialogElement,
+);
+
+test.beforeEach(async ({ page }) => {
+  axeFor.reset();
+  await beforeOpening(page);
+});
 
 const JOBS = [
   { name: 'lint', status: 'completed', conclusion: 'success', jobId: 1 },
@@ -52,11 +71,15 @@ const ROW = {
     held: 1,
   },
   staleSince: null,
+  queuedOnly: false,
+  latestRelease: null,
 };
 
 async function open(page: Page) {
   await showEveryCheck(page);
-  await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
+  await page.route('**/api/v1/dashboard*', (route: Route) =>
+    route.fulfill({ json: board({ pullRequests: [] }) }),
+  );
   await page.route('**/api/v1/main-branches', (route: Route) =>
     route.fulfill({
       status: 200,
@@ -79,7 +102,7 @@ async function open(page: Page) {
       ),
     }),
   );
-  await serveChecks(page, () => JOBS as CheckRow[]);
+  await serveChecks(page, () => JOBS as checksFeed.CheckRow[]);
   await page.goto('/');
   const pill = page.locator('.ci-slot').getByRole('button', PIPELINE).first();
   await expect(pill).toBeVisible();
@@ -92,7 +115,9 @@ for (const [name, size] of [
   ['desktop', { width: 1280, height: 800 }],
 ] as const) {
   test.describe(`an unknown check on a ${name}`, () => {
-    test.use({ viewport: size });
+    test.beforeEach(async ({ page }) => {
+      await page.setViewportSize(size);
+    });
 
     test('the pill counts every job and the dialog calls it unknown', async ({
       page,
@@ -145,14 +170,28 @@ for (const [name, size] of [
     test('has no axe violations, light and dark', async ({ page }) => {
       for (const scheme of ['light', 'dark'] as const) {
         await page.emulateMedia({ colorScheme: scheme });
+        expect(matchMedia(`(prefers-color-scheme: ${scheme})`).matches).toBe(
+          true,
+        );
         await (await open(page)).click();
         await expect(
           page.getByTestId('check-forge-word').first(),
         ).toBeVisible();
+        // The dialog slides in, and axe can't judge contrast through that.
+        await page
+          .locator('#pipeline-dialog')
+          .evaluate((el) =>
+            Promise.all(el.getAnimations().map((a) => a.finished)),
+          );
         const results = await new AxeBuilder({ page })
           .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
           .analyze();
         expect(results.violations).toEqual([]);
+        // axe can't judge contrast inside an open modal dialog, so a copy
+        // of it is judged on its own (#6795).
+        expect(await axeFor.clean(), 'axe').toEqual([]);
+        expect(await axeFor.contrastClean(), 'contrast').toEqual([]);
+        axeFor.reset();
       }
     });
   });
@@ -161,13 +200,12 @@ for (const [name, size] of [
 // A pull request whose only odd check is unknown reads pending, so the quick
 // filters file it under Running (#4055).
 test('a pull request row draws its unknown check', async ({ page }) => {
-  await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify(
-        dashboardBody({
+        board({
           generatedAt: new Date().toISOString(),
           forges: [forgeHealth('github')],
           pullRequests: [
@@ -192,6 +230,7 @@ test('a pull request row draws its unknown check', async ({ page }) => {
               createdAt: new Date().toISOString(),
               updatedAt: new Date().toISOString(),
               mergeStatus: 'mergeable',
+              behind: false,
             },
           ],
           issues: [],

@@ -122,7 +122,6 @@ const singleUserSpecs = [
   '**/update-all.spec.ts',
   '**/bulk-actions-header.spec.ts',
   '**/rerun-all.spec.ts',
-  '**/unknown-check-pill.spec.ts',
   '**/issue-author-avatar.spec.ts',
   '**/issue-milestone-chip.spec.ts',
   '**/pull-milestone-chip.spec.ts',

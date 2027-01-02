@@ -275,7 +275,6 @@ tracked-links-in-popups.spec.ts,4.82,1,1,A,,0.0
 tracked-links-in-related-band.spec.ts,2.183,2,2,A,,0.0
 tracked-links-open-here.spec.ts,2.881,2,0,C,,2.9
 transient-failure-clears.spec.ts,6.209,9,3,C,,4.1
-unknown-check-pill.spec.ts,6.089,5,2,C,,3.7
 unreachable-forge.spec.ts,3.191,6,1,C,,2.7
 update-all.spec.ts,11.268,22,8,C,web/src/lib/data/update-all.test.ts,7.2
 update-branch-on-row.spec.ts,6.481,13,4,C,web/src/lib/features/actions/update-branch.test.ts,4.5
