@@ -1,14 +1,27 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { pullRequestDetailsBody } from './details-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { test } from './server-fixture';
+import { userEvent } from 'vitest/browser';
+import { pullRequestDetailsBody } from '../../../../tests/details-body-helper';
+import {
+  installFakeStream,
+  pushStream,
+} from '../../../../tests/fake-stream-helper';
+import { beforeOpening, board, forgeHealth } from './moved-spec-server';
+import {
+  AxeBuilder,
+  expect,
+  onHarness,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+
+// Moved whole from tests/repo-name-hover.spec.ts (#5931): the real Pull requests
+// page is mounted over a stand-in server.
 
 // A repo name cut with an ellipsis carries its whole owner/name as hover text
-// on the pull request pages, as a pull request title does. Mocks
-// /api/v1/dashboard and its stream only.
+// on the pull request pages, as a pull request title does.
 // https://github.com/alrayyes/forge-dashboard/issues/2627
+
+test.beforeEach(({ page }) => beforeOpening(page));
 
 const NOW = new Date();
 const ago = (minutes: number) =>
@@ -37,29 +50,16 @@ function makePR(number: number, repo: string) {
   };
 }
 
-const snapshot = (pullRequests: unknown[]) =>
-  dashboardBody({
+const snapshot = (pullRequests: object[]) =>
+  board({
     generatedAt: new Date().toISOString(),
     forges: [forgeHealth('github', { repoCount: 2 })],
     pullRequests,
     issues: [],
   });
 
-async function mockDashboard(page: Page, pullRequests: unknown[]) {
-  await page.addInitScript(() => {
-    const w = window as unknown as {
-      __streams: EventSource[];
-      EventSource: typeof EventSource;
-    };
-    w.__streams = [];
-    const Real = w.EventSource;
-    w.EventSource = class extends Real {
-      constructor(url: string | URL, init?: EventSourceInit) {
-        super(url, init);
-        w.__streams.push(this);
-      }
-    };
-  });
+async function mockDashboard(page: Page, pullRequests: object[]) {
+  await onHarness(installFakeStream)(page);
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       status: 200,
@@ -69,6 +69,12 @@ async function mockDashboard(page: Page, pullRequests: unknown[]) {
   );
 }
 
+const none = { count: 0, logins: [] };
+const noReactions = {
+  thumbsUp: none,
+  thumbsDown: none,
+};
+
 async function mockDetails(page: Page) {
   await page.route('**/api/v1/pull-requests/details*', (route: Route) =>
     route.fulfill({
@@ -76,7 +82,13 @@ async function mockDetails(page: Page) {
       contentType: 'application/json',
       body: JSON.stringify(
         pullRequestDetailsBody({
-          description: null,
+          description: {
+            text: '',
+            format: 'markdown',
+            truncated: false,
+            edited: false,
+            reactions: noReactions,
+          },
           comments: [],
           commentCount: 0,
           commentsTruncated: false,
@@ -121,15 +133,10 @@ for (const [label, width] of [
     }) => {
       await page.goto('/pull-requests.html');
       await expect(repoName(page, 1)).toHaveAttribute('title', LONG);
-      const next = JSON.stringify(
+      await onHarness(pushStream)(
+        page,
         snapshot([makePR(1, LONG), makePR(2, SHORT), makePR(3, LONG)]),
       );
-      await page.evaluate((data) => {
-        const w = window as unknown as { __streams: EventSource[] };
-        if (w.__streams.length === 0) throw new Error('no stream is open');
-        for (const s of w.__streams)
-          s.onmessage?.(new MessageEvent('message', { data }));
-      }, next);
       await expect(repoName(page, 3)).toHaveAttribute('title', LONG);
       await expect(repoName(page, 1)).toHaveAttribute('title', LONG);
       await expect(repoName(page, 2)).not.toHaveAttribute('title');
@@ -204,9 +211,9 @@ for (const [label, width] of [
       });
       const box = await span.boundingBox();
       if (!box) throw new Error('no repo name box');
-      await page.keyboard.down('Control');
-      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-      await page.keyboard.up('Control');
+      // The harness's mouse holds no keys; Playwright's own click does, at the
+      // middle of the name, and fails if anything lies over it there.
+      await userEvent.click(await span.one(), { modifiers: ['Control'] });
       const seen = await page.evaluate(
         () => (window as unknown as { __titleClicks: boolean[] }).__titleClicks,
       );
