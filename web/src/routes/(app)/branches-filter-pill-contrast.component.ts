@@ -6,7 +6,7 @@ import '../../style.css';
 import {
   resetDashboardRead,
   settleDashboardRead,
-} from '#lib/dashboard-read.svelte.js';
+} from '#lib/data/dashboard-read.svelte.js';
 import Branches from './+page.svelte';
 
 // The count inside a Main branches filter pill is 12px text, so it needs 4.5:1

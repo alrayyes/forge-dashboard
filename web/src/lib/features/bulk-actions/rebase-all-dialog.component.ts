@@ -1,6 +1,6 @@
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, test } from 'vitest';
-import { forgeLabelOf } from '#lib/forges.js';
+import { forgeLabelOf } from '#lib/data/forges.js';
 import RebaseAllDialog from './RebaseAllDialog.svelte';
 
 // The Rebase all confirm: what it lists and what it answers. Which rows are

@@ -4,15 +4,12 @@
 // https://github.com/alrayyes/forge-dashboard/issues/8921
 import { beforeEach, describe, expect, test } from 'bun:test';
 import {
-  createSnapshotPage,
-  type SnapshotPageDeps,
-} from './data/snapshot-page';
-import {
   forgeBrandMarkOf,
   forgeLabelOf,
   registerForgeCapabilities,
   resetForgeCapabilities,
 } from './forges';
+import { createSnapshotPage, type SnapshotPageDeps } from './snapshot-page';
 
 const { resetDashboardRead, settleDashboardRead } = await import(
   './dashboard-read.svelte'

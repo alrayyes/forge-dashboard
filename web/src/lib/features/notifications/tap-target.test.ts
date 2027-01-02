@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { resetForgeCapabilities } from '../../forges.js';
-import { teachShippedForges } from '../../forges-fixture.js';
+import { resetForgeCapabilities } from '../../data/forges.js';
+import { teachShippedForges } from '../../data/forges-fixture.js';
 import {
   parseAccessTarget,
   parseLineTarget,

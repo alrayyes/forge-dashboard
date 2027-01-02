@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { cdp, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import { resetForgeCapabilities } from '#lib/data/forges.js';
+import { teachShippedForges } from '#lib/data/forges-fixture.js';
 import { detailsCache } from '#lib/details-cache.js';
 import { dialogAxe } from '#lib/dialogs/dialog-axe.js';
-import { resetForgeCapabilities } from '#lib/forges.js';
-import { teachShippedForges } from '#lib/forges-fixture.js';
 import {
   allowedActionsFor,
   kindFor,

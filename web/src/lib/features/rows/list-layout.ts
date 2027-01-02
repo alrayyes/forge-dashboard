@@ -1,5 +1,5 @@
+import { forgeLabelOf } from '#lib/data/forges.js';
 import { itemKey, repoKey } from '#lib/filters.js';
-import { forgeLabelOf } from '#lib/forges.js';
 import { groupSameTitle, type TitledItem } from '#lib/same-title.js';
 import * as Stacks from '#lib/stacks.js';
 

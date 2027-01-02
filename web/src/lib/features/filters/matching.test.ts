@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from 'bun:test';
 import type { FilterableItem } from '../../data/filterable-item.js';
-import { resetForgeCapabilities } from '../../forges.js';
+import { resetForgeCapabilities } from '../../data/forges.js';
 import { failingFilters, matchesTitleTerm } from './matching.js';
 
 function item(over: Partial<FilterableItem>): FilterableItem {

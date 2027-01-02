@@ -5,7 +5,7 @@ import { render } from 'vitest-browser-svelte';
 import {
   resetDashboardRead,
   settleDashboardRead,
-} from '#lib/dashboard-read.svelte.js';
+} from '#lib/data/dashboard-read.svelte.js';
 import { readCookieState, saveState } from '#lib/features/filters/index.js';
 import generated from '../../../../tests/generated/forge-capabilities.json';
 import Branches from './+page.svelte';

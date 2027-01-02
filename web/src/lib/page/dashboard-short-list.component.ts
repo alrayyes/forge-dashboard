@@ -3,8 +3,8 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import generated from '../../../../tests/generated/forge-capabilities.json';
-import { resetForgeCapabilities } from '../forges';
-import { teachShippedForges } from '../forges-fixture';
+import { resetForgeCapabilities } from '../data/forges';
+import { teachShippedForges } from '../data/forges-fixture';
 import Dashboard from './Dashboard.svelte';
 
 // Every filter is drawn over a short list too, down to no rows (#6171). Only

@@ -2,7 +2,7 @@
 // ships, from the table the Go tests generate. For a test that needs the page
 // to know them: the app holds no such table, it learns them from a read. Call
 // it in a `beforeEach`, after an `afterEach(resetForgeCapabilities)`.
-import generated from '../../../tests/generated/forge-capabilities.json';
+import generated from '../../../../tests/generated/forge-capabilities.json';
 import { type ForgeCapabilities, registerForgeCapabilities } from './forges';
 
 const table = generated as { forges: Record<string, ForgeCapabilities> };

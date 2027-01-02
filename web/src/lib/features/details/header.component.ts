@@ -2,7 +2,7 @@ import axe from 'axe-core';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
-import { teachShippedForges } from '../../forges-fixture';
+import { teachShippedForges } from '../../data/forges-fixture';
 import DetailsHeader from './DetailsHeader.svelte';
 import { adopt } from './header.js';
 import { reactiveProps } from './header-props.svelte.js';

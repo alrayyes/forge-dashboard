@@ -4,9 +4,9 @@
 // waits, are data/row-holds.ts, and row actions stay with the page.
 
 import { type RepoRef, repoKey } from '../filters';
-import { isUnreachable, markFreshRead } from '../forge-starting';
 import type { Schema } from './api.js';
 import { hasTimestamp } from './first-refresh';
+import { isUnreachable, markFreshRead } from './forge-starting';
 import { issuesLanded } from './issues-landed.js';
 
 type ForgeFacts = {

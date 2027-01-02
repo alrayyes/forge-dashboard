@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { earlierDataNotice } from './earlier-data';
+import { earlierDataNotice } from '../earlier-data';
 import { teachForgeLabels } from './forge-labels-fixture';
 import { forgeLockReason } from './forge-lock';
 import {

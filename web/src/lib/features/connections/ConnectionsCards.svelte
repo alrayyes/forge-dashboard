@@ -4,7 +4,7 @@
   // save and the refusals, so this draws them and reports what the person
   // does. The Save bar below the cards is ConnectionsSection's.
   import type { Schema } from "#lib/data/api.js";
-  import { dashboardRead } from "#lib/dashboard-read.svelte.js";
+  import { dashboardRead } from "#lib/data/dashboard-read.svelte.js";
   import ForgeMark from "#lib/ForgeMark.svelte";
   import LoadingRows from "#lib/ui/LoadingRows.svelte";
   import { skippedAvatarLead } from "./avatar-skipped.js";

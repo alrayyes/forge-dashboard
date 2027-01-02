@@ -1,5 +1,5 @@
 import type { Schema } from '../../data/api';
-import { forgeLabelOf } from '../../forges';
+import { forgeLabelOf } from '../../data/forges';
 import { auditSubject, otherSubjectLabel } from './audit-event-label';
 import { outcomeView } from './audit-log-view';
 

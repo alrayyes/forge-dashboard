@@ -11,8 +11,8 @@ import {
   statusFor,
 } from '../../../../tests/allowed-actions-stand-in';
 import generated from '../../../../tests/generated/forge-capabilities.json';
-import { resetForgeCapabilities } from '../forges';
-import { teachShippedForges } from '../forges-fixture';
+import { resetForgeCapabilities } from '../data/forges';
+import { teachShippedForges } from '../data/forges-fixture';
 import Dashboard from './Dashboard.svelte';
 
 // The status pills on a pull request row: Conflict, Blocked, Behind and

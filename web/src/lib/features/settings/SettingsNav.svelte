@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { dashboardRead } from "../../dashboard-read.svelte.js";
+  import { dashboardRead } from "../../data/dashboard-read.svelte.js";
   import {
     SETTINGS_GROUPS,
     type SettingsGroupId,

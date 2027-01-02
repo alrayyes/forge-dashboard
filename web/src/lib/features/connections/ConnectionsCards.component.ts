@@ -4,13 +4,13 @@ import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { AXE_TAGS } from '#lib/dialogs/dialog-axe.js';
 import { mockFetch } from '../../../../.storybook/mock-fetch.js';
+import type { Schema } from '../../data/api.js';
 import {
   resetDashboardRead,
   settleDashboardRead,
-} from '../../dashboard-read.svelte.js';
-import type { Schema } from '../../data/api.js';
-import { resetForgeCapabilities } from '../../forges.js';
-import { teachShippedForges } from '../../forges-fixture.js';
+} from '../../data/dashboard-read.svelte.js';
+import { resetForgeCapabilities } from '../../data/forges.js';
+import { teachShippedForges } from '../../data/forges-fixture.js';
 import ConnectionsCards from './ConnectionsCards.svelte';
 
 // The two Connections cards as the Settings page draws them: the token and

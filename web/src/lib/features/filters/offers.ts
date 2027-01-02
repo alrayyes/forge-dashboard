@@ -10,6 +10,7 @@ import {
 import { choiceGroup, sharedChoice } from '#lib/data/shared-choice.js';
 import type { SharedFilterState } from '#lib/data/shared-filter-state.js';
 import type { FilterRow } from '../../data/filterable-item.js';
+import { canMarkRows, forgeLabelOf } from '../../data/forges.js';
 import { repoKey } from '../../data/repo-ref.js';
 import {
   matchesBlocked,
@@ -17,7 +18,6 @@ import {
   matchesQuickFilter,
   matchesRefs,
 } from '../../data/row-matching.js';
-import { canMarkRows, forgeLabelOf } from '../../forges.js';
 import { type PickChoice, parsePick } from '../../label-filter.js';
 import { setPicked } from '../../ui/pill-radio.js';
 import { minutesAgo, optionPool } from './matching.js';

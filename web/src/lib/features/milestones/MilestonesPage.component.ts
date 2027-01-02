@@ -4,7 +4,7 @@ import { render } from 'vitest-browser-svelte';
 import {
   registerForgeCapabilities,
   resetForgeCapabilities,
-} from '../../forges';
+} from '../../data/forges';
 import {
   body,
   counts as figures,

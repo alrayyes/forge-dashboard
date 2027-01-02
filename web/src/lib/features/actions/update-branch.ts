@@ -4,7 +4,7 @@ import {
   type ActionRequestError,
   readActionFailure,
 } from '#lib/action-error.js';
-import { findAction } from '#lib/allowed-actions.js';
+import { findAction } from '#lib/data/allowed-actions.js';
 import type { Loose } from '#lib/data/api.js';
 import { prKey } from '#lib/data/pull-key.js';
 import { goToSignIn } from '#lib/data/sign-in.js';

@@ -9,7 +9,7 @@
   import {
     dashboardRead,
     resetDashboardRead,
-  } from "./dashboard-read.svelte.js";
+  } from "./data/dashboard-read.svelte.js";
 
   const { Story } = defineMeta({
     title: "BranchesPollingOnly",

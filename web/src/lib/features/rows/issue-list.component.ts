@@ -2,11 +2,11 @@ import { flushSync, mount, unmount } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { afterEach, expect, test, vi } from 'vitest';
 import { FAILED_IMAGE_MS } from '#lib/avatar.js';
-import ForgeBadge from '#lib/ForgeBadge.svelte';
 import {
   registerForgeCapabilities,
   resetForgeCapabilities,
-} from '#lib/forges.js';
+} from '#lib/data/forges.js';
+import ForgeBadge from '#lib/ForgeBadge.svelte';
 import {
   type LinkedPullRequest,
   linkedRow,

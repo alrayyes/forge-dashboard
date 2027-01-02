@@ -3,7 +3,10 @@
   import { expect, userEvent, waitFor, within } from "storybook/test";
   import { mockFetch } from "../../../.storybook/mock-fetch";
   import CheckRunOutput from "./CheckRunOutput.svelte";
-  import { registerForgeCapabilities, resetForgeCapabilities } from "../forges";
+  import {
+    registerForgeCapabilities,
+    resetForgeCapabilities,
+  } from "../data/forges";
 
   const { Story } = defineMeta({
     title: "CheckRunOutput",

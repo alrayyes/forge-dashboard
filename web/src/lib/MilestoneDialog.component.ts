@@ -10,11 +10,14 @@ import {
   fullMilestoneIssues,
   minutesAgo,
 } from '../../../tests/milestone-issues-body-helper';
+import {
+  registerForgeCapabilities,
+  resetForgeCapabilities,
+} from './data/forges';
 import { issuesLanded } from './data/issues-landed.js';
 import { domSafeId } from './data/pull-key.js';
 import { dialogAxe } from './dialogs/dialog-axe';
 import { createRowCells, relativeTime } from './features/rows/index.js';
-import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
 import { linkedRow } from './linked-pull-requests.js';
 import { createTitleHover } from './ui/title-hover.js';
 

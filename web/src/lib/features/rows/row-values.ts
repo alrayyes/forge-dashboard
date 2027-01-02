@@ -1,11 +1,11 @@
-import { findAction, primaryAction } from '#lib/allowed-actions.js';
 import { autoUpdateBadge } from '#lib/auto-update.js';
 import { CI_LABELS, CI_SLOT_GLYPHS, SEGMENTED_CI } from '#lib/ci-words.js';
+import { findAction, primaryAction } from '#lib/data/allowed-actions.js';
+import { scheduledOnCopy } from '#lib/data/forge-copy.js';
 import { domSafeId, prKey } from '#lib/data/pull-key.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
 import { effectiveCi } from '#lib/effective-ci.js';
 import * as Filters from '#lib/filters.js';
-import { scheduledOnCopy } from '#lib/forge-copy.js';
 import { rowState } from '#lib/row-state.js';
 import { elapsedShort, oldDate } from '#lib/time.svelte.js';
 import type { AttrChipModel } from '#lib/ui/attr-chip-model.js';

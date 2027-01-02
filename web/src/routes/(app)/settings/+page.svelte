@@ -1,9 +1,9 @@
 <script lang="ts">
   import { beforeNavigate } from "$app/navigation";
   import { onDestroy, onMount, tick } from "svelte";
-  import { dashboardRead } from "#lib/dashboard-read.svelte.js";
+  import { dashboardRead } from "#lib/data/dashboard-read.svelte.js";
   import { decideLeave } from "#lib/settings-leave.js";
-  import { settingsDescription } from "#lib/forge-copy.js";
+  import { settingsDescription } from "#lib/data/forge-copy.js";
   import {
     addIgnoredTitle,
     behaviourBody,

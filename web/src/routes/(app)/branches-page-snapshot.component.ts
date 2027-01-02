@@ -9,9 +9,9 @@ import { mainBranchesBody } from '../../../../tests/main-branches-body-helper';
 import {
   resetDashboardRead,
   settleDashboardRead,
-} from '../../lib/dashboard-read.svelte.js';
+} from '../../lib/data/dashboard-read.svelte.js';
+import { teachShippedForges } from '../../lib/data/forges-fixture';
 import { flushPendingSave } from '../../lib/filters.js';
-import { teachShippedForges } from '../../lib/forges-fixture';
 import Branches from './+page.svelte';
 
 // The Branches page, mounted where the layout already holds a dashboard read:

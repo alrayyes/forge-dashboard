@@ -10,7 +10,7 @@ import {
 import {
   registerForgeCapabilities,
   resetForgeCapabilities,
-} from '#lib/forges.js';
+} from '#lib/data/forges.js';
 import {
   type LinkedPullRequest,
   linkedRow,
@@ -21,7 +21,7 @@ import { createDrawnParts } from '#lib/ui/drawn-parts.js';
 import ItemPills from '#lib/ui/ItemPills.svelte';
 import type { PillRow } from '#lib/ui/pill-model.js';
 import { createTitleHover } from '#lib/ui/title-hover.js';
-import { teachShippedForges } from '../../forges-fixture';
+import { teachShippedForges } from '../../data/forges-fixture';
 import AuthorAndTimes from './AuthorAndTimes.svelte';
 import { createRowCells } from './index.js';
 import ReleaseDetails from './ReleaseDetails.svelte';

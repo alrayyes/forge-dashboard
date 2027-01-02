@@ -2,7 +2,7 @@
   import { page } from "$app/state";
   import { defineMeta } from "@storybook/sveltekit";
   import { expect, userEvent, waitFor, within } from "storybook/test";
-  import { dashboardRead } from "../dashboard-read.svelte.js";
+  import { dashboardRead } from "../data/dashboard-read.svelte.js";
   import { mockFetch } from "../../../.storybook/mock-fetch";
   import ErrorPage from "./ErrorPage.svelte";
 

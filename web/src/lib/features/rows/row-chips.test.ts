@@ -4,7 +4,7 @@ import type { PullRequestItem } from '#lib/data/wire.js';
 import { rowClaim } from '#lib/row-claim.js';
 import { mergeParts } from '#lib/ui/merge-state.js';
 import { updateRequestedIn } from '../../behind-signals.js';
-import { teachShippedForges } from '../../forges-fixture';
+import { teachShippedForges } from '../../data/forges-fixture';
 import { createRowChips, type RowChipsPage } from './row-chips.js';
 
 const pr = (over: Record<string, unknown> = {}) =>

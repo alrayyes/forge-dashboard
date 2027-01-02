@@ -6,7 +6,7 @@ import { render } from 'vitest-browser-svelte';
 import {
   resetDashboardRead,
   settleDashboardRead,
-} from '../../dashboard-read.svelte.js';
+} from '../../data/dashboard-read.svelte.js';
 import RepositoriesSection from './RepositoriesSection.svelte';
 
 // The Auto-update message on Settings, Repositories uses the page's own words

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { forgeLabelOf } from '#lib/data/forges.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
-import { forgeLabelOf } from '#lib/forges.js';
 import { createDialogHeader, type DialogHeaderPage } from './dialog-header.js';
 
 // No DOM in a unit test: just enough of an element to read back what was built.

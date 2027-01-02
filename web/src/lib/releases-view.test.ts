@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { teachForgeLabels } from './forge-labels-fixture';
-import { resetForgeCapabilities } from './forges';
+import { teachForgeLabels } from './data/forge-labels-fixture';
+import { resetForgeCapabilities } from './data/forges';
 import {
   activeCount,
   addressQuery,

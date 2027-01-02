@@ -9,6 +9,11 @@ import {
 } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import {
+  forgeIds,
+  registerForgeCapabilities,
+  resetForgeCapabilities,
+} from './lib/data/forges';
 import { goToSignIn, signOut } from './lib/data/sign-in';
 import {
   hasTouched,
@@ -17,11 +22,6 @@ import {
   type SharedFilterState,
   touchKey,
 } from './lib/filters';
-import {
-  forgeIds,
-  registerForgeCapabilities,
-  resetForgeCapabilities,
-} from './lib/forges';
 import { allowLeaving, leaveAllowed } from './lib/settings-leave';
 import { resetFilterState } from './test-setup';
 

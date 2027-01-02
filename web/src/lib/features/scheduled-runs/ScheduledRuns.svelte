@@ -19,9 +19,9 @@ the live control and what it knows of each forge's health.
   import ForgeMark from "#lib/ForgeMark.svelte";
   import { passedByHand } from "#lib/hand-run-pass.js";
   import { httpHref } from "#lib/main-branches.js";
-  import { forgeLabelOf } from "#lib/forges.js";
+  import { forgeLabelOf } from "#lib/data/forges.js";
   import ListSkeleton from "#lib/ui/ListSkeleton.svelte";
-  import type { CausedForges } from "#lib/live-control.js";
+  import type { CausedForges } from "#lib/data/live-control.js";
   import InfoButton from "#lib/ui/InfoButton.svelte";
   import type { SourceTarget } from "#lib/dialogs/index.js";
   import { pollWhileVisible } from "#lib/data/poll-while-visible.js";

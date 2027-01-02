@@ -9,11 +9,11 @@ import {
 } from '../../../../../tests/allowed-actions-stand-in';
 import { dashboardBody } from '../../../../../tests/dashboard-body-helper';
 import generated from '../../../../../tests/generated/forge-capabilities.json';
-import { resetDashboardRead } from '../../../lib/dashboard-read.svelte.js';
+import { resetDashboardRead } from '../../../lib/data/dashboard-read.svelte.js';
+import { resetForgeCapabilities } from '../../../lib/data/forges';
+import { teachShippedForges } from '../../../lib/data/forges-fixture';
 import { AXE_TAGS } from '../../../lib/dialogs/dialog-axe';
 import { flushPendingSave } from '../../../lib/features/filters/index.js';
-import { resetForgeCapabilities } from '../../../lib/forges';
-import { teachShippedForges } from '../../../lib/forges-fixture';
 import Issues from './+page.svelte';
 
 // #1593: "Hide titles matching (regex)" on the Issues page, next to the Hide

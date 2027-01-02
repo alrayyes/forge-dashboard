@@ -12,7 +12,7 @@ would become text there.
   import { dragGuard } from "#lib/ui/drag-guard.js";
   import ForgeBadge from "#lib/ForgeBadge.svelte";
   import ForgeMark from "#lib/ForgeMark.svelte";
-  import { forgeLabelOf } from "#lib/forges.js";
+  import { forgeLabelOf } from "#lib/data/forges.js";
   import { ALL_FIELDS, type RowFields } from "./row-fields.js";
 
   interface Props {

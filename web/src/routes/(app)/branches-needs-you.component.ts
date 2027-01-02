@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import { resetDashboardRead } from '#lib/dashboard-read.svelte.js';
-import { resetForgeCapabilities } from '#lib/forges.js';
-import { teachShippedForges } from '#lib/forges-fixture.js';
+import { resetDashboardRead } from '#lib/data/dashboard-read.svelte.js';
+import { resetForgeCapabilities } from '#lib/data/forges.js';
+import { teachShippedForges } from '#lib/data/forges-fixture.js';
 import Branches from './+page.svelte';
 
 // What needs the account has its own page. Branches keeps what a row says about

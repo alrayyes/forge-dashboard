@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import { forgeBrandMarkOf } from "./forges";
+  import { forgeBrandMarkOf } from "./data/forges";
 
   // The forge's logo beside a button's label, chosen by the slug the forge
   // says it has, never by its name (#5698). The drawings are Simple Icons'

@@ -4,9 +4,9 @@ import { render } from 'vitest-browser-svelte';
 import { dashboardBody } from '../../../../tests/dashboard-body-helper';
 import { issueDetailsBody } from '../../../../tests/details-body-helper';
 import generated from '../../../../tests/generated/forge-capabilities.json';
+import { resetForgeCapabilities } from '../data/forges';
+import { teachShippedForges } from '../data/forges-fixture';
 import { dialogAxe } from '../dialogs/dialog-axe';
-import { resetForgeCapabilities } from '../forges';
-import { teachShippedForges } from '../forges-fixture';
 import Dashboard from './Dashboard.svelte';
 
 // The issue dialog lists an issue's sub-issues after the description and what

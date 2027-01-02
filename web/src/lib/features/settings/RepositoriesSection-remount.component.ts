@@ -5,7 +5,7 @@ import {
   dashboardRead,
   resetDashboardRead,
   settleDashboardRead,
-} from '../../dashboard-read.svelte.js';
+} from '../../data/dashboard-read.svelte.js';
 import RepositoriesSection from './RepositoriesSection.svelte';
 
 // What was saved here is still shown when the section is opened again before

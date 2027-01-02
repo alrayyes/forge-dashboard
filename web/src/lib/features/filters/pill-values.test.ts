@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
-import { forgeIds, forgeLabelOf, resetForgeCapabilities } from '#lib/forges.js';
-import { teachShippedForges } from '#lib/forges-fixture.js';
+import {
+  forgeIds,
+  forgeLabelOf,
+  resetForgeCapabilities,
+} from '#lib/data/forges.js';
+import { teachShippedForges } from '#lib/data/forges-fixture.js';
 import { forgePillList } from './pill-values.js';
 
 beforeEach(teachShippedForges);

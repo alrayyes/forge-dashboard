@@ -10,9 +10,9 @@
     lowBudgetText,
     updatedText,
     type CausedForges,
-  } from "#lib/live-control.js";
+  } from "#lib/data/live-control.js";
   import LiveDetails from "#lib/LiveDetails.svelte";
-  import { hasDetails } from "#lib/live-details.js";
+  import { hasDetails } from "#lib/data/live-details.js";
   import Switch from "#lib/ui/Switch.svelte";
 
   let {

@@ -7,8 +7,8 @@ import generated from '../../../tests/generated/forge-capabilities.json';
 import Bots from '../routes/(app)/bots/+page.svelte';
 import Issues from '../routes/(app)/issues/+page.svelte';
 import PullRequests from '../routes/(app)/pull-requests/+page.svelte';
-import { resetForgeCapabilities } from './forges';
-import { teachShippedForges } from './forges-fixture';
+import { resetForgeCapabilities } from './data/forges';
+import { teachShippedForges } from './data/forges-fixture';
 
 // https://github.com/alrayyes/forge-dashboard/issues/5890
 //

@@ -3,7 +3,7 @@
 // (its toast and refresh) and hands in the cancel state; what this decides is
 // the chip, the button's words and pending state, and that a click on a
 // pending button sends nothing.
-import { findAction } from '#lib/allowed-actions.js';
+import { findAction } from '#lib/data/allowed-actions.js';
 import type { PullRequestItem, QueuedActionItem } from '#lib/data/wire.js';
 import { formatClock, formatTime } from '#lib/time.svelte.js';
 import { buttonEl, el, isPending, markPending } from '#lib/ui/dom.js';

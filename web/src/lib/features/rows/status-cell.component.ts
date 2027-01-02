@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { ciPillModel } from '#lib/ui/ci-pill-model.js';
 import { buttonEl, markPending } from '#lib/ui/dom.js';
-import { teachShippedForges } from '../../forges-fixture';
+import { teachShippedForges } from '../../data/forges-fixture';
 import StatusCell from './StatusCell.svelte';
 
 beforeEach(teachShippedForges);

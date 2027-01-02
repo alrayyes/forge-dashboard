@@ -4,11 +4,11 @@ import { render } from 'vitest-browser-svelte';
 import {
   dashboardRead,
   resetDashboardRead,
-} from '../../dashboard-read.svelte.ts';
+} from '../../data/dashboard-read.svelte.ts';
 import {
   registerForgeCapabilities,
   resetForgeCapabilities,
-} from '../../forges';
+} from '../../data/forges';
 import { setTimezoneSetting } from '../../time.svelte.ts';
 import AuditLog from './AuditLog.svelte';
 import { subjectsInGroup } from './audit-event-label';

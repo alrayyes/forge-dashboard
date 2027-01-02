@@ -9,9 +9,9 @@ import '../../style.css';
 import {
   resetDashboardRead,
   settleDashboardRead,
-} from '../../lib/dashboard-read.svelte.js';
+} from '../../lib/data/dashboard-read.svelte.js';
+import { teachShippedForges } from '../../lib/data/forges-fixture';
 import { flushPendingSave } from '../../lib/filters.js';
-import { teachShippedForges } from '../../lib/forges-fixture';
 import { fullDashboard } from '../../lib/pull-dashboard-fixture';
 import { body as releasesBody } from '../../lib/releases-fixture';
 import Layout from './+layout.svelte';

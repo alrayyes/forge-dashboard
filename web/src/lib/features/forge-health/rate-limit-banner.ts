@@ -3,14 +3,14 @@
 // page draws none of it: the live status details do (#6350). The alerts still
 // say which forges are read-only and when the first budget comes back.
 
-import { forgeLabelOf } from '../../forges';
+import { forgeLabelOf } from '../../data/forges';
 import {
   budgetLabel,
   budgetNamed,
   isRateLimited,
   isRunningLow,
   type RateLimitBudget,
-} from '../../rate-limit';
+} from '../../data/rate-limit';
 import { remainingBand } from './rate-limit-band';
 
 export type RateLimitAlert =

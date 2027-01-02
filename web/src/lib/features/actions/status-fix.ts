@@ -1,9 +1,9 @@
 // The button a status block offers to clear what it says (#5182): which action
 // that is, and the cell that draws it on a row or in the dialog.
 
-import type { ActionName } from '#lib/allowed-actions.js';
-import { findAction, statusAction } from '#lib/allowed-actions.js';
 import { showsBehindStatus } from '#lib/behind-signals.js';
+import type { ActionName } from '#lib/data/allowed-actions.js';
+import { findAction, statusAction } from '#lib/data/allowed-actions.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
 
 type Cell = (item: PullRequestItem) => HTMLElement | null;

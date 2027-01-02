@@ -122,7 +122,7 @@
   import type { CopyFlow } from "#lib/copy-flow.svelte.js";
   import ExternalLinkIcon from "#lib/ui/ExternalLinkIcon.svelte";
   import ForgeMark from "#lib/ForgeMark.svelte";
-  import { forgeLabelOf } from "#lib/forges.js";
+  import { forgeLabelOf } from "#lib/data/forges.js";
   import LoadFailureActions from "#lib/LoadFailureActions.svelte";
   import { syncScrollRegion } from "#lib/ui/scroll-region.js";
   import { CHECK_GLYPHS } from "#lib/check-glyphs.js";

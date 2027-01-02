@@ -5,8 +5,8 @@
 // built, so the page can pass things it declares further down.
 
 import type { Bot } from '../../bot-rebase-all';
+import { restBudgetOf } from '../../data/forge-lock';
 import { dependabotActionKey } from '../../dependabot-action';
-import { restBudgetOf } from '../../forge-lock';
 import {
   type BulkKind,
   type BulkPage,

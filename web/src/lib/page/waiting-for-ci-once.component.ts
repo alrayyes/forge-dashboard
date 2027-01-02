@@ -12,8 +12,8 @@ import {
 } from '../../../../tests/allowed-actions-stand-in';
 import { factsOf } from '../../../../tests/check-facts';
 import generated from '../../../../tests/generated/forge-capabilities.json';
-import { resetForgeCapabilities } from '../forges';
-import { teachShippedForges } from '../forges-fixture';
+import { resetForgeCapabilities } from '../data/forges';
+import { teachShippedForges } from '../data/forges-fixture';
 import Dashboard from './Dashboard.svelte';
 
 // The wait for CI is said once on a row, in the same place whether or not

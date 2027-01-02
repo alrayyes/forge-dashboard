@@ -6,7 +6,7 @@ import '../../../style.css';
 import {
   registerForgeCapabilities,
   resetForgeCapabilities,
-} from '#lib/forges.js';
+} from '#lib/data/forges.js';
 import { resetScheduledHandRuns } from '#lib/scheduled-hand-run.svelte.js';
 import { resetScheduledReruns } from '#lib/scheduled-rerun.svelte.js';
 import ScheduledRuns from './ScheduledRuns.svelte';

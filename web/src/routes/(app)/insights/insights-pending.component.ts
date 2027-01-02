@@ -8,7 +8,7 @@ import { compactBody } from '#lib/closed-compact-fixture.js';
 import {
   settleDashboardRead,
   settleFailedRead,
-} from '#lib/dashboard-read.svelte.js';
+} from '#lib/data/dashboard-read.svelte.js';
 import {
   firstRefresh,
   setFirstRefresh,

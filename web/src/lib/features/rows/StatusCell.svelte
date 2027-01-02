@@ -15,7 +15,7 @@ values.
 -->
 <script lang="ts">
   import type { ComponentProps } from "svelte";
-  import { openLinkCopy, resolveLinkCopy } from "#lib/forge-copy.js";
+  import { openLinkCopy, resolveLinkCopy } from "#lib/data/forge-copy.js";
   import type { AttrChipModel } from "#lib/ui/attr-chip-model.js";
   import AttrChips from "#lib/ui/AttrChips.svelte";
   import CiPill from "#lib/ui/CiPill.svelte";

@@ -3,7 +3,7 @@
 // list's element stays for the page's life, so the listener goes with it.
 
 import { flushSync, mount } from 'svelte';
-import { findAction } from '#lib/allowed-actions.js';
+import { findAction } from '#lib/data/allowed-actions.js';
 import { prKey } from '#lib/data/pull-key.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
 import {

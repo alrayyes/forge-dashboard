@@ -3,7 +3,7 @@
 // for the dialog.
 
 import type { Schema } from '#lib/data/api.js';
-import { forgeLabelOf } from '#lib/forges.js';
+import { forgeLabelOf } from '#lib/data/forges.js';
 import { httpHref } from '#lib/main-branches.js';
 import type { RunTarget } from '#lib/run-checks-source.js';
 import { formatTime } from '#lib/time.svelte.js';

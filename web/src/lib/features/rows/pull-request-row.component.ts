@@ -8,7 +8,7 @@ import CiPill from '#lib/ui/CiPill.svelte';
 import { ciPillModel } from '#lib/ui/ci-pill-model.js';
 import { createTitleHover } from '#lib/ui/title-hover.js';
 import { railColour, tokenColour } from '../../../rail-colour';
-import { teachShippedForges } from '../../forges-fixture';
+import { teachShippedForges } from '../../data/forges-fixture';
 import { createRowCells, type DrawnRow, type PullPart } from './index.js';
 
 vi.mock('svelte', async (original) => {

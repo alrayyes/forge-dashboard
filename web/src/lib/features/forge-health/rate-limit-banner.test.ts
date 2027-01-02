@@ -1,12 +1,12 @@
 /// <reference types="bun" />
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { teachShippedForges } from '../../forges-fixture';
+import { teachShippedForges } from '../../data/forges-fixture';
 
 beforeEach(teachShippedForges);
 
 const { computeRateLimitAlerts } = await import('./rate-limit-banner');
 const { registerForgeCapabilities, resetForgeCapabilities } = await import(
-  '../../forges'
+  '../../data/forges'
 );
 
 const now = Date.parse('2030-01-01T12:00:00Z');

@@ -2,7 +2,7 @@
 // to whether a rerun the forge accepted is still held. The page owns the state
 // map, the lock and the request; what this decides is which button a row
 // gets, with which words, and when a hold has run out.
-import { findAction } from '#lib/allowed-actions.js';
+import { findAction } from '#lib/data/allowed-actions.js';
 import { domSafeId, prKey } from '#lib/data/pull-key.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
 import { effectiveCiOf } from '#lib/live-folds.js';

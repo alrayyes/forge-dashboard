@@ -46,7 +46,7 @@
   import { onDestroy, onMount, untrack } from "svelte";
   import { afterNavigate } from "$app/navigation";
   import Tabs from "#lib/Tabs.svelte";
-  import { dashboardRead } from "#lib/dashboard-read.svelte.js";
+  import { dashboardRead } from "#lib/data/dashboard-read.svelte.js";
   import ReadFailureAlert from "#lib/ReadFailureAlert.svelte";
   import FirstRefreshStatus from "#lib/FirstRefreshStatus.svelte";
   import ListSkeleton from "#lib/ui/ListSkeleton.svelte";
@@ -59,7 +59,7 @@
   import * as Filters from "#lib/filters.js";
   import { parsePick } from "#lib/label-filter.js";
   import ForgeMark from "#lib/ForgeMark.svelte";
-  import { forgeIds, forgeLabelOf } from "#lib/forges.js";
+  import { forgeIds, forgeLabelOf } from "#lib/data/forges.js";
   import { createSearchPause, HeldPicks } from "#lib/features/filters/index.js";
   import ClearFiltersButton from "#lib/ui/ClearFiltersButton.svelte";
   import { createFilterSheet } from "#lib/ui/filter-sheet.js";
@@ -81,7 +81,7 @@
     budgetLabel,
     budgetNamed,
     type RateLimitBudget,
-  } from "#lib/rate-limit.js";
+  } from "#lib/data/rate-limit.js";
   import RateLimitGauge from "#lib/RateLimitGauge.svelte";
   import { goToSignIn } from "#lib/data/sign-in.js";
 

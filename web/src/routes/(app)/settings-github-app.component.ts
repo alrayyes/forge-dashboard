@@ -10,7 +10,7 @@
 import { type Component, createRawSnippet, mount, unmount } from 'svelte';
 import { beforeEach, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
-import { resetDashboardRead } from '#lib/dashboard-read.svelte.js';
+import { resetDashboardRead } from '#lib/data/dashboard-read.svelte.js';
 import { firstRefresh } from '#lib/data/first-refresh.svelte.js';
 import {
   AxeBuilder,

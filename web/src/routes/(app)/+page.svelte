@@ -22,7 +22,7 @@
     forgeLabelOf,
     forgeIds,
     registerForgeCapabilities,
-  } from "#lib/forges.js";
+  } from "#lib/data/forges.js";
   import NoForgeConnected from "#lib/ui/NoForgeConnected.svelte";
   import SectionHeader from "#lib/SectionHeader.svelte";
   import InfoButton from "#lib/ui/InfoButton.svelte";
@@ -33,7 +33,7 @@
     healthFacts,
     splitStaleRows,
     startingRowsBanner,
-  } from "#lib/forge-starting.js";
+  } from "#lib/data/forge-starting.js";
   import {
     announceCauses,
     type CausesSeen,
@@ -73,7 +73,7 @@
     type UnreleasedPull,
   } from "#lib/features/main-branches/index.js";
   import { createRedrawGuard } from "#lib/page/redraw-guard.js";
-  import { forgeLockReason } from "#lib/forge-lock.js";
+  import { forgeLockReason } from "#lib/data/forge-lock.js";
   import { formatTime } from "#lib/time.svelte.js";
   import {
     branchesAwaitingFlag,
@@ -123,7 +123,7 @@
   import { focusTitleSearchOnSlash } from "#lib/ui/title-search-shortcut.js";
   import FilterPill from "#lib/FilterPill.svelte";
   import PollingOnlyNotice from "#lib/PollingOnlyNotice.svelte";
-  import { dashboardRead } from "#lib/dashboard-read.svelte.js";
+  import { dashboardRead } from "#lib/data/dashboard-read.svelte.js";
   import {
     isPollingOnly,
     pollingFilterHolds,

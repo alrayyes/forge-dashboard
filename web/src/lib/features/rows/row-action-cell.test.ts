@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { ActionName } from '#lib/allowed-actions.js';
+import type { ActionName } from '#lib/data/allowed-actions.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
 import type { DependabotOffer, RenovateOffer } from '#lib/offers.js';
 import { createRowActionCell } from './row-action-cell.js';

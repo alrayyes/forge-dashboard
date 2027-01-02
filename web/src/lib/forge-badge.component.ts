@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { render } from 'vitest-browser-svelte';
+import { resetForgeCapabilities } from './data/forges.js';
+import { teachShippedForges } from './data/forges-fixture.js';
 import ForgeBadge from './ForgeBadge.svelte';
-import { resetForgeCapabilities } from './forges.js';
-import { teachShippedForges } from './forges-fixture.js';
 
 afterEach(resetForgeCapabilities);
 

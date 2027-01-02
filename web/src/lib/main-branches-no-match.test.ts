@@ -1,9 +1,9 @@
 /// <reference types="bun" />
 import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { resetForgeCapabilities } from './data/forges';
+import { teachShippedForges } from './data/forges-fixture';
 import { emptyView } from './features/filters/index.js';
 import { branchCauses } from './features/main-branches';
-import { resetForgeCapabilities } from './forges';
-import { teachShippedForges } from './forges-fixture';
 import { DEFAULT_FILTER, type MainBranchFilter } from './main-branches';
 
 // What the Branches page says when its filters leave no branch (#6126).

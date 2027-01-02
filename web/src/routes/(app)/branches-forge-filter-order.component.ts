@@ -4,8 +4,8 @@ import { render } from 'vitest-browser-svelte';
 import {
   resetDashboardRead,
   settleDashboardRead,
-} from '#lib/dashboard-read.svelte.js';
-import { resetForgeCapabilities } from '#lib/forges.js';
+} from '#lib/data/dashboard-read.svelte.js';
+import { resetForgeCapabilities } from '#lib/data/forges.js';
 import Branches from './+page.svelte';
 
 // The forges come from the dashboard read, which may answer after the branches

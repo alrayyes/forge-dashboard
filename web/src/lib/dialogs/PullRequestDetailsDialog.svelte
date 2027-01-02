@@ -111,7 +111,7 @@
   import { MediaQuery } from "svelte/reactivity";
   import { createDwell } from "#lib/reference-dwell.js";
   import { syncScrollRegion } from "#lib/ui/scroll-region.js";
-  import { forgeLabelOf } from "#lib/forges.js";
+  import { forgeLabelOf } from "#lib/data/forges.js";
   import LoadFailureActions from "#lib/LoadFailureActions.svelte";
   import { imageSourceFor } from "#lib/image-source.js";
   import {
@@ -133,7 +133,7 @@
     type DetailsRef,
   } from "#lib/details-cache.js";
   import { repoUrlOf } from "#lib/repo-url.js";
-  import { rateLimitResetText } from "#lib/rate-limit.js";
+  import { rateLimitResetText } from "#lib/data/rate-limit.js";
   import { retryRestartRead } from "#lib/data/read-retry.js";
   import { UPDATING_MESSAGE } from "#lib/data/updating.js";
   import type { Retyped, Schema } from "#lib/data/api.js";
