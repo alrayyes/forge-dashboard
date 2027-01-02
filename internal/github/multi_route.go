@@ -588,6 +588,13 @@ func (m *Multi) GetDeploymentHistory(ctx context.Context, owner, name, environme
 	})
 }
 
+// WorkflowRunHistory implements dashboard.ScheduleHistorian.
+func (m *Multi) WorkflowRunHistory(ctx context.Context, owner, name, file string) (dashboard.ScheduleHistory, error) {
+	return readFrom(m, owner, name, func(t dashboard.ScheduleHistorian) (dashboard.ScheduleHistory, error) {
+		return t.WorkflowRunHistory(ctx, owner, name, file)
+	})
+}
+
 // ReadsReleases says every installation can list releases.
 func (m *Multi) ReadsReleases() bool { return true }
 

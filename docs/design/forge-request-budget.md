@@ -560,6 +560,31 @@ One environment's history (`GET /api/v1/environments/deployments` and
 for 30 deployments with 10 statuses each, plus one REST request when the newest
 is waiting. A repository that isn't on the board is refused without a request.
 
+## A scheduled workflow's run history
+
+`GET /api/v1/scheduled-workflows/runs` and `get_scheduled_run_history` read one
+workflow's newest 30 scheduled runs and runs by hand, only when asked for:
+
+- GitHub: two conditional REST requests, since its run list filters by one event
+  at a time, one for `schedule` and one for `workflow_dispatch`
+- Forgejo: up to three pages of 50 runs. It can't filter by what started a run,
+  so a workflow with more than 150 runs may list fewer than 30, and the answer
+  says so
+
+The answer is kept in memory, at most 64 of them, and a restart forgets it. On
+GitHub, with a webhook that reports workflow runs, an answer whose listed runs
+are all over is reused until a delivery reports a run of that workflow, however
+long that takes. A broken or missing webhook, and a webhook gap since the read,
+cut that to less than a minute. So does a listed run that isn't over: GitHub's
+[`workflow_run`](https://docs.github.com/en/webhooks/webhook-events-and-payloads#workflow_run)
+actions are `requested`, `in_progress` and `completed`, so nothing says a run
+started waiting for approval.
+Forgejo's webhooks report a run only when it ends, so a run that just started
+would stay unseen: its history is reused for less than a minute, or until a
+delivery reports a run of the workflow ended.
+
+A repository that isn't on the board is refused without a request.
+
 ## Time spent on a Forgejo issue
 
 An issue's pop-up reads its timeline for what refers to it, and the timeline

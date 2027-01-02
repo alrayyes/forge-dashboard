@@ -1383,6 +1383,16 @@ func (s *GenericSource) LastHandRun(ctx context.Context, owner, name, file, bran
 	return r.LastHandRun(ctx, owner, name, file, branch, since) //nolint:wrapcheck // the client's own error, wrapped by the caller
 }
 
+// WorkflowRunHistory implements ScheduleHistorian for a client that does.
+func (s *GenericSource) WorkflowRunHistory(ctx context.Context, owner, name, file string) (ScheduleHistory, error) {
+	r, ok := s.client.(ScheduleHistorian)
+	if !ok {
+		return ScheduleHistory{}, fmt.Errorf("read a workflow's run history on %s: %w", s.forge, errUnsupportedByClient)
+	}
+
+	return r.WorkflowRunHistory(ctx, owner, name, file) //nolint:wrapcheck // the client's own error, wrapped by the caller
+}
+
 // ReadsClosedIssues says whether the client can read closed issues. The method
 // below is there for every GenericSource, so this is how a poll tells one that
 // can from one that can't.

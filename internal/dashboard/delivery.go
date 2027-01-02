@@ -248,6 +248,9 @@ type Delivery struct {
 	// Run is the state a workflow run delivery gives the run, for the run
 	// ledger. Nil when the delivery isn't about a run or doesn't name its commit.
 	Run *RunFact
+	// WorkflowRun names the workflow a delivery reports a run of. Nil for any
+	// other delivery.
+	WorkflowRun *WorkflowRunSeen
 	// Scheduled is the finished scheduled run a delivery reports. Nil for any
 	// other delivery, and for a run that was cancelled or skipped.
 	Scheduled *ScheduledRun

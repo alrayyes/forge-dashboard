@@ -250,7 +250,8 @@ notifications; it caches nothing. To turn them on, see
   [Schedules turned off under Needs you](docs/schedules-turned-off-under-needs-you.md).
 - **Scheduled workflows.** The server keeps every scheduled workflow with its
   `cron` lines, last scheduled run and next run time, webhook or not, and serves
-  them at `GET /api/v1/scheduled-workflows` and to an AI client. It says when a
+  them at `GET /api/v1/scheduled-workflows` and to an AI client. One workflow's
+  newest scheduled runs and runs by hand are read when asked for. It says when a
   run was due and never started (over a day ago on GitHub, two hours on
   Forgejo), and the **Needs you** count
   lists it, with **Run workflow** where you can, until you hide it or the next

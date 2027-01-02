@@ -31,6 +31,7 @@ func ReadDelivery(h http.Header, body []byte) dashboard.Delivery {
 	d.RunCommit = readRunCommit(body)
 	d.Run = readRunFact(d.Action, body)
 	d.Scheduled = readScheduledRun(d.Action, body)
+	d.WorkflowRun = readWorkflowRun(body, d.FullName)
 	d.Approval = readApprovalSignal(body)
 	handling, declared := webhookHandlings.Find(event, d.Action)
 	if !declared {
@@ -41,6 +42,25 @@ func ReadDelivery(h http.Header, body []byte) dashboard.Delivery {
 	d.UnnamedItems = (d.Change == nil || d.Change.OnlyMilestone()) && dashboard.ReachesItems(handling.Reaches)
 
 	return d
+}
+
+// readWorkflowRun is the workflow a workflow_run body reports a run of, nil
+// when it isn't one or names no repository.
+func readWorkflowRun(body []byte, fullName string) *dashboard.WorkflowRunSeen {
+	var p struct {
+		WorkflowRun *struct {
+			Path string `json:"path"`
+		} `json:"workflow_run"`
+	}
+	if err := json.Unmarshal(body, &p); err != nil || p.WorkflowRun == nil || fullName == "" {
+		return nil
+	}
+	seen := &dashboard.WorkflowRunSeen{Forge: dashboard.ForgeGitHub, Repo: fullName}
+	if p.WorkflowRun.Path != "" {
+		seen.Workflow = dashboard.ScheduledWorkflow(p.WorkflowRun.Path)
+	}
+
+	return seen
 }
 
 // readInstallationID is the installation an App's delivery was sent for.

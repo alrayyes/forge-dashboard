@@ -808,6 +808,13 @@ workflow's state and the forge's health whether it can go ahead, and the rows,
 the list and `POST /api/v1/scheduled-workflows/rerun-checks` all ask it. A
 rerun keeps the run's id, so the recorder replaces the failure with its result.
 
+One workflow's run history (`GET /api/v1/scheduled-workflows/runs`) is not
+collected: a `ScheduleHistorian` reads it when asked. The `Aggregator` keeps
+the answer in memory, and a `workflow_run` or Actions run delivery for that
+workflow makes the next ask read it again. An answer with a run that isn't over
+is read again after a minute.
+[Forge request budget](docs/design/forge-request-budget.md) has the costs.
+
 The list of every scheduled workflow is collected apart from that, so a
 repository with no webhook is covered. Every five minutes
 `Aggregator.CollectSchedules` reads the workflow files on the default branch of
