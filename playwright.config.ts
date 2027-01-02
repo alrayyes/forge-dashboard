@@ -147,7 +147,6 @@ const singleUserSpecs = [
   '**/pr-details-dialog.spec.ts',
   '**/pr-details-images.spec.ts',
   '**/pr-details-short-viewport.spec.ts',
-  '**/pr-details-title-code.spec.ts',
   '**/pr-dialog-actions.spec.ts',
   '**/pr-dialog-header-follows.spec.ts',
   '**/dialog-scroll-lock.spec.ts',
