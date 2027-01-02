@@ -1,8 +1,15 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { test } from './server-fixture';
+import { beforeOpening, board, forgeHealth } from './moved-spec-server';
+import {
+  AxeBuilder,
+  expect,
+  Locator,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+
+// Moved whole from tests/status-block-height.spec.ts (#5931): the real Pull
+// requests page is mounted over a stand-in server.
 
 // On a list narrower than the one-line row (761px to 1190px) the status block
 // of a behind, draft or conflicting pull request (today a row
@@ -11,6 +18,8 @@ import { test } from './server-fixture';
 // taller than its words need. It now takes the height of its text and the fix
 // button's 30px target and no more.
 // https://github.com/alrayyes/forge-dashboard/issues/4600
+
+test.beforeEach(({ page }) => beforeOpening(page));
 
 function pr(number: number, over: Record<string, unknown>) {
   return {
@@ -40,15 +49,12 @@ const PRS = [
 
 async function open(page: Page, width: number) {
   await page.setViewportSize({ width, height: 900 });
-  await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
-    route.abort(),
-  );
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify(
-        dashboardBody({
+        board({
           generatedAt: new Date().toISOString(),
           forges: [forgeHealth('github')],
           pullRequests: PRS,
@@ -63,10 +69,22 @@ async function open(page: Page, width: number) {
   await expect(page.locator('#pr-rows > .row')).toHaveCount(PRS.length);
 }
 
-const rowFor = (page: Page, title: string) =>
-  page.locator('#pr-rows > .row').filter({
-    has: page.locator('.title-text', { hasText: new RegExp(`${title}$`) }),
-  });
+// Playwright's `filter({ has })`, which the harness does not have.
+const rowFor = (page: Page, title: string) => {
+  const rows = page.locator('#pr-rows > .row');
+  const own = new RegExp(`${title}$`);
+  return new Locator(
+    () =>
+      rows
+        .all()
+        .filter((el) =>
+          [...el.querySelectorAll('.title-text')].some((text) =>
+            own.test((text.textContent ?? '').replace(/\s+/g, ' ').trim()),
+          ),
+        ),
+    `row ${title}`,
+  );
+};
 
 // The row's list is narrower than the one-line layout from 761px to 1190px of
 // list width, which is a viewport of 761px up to about 1190px plus the page's
@@ -142,7 +160,18 @@ for (const [label, emulate] of [
     page,
   }) => {
     await page.emulateMedia(emulate);
+    // The emulation has taken, so the scheme in the name is the one drawn.
+    expect(
+      matchMedia(
+        'forcedColors' in emulate
+          ? '(forced-colors: active)'
+          : `(prefers-color-scheme: ${emulate.colorScheme})`,
+      ).matches,
+    ).toBe(true);
     await open(page, 1000);
+    await expect(rowFor(page, 'Blocked').locator('.status-area')).toHaveCount(
+      1,
+    );
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze();

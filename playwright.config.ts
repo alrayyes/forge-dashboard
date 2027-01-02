@@ -78,7 +78,6 @@ const singleUserSpecs = [
   '**/one-solid-per-row.spec.ts',
   '**/fixed-action-slots.spec.ts',
   '**/row-action-left-edge.spec.ts',
-  '**/status-block-height.spec.ts',
   '**/bottom-nav-focus-order.spec.ts',
   '**/bottom-nav-focus-padding.spec.ts',
   '**/bottom-nav-footer.spec.ts',
