@@ -1,5 +1,12 @@
 # Changelog
 
+## [27.4.2](https://github.com/alrayyes/forge-dashboard/compare/v27.4.1...v27.4.2) (2027-01-02)
+
+
+### Bug Fixes
+
+* do not count a conflicting PR as behind ([#9408](https://github.com/alrayyes/forge-dashboard/issues/9408)) ([10960c8](https://github.com/alrayyes/forge-dashboard/commit/10960c8dcaa6b37e71dc0ae712583be12ae6d007))
+
 ## [27.4.1](https://github.com/alrayyes/forge-dashboard/compare/v27.4.0...v27.4.1) (2027-01-01)
 
 
