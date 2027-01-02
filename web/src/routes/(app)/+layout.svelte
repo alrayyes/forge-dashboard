@@ -124,8 +124,8 @@
   const accountPage = $derived(
     onHelp
       ? "help"
-      : ((["account", "settings", "audit-log"] as const).find((page) =>
-          isCurrentRoute(`/${page}`),
+      : ((["account", "needs-you", "settings", "audit-log"] as const).find(
+          (page) => isCurrentRoute(`/${page}`),
         ) ?? null),
   );
 
