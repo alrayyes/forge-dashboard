@@ -10,8 +10,8 @@ import {
   statusFor,
 } from '../../../tests/allowed-actions-stand-in';
 import generated from '../../../tests/generated/forge-capabilities.json';
-import { resetForgeCapabilities } from './forges';
-import { teachShippedForges } from './forges-fixture';
+import { resetForgeCapabilities } from './data/forges';
+import { teachShippedForges } from './data/forges-fixture';
 import Dashboard from './page/Dashboard.svelte';
 
 // The check counts hang under the CI pill, in the room the wait chip also

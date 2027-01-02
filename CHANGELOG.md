@@ -1,5 +1,19 @@
 # Changelog
 
+## [27.4.4](https://github.com/alrayyes/forge-dashboard/compare/v27.4.3...v27.4.4) (2027-01-02)
+
+
+### Bug Fixes
+
+* **web:** point the title code test at data/forges ([#9427](https://github.com/alrayyes/forge-dashboard/issues/9427)) ([a0a1c23](https://github.com/alrayyes/forge-dashboard/commit/a0a1c236136d9090c3954035a049b4ec8329bc74))
+
+## [27.4.3](https://github.com/alrayyes/forge-dashboard/compare/v27.4.2...v27.4.3) (2027-01-02)
+
+
+### Bug Fixes
+
+* hide the bell when nothing needs you ([#9410](https://github.com/alrayyes/forge-dashboard/issues/9410)) ([0664d3c](https://github.com/alrayyes/forge-dashboard/commit/0664d3c87bfcb18629fec3b7987adc8e1a769eed))
+
 ## [27.4.2](https://github.com/alrayyes/forge-dashboard/compare/v27.4.1...v27.4.2) (2027-01-02)
 
 

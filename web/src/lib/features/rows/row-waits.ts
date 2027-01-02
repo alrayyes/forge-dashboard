@@ -1,7 +1,7 @@
 // What a pull request's row waits on: whether the pill has moved past a wait
 // on CI, what a locked Merge is waiting for, and the clock that turns an
 // unknown merge status into a late one. Moved out of the dashboard (#6994).
-import { findAction } from '#lib/allowed-actions.js';
+import { findAction } from '#lib/data/allowed-actions.js';
 import { prKey } from '#lib/data/pull-key.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
 import type { LockInfo } from '#lib/lock-info.js';

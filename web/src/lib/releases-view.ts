@@ -1,10 +1,10 @@
 import { pillLabel } from '#lib/data/pill-groups.js';
 import type { FilterRow } from './data/filterable-item';
+import { isKnownForge } from './data/forges';
 import {
   matchesFilters,
   parseAddressFilters,
 } from './features/filters/index.js';
-import { isKnownForge } from './forges';
 
 // What the Releases page does with its filters (#8065): what it asks the server
 // for, what the address keeps, which tab it opens, and which open release pull

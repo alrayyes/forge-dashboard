@@ -22,7 +22,7 @@
     forgeLabelOf,
     forgeIds,
     registerForgeCapabilities,
-  } from "#lib/forges.js";
+  } from "#lib/data/forges.js";
   import NoForgeConnected from "#lib/ui/NoForgeConnected.svelte";
   import SectionHeader from "#lib/SectionHeader.svelte";
   import InfoButton from "#lib/ui/InfoButton.svelte";
@@ -33,13 +33,13 @@
     healthFacts,
     splitStaleRows,
     startingRowsBanner,
-  } from "#lib/forge-starting.js";
+  } from "#lib/data/forge-starting.js";
   import {
     announceCauses,
     type CausesSeen,
   } from "#lib/page/cause-announcement.js";
   import CiPill from "#lib/ui/CiPill.svelte";
-  import ForgeBadge from "#lib/ui/ForgeBadge.svelte";
+  import ForgeBadge from "#lib/ForgeBadge.svelte";
   import ForgeMark from "#lib/ForgeMark.svelte";
   import CiTally from "#lib/ui/CiTally.svelte";
   import CommitHash from "#lib/ui/CommitHash.svelte";
@@ -73,16 +73,16 @@
     type UnreleasedPull,
   } from "#lib/features/main-branches/index.js";
   import { createRedrawGuard } from "#lib/page/redraw-guard.js";
-  import { forgeLockReason } from "#lib/forge-lock.js";
+  import { forgeLockReason } from "#lib/data/forge-lock.js";
   import { formatTime } from "#lib/time.svelte.js";
   import {
     branchesAwaitingFlag,
     branchesLoading,
     firstRefreshCallsForRead,
     firstRefreshPending,
-  } from "#lib/first-refresh.js";
+  } from "#lib/data/first-refresh.js";
   import { wireClearBox } from "#lib/ui/clear-box.js";
-  import { firstRefresh } from "#lib/first-refresh.svelte.js";
+  import { firstRefresh } from "#lib/data/first-refresh.svelte.js";
   import {
     setBranchNavCount,
     setLeakedSecrets,
@@ -123,7 +123,7 @@
   import { focusTitleSearchOnSlash } from "#lib/ui/title-search-shortcut.js";
   import FilterPill from "#lib/FilterPill.svelte";
   import PollingOnlyNotice from "#lib/PollingOnlyNotice.svelte";
-  import { dashboardRead } from "#lib/dashboard-read.svelte.js";
+  import { dashboardRead } from "#lib/data/dashboard-read.svelte.js";
   import {
     isPollingOnly,
     pollingFilterHolds,
@@ -144,12 +144,12 @@
   import { AuthorAndTimes, relativeTime } from "#lib/features/rows/index.js";
   import ListPager from "#lib/ui/ListPager.svelte";
   import { createTitleHover } from "#lib/ui/title-hover.js";
-  import { createConnection } from "#lib/connection.svelte.js";
+  import { createConnection } from "#lib/data/connection.svelte.js";
   import ReadFailureAlert from "#lib/ReadFailureAlert.svelte";
   import {
     BackendStatusError,
     dashboardReadFailureMessage,
-  } from "#lib/dashboard-read-error.js";
+  } from "#lib/data/dashboard-read-error.js";
   import {
     applyServerState,
     currentPage,
@@ -240,7 +240,7 @@
     waitingSince,
     type OfflineRunner,
   } from "#lib/features/needs-you/index.js";
-  import { BACKGROUND_READ_HEADER } from "#lib/presence-browser.js";
+  import { BACKGROUND_READ_HEADER } from "#lib/data/presence-browser.js";
   import {
     createSecretAlerts,
     leakedKeyCount,

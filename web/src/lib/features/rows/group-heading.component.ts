@@ -2,8 +2,8 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import {
   registerForgeCapabilities,
   resetForgeCapabilities,
-} from '#lib/forges.js';
-import { teachShippedForges } from '../../forges-fixture';
+} from '#lib/data/forges.js';
+import { teachShippedForges } from '../../data/forges-fixture';
 import { createRowCells } from './index.js';
 import { type Part, pullRow } from './pull-row-fixture.js';
 

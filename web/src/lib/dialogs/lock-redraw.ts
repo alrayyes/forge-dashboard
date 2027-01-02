@@ -1,4 +1,4 @@
-import { findAction } from '../allowed-actions';
+import { findAction } from '../data/allowed-actions';
 
 // Tells an open dialog when the forge locks its control reads have changed, so
 // it redraws once per change and not on every snapshot. The key it compares

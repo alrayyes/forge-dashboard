@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import { CONFIRM_GUARD_MS } from "#lib/confirm-arm.js";
+  import { CONFIRM_GUARD_MS } from "#lib/data/confirm-arm.js";
   import { goToSignIn } from "#lib/data/sign-in.js";
   import ConnectionActions from "./ConnectionActions.svelte";
   import ConnectionButton from "./ConnectionButton.svelte";

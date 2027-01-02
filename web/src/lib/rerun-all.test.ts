@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import type { AllowedAction } from './allowed-actions';
+import type { AllowedAction } from './data/allowed-actions';
 import {
   type Probe,
   QUEUED_REASON,

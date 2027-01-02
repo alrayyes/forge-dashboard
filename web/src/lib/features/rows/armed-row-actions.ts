@@ -7,7 +7,7 @@ import {
   type ActionName,
   type AllowedAction,
   findAction,
-} from '#lib/allowed-actions.js';
+} from '#lib/data/allowed-actions.js';
 
 type Armed = {
   behind?: boolean;

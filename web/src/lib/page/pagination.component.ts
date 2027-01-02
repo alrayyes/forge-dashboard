@@ -3,9 +3,9 @@ import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { fullIssue } from '../../../../tests/full-rows-helper';
 import generated from '../../../../tests/generated/forge-capabilities.json';
+import { resetForgeCapabilities } from '../data/forges';
+import { teachShippedForges } from '../data/forges-fixture';
 import { releaseAllHeld, resetModuleState, resetTouched } from '../filters';
-import { resetForgeCapabilities } from '../forges';
-import { teachShippedForges } from '../forges-fixture';
 import Dashboard from './Dashboard.svelte';
 
 // Pagination of the pull request list: no controls under one page, page

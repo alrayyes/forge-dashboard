@@ -4,8 +4,8 @@ import {
   forgeIds,
   registerForgeCapabilities,
   resetForgeCapabilities,
-} from './forges';
-import { teachShippedForges } from './forges-fixture';
+} from './data/forges';
+import { teachShippedForges } from './data/forges-fixture';
 import { forgeCounts, type MainBranch } from './main-branches';
 
 beforeEach(teachShippedForges);

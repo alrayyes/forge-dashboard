@@ -4,7 +4,7 @@
 // one choice in the Milestone filter.
 
 import type { Retyped } from '#lib/data/api.js';
-import { forgeLabelOf } from '#lib/forges.js';
+import { forgeLabelOf } from '#lib/data/forges.js';
 import { labelKey } from '#lib/label-name.js';
 import { dueFacts } from '#lib/milestone-issues.js';
 import type { ListEntry } from './list-layout.js';

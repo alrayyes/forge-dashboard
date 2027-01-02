@@ -4,8 +4,8 @@ import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import generated from '../../../../tests/generated/forge-capabilities.json';
 import '../../../.storybook/app-styles.ts';
-import { resetForgeCapabilities } from '../forges';
-import { teachShippedForges } from '../forges-fixture';
+import { resetForgeCapabilities } from '../data/forges';
+import { teachShippedForges } from '../data/forges-fixture';
 import Dashboard from './Dashboard.svelte';
 
 // The list's count sits in the section header, and Sort and Group on the search

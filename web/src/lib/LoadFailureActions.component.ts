@@ -1,7 +1,7 @@
 import { createRawSnippet } from 'svelte';
 import { afterEach, expect, test, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
-import { setAppVersion } from './app-version';
+import { setAppVersion } from './data/app-version';
 import LoadFailureActions from './LoadFailureActions.svelte';
 
 afterEach(() => {

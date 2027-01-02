@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { forgeWords, unreadableText } from './features/main-branches/index.js';
 import {
   advisoryFactsOf,
   autoMergeManagerOf,
@@ -8,8 +7,9 @@ import {
   registerForgeCapabilities,
   resetForgeCapabilities,
   statusPageUrlOf,
-} from './forges';
-import { teachShippedForges } from './forges-fixture';
+} from './data/forges';
+import { teachShippedForges } from './data/forges-fixture';
+import { forgeWords, unreadableText } from './features/main-branches/index.js';
 import { advisoryWordsFor, NEUTRAL_ADVISORY_WORDS } from './main-branches';
 
 // A forge id is data from the server. One named like an Object.prototype key

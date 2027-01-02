@@ -4,7 +4,7 @@
 // reload then and never does it, since a dialog or an unsaved setting may be
 // open.
 
-import type { Schema } from './data/api.js';
+import type { Schema } from './api.js';
 
 export type ServiceStatus = Schema<'Status'>;
 export type ServicePhase = ServiceStatus['phase'];

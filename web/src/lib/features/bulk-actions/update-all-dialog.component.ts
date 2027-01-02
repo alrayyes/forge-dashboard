@@ -1,6 +1,6 @@
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, test } from 'vitest';
-import { forgeLabelOf } from '#lib/forges.js';
+import { forgeLabelOf } from '#lib/data/forges.js';
 import UpdateAllDialog from './UpdateAllDialog.svelte';
 
 // The Update all confirm: what it lists, what it hands back and what it leaves

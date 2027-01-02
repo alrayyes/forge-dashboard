@@ -1,7 +1,7 @@
 // An accepted Enable or Cancel auto-merge (#6428), drawn at once. The board
 // re-read that follows is a forced fetch from the forges and can take seconds,
 // and one answered inside the server's cooldown repeats the old snapshot.
-import type { AllowedAction } from '#lib/allowed-actions.js';
+import type { AllowedAction } from '#lib/data/allowed-actions.js';
 import { prKey } from '#lib/data/pull-key.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
 

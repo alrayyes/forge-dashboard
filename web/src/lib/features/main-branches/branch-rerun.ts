@@ -12,10 +12,10 @@ import {
 } from '../../action-error';
 import { copyButton } from '../../copy-details';
 import type { Loose } from '../../data/api.js';
+import { type ForgeLock, lockFromActionError } from '../../data/forge-lock';
+import { msUntilReset } from '../../data/rate-limit';
 import { goToSignIn } from '../../data/sign-in.js';
 import type { FailureDetails } from '../../feedback';
-import { type ForgeLock, lockFromActionError } from '../../forge-lock';
-import { msUntilReset } from '../../rate-limit';
 
 // How long after the forge accepts a rerun the checks are read again: long
 // enough for it to list the new attempt, short enough to feel prompt.

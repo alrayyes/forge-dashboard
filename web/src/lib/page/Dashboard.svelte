@@ -97,13 +97,13 @@
   import type { DashboardProps } from "#lib/page/dashboard-props.js";
   import IssueHiddenCount from "#lib/page/IssueHiddenCount.svelte";
   import LiveControl from "#lib/LiveControl.svelte";
-  import { createConnection } from "#lib/connection.svelte.js";
+  import { createConnection } from "#lib/data/connection.svelte.js";
   import * as Filters from "#lib/filters.js";
-  import { pageDescription } from "#lib/forge-copy.js";
-  import { keptSnapshot } from "#lib/kept-snapshot.svelte.js";
+  import { pageDescription } from "#lib/data/forge-copy.js";
+  import { keptSnapshot } from "#lib/data/kept-snapshot.svelte.js";
 
-  import { firstRefreshLoading } from "#lib/first-refresh.js";
-  import { firstRefresh } from "#lib/first-refresh.svelte.js";
+  import { firstRefreshLoading } from "#lib/data/first-refresh.js";
+  import { firstRefresh } from "#lib/data/first-refresh.svelte.js";
   import {
     EarlierDataNotice,
     ErrorBanner,
@@ -113,7 +113,7 @@
   import FirstRefreshStatus from "#lib/FirstRefreshStatus.svelte";
   import ListSkeleton from "#lib/ui/ListSkeleton.svelte";
 
-  import { findAction, primaryAction } from "#lib/allowed-actions.js";
+  import { findAction, primaryAction } from "#lib/data/allowed-actions.js";
 
   import {
     relativeTime,
@@ -129,7 +129,7 @@
     HiddenToggle,
   } from "#lib/features/hidden-pulls/index.js";
   import { createIdScope } from "#lib/page/id-scope.js";
-  import { rerunBlockedLock } from "#lib/forge-lock.js";
+  import { rerunBlockedLock } from "#lib/data/forge-lock.js";
 
   import type { Schema } from "#lib/data/api.js";
   import {

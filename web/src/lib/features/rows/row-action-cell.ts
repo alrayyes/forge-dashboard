@@ -1,8 +1,8 @@
 // Which button a pull request's row draws (#5182): the action column's one
 // control, Update branch, and the rebase that stays beside Merge.
 
-import type { ActionName } from '#lib/allowed-actions.js';
-import { findAction, primaryAction } from '#lib/allowed-actions.js';
+import type { ActionName } from '#lib/data/allowed-actions.js';
+import { findAction, primaryAction } from '#lib/data/allowed-actions.js';
 import type { PullRequestItem } from '#lib/data/wire.js';
 import type {
   DependabotOffer,

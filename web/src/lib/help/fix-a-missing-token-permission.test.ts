@@ -27,7 +27,7 @@ describe('the Fix a missing token permission page', () => {
     const sentence =
       'Missing permission — reconnect the account or check the App permissions in Settings.';
     expect(source('internal/dashboard/action_refusal.go')).toContain(sentence);
-    expect(source('web/src/lib/rate-limit.ts')).toContain(sentence);
+    expect(source('web/src/lib/data/rate-limit.ts')).toContain(sentence);
     expect(flat).toContain(`\`${sentence}\``);
   });
 

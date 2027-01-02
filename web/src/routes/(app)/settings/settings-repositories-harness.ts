@@ -5,7 +5,7 @@ import { afterEach, beforeEach, vi } from 'vitest';
 
 export { dashboardBody, forgeHealth } from '../../../lib/dashboard-mock';
 
-import { settleDashboardRead } from '../../../lib/dashboard-read.svelte.js';
+import { settleDashboardRead } from '../../../lib/data/dashboard-read.svelte.js';
 import {
   page,
   type Route,

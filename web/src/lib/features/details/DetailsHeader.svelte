@@ -12,7 +12,7 @@
   import ForgeMark from "#lib/ForgeMark.svelte";
   import { avatarSrc, noteImageFailed } from "#lib/avatar.js";
   import { profileHref } from "#lib/profile-link.js";
-  import { forgeToneClassOf, forgeLabelOf } from "#lib/forges.js";
+  import { forgeToneClassOf, forgeLabelOf } from "#lib/data/forges.js";
   import { titleSegments } from "./title-code.js";
   import ExternalLinkIcon from "#lib/ui/ExternalLinkIcon.svelte";
   import ShippedPill from "#lib/ui/ShippedPill.svelte";

@@ -7,12 +7,12 @@ import { MilestonesPage } from '#lib/features/milestones/index.js';
 import {
   resetDashboardRead,
   settleDashboardRead,
-} from '../../lib/dashboard-read.svelte.js';
+} from '../../lib/data/dashboard-read.svelte.js';
 import {
   registerForgeCapabilities,
   resetForgeCapabilities,
-} from '../../lib/forges';
-import { teachShippedForges } from '../../lib/forges-fixture';
+} from '../../lib/data/forges';
+import { teachShippedForges } from '../../lib/data/forges-fixture';
 import {
   body,
   counts,

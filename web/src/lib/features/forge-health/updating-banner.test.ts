@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { expect, test } from 'bun:test';
-import { BackendStatusError } from '../../dashboard-read-error';
+import { BackendStatusError } from '../../data/dashboard-read-error';
 import type { BannerError } from './error-banner';
 import { createUpdatingBanner } from './updating-banner';
 

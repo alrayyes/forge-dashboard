@@ -1,6 +1,9 @@
 /// <reference types="bun" />
 import { afterEach, describe, expect, test } from 'bun:test';
-import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
+import {
+  registerForgeCapabilities,
+  resetForgeCapabilities,
+} from './data/forges';
 import {
   canCopyLog,
   checkControl,

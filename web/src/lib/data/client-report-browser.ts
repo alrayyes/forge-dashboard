@@ -2,9 +2,9 @@
 // window listeners (#8174). Covered by the unit tests of the two pieces it
 // joins; the listeners are a few lines of wiring.
 
+import type { Schema } from './api';
 import { appVersion } from './app-version';
 import { createClientReporter } from './client-report';
-import type { Schema } from './data/api';
 import { lastFailedRequestId, traceFailedResponses } from './failed-response';
 
 const reporter = createClientReporter({

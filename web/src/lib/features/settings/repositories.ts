@@ -9,8 +9,8 @@ import {
   forgeChoice,
 } from '#lib/data/shared-choice.js';
 import type { Retyped } from '../../data/api.js';
+import { forgeIds } from '../../data/forges';
 import { filterBarOffered, offerForges, searchOffered } from '../../filters';
-import { forgeIds } from '../../forges';
 import { textMarks } from '../../search-marks.js';
 
 export type RepoRow = Retyped<

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { page } from "$app/state";
-  import { setAppVersion } from "#lib/app-version.js";
+  import { setAppVersion } from "#lib/data/app-version.js";
   import type { Schema } from "#lib/data/api.js";
   import ExternalLinkIcon from "#lib/ui/ExternalLinkIcon.svelte";
   import { currentFooterLink, FOOTER_PAGES } from "#lib/shell/footer-links.js";

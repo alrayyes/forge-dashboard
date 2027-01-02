@@ -1,4 +1,4 @@
-import type { Schema } from './data/api.js';
+import type { Schema } from './api.js';
 import { forgeLabelOf, rateLimitKindOf, statusPageUrlOf } from './forges.js';
 import {
   agoText,

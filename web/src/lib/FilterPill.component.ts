@@ -1,8 +1,11 @@
 import { createRawSnippet, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cdp, page } from 'vitest/browser';
+import {
+  registerForgeCapabilities,
+  resetForgeCapabilities,
+} from './data/forges';
 import FilterPill, { type CiFilterStatus } from './FilterPill.svelte';
-import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
 
 // The pull request overview's CI filter draws the same glyphs, tones and
 // pressed look as the Main branches status filter, from this one pill, so one

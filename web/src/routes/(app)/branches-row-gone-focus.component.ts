@@ -5,9 +5,9 @@ import { render } from 'vitest-browser-svelte';
 import {
   resetDashboardRead,
   settleDashboardRead,
-} from '#lib/dashboard-read.svelte.js';
-import { resetForgeCapabilities } from '#lib/forges.js';
-import { teachShippedForges } from '#lib/forges-fixture.js';
+} from '#lib/data/dashboard-read.svelte.js';
+import { resetForgeCapabilities } from '#lib/data/forges.js';
+import { teachShippedForges } from '#lib/data/forges-fixture.js';
 import Branches from './+page.svelte';
 
 // A refresh can take a Main branches row off the screen while its dialog is

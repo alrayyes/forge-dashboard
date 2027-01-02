@@ -1,6 +1,11 @@
 // The quick filter pills and the pill groups they sit in, with their labels and
 // the reading and setting of a group's pick (#5182).
-import { FORGE_LABELS, forgeIds, isKnownForge, ownOf } from '#lib/forges.js';
+import {
+  FORGE_LABELS,
+  forgeIds,
+  isKnownForge,
+  ownOf,
+} from '#lib/data/forges.js';
 import type { SharedFilterState } from './shared-filter-state.js';
 
 // The pull-request-only quick filter pills (#678). Each belongs to one of the

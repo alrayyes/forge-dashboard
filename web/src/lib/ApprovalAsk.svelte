@@ -7,7 +7,7 @@ came of the last answer. It draws nothing where there is neither.
   import ExternalLinkIcon from "#lib/ui/ExternalLinkIcon.svelte";
   import type { HeldRun } from "#lib/approve-run.js";
   import { compareUrl } from "#lib/approve-run.js";
-  import { forgeLabelOf } from "#lib/forges.js";
+  import { forgeLabelOf } from "#lib/data/forges.js";
   import type { ApprovalFlow } from "#lib/data/approving.svelte.js";
   import { runNames } from "#lib/data/approvals.js";
 

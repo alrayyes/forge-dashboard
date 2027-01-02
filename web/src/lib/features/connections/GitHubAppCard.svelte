@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import LoadingRows from "#lib/ui/LoadingRows.svelte";
-  import { CONFIRM_GUARD_MS } from "#lib/confirm-arm.js";
+  import { CONFIRM_GUARD_MS } from "#lib/data/confirm-arm.js";
   import ConnectionActions from "./ConnectionActions.svelte";
   import ConnectionButton from "./ConnectionButton.svelte";
   import { type AppReturn, appReturn } from "./create-app.js";

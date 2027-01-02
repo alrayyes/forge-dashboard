@@ -12,7 +12,7 @@ import type { ActionRef, FeedbackStore } from './feedback';
 
 export { failureDetails } from './failure-details';
 
-import { PERMISSION_REASON } from './rate-limit';
+import { PERMISSION_REASON } from './data/rate-limit';
 
 export type ActionCode =
   | 'head_moved'

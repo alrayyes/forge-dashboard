@@ -6,7 +6,7 @@
     pollCostText,
     type RateLimitBudget,
     rateLimitSeverity,
-  } from "#lib/rate-limit.js";
+  } from "#lib/data/rate-limit.js";
 
   // One budget's gauge: its count, a bar coloured by how healthy the budget is,
   // when it comes back, and the last poll's cost. Insights draws one per

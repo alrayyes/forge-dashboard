@@ -5,7 +5,7 @@
 // page: a rate-limited or unreachable forge, a missing token, an action
 // already in flight.
 
-import type { Retyped, Schema } from './data/api.js';
+import type { Retyped, Schema } from './api.js';
 
 // The page's own names for its controls. A response names the bot actions
 // without the bot (ApiActionName); actionName reads which bot it is.

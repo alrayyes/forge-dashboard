@@ -4,15 +4,15 @@
   // icon. The page owns what pausing and refreshing do; this draws them.
   import { onMount } from "svelte";
   import type { Schema } from "#lib/data/api.js";
-  import { FRESH, isNotUpdating, type Freshness } from "#lib/freshness.js";
+  import { FRESH, isNotUpdating, type Freshness } from "#lib/data/freshness.js";
   import {
     liveStatus,
     lowBudgetText,
     updatedText,
     type CausedForges,
-  } from "#lib/live-control.js";
+  } from "#lib/data/live-control.js";
   import LiveDetails from "#lib/LiveDetails.svelte";
-  import { hasDetails } from "#lib/live-details.js";
+  import { hasDetails } from "#lib/data/live-details.js";
   import Switch from "#lib/ui/Switch.svelte";
 
   let {

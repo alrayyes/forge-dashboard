@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import { FORGE_LABELS } from '../forges';
+import { FORGE_LABELS } from '../data/forges';
 import PullRequestDetailsDialog, {
   type ItemTarget,
 } from './PullRequestDetailsDialog.svelte';

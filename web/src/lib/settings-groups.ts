@@ -3,7 +3,7 @@
 // ("#api-tokens"); the second opens the card's group and names the card so
 // the page can scroll it into view.
 
-import { connectionsCaption } from './forge-copy';
+import { connectionsCaption } from './data/forge-copy';
 
 export type SettingsGroupId =
   | 'display'

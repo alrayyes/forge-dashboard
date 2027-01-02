@@ -58,17 +58,17 @@
   import { pipelineTarget } from "#lib/pipeline-target.js";
   import { repoUrlOf } from "#lib/repo-url.js";
   import { failedDeployments } from "#lib/main-branches-deployed.js";
-  import { firstRefreshCallsForRead } from "#lib/first-refresh.js";
-  import { firstRefresh } from "#lib/first-refresh.svelte.js";
-  import { createConnection } from "#lib/connection.svelte.js";
+  import { firstRefreshCallsForRead } from "#lib/data/first-refresh.js";
+  import { firstRefresh } from "#lib/data/first-refresh.svelte.js";
+  import { createConnection } from "#lib/data/connection.svelte.js";
   import {
     dashboardRead,
     retryDashboardRead,
-  } from "#lib/dashboard-read.svelte.js";
+  } from "#lib/data/dashboard-read.svelte.js";
   import {
     dashboardReadFailureMessage,
     failedRead,
-  } from "#lib/dashboard-read-error.js";
+  } from "#lib/data/dashboard-read-error.js";
   import { navCounts } from "#lib/nav-counts.svelte.js";
   import { dropFromAddress } from "#lib/features/details/index.js";
   import {

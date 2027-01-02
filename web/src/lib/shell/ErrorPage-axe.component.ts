@@ -2,7 +2,10 @@ import axe from 'axe-core';
 import { afterEach, expect, test, vi } from 'vitest';
 import { page as browser } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import { dashboardRead, resetDashboardRead } from '../dashboard-read.svelte.js';
+import {
+  dashboardRead,
+  resetDashboardRead,
+} from '../data/dashboard-read.svelte.js';
 import ErrorPage from './ErrorPage.svelte';
 
 // The error page as the running app shows it, with its Copy button, in both

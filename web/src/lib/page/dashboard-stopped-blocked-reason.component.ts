@@ -1,8 +1,16 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { test } from './server-fixture';
+import { beforeOpening, board, forgeHealth } from './moved-spec-server';
+import {
+  AxeBuilder,
+  expect,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+
+// Moved whole from tests/stopped-blocked-reason.spec.ts (#5931):
+// the real Pull requests page is mounted over a stand-in server.
+
+test.beforeEach(({ page }) => beforeOpening(page));
 
 // #4944: a failing-CI row whose auto-merge stopped draws no Merge button. The
 // Failed pill says why, so there is no Stopped chip and no "Blocked, CI is
@@ -47,15 +55,12 @@ const pr = {
 
 async function open(page: Page, width: number, mock: object = pr) {
   await page.setViewportSize({ width, height: 900 });
-  await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
-    route.abort(),
-  );
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify(
-        dashboardBody({
+        board({
           generatedAt: new Date().toISOString(),
           forges: [forgeHealth('github')],
           pullRequests: [mock],

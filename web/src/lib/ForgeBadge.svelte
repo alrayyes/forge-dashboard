@@ -6,7 +6,7 @@ scoping class to it.
 -->
 <script lang="ts">
   import ForgeMark from "#lib/ForgeMark.svelte";
-  import { forgeToneClassOf, forgeLabelOf } from "#lib/forges.js";
+  import { forgeToneClassOf, forgeLabelOf } from "#lib/data/forges.js";
 
   let { forge }: { forge: string } = $props();
 </script>

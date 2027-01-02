@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cdp, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import { dialogAxe } from '../../dialogs/dialog-axe';
 import {
   registerForgeCapabilities,
   resetForgeCapabilities,
-} from '../../forges';
+} from '../../data/forges';
+import { dialogAxe } from '../../dialogs/dialog-axe';
 import AdvisoriesDialog, {
   type AdvisoriesTarget,
 } from './AdvisoriesDialog.svelte';

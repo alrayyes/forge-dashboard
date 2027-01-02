@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 import { beforeEach } from 'bun:test';
+import { resetForgeCapabilities } from './lib/data/forges';
 import { releaseAllHeld, resetModuleState, resetTouched } from './lib/filters';
-import { resetForgeCapabilities } from './lib/forges';
 import { resetLeave } from './lib/settings-leave';
 
 // The filters module keeps state between tests: which keys the user touched,

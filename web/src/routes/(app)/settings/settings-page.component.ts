@@ -5,7 +5,7 @@ import { render } from 'vitest-browser-svelte';
 import {
   resetDashboardRead,
   settleDashboardRead,
-} from '../../../lib/dashboard-read.svelte.js';
+} from '../../../lib/data/dashboard-read.svelte.js';
 import { groupFromHash } from '../../../lib/settings-groups.js';
 import FIXTURE from '../../../lib/settings-page.fixture.json';
 import { setTimezoneSetting } from '../../../lib/time.svelte.js';

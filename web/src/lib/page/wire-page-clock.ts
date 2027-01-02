@@ -5,10 +5,10 @@
 // (#6994).
 
 import type { DashboardStore } from '#lib/data/dashboard-store.svelte.js';
+import { onServiceStatus } from '#lib/data/service-status.svelte.js';
 import type { Forge, IssueItem, PullRequestItem } from '#lib/data/wire.js';
 import { refreshResetTexts } from '#lib/features/queue/index.js';
 import * as pageSubscriptions from '#lib/page/page-subscriptions.js';
-import { onServiceStatus } from '#lib/service-status.svelte.js';
 import { onTimezoneChange } from '#lib/time.svelte.js';
 
 export type PageClockPage = {

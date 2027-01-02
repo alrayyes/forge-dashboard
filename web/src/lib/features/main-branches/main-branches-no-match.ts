@@ -3,7 +3,7 @@
 
 import { AGE_RANGES } from '../../data/age-ranges.js';
 import type { EmptyCause } from '../../data/empty-view.js';
-import { forgeLabelOf } from '../../forges.js';
+import { forgeLabelOf } from '../../data/forges.js';
 import { parsePick, repoName } from '../../label-filter.js';
 import type { MainBranchFilter, StatusPill } from '../../main-branches.js';
 

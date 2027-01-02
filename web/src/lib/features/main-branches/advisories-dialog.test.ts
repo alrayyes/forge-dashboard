@@ -6,8 +6,8 @@ import type { VulnerabilityReport } from '#lib/data/vulnerability-reports.js';
 import {
   registerForgeCapabilities,
   resetForgeCapabilities,
-} from '../../forges';
-import { teachShippedForges } from '../../forges-fixture';
+} from '../../data/forges';
+import { teachShippedForges } from '../../data/forges-fixture';
 import {
   type AdvisoryItem,
   type AdvisoryList,

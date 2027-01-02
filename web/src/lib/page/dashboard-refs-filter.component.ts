@@ -5,9 +5,9 @@ import { render } from 'vitest-browser-svelte';
 import { dashboardBody } from '../../../../tests/dashboard-body-helper';
 import { pullRequestDetailsBody } from '../../../../tests/details-body-helper';
 import generated from '../../../../tests/generated/forge-capabilities.json';
+import { resetForgeCapabilities } from '../data/forges';
+import { teachShippedForges } from '../data/forges-fixture';
 import { detailsCache } from '../details-cache';
-import { resetForgeCapabilities } from '../forges';
-import { teachShippedForges } from '../forges-fixture';
 import Dashboard from './Dashboard.svelte';
 
 // The Issues page shows the pull requests that only reference an issue as

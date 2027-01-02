@@ -2,13 +2,13 @@ import type { CodeScanningAlert } from '#lib/data/code-scanning-alerts.js';
 import type { SecretAlert } from '#lib/data/secret-alerts.js';
 import type { VulnerabilityReport } from '#lib/data/vulnerability-reports.js';
 import type { Query, Schema } from '../../data/api.js';
-import { type RetryOpts, retryRestartRead } from '../../data/read-retry.js';
 import {
   advisoryFactsOf,
   advisorySourceLabelOf,
   forgeLabelOf,
   ownOf,
-} from '../../forges';
+} from '../../data/forges';
+import { type RetryOpts, retryRestartRead } from '../../data/read-retry.js';
 import {
   type Advisories,
   type AdvisoryWords,

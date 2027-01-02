@@ -3,8 +3,8 @@
 // words "the forge" with the forge's label. No DOM here.
 
 import type { Schema } from './data/api.js';
+import { forgeLabelOf } from './data/forges.js';
 import type { PullRequestItem } from './data/wire.js';
-import { forgeLabelOf } from './forges.js';
 import { isDropped, rowState } from './row-state.js';
 
 export type NoticeLevel = 'info' | 'warning' | 'error';

@@ -2,7 +2,10 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cdp, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { mockFeed } from '../../../.storybook/mock-feed';
-import { registerForgeCapabilities, resetForgeCapabilities } from '../forges';
+import {
+  registerForgeCapabilities,
+  resetForgeCapabilities,
+} from '../data/forges';
 import type { Check } from '../pipeline-checks';
 import { dialogAxe } from './dialog-axe';
 import PipelineDialog, { type PipelineTarget } from './PipelineDialog.svelte';

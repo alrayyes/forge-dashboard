@@ -4,10 +4,10 @@ import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { dashboardBody } from '../../../../tests/dashboard-body-helper';
 import generated from '../../../../tests/generated/forge-capabilities.json';
-import { resetDashboardRead } from '../dashboard-read.svelte.js';
+import { resetDashboardRead } from '../data/dashboard-read.svelte.js';
+import { resetForgeCapabilities } from '../data/forges';
+import { teachShippedForges } from '../data/forges-fixture';
 import { AXE_TAGS } from '../dialogs/dialog-axe';
-import { resetForgeCapabilities } from '../forges';
-import { teachShippedForges } from '../forges-fixture';
 import Dashboard from './Dashboard.svelte';
 
 // #1215: a Conflicts quick filter lists only the pull requests whose

@@ -2,11 +2,14 @@ import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { cdp, page, userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-svelte';
-import { resetDashboardRead } from '#lib/dashboard-read.svelte.js';
+import { resetDashboardRead } from '#lib/data/dashboard-read.svelte.js';
+import {
+  firstRefresh,
+  setFirstRefresh,
+} from '#lib/data/first-refresh.svelte.js';
+import { resetForgeCapabilities } from '#lib/data/forges.js';
+import { teachShippedForges } from '#lib/data/forges-fixture.js';
 import { flushPendingSave } from '#lib/filters.js';
-import { firstRefresh, setFirstRefresh } from '#lib/first-refresh.svelte.js';
-import { resetForgeCapabilities } from '#lib/forges.js';
-import { teachShippedForges } from '#lib/forges-fixture.js';
 import { checkLinkName } from '../../../../tests/check-link-name-helper';
 import { PIPELINE } from '../../../../tests/ci-pill-name-helper';
 import { dashboardBody } from '../../../../tests/dashboard-body-helper';

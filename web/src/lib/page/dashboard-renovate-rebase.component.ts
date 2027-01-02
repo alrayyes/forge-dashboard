@@ -9,9 +9,9 @@ import {
 } from '../../../../tests/allowed-actions-stand-in';
 import { dashboardBody } from '../../../../tests/dashboard-body-helper';
 import generated from '../../../../tests/generated/forge-capabilities.json';
+import { resetForgeCapabilities } from '../data/forges';
+import { teachShippedForges } from '../data/forges-fixture';
 import { dialogAxe } from '../dialogs/dialog-axe';
-import { resetForgeCapabilities } from '../forges';
-import { teachShippedForges } from '../forges-fixture';
 import Dashboard from './Dashboard.svelte';
 
 // Renovate's rebase control, from the row's details dialog to the queued

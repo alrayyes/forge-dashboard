@@ -1,6 +1,6 @@
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, test, vi } from 'vitest';
-import { forgeLabelOf } from '#lib/forges.js';
+import { forgeLabelOf } from '#lib/data/forges.js';
 import RerunAllDialog from './RerunAllDialog.svelte';
 
 // The Rerun failed checks confirm and its three faces: checking, the sorted

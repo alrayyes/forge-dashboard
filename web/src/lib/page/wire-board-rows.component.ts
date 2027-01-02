@@ -15,7 +15,7 @@ const hooks = vi.hoisted(() => ({
   lock: null as unknown,
 }));
 
-vi.mock('#lib/forge-lock.js', async (original) => ({
+vi.mock('#lib/data/forge-lock.js', async (original) => ({
   ...(await original<object>()),
   carriedOverLock: (...args: unknown[]) => {
     hooks.locks.push(args);

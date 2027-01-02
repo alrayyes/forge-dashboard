@@ -1,4 +1,4 @@
-import { findAction } from '#lib/allowed-actions.js';
+import { findAction } from '#lib/data/allowed-actions.js';
 import type { PullRequestItem, QueuedActionItem } from '#lib/data/wire.js';
 import { formatTime } from '#lib/time.svelte.js';
 

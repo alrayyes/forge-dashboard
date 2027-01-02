@@ -7,7 +7,7 @@ import type { Subject } from '../../../../tests/checks-feed-helper';
 import * as checksFeed from '../../../../tests/checks-feed-helper';
 import { mainBranchesBody } from '../../../../tests/main-branches-body-helper';
 import { dashboardBody, forgeHealth } from '../../lib/dashboard-mock';
-import { settleDashboardRead } from '../../lib/dashboard-read.svelte.js';
+import { settleDashboardRead } from '../../lib/data/dashboard-read.svelte.js';
 import {
   AxeBuilder,
   expect,

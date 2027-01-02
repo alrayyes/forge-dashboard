@@ -6,7 +6,7 @@ import '../../style.css';
 import {
   resetDashboardRead,
   settleDashboardRead,
-} from '#lib/dashboard-read.svelte.js';
+} from '#lib/data/dashboard-read.svelte.js';
 import Branches from './+page.svelte';
 
 // Main branches draws its filter bar as the list pages do (#8476): search

@@ -9,7 +9,7 @@
   import { outcomeView, utcOffset } from "./audit-log-view";
   import AuditIcon from "./AuditIcon.svelte";
   import type { AuditIconName } from "./audit-event-label";
-  import ForgeBadge from "../../ui/ForgeBadge.svelte";
+  import ForgeBadge from "../../ForgeBadge.svelte";
   import { formatClock, oldDate } from "../../time.svelte.ts";
 
   type ServerEvent = Schema<"ServerEvent">;

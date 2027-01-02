@@ -6,8 +6,13 @@
 //
 // A running-low row goes at its reset too (#6344). Nothing was locked for it,
 // so that one is only drawn again.
+
+import {
+  isRateLimited,
+  isRunningLow,
+  msUntilReset,
+} from '../../data/rate-limit.js';
 import type { ActionState } from '../../data/wire.js';
-import { isRateLimited, isRunningLow, msUntilReset } from '../../rate-limit.js';
 import {
   computeRateLimitAlerts,
   type RateLimitAlert,

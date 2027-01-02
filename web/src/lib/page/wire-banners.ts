@@ -6,14 +6,14 @@
 // startDashboard (#6994).
 
 import type { DashboardStore } from '#lib/data/dashboard-store.svelte.js';
+import { firstRefresh } from '#lib/data/first-refresh.svelte.js';
+import { servicePhase } from '#lib/data/service-status.svelte.js';
 import type { Forge, IssueItem, PullRequestItem } from '#lib/data/wire.js';
 import {
   createBannerDraws,
   createUpdatingBanner,
   type HealthBanners,
 } from '#lib/features/forge-health/index.js';
-import { firstRefresh } from '#lib/first-refresh.svelte.js';
-import { servicePhase } from '#lib/service-status.svelte.js';
 
 type DrawsPage = Parameters<typeof createBannerDraws>[1];
 

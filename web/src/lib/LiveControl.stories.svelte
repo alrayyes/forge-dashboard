@@ -3,7 +3,7 @@
   import axe from "axe-core";
   import { expect, fn, userEvent, waitFor, within } from "storybook/test";
   import LiveControl from "./LiveControl.svelte";
-  import { liveStatus } from "./live-control";
+  import { liveStatus } from "./data/live-control";
 
   const { Story } = defineMeta({
     title: "LiveControl",

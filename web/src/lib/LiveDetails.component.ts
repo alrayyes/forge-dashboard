@@ -1,9 +1,12 @@
 import { afterEach, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-svelte';
+import {
+  registerForgeCapabilities,
+  resetForgeCapabilities,
+} from './data/forges';
+import { teachShippedForges } from './data/forges-fixture';
 import { dialogAxe } from './dialogs/dialog-axe';
-import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
-import { teachShippedForges } from './forges-fixture';
 import LiveDetails from './LiveDetails.svelte';
 
 // The Live status gauges hover, focus and tap like the Insights rate limit

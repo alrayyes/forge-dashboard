@@ -1,6 +1,7 @@
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { afterEach, expect, test, vi } from 'vitest';
+import { page } from 'vitest/browser';
 import type { HeldPick } from '../../filters.js';
 import HeldPicks from './HeldPicks.svelte';
 
@@ -159,6 +160,25 @@ test('focus goes to the next Clear after one is used', async () => {
   expect(document.activeElement).toBe(lines()[0].querySelector('button'));
 });
 
+// One note through both steps: the Clear that took the focus is the one used.
+test('after a Clear, focus moves to the next Clear button, then to the note', async () => {
+  const { lines, box } = draw([author, label]);
+
+  lines()[0].querySelector('button')?.click();
+
+  await vi.waitFor(() =>
+    expect(document.activeElement?.getAttribute('aria-label')).toBe(
+      'Clear saved label "bug"',
+    ),
+  );
+  expect(lines()).toHaveLength(1);
+
+  (document.activeElement as HTMLButtonElement).click();
+
+  await vi.waitFor(() => expect(document.activeElement).toBe(box()));
+  expect(lines()).toHaveLength(0);
+});
+
 test('focus goes to the note itself after the last Clear', async () => {
   const { lines, box } = draw([label]);
   const button = lines()[0].querySelector('button') as HTMLButtonElement;
@@ -220,4 +240,24 @@ test('is drawn as a quiet line under the bar with a 44px Clear', () => {
   expect(clear.minHeight).toBe('44px');
   expect(clear.minWidth).toBe('44px');
   expect(clear.whiteSpace).toBe('nowrap');
+});
+
+// A hand-edited saved copy can hold anything.
+test('a 300-character value does not push the page sideways', async () => {
+  const { innerWidth, innerHeight } = window;
+  await page.viewport(360, 740);
+  try {
+    const { box, lines } = draw([{ ...author, text: 'a'.repeat(300) }]);
+
+    const clear = lines()[0].querySelector('button') as HTMLButtonElement;
+    expect(clear.checkVisibility({ visibilityProperty: true })).toBe(true);
+    expect(box().textContent).toContain('…');
+    const root = document.documentElement;
+    expect(root.scrollWidth - root.clientWidth).toBeLessThanOrEqual(0);
+    const rect = clear.getBoundingClientRect();
+    expect(rect.width).toBeGreaterThan(0);
+    expect(rect.right).toBeLessThanOrEqual(360);
+  } finally {
+    await page.viewport(innerWidth, innerHeight);
+  }
 });

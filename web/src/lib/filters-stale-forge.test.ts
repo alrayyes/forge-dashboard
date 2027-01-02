@@ -1,13 +1,16 @@
 /// <reference types="bun" />
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import {
+  registerForgeCapabilities,
+  resetForgeCapabilities,
+} from './data/forges';
+import { teachShippedForges } from './data/forges-fixture';
+import {
   effectiveForge,
   failingFilters,
   filtersAreDefault,
   releaseAllHeld,
 } from './filters';
-import { registerForgeCapabilities, resetForgeCapabilities } from './forges';
-import { teachShippedForges } from './forges-fixture';
 
 beforeEach(teachShippedForges);
 afterEach(resetForgeCapabilities);

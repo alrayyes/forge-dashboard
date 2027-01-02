@@ -12,6 +12,7 @@ import {
 } from '#lib/data/pill-groups.js';
 import type { SharedFilterState } from '#lib/data/shared-filter-state.js';
 import type { paths } from '../../data/api-schema.js';
+import { requestIdOf } from '../../data/request-id.js';
 import {
   joinLabels,
   narrowLabels,
@@ -20,7 +21,6 @@ import {
   splitLabels,
   unionLabels,
 } from '../../label-filter.js';
-import { requestIdOf } from '../../request-id.js';
 import { parseAddressFilters } from './address.js';
 import { milestoneName, milestoneText } from './milestone-pick.js';
 import { AGE_RANGES, FILTER_NAMES, pickGroup, refsKey } from './offers.js';

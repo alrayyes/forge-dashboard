@@ -4,7 +4,7 @@
 // doesn't pull in the filter module with them (#1366).
 
 import { createSubscriber } from 'svelte/reactivity';
-import type { Schema } from './data/api.js';
+import type { Schema } from './api.js';
 
 // What a forge says it can do, as the API sends it in each forge's health
 // (components.schemas.ForgeCapabilities, which describes each field).

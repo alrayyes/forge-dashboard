@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
-import { resetForgeCapabilities } from '../../forges';
-import { teachShippedForges } from '../../forges-fixture';
+import { resetForgeCapabilities } from '../../data/forges';
+import { teachShippedForges } from '../../data/forges-fixture';
 import type { FilterChip } from './active-filters.js';
 import { causesFromChips, emptyView, pillCause } from './empty-results.js';
 

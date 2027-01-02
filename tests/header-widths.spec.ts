@@ -122,7 +122,7 @@ for (const width of [768, 820, 900]) {
 // The Milestones icon is in the header at every width from 761px, with the
 // navigation still on one row beside the mark (#8259). A phone has it in the
 // More sheet.
-// The bell takes room beside the avatar (#8875): at zero it is a bare icon.
+// The bell takes room beside the avatar (#8875): at zero there is none.
 for (const width of [
   761, 768, 820, 900, 1024, 1139, 1180, 1209, 1210, 1280, 1439, 1440,
 ]) {

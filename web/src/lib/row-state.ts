@@ -12,7 +12,7 @@
 // still follow the page's older helpers, which read the same facts through
 // this function where they agree.
 
-import { findAction } from './allowed-actions.js';
+import { findAction } from './data/allowed-actions.js';
 import type { PullRequestItem } from './data/wire.js';
 
 // Asked here rather than of merge-queue.ts, whose words would then ship with
