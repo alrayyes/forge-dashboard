@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import {
+  registerForgeCapabilities,
+  resetForgeCapabilities,
+} from '#lib/data/forges.js';
 import { pullRequestDetailsBody } from '../../../../tests/details-body-helper';
 import { detailsCache } from '../details-cache';
-import { registerForgeCapabilities, resetForgeCapabilities } from '../forges';
 import { dialogAxe } from './dialog-axe';
 import PullRequestDetailsDialog from './PullRequestDetailsDialog.svelte';
 
