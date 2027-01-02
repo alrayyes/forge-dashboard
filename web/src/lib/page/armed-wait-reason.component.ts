@@ -1,13 +1,21 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, type Route } from '@playwright/test';
-import { dashboardBody } from './dashboard-body-helper';
-import { type Forge, forgeHealth } from './forge-health-helper';
-import fixture from './generated/behind-status.json';
-import { test } from './server-fixture';
+import fixture from '../../../../tests/generated/behind-status.json';
+import { beforeOpening, board, forgeHealth } from './moved-spec-server';
+import {
+  AxeBuilder,
+  expect,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+
+// Moved whole from tests/armed-wait-reason.spec.ts (#5931): the real Pull
+// requests page is mounted over a stand-in server.
 
 // #4434: an armed pull request on a green pill says what the forge waits for
 // when the row knows, and says so plainly when it doesn't. The wording is
-// checked in web/src/lib/wait-chip.test.ts; this is the page.
+// checked in ../wait-chip.test.ts; this is the page.
+
+test.beforeEach(({ page }) => beforeOpening(page));
 
 type MockPR = Record<string, unknown>;
 
@@ -16,7 +24,10 @@ const message = 'Auto-merge is waiting for the forge to allow the merge.';
 function armedGreen(overrides: MockPR = {}): MockPR {
   return {
     ...fixture.pullRequests.strict,
-    ci: 'passed',
+    ci: 'success',
+    labels: [],
+    requestedReviewerLogins: [],
+    stackChildren: [],
     behind: false,
     autoMerge: { state: 'waiting', code: 'not_mergeable', message },
     ...overrides,
@@ -24,22 +35,14 @@ function armedGreen(overrides: MockPR = {}): MockPR {
 }
 
 async function open(page: Page, pr: MockPR) {
-  await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
-    route.abort(),
-  );
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify(
-        dashboardBody({
-          generatedAt: new Date().toISOString(),
-          forges: [forgeHealth(pr.forge as Forge)],
+        board({
+          forges: [forgeHealth(pr.forge as string)],
           pullRequests: [pr],
-          issues: [],
-          openIssueCount: 0,
-          repos: [],
-          hiddenDrafts: 0,
         }),
       ),
     }),

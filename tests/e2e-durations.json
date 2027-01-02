@@ -9,7 +9,6 @@
   "advisories-dialog-cached-list.spec.ts": 3.413,
   "ambiguous-action-outcome.spec.ts": 10.916,
   "armed-row-large-text.spec.ts": 5.409,
-  "armed-wait-reason.spec.ts": 4.019,
   "audit-log.spec.ts": 10.4,
   "auth-single-user.spec.ts": 9.917,
   "auth.spec.ts": 0.883,
