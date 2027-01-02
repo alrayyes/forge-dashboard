@@ -1,9 +1,18 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Locator, type Page, type Route } from '@playwright/test';
-import { actionsFooter, openActionsDialog } from './actions-dialog-helper';
-import { dashboardBody } from './dashboard-body-helper';
-import { forgeHealth } from './forge-health-helper';
-import { test } from './server-fixture';
+import { beforeOpening, board, forgeHealth } from './moved-spec-server';
+import {
+  AxeBuilder,
+  expect,
+  type Locator,
+  openActionsDialog,
+  type Page,
+  type Route,
+  test,
+} from './pipeline-run-output-harness';
+
+// Moved whole from tests/print-reason-once.spec.ts (#5931): the real Pull
+// requests page is mounted over a stand-in server.
+
+test.beforeEach(({ page }) => beforeOpening(page));
 
 // A conflict, a conflict check and a conflict the forge has not confirmed each
 // print their reason once, as real text: no repeat in the pill, the status
@@ -102,16 +111,13 @@ const checking = pr(3, 'Checking conflicts', {
   ],
 });
 
-async function open(page: Page, prs: unknown[]) {
-  await page.route('**/api/v1/dashboard/stream*', (route: Route) =>
-    route.abort(),
-  );
+async function open(page: Page, prs: object[]) {
   await page.route('**/api/v1/dashboard*', (route: Route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify(
-        dashboardBody({
+        board({
           generatedAt: new Date().toISOString(),
           forges: [forgeHealth('forgejo')],
           pullRequests: prs,
@@ -128,6 +134,9 @@ async function open(page: Page, prs: unknown[]) {
 
 const row = (page: Page, title: string) =>
   page.locator('#pr-rows > .row', { hasText: title });
+
+// tests/actions-dialog-helper.ts, which imports Playwright.
+const actionsFooter = (dialog: Locator) => dialog.locator('.details-footer');
 
 const axe = (page: Page) =>
   new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
@@ -154,10 +163,10 @@ for (const scheme of ['light', 'dark'] as const) {
 
         // The header's chip names the state; the reason stays in the note.
         await expect(dialog.locator('.merge-pill')).toHaveText('Conflict');
-        await expect(dialog.getByText('Out of date')).toHaveCount(0);
         // The red note is the one place the conflict is printed, and the
         // footer holds no Merge to lock.
         await expect(dialog.locator('.details-conflict')).toBeVisible();
+        await expect(dialog.getByText('Out of date')).toHaveCount(0);
         await expect(dialog.getByText('Conflict with')).toHaveCount(1);
         await expect(dialog.getByText('tap Open on')).toHaveCount(1);
         await expect(
@@ -187,8 +196,8 @@ for (const scheme of ['light', 'dark'] as const) {
         ).toHaveCount(0);
 
         const dialog = await openActionsDialog(r);
-        await expect(dialog.locator('.merge-pill')).toHaveCount(0);
         await expect(dialog.getByText('Checking for conflicts')).toHaveCount(1);
+        await expect(dialog.locator('.merge-pill')).toHaveCount(0);
         expect((await axe(page)).violations).toEqual([]);
       });
 
