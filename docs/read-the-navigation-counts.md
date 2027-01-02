@@ -1,7 +1,7 @@
 # Read the navigation counts
 
-Each item in the navigation shows how many items its page lists, and how many
-are failing. It's one pill, and every count has its own glyph, so colour is
+Each navigation item shows how many items its page lists, and how many
+are failing. It's one pill, every count with its own glyph, so colour is
 never the only signal.
 
 ## The parts
@@ -31,8 +31,8 @@ leaving out ignored repositories. Hidden pull requests are in no number.
 Behind and in conflict aren't parts, so they aren't numbers. Each is a glyph at
 the end of the pill, on a tint: a red triangle when the page holds a pull
 request in conflict, then an amber up arrow when it holds one behind its base
-branch. Conflict comes first, because it needs fixing by hand and a behind
-branch needs only **Update branch**.
+branch. Conflict comes first: it needs fixing by hand, a behind branch only
+**Update branch**. One that's both shows just the triangle.
 
 A screen reader hears it in words: "15 2 10 3, Pull requests, 15 total,
 2 failing, 10 passing, 3 running".

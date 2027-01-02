@@ -85,6 +85,7 @@ func TestHoldsBehind_NamesEachCondition(t *testing.T) {
 		"a draft":                {func(v *pullRequestView) { v.Draft = true }, false},
 		"hidden":                 {func(v *pullRequestView) { v.Hidden = true }, false},
 		"a regular one":          {func(v *pullRequestView) { v.Kind = dashboard.KindRegular }, true},
+		"in conflict":            {func(v *pullRequestView) { v.MergeStatus = dashboard.MergeConflicting }, false},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {

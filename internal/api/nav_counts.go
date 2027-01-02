@@ -35,8 +35,8 @@ type kindCount struct {
 	// not Failed, but they are a part of the total of their own (#4656).
 	AwaitingApproval int `json:"awaitingApproval"`
 	// BehindBase counts the pull requests that are behind their base branch
-	// with something left to merge and CI that isn't failing (#4656), the
-	// rule holdsBehind names. It is a fact beside the parts above, not one
+	// with something left to merge, no conflict and CI that isn't failing
+	// (#4656), the rule holdsBehind names. It is a fact beside the parts above, not one
 	// of them: a pull request in it is also in the part its CI puts it in.
 	BehindBase int `json:"behindBase"`
 	// InConflict counts the pull requests in conflict with their base, whatever
@@ -168,12 +168,14 @@ func (pr pullRequestView) countsAsBehind() bool {
 
 // holdsBehind is the nav counts' behind rule (#4656): the Out of date rule on
 // a pull request the pills count, with CI that isn't failing, since a failing
-// one needs a fix before an update helps. It is the navBehind field each pull
+// one needs a fix before an update helps. One in conflict with its base isn't
+// behind either: the conflict is what needs fixing (#9407). It is the navBehind field each pull
 // request carries and what every page's behindBase number adds up, so the live
 // counts hold no copy. A pull request held for approval hasn't failed.
 func (pr pullRequestView) holdsBehind() bool {
 	return !pr.Draft && !pr.Hidden &&
 		pr.IsOutOfDate() &&
+		!pr.holdsConflict() &&
 		!dashboard.IsFailingCI(pr.PullRequest)
 }
 

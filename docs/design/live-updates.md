@@ -1051,7 +1051,8 @@ none, or `awaitingApproval` when its only failure is workflow runs held for
 approval. Each pull request is in exactly one of those, so they add up to the
 `total`. `issues` has a `total` only. Each kind also carries two facts that are
 not parts of the total: `behindBase`, how many of its pull requests are behind
-their base branch with something left to merge and CI that isn't failing, and
+their base branch with something left to merge, no conflict and CI that isn't
+failing, and
 `inConflict`, how many are in conflict with it at any CI state. Any kind, on
 every page, can hold either. A draft, a hidden pull request and, for
 `behindBase`, an empty one never counts. The server works each out once with a
