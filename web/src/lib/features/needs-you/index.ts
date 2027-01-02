@@ -1,7 +1,7 @@
 // The "Needs you" card: what can't wait, one line each, on its own page.
 
+export { pollWhileVisible } from '#lib/data/poll-while-visible.js';
 export type { ForgeNotification } from '#lib/forge-notifications.js';
-export { pollWhileVisible } from '#lib/poll-while-visible.js';
 export { type AccessChange, createAccessChanges } from './access-changes.js';
 export {
   createAccessTokens,

@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { checkServiceStatus } from '#lib/service-status.svelte.js';
+import { checkServiceStatus } from '#lib/data/service-status.svelte.js';
 import { setTimezoneSetting } from '#lib/time.svelte.js';
 import { type PageClockPage, wirePageClock } from './wire-page-clock';
 

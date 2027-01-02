@@ -4,7 +4,7 @@
 import { settledBadge } from '#lib/action-error.js';
 import { findAction } from '#lib/allowed-actions.js';
 import { dropsBehindMerge, showsBehindStatus } from '#lib/behind-signals.js';
-import { CONFIRM_TIMEOUT_MS } from '#lib/confirm-arm.js';
+import { CONFIRM_TIMEOUT_MS } from '#lib/data/confirm-arm.js';
 import { domSafeId, prKey } from '#lib/data/pull-key.js';
 import type { ActionState, PullRequestItem } from '#lib/data/wire.js';
 import { isEarlierData } from '#lib/earlier-data.js';

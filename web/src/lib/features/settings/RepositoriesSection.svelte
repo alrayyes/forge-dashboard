@@ -18,8 +18,8 @@
   import RepoToggle from "./RepoToggle.svelte";
   import Switch from "#lib/ui/Switch.svelte";
   import { failingBadge } from "./failing-repo.js";
-  import { firstRefresh } from "../../first-refresh.svelte.js";
-  import { firstRefreshLoading, readPhase } from "../../first-refresh.js";
+  import { firstRefresh } from "../../data/first-refresh.svelte.js";
+  import { firstRefreshLoading, readPhase } from "../../data/first-refresh.js";
   import { appConnectionCopy, noReposCopy } from "../../forge-copy.js";
   import {
     type BlockedForge,

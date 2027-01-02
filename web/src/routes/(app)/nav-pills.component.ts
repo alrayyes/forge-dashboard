@@ -1,7 +1,7 @@
 import { createRawSnippet, mount, unmount } from 'svelte';
 import { beforeEach, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
-import { firstRefresh } from '#lib/first-refresh.svelte.js';
+import { firstRefresh } from '#lib/data/first-refresh.svelte.js';
 import { clearNavCounts } from '#lib/nav-counts.svelte.js';
 import {
   expect,

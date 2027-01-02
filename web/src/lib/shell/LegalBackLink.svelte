@@ -6,7 +6,7 @@
     stepsBack,
   } from "#lib/shell/legal-back.js";
   import { session } from "#lib/session-state.svelte.js";
-  import { tabStorage } from "#lib/tab-storage.js";
+  import { tabStorage } from "#lib/data/tab-storage.js";
 
   // The way out of Disclaimer and Privacy, for someone who opened one from a
   // footer and has no menu to leave by. It is a real link, so it works in a

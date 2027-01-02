@@ -80,9 +80,9 @@
     branchesLoading,
     firstRefreshCallsForRead,
     firstRefreshPending,
-  } from "#lib/first-refresh.js";
+  } from "#lib/data/first-refresh.js";
   import { wireClearBox } from "#lib/ui/clear-box.js";
-  import { firstRefresh } from "#lib/first-refresh.svelte.js";
+  import { firstRefresh } from "#lib/data/first-refresh.svelte.js";
   import {
     setBranchNavCount,
     setLeakedSecrets,
@@ -144,12 +144,12 @@
   import { AuthorAndTimes, relativeTime } from "#lib/features/rows/index.js";
   import ListPager from "#lib/ui/ListPager.svelte";
   import { createTitleHover } from "#lib/ui/title-hover.js";
-  import { createConnection } from "#lib/connection.svelte.js";
+  import { createConnection } from "#lib/data/connection.svelte.js";
   import ReadFailureAlert from "#lib/ReadFailureAlert.svelte";
   import {
     BackendStatusError,
     dashboardReadFailureMessage,
-  } from "#lib/dashboard-read-error.js";
+  } from "#lib/data/dashboard-read-error.js";
   import {
     applyServerState,
     currentPage,
@@ -240,7 +240,7 @@
     waitingSince,
     type OfflineRunner,
   } from "#lib/features/needs-you/index.js";
-  import { BACKGROUND_READ_HEADER } from "#lib/presence-browser.js";
+  import { BACKGROUND_READ_HEADER } from "#lib/data/presence-browser.js";
   import {
     createSecretAlerts,
     leakedKeyCount,

@@ -14,7 +14,6 @@ audit-log.spec.ts,10.4,6,1,C,web/src/lib/features/audit-log/audit-log-facets.tes
 auth-single-user.spec.ts,9.917,8,3,C,,6.2
 auth.spec.ts,0.883,2,2,A,,0.0
 author-choices-per-forge.spec.ts,5.459,3,1,C,,3.6
-auto-merge-busy-retry.spec.ts,3.421,1,1,A,,0.0
 auto-merge-filter.spec.ts,11.939,9,4,C,,6.6
 auto-merge-focus.spec.ts,6.204,5,3,A,,2.5
 auto-merge-inert-while-merging.spec.ts,11.016,3,1,C,,7.3
@@ -49,7 +48,7 @@ comments-column-reserved.spec.ts,11.192,2,1,A,web/src/lib/features/details/comme
 copy-while-toast-open.spec.ts,16.1,7,4,A,,6.9
 csp-img-src.spec.ts,2.52,3,1,C,,1.7
 dashboard-teardown.spec.ts,3.191,2,1,A,,1.6
-dashboard.spec.ts,10.654,12,5,C,web/src/lib/data/dashboard-feed.test.ts;web/src/lib/dashboard-read.test.ts;web/src/lib/dashboard-read-error.test.ts;web/src/lib/data/dashboard-store.test.ts,6.2
+dashboard.spec.ts,10.654,12,5,C,web/src/lib/data/dashboard-feed.test.ts;web/src/lib/dashboard-read.test.ts;web/src/lib/data/dashboard-read-error.test.ts;web/src/lib/data/dashboard-store.test.ts,6.2
 dependabot-ack.spec.ts,7.396,6,1,C,web/src/lib/features/actions/dependabot.test.ts,6.2
 dependabot-recreate-menu.spec.ts,7.83,11,5,C,web/src/lib/features/actions/dependabot.test.ts,4.3
 dependabot-stale-actions-layout.spec.ts,4.189,1,1,A,web/src/lib/features/actions/dependabot.test.ts,0.0
@@ -79,14 +78,13 @@ filter-no-match-edge.spec.ts,8.159,4,4,A,,0.0
 filter-options.spec.ts,3.624,4,1,C,,2.7
 filter-persistence.spec.ts,10.969,7,0,B,,11.0
 filter-pick-panel-focus.spec.ts,4.021,3,3,A,,0.0
-filter-pill-count-contrast.spec.ts,5.253,1,1,A,,0.0
 filter-pill-shared.spec.ts,5.449,5,4,A,,1.1
 filter-save-refused.spec.ts,3.061,2,1,A,,1.5
 filter-sheet-forced-colors.spec.ts,5.704,1,1,A,,0.0
 filter-sheet-layout.spec.ts,12.392,3,3,A,,0.0
 first-login-setup.spec.ts,7.655,11,5,C,,4.2
-first-refresh-first-paint.spec.ts,6.3,8,2,C,web/src/lib/first-refresh.test.ts,4.7
-first-refresh-loading.spec.ts,25.289,10,5,A,web/src/lib/first-refresh.test.ts;FirstRefreshStatus.stories.svelte (proven);NavPills.stories.svelte (proven),12.6
+first-refresh-first-paint.spec.ts,6.3,8,2,C,web/src/lib/data/first-refresh.test.ts,4.7
+first-refresh-loading.spec.ts,25.289,10,5,A,web/src/lib/data/first-refresh.test.ts;FirstRefreshStatus.stories.svelte (proven);NavPills.stories.svelte (proven),12.6
 fixed-action-slots.spec.ts,14.028,10,10,A,,0.0
 focus-ring-consistent.spec.ts,3.724,1,1,A,,0.0
 fonts.spec.ts,0.178,1,1,A,,0.0
@@ -137,7 +135,6 @@ linked-pull-requests.spec.ts,9.406,16,7,C,web/src/lib/linked-pull-requests.test.
 load-failure-copy.spec.ts,8.577,5,5,A,,0.0
 locked-note-align.spec.ts,13.1,6,5,A,,2.2
 login-forge-signin.spec.ts,2.417,2,2,A,,0.0
-long-label-card.spec.ts,7.533,1,1,A,,0.0
 main-branch-advisories-dialog.spec.ts,12.349,10,6,A,,4.9
 main-branch-advisories-forgejo-dialog.spec.ts,9.653,6,3,A,,4.8
 main-branch-advisories.spec.ts,10.444,13,3,C,AdvisoriesNotice.stories.svelte (proven),8.0
@@ -167,7 +164,6 @@ nav-public-pages.spec.ts,7.248,5,3,A,,2.9
 nav-telemetry-pills.spec.ts,8.205,12,5,C,,4.8
 nav.spec.ts,9.968,10,6,A,web/src/lib/nav-counts-hint.test.ts;web/src/lib/nav-counts-live.test.ts;web/src/lib/nav-counts-live-server.test.ts;web/src/lib/nav-counts-next.test.ts;web/src/lib/shell/nav-labels.test.ts;web/src/lib/shell/nav-link-shown.test.ts;web/src/lib/nav-pill-contrast.test.ts,4.0
 needs-you-forge-notifications.spec.ts,3.8,1,1,A,web/src/lib/features/filters/needs.test.ts,0.0
-needs-you-list-event.spec.ts,,1,1,A,web/src/lib/features/filters/needs.test.ts,0.0
 needs-you-scheduled-run.spec.ts,0.832,2,2,A,web/src/lib/features/filters/needs.test.ts,0.0
 one-line-wait.spec.ts,11.664,4,2,A,,5.8
 one-solid-per-row.spec.ts,20.978,1,1,A,,0.0
@@ -201,7 +197,7 @@ pr-dialog-actions.spec.ts,4.6,1,1,A,web/src/lib/features/details/footer-order.te
 pr-dialog-header-follows.spec.ts,2.787,3,3,A,,0.0
 pr-list-columns.spec.ts,14.375,9,6,A,web/src/lib/features/rows/list-columns.component.ts (proven),4.8
 pr-row-callout-columns.spec.ts,3.166,1,1,A,,0.0
-presence-hidden-tab.spec.ts,0.359,1,0,C,web/src/lib/presence.test.ts,0.4
+presence-hidden-tab.spec.ts,0.359,1,0,C,web/src/lib/data/presence.test.ts,0.4
 print-reason-once.spec.ts,11.716,3,3,A,,0.0
 profile-links.spec.ts,0.6,1,0,C,web/src/lib/page/profile-links.component.ts (proven),0.6
 pull-milestone-chip.spec.ts,11.727,2,2,A,,0.0
@@ -222,7 +218,6 @@ reference-links-open-dialog.spec.ts,12.36,12,10,A,web/src/lib/ui/reference-links
 reference-to-pull-request.spec.ts,15.597,19,8,C,,9.0
 refresh-interval.spec.ts,1.215,3,1,C,,0.8
 refresh-on-show.spec.ts,3.987,2,1,A,,2.0
-refresh-queue-focus.spec.ts,4.653,2,2,A,,0.0
 refs-issues-filter.spec.ts,33.95,5,1,C,,27.2
 related-band.spec.ts,20.668,22,9,C,web/src/lib/related-band.test.ts;RelatedBand.stories.svelte (proven),12.2
 release-pr-behind.spec.ts,0.979,1,1,A,,0.0
@@ -251,7 +246,7 @@ safe-areas.spec.ts,3.263,3,3,A,,0.0
 search-box-clear.spec.ts,19.933,6,5,A,web/src/lib/help/search.test.ts,3.3
 search-row-order.spec.ts,41.876,5,5,A,web/src/lib/help/search.test.ts,0.0
 section-header.spec.ts,16.201,4,3,A,,4.1
-service-status.spec.ts,16.647,9,7,A,web/src/lib/service-status.test.ts,3.7
+service-status.spec.ts,16.647,9,7,A,web/src/lib/data/service-status.test.ts,3.7
 settings-connect.spec.ts,3.32,2,1,A,,1.7
 settings-control-border.spec.ts,3.074,2,2,A,,0.0
 settings-field-errors.spec.ts,1.171,3,2,B,,0.4
@@ -280,7 +275,6 @@ status-block-height.spec.ts,5.902,5,4,A,,1.2
 status-pill-glyphs.spec.ts,14.457,11,8,A,,3.9
 status-pills-one-line.spec.ts,4.207,2,1,A,,2.1
 sticky-head-focus.spec.ts,4.279,1,1,A,,0.0
-stopped-blocked-reason.spec.ts,11.468,5,2,C,,6.9
 stopped-merge-chip.spec.ts,7.814,5,3,A,,3.1
 stream-after-first-poll.spec.ts,4.314,4,0,C,,4.3
 stream-subject-events.spec.ts,0.994,2,2,A,,0.0

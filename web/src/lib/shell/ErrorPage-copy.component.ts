@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page as browser } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import { recordClientError, resetClientError } from '../client-error';
 import { dashboardRead, resetDashboardRead } from '../dashboard-read.svelte.js';
-import { resetFailedRequestId, traceFailedResponses } from '../failed-response';
+import { recordClientError, resetClientError } from '../data/client-error';
+import {
+  resetFailedRequestId,
+  traceFailedResponses,
+} from '../data/failed-response';
 import ErrorPage from './ErrorPage.svelte';
 
 // What the error page's Copy puts on the clipboard once the failed read had a

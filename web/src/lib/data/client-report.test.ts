@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
+import type { Schema } from './api';
 import { createClientReporter } from './client-report';
-import type { Schema } from './data/api';
 
 type Body = Schema<'ClientErrorReport'>;
 

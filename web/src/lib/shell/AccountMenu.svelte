@@ -106,6 +106,30 @@
         </svg>
         Account
       </a>
+      <!-- The bell is gone with nothing waiting (#9406); the page is not. -->
+      <a
+        class="account-row"
+        href="/needs-you.html"
+        aria-current={current === "needs-you" ? "page" : undefined}
+        onclick={() => (open = false)}
+      >
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M10.3 21a2 2 0 0 0 3.4 0" /><path
+            d="M3.3 15.3A1 1 0 0 0 4 17h16a1 1 0 0 0 .7-1.7C19.4 14 18 12.5 18 8A6 6 0 0 0 6 8c0 4.5-1.4 6-2.7 7.3"
+          />
+        </svg>
+        Needs you
+      </a>
       <a
         class="account-row"
         href="/settings.html"

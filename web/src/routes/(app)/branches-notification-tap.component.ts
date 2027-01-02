@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { resetDashboardRead } from '#lib/dashboard-read.svelte.js';
-import { firstRefresh } from '#lib/first-refresh.svelte.js';
+import { firstRefresh } from '#lib/data/first-refresh.svelte.js';
 import { resetForgeCapabilities } from '#lib/forges.js';
 import { teachShippedForges } from '#lib/forges-fixture.js';
 import Branches from './+page.svelte';
