@@ -472,6 +472,9 @@
     "GET /api/v1/dashboard 200 schema /queuedActions required",
     "GET /api/v1/dashboard 200 schema /recentlyStarted required"
   ],
+  "web/src/lib/label-filter-chips.component.ts": [
+    "GET /api/v1/dashboard 200 schema /pullRequests/*/labels/*/color pattern"
+  ],
   "web/src/lib/live-control-pages.component.ts": [
     "GET /api/v1/auth/session 200 schema /kind enum",
     "GET /api/v1/dashboard 200 schema /autoMerged required",
