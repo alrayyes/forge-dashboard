@@ -955,6 +955,10 @@ One ticket per group, each doing moves with its own mutation proof:
   `moved-spec-server.ts`. The app's header is no longer around the page, and
   the re-read after an Update branch is held open instead of reaching a real
   server.
+- The move of `pagination-focus`: the spec is deleted whole (1.803 seconds
+  recorded in e2e). It only ever asked a mocked server, so its two tests are
+  in `web/src/lib/page/pagination.component.ts`, which mounts the real
+  Dashboard. The app's header is no longer around the page.
 
 ## Mocks match the spec
 

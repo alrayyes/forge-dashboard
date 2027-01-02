@@ -171,7 +171,6 @@ page-landmarks.spec.ts,10.097,1,1,A,,0.0
 page-switch-kept-rows.spec.ts,3.657,3,2,A,,1.2
 page-tops.spec.ts,9.005,9,1,C,,8.0
 page-widths.spec.ts,1.733,1,1,A,,0.0
-pagination-focus.spec.ts,1.803,1,1,A,,0.0
 phone-card-action-row.spec.ts,4.656,7,7,A,,0.0
 phone-refresh-focus.spec.ts,2.685,4,3,A,,0.7
 phone-row-gap.spec.ts,2.16,3,3,A,,0.0
