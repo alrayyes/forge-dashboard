@@ -1074,7 +1074,7 @@
               aria-hidden="true"
               focusable="false"
             >
-              <!-- nosemgrep: svelte-at-html -- g.body comes only from the static CHECK_GLYPHS constant in #lib/check-glyphs, never from forge data -->
+              <!-- nosemgrep: svelte-at-html -- g.body comes only from the static CHECK_GLYPHS constant in #lib/ui/check-glyphs, never from forge data -->
               {@html g.body}
             </svg>
           {:else}

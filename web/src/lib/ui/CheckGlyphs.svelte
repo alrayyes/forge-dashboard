@@ -18,7 +18,7 @@ the state.
     aria-hidden="true"
     focusable="false"
   >
-    <!-- nosemgrep: svelte-at-html -- body comes only from the static CHECK_GLYPHS constant in ../check-glyphs, never from forge data; state only picks the entry -->
+    <!-- nosemgrep: svelte-at-html -- body comes only from the static CHECK_GLYPHS constant in ./check-glyphs, never from forge data; state only picks the entry -->
     {@html body}
   </svg>{/each}
 
