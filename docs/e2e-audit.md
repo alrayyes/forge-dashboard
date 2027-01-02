@@ -952,6 +952,12 @@ One ticket per group, each doing moves with its own mutation proof:
   recorded in e2e). It only ever asked a mocked server, so its two tests are
   in `web/src/lib/page/pagination.component.ts`, which mounts the real
   Dashboard. The app's header is no longer around the page.
+- The move of `ci-counts`: the spec is deleted whole (22.917 seconds
+  recorded in e2e). It only ever asked a mocked server, so its tests are in
+  `web/src/lib/page/dashboard-ci-counts.component.ts`, on the harness of
+  `pipeline-run-output-harness.ts`, which mounts the real Dashboard and Main
+  branches pages. The app's header and footer are no longer around the page, so
+  the axe and sideways scroll checks no longer take them in.
 
 ## Mocks match the spec
 

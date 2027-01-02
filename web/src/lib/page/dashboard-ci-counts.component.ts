@@ -1,14 +1,32 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Locator, type Page, type Route } from '@playwright/test';
-import { serveChecks } from './checks-feed-helper';
-import { mainBranchPageOf } from './nav-counts-helper';
-import { fullDashboard } from './server-fields-helper';
-import { test } from './server-fixture';
+import {
+  AxeBuilder,
+  expect,
+  type Locator,
+  onHarness,
+  type Page,
+  type Route,
+  test,
+} from '#lib/page/pipeline-run-output-harness.js';
+import * as checksFeed from '../../../../tests/checks-feed-helper';
+import { mainBranchesBody } from '../../../../tests/main-branches-body-helper';
+import { beforeOpening, board, forgeHealth } from './moved-spec-server';
 
 // A row says what its checks did without a hover (#6158): a glyph and a number
-// per state, beside the CI pill. What only the assembled page proves is where
-// they sit: under the pill without making the row taller, beside it on a phone,
-// over nothing. Order, words and colours are component tests (ci-tally).
+// per state, beside the CI pill. What only a whole page proves is where they
+// sit: under the pill without making the row taller, beside it on a phone, over
+// nothing. Order, words and colours are the component's own tests
+// (ui/ci-tally). The real Dashboard and Main branches pages are mounted with
+// the app's styles over a stand-in server. Moved from tests/ci-counts.spec.ts
+// (#5931).
+
+const serveChecks = onHarness(checksFeed.serveChecks);
+
+test.beforeEach(async ({ page }) => {
+  await beforeOpening(page);
+  await page.route('**/api/v1/forge-notifications*', (route: Route) =>
+    route.fulfill({ json: { forgejo: 'off', notifications: [] } }),
+  );
+});
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
@@ -64,7 +82,7 @@ async function open(
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(fullDashboard(prs as never[])),
+      body: JSON.stringify(board({ pullRequests: prs })),
     }),
   );
   await page.goto(path);
@@ -225,8 +243,8 @@ test.describe('check counts on a list', () => {
     await expect(page.locator('#pipeline-dialog')).toBeVisible();
   });
 
-  // Why not a component test: only the assembled row has the stretched link
-  // over its title, which the counts must sit above (#8351).
+  // Only the assembled row has the stretched link over its title, which the
+  // counts must sit above (#8351).
   for (const width of [1280, 390]) {
     test(`at ${width}px a click on the counts opens the pipeline, not the details`, async ({
       page,
@@ -303,8 +321,10 @@ test.describe('check counts on a list', () => {
       await page.setViewportSize({ width, height: 900 });
       await open(page, BUSY);
 
-      for (const counts of await page.locator('#pr-rows .ci-tally').all())
-        expect(await overlapped(counts)).toEqual([]);
+      const tallies = page.locator('#pr-rows .ci-tally');
+      await expect(tallies).toHaveCount(BUSY.length);
+      for (let i = 0; i < BUSY.length; i++)
+        expect(await overlapped(tallies.nth(i))).toEqual([]);
       await expectNoSideScroll(page);
     });
   }
@@ -335,32 +355,54 @@ test.describe('check counts on a list', () => {
       await page.setViewportSize({ width, height: 900 });
       await open(page, BUSY);
 
-      for (const counts of await page.locator('#pr-rows .ci-tally').all())
-        expect(await overlapped(counts)).toEqual([]);
+      const tallies = page.locator('#pr-rows .ci-tally');
+      await expect(tallies).toHaveCount(BUSY.length);
+      for (let i = 0; i < BUSY.length; i++)
+        expect(await overlapped(tallies.nth(i))).toEqual([]);
       expect(await offCard(page)).toEqual([]);
     });
   }
 });
 
+const BRANCH = {
+  forge: 'github',
+  fullName: 'acme/repo-0',
+  url: 'https://github.com/acme/repo-0',
+  branch: 'main',
+  status: 'failed',
+  commit: null,
+  failingJobs: [],
+  queuedOnly: false,
+  finishedAt: null,
+  durationSeconds: null,
+  runUrl: '',
+  checks: {
+    passed: 10,
+    skipped: 2,
+    running: 3,
+    waiting: 28,
+    failed: 3,
+    unknown: 0,
+  },
+  latestRelease: null,
+  staleSince: null,
+};
+
 test.describe('check counts on Main branches', () => {
   for (const width of [1280, 768, 390]) {
     test(`at ${width}px the counts overlap nothing`, async ({ page }) => {
-      const branches = mainBranchPageOf(['failed']);
-      branches.branches[0].checks = {
-        passed: 10,
-        skipped: 2,
-        running: 3,
-        waiting: 28,
-        failed: 3,
-        unknown: 0,
-      } as (typeof branches.branches)[0]['checks'];
+      const branches = mainBranchesBody({
+        generatedAt: new Date().toISOString(),
+        forges: [forgeHealth('github')],
+        branches: [BRANCH],
+      });
       await page.setViewportSize({ width, height: 900 });
       await page.route('**/api/v1/dashboard/stream*', (route) => route.abort());
       await page.route('**/api/v1/dashboard*', (route: Route) =>
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify(fullDashboard([])),
+          body: JSON.stringify(board({ pullRequests: [] })),
         }),
       );
       await page.route('**/api/v1/main-branches', (route: Route) =>
