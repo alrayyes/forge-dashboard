@@ -2,18 +2,19 @@
 
 The [Branches page](read-the-branches-page.md) has more than one tab.
 **Scheduled runs** lists every workflow with a schedule, in every repository you
-track. It has its own address to bookmark.
+track. You can bookmark it.
 
 ## What a row shows
 
 - The repository, the workflow's name, its schedule and its file.
-- **Last run** and **Next run**. Hover or tap a time for the exact date.
+- When it last ran and runs next: `last run 3 h ago`, `next run in 5h`.
+  Hover or tap for the date.
 - A status pill, which [opens the run's checks](open-a-scheduled-runs-checks.md).
 - **Run workflow** on a **Missed** or **No runs yet** row you can
   [run by hand](run-a-workflow-by-hand.md), beside any rerun.
 - **Rerun failed checks** on a failed run the forge can rerun.
-- **Open run** on any row with a last run, missed and turned off ones too, or
-  **Open workflow** when there's no run to open.
+- **Open workflow** where there's no run, or on a missed or turned-off row. The
+  pill's panel links to the run; only **Not known** rows have **Open run**.
 
 The schedule reads in words, such as "Every day at 03:00 UTC". One with no
 plain wording stays as written, with its time zone. Three or more read as a
@@ -32,7 +33,7 @@ count, such as "3 schedules".
   days without activity in the repository, and in forks. Someone can also turn
   it off by hand. Forgejo doesn't say whether a workflow is off, so a missed one
   there may be.
-- **Running**, or **Queued** or **Waiting for approval** before it starts.
+- **Running**, **Queued** or **Approval** (waiting for approval).
 - **Passed**, **Cancelled** or **Skipped**: how the last run ended.
 - **No runs yet**: the schedule hasn't run.
 - **Not known**: the run couldn't be read. The row says why.
@@ -45,8 +46,7 @@ rerun ends the streak. While the row shows a newer run, rerun the older failure
 from [Needs you](failed-scheduled-runs-under-needs-you.md).
 
 [Some runs can't be rerun](failed-scheduled-runs-under-needs-you.md). Their row
-says why, and its button is **Open run**, also once a press finds that your
-connection may not rerun.
+says why, also once a press finds that your connection may not rerun.
 
 ## Sort, filter and search
 

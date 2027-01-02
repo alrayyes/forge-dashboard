@@ -21,7 +21,7 @@ On the [Scheduled runs tab](read-the-scheduled-runs-tab.md), a **Missed** or
 workflow chosen, on the repository's default branch. The button then reads
 **Run started**, there and on the run's line under Needs you.
 
-Some minutes later the row says how it went, such as "Run by hand 2 min ago:
+Some minutes later the row says how it went, such as "run by hand 2 min ago:
 passed". The row stays **Missed** and offers **Run workflow** again, because
 the schedule still hasn't fired. Once the run passes, its line leaves
 Needs you. The row only reports runs on the default
