@@ -47,7 +47,6 @@ const singleUserSpecs = [
   '**/settings-sign-in-opt-in.spec.ts',
   '**/insights-webhooks-read-failure.spec.ts',
   '**/branch-pill-dialog-agree.spec.ts',
-  '**/cancelled-only-row.spec.ts',
   '**/repo-name-hover.spec.ts',
   '**/filter-address.spec.ts',
   '**/filter-persistence.spec.ts',
