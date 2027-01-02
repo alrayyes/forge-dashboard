@@ -969,6 +969,13 @@ One ticket per group, each doing moves with its own mutation proof:
   pages on the harness of `pipeline-run-output-harness.ts`, the Audit log
   now among them. The app's header and footer are no longer around the page,
   so axe and the sideways scroll check cover the page alone.
+- The move of `load-failure-copy`: the spec is deleted whole (8.577 seconds
+  recorded in e2e). It only ever asked a mocked server, so its tests are
+  `web/src/lib/dialogs/load-failure-copy.component.ts`, which draws the
+  pipeline dialog and the pull request dialog itself. Opening either from a row,
+  and the footer reading the app version, are no longer part of them. The test
+  `the footer hands the app version to Copy` in
+  `web/src/lib/shell/Footer.component.ts` covers the footer.
 
 ## Mocks match the spec
 
