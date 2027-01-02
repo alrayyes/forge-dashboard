@@ -272,7 +272,6 @@ stream-after-first-poll.spec.ts,4.314,4,0,C,,4.3
 stream-subject-events.spec.ts,0.994,2,2,A,,0.0
 timezone.spec.ts,2.17,1,0,C,,2.2
 tip-in-viewport.spec.ts,15.376,5,5,A,,0.0
-title-hover-text.spec.ts,5.869,9,4,C,web/src/lib/ui/title-hover.test.ts,3.3
 touch-tips.spec.ts,9.087,5,3,A,,3.6
 tracked-links-in-dialogs.spec.ts,4.858,3,3,A,,0.0
 tracked-links-in-popups.spec.ts,4.82,1,1,A,,0.0

@@ -164,7 +164,6 @@ const singleUserSpecs = [
   '**/stale-dashboard-instance.spec.ts',
   '**/stream-after-first-poll.spec.ts',
   '**/stream-subject-events.spec.ts',
-  '**/title-hover-text.spec.ts',
   '**/unreachable-forge.spec.ts',
   '**/tip-in-viewport.spec.ts',
   '**/touch-tips.spec.ts',

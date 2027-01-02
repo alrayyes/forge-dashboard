@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { createTitleHover, isTruncated } from './title-hover';
 
 // The decision and the shared observer are checked here without a browser.
-// The page wiring is title-hover-text.spec.ts.
+// The page wiring is title-hover-text.component.ts.
 // https://github.com/alrayyes/forge-dashboard/issues/1695
 
 describe('isTruncated', () => {
