@@ -205,7 +205,7 @@ test('goes, and its bar with it, when nothing is offered', () => {
 
 // Merge, or the bot's rebase, is the row's one solid button. Update branch is
 // outlined whatever stands beside it, alone too (#8472). The colours themselves
-// are measured in the browser spec `one-solid-per-row`.
+// are measured in `one-solid.component.ts`.
 const mergeOpen = { kind: 'open' as const, id: 'merge-arm-1', press: () => {} };
 const mergeGreyed = {
   kind: 'locked' as const,
